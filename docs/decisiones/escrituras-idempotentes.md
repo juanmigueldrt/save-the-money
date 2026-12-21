@@ -14,8 +14,8 @@ tablas que se escriben desde un formulario, ver «El resto de tablas» más abaj
 ### Apuntar: identificador de la app, una vez por formulario
 
 - La app genera un UUID al abrir el formulario y lo manda en cada intento de guardar.
-  - iOS/macOS: `MovementFormView.newMovementId` (`App/Sources/FinanceViews.swift`), dentro de `MovementDraft.id`.
-  - Android: `idMovimiento` en `Pantalla07` (`ui/screens/Movimientos.kt`), dentro de `MovementDraft.id`.
+  - iOS/macOS: `MovementFormView.newMovementId` (`App/Sources/MovementFormView.swift`), dentro de `MovementDraft.id`.
+  - Android: `idMovimiento` en `Pantalla07` (`ui/screens/Pantalla07.kt`), dentro de `MovementDraft.id`.
 - El servidor guarda con `public.create_movement(...)`: `insert ... on conflict (id) do nothing`
   y devuelve la fila guardada.
   - Mismo identificador y mismos datos (cuenta, importe y día): devuelve lo guardado, no apunta nada.

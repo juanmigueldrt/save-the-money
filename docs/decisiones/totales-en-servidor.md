@@ -4,22 +4,24 @@ Estado: medido, diagnosticado y arreglado en el servidor y en las descargas (ORC
 
 ## El problema
 
-Varias pantallas descargan todos los movimientos del hogar y suman en el dispositivo. Cada carga crece con cada año de uso, y algunas se repiten cada vez que cambia un movimiento.
+Varias pantallas descargaban todos los movimientos del hogar, con todas sus columnas, y sumaban en el dispositivo. Cada carga crecía con cada año de uso, y algunas se repetían cada vez que cambiaba un movimiento.
 
-## Qué se descarga entero hoy
+## Qué se descarga hoy
+
+Desde ORC-149, Informes ya no descarga todos los movimientos y Patrimonio los pide con menos columnas (ver «Opción B hecha»).
 
 Todas estas cargas piden la tabla por páginas de 1000 filas (`allRows` / `allPages` en `Packages/STMData/Sources/STMData/SupabaseBackend.swift`, `allPages` en `android/app/src/main/java/com/savethemoney/android/data/SupabaseBackend.kt`) hasta que llega una página incompleta.
 
 | Pantalla | iOS / macOS | Android | Qué pide |
 |---|---|---|---|
-| Patrimonio (evolución por mes) | `TrackingModel.loadHistory` (`App/Sources/TrackingModel.swift`), desde `TrackingViews.swift` y `RootView.swift` | `TrackingModel.loadMovements` (`ui/TrackingModel.kt`), desde `Pantalla17.kt` | Todos los movimientos. Se calcula con `NetWorth.history` (`STMCore/Tracking.swift`). |
-| Informes (ingresos y gastos de seis meses, mayor subida) | `ReportsView.incomeAndExpenses` lee `tracking.allMovements`, cargado con `loadHistory` | `Pantalla18.kt` lee `tracking.allMovements`, cargado con `loadMovements` | Todos los movimientos, aunque sólo usa los últimos meses. |
+| Patrimonio (evolución por mes) | `TrackingModel.loadHistory` (`App/Sources/TrackingModel.swift`), desde `TrackingViews.swift` y `RootView.swift` | `TrackingModel.loadMovements` (`ui/TrackingModel.kt`), desde `Pantalla17.kt` | Todos los movimientos, sólo con cuatro columnas (`movementAmounts`). Se calcula con `NetWorth.history` (`STMCore/Tracking.swift`). |
+| Informes (ingresos y gastos de seis meses, mayor subida) | `ReportsView.incomeAndExpenses` lee `tracking.sixMonthMovements`, cargado con `loadSixMonths` | `Pantalla18.kt` lee `tracking.reportMovements`, cargado con `loadReports` | Sólo un tramo de fechas: los últimos seis meses en iOS y desde `reportWindowStart` en Android. |
 | Inversiones | `InvestmentModel.load` (`App/Sources/InvestmentModel.swift`) | `InvestmentModel` (`ui/InvestmentModel.kt`) | Todos los precios (`holdingPrices`) y todas las operaciones (`trades`). |
 | Exportar CSV | `FinanceModel.exportCSV` (`App/Sources/FinanceModel.swift`) | `FinanceModel` (`ui/FinanceModel.kt`, `MovementsCsv.bytes`) | Todos los movimientos. Aquí hacen falta de verdad: es la exportación. |
 
-Las dos apps vuelven a pedir la lista entera de movimientos de Patrimonio e Informes cada vez que cambia la lista de movimientos recientes (`finance.recent`), por ejemplo al apuntar uno.
+Las dos apps vuelven a pedir los movimientos de Patrimonio y de Informes cada vez que cambia la lista de movimientos recientes (`finance.recent`), por ejemplo al apuntar uno.
 
-Las peticiones de movimientos son distintas en cada app:
+La descarga con todas las columnas, que hoy sólo usa la exportación, es distinta en cada app:
 
 - iOS, `SupabaseBackend.allMovements` (`STMData/SupabaseFinance.swift`): `household_id=eq.…`, `order=booked_on.asc,id.asc`.
 - Android, `SupabaseFinance.movements(householdId, from, through)` (`data/SupabaseFinance.kt`) con 1900-01-01 y 2999-12-31: además `booked_on=gte.…&booked_on=lte.…`, y `order=booked_on.desc,id.asc`.
