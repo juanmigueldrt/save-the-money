@@ -32,6 +32,15 @@ public struct NetWorthPoint: Hashable, Sendable, Identifiable {
     }
 }
 
+extension Portfolio {
+    /// Lo que el patrimonio necesita de la cartera para rehacerla en cualquier día.
+    struct Inputs {
+        var holdings: [Holding]
+        var trades: [InvestmentTrade]
+        var prices: [HoldingPrice]
+    }
+}
+
 public enum NetWorth {
     /// Patrimonio de hoy con los saldos actuales y, si se pasan, los activos de la cartera.
     ///
@@ -73,7 +82,7 @@ public enum NetWorth {
                                holdings: [Holding] = [], trades: [InvestmentTrade] = [],
                                prices: [HoldingPrice] = []) -> [NetWorthPoint] {
         rebuilt(accounts: accounts, movements: movements, months: months, through: through,
-                holdings: holdings, trades: trades, prices: prices)
+                portfolio: Portfolio.Inputs(holdings: holdings, trades: trades, prices: prices))
     }
 
     /// Lo mismo con los movimientos reducidos de `FinanceService.movementAmounts`.
@@ -81,17 +90,17 @@ public enum NetWorth {
                                holdings: [Holding] = [], trades: [InvestmentTrade] = [],
                                prices: [HoldingPrice] = []) -> [NetWorthPoint] {
         rebuilt(accounts: accounts, movements: amounts, months: months, through: through,
-                holdings: holdings, trades: trades, prices: prices)
+                portfolio: Portfolio.Inputs(holdings: holdings, trades: trades, prices: prices))
     }
 
     private static func rebuilt<M: AccountAmount>(accounts: [Account], movements: [M], months: Int, through: MonthKey,
-                                                  holdings: [Holding], trades: [InvestmentTrade],
-                                                  prices: [HoldingPrice]) -> [NetWorthPoint] {
+                                                  portfolio: Portfolio.Inputs) -> [NetWorthPoint] {
+        let (holdings, trades) = (portfolio.holdings, portfolio.trades)
         let counted = accounts.filter(\.includeInNetWorth)
         let ids = Set(counted.map(\.id))
         let byAccount = Dictionary(grouping: movements.filter { ids.contains($0.accountId) }, by: \.accountId)
             .mapValues { $0.sorted { $0.bookedOn < $1.bookedOn } }
-        let series = Dictionary(holdings.map { ($0.id, PriceHistory.points(for: $0, prices: prices, trades: trades)) },
+        let series = Dictionary(holdings.map { ($0.id, PriceHistory.points(for: $0, prices: portfolio.prices, trades: trades)) },
                                 uniquingKeysWith: { first, _ in first })
         var points: [NetWorthPoint] = []
         for offset in stride(from: months - 1, through: 0, by: -1) {

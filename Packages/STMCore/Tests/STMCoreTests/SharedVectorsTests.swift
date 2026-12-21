@@ -1,6 +1,19 @@
 import XCTest
 @testable import STMCore
 
+/// Cuentas, activos, operaciones y precios de `net_worth.json`, con los identificadores por su clave.
+private struct NetWorthInput: Decodable {
+    struct Acc: Decodable {
+        var key: String; var opening: Int?; var balance: Int?; var kind: String?; var balanceIncludes: String?
+        var createdAt: String?; var archivedAt: String?; var archived: Bool?; var includeInNetWorth: Bool?
+    }
+    struct Move: Decodable { var account: String; var day: String; var amount: Int }
+    struct Hold: Decodable { var key: String; var account: String?; var price: String; var priceOn: String?; var archived: Bool? }
+    struct Trade: Decodable { var holding: String; var day: String; var side: String; var quantity: String; var price: String }
+    struct Price: Decodable { var holding: String; var day: String; var price: String }
+    var accounts: [Acc]; var movements: [Move]?; var holdings: [Hold]?; var trades: [Trade]?; var prices: [Price]?
+}
+
 /// Vectores de `testdata/vectors/`, compartidos con Android (SharedVectorsTest.kt).
 /// Si uno falla aquí y no allí (o al revés), iOS y Android ya no calculan lo mismo.
 final class SharedVectorsTests: XCTestCase {
@@ -54,19 +67,6 @@ final class SharedVectorsTests: XCTestCase {
             XCTAssertEqual(Decimal(parsing: v.input, maxFractionDigits: v.maxFractionDigits), expected,
                            "«\(v.input)» con \(v.maxFractionDigits) decimales")
         }
-    }
-
-    /// Cuentas, activos, operaciones y precios de `net_worth.json`, con los identificadores por su clave.
-    private struct NetWorthInput: Decodable {
-        struct Acc: Decodable {
-            var key: String; var opening: Int?; var balance: Int?; var kind: String?; var balanceIncludes: String?
-            var createdAt: String?; var archivedAt: String?; var archived: Bool?; var includeInNetWorth: Bool?
-        }
-        struct Move: Decodable { var account: String; var day: String; var amount: Int }
-        struct Hold: Decodable { var key: String; var account: String?; var price: String; var priceOn: String?; var archived: Bool? }
-        struct Trade: Decodable { var holding: String; var day: String; var side: String; var quantity: String; var price: String }
-        struct Price: Decodable { var holding: String; var day: String; var price: String }
-        var accounts: [Acc]; var movements: [Move]?; var holdings: [Hold]?; var trades: [Trade]?; var prices: [Price]?
     }
 
     private struct NetWorthData {
