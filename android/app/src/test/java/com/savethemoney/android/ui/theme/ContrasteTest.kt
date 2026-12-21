@@ -97,6 +97,16 @@ class ContrasteTest {
         }
     }
 
+    /** El diseño no trae estos temas: salen de sus colores, un paso más fuertes, y cada paso tiene que notarse. */
+    @Test
+    fun pedirMasContrasteLoSube() = listOf(false, true).forEach { oscuro ->
+        val (normal, medio, alto) = (0..2).map { palette(oscuro, it) }
+        assertTrue(contraste(normal.borde, normal.superficie) < 3f)
+        assertTrue(contraste(medio.borde, medio.superficie) >= 3f)
+        listOf(alto.borde, alto.bordeControl, alto.texto2).forEach { assertTrue(contraste(it, alto.superficie) >= 7f) }
+        assertTrue(contraste(alto.sobreContraste2, alto.contraste) >= 7f)
+    }
+
     @Test
     fun hayUnaSolaLima() = paletas.forEach { (_, t) -> assertEquals(Color(0xFFB4F03C), t.lima) }
 }
