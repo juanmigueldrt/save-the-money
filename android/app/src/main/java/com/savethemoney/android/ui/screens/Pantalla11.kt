@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.CardInstallment
@@ -39,6 +39,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoCategoria
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -60,7 +61,7 @@ private val avisoRecortados =
 
 private class Cargo11(val fecha: String, val detalle: String, val importe: String)
 
-private class Plazo11(val icono: ImageVector, val titulo: String, val plazo: String, val quedan: String, val importe: String, val cuota: String, val onClick: () -> Unit)
+private class Plazo11(val icono: Icono, val titulo: String, val plazo: String, val quedan: String, val importe: String, val cuota: String, val onClick: () -> Unit)
 
 /** Lo común del detalle. Los huecos llevan lo que iOS tiene y el diseño no dibuja. */
 @Composable
@@ -72,12 +73,12 @@ private fun Detalle11(
     val c = Stm.colors
     StmScreen(topBar = { DetalleBar(nav, cuenta, nombre) }, snackbar = snackbar?.let { e -> { Snackbar(e) } }) {
         StmCard {
-            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Extracto abierto", Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
                 Text(rango, style = StmType.bodyMedium, color = c.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().height(28.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp)) {
                 Text("Gastado este ciclo", Modifier.weight(1f).alignByBaseline(), style = StmType.bodyMedium, color = c.onSurfaceVariant)
                 Text(gastado, Modifier.alignByBaseline(), style = StmType.titleLarge, color = c.onSurface)
             }
