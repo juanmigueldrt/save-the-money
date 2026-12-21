@@ -786,9 +786,9 @@ fun NavBar(selected: Tab?, onSelect: (Tab) -> Unit, badgeOnMore: Boolean = false
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    // Encoge si no cabe: «Presupuesto» llena casi toda su celda, y con la letra al 200 % se saldría.
+                    // Encoge si no cabe: «Presupuesto» llena casi toda su celda. Con la letra al 200 % ni encogida cabe, y acaba en «…» en vez de cortada.
                     BasicText(
-                        tab.label, style = StmType.micro.copy(color = if (on) c.onSurface else c.onSurfaceVariant), maxLines = 1, softWrap = false,
+                        tab.label, style = StmType.micro.copy(color = if (on) c.onSurface else c.onSurfaceVariant), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                         autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = StmType.micro.fontSize, stepSize = 0.5.sp),
                     )
                 }

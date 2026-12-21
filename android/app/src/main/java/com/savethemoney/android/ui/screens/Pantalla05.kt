@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
@@ -324,16 +325,25 @@ private fun ResumenFiltro(items: List<Movement>, finance: FinanceModel, quitar: 
     val contados = items.filter { !it.excluded && finance.category(it.categoryId)?.kind != CategoryKind.Transfer }
     val gastos = contados.filter { it.isExpense }.sumOf { it.amountMinor }
     val ingresos = contados.filter { !it.isExpense }.sumOf { it.amountMinor }
+    val resumen = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Text(if (items.size == 1) "1 movimiento" else "${items.size} movimientos", style = StmType.titleMedium, color = c.onSurface)
+            Text(
+                "Gastos ${Money.format(gastos, signed = true)} · Ingresos ${Money.format(ingresos, signed = true)}",
+                style = StmType.bodySmall, color = c.onSurfaceVariant,
+            )
+        }
+    }
     StmCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (items.size == 1) "1 movimiento" else "${items.size} movimientos", style = StmType.titleMedium, color = c.onSurface)
-                Text(
-                    "Gastos ${Money.format(gastos, signed = true)} · Ingresos ${Money.format(ingresos, signed = true)}",
-                    style = StmType.bodySmall, color = c.onSurfaceVariant,
-                )
-            }
+        // Con la letra muy grande, el botón al lado dejaba tan poco sitio que «movimientos» se partía por la mitad.
+        if (LocalDensity.current.fontScale >= 1.5f) {
+            resumen(Modifier)
             Btn("Quitar filtros", quitar, kind = BtnKind.Text)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                resumen(Modifier.weight(1f))
+                Btn("Quitar filtros", quitar, kind = BtnKind.Text)
+            }
         }
     }
 }
