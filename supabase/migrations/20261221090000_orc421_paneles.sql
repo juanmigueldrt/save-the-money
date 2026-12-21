@@ -133,7 +133,10 @@ begin
 end;
 $$;
 
-revoke all on function private.replace_dashboard_widgets(uuid, uuid, jsonb) from public, anon, authenticated;
+-- La llaman las funciones de abajo con los permisos de quien llama, así que necesita el permiso de ejecutar. No da nada
+-- más: corre con el RLS de esa persona, y el esquema private no se publica en la API.
+revoke all on function private.replace_dashboard_widgets(uuid, uuid, jsonb) from public, anon;
+grant execute on function private.replace_dashboard_widgets(uuid, uuid, jsonb) to authenticated;
 
 create function public.create_dashboard(
   dashboard uuid,

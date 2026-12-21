@@ -45,8 +45,9 @@ select is(
           or not has_function_privilege('authenticated', p.oid, 'execute'))),
   '', 'las tres funciones: solo con sesión y con los permisos de quien llama');
 select ok(
-  not has_function_privilege('authenticated', 'private.replace_dashboard_widgets(uuid, uuid, jsonb)', 'execute'),
-  'la función interna que sustituye módulos no se puede llamar desde la API');
+  not has_function_privilege('anon', 'private.replace_dashboard_widgets(uuid, uuid, jsonb)', 'execute')
+    and not (select prosecdef from pg_proc where oid = 'private.replace_dashboard_widgets(uuid, uuid, jsonb)'::regprocedure),
+  'la función interna que sustituye módulos corre con los permisos de quien llama y anon no la puede usar');
 
 -- Alta ----------------------------------------------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-00000000421a');
