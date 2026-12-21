@@ -5,9 +5,7 @@
       "name": "cuenta creada hoy con 20.000 €: no aparece en los meses anteriores",
       "through": "2026-11",
       "months": 3,
-      "accounts": [
-        { "key": "nueva", "opening": 2000000, "createdAt": "2026-11-26T12:00:00Z" }
-      ],
+      "accounts": [{ "key": "nueva", "opening": 2000000, "createdAt": "2026-11-26T12:00:00Z" }],
       "movements": [],
       "assets": [0, 0, 2000000],
       "liabilities": [0, 0, 0],
@@ -18,12 +16,15 @@
       "through": "2026-11",
       "months": 3,
       "accounts": [
-        { "key": "antigua", "opening": 100000, "createdAt": "2026-01-10T12:00:00Z", "archivedAt": "2026-10-20T12:00:00Z" },
+        {
+          "key": "antigua",
+          "opening": 100000,
+          "createdAt": "2026-01-10T12:00:00Z",
+          "archivedAt": "2026-10-20T12:00:00Z"
+        },
         { "key": "sin_fecha", "opening": 50000 }
       ],
-      "movements": [
-        { "account": "antigua", "day": "2026-09-05", "amount": -30000 }
-      ],
+      "movements": [{ "account": "antigua", "day": "2026-09-05", "amount": -30000 }],
       "assets": [120000, 50000, 50000],
       "liabilities": [0, 0, 0],
       "net": [120000, 50000, 50000]
@@ -32,9 +33,7 @@
       "name": "movimientos importados de antes del alta: el saldo inicial cuenta desde el primero",
       "through": "2026-11",
       "months": 4,
-      "accounts": [
-        { "key": "importada", "opening": 10000, "createdAt": "2026-11-15T12:00:00Z" }
-      ],
+      "accounts": [{ "key": "importada", "opening": 10000, "createdAt": "2026-11-15T12:00:00Z" }],
       "movements": [
         { "account": "importada", "day": "2026-09-10", "amount": 5000 },
         { "account": "importada", "day": "2026-10-03", "amount": -2000 }
@@ -53,9 +52,7 @@
         { "key": "fin_de_mes", "opening": 20000, "createdAt": "2026-10-31T12:00:00Z" },
         { "key": "cerrada", "opening": 7000, "createdAt": "2026-01-01T12:00:00Z", "archivedAt": "2026-09-30T12:00:00Z" }
       ],
-      "movements": [
-        { "account": "tarjeta", "day": "2026-10-10", "amount": -40000 }
-      ],
+      "movements": [{ "account": "tarjeta", "day": "2026-10-10", "amount": -40000 }],
       "assets": [0, 20000, 20000],
       "liabilities": [0, 40000, 40000],
       "net": [0, -20000, -20000]
@@ -117,6 +114,20 @@
       "liabilities": [0, 0, 0],
       "investments": [40000, 0, 0],
       "net": [140000, 120000, 120000]
+    },
+    {
+      "name": "el bróker deja de sumar en diciembre al apuntar su cartera: la evolución baja 30 € (mismo caso que en monthChange)",
+      "through": "2026-12",
+      "months": 2,
+      "accounts": [{ "key": "corriente", "opening": 482035 }, { "key": "broker", "kind": "investment", "opening": 315000 }],
+      "movements": [],
+      "holdings": [{ "key": "fondo", "account": "broker", "price": "31.20", "priceOn": "2026-12-10" }],
+      "trades": [{ "holding": "fondo", "day": "2026-12-10", "side": "buy", "quantity": "100", "price": "31.20" }],
+      "prices": [],
+      "assets": [797035, 794035],
+      "liabilities": [0, 0],
+      "investments": [0, 312000],
+      "net": [797035, 794035]
     }
   ],
   "current": [
@@ -195,6 +206,23 @@
       "investments": 0,
       "net": 120000,
       "unanswered": []
+    },
+    {
+      "name": "un activo en otra moneda no se suma sin convertir, pero sí hace que el bróker sin contestar no sume",
+      "accounts": [{ "key": "corriente", "balance": 100000 }, { "key": "broker", "kind": "investment", "balance": 20000 }],
+      "holdings": [
+        { "key": "etf", "account": "broker", "currency": "USD", "price": "50", "priceOn": "2026-12-01" },
+        { "key": "fondo", "account": "broker", "price": "10", "priceOn": "2026-12-01" }
+      ],
+      "trades": [
+        { "holding": "etf", "day": "2026-10-01", "side": "buy", "quantity": "10", "price": "50" },
+        { "holding": "fondo", "day": "2026-10-01", "side": "buy", "quantity": "10", "price": "10" }
+      ],
+      "assets": 110000,
+      "liabilities": 0,
+      "investments": 10000,
+      "net": 110000,
+      "unanswered": ["broker"]
     }
   ],
   "monthChange": [
@@ -256,6 +284,31 @@
       "trades": [],
       "prices": [],
       "change": -3000
+    },
+    {
+      "name": "el bróker sin contestar deja de sumar este mes al apuntar su cartera: −30 €, igual que la evolución",
+      "today": "2026-12-21",
+      "monthStartDay": 1,
+      "accounts": [{ "key": "corriente", "opening": 482035 }, { "key": "broker", "kind": "investment", "opening": 315000 }],
+      "movements": [],
+      "holdings": [{ "key": "fondo", "account": "broker", "price": "31.20", "priceOn": "2026-12-10" }],
+      "trades": [{ "holding": "fondo", "day": "2026-12-10", "side": "buy", "quantity": "100", "price": "31.20" }],
+      "prices": [],
+      "change": -3000
+    },
+    {
+      "name": "al revés: se vende toda la cartera este mes y el bróker vuelve a sumar con su saldo",
+      "today": "2026-12-21",
+      "monthStartDay": 1,
+      "accounts": [{ "key": "broker", "kind": "investment", "opening": 300000 }],
+      "movements": [{ "account": "broker", "day": "2026-12-05", "amount": 5000 }],
+      "holdings": [{ "key": "fondo", "account": "broker", "price": "30.50", "priceOn": "2026-12-05" }],
+      "trades": [
+        { "holding": "fondo", "day": "2026-11-10", "side": "buy", "quantity": "100", "price": "30" },
+        { "holding": "fondo", "day": "2026-12-05", "side": "sell", "quantity": "100", "price": "30.50" }
+      ],
+      "prices": [{ "holding": "fondo", "day": "2026-11-30", "price": "30.20" }],
+      "change": 3000
     }
   ]
 }

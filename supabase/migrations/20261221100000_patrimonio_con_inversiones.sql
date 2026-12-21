@@ -52,3 +52,25 @@ $$;
 
 revoke all on function public.set_account_balance_includes(uuid, timestamptz, text) from public, anon;
 grant execute on function public.set_account_balance_includes(uuid, timestamptz, text) to authenticated;
+
+-- Solo las cuentas de tipo inversión guardan la respuesta. También si se cambia la fila directamente o si
+-- update_account cambia el tipo: al dejar de ser de inversión, la respuesta se borra.
+create function private.balance_includes_only_investment()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.kind <> 'investment' then
+    new.balance_includes := null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.balance_includes_only_investment() from public, anon, authenticated;
+
+create trigger accounts_balance_includes_only_investment
+  before insert or update of kind, balance_includes on public.accounts
+  for each row execute function private.balance_includes_only_investment();

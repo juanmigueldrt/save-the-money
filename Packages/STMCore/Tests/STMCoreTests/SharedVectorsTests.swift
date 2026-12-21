@@ -8,7 +8,9 @@ private struct NetWorthInput: Decodable {
         var createdAt: String?; var archivedAt: String?; var archived: Bool?; var includeInNetWorth: Bool?
     }
     struct Move: Decodable { var account: String; var day: String; var amount: Int }
-    struct Hold: Decodable { var key: String; var account: String?; var price: String; var priceOn: String?; var archived: Bool? }
+    struct Hold: Decodable {
+        var key: String; var account: String?; var currency: String?; var price: String; var priceOn: String?; var archived: Bool?
+    }
     struct Trade: Decodable { var holding: String; var day: String; var side: String; var quantity: String; var price: String }
     struct Price: Decodable { var holding: String; var day: String; var price: String }
     var accounts: [Acc]; var movements: [Move]?; var holdings: [Hold]?; var trades: [Trade]?; var prices: [Price]?
@@ -99,7 +101,7 @@ final class SharedVectorsTests: XCTestCase {
                      bookedOn: day($0.day), amount: Money(minor: $0.amount), description: "Movimiento")
         }
         d.holdings = try (v.holdings ?? []).map { h -> Holding in
-            let holding = Holding(householdId: home, name: h.key, accountId: try h.account.map { try XCTUnwrap(d.ids[$0]) },
+            let holding = Holding(householdId: home, name: h.key, currency: h.currency ?? AppRegion.currency, accountId: try h.account.map { try XCTUnwrap(d.ids[$0]) },
                                   price: try decimal(h.price), priceOn: h.priceOn.map(day),
                                   archivedAt: h.archived == true ? Date(timeIntervalSince1970: 0) : nil)
             d.ids[h.key] = holding.id

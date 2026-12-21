@@ -118,7 +118,8 @@ object NetWorth {
             .filter { it.second.signum() > 0 }
 
         /** Los que suman: no están en una cuenta sin «Contar en el patrimonio». */
-        private val counted = held.filter { (h, _) -> h.accountId?.let(byId::get)?.includeInNetWorth ?: true }
+        /** Un activo en otra moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera. */
+        private val counted = held.filter { (h, _) -> h.currency == Region.CURRENCY && (h.accountId?.let(byId::get)?.includeInNetWorth ?: true) }
 
         /** Dónde están los activos con participaciones; nulo = en «Ninguna cuenta» (o en una cuenta que no se conoce). */
         private val locations: Set<String?> = held.map { (h, _) -> h.accountId?.let(byId::get)?.id }.toSet()
@@ -154,13 +155,26 @@ object MonthSummary {
         prices: List<HoldingPrice> = emptyList(),
     ): Long {
         val now = NetWorth.Valuation(accounts, holdings, trades, null)
-        val counted = accounts.filter { it.includeInNetWorth && now.balanceCounts(it) }.associateBy { it.id }
         val start = monthContaining(today, monthStartDay).period(monthStartDay).start
         val before = start.minusDays(1)
-        val series = holdings.associate { it.id to PriceHistory.points(it, prices, trades) }
         val then = NetWorth.Valuation(accounts, holdings, trades, before)
+        // Cuentas que suman hoy y también sumaban el día antes de empezar el mes: cuentan sus movimientos del mes.
+        val counted = accounts.filter { it.includeInNetWorth && now.balanceCounts(it) && then.balanceCounts(it) }.associateBy { it.id }
+        val series = holdings.associate { it.id to PriceHistory.points(it, prices, trades) }
         val portfolio = now.value { it.price } - then.value { h -> PriceHistory.price(before, series[h.id].orEmpty(), h.price) }
-        return portfolio + movements.filter { m ->
+        // Una cuenta de inversión que empieza o deja de sumar dentro del mes entra o sale con su saldo entero, como en
+        // [NetWorth.history]. Si no, «Este mes» no cuadraría con la evolución.
+        val switched = accounts.filter { it.includeInNetWorth && it.archivedAt == null && now.balanceCounts(it) != then.balanceCounts(it) }
+            .sumOf { a ->
+                val own = movements.filter { it.accountId == a.id }
+                fun balance(day: LocalDate): Long {
+                    val done = own.filter { !it.day.isAfter(day) }
+                    val opened = a.createdAt == null || !NetWorth.localDay(a.createdAt).isAfter(day)
+                    return if (!opened && done.isEmpty()) 0 else a.openingMinor + done.sumOf { it.amountMinor }
+                }
+                if (now.balanceCounts(a)) balance(today) else -balance(before)
+            }
+        return portfolio + switched + movements.filter { m ->
             val account = counted[m.accountId] ?: return@filter false
             !m.day.isBefore(start) && !m.day.isAfter(today) && (account.archivedAt?.let { m.day < NetWorth.localDay(it) } ?: true)
         }.sumOf { it.amountMinor }

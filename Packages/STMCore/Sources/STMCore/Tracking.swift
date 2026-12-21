@@ -139,7 +139,11 @@ public enum NetWorth {
             held = holdings.filter { !$0.isArchived }
                 .map { (holding: $0, quantity: Position.quantity(of: $0.id, in: trades, through: day)) }
                 .filter { $0.quantity > 0 }
-            counted = held.filter { item in item.holding.accountId.flatMap { byId[$0] }?.includeInNetWorth ?? true }
+            // Un activo en otra moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera.
+            counted = held.filter { item in
+                item.holding.currency == AppRegion.currency
+                    && (item.holding.accountId.flatMap { byId[$0] }?.includeInNetWorth ?? true)
+            }
             locations = Set(held.map { item in item.holding.accountId.flatMap { byId[$0] }?.id })
         }
 
@@ -642,22 +646,38 @@ public enum MonthSummary {
     ///
     /// Con los activos, también el cambio de valor de la cartera desde el día antes de empezar el mes (si no,
     /// comprar un fondo parecería una pérdida), y sin los movimientos de las cuentas de inversión cuyo saldo no
-    /// suma hoy (regla de `NetWorth.current`). Mismos vectores que en Android (`net_worth.json`, `monthChange`).
+    /// suma hoy o no sumaba al empezar el mes (regla de `NetWorth.current`); la que cambia entra o sale con su saldo. Mismos vectores que en Android (`net_worth.json`, `monthChange`).
     public static func netWorthChange(accounts: [Account], movements: [Movement],
                                       today: CalendarDay = CalendarDay(), monthStartDay: Int = 1,
                                       holdings: [Holding] = [], trades: [InvestmentTrade] = [],
                                       prices: [HoldingPrice] = []) -> Money {
         let now = NetWorth.Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
-        let counted = Dictionary(accounts.filter { $0.includeInNetWorth && now.balanceCounts($0) }.map { ($0.id, $0) },
-                                 uniquingKeysWith: { first, _ in first })
         let start = MonthKey.containing(today, startDay: monthStartDay).period(startDay: monthStartDay).lowerBound
         let before = start.adding(days: -1)
+        let then = NetWorth.Valuation(accounts: accounts, holdings: holdings, trades: trades, through: before)
+        // Cuentas que suman hoy y también sumaban el día antes de empezar el mes: cuentan sus movimientos del mes.
+        let counted = Dictionary(accounts.filter { $0.includeInNetWorth && now.balanceCounts($0) && then.balanceCounts($0) }
+                                     .map { ($0.id, $0) },
+                                 uniquingKeysWith: { first, _ in first })
         let series = Dictionary(holdings.map { ($0.id, PriceHistory.points(for: $0, prices: prices, trades: trades)) },
                                 uniquingKeysWith: { first, _ in first })
-        let then = NetWorth.Valuation(accounts: accounts, holdings: holdings, trades: trades, through: before)
         let portfolio = now.value { $0.price }.minor
             - then.value { PriceHistory.price(on: before, in: series[$0.id] ?? [], fallback: $0.price) }.minor
-        return Money(minor: portfolio + movements
+        // Una cuenta de inversión que empieza o deja de sumar dentro del mes (porque aparece o se vacía un activo):
+        // entra o sale con su saldo entero, como en `NetWorth.history`. Si no, «Este mes» no cuadraría con la evolución.
+        let switched = accounts.filter { account in
+            account.includeInNetWorth && account.archivedAt == nil && now.balanceCounts(account) != then.balanceCounts(account)
+        }.reduce(0) { sum, account in
+            let own = movements.filter { $0.accountId == account.id }
+            func balance(through day: CalendarDay) -> Int {
+                let done = own.filter { $0.bookedOn <= day }
+                let opened = account.createdAt.map { CalendarDay($0) <= day } ?? true
+                guard opened || !done.isEmpty else { return 0 }
+                return account.openingBalance.minor + done.reduce(0) { $0 + $1.amount.minor }
+            }
+            return now.balanceCounts(account) ? sum + balance(through: today) : sum - balance(through: before)
+        }
+        return Money(minor: portfolio + switched + movements
             .filter { movement in
                 guard let account = counted[movement.accountId], movement.bookedOn >= start, movement.bookedOn <= today else {
                     return false

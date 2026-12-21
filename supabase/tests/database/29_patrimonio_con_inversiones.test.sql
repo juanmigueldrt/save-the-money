@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(17);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000029aa', 'ana29@savethemoney.invalid', '{"username":"ana29"}'),
@@ -92,6 +92,18 @@ select lives_ok(
   'Ana renombra la cuenta');
 select is((select balance_includes from public.accounts where id = '29000000-0000-0000-0000-000000000001'), 'cash',
   'y la respuesta sigue');
+
+-- Ni un cambio directo ni cambiar el tipo dejan una respuesta en una cuenta que no es de inversión.
+update public.accounts set balance_includes = 'cash' where id = '29000000-0000-0000-0000-000000000002';
+select is((select balance_includes from public.accounts where id = '29000000-0000-0000-0000-000000000002'), null,
+  'un cambio directo no guarda la respuesta en una cuenta corriente');
+select lives_ok(
+  $$ select public.update_account('29000000-0000-0000-0000-000000000001',
+       (select updated_at from public.accounts where id = '29000000-0000-0000-0000-000000000001'), 'Bróker nuevo',
+       'savings', 315000, null, null, false, true) $$,
+  'Ana cambia el bróker a cuenta de ahorro');
+select is((select balance_includes from public.accounts where id = '29000000-0000-0000-0000-000000000001'), null,
+  'y la respuesta se borra');
 
 select * from finish();
 rollback;

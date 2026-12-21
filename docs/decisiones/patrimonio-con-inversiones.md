@@ -16,6 +16,8 @@ Hasta ahora el patrimonio sumaba solo los saldos de las cuentas. La cartera (Inv
 3. La regla 2 solo se aplica si hay algún activo con participaciones en esa cuenta o en «Ninguna cuenta». Si no, el saldo suma como siempre.
 4. Un activo situado en una cuenta sin «Contar en el patrimonio» no suma.
 5. Se guarda en el servidor para que el móvil y el Mac den la misma cifra.
+6. Un activo en otra moneda que la del hogar no suma: no se suman monedas distintas sin convertir ([varias-monedas.md](varias-monedas.md)). Sí cuenta para la regla 3.
+7. La respuesta solo se guarda en cuentas de tipo inversión: un trigger la borra si la cuenta es de otro tipo o deja de serlo.
 
 Ejemplo: «Bróker» tiene 3.150,00 €, 30,00 € sin invertir y 3.120,00 € en la cartera. Con «todo» o sin contestar, el patrimonio suma 3.120,00 €; con «solo efectivo», 3.150,00 € + 3.120,00 €.
 
@@ -25,7 +27,7 @@ El módulo «Saldo total» del panel sigue siendo lo que hay en las cuentas, sin
 
 - **Evolución:** a fin de cada mes, saldos más participaciones de ese día por el último precio conocido (`PriceHistory`). El mes en curso usa el precio actual de cada activo, igual que el patrimonio de hoy. La regla 2 y 3 se mira con los activos que había ese día.
 - **Previsión:** igual que antes (media de los últimos 6 cambios), ahora con las inversiones dentro.
-- **«Este mes» del Resumen:** suma los movimientos de las cuentas que cuentan, sin los de las cuentas de inversión cuyo saldo no suma hoy, más el cambio de valor de la cartera desde el día antes de empezar el mes. Así comprar un fondo no parece una pérdida.
+- **«Este mes» del Resumen:** suma los movimientos del mes de las cuentas que suman hoy y sumaban el día antes de empezar el mes, más el cambio de valor de la cartera desde ese día. Así comprar un fondo no parece una pérdida. Una cuenta de inversión que empieza a sumar dentro del mes (se vende toda su cartera) entra con su saldo de hoy, y una que deja de sumar (se apunta su primer activo) sale con su saldo del día antes: así «Este mes» cuadra con la evolución. Para eso la función necesita todos los movimientos de esas cuentas, no solo los del mes.
 
 ## Dónde está
 

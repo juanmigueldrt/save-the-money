@@ -87,7 +87,8 @@ class SharedVectorsTest {
         }
         val holdings = v["holdings"]?.jsonArray.orEmpty().map {
             Holding(
-                it.str("key"), "home", it.str("key"), accountId = it["account"]?.jsonPrimitive?.content,
+                it.str("key"), "home", it.str("key"), currency = it["currency"]?.jsonPrimitive?.content ?: Region.CURRENCY,
+                accountId = it["account"]?.jsonPrimitive?.content,
                 price = BigDecimal(it.str("price")), priceOn = it["priceOn"]?.jsonPrimitive?.content,
                 archivedAt = if (it["archived"]?.jsonPrimitive?.boolean == true) "1970-01-01T00:00:00+00:00" else null,
             )
