@@ -2,6 +2,7 @@ package com.savethemoney.android.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.YearMonth
@@ -11,20 +12,57 @@ import kotlin.math.max
 
 // Tracking.swift de STMCore: patrimonio neto, score crediticio e informes.
 
-/** Lo que se tiene (saldos positivos) y lo que se debe (saldos negativos, en positivo). */
-data class NetWorthPoint(val month: YearMonth, val assets: Long, val liabilities: Long) {
+/**
+ * Lo que se tiene (saldos positivos y la cartera) y lo que se debe (saldos negativos, en positivo).
+ * [investments] es la parte de [assets] que es la cartera.
+ */
+data class NetWorthPoint(val month: YearMonth, val assets: Long, val liabilities: Long, val investments: Long = 0) {
     val net: Long get() = assets - liabilities
 
     companion object {
-        fun of(month: YearMonth, balances: List<Long>) =
-            NetWorthPoint(month, balances.filter { it > 0 }.sum(), -balances.filter { it < 0 }.sum())
+        fun of(month: YearMonth, balances: List<Long>, investments: Long = 0) =
+            NetWorthPoint(month, balances.filter { it > 0 }.sum() + investments, -balances.filter { it < 0 }.sum(), investments)
     }
 }
 
 object NetWorth {
-    /** Patrimonio de hoy con los saldos actuales, sin las cuentas archivadas ni las que no cuentan en el patrimonio. */
-    fun current(accounts: List<Account>, balances: Map<String, Long>, today: LocalDate): NetWorthPoint =
-        NetWorthPoint.of(YearMonth.from(today), accounts.filter { !it.isArchived && it.includeInNetWorth }.map { balances[it.id] ?: it.openingMinor })
+    /**
+     * Patrimonio de hoy con los saldos actuales, sin las cuentas archivadas ni las que no cuentan en el patrimonio,
+     * y con la cartera si se pasan los activos.
+     *
+     * Regla del patrimonio con inversiones (la misma que en iOS, con vectores en `testdata/vectors/net_worth.json`;
+     * decisión en docs/decisiones/patrimonio-con-inversiones.md):
+     * - La cartera suma: valor de los activos no archivados con participaciones, al precio actual.
+     * - Un activo situado en una cuenta sin «Contar en el patrimonio» no suma.
+     * - El saldo de una cuenta de tipo «Inversión» no suma si su saldo lo incluye todo o está sin contestar,
+     *   y hay algún activo en esa cuenta o en «Ninguna cuenta». Con «solo efectivo» suma, como las demás.
+     */
+    fun current(
+        accounts: List<Account>,
+        balances: Map<String, Long>,
+        today: LocalDate,
+        holdings: List<Holding> = emptyList(),
+        trades: List<InvestmentTrade> = emptyList(),
+    ): NetWorthPoint {
+        val held = Valuation(accounts, holdings, trades, null)
+        return NetWorthPoint.of(
+            YearMonth.from(today),
+            accounts.filter { !it.isArchived && it.includeInNetWorth && held.balanceCounts(it) }.map { balances[it.id] ?: it.openingMinor },
+            held.value { it.price },
+        )
+    }
+
+    /**
+     * Cuentas de tipo «Inversión» que hay que preguntar: sin contestar, activas, en el patrimonio y con algún
+     * activo en ellas o en «Ninguna cuenta». Una pregunta por cuenta, en el orden en que llegan.
+     */
+    fun unanswered(accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>): List<Account> {
+        val held = Valuation(accounts, holdings, trades, null)
+        return accounts.filter {
+            it.kind == AccountKind.Investment && it.investmentBalance == null && !it.isArchived && it.includeInNetWorth &&
+                !held.balanceCounts(it)
+        }
+    }
 
     /**
      * Patrimonio al final de cada uno de los últimos [months] meses, rehecho con el saldo inicial y los movimientos.
@@ -34,29 +72,99 @@ object NetWorth {
      *   movimiento si es anterior (movimientos importados): es el saldo de antes de todos sus movimientos.
      *   Antes de eso la cuenta no existía y suma 0. Sin `createdAt` cuenta desde siempre.
      * - Una cuenta archivada sigue en los meses que terminan antes del día en que se archivó.
-     * - Las inversiones no suman: su valor no es el saldo de ninguna cuenta, no hay precio de cada fin
-     *   de mes y el dinero de una cartera puede estar ya en una cuenta de inversión (se contaría dos veces).
+     * - La cartera, con la regla de [current], mirada a fin de cada mes: participaciones de ese día por el último
+     *   precio conocido ([PriceHistory]). El mes [through] usa el precio actual de cada activo, como [current].
      */
-    fun history(accounts: List<Account>, movements: List<AccountAmount>, months: Int, through: YearMonth): List<NetWorthPoint> {
+    fun history(
+        accounts: List<Account>,
+        movements: List<AccountAmount>,
+        months: Int,
+        through: YearMonth,
+        holdings: List<Holding> = emptyList(),
+        trades: List<InvestmentTrade> = emptyList(),
+        prices: List<HoldingPrice> = emptyList(),
+    ): List<NetWorthPoint> {
         val counted = accounts.filter { it.includeInNetWorth }
         val byAccount = movements.groupBy { it.accountId }
+        val series = holdings.associate { it.id to PriceHistory.points(it, prices, trades) }
         return (months - 1 downTo 0).map { offset ->
             val month = through.minusMonths(offset.toLong())
             val last = month.atEndOfMonth()
+            val held = Valuation(accounts, holdings, trades, last)
             NetWorthPoint.of(
                 month,
                 counted.mapNotNull { a ->
                     if (a.archivedAt != null && !localDay(a.archivedAt).isAfter(last)) return@mapNotNull null
+                    if (!held.balanceCounts(a)) return@mapNotNull null
                     val done = byAccount[a.id].orEmpty().filter { !it.day.isAfter(last) }
                     val opened = a.createdAt == null || !localDay(a.createdAt).isAfter(last)
                     if (!opened && done.isEmpty()) null else a.openingMinor + done.sumOf { it.amountMinor }
                 },
+                held.value { h -> if (offset == 0) h.price else PriceHistory.price(last, series[h.id].orEmpty(), h.price) },
             )
         }
     }
 
     /** Día en la zona del usuario de una marca de tiempo del servidor ("2026-11-02T10:00:00+00:00"). */
-    private fun localDay(timestamp: String): LocalDate = OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+    internal fun localDay(timestamp: String): LocalDate = OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+
+    /** Los activos con participaciones un día (o hoy) y qué saldos de cuentas de inversión dejan de sumar por ellos. */
+    internal class Valuation(accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>, through: LocalDate?) {
+        private val byId = accounts.associateBy { it.id }
+
+        /** Activos no archivados con participaciones, con cuántas. */
+        private val held = holdings.filter { !it.isArchived }
+            .map { it to Position.quantity(it.id, trades, through) }
+            .filter { it.second.signum() > 0 }
+
+        /** Los que suman: no están en una cuenta sin «Contar en el patrimonio». */
+        private val counted = held.filter { (h, _) -> h.accountId?.let(byId::get)?.includeInNetWorth ?: true }
+
+        /** Dónde están los activos con participaciones; nulo = en «Ninguna cuenta» (o en una cuenta que no se conoce). */
+        private val locations: Set<String?> = held.map { (h, _) -> h.accountId?.let(byId::get)?.id }.toSet()
+
+        /** Si el saldo de la cuenta suma (reglas 2 y 3 de la decisión). */
+        fun balanceCounts(account: Account): Boolean {
+            if (account.kind != AccountKind.Investment || account.investmentBalance == InvestmentBalance.Cash) return true
+            return account.id !in locations && null !in locations
+        }
+
+        /** Valor de los activos que suman, con el precio que se elija para cada uno. */
+        fun value(price: (Holding) -> BigDecimal): Long = counted.sumOf { (h, quantity) -> quantity.multiply(price(h)).toMinor() }
+    }
+}
+
+/** Resumen del mes (MonthSummary de STMCore). */
+object MonthSummary {
+    /**
+     * Cuánto ha cambiado el patrimonio en el mes del hogar de [today] hasta hoy: la suma de los movimientos de las cuentas
+     * que cuentan. Una cuenta archivada cuenta hasta el día en que se archivó. Los traspasos entre cuentas propias se anulan.
+     *
+     * Con los activos, también el cambio de valor de la cartera desde el día antes de empezar el mes (si no, comprar un
+     * fondo parecería una pérdida), y sin los movimientos de las cuentas de inversión cuyo saldo no suma hoy (regla de
+     * [NetWorth.current]). Mismos vectores que en iOS (`net_worth.json`, `monthChange`).
+     */
+    fun netWorthChange(
+        accounts: List<Account>,
+        movements: List<AccountAmount>,
+        today: LocalDate,
+        monthStartDay: Int = 1,
+        holdings: List<Holding> = emptyList(),
+        trades: List<InvestmentTrade> = emptyList(),
+        prices: List<HoldingPrice> = emptyList(),
+    ): Long {
+        val now = NetWorth.Valuation(accounts, holdings, trades, null)
+        val counted = accounts.filter { it.includeInNetWorth && now.balanceCounts(it) }.associateBy { it.id }
+        val start = monthContaining(today, monthStartDay).period(monthStartDay).start
+        val before = start.minusDays(1)
+        val series = holdings.associate { it.id to PriceHistory.points(it, prices, trades) }
+        val then = NetWorth.Valuation(accounts, holdings, trades, before)
+        val portfolio = now.value { it.price } - then.value { h -> PriceHistory.price(before, series[h.id].orEmpty(), h.price) }
+        return portfolio + movements.filter { m ->
+            val account = counted[m.accountId] ?: return@filter false
+            !m.day.isBefore(start) && !m.day.isAfter(today) && (account.archivedAt?.let { m.day < NetWorth.localDay(it) } ?: true)
+        }.sumOf { it.amountMinor }
+    }
 }
 
 /** Predicción del patrimonio hasta final de año: sigue el cambio medio mensual de los últimos meses. */

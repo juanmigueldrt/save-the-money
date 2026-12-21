@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -67,27 +68,79 @@ class SharedVectorsTest {
         }
     }
 
+    /** Cuentas, saldos, movimientos, activos, operaciones y precios de un caso de `net_worth.json`. */
+    private class NetWorthData(v: JsonElement) {
+        val accounts = v["accounts"]!!.jsonArray.map {
+            Account(
+                it.str("key"), "home", it.str("key"),
+                kind = it["kind"]?.let { k -> AccountKind.entries.first { e -> e.name.lowercase() == k.jsonPrimitive.content.replace("_", "") } } ?: AccountKind.Checking,
+                openingMinor = it["opening"]?.jsonPrimitive?.long ?: 0,
+                archivedAt = it["archivedAt"]?.jsonPrimitive?.content ?: if (it["archived"]?.jsonPrimitive?.boolean == true) "1970-01-01T00:00:00+00:00" else null,
+                createdAt = it["createdAt"]?.jsonPrimitive?.content,
+                includeInNetWorth = it["includeInNetWorth"]?.jsonPrimitive?.content?.toBooleanStrict() ?: true,
+                balanceIncludes = it["balanceIncludes"]?.jsonPrimitive?.content,
+            )
+        }
+        val balances = v["accounts"]!!.jsonArray.mapNotNull { a -> a["balance"]?.let { a.str("key") to it.jsonPrimitive.long } }.toMap()
+        val movements = v["movements"]?.jsonArray.orEmpty().mapIndexed { i, m ->
+            Movement("m$i", "home", m.str("account"), null, m.str("day"), m["amount"]!!.jsonPrimitive.long, "Movimiento")
+        }
+        val holdings = v["holdings"]?.jsonArray.orEmpty().map {
+            Holding(
+                it.str("key"), "home", it.str("key"), accountId = it["account"]?.jsonPrimitive?.content,
+                price = BigDecimal(it.str("price")), priceOn = it["priceOn"]?.jsonPrimitive?.content,
+                archivedAt = if (it["archived"]?.jsonPrimitive?.boolean == true) "1970-01-01T00:00:00+00:00" else null,
+            )
+        }
+        val trades = v["trades"]?.jsonArray.orEmpty().mapIndexed { i, t ->
+            InvestmentTrade(
+                "t$i", "home", t.str("holding"), t.str("day"), if (t.str("side") == "sell") TradeSide.Sell else TradeSide.Buy,
+                BigDecimal(t.str("quantity")), BigDecimal(t.str("price")),
+            )
+        }
+        val prices = v["prices"]?.jsonArray.orEmpty().mapIndexed { i, p -> HoldingPrice("p$i", "home", p.str("holding"), p.str("day"), BigDecimal(p.str("price"))) }
+
+        private operator fun JsonElement.get(key: String): JsonElement? = jsonObject[key]?.takeUnless { it is JsonNull }
+        private fun JsonElement.str(key: String): String = this[key]!!.jsonPrimitive.content
+    }
+
     @Test
     fun netWorthHistory() {
         for (v in load("net_worth.json", "cases")) {
-            val accounts = v["accounts"]!!.jsonArray.map {
-                Account(
-                    it.str("key"), "home", it.str("key"), openingMinor = it["opening"]!!.jsonPrimitive.long,
-                    archivedAt = it["archivedAt"]?.jsonPrimitive?.content, createdAt = it["createdAt"]?.jsonPrimitive?.content,
-                    includeInNetWorth = it["includeInNetWorth"]?.jsonPrimitive?.content?.toBooleanStrict() ?: true,
-                )
-            }
-            val movements = v["movements"]!!.jsonArray.mapIndexed { i, m ->
-                Movement("m$i", "home", m.str("account"), null, m.str("day"), m["amount"]!!.jsonPrimitive.long, "Movimiento")
-            }
-            val history = NetWorth.history(accounts, movements, v.int("months"), YearMonth.parse(v.str("through")))
+            val d = NetWorthData(v)
+            val through = YearMonth.parse(v.str("through"))
+            val history = NetWorth.history(d.accounts, d.movements, v.int("months"), through, d.holdings, d.trades, d.prices)
             val name = v.str("name")
-            fun expected(key: String) = v[key]!!.jsonArray.map { it.jsonPrimitive.long }
+            fun expected(key: String) = v[key]?.jsonArray?.map { it.jsonPrimitive.long }
             assertEquals(name, expected("assets"), history.map { it.assets })
             assertEquals(name, expected("liabilities"), history.map { it.liabilities })
             assertEquals(name, expected("net"), history.map { it.net })
+            assertEquals(name, expected("investments") ?: List(v.int("months")) { 0L }, history.map { it.investments })
             // ORC-149: con los movimientos reducidos sale el mismo patrimonio.
-            assertEquals(name, history, NetWorth.history(accounts, movements.map(::MovementAmount), v.int("months"), YearMonth.parse(v.str("through"))))
+            assertEquals(name, history, NetWorth.history(d.accounts, d.movements.map(::MovementAmount), v.int("months"), through, d.holdings, d.trades, d.prices))
+        }
+    }
+
+    @Test
+    fun netWorthToday() {
+        for (v in load("net_worth.json", "current")) {
+            val d = NetWorthData(v)
+            val point = NetWorth.current(d.accounts, d.balances, LocalDate.parse("2026-12-21"), d.holdings, d.trades)
+            val name = v.str("name")
+            assertEquals(name, v.long("assets"), point.assets)
+            assertEquals(name, v.long("liabilities"), point.liabilities)
+            assertEquals(name, v.long("investments"), point.investments)
+            assertEquals(name, v.long("net"), point.net)
+            assertEquals(name, v["unanswered"]!!.jsonArray.map { it.jsonPrimitive.content }, NetWorth.unanswered(d.accounts, d.holdings, d.trades).map { it.name })
+        }
+    }
+
+    @Test
+    fun netWorthMonthChange() {
+        for (v in load("net_worth.json", "monthChange")) {
+            val d = NetWorthData(v)
+            val change = MonthSummary.netWorthChange(d.accounts, d.movements, v.date("today"), v.int("monthStartDay"), d.holdings, d.trades, d.prices)
+            assertEquals(v.str("name"), v.long("change"), change)
         }
     }
 
