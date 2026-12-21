@@ -60,3 +60,4 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
 | [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
 | [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, pendientes |
+| [Dinero prestado](decisiones/prestamos.md) | Servidor hecho; las apps, pendientes |
