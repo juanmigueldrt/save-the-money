@@ -40,7 +40,7 @@ versiones antiguas de las apps. Pruebas: `supabase/tests/database/25_orc56_datos
 - **Sales por tu cuenta:** se borra en el momento todo lo que apuntaste en ese hogar (cuentas, movimientos,
   categorías, presupuestos, metas, tarjetas, inversiones, pagos fijos, paneles y préstamos). La app lo avisa antes y no se puede deshacer.
 - **Te quita el dueño:** dejas de ser miembro en el momento, pero tus datos se guardan 30 días. En ese plazo sólo tú
-  puedes exportar tus movimientos; nadie más los ve, tampoco el dueño. Si vuelves a entrar antes, los recuperas.
+  puedes exportar tus cuentas, categorías, movimientos y préstamos; nadie más los ve, tampoco el dueño. Si vuelves a entrar antes, los recuperas.
   A los 30 días ya no se pueden exportar y una tarea diaria los borra.
 - **Se borra tu usuario:** se borran todas tus filas de todos los hogares.
 

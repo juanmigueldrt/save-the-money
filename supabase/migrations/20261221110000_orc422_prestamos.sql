@@ -186,10 +186,53 @@ begin
       and c.relname::text <> all (handled)
     order by c.relname
   loop
-    execute format('delete from public.%I where household_id = $1', t) using target_household;
+    -- Además del RLS, solo lo propio: así una tabla con un borrado más amplio nunca se lleva datos de otros.
+    execute format('delete from public.%I where household_id = $1 and created_by = $2', t)
+      using target_household, (select auth.uid());
   end loop;
 
   insert into public.categories (household_id, name, kind, budget_group, icon)
   select target_household, d.name, d.kind, d.budget_group, d.icon from private.default_categories() d;
+end;
+$$;
+
+-- Exportación en los 30 días tras ser quitado del hogar (ORC-56) ----------------------------------------------------
+
+-- Igual que en 20261127090000_orc56_datos_al_salir.sql, y además sus préstamos: también se borran al acabar el plazo.
+create or replace function public.removed_household_export(target_household uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  if not exists (
+    select 1 from private.removed_members r
+    where r.household_id = target_household and r.user_id = uid
+      and private.removed_until(r.removed_at) > now()
+  ) then
+    raise exception 'no hay datos que exportar de ese hogar' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'accounts', (
+      select coalesce(jsonb_agg(to_jsonb(a) - 'created_by' order by a.name, a.id), '[]'::jsonb)
+      from public.accounts a where a.household_id = target_household and a.created_by = uid),
+    'categories', (
+      select coalesce(jsonb_agg(to_jsonb(c) - 'created_by' order by c.name, c.id), '[]'::jsonb)
+      from public.categories c where c.household_id = target_household and c.created_by = uid),
+    'movements', (
+      select coalesce(jsonb_agg(to_jsonb(t) - 'created_by' order by t.booked_on, t.id), '[]'::jsonb)
+      from public.transactions t where t.household_id = target_household and t.created_by = uid),
+    'loans', (
+      select coalesce(jsonb_agg(to_jsonb(l) - 'created_by' order by l.lent_on, l.id), '[]'::jsonb)
+      from public.loans l where l.household_id = target_household and l.created_by = uid)
+  );
 end;
 $$;

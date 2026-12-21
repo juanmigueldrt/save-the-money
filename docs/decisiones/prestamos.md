@@ -36,4 +36,6 @@ Se añaden a `testdata/vectors/rpc_escrituras.json` cuando una app las llame.
 
 ## Al salir del hogar o empezar de cero
 
-Se borran con el resto de datos de la persona. Desde esta migración, `reset_household` borra además cualquier otra tabla de `public` con `household_id` y `created_by`, salvo los paneles ([paneles.md](paneles.md)).
+Se borran con el resto de datos de la persona. Desde esta migración, `reset_household` borra además lo propio (`created_by` = quien lo pide) de cualquier otra tabla de `public` con `household_id` y `created_by`, salvo los paneles ([paneles.md](paneles.md)). Que «Empezar de cero» borre préstamos y juntas, pero no los paneles, lo confirmó el coordinador del rediseño el 2026-12-21. La prueba `30_orc422_prestamos.test.sql` falla si una de esas tablas no deja borrar a `authenticated`.
+
+Si el propietario quita a alguien del hogar, en los 30 días esa persona puede exportar también sus préstamos (`removed_household_export` devuelve `loans`); después se borran.

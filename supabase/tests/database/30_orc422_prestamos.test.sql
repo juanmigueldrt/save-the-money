@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(30);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000422a', 'ana422@savethemoney.invalid', '{"username":"ana422"}'),
@@ -134,11 +134,35 @@ select pg_temp.logout();
 select is((select count(*)::int from public.loans where created_by = '00000000-0000-0000-0000-00000000422b'), 1,
   'y no los de Bruno');
 
-select pg_temp.login('00000000-0000-0000-0000-00000000422b');
+-- Ana quita a Bruno: en los 30 días puede exportar sus préstamos; nadie más.
+select pg_temp.login('00000000-0000-0000-0000-00000000422a');
 delete from public.household_members where user_id = '00000000-0000-0000-0000-00000000422b';
+select pg_temp.login('00000000-0000-0000-0000-00000000422b');
+select is(
+  (select jsonb_array_length(public.removed_household_export((select id from hogar)) -> 'loans')), 1,
+  'Bruno, quitado, puede exportar sus préstamos en el plazo');
+select is(
+  (select public.removed_household_export((select id from hogar)) -> 'loans' -> 0 ->> 'person'), 'Iván',
+  'con sus datos');
+select pg_temp.logout();
+select is((select count(*)::int from public.loans where created_by = '00000000-0000-0000-0000-00000000422b'), 1,
+  'sus préstamos se guardan mientras dura el plazo');
+update private.removed_members set removed_at = now() - interval '31 days'
+where user_id = '00000000-0000-0000-0000-00000000422b';
+select private.purge_removed_members();
 select pg_temp.logout();
 select is((select count(*)::int from public.loans where created_by = '00000000-0000-0000-0000-00000000422b'), 0,
-  'al salir Bruno del hogar se borran sus préstamos');
+  'al acabar el plazo se borran sus préstamos');
+
+-- El bucle de «Empezar de cero» corre con los permisos de quien lo pide: cada tabla que recoge necesita el permiso
+-- de borrar para authenticated, o «Empezar de cero» fallaría para todos.
+select is(
+  (select coalesce(string_agg(c.relname, ' ' order by c.relname), '') from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'household_id' and not a.attisdropped)
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'created_by' and not a.attisdropped)
+     and not has_table_privilege('authenticated', c.oid, 'delete')),
+  '', 'toda tabla con household_id y created_by deja borrar a authenticated');
 
 select * from finish();
 rollback;
