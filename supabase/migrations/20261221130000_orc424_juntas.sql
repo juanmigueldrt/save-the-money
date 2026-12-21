@@ -21,8 +21,9 @@ as $$
   select coalesce(bool_and(n is not null and length(trim(n)) between 1 and 40), true) from unnest(names) as n;
 $$;
 
-revoke all on function private.valid_names(text[]) from public, anon;
-grant execute on function private.valid_names(text[]) to authenticated;
+-- Va en una restricción, que se comprueba con los permisos de quien escribe la fila (también service_role o una
+-- restauración). Es pura y no lee nada, así que la puede ejecutar cualquiera.
+grant execute on function private.valid_names(text[]) to public;
 
 create table public.savings_circles (
   id uuid primary key default gen_random_uuid(),
@@ -242,3 +243,50 @@ $$;
 
 revoke all on function public.create_savings_circle_contribution(uuid, uuid, uuid, bigint, date) from public, anon;
 grant execute on function public.create_savings_circle_contribution(uuid, uuid, uuid, bigint, date) to authenticated;
+
+-- Exportación en los 30 días tras ser quitado del hogar (ORC-56) ----------------------------------------------------
+
+-- Como en 20261221110000_orc422_prestamos.sql, y además sus juntas con sus aportes.
+create or replace function public.removed_household_export(target_household uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  if not exists (
+    select 1 from private.removed_members r
+    where r.household_id = target_household and r.user_id = uid
+      and private.removed_until(r.removed_at) > now()
+  ) then
+    raise exception 'no hay datos que exportar de ese hogar' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'accounts', (
+      select coalesce(jsonb_agg(to_jsonb(a) - 'created_by' order by a.name, a.id), '[]'::jsonb)
+      from public.accounts a where a.household_id = target_household and a.created_by = uid),
+    'categories', (
+      select coalesce(jsonb_agg(to_jsonb(c) - 'created_by' order by c.name, c.id), '[]'::jsonb)
+      from public.categories c where c.household_id = target_household and c.created_by = uid),
+    'movements', (
+      select coalesce(jsonb_agg(to_jsonb(t) - 'created_by' order by t.booked_on, t.id), '[]'::jsonb)
+      from public.transactions t where t.household_id = target_household and t.created_by = uid),
+    'loans', (
+      select coalesce(jsonb_agg(to_jsonb(l) - 'created_by' order by l.lent_on, l.id), '[]'::jsonb)
+      from public.loans l where l.household_id = target_household and l.created_by = uid),
+    'savings_circles', (
+      select coalesce(jsonb_agg(to_jsonb(c) - 'created_by' order by c.name, c.id), '[]'::jsonb)
+      from public.savings_circles c where c.household_id = target_household and c.created_by = uid),
+    'savings_circle_contributions', (
+      select coalesce(jsonb_agg(to_jsonb(k) - 'created_by' order by k.made_on, k.id), '[]'::jsonb)
+      from public.savings_circle_contributions k where k.household_id = target_household and k.created_by = uid)
+  );
+end;
+$$;

@@ -44,3 +44,5 @@ Se añaden a `testdata/vectors/rpc_escrituras.json` cuando una app las llame.
 ## Al salir del hogar o empezar de cero
 
 Se borran con el resto de datos de la persona: las dos funciones recorren las tablas con `household_id` y `created_by` ([paneles.md](paneles.md), [prestamos.md](prestamos.md)).
+
+Si el propietario quita a alguien del hogar, en los 30 días esa persona puede exportar también sus juntas y sus aportes (`removed_household_export` devuelve `savings_circles` y `savings_circle_contributions`); después se borran.

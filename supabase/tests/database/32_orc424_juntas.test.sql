@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(37);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000424a', 'ana424@savethemoney.invalid', '{"username":"ana424"}'),
@@ -164,11 +164,22 @@ select pg_temp.logout();
 select is((select count(*)::int from public.savings_circles where created_by = '00000000-0000-0000-0000-00000000424b'), 1,
   'y no las de Bruno');
 
-select pg_temp.login('00000000-0000-0000-0000-00000000424b');
+-- Ana quita a Bruno: en los 30 días puede exportar sus juntas; al acabar el plazo se borran.
+select pg_temp.login('00000000-0000-0000-0000-00000000424a');
 delete from public.household_members where user_id = '00000000-0000-0000-0000-00000000424b';
+select pg_temp.login('00000000-0000-0000-0000-00000000424b');
+select is(
+  (select public.removed_household_export((select id from hogar)) -> 'savings_circles' -> 0 ->> 'name'), 'Bote de Bruno',
+  'Bruno, quitado, puede exportar sus juntas en el plazo');
 select pg_temp.logout();
+update private.removed_members set removed_at = now() - interval '31 days'
+where user_id = '00000000-0000-0000-0000-00000000424b';
+select private.purge_removed_members();
+-- La restricción de los nombres vale también para otro rol que no sea authenticated.
+select ok(has_function_privilege('service_role', 'private.valid_names(text[])', 'execute'),
+  'service_role puede comprobar los nombres de los turnos');
 select is((select count(*)::int from public.savings_circles where created_by = '00000000-0000-0000-0000-00000000424b'), 0,
-  'al salir Bruno del hogar se borran sus juntas');
+  'al acabar el plazo se borran sus juntas');
 
 select * from finish();
 rollback;
