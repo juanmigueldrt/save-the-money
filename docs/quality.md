@@ -34,7 +34,7 @@ Si no puedes ejecutar una, dilo en la entrega. CI la cubre cuando haya PR, pero 
 
 - Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
-- Una restauración probada de la copia de seguridad ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
+- Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 
 ## Revisión y seguridad
 
