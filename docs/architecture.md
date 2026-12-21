@@ -1,0 +1,60 @@
+# Arquitectura
+
+El mapa de carpetas está en el [README](../README.md#estructura). Aquí, cómo encajan las piezas.
+
+## Tecnologías
+
+| Parte | Versiones observadas | Dónde se fijan |
+| --- | --- | --- |
+| iPhone y Mac | SwiftUI, Swift 5.10, iOS 17, macOS 14, supabase-swift 2.5.0 o posterior | `project.yml`, `Packages/*/Package.swift` |
+| Android | Kotlin 2.2.20, AGP 8.12.3, Gradle 8.13, JDK 17, SDK 36, minSdk 28, supabase-kt 3.2.6 | `android/build.gradle.kts`, `android/app/build.gradle.kts` |
+| Backend | Supabase con Postgres 17; CLI 3.0.0 en CI | `supabase/config.toml`, `.github/workflows/` |
+
+## Capas
+
+```text
+iPhone y Mac                          Android
+App/Sources (vistas y modelos)        ui/ (screens, modelos, Nav y Route)
+      |                                     |
+STMCore (reglas y protocolos)         data/ (reglas e interfaces)
+      |                                     |
+STMData (supabase-swift)              data/Supabase*.kt (supabase-kt)
+      +------------ PostgREST y Auth -------+
+                         |
+            Postgres: RLS, funciones y triggers
+```
+
+- `STMCore` no depende de SwiftUI ni de Supabase, y por eso se prueba en Linux. Define los servicios que implementan `STMData` y los `InMemory*` del modo demo.
+- `STMUI` guarda colores, tipografías y medidas; depende de `STMCore`.
+- `App/Sources/Services.swift` y `MainActivity.kt` eligen el servidor o el modo demo.
+- Android no comparte código con Swift: repite las reglas en Kotlin. Lo que las mantiene iguales es `testdata/vectors/`.
+- No hay servidor propio ni Edge Functions en el repositorio.
+
+## Vectores compartidos
+
+La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Dos van aparte: `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real.
+
+## Datos y permisos
+
+- Cada fila es de quien la creó (`created_by`) dentro de un hogar. RLS lo aplica en el servidor.
+- El usuario entra con nombre de usuario; el correo es sintético y no recibe mensajes (`supabase/config.toml`).
+- Las altas y los cambios de formularios van por funciones SQL idempotentes.
+- Un trabajo diario de `pg_cron` borra los datos de los miembros quitados cuando vence su plazo.
+
+## Migraciones
+
+1. Archivo nuevo en `supabase/migrations/`, con fecha posterior a la última, y su prueba en `supabase/tests/database/`.
+2. CI la aplica a un Supabase local vacío y ejecuta las pruebas.
+3. Al fusionar en `main`, `deploy-db.yml` lista los cambios, espera la aprobación del dueño y aplica las pendientes.
+
+Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/copias-y-vuelta-atras.md).
+
+## Decisiones
+
+| Documento | Estado |
+| --- | --- |
+| [Escrituras idempotentes](decisiones/escrituras-idempotentes.md) | Hecho |
+| [Totales en el servidor](decisiones/totales-en-servidor.md) | Lectura acelerada; los totales siguen en el dispositivo |
+| [Varias monedas](decisiones/varias-monedas.md) | Sólo los cimientos |
+| [Informes de fallos](decisiones/informes-de-fallos.md) | Registro local hecho; lo demás, por decidir |
+| [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
