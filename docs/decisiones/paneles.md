@@ -1,0 +1,45 @@
+# Paneles y módulos por persona (ORC-421)
+
+Estado: servidor hecho (`20261221090000_orc421_paneles.sql`, pruebas en `28_orc421_paneles.test.sql`). Las apps todavía no lo usan.
+
+## Qué se guarda
+
+- **Panel** (`dashboards`): nombre (de 1 a 24 letras) y posición en «Mis paneles». Cada persona tiene los que quiera.
+- **Módulo** (`dashboard_widgets`): a qué panel pertenece, tipo, tamaño (`1x1`, `2x1` o `2x2`), posición dentro del panel y unos ajustes pequeños (`settings`, un objeto JSON de hasta 2 KB; por ejemplo, qué meta enseña). Hasta 50 por panel.
+- Se guarda **el orden, no coordenadas**. Cada pantalla coloca los módulos en su rejilla siguiendo ese orden: dos columnas en el móvil, más en el Mac. Así el mismo panel vale en los dos sin guardar dos disposiciones.
+- Qué panel está abierto es de cada dispositivo y no se guarda en el servidor.
+
+## Quién lo ve
+
+Como todo desde la privacidad por usuario: un panel y sus módulos sólo los ve y los cambia quien los creó. Otro miembro del hogar no los ve, tampoco el propietario. Un módulo sólo puede ir en un panel propio del mismo hogar.
+
+## Cómo escriben las apps
+
+Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
+
+| Para | Función | Notas |
+| --- | --- | --- |
+| Crear un panel (vacío, desde una plantilla o como copia) | `create_dashboard(dashboard, household, label, place, widgets)` | El panel y sus módulos en una sola transacción. Repetirlo devuelve lo guardado sin tocar los módulos; con otro nombre u otro hogar, `STM01`. |
+| Renombrar o mover en «Mis paneles» | `update_dashboard(dashboard, seen, label, place)` | `place` nulo deja la posición. `STM05` si cambió. |
+| Añadir, quitar, reordenar o cambiar el tamaño | `save_dashboard_widgets(dashboard, seen, widgets)` | Sustituye la lista entera. `STM05` si otro dispositivo guardó antes: la app recarga y avisa. |
+| Pasar un módulo a otro panel | `save_dashboard_widgets` del panel de destino con el módulo dentro | El módulo sale del panel de origen, que cambia de versión. |
+| Borrar un panel | `delete` directo | Se llevan sus módulos. |
+
+`widgets` es una lista en orden: `[{"id": "…", "kind": "loans", "size": "2x1", "settings": {}}, …]`. El identificador de cada módulo lo elige la app y se conserva al moverlo.
+
+Las funciones no están en `testdata/vectors/rpc_escrituras.json` porque ninguna app las llama todavía; se añaden en la tarea que las use, junto con sus pruebas en las dos plataformas.
+
+## Tipos de módulo
+
+El servidor sólo exige un nombre corto en minúsculas: la lista la llevan las apps, para no necesitar una migración por cada módulo nuevo. Nombres previstos según el diseño: `total_balance`, `payments`, `loans`, `subscriptions`, `savings`, `goal`, `compare`, `weekly_spending`, `budget`, `cards`, `net_worth`, `assistant`.
+
+Una app que recibe un tipo que no conoce **lo salta** sin fallar y sin borrarlo: puede haberlo creado una versión más nueva en otro dispositivo. Al guardar la disposición, lo conserva en la lista.
+
+## Primer uso
+
+Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Así dos dispositivos que se abren a la vez no crean dos «Diario».
+
+## Al salir del hogar o empezar de cero
+
+- **Salir, ser quitado o borrar la cuenta:** se borran como el resto de datos ([SECURITY.md](../../SECURITY.md#qué-pasa-con-tus-datos-al-dejar-un-hogar)). Desde esta migración, `private.purge_member_data` borra además cualquier otra tabla de `public` con `household_id` y `created_by`, para que una tabla nueva no se quede con datos de quien ya no es miembro.
+- **Empezar de cero:** los paneles se quedan. Son cómo quiere ver la app, no datos; un módulo que enseñaba algo borrado sale vacío.
