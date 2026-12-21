@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(50);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000421a', 'ana421@savethemoney.invalid', '{"username":"ana421"}'),
@@ -100,8 +100,7 @@ select throws_ok(
        0::smallint) $$,
   '23505', null, 'Bruno no puede usar el identificador de un panel de Ana');
 select throws_ok(
-  $$ select public.update_dashboard('42100000-0000-0000-0000-000000000001',
-       (select updated_at from public.dashboards where id = '42100000-0000-0000-0000-000000000001'), 'Mío', 0::smallint) $$,
+  $$ select public.update_dashboard('42100000-0000-0000-0000-000000000001', now(), 'Mío', 0::smallint) $$,
   'STM05', null, 'ni cambiarle el nombre');
 select throws_ok(
   $$ select public.save_dashboard_widgets('42100000-0000-0000-0000-000000000001', now(), '[]'::jsonb) $$,
@@ -190,6 +189,15 @@ select throws_ok(
        '{"id":"x"}'::jsonb) $$,
   '22023', null, 'los módulos van en una lista');
 
+select lives_ok(
+  $$ select public.save_dashboard_widgets('42100000-0000-0000-0000-000000000001', (select seen from version),
+       '[{"id":"42110000-0000-0000-0000-000000000003","kind":"loans","size":"2x1","settings":null},
+         {"id":"42110000-0000-0000-0000-000000000001","kind":"total_balance","size":"2x1"},
+         {"id":"42110000-0000-0000-0000-000000000006","kind":"subscriptions","size":"2x1"}]'::jsonb) $$,
+  '"settings": null cuenta como sin ajustes');
+select is((select settings from public.dashboard_widgets where id = '42110000-0000-0000-0000-000000000003'), '{}'::jsonb,
+  'y se guarda como un objeto vacío');
+
 -- «Pasar a otro panel»: el módulo de Préstamos pasa de «Día a día» a «Ahorro».
 select lives_ok(
   $$ select public.save_dashboard_widgets('42100000-0000-0000-0000-000000000002',
@@ -222,6 +230,25 @@ select is((select count(*)::int from public.dashboards where created_by = '00000
 delete from auth.users where id = '00000000-0000-0000-0000-00000000421a';
 select is((select count(*)::int from public.dashboard_widgets where created_by = '00000000-0000-0000-0000-00000000421a'), 0,
   'al borrar a Ana no queda ningún módulo suyo');
+
+-- El borrado genérico al salir del hogar recoge toda tabla de public con household_id y created_by. Cada una tiene
+-- que ser de verdad «de quien la creó»: con RLS y con un borrado que solo deja tocar lo propio (is_mine). Una tabla
+-- nueva que no lo cumpla hace fallar esta prueba, y hay que decidir antes si su salida debe borrarla.
+select pg_temp.logout();
+select is(
+  (select coalesce(string_agg(c.relname, ' ' order by c.relname), '') from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'household_id' and not a.attisdropped)),
+  '', 'toda tabla de public con household_id tiene RLS');
+select is(
+  (select coalesce(string_agg(c.relname, ' ' order by c.relname), '') from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'household_id' and not a.attisdropped)
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'created_by' and not a.attisdropped)
+     and not exists (select 1 from pg_policies p
+                     where p.schemaname = 'public' and p.tablename = c.relname and p.cmd = 'DELETE'
+                       and p.qual like '%is_mine(%')),
+  '', 'toda tabla con household_id y created_by solo deja borrar lo propio (is_mine)');
 
 select * from finish();
 rollback;

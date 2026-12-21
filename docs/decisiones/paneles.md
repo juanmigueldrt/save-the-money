@@ -25,7 +25,7 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 | Pasar un módulo a otro panel | `save_dashboard_widgets` del panel de destino con el módulo dentro | El módulo sale del panel de origen, que cambia de versión. |
 | Borrar un panel | `delete` directo | Se llevan sus módulos. |
 
-`widgets` es una lista en orden: `[{"id": "…", "kind": "loans", "size": "2x1", "settings": {}}, …]`. El identificador de cada módulo lo elige la app y se conserva al moverlo.
+`widgets` es una lista en orden: `[{"id": "…", "kind": "loans", "size": "2x1", "settings": {}}, …]`. Sin `settings`, o con `"settings": null`, se guarda `{}`. El identificador de cada módulo lo elige la app y se conserva al moverlo.
 
 Las funciones no están en `testdata/vectors/rpc_escrituras.json` porque ninguna app las llama todavía; se añaden en la tarea que las use, junto con sus pruebas en las dos plataformas.
 
@@ -41,5 +41,5 @@ Nadie tiene paneles al principio. La app enseña el panel de partida sin guardar
 
 ## Al salir del hogar o empezar de cero
 
-- **Salir, ser quitado o borrar la cuenta:** se borran como el resto de datos ([SECURITY.md](../../SECURITY.md#qué-pasa-con-tus-datos-al-dejar-un-hogar)). Desde esta migración, `private.purge_member_data` borra además cualquier otra tabla de `public` con `household_id` y `created_by`, para que una tabla nueva no se quede con datos de quien ya no es miembro.
-- **Empezar de cero:** los paneles se quedan. Son cómo quiere ver la app, no datos; un módulo que enseñaba algo borrado sale vacío.
+- **Salir, ser quitado o borrar la cuenta:** se borran como el resto de datos ([SECURITY.md](../../SECURITY.md#qué-pasa-con-tus-datos-al-dejar-un-hogar)). Desde esta migración, `private.purge_member_data` borra además cualquier otra tabla de `public` con `household_id` y `created_by`, para que una tabla nueva no se quede con datos de quien ya no es miembro. La prueba `28_orc421_paneles.test.sql` falla si una tabla de `public` con `household_id` no tiene RLS, o si una con `household_id` y `created_by` no limita su borrado a lo propio (`is_mine`): así, añadir una tabla obliga a decidir.
+- **Empezar de cero:** los paneles se quedan (confirmado por el coordinador del rediseño el 2026-12-21). Son cómo quiere ver la app, no datos; un módulo que enseñaba algo borrado sale vacío.

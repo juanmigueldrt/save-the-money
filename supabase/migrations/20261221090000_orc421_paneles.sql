@@ -128,7 +128,7 @@ begin
 
   insert into public.dashboard_widgets (id, household_id, dashboard_id, kind, size, position, settings)
   select (e ->> 'id')::uuid, household, target, e ->> 'kind', e ->> 'size', (n - 1)::smallint,
-         coalesce(e -> 'settings', '{}'::jsonb)
+         coalesce(nullif(e -> 'settings', 'null'::jsonb), '{}'::jsonb)
   from jsonb_array_elements(widgets) with ordinality as l (e, n);
 end;
 $$;
