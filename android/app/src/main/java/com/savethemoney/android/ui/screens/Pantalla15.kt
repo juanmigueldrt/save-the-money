@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +58,7 @@ import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoCategoria
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -109,7 +110,7 @@ fun Pantalla15(nav: Nav) {
         FilledField("Ingresos previstos", income, { income = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
         Spacer(Modifier.height(16.dp))
         StmCard(color = c.surfaceContainerHighest) {
-            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Reparto ${template.needs}/${template.wants}/${template.savings}", Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
                 SmallTonalBtn("Aplicar") { template = BudgetTemplate.FiftyThirtyTwenty }
             }
@@ -196,7 +197,7 @@ fun Pantalla15(nav: Nav) {
 }
 
 @Composable
-private fun LeadIconGrupo(icon: ImageVector, group: BudgetGroup) {
+private fun LeadIconGrupo(icon: Icono, group: BudgetGroup) {
     val c = Stm.colors
     when (group) {
         BudgetGroup.Wants -> LeadIcon(icon, c.tertiaryContainer, c.onTertiaryContainer)
@@ -230,7 +231,7 @@ private fun CampoLimite(categoria: String, value: String, onChange: (String) -> 
 private fun SmallTonalBtn(label: String, onClick: () -> Unit) {
     val c = Stm.colors
     Box(
-        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(c.secondaryContainer).tap(onClick = onClick)
+        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).background(c.secondaryContainer).tap(onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

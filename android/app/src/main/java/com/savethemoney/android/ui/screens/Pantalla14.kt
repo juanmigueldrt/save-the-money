@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -183,7 +184,7 @@ private fun CategoryLine(line: CategoryLine, onClick: () -> Unit) {
         else -> "${Money.format(line.spent, decimals = false, symbol = false)} de ${Money.format(limit, decimals = false)}"
     }
     Column(Modifier.fillMaxWidth().tap(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             if (line.isOver) LeadIcon(icon, c.errorContainer, c.onErrorContainer) else LeadIcon(icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -195,7 +196,7 @@ private fun CategoryLine(line: CategoryLine, onClick: () -> Unit) {
         // La barra ocupa % × (348 − 14) dp en el diseño, no el ancho entero.
         line.fraction?.let { f ->
             Spacer(Modifier.height(8.dp))
-            if (line.isOver) Progress(f * 334 / 348, color = c.error, track = c.errorContainer) else Progress(f * 334 / 348)
+            if (line.isOver) Progress(f * 334 / 348, color = c.error) else Progress(f * 334 / 348)
         }
         if (line.carried != 0L) {
             Spacer(Modifier.height(4.dp))

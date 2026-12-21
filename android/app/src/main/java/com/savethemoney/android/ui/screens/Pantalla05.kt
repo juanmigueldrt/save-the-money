@@ -357,7 +357,7 @@ private fun BarraSeleccion(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn("Revisado", onRevisado, kind = BtnKind.Tonal, icon = StmIcons.check, enabled = cuantos > 0)
-            Btn("Editar", onEditar, kind = BtnKind.Outlined, icon = StmIcons.tune, enabled = cuantos > 0)
+            Btn("Editar", onEditar, kind = BtnKind.Outlined, icon = StmIcons.edit, enabled = cuantos > 0)
             Spacer(Modifier.weight(1f))
             Btn("Borrar", onBorrar, kind = BtnKind.Error, icon = StmIcons.delete, enabled = cuantos > 0)
         }

@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.Pill
+import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
@@ -76,7 +77,7 @@ fun Pantalla17(nav: Nav) {
         Spacer(Modifier.height(4.dp))
         Pill("${euros(cambio, signed = true)} $tramo", positive = cambio >= 0, icon = if (cambio >= 0) StmIcons.arrowUpward else null)
         Spacer(Modifier.height(20.dp))
-        SegmentedWrap(listOf("1M", "6M", "1A", "Todo"), range) { range = it }
+        Segmented(listOf("1M", "6M", "1A", "Todo"), range, { range = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
         StmCard {
             LineChart(normalizar(historia.map { it.net }), plotHeight = 160.dp)
@@ -128,7 +129,7 @@ fun Pantalla17(nav: Nav) {
         // El diseño no dibuja cómo se llega a estas dos; en iOS están en el mismo apartado.
         Spacer(Modifier.height(16.dp))
         ListCard {
-            ListItem("Informes", leading = { LeadIcon(StmIcons.monitoring) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Informes) })
+            ListItem("Informes", leading = { LeadIcon(StmIcons.description) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Informes) })
             Divider()
             ListItem("Score crediticio", leading = { LeadIcon(StmIcons.creditScore) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Score) })
         }
