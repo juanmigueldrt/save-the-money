@@ -1,0 +1,25 @@
+# Nada de secretos, archivos generados ni dependencias.
+.git/
+.claude/
+graphify-out/
+.build/
+build/
+DerivedData/
+.gradle/
+.kotlin/
+*.xcodeproj/
+.env
+.env.*
+Config/Secrets.xcconfig
+android/local.properties
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.log
+.swiftlint-baseline.json
+android/app/lint-baseline.xml
+android/app/config/ktlint/baseline.xml
+android/design/screens.json
