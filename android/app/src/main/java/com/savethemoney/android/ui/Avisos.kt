@@ -106,7 +106,7 @@ class LocalNotifier(private val context: Context) : Notifier {
         )
         manager.notify(
             id.hashCode(),
-            Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle(title)
+            Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_aviso).setContentTitle(title)
                 .setContentText(body).setStyle(Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).build(),
         )
         return true
