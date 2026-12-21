@@ -117,8 +117,10 @@ object NetWorth {
             .map { it to Position.quantity(it.id, trades, through) }
             .filter { it.second.signum() > 0 }
 
-        /** Los que suman: no están en una cuenta sin «Contar en el patrimonio». */
-        /** Un activo en otra moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera. */
+        /**
+         * Los que suman: no están en una cuenta sin «Contar en el patrimonio». Un activo en otra
+         * moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera.
+         */
         private val counted = held.filter { (h, _) -> h.currency == Region.CURRENCY && (h.accountId?.let(byId::get)?.includeInNetWorth ?: true) }
 
         /** Dónde están los activos con participaciones; nulo = en «Ninguna cuenta» (o en una cuenta que no se conoce). */
