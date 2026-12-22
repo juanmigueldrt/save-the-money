@@ -58,3 +58,4 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Varias monedas](decisiones/varias-monedas.md) | Sólo los cimientos |
 | [Informes de fallos](decisiones/informes-de-fallos.md) | Registro local hecho; lo demás, por decidir |
 | [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
+| [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
