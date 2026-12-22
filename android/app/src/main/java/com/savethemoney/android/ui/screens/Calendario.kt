@@ -31,6 +31,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
@@ -148,8 +149,7 @@ fun Pantalla43(nav: Nav) {
 
 @Composable
 private fun FilaPagoPrevisto(p: CalendarPayment, detalle: String) {
-    val c = Stm.colors
     ListItem(p.name, detalle, trailing = {
-        Text(Money.format(p.amount, signed = true), style = StmType.labelLarge, color = if (p.amount > 0) c.success else c.onSurface)
+        Importe(p.amount)
     })
 }

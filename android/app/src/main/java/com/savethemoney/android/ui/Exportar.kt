@@ -39,12 +39,12 @@ fun escribirPdfPagos(bills: MonthlyBills, hogar: String, hoy: LocalDate, destino
     val ancho = 595
     val alto = 842
     val margen = 40f
-    val tinta = Color.rgb(0x22, 0x20, 0x1D)
-    val gris = Color.rgb(0x6F, 0x6A, 0x63)
+    val tinta = Color.rgb(0x1E, 0x1E, 0x1E)
+    val gris = Color.rgb(0x5F, 0x5F, 0x5F)
     val texto = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = tinta; textSize = 11f }
     val nota = TextPaint(texto).apply { color = gris; textSize = 10f }
-    val titulo = TextPaint(texto).apply { typeface = Typeface.SERIF; textSize = 24f }
-    val linea = Paint().apply { color = Color.rgb(0xDD, 0xD8, 0xD2); strokeWidth = 0.5f }
+    val titulo = TextPaint(texto).apply { typeface = Typeface.DEFAULT_BOLD; textSize = 24f }
+    val linea = Paint().apply { color = Color.rgb(0xE0, 0xE0, 0xE0); strokeWidth = 0.5f }
     val caja = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gris; style = Paint.Style.STROKE; strokeWidth = 1f }
     val columnas = floatArrayOf(margen, 150f, 345f)
     val derecha = 505f

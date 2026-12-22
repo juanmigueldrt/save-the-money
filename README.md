@@ -123,3 +123,5 @@ rutas bajo `/repo`, por eso CI y el comando de arriba montan el repo en esa ruta
 El diseño sigue el manual "Estilo Monarch" v2. Los títulos usan Source Serif 4
 (licencia SIL OFL 1.1), incluida en `Packages/STMUI/Sources/STMUI/Fonts`; el resto
 del texto usa la fuente del sistema (SF Pro) con Dynamic Type.
+Android usa Inter (también SIL OFL 1.1), con su licencia en
+`android/app/src/main/assets/licencias`.
