@@ -1,6 +1,6 @@
 # Entorno y comprobaciones
 
-Estado a 21-12-2026. Rutas genéricas a propósito: el repositorio es público.
+Estado a 22-12-2026. Rutas genéricas a propósito: el repositorio es público.
 
 ## Servidor Linux
 
@@ -12,21 +12,32 @@ Estado a 21-12-2026. Rutas genéricas a propósito: el repositorio es público.
 | gitleaks 8.21.2 | Instalado, la misma versión que CI |
 | pre-commit | Instalado. Falta `pre-commit install` en cada clon |
 | Docker | **No instalado** |
-| Swift | **No instalado** |
+| Swift 6.0.3 | Instalado en `~/.local/opt/swift-6.0.3`, sólo para el usuario y fuera del `PATH`. La misma versión que la imagen de CI |
 
 ### Se puede hacer
 
 - Editar todo el código, las migraciones y los documentos.
 - Pasar gitleaks.
+- Pasar las pruebas de STMCore con `tools/test-stmcore-linux.sh`. `STMData`, `STMUI` y la app necesitan un Mac.
 - Compilar Android y ejecutar sus pruebas, Lint y ktlint. Con recursos compartidos, espera tu turno para Gradle y no arranques más de un emulador.
 
 ### Cuando haya Docker
 
 - `supabase start`, `supabase test db` y los scripts de `supabase/tests/api/`.
 - SwiftLint, con el comando del [README](../README.md#pruebas-compartidas-y-ci).
-- Pruebas de STMCore con la imagen que usa CI, `swift:6.0-jammy`.
 
-Hasta entonces, esas tres comprobaciones sólo corren en CI o en otra máquina.
+Hasta entonces, esas comprobaciones sólo corren en CI o en otra máquina.
+
+### Swift sin sudo
+
+Para repetir la instalación en Ubuntu x86_64. Todo queda en `~/.local/opt/swift-6.0.3`:
+
+1. Descarga de `https://download.swift.org/swift-6.0.3-release/ubuntu2204/swift-6.0.3-RELEASE/` el archivo `swift-6.0.3-RELEASE-ubuntu22.04.tar.gz` y su `.sig`. Comprueba la firma con las claves de `https://www.swift.org/keys/all-keys.asc`; la huella es `52BB7E3DE28A71BE22EC05FFEF80A866B47A981F`.
+2. Extráelo en `~/.local/opt/swift-6.0.3` con `--strip-components=1`.
+3. Si no hay GCC, baja `libgcc-13-dev` y `libstdc++-13-dev` con `apt-get download`, ábrelos con `dpkg-deb -x` y copia su `usr/lib/gcc` en `usr/lib/gcc` de la carpeta de Swift. Hace falta `libc6-dev` en el sistema.
+4. Si falta `libxml2.so.2` (Ubuntu 26.04), copia `libxml2.so.2*`, `libicuuc.so.70*` y `libicudata.so.70*` de los paquetes `libxml2` y `libicu70` de Ubuntu 22.04 en la subcarpeta `compat`. El script la añade a `LD_LIBRARY_PATH` sólo para las pruebas.
+
+Para deshacerla: `rm -rf ~/.local/opt/swift-6.0.3 ~/.cache/org.swift.swiftpm ~/.swiftpm` y, en el repositorio, `rm -rf Packages/STMCore/.build`. No se ha tocado el sistema ni el perfil de la shell.
 
 ## Mac con Xcode
 
@@ -57,4 +68,4 @@ Las reglas de la plantilla sobre Next.js, Drizzle, Zod y Vercel se han quitado: 
 - gitleaks sobre el historial y sobre los archivos.
 - Lectura del código, los flujos de CI y los documentos.
 
-No se ejecutaron Gradle, el emulador, las pruebas de Swift, las de Supabase ni SwiftLint. Los comandos de estos documentos salen del README y de CI.
+No se ejecutaron Gradle, el emulador, las pruebas de Swift, las de Supabase ni SwiftLint. Los comandos de estos documentos salen del README y de CI. Las pruebas de STMCore se pasaron después en Linux, el 22-12-2026.
