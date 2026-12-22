@@ -1,6 +1,21 @@
 import XCTest
 @testable import STMCore
 
+/// Cuentas, activos, operaciones y precios de `net_worth.json`, con los identificadores por su clave.
+private struct NetWorthInput: Decodable {
+    struct Acc: Decodable {
+        var key: String; var opening: Int?; var balance: Int?; var kind: String?; var balanceIncludes: String?
+        var createdAt: String?; var archivedAt: String?; var archived: Bool?; var includeInNetWorth: Bool?
+    }
+    struct Move: Decodable { var account: String; var day: String; var amount: Int }
+    struct Hold: Decodable {
+        var key: String; var account: String?; var currency: String?; var price: String; var priceOn: String?; var archived: Bool?
+    }
+    struct Trade: Decodable { var holding: String; var day: String; var side: String; var quantity: String; var price: String }
+    struct Price: Decodable { var holding: String; var day: String; var price: String }
+    var accounts: [Acc]; var movements: [Move]?; var holdings: [Hold]?; var trades: [Trade]?; var prices: [Price]?
+}
+
 /// Vectores de `testdata/vectors/`, compartidos con Android (SharedVectorsTest.kt).
 /// Si uno falla aquí y no allí (o al revés), iOS y Android ya no calculan lo mismo.
 final class SharedVectorsTests: XCTestCase {
@@ -56,42 +71,116 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    private struct NetWorthData {
+        var accounts: [Account] = []
+        var balances: [UUID: Money] = [:]
+        var movements: [Movement] = []
+        var holdings: [Holding] = []
+        var trades: [InvestmentTrade] = []
+        var prices: [HoldingPrice] = []
+        var ids: [String: UUID] = [:]
+    }
+
+    private func netWorthData(_ v: NetWorthInput) throws -> NetWorthData {
+        let home = UUID()
+        func instant(_ text: String?) throws -> Date? { try text.map { try XCTUnwrap(ISO8601DateFormatter().date(from: $0)) } }
+        func decimal(_ text: String) throws -> Decimal { try XCTUnwrap(Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))) }
+        var d = NetWorthData()
+        d.accounts = try v.accounts.map { a -> Account in
+            let archived = try instant(a.archivedAt) ?? (a.archived == true ? Date(timeIntervalSince1970: 0) : nil)
+            let account = Account(householdId: home, name: a.key, kind: try a.kind.map { try XCTUnwrap(AccountKind(rawValue: $0)) } ?? .checking,
+                                  openingBalance: Money(minor: a.opening ?? 0), archivedAt: archived,
+                                  includeInNetWorth: a.includeInNetWorth ?? true, createdAt: try instant(a.createdAt),
+                                  balanceIncludes: try a.balanceIncludes.map { try XCTUnwrap(InvestmentBalance(rawValue: $0)) })
+            d.ids[a.key] = account.id
+            if let balance = a.balance { d.balances[account.id] = Money(minor: balance) }
+            return account
+        }
+        d.movements = try (v.movements ?? []).map {
+            Movement(householdId: home, accountId: try XCTUnwrap(d.ids[$0.account]), categoryId: nil,
+                     bookedOn: day($0.day), amount: Money(minor: $0.amount), description: "Movimiento")
+        }
+        d.holdings = try (v.holdings ?? []).map { h -> Holding in
+            let holding = Holding(householdId: home, name: h.key, currency: h.currency ?? AppRegion.currency, accountId: try h.account.map { try XCTUnwrap(d.ids[$0]) },
+                                  price: try decimal(h.price), priceOn: h.priceOn.map(day),
+                                  archivedAt: h.archived == true ? Date(timeIntervalSince1970: 0) : nil)
+            d.ids[h.key] = holding.id
+            return holding
+        }
+        d.trades = try (v.trades ?? []).map {
+            InvestmentTrade(householdId: home, holdingId: try XCTUnwrap(d.ids[$0.holding]), tradedOn: day($0.day),
+                            side: try XCTUnwrap(TradeSide(rawValue: $0.side)), quantity: try decimal($0.quantity),
+                            price: try decimal($0.price))
+        }
+        d.prices = try (v.prices ?? []).map {
+            HoldingPrice(householdId: home, holdingId: try XCTUnwrap(d.ids[$0.holding]), pricedOn: day($0.day),
+                         price: try decimal($0.price))
+        }
+        return d
+    }
+
     func testNetWorthHistory() throws {
         struct File: Decodable { var cases: [Case] }
         struct Case: Decodable {
-            var name: String; var through: String; var months: Int; var accounts: [Acc]; var movements: [Move]
-            var assets: [Int]; var liabilities: [Int]; var net: [Int]
+            var name: String; var through: String; var months: Int
+            var assets: [Int]; var liabilities: [Int]; var net: [Int]; var investments: [Int]?
         }
-        struct Acc: Decodable {
-            var key: String; var opening: Int; var createdAt: String?; var archivedAt: String?; var includeInNetWorth: Bool?
-        }
-        struct Move: Decodable { var account: String; var day: String; var amount: Int }
+        struct Inputs: Decodable { var cases: [NetWorthInput] }
         let file: File = try load("net_worth.json")
+        let inputs: Inputs = try load("net_worth.json")
         XCTAssertFalse(file.cases.isEmpty)
-        let home = UUID()
-        func instant(_ text: String?) throws -> Date? { try text.map { try XCTUnwrap(ISO8601DateFormatter().date(from: $0)) } }
-        for v in file.cases {
-            var ids: [String: UUID] = [:]
-            let accounts = try v.accounts.map { a -> Account in
-                let account = Account(householdId: home, name: a.key, openingBalance: Money(minor: a.opening),
-                                      archivedAt: try instant(a.archivedAt), includeInNetWorth: a.includeInNetWorth ?? true,
-                                      createdAt: try instant(a.createdAt))
-                ids[a.key] = account.id
-                return account
-            }
-            let movements = try v.movements.map {
-                Movement(householdId: home, accountId: try XCTUnwrap(ids[$0.account]), categoryId: nil,
-                         bookedOn: day($0.day), amount: Money(minor: $0.amount), description: "Movimiento")
-            }
+        for (v, input) in zip(file.cases, inputs.cases) {
+            let d = try netWorthData(input)
             let through = day(v.through + "-01")
-            let history = NetWorth.history(accounts: accounts, movements: movements, months: v.months,
-                                           through: MonthKey(year: through.year, month: through.month))
+            let month = MonthKey(year: through.year, month: through.month)
+            let history = NetWorth.history(accounts: d.accounts, movements: d.movements, months: v.months, through: month,
+                                           holdings: d.holdings, trades: d.trades, prices: d.prices)
             XCTAssertEqual(history.map(\.assets.minor), v.assets, v.name)
             XCTAssertEqual(history.map(\.liabilities.minor), v.liabilities, v.name)
             XCTAssertEqual(history.map(\.net.minor), v.net, v.name)
+            XCTAssertEqual(history.map(\.investments.minor), v.investments ?? Array(repeating: 0, count: v.months), v.name)
             // ORC-149: con los movimientos reducidos sale el mismo patrimonio.
-            XCTAssertEqual(NetWorth.history(accounts: accounts, amounts: movements.map(MovementAmount.init), months: v.months,
-                                            through: MonthKey(year: through.year, month: through.month)), history, v.name)
+            XCTAssertEqual(NetWorth.history(accounts: d.accounts, amounts: d.movements.map(MovementAmount.init), months: v.months,
+                                            through: month, holdings: d.holdings, trades: d.trades, prices: d.prices),
+                           history, v.name)
+        }
+    }
+
+    func testNetWorthToday() throws {
+        struct File: Decodable { var current: [Case] }
+        struct Case: Decodable {
+            var name: String; var assets: Int; var liabilities: Int; var investments: Int; var net: Int; var unanswered: [String]
+        }
+        struct Inputs: Decodable { var current: [NetWorthInput] }
+        let file: File = try load("net_worth.json")
+        let inputs: Inputs = try load("net_worth.json")
+        XCTAssertFalse(file.current.isEmpty)
+        for (v, input) in zip(file.current, inputs.current) {
+            let d = try netWorthData(input)
+            let point = NetWorth.current(accounts: d.accounts, balances: d.balances, today: day("2026-12-21"),
+                                         holdings: d.holdings, trades: d.trades)
+            XCTAssertEqual(point.assets.minor, v.assets, v.name)
+            XCTAssertEqual(point.liabilities.minor, v.liabilities, v.name)
+            XCTAssertEqual(point.investments.minor, v.investments, v.name)
+            XCTAssertEqual(point.net.minor, v.net, v.name)
+            XCTAssertEqual(NetWorth.unanswered(accounts: d.accounts, holdings: d.holdings, trades: d.trades).map(\.name),
+                           v.unanswered, v.name)
+        }
+    }
+
+    func testNetWorthMonthChange() throws {
+        struct File: Decodable { var monthChange: [Case] }
+        struct Case: Decodable { var name: String; var today: String; var monthStartDay: Int; var change: Int }
+        struct Inputs: Decodable { var monthChange: [NetWorthInput] }
+        let file: File = try load("net_worth.json")
+        let inputs: Inputs = try load("net_worth.json")
+        XCTAssertFalse(file.monthChange.isEmpty)
+        for (v, input) in zip(file.monthChange, inputs.monthChange) {
+            let d = try netWorthData(input)
+            let change = MonthSummary.netWorthChange(accounts: d.accounts, movements: d.movements, today: day(v.today),
+                                                     monthStartDay: v.monthStartDay, holdings: d.holdings,
+                                                     trades: d.trades, prices: d.prices)
+            XCTAssertEqual(change.minor, v.change, v.name)
         }
     }
 

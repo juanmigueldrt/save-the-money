@@ -59,3 +59,4 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Informes de fallos](decisiones/informes-de-fallos.md) | Registro local hecho; lo demás, por decidir |
 | [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
 | [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
+| [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, pendientes |

@@ -343,7 +343,7 @@ object PriceHistory {
         return byDay.map { it.key to it.value }
     }
 
-    private fun price(day: LocalDate, points: List<Pair<LocalDate, BigDecimal>>, fallback: BigDecimal) =
+    internal fun price(day: LocalDate, points: List<Pair<LocalDate, BigDecimal>>, fallback: BigDecimal) =
         points.lastOrNull { !it.first.isAfter(day) }?.second ?: points.firstOrNull()?.second ?: fallback
 
     fun evolution(holdings: List<Holding>, prices: List<HoldingPrice>, trades: List<InvestmentTrade>, range: ChartRange, today: LocalDate): List<PortfolioPoint> {
