@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
@@ -64,6 +66,7 @@ import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import java.time.Instant
 import java.time.LocalDate
@@ -163,15 +166,15 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
         partes.joinToString(" · "),
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    Money.format(m.amountMinor, signed = true), style = StmType.labelLarge, textAlign = TextAlign.End,
-                    color = when {
-                        m.excluded -> c.onSurfaceVariant
-                        !m.isExpense && Vista.ingresosEnVerde -> c.success
-                        else -> c.onSurface
-                    },
-                    textDecoration = if (m.excluded) TextDecoration.LineThrough else null,
-                )
+                if (m.excluded) {
+                    Text(
+                        Money.format(m.amountMinor, signed = true), style = StmType.labelLarge, textAlign = TextAlign.End,
+                        color = c.onSurfaceVariant, textDecoration = TextDecoration.LineThrough,
+                    )
+                } else {
+                    // Una transferencia no es gasto ni ingreso.
+                    Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde))
+                }
                 if (m.excluded || m.isReviewed) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (m.excluded) StmIcon(StmIcons.visibilityOff, c.onSurfaceVariant, size = 16.dp, contentDescription = "Excluido del presupuesto")
@@ -268,8 +271,8 @@ internal fun CampoBusqueda(value: String, onValueChange: (String) -> Unit, place
     val foco = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { foco.requestFocus() }
     Row(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(56.dp)
-            .border(1.dp, c.outline, RoundedCornerShape(4.dp)).padding(horizontal = 16.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 56.dp)
+            .background(c.surfaceContainerLowest, StmShapes.completo).border(1.dp, c.outline, StmShapes.completo).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StmIcon(StmIcons.search, c.onSurfaceVariant)
@@ -284,14 +287,18 @@ internal fun CampoBusqueda(value: String, onValueChange: (String) -> Unit, place
     }
 }
 
-/** «Cifra principal» (100 dp): etiqueta, cifra serif y nota. */
+/** «Cifra principal» (100 dp): etiqueta, cifra y nota. */
 @Composable
-internal fun CifraCuenta(label: String, value: String, note: String) {
+internal fun CifraCuenta(label: String, value: String, note: String) =
+    CifraCuenta(label, note) { Text(value, style = StmType.displaySmall, color = Stm.colors.onSurface) }
+
+@Composable
+internal fun CifraCuenta(label: String, note: String, cifra: @Composable () -> Unit) {
     val c = Stm.colors
-    Column(Modifier.fillMaxWidth().height(100.dp).padding(top = 8.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 100.dp).padding(top = 8.dp)) {
         Text(label, style = StmType.labelMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(3.5.dp))
-        Text(value, style = StmType.displaySmall, color = c.onSurface)
+        cifra()
         Spacer(Modifier.height(4.5.dp))
         Text(note, style = StmType.bodyMedium, color = c.onSurfaceVariant)
     }

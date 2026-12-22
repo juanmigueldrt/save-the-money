@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.Money
@@ -45,8 +44,10 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import java.time.LocalDate
 
@@ -158,7 +159,7 @@ private fun detallePago(s: RecurringSeries, hoy: LocalDate): String {
 }
 
 // shortcut: el esquema no guarda icono en Android; se deduce del nombre. Si se añade elegir icono, usar goal.icon.
-private fun iconoPago(s: RecurringSeries): ImageVector {
+private fun iconoPago(s: RecurringSeries): Icono {
     val n = s.trimmedName.lowercase()
     return when {
         s.kind == RecurringKind.Income -> StmIcons.work
@@ -204,7 +205,7 @@ private fun FilaPago(s: RecurringSeries, hoy: LocalDate, onClick: () -> Unit) {
 private fun Tag(text: String) {
     Text(
         text, style = StmType.labelMedium, color = Stm.colors.onSurfaceVariant,
-        modifier = Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(Stm.colors.surfaceContainerHighest)
+        modifier = Modifier.heightIn(min = 24.dp).clip(StmShapes.completo).background(Stm.colors.surfaceContainerHighest)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

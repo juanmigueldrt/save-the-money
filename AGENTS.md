@@ -36,7 +36,7 @@ No hay un comando único que lo ejecute todo; eso lo hace `ci.yml` en cada PR.
 - **Altas y cambios desde formularios:** siguen [escrituras-idempotentes.md](docs/decisiones/escrituras-idempotentes.md). `updated_at` se guarda y se devuelve como texto, sin convertirlo a fecha.
 - **Importes:** enteros en unidades menores, nunca coma flotante. No se suman monedas distintas ([varias-monedas.md](docs/decisiones/varias-monedas.md)).
 - **Registro de errores:** sólo por `ErrorLog` (iOS y macOS) o `RegistroDeErrores.kt` (Android). Nunca el mensaje del error, el cuerpo de la respuesta ni ids.
-- **Archivos generados:** no se editan `android/.../ui/theme/Palette.kt` (sale de `android/tools/build_tokens.py`), `App/Info.plist` ni el `.xcodeproj` (salen de `project.yml` con XcodeGen).
+- **Archivos generados:** no se editan `android/.../ui/theme/Palette.kt` ni `ui/icons/Iconos.kt` (salen de `android/tools/build_tokens.py`), `App/Info.plist` ni el `.xcodeproj` (salen de `project.yml` con XcodeGen).
 - Las líneas base de SwiftLint, Lint y ktlint no se amplían para tapar avisos nuevos.
 - Textos de la interfaz, comentarios, documentos y commits en español.
 
