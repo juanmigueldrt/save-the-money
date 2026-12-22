@@ -61,3 +61,4 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
 | [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, pendientes |
 | [Dinero prestado](decisiones/prestamos.md) | Servidor hecho; las apps, pendientes |
+| [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos; icono en el servidor; pantalla pendiente |
