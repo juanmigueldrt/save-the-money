@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.ui.LocalSession
@@ -29,6 +28,7 @@ import com.savethemoney.android.ui.components.OutlinedField
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -83,7 +83,7 @@ fun Pantalla03(nav: Nav) {
 /** Tarjeta de opción de la pantalla 03: icono, título, texto, campo opcional y botones a la derecha. */
 @Composable
 private fun OptionCard(
-    icon: ImageVector,
+    icon: Icono,
     container: Color,
     tint: Color,
     title: String,

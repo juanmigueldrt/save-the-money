@@ -34,6 +34,7 @@ import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Pill
+import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.Slice
 import com.savethemoney.android.ui.components.Snackbar
@@ -110,7 +111,7 @@ fun Pantalla25(nav: Nav) {
                 Btn("Añadir un activo", nuevo)
             }
         } else {
-            HugSegmented(rangos.map { it.title }, range) { range = it }
+            Segmented(rangos.map { it.title }, range, { range = it }, Modifier, hug = true)
             Spacer(Modifier.height(16.dp))
             StmCard { LineChart(normalizar(inv.evolution(rangos[range]).map { it.value })) }
             if (cartera.allocation.isNotEmpty()) {

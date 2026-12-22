@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.AppTheme
@@ -53,6 +52,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.ficheroExportar
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -251,7 +251,7 @@ fun Pantalla30(nav: Nav) {
 }
 
 @Composable
-private fun InterruptorVista(icon: androidx.compose.ui.graphics.vector.ImageVector, titulo: String, detalle: String, activo: Boolean, cambia: (Boolean) -> Unit) {
+private fun InterruptorVista(icon: Icono, titulo: String, detalle: String, activo: Boolean, cambia: (Boolean) -> Unit) {
     ListItem(
         titulo, detalle,
         leading = { StmIcon(icon, Stm.colors.onSurfaceVariant) },

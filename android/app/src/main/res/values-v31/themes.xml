@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.SaveTheMoney" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Sin esto, la pantalla de carga quita el fondo del icono y en oscuro el saco negro no se ve sobre el negro. -->
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/icono_fondo</item>
+    </style>
+</resources>

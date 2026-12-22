@@ -17,12 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.BuildConfig
 import com.savethemoney.android.data.MerchantDirectory
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.theme.Stm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -39,7 +39,7 @@ import java.net.URL
 @Composable
 fun MerchantLogo(
     description: String,
-    fallback: ImageVector,
+    fallback: Icono,
     container: Color = Stm.colors.secondaryContainer,
     tint: Color = Stm.colors.onSecondaryContainer,
     size: Dp = 40.dp,

@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.data.BudgetCategory
@@ -35,6 +34,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.iconoCategoria
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -148,7 +148,7 @@ private fun BoxScope.DialogoCategoria(inicial: BudgetCategory, finance: FinanceM
 /** Categoría: icono en círculo, nombre y asa para arrastrar. */
 @Composable
 private fun CategoryRow(
-    icon: ImageVector,
+    icon: Icono,
     label: String,
     container: Color = Stm.colors.secondaryContainer,
     tint: Color = Stm.colors.onSecondaryContainer,
