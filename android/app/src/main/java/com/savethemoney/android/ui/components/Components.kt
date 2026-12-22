@@ -1,68 +1,78 @@
 package com.savethemoney.android.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -70,32 +80,56 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.horizontalScroll
-import com.savethemoney.android.data.AmountExpression
-import com.savethemoney.android.data.Money
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.savethemoney.android.data.AmountExpression
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
-// Componentes del diseño «Estilo Monarch · Android» (página Componentes de FigCraft).
-// Las medidas salen del diseño; los nombres de capa del diseño van entre comillas en cada comentario.
+// Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
+// Los altos son mínimos, para que la letra grande no se corte.
 
+/**
+ * Icono a mano alzada: solo trazo hasta 31 dp; desde 32, con su mancha lima si la tiene.
+ * Sobre la tarjeta de contraste, [reserva] es `iconoReservaContraste`. Sobre naranja o lima, [mancha] va en falso.
+ */
 @Composable
-fun StmIcon(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, contentDescription: String? = null) {
-    Icon(icon, contentDescription, modifier.size(size), tint = tint)
+fun StmIcon(
+    icon: Icono,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    contentDescription: String? = null,
+    mancha: Boolean = true,
+    reserva: Color = Stm.tokens.iconoReserva,
+) {
+    val trazo = icon.trazo(size.value)
+    val fondo = icon.mancha.takeIf { mancha && size.value >= Icono.DESDE_MANCHA }
+    if (fondo == null) {
+        Icon(trazo, contentDescription, modifier.size(size), tint = tint)
+        return
+    }
+    Box(modifier.size(size)) {
+        Icon(fondo, null, Modifier.matchParentSize(), tint = Stm.tokens.lima)
+        icon.reserva?.let { Icon(it, null, Modifier.matchParentSize(), tint = reserva) }
+        Icon(trazo, contentDescription, Modifier.matchParentSize(), tint = tint)
+    }
 }
 
 /** Toque con onda que respeta la forma del elemento. */
@@ -167,15 +201,15 @@ fun StmScreen(
     }
 }
 
-/** «Barra superior» pequeña: icono de navegación, título serif y acciones (64 dp). */
+/** «Barra superior» pequeña: icono de navegación, título y acciones (64 dp). */
 @Composable
 fun TopBar(
     title: String?,
-    navIcon: ImageVector? = StmIcons.arrowBack,
+    navIcon: Icono? = StmIcons.arrowBack,
     onNav: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (navIcon != null) IconBtn(navIcon, onNav, contentDescription = "Atrás") else Spacer(Modifier.width(4.dp))
         Text(
             title.orEmpty(), Modifier.weight(1f).padding(start = 8.dp, end = 8.dp), style = StmType.appBarTitle,
@@ -198,7 +232,7 @@ fun LargeTitle(title: String, subtitle: String? = null, style: TextStyle = StmTy
 
 /** «Botón de icono» de 40 dp. */
 @Composable
-fun IconBtn(icon: ImageVector, onClick: (() -> Unit)?, tint: Color = Stm.colors.onSurfaceVariant, contentDescription: String? = null) {
+fun IconBtn(icon: Icono, onClick: (() -> Unit)?, tint: Color = Stm.colors.onSurfaceVariant, contentDescription: String? = null) {
     Box(Modifier.size(40.dp).tap(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
         StmIcon(icon, tint, contentDescription = contentDescription)
     }
@@ -206,42 +240,40 @@ fun IconBtn(icon: ImageVector, onClick: (() -> Unit)?, tint: Color = Stm.colors.
 
 enum class BtnKind { Filled, Tonal, Outlined, Text, Error }
 
-/** «Botón»: relleno, tonal, con borde o de texto. Alto 40 (pequeño) o 56 (grande). */
+/** «Botón»: naranja, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). */
 @Composable
 fun Btn(
     label: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     kind: BtnKind = BtnKind.Filled,
-    icon: ImageVector? = null,
+    icon: Icono? = null,
     large: Boolean = false,
     color: Color? = null,
     enabled: Boolean = true,
 ) {
-    val c = Stm.colors
+    val t = Stm.tokens
     val (bg, fg) = when (kind) {
-        BtnKind.Filled -> c.primary to c.onPrimary
-        BtnKind.Tonal -> c.secondaryContainer to c.onSecondaryContainer
-        BtnKind.Outlined -> Color.Transparent to c.onSurfaceVariant
-        BtnKind.Text -> Color.Transparent to c.primary
-        BtnKind.Error -> Color.Transparent to c.error
+        BtnKind.Filled -> t.acento to t.sobreAcento
+        BtnKind.Tonal -> t.relleno to t.texto
+        BtnKind.Outlined, BtnKind.Text -> Color.Transparent to t.texto
+        BtnKind.Error -> t.errorSuave to t.error
     }
-    // Desactivado según M3: fondo on-surface al 12 % y contenido al 38 %.
-    val content = if (!enabled) c.onSurface.copy(alpha = 0.38f) else color ?: fg
-    val bgColor = if (!enabled && bg != Color.Transparent) c.onSurface.copy(alpha = 0.12f) else bg
+    val content = color ?: fg
     val h = if (large) 56.dp else 40.dp
     val shape = RoundedCornerShape(h / 2)
     val pad = when {
-        kind == BtnKind.Text || kind == BtnKind.Error -> 12.dp
+        kind == BtnKind.Text -> 12.dp
         large -> 24.dp
         icon != null -> 16.dp
         else -> 24.dp
     }
     Row(
-        modifier.height(h).clip(shape).background(bgColor)
-            .let { if (kind == BtnKind.Outlined) it.border(1.dp, if (enabled) c.outline else c.onSurface.copy(alpha = 0.12f), shape) else it }
+        // Desactivado: todo al 40 %.
+        modifier.alpha(if (enabled) 1f else 0.4f).heightIn(min = h).clip(shape).background(bg)
+            .let { if (kind == BtnKind.Outlined) it.border(1.dp, t.bordeControl, shape) else it }
             .tap(enabled = enabled, onClick = onClick)
-            .padding(start = pad, end = if (icon != null && kind != BtnKind.Text && kind != BtnKind.Error) 24.dp else pad),
+            .padding(start = pad, end = if (icon != null && kind != BtnKind.Text) 24.dp else pad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -249,51 +281,55 @@ fun Btn(
             StmIcon(icon, content, size = 18.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, style = if (large) StmType.titleMedium else StmType.labelLarge, color = content, maxLines = 1)
+        Text(
+            label, style = StmType.cuerpoFuerte, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textDecoration = if (kind == BtnKind.Text) TextDecoration.Underline else null,
+        )
     }
 }
 
-/** «FAB» extendido: 56 dp, `primary-container`, sombra. */
+/** «FAB» extendido: píldora naranja de 56 dp, con sombra. */
 @Composable
-fun Fab(label: String, icon: ImageVector = StmIcons.add, onClick: (() -> Unit)?) {
-    val shape = RoundedCornerShape(16.dp)
+fun Fab(label: String, icon: Icono = StmIcons.add, onClick: (() -> Unit)?) {
+    val shape = StmShapes.completo
     Row(
-        Modifier.height(56.dp).shadow(6.dp, shape).clip(shape).background(Stm.colors.primaryContainer)
+        Modifier.heightIn(min = 56.dp).shadow(6.dp, shape).clip(shape).background(Stm.colors.primaryContainer)
             .tap(onClick = onClick).padding(start = 16.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StmIcon(icon, Stm.colors.onPrimaryContainer)
         Spacer(Modifier.width(12.dp))
-        Text(label, style = StmType.titleMedium, color = Stm.colors.onPrimaryContainer)
+        Text(label, style = StmType.cuerpoFuerte, color = Stm.colors.onPrimaryContainer)
     }
 }
 
 // ───────────────────────── Selección ─────────────────────────
 
-/** «Chip» de filtro o de acción (32 dp, esquinas de 8). */
+/** «Chip» de filtro o de acción: píldora con borde; el elegido, en contraste y con ✓. */
 @Composable
 fun Chip(
     label: String,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
-    icon: ImageVector? = null,
-    labelColor: Color = Stm.colors.onSurfaceVariant,
+    icon: Icono? = null,
+    labelColor: Color = Stm.tokens.texto,
 ) {
-    val c = Stm.colors
-    val shape = RoundedCornerShape(8.dp)
+    val t = Stm.tokens
+    val shape = StmShapes.completo
     val lead = if (selected) StmIcons.check else icon
+    val content = if (selected) t.sobreContraste else labelColor
     Row(
-        Modifier.height(32.dp).clip(shape)
-            .let { if (selected) it.background(c.secondaryContainer) else it.border(1.dp, c.outline, shape) }
+        Modifier.heightIn(min = 32.dp).clip(shape).background(if (selected) t.contraste else t.superficie)
+            .let { if (selected) it else it.border(1.dp, t.bordeControl, shape) }
             .tapSelect(selected, Role.Checkbox, onClick)
-            .padding(start = if (lead != null) 8.dp else 16.dp, end = 16.dp),
+            .padding(start = if (lead != null) 10.dp else 14.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (lead != null) {
-            StmIcon(lead, if (selected) c.onSecondaryContainer else c.primary, size = 18.dp)
-            Spacer(Modifier.width(8.dp))
+            StmIcon(lead, content, size = 16.dp)
+            Spacer(Modifier.width(6.dp))
         }
-        Text(label, style = StmType.labelLarge, color = if (selected) c.onSecondaryContainer else labelColor, maxLines = 1)
+        Text(label, style = StmType.detalleFuerte, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -303,55 +339,54 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-/** «Botón segmentado» (40 dp, borde `outline`, el elegido en `secondary-container` con ✓). */
+/** «Segmentos»: el elegido es una pastilla con borde y en negrita. Con [hug], cada uno se ajusta a su texto. */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: ((Int) -> Unit)? = null, modifier: Modifier = Modifier.fillMaxWidth()) {
-    val c = Stm.colors
-    val shape = RoundedCornerShape(20.dp)
-    Row(modifier.height(40.dp).clip(shape).border(1.dp, c.outline, shape).selectableGroup()) {
+fun Segmented(
+    options: List<String>,
+    selected: Int,
+    onSelect: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    hug: Boolean = false,
+) {
+    val t = Stm.tokens
+    val shape = StmShapes.completo
+    Row(
+        modifier.height(IntrinsicSize.Min).heightIn(min = 40.dp).clip(shape).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         options.forEachIndexed { i, label ->
-            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(c.outline))
             val on = i == selected
-            // El diseño da 4 dp más a los segmentos de los extremos (128/124/128).
-            val outer = options.size > 2 && (i == 0 || i == options.lastIndex)
-            Row(
-                Modifier.weight(if (outer) 1f + 4f / 124f else 1f).fillMaxHeight().let { if (on) it.background(c.secondaryContainer) else it }
-                    .tapSelect(on, Role.RadioButton, onSelect?.let { { it(i) } }),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                (if (hug) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)).fillMaxHeight().clip(shape)
+                    .let { if (on) it.background(t.superficie).border(1.dp, t.bordeControl, shape) else it }
+                    .tapSelect(on, Role.RadioButton, onSelect?.let { { it(i) } })
+                    .padding(horizontal = if (hug) 12.dp else 4.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                if (on) {
-                    StmIcon(StmIcons.check, c.onSecondaryContainer, size = 18.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(label, style = StmType.labelLarge, color = if (on) c.onSecondaryContainer else c.onSurface, maxLines = 1)
+                Text(
+                    label, style = if (on) StmType.detalleFuerte else StmType.detalle, color = t.texto,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
-/** «Interruptor» de 52 × 32. */
+/** «Interruptor» de 52 × 32: cambia de lado, tamaño y relleno. */
 @Composable
 fun StmSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)? = null) {
-    val c = Stm.colors
-    val track = RoundedCornerShape(16.dp)
+    val t = Stm.tokens
+    val borde = if (checked) t.sobreAcento else t.bordeControl
+    val knob = if (checked) 24.dp else 18.dp
     Box(
         Modifier.size(52.dp, 48.dp).tapToggle(checked, Role.Switch, onChange),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(52.dp, 32.dp).clip(track)
-                .background(if (checked) c.primary else c.surfaceContainerHighest)
-                .let { if (checked) it else it.border(2.dp, c.outline, track) },
+            Modifier.size(52.dp, 32.dp).clip(StmShapes.completo)
+                .background(if (checked) t.acento else t.superficie).border(2.dp, borde, StmShapes.completo),
         ) {
-            val knob = if (checked) 24.dp else 16.dp
-            Box(
-                Modifier.align(Alignment.CenterStart).offset(x = if (checked) 24.dp else 8.dp).size(knob).clip(CircleShape)
-                    .background(if (checked) c.onPrimary else c.outline),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (checked) StmIcon(StmIcons.check, c.primary, size = 16.dp)
-            }
+            Box(Modifier.align(Alignment.CenterStart).offset(x = if (checked) 24.dp else 7.dp).size(knob).clip(CircleShape).background(borde))
         }
     }
 }
@@ -359,7 +394,7 @@ fun StmSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)? = null) {
 // ───────────────────────── Campos ─────────────────────────
 
 /**
- * «Campo de texto» relleno (56 dp, `surface-container-highest`, línea inferior).
+ * «Campo de texto» con fondo de tarjeta y borde (56 dp), con la etiqueta dentro.
  * Con [onValueChange] nulo se pinta como solo lectura (selector que abre otra pantalla).
  */
 @Composable
@@ -368,8 +403,8 @@ fun FilledField(
     value: String,
     onValueChange: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier.fillMaxWidth(),
-    leading: ImageVector? = null,
-    trailing: ImageVector? = null,
+    leading: Icono? = null,
+    trailing: Icono? = null,
     suffix: String? = null,
     supporting: String? = null,
     error: Boolean = false,
@@ -383,17 +418,14 @@ fun FilledField(
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
-    val accent = if (error) c.error else if (focused) c.primary else c.onSurfaceVariant
+    val accent = if (error) c.error else if (focused) Stm.tokens.foco else c.outline
     Column(modifier) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(4.dp, 4.dp, 0.dp, 0.dp))
-                .background(c.surfaceContainerHighest)
-                .drawBehind {
-                    val w = (if (focused) 3.dp else if (error) 2.dp else 1.dp).toPx()
-                    drawRect(accent, Offset(0f, size.height - w), androidx.compose.ui.geometry.Size(size.width, w))
-                }
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(StmShapes.interior)
+                .background(c.surfaceContainerLowest)
+                .border(if (focused || error) 2.dp else 1.dp, accent, StmShapes.interior)
                 .tap(onClick = onClick)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -401,7 +433,7 @@ fun FilledField(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(label, style = StmType.bodySmall, color = if (error || focused) accent else c.onSurfaceVariant)
+                Text(label, style = StmType.bodySmall, color = if (error) c.error else c.onSurfaceVariant)
                 FieldText(value, onValueChange, keyboard, false, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused })
             }
             if (suffix != null) Text(suffix, style = StmType.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
@@ -422,8 +454,8 @@ fun OutlinedField(
     value: String,
     onValueChange: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier.fillMaxWidth(),
-    leading: ImageVector? = null,
-    trailing: ImageVector? = null,
+    leading: Icono? = null,
+    trailing: Icono? = null,
     onTrailing: (() -> Unit)? = null,
     supporting: String? = null,
     error: Boolean = false,
@@ -437,12 +469,12 @@ fun OutlinedField(
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
-    val accent = if (error) c.error else if (focused) c.primary else c.outline
-    val shape = RoundedCornerShape(4.dp)
+    val accent = if (error) c.error else if (focused) Stm.tokens.foco else c.outline
+    val shape = StmShapes.interior
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(56.dp)) {
+        Box(Modifier.fillMaxWidth()) {
             Row(
-                Modifier.fillMaxSize().border(BorderStroke(if (focused || error) 2.dp else 1.dp, accent), shape)
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).border(BorderStroke(if (focused || error) 2.dp else 1.dp, accent), shape)
                     .padding(start = 16.dp, end = if (trailing != null) 8.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -463,8 +495,8 @@ fun OutlinedField(
             run {
                 Text(
                     label, style = StmType.bodySmall,
-                    color = if (error) c.error else if (focused) c.primary else c.onSurfaceVariant,
-                    modifier = Modifier.offset(x = if (leading != null) 48.dp else 12.dp, y = (-8).dp)
+                    color = if (error) c.error else c.onSurfaceVariant,
+                    modifier = Modifier.offset(x = if (leading != null) 48.dp else 14.dp, y = (-9).dp)
                         .background(labelBackground).padding(horizontal = 4.dp),
                 )
             }
@@ -513,7 +545,7 @@ fun Calculadora(value: String, onValueChange: (String) -> Unit, teclas: Boolean)
 
 @Composable
 private fun TeclaCalculadora(simbolo: String, nombre: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = StmShapes.completo
     Box(
         Modifier.size(48.dp, 40.dp).clip(shape).background(Stm.colors.secondaryContainer)
             .tap(shape, onClick = onClick).semantics { contentDescription = nombre },
@@ -533,7 +565,7 @@ private fun Supporting(text: String, error: Boolean) {
 
 // ───────────────────────── Contenedores y listas ─────────────────────────
 
-/** «Tarjeta»: `surface-container-lowest`, esquinas de 12. */
+/** «Tarjeta»: `superficie`, esquinas de 24 y sin sombra. */
 @Composable
 fun StmCard(
     modifier: Modifier = Modifier.fillMaxWidth(),
@@ -542,7 +574,7 @@ fun StmCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = StmShapes.tarjeta
     Column(modifier.clip(shape).background(color).tap(onClick = onClick).padding(padding), content = content)
 }
 
@@ -561,32 +593,36 @@ fun ListCard(modifier: Modifier = Modifier.fillMaxWidth(), content: @Composable 
 fun ListHeader(text: String) {
     Text(
         text, style = StmType.labelLarge, color = Stm.colors.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().height(32.dp).padding(start = 16.dp, top = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 16.dp, top = 8.dp, end = 16.dp),
     )
 }
 
 /** «Cabecera de sección» fuera de tarjeta: título y botón de texto opcional (40 dp). */
 @Composable
 fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = StmType.titleMedium, color = Stm.colors.onSurface)
         if (action != null) Btn(action, onAction, kind = BtnKind.Text)
     }
 }
 
-/** Círculo de 40 dp con icono («Inicio» de un elemento de lista). */
+/** Círculo de 40 dp con icono de 20, solo trazo («Inicio» de un elemento de lista). */
 @Composable
-fun LeadIcon(icon: ImageVector, container: Color = Stm.colors.secondaryContainer, tint: Color = Stm.colors.onSecondaryContainer, size: Dp = 40.dp) {
+fun LeadIcon(icon: Icono, container: Color = Stm.colors.secondaryContainer, tint: Color = Stm.colors.onSecondaryContainer, size: Dp = 40.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-        StmIcon(icon, tint)
+        StmIcon(icon, tint, size = 20.dp)
     }
 }
+
+/** Dibujo grande con su mancha lima y sin círculo, para secciones, metas y estados vacíos. */
+@Composable
+fun IconoGrande(icon: Icono, size: Dp = 40.dp) = StmIcon(icon, Stm.tokens.texto, size = size)
 
 /** Avatar de iniciales. */
 @Composable
 fun Avatar(initial: String, container: Color = Stm.colors.tertiaryContainer, tint: Color = Stm.colors.onTertiaryContainer, size: Dp = 40.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-        Text(initial, style = StmType.titleMedium, color = tint)
+        Text(initial, style = StmType.detalleFuerte, color = tint)
     }
 }
 
@@ -639,46 +675,87 @@ fun Divider(inset: Dp = 72.dp, endInset: Dp = 16.dp) {
     Box(Modifier.fillMaxWidth().padding(start = inset, end = endInset).height(1.dp).background(Stm.colors.outlineVariant))
 }
 
-/** «Variación»: píldora de 24 dp con flecha, en `success-container` o `error-container`. */
+/**
+ * «Importe» de una fila o un total. Gasto: naranja, ▼ y −; ingreso: verde, ▲ y +. Es el único texto naranja de la app.
+ * [neutro], para transferencias y saldos: color de texto y sin flecha. La flecha no se lee: el signo ya lo dice.
+ * Con los importes ocultos se quedan el signo y el color.
+ */
 @Composable
-fun Pill(text: String, positive: Boolean = true, icon: ImageVector? = StmIcons.arrowUpward) {
+fun Importe(
+    minor: Long,
+    modifier: Modifier = Modifier,
+    style: TextStyle = StmType.cuerpoFuerte,
+    neutro: Boolean = false,
+    decimals: Boolean = true,
+) {
+    val t = Stm.tokens
+    val texto = Money.format(minor, decimals = decimals, signed = true)
+    if (neutro || minor == 0L) {
+        Text(texto, modifier, style = style, color = t.texto, textAlign = TextAlign.End)
+        return
+    }
+    val gasto = minor < 0
+    val color = if (gasto) t.gasto else t.ingreso
+    val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Crece con la letra: 9 junto a un texto de 15 y 12 junto a una cifra.
+        val lado = with(LocalDensity.current) { (if (style.fontSize.value >= 22f) 12.sp else 9.sp).toDp() }
+        Canvas(Modifier.size(lado, lado * 0.85f)) {
+            val base = if (gasto) 0f else size.height
+            val punta = size.height - base
+            val path = Path().apply {
+                moveTo(0f, base)
+                lineTo(size.width, base)
+                lineTo(size.width / 2, punta)
+                close()
+            }
+            drawPath(path, color)
+        }
+        Text(if (texto.startsWith(signo)) texto else signo + texto, style = style, color = color, textAlign = TextAlign.End)
+    }
+}
+
+/** «Variación»: píldora de 24 dp con flecha: verde sobre gris si es buena; roja sobre rojo claro si no. */
+@Composable
+fun Pill(text: String, positive: Boolean = true, icon: Icono? = StmIcons.arrowUpward) {
     val c = Stm.colors
     val bg = if (positive) c.successContainer else c.errorContainer
     val fg = if (positive) c.onSuccessContainer else c.onErrorContainer
     Row(
-        Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(start = if (icon != null) 4.dp else 8.dp, end = 8.dp),
+        Modifier.heightIn(min = 24.dp).clip(StmShapes.completo).background(bg).padding(start = if (icon != null) 6.dp else 10.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            StmIcon(icon, fg, size = 18.dp)
+            StmIcon(icon, fg, size = 16.dp)
             Spacer(Modifier.width(2.dp))
         }
-        Text(text, style = StmType.labelMedium, color = fg)
+        Text(text, style = StmType.detalleFuerte, color = fg)
     }
 }
 
-/** «Progreso» lineal de 4 dp: barra, hueco de 4, pista e indicador de parada. */
+/** «Progreso»: barra lima con borde, porque la lima sola no llega a 3:1 sobre blanco. [color] cambia el relleno si te pasas. */
 @Composable
-fun Progress(fraction: Float, modifier: Modifier = Modifier.fillMaxWidth(), color: Color = Stm.colors.primary, track: Color = Stm.colors.secondaryContainer) {
+fun Progress(fraction: Float, modifier: Modifier = Modifier.fillMaxWidth(), color: Color = Stm.tokens.lima) {
+    val t = Stm.tokens
     val f = fraction.coerceIn(0f, 1f)
-    Box(modifier.height(4.dp).drawBehind {
-        val gap = 4.dp.toPx()
-        val r = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
-        val barW = (size.width * f).coerceAtLeast(0f)
-        if (barW > 0f) drawRoundRect(color, size = androidx.compose.ui.geometry.Size(barW, size.height), cornerRadius = r)
-        val start = if (barW > 0f) barW + gap else 0f
-        if (start < size.width) {
-            drawRoundRect(track, Offset(start, 0f), androidx.compose.ui.geometry.Size(size.width - start, size.height), r)
-            drawRoundRect(color, Offset(size.width - size.height, 0f), androidx.compose.ui.geometry.Size(size.height, size.height), r)
-        }
-    })
+    Box(
+        modifier.height(12.dp).clip(StmShapes.completo).background(t.relleno).border(1.dp, t.texto, StmShapes.completo).drawBehind {
+            val r = CornerRadius(size.height / 2)
+            val lleno = Size((size.width * f).coerceAtLeast(if (f > 0f) size.height else 0f), size.height)
+            if (f > 0f) {
+                drawRoundRect(color, size = lleno, cornerRadius = r)
+                val linea = 1.dp.toPx()
+                drawRoundRect(t.texto, Offset(linea / 2, linea / 2), Size(lleno.width - linea, lleno.height - linea), r, Stroke(linea))
+            }
+        },
+    )
 }
 
 // ───────────────────────── Navegación ─────────────────────────
 
 enum class Tab(val label: String, val route: Route) { Inicio("Inicio", Route.Inicio), Presupuesto("Presupuesto", Route.Presupuesto), Flujo("Flujo", Route.Flujo), Metas("Metas", Route.Metas), Mas("Más", Route.Mas) }
 
-private val Tab.icon: ImageVector
+private val Tab.icon: Icono
     get() = when (this) {
         Tab.Inicio -> StmIcons.home
         Tab.Presupuesto -> StmIcons.donutLarge
@@ -687,30 +764,33 @@ private val Tab.icon: ImageVector
         Tab.Mas -> StmIcons.moreHoriz
     }
 
-/** «Barra de navegación» (80 dp + barra de gestos), `surface-container`. */
+/** «Barra de navegación» (80 dp + barra de gestos): el destino elegido, en contraste. */
 @Composable
 fun NavBar(selected: Tab?, onSelect: (Tab) -> Unit, badgeOnMore: Boolean = false) {
     val c = Stm.colors
     Column(Modifier.fillMaxWidth().background(c.surfaceContainer).navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 8.dp, vertical = 12.dp).selectableGroup()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 8.dp, vertical = 12.dp).selectableGroup()) {
             Tab.entries.forEach { tab ->
                 val on = tab == selected
                 Column(
-                    Modifier.weight(1f).height(56.dp).tapSelect(on, Role.Tab, { onSelect(tab) }),
+                    Modifier.weight(1f).heightIn(min = 56.dp).tapSelect(on, Role.Tab, { onSelect(tab) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
-                        Modifier.size(56.dp, 32.dp).clip(RoundedCornerShape(16.dp)).let { if (on) it.background(c.secondaryContainer) else it },
+                        Modifier.size(56.dp, 32.dp).clip(StmShapes.completo).let { if (on) it.background(c.primary) else it },
                         contentAlignment = Alignment.Center,
                     ) {
-                        StmIcon(if (on && tab == Tab.Inicio) StmIcons.homeFilled else tab.icon, if (on) c.onSecondaryContainer else c.onSurfaceVariant)
+                        StmIcon(tab.icon, if (on) c.onPrimary else c.onSurface, size = 22.dp)
                         if (tab == Tab.Mas && badgeOnMore) {
                             Box(Modifier.align(Alignment.TopStart).offset(36.dp, 4.dp).size(6.dp).clip(CircleShape).background(c.error))
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    // «Presupuesto» mide 74,75 dp en una celda de 79: sin límite para que no se recorte por redondeo
-                    Text(tab.label, Modifier.wrapContentWidth(unbounded = true), style = StmType.labelMedium, color = if (on) c.secondary else c.onSurfaceVariant, maxLines = 1, softWrap = false)
+                    // Encoge si no cabe: «Presupuesto» llena casi toda su celda. Con la letra al 200 % ni encogida cabe, y acaba en «…» en vez de cortada.
+                    BasicText(
+                        tab.label, style = StmType.micro.copy(color = if (on) c.onSurface else c.onSurfaceVariant), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = StmType.micro.fontSize, stepSize = 0.5.sp),
+                    )
                 }
             }
         }
@@ -719,11 +799,11 @@ fun NavBar(selected: Tab?, onSelect: (Tab) -> Unit, badgeOnMore: Boolean = false
 
 // ───────────────────────── Capas ─────────────────────────
 
-/** «Velo» (`scrim` al 32 %) que cierra la capa al tocarlo. */
+/** «Velo» que cierra la capa al tocarlo. */
 @Composable
 fun BoxScope.Scrim(onDismiss: () -> Unit) {
     Box(
-        Modifier.matchParentSize().zIndex(1f).background(Stm.colors.scrim.copy(alpha = 0.32f))
+        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     )
 }
@@ -735,7 +815,7 @@ fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: ()
     val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.clearFocus() }
     Scrim(onDismiss)
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val shape = StmShapes.hoja
     Column(
         Modifier.align(Alignment.BottomCenter).zIndex(2f).fillMaxWidth().shadow(8.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerLow)
@@ -744,7 +824,7 @@ fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: ()
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
         Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(32.dp, 4.dp).clip(CircleShape).background(Stm.colors.onSurfaceVariant))
+            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Stm.colors.outline))
         }
         if (title != null) {
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
@@ -776,8 +856,8 @@ fun BoxScope.SelectorSheet(title: String, options: List<Pair<String, () -> Unit>
 
 /** Elemento de una hoja o menú: icono de 24 y texto (56 dp). */
 @Composable
-fun SheetItem(icon: ImageVector, label: String, color: Color = Stm.colors.onSurface, iconTint: Color = Stm.colors.onSurfaceVariant, onClick: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth().height(56.dp).tap(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SheetItem(icon: Icono, label: String, color: Color = Stm.colors.onSurface, iconTint: Color = Stm.colors.onSurfaceVariant, onClick: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         StmIcon(icon, iconTint)
         Spacer(Modifier.width(16.dp))
         Text(label, style = StmType.bodyLarge, color = color)
@@ -789,13 +869,13 @@ fun SheetItem(icon: ImageVector, label: String, color: Color = Stm.colors.onSurf
 fun BoxScope.StmDialog(
     title: String,
     text: String? = null,
-    icon: ImageVector? = null,
+    icon: Icono? = null,
     onDismiss: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     Scrim(onDismiss)
-    val shape = RoundedCornerShape(28.dp)
+    val shape = StmShapes.tarjeta
     Column(
         Modifier.align(Alignment.Center).zIndex(2f).width(312.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
@@ -818,12 +898,12 @@ fun BoxScope.StmDialog(
     }
 }
 
-/** «Snackbar» de 48 dp en `inverse-surface`. */
+/** «Aviso» flotante, en contraste. */
 @Composable
 fun Snackbar(message: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = StmShapes.interior
     Row(
-        Modifier.fillMaxWidth().height(48.dp).shadow(4.dp, shape).clip(shape).background(Stm.colors.inverseSurface)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).shadow(4.dp, shape).clip(shape).background(Stm.colors.inverseSurface)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

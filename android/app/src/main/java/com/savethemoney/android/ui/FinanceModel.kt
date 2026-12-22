@@ -3,7 +3,8 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
@@ -518,20 +519,21 @@ object Fechas {
 }
 
 /** Icono del diseño para el nombre de símbolo que guarda la base de datos. */
-fun iconoCategoria(category: BudgetCategory?): ImageVector = when (category?.icon) {
+fun iconoCategoria(category: BudgetCategory?): Icono = when (category?.icon) {
     "banknote" -> if (category.kind == CategoryKind.Income) StmIcons.work else StmIcons.savings
     "plus.circle" -> StmIcons.add
     "house" -> StmIcons.home
-    "cart", "bag" -> StmIcons.shoppingCart
+    "cart" -> Iconos.cart
+    "bag" -> Iconos.tag
     "bolt" -> StmIcons.bolt
     "car" -> StmIcons.directionsCar
-    "cross.case" -> StmIcons.fitnessCenter
-    "shield" -> StmIcons.lock
+    "cross.case" -> Iconos.heart
+    "shield" -> Iconos.shield
     "building.columns" -> StmIcons.accountBalance
-    "exclamationmark.triangle" -> StmIcons.gavel
+    "exclamationmark.triangle" -> Iconos.triangleAlert
     "doc.text" -> StmIcons.description
-    "fork.knife" -> StmIcons.restaurant
-    "ticket" -> StmIcons.theaterComedy
+    "fork.knife" -> Iconos.utensils
+    "ticket" -> Iconos.music
     "airplane" -> StmIcons.flight
     "repeat" -> StmIcons.subscriptions
     "chart.line.uptrend.xyaxis" -> StmIcons.trendingUp
@@ -540,11 +542,12 @@ fun iconoCategoria(category: BudgetCategory?): ImageVector = when (category?.ico
     else -> StmIcons.category
 }
 
-fun iconoCuenta(kind: AccountKind): ImageVector = when (kind) {
-    AccountKind.Checking -> StmIcons.accountBalance
+fun iconoCuenta(kind: AccountKind): Icono = when (kind) {
+    AccountKind.Checking -> Iconos.wallet
     AccountKind.Savings -> StmIcons.savings
     AccountKind.CreditCard -> StmIcons.creditCard
     AccountKind.Investment -> StmIcons.trendingUp
-    AccountKind.Loan -> StmIcons.description
-    AccountKind.Cash, AccountKind.Other -> StmIcons.category
+    AccountKind.Loan -> Iconos.landmark
+    AccountKind.Cash -> Iconos.banknote
+    AccountKind.Other -> Iconos.wallet
 }

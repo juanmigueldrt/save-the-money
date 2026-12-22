@@ -1,4 +1,4 @@
 <resources>
-    <color name="fondo">#EFECEA</color>
-    <color name="marca">#FF692D</color>
+    <color name="fondo">#EAEAEA</color>
+    <color name="icono_fondo">#F2F2F2</color>
 </resources>

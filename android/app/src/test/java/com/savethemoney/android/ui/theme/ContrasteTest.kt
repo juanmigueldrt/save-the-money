@@ -1,0 +1,112 @@
+package com.savethemoney.android.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** AA en los dos modos del diseño y con más contraste: 4,5 en texto y 3 en iconos, bordes y controles. */
+class ContrasteTest {
+    private val paletas = listOf(false, true).flatMap { oscuro -> (0..2).map { "oscuro=$oscuro contraste=$it" to palette(oscuro, it) } }
+
+    private fun contraste(a: Color, b: Color): Float {
+        val (claro, oscuro) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        return (claro + 0.05f) / (oscuro + 0.05f)
+    }
+
+    private fun comprueba(minimo: Float, pares: (StmTokens) -> Map<String, Pair<Color, Color>>) = paletas.forEach { (modo, t) ->
+        pares(t).forEach { (nombre, par) ->
+            val c = contraste(par.first, par.second)
+            assertTrue("$nombre da $c y pide $minimo ($modo)", c >= minimo)
+        }
+    }
+
+    @Test
+    fun elTextoLlegaA4coma5() = comprueba(4.5f) { t ->
+        mapOf(
+            "texto/fondo" to (t.texto to t.fondo),
+            "texto/superficie" to (t.texto to t.superficie),
+            "texto/relleno" to (t.texto to t.relleno),
+            "texto/rellenoFuerte" to (t.texto to t.rellenoFuerte),
+            "texto/acentoSuave" to (t.texto to t.acentoSuave),
+            "texto2/fondo" to (t.texto2 to t.fondo),
+            "texto2/superficie" to (t.texto2 to t.superficie),
+            "texto2/relleno" to (t.texto2 to t.relleno),
+            "sobreContraste/contraste" to (t.sobreContraste to t.contraste),
+            "sobreContraste/contrasteRelleno" to (t.sobreContraste to t.contrasteRelleno),
+            "sobreContraste2/contraste" to (t.sobreContraste2 to t.contraste),
+            "sobreAcento/acento" to (t.sobreAcento to t.acento),
+            "sobreAcento/acentoFuerte" to (t.sobreAcento to t.acentoFuerte),
+            "sobreLima/lima" to (t.sobreLima to t.lima),
+            "sobreLima/limaFuerte" to (t.sobreLima to t.limaFuerte),
+            "gasto/fondo" to (t.gasto to t.fondo),
+            "gasto/superficie" to (t.gasto to t.superficie),
+            "gasto/relleno" to (t.gasto to t.relleno),
+            "gastoContraste/contraste" to (t.gastoContraste to t.contraste),
+            "ingreso/fondo" to (t.ingreso to t.fondo),
+            "ingreso/superficie" to (t.ingreso to t.superficie),
+            "ingreso/relleno" to (t.ingreso to t.relleno),
+            "ingresoContraste/contraste" to (t.ingresoContraste to t.contraste),
+            "error/fondo" to (t.error to t.fondo),
+            "error/superficie" to (t.error to t.superficie),
+            "error/errorSuave" to (t.error to t.errorSuave),
+        )
+    }
+
+    @Test
+    fun losControlesYGraficosLleganA3() = comprueba(3f) { t ->
+        mapOf(
+            "bordeControl/superficie" to (t.bordeControl to t.superficie),
+            "bordeControl/fondo" to (t.bordeControl to t.fondo),
+            "acento/superficie" to (t.acento to t.superficie),
+            "acento/contraste" to (t.acento to t.contraste),
+            "foco/fondo" to (t.foco to t.fondo),
+            "foco/superficie" to (t.foco to t.superficie),
+        )
+    }
+
+    /** Las pantallas sin rehacer pintan con los papeles anteriores: ninguna pareja puede quedar ilegible. */
+    @Test
+    fun losPapelesAnterioresSonLegibles() = comprueba(4.5f) { t ->
+        val c = StmColors(t)
+        mapOf(
+            "onPrimary/primary" to (c.onPrimary to c.primary),
+            "primary/superficie" to (c.primary to t.superficie),
+            "primary/fondo" to (c.primary to t.fondo),
+            "onPrimaryContainer/primaryContainer" to (c.onPrimaryContainer to c.primaryContainer),
+            "onSecondaryContainer/secondaryContainer" to (c.onSecondaryContainer to c.secondaryContainer),
+            "onTertiaryContainer/tertiaryContainer" to (c.onTertiaryContainer to c.tertiaryContainer),
+            "onErrorContainer/errorContainer" to (c.onErrorContainer to c.errorContainer),
+            "onError/error" to (c.onError to c.error),
+            "onSuccessContainer/successContainer" to (c.onSuccessContainer to c.successContainer),
+            "onSurfaceVariant/surfaceContainerHighest" to (c.onSurfaceVariant to c.surfaceContainerHighest),
+            "inverseOnSurface/inverseSurface" to (c.inverseOnSurface to c.inverseSurface),
+            "inversePrimary/inverseSurface" to (c.inversePrimary to c.inverseSurface),
+        )
+    }
+
+    /** Texto naranja es gasto, y nada más. */
+    @Test
+    fun ningunPapelDeTextoEsNaranja() = paletas.forEach { (modo, t) ->
+        val c = StmColors(t)
+        listOf(c.primary, c.secondary, c.tertiary, c.onSurface, c.onSurfaceVariant, c.inversePrimary).forEach {
+            assertNotEquals(modo, t.acento, it)
+            assertNotEquals(modo, t.gasto, it)
+        }
+    }
+
+    /** El diseño no trae estos temas: salen de sus colores, un paso más fuertes, y cada paso tiene que notarse. */
+    @Test
+    fun pedirMasContrasteLoSube() = listOf(false, true).forEach { oscuro ->
+        val (normal, medio, alto) = (0..2).map { palette(oscuro, it) }
+        assertTrue(contraste(normal.borde, normal.superficie) < 3f)
+        assertTrue(contraste(medio.borde, medio.superficie) >= 3f)
+        listOf(alto.borde, alto.bordeControl, alto.texto2).forEach { assertTrue(contraste(it, alto.superficie) >= 7f) }
+        assertTrue(contraste(alto.sobreContraste2, alto.contraste) >= 7f)
+    }
+
+    @Test
+    fun hayUnaSolaLima() = paletas.forEach { (_, t) -> assertEquals(Color(0xFFB4F03C), t.lima) }
+}
