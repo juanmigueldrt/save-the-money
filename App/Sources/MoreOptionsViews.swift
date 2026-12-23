@@ -276,8 +276,9 @@ enum ExportFiles {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    static func write(_ data: Data, named name: String) throws -> URL {
-        clear()
+    /// `keeping`: no borra lo que ya hay, para exportar dos ficheros a la vez.
+    static func write(_ data: Data, named name: String, keeping: Bool = false) throws -> URL {
+        if !keeping { clear() }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name)
         // En macOS escribir con protección completa falla (EPERM); allí sólo queda el borrado de la carpeta.
