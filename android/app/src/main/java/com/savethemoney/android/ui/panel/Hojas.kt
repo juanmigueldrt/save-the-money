@@ -80,6 +80,12 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
+/** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
+internal fun Modifier.anuncia(texto: String) = semantics {
+    liveRegion = LiveRegionMode.Polite
+    contentDescription = texto
+}
+
 /** Hoja del rediseño: título, línea de detalle y «Cerrar». Se desplaza si no cabe. TalkBack lee el [detalle] cuando cambia. */
 @Composable
 fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
@@ -90,7 +96,7 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
-                if (detalle != null) Text(detalle, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalle, color = Stm.tokens.texto2)
+                if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
             }
             BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), onDismiss)
         }
