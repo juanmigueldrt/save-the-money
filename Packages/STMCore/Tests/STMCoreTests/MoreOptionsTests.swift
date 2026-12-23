@@ -115,7 +115,6 @@ final class MoreOptionsTests: XCTestCase {
         XCTAssertEqual(bills.lines.first(where: { $0.name == "Alquiler" })?.accountName, "Cuenta común")
         XCTAssertEqual(bills.total, Money(minor: 83_000))
         XCTAssertEqual(bills.total(of: .essential), Money(minor: 80_000))
-        XCTAssertEqual(bills.pending(from: day(2026, 11, 17)), Money(minor: 81_000))
         XCTAssertEqual(bills.fileName, "pagos-2026-11.pdf")
     }
 }

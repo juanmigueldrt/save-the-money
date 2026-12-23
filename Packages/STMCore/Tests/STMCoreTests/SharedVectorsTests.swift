@@ -328,6 +328,59 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    func testPaymentStatus() throws {
+        struct File: Decodable { var today: String; var month: String; var vectors: [Case] }
+        struct Case: Decodable {
+            var name: String; var series: [Serie]; var charges: [Charge]; var payments: [Payment]
+            var openTotal: Int; var paidTotal: Int; var next: [String]?; var marks: [String: String]
+        }
+        struct Serie: Decodable {
+            var id: String; var kind: String; var amount: Int; var every: Int; var unit: String; var startsOn: String
+            var endsOn: String?; var pendingFrom: String?; var createsPending: Bool?; var archived: Bool?
+        }
+        struct Charge: Decodable { var series: String; var due: String; var amount: Int; var status: String }
+        /// ["luz", "2026-11-23", -6420, "overdue"]
+        struct Payment: Decodable, Equatable {
+            var series: String, due: String, amount: Int, status: String
+            init(_ payment: ScheduledPayment) {
+                (series, due, amount, status) = (payment.series.name, payment.due.iso, payment.amount.minor, payment.status.rawValue)
+            }
+            init(from decoder: Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                series = try c.decode(String.self)
+                due = try c.decode(String.self)
+                amount = try c.decode(Int.self)
+                status = try c.decode(String.self)
+            }
+        }
+        let file: File = try load("payment_status.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        for v in file.vectors {
+            let home = UUID()
+            let ids = Dictionary(uniqueKeysWithValues: v.series.map { ($0.id, UUID()) })
+            let series = v.series.map { s in
+                RecurringSeries(id: ids[s.id]!, householdId: home, name: s.id, kind: RecurringKind(rawValue: s.kind)!, amount: Money(minor: s.amount),
+                                recurrence: Recurrence(every: s.every, unit: RecurrenceUnit(rawValue: s.unit)!), startsOn: day(s.startsOn),
+                                endsOn: s.endsOn.map(day), archivedAt: s.archived == true ? Date() : nil,
+                                createsPending: s.createsPending ?? true, pendingFrom: s.pendingFrom.map(day))
+            }
+            let charges = v.charges.map {
+                RecurringCharge(householdId: home, seriesId: ids[$0.series]!, dueOn: day($0.due), amount: Money(minor: $0.amount),
+                                status: ChargeStatus(rawValue: $0.status)!)
+            }
+            let schedule = PaymentSchedule(series: series, charges: charges, today: day(file.today))
+            let got = schedule.month(MonthKey(day(file.month + "-01")))
+            XCTAssertEqual(got.all.map(Payment.init), v.payments, v.name)
+            XCTAssertEqual(got.openTotal.minor, v.openTotal, v.name)
+            XCTAssertEqual(got.paidTotal.minor, v.paidTotal, v.name)
+            // El próximo, aunque sea de otro mes.
+            XCTAssertEqual(schedule.next.map { [$0.series.name, $0.due.iso] }, v.next, v.name)
+            for (marked, mark) in v.marks {
+                XCTAssertEqual(got.mark(day(marked)).rawValue, mark, "\(v.name): \(marked)")
+            }
+        }
+    }
+
     func testBudgetPeriods() throws {
         struct File: Decodable { var vectors: [V] }
         struct V: Decodable {

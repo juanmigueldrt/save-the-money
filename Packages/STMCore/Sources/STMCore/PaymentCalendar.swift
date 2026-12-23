@@ -18,19 +18,9 @@ public enum PaymentSource: String, Hashable, Sendable, CaseIterable {
         switch self {
         case .subscription: localized("Suscripción")
         case .essential: localized("Pago fijo")
-        case .income: localized("Ingreso fijo")
+        case .income: localized("Ingreso")
         case .creditCard: localized("Tarjeta de crédito")
         case .investment: localized("Inversión")
-        }
-    }
-
-    public var systemImage: String {
-        switch self {
-        case .subscription: "play.rectangle"
-        case .essential: "bolt.house"
-        case .income: "banknote"
-        case .creditCard: "creditcard"
-        case .investment: "chart.line.uptrend.xyaxis"
         }
     }
 }
@@ -126,59 +116,6 @@ public struct PaymentCalendar: Hashable, Sendable {
             if a.title != b.title { return a.title.localizedCompare(b.title) == .orderedAscending }
             return a.source.rawValue < b.source.rawValue
         }
-    }
-
-    /// Los pagos de un mes de calendario (del 1 al último día), agrupados por día.
-    public func month(_ key: MonthKey) -> PaymentMonth {
-        let first = key.firstDay
-        let last = CalendarDay(year: key.year, month: key.month, day: CalendarDay.daysIn(month: key.month, year: key.year))!
-        return PaymentMonth(key: key, payments: payments(from: first, through: last))
-    }
-
-    /// Los `limit` pagos siguientes a un día (sin contarlo), mirando hasta un año adelante.
-    public func next(after day: CalendarDay, limit: Int = 10) -> [CalendarPayment] {
-        Array(payments(from: day.adding(days: 1), through: day.adding(days: 366)).prefix(limit))
-    }
-
-}
-
-/// Un mes del calendario de pagos.
-public struct PaymentMonth: Hashable, Sendable {
-    public var key: MonthKey
-    public var payments: [CalendarPayment]
-
-    public func payments(on day: CalendarDay) -> [CalendarPayment] { payments.filter { $0.day == day } }
-
-    /// Días con algún pago, para marcarlos en la cuadrícula.
-    public var daysWithPayments: Set<CalendarDay> { Set(payments.map(\.day)) }
-
-    /// Lo que sale en el mes (en positivo) y lo que entra.
-    public var totalOut: Money { payments.filter { $0.amount.isNegative }.reduce(Money.zero) { $0 - $1.amount } }
-    public var totalIn: Money { payments.filter { !$0.amount.isNegative }.reduce(Money.zero) { $0 + $1.amount } }
-
-    /// Semanas del mes para la cuadrícula, empezando en lunes; nil en los huecos.
-    public var weeks: [[CalendarDay?]] {
-        let first = key.firstDay
-        let count = CalendarDay.daysIn(month: key.month, year: key.year)
-        let lead = first.weekdayFromMonday
-        var cells: [CalendarDay?] = Array(repeating: nil, count: lead)
-        cells += (0..<count).map { first.adding(days: $0) }
-        while cells.count % 7 != 0 { cells.append(nil) }
-        return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<($0 + 7)]) }
-    }
-}
-
-extension CalendarDay {
-    /// 0 lunes … 6 domingo (el 1 de enero de 1970 fue jueves).
-    public var weekdayFromMonday: Int {
-        let value = (ordinal + 3) % 7
-        return value < 0 ? value + 7 : value
-    }
-
-    /// "Sábado, 14 de noviembre".
-    public var weekdayTitle: String {
-        let names = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-        return "\(names[weekdayFromMonday].capitalized), \(longTitle)"
     }
 }
 
