@@ -93,7 +93,7 @@ internal fun Modifier.anuncia(texto: String) = semantics {
 /** Hoja del rediseño: título, línea de detalle y «Cerrar». Se desplaza si no cabe. TalkBack lee el [detalle] cuando cambia. */
 @Composable
 fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
-    BottomSheet(null, onDismiss = onDismiss) {
+    BottomSheet(null, tieneCerrar = true, onDismiss = onDismiss) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { paneTitle = titulo },
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,

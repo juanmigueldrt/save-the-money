@@ -827,24 +827,31 @@ fun NavBar(selected: Tab?, onSelect: (Tab) -> Unit, badgeOnMore: Boolean = false
 
 // ───────────────────────── Capas ─────────────────────────
 
-/** «Velo» que cierra la capa al tocarlo o con Atrás. TalkBack lo lee «Cerrar». */
+/** «Velo» que cierra la capa al tocarlo o con Atrás. TalkBack lo lee «Cerrar», o se lo salta si la capa [tieneCerrar]. */
 @Composable
-fun BoxScope.Scrim(onDismiss: () -> Unit) {
+fun BoxScope.Scrim(tieneCerrar: Boolean = false, onDismiss: () -> Unit) {
     BackHandler(onBack = onDismiss)
     val cerrar = stringResource(R.string.panel_cerrar)
     Box(
-        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo).semantics { contentDescription = cerrar }
+        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo)
+            .then(if (tieneCerrar) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = cerrar })
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     )
 }
 
-/** «Hoja inferior» modal con asa, título y subtítulo. */
+/** «Hoja inferior» modal con asa, título y subtítulo. [tieneCerrar]: el contenido ya trae su botón «Cerrar». */
 @Composable
-fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun BoxScope.BottomSheet(
+    title: String?,
+    subtitle: String? = null,
+    tieneCerrar: Boolean = false,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     // La hoja no se pinta sobre el teclado: si sigue abierto, la tapa.
     val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.clearFocus() }
-    Scrim(onDismiss)
+    Scrim(tieneCerrar, onDismiss)
     val shape = StmShapes.hoja
     Column(
         Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().fillMaxWidth().shadow(8.dp, shape).clip(shape)
@@ -904,7 +911,7 @@ fun BoxScope.StmDialog(
     actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Scrim(onDismiss)
+    Scrim(onDismiss = onDismiss)
     val shape = StmShapes.tarjeta
     Column(
         // Con el teclado abierto, el diálogo se centra en lo que queda.
