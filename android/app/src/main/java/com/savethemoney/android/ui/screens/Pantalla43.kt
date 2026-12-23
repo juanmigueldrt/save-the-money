@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -118,6 +119,7 @@ fun Pantalla43(nav: Nav) {
     val action = rememberAction()
     val recarga = rememberAction()
     val haptic = LocalHapticFeedback.current
+    val accesibilidad = LocalAccessibilityManager.current
     val porMes = vista == 0
 
     val agenda = planning.schedule
@@ -134,6 +136,8 @@ fun Pantalla43(nav: Nav) {
     }
     fun paga(pago: ScheduledPayment, cuenta: String) = action.run {
         enCurso = pago.id
+        // Por semana, el día abierto no cambia al dejar de estar pendiente.
+        if (!porMes) tocado = dia
         try {
             marcado = Marcado(pago.id, pago.series.trimmedName, !pago.isExpense, finance.markPaid(pago, cuenta))
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -156,7 +160,8 @@ fun Pantalla43(nav: Nav) {
 
     LaunchedEffect(marcado, action.error) {
         if (marcado != null || action.error != null) {
-            delay(6_000)
+            // Con un lector de pantalla hace falta más tiempo para llegar a «Deshacer».
+            delay(accesibilidad?.calculateRecommendedTimeoutMillis(6_000, containsControls = marcado != null) ?: 6_000)
             marcado = null
             action.error = null
         }
@@ -168,7 +173,7 @@ fun Pantalla43(nav: Nav) {
         marcado != null -> {
             {
                 marcado?.let { hecho ->
-                    Snackbar(stringResource(if (hecho.ingreso) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre), stringResource(R.string.comun_deshacer)) {
+                    Snackbar(stringResource(if (hecho.ingreso) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre), stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
                         action.run {
                             finance.undoPaid(hecho.paid)
                             marcado = null
