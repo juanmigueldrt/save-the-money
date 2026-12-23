@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -75,6 +74,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.icons.Icono
@@ -119,7 +119,6 @@ fun Pantalla43(nav: Nav) {
     val action = rememberAction()
     val recarga = rememberAction()
     val haptic = LocalHapticFeedback.current
-    val accesibilidad = LocalAccessibilityManager.current
     val porMes = vista == 0
 
     val agenda = planning.schedule
@@ -158,10 +157,10 @@ fun Pantalla43(nav: Nav) {
     val abreDia: (LocalDate) -> Unit = { tocado = if (porMes && tocado == it) null else it }
     val nuevo = { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
 
+    val duracion = duracionDeAviso(conBoton = marcado != null)
     LaunchedEffect(marcado, action.error) {
         if (marcado != null || action.error != null) {
-            // Con un lector de pantalla hace falta más tiempo para llegar a «Deshacer».
-            delay(accesibilidad?.calculateRecommendedTimeoutMillis(6_000, containsControls = marcado != null) ?: 6_000)
+            delay(duracion)
             marcado = null
             action.error = null
         }
