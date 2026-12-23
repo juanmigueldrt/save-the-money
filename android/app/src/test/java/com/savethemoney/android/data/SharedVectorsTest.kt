@@ -439,15 +439,20 @@ class SharedVectorsTest {
     @Test
     fun comparison() {
         val categorias = load("comparison.json", "categories").map {
-            BudgetCategory(it.str("id"), "hogar", it.str("id"), if (it.str("kind") == "income") CategoryKind.Income else CategoryKind.Expense)
+            BudgetCategory(it.str("id"), "hogar", it.str("id"), CategoryKind.entries.single { kind -> kind.name.lowercase() == it.str("kind") })
         }
         fun String.capital() = replaceFirstChar { it.uppercase() }
         for (v in load("comparison.json")) {
             val name = v.str("name")
             val movimientos = v["movements"]!!.jsonArray.mapIndexed { i, m ->
-                Movement("m$i", "hogar", "cuenta", m["category"]?.jsonPrimitive?.content, m.str("day"), m.long("minor"), "Movimiento")
+                Movement(
+                    "m$i", "hogar", m["account"]?.jsonPrimitive?.content ?: "cuenta", m["category"]?.jsonPrimitive?.content, m.str("day"), m.long("minor"), "Movimiento",
+                    excluded = m["excluded"] != null, transferId = m["transfer"]?.jsonPrimitive?.content,
+                )
             }
-            val c = Comparison(movimientos, categorias, v.date("today"), ComparisonSpan.valueOf(v.str("span").capital()), v.int("monthStartDay"))
+            val c = Comparison(
+                movimientos, categorias, v.date("today"), ComparisonSpan.valueOf(v.str("span").capital()), v.int("monthStartDay"), olderData = v["olderData"] != null,
+            )
             assertEquals(name, v.rango("range"), "${c.range.start}..${c.range.endInclusive}")
             assertEquals(name, v.rango("previousRange"), "${c.previousRange.start}..${c.previousRange.endInclusive}")
             val grupos = v["groups"]!!.jsonArray

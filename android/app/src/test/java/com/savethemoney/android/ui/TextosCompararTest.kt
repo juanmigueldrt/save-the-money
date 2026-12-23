@@ -39,7 +39,7 @@ class TextosCompararTest {
     private val archivo = Json.parseToJsonElement(File("../../testdata/vectors/comparison.json").readText()).jsonObject
     private val categorias = archivo.getValue("categories").jsonArray.map { it.jsonObject }.map {
         val id = it.texto("id")
-        BudgetCategory(id, "hogar", id, if (it.texto("kind") == "income") CategoryKind.Income else CategoryKind.Expense)
+        BudgetCategory(id, "hogar", id, CategoryKind.entries.single { kind -> kind.name.lowercase() == it.texto("kind") })
     }
 
     private fun JsonObject.texto(clave: String) = getValue(clave).jsonPrimitive.content
@@ -128,6 +128,29 @@ class TextosCompararTest {
         assertEquals("Tus datos empiezan el 10 de noviembre: aún no se puede comparar.", t.linea)
         assertEquals(false, t.comparado)
         assertEquals("en diciembre", t.corto().second)
+    }
+
+    @Test
+    fun lasFechasDeOtroAnoLoDicen() {
+        fun tramos(caso: String) = textos(caso, ComparisonFilter.Expense).tramos
+        assertEquals(
+            "Del 1 de noviembre de 2026 al 21 de enero y del 1 de agosto al 21 de octubre de 2026",
+            tramos("quarter across two years"),
+        )
+        assertEquals("todo de este año", "Del 25 de agosto al 10 de noviembre y del 25 de mayo al 10 de agosto", tramos("quarter, the household month starts on the 25th"))
+        assertEquals("Del 1 de enero al 29 de febrero de 2028 y del 1 de enero al 28 de febrero de 2027", tramos("february 29 against february 28, year"))
+        assertEquals("El 1 de enero de cada año", tramos("january 1, year"))
+        assertEquals("El día 1 de cada mes", tramos("january 1, month"))
+    }
+
+    /** El 1x1 y la fila de «Más» dicen lo mismo que la pantalla. */
+    @Test
+    fun sinNadaEnNingunTramo() {
+        val gastos = textos("no data", ComparisonFilter.Expense)
+        assertEquals("Aún no hay gastos en diciembre", gastos.titular)
+        assertEquals("Aún no hay gastos" to "en diciembre", gastos.corto())
+        assertEquals("Aún no hay ingresos en diciembre", textos("no data", ComparisonFilter.Income).titular)
+        assertEquals("Aún no hay movimientos en diciembre", textos("no data", ComparisonFilter.Both).titular)
     }
 
     @Test

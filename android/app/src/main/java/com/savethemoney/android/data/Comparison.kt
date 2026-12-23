@@ -16,7 +16,7 @@ enum class ComparisonFilter { Expense, Income, Both }
 enum class ComparisonData {
     Full,
 
-    /** Los datos empiezan dentro del primer grupo del tramo anterior: se compara y se dice. */
+    /** Los datos empiezan en los primeros días del tramo anterior ([Comparison.GRACE_DAYS]): se compara y se dice. */
     Partial,
 
     /** Empiezan más tarde: compararlo daría una subida falsa. */
@@ -83,7 +83,7 @@ class Comparison(
         olderData -> ComparisonData.Full
         firstDay == null || firstDay.isAfter(ReportPeriod.ThisMonth.previousRange(today, monthStartDay).endInclusive) -> ComparisonData.Empty
         !firstDay.isAfter(previousRange.start) -> ComparisonData.Full
-        !firstDay.isAfter(minOf(groups.first().previous.endInclusive, previousRange.endInclusive)) -> ComparisonData.Partial
+        !firstDay.isAfter(previousRange.start.plusDays(GRACE_DAYS - 1)) -> ComparisonData.Partial
         else -> ComparisonData.NotComparable
     }
 
@@ -157,5 +157,8 @@ class Comparison(
     companion object {
         /** Filas de «Dónde cambia», con «Otras» si hace falta. */
         const val MAX_ROWS = 6
+
+        /** Días del tramo anterior en los que pueden empezar los datos sin que deje de compararse. */
+        const val GRACE_DAYS = 7L
     }
 }

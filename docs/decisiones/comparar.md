@@ -13,6 +13,7 @@ No hay tablas ni columnas nuevas: se calcula con los movimientos que ya leen los
 | Año | Este año hasta hoy | El pasado, hasta el mismo día | Cuatro, de tres meses |
 
 - Los tramos y las cifras son los de Informes (`ReportPeriod` y `SpendingReport`), así que las dos pantallas dicen lo mismo: sin transferencias ni excluidos, y con las devoluciones restando.
+- La línea dice los dos tramos. Si alguno no cae en el año actual, sus fechas llevan el año.
 - En Gastos e Ingresos, cada grupo lleva lo de antes y lo de ahora. En «Los dos», los ingresos y los gastos de ahora, sin el tramo anterior.
 - El grupo de hoy corta también la barra de antes en el mismo día. El que aún no ha llegado enseña entera la de antes y no suma en la cifra.
 
@@ -27,8 +28,8 @@ Cuenta el primer día con datos: el del movimiento más antiguo que ve esa perso
 | Los datos empiezan | Qué sale |
 | --- | --- |
 | Con el tramo anterior, o antes | Se compara. Un tramo sin gastos es un cero de verdad |
-| Dentro de su primer grupo | Se compara y se avisa del día |
-| Más tarde | Solo las barras de ahora: compararlo daría una subida falsa |
+| En sus 7 primeros días | Se compara y se avisa del día, igual en Mes, Trimestre y Año |
+| Del octavo día en adelante | Solo las barras de ahora: compararlo daría una subida falsa |
 | Hace menos de un mes, o no hay | «Aún no hay qué comparar» |
 
 ## Tarjeta del panel
@@ -43,5 +44,5 @@ La cuenta está en `testdata/vectors/comparison.json`, que hoy solo lee Android 
 
 - Año en cuatro grupos de tres meses, y no en doce: con doce no se acierta con el dedo.
 - «Los dos» compara lo que entra con lo que sale ahora, sin el tramo anterior.
-- El corte de la barra de antes en el grupo de hoy, las seis filas de «Dónde cambia» y no comparar si los datos empiezan a mitad del tramo anterior.
+- El corte de la barra de antes en el grupo de hoy, las seis filas de «Dónde cambia» y no comparar si los datos empiezan después de los 7 primeros días del tramo anterior.
 - «Flujo de caja» se queda en «Más», con otro icono para no confundirse con Comparar.

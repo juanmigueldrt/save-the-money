@@ -77,11 +77,17 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
         else -> frases.texto(if (minor > 0) R.string.comparar_mas else R.string.comparar_menos, euros(abs(minor)))
     }
 
+    private val nadaEnNinguno: Boolean get() = lado.total == 0L && lado.previousTotal == 0L
+
+    /** «Aún no hay gastos», sin decir cuándo. */
+    private val sinNada: String
+        get() = frases.texto(if (filtro == ComparisonFilter.Income) R.string.comparar_aun_no_hay_ingresos else R.string.comparar_aun_no_hay_gastos)
+
     val titular: String = when {
         losDos -> titularLosDos()
         !comparado -> "${euros(lado.total)} $ahora"
-        lado.total == 0L && lado.previousTotal == 0L ->
-            frases.texto(if (filtro == ComparisonFilter.Income) R.string.comparar_aun_no_hay_ingresos else R.string.comparar_aun_no_hay_gastos, ahora)
+        nadaEnNinguno ->
+            "$sinNada $ahora"
         lado.difference == 0L -> "${frases.texto(R.string.comparar_lo_mismo)} $queAntes"
         // «Sin céntimos»: «0 € más» no dice nada.
         vista.roundsToUnits && !vista.hidesAmounts && abs(lado.difference) < 50 -> "${frases.texto(R.string.comparar_casi_lo_mismo)} $queAntes"
@@ -94,19 +100,22 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
         ComparisonBalance.MoreIn -> frases.texto(R.string.comparar_entra_mas, mayuscula(ahora))
         ComparisonBalance.MoreOut -> frases.texto(R.string.comparar_sale_mas, mayuscula(ahora))
         ComparisonBalance.Same -> frases.texto(R.string.comparar_entra_lo_mismo, mayuscula(ahora))
-        ComparisonBalance.NoIncome -> frases.texto(R.string.comparar_aun_no_hay_ingresos, ahora)
-        ComparisonBalance.Nothing -> frases.texto(R.string.comparar_aun_no_hay_movimientos, ahora)
+        ComparisonBalance.NoIncome -> "${frases.texto(R.string.comparar_aun_no_hay_ingresos)} $ahora"
+        ComparisonBalance.Nothing -> "${frases.texto(R.string.comparar_aun_no_hay_movimientos)} $ahora"
     }
 
     /** «21 de diciembre», con el año si se pide. */
     private fun dia(d: LocalDate, conAno: Boolean = false): String =
         if (conAno) frases.texto(R.string.comun_dia_de_mes_de_ano, d.dayOfMonth, Fechas.mes(d), d.year) else frases.texto(R.string.comun_dia_de_mes, d.dayOfMonth, Fechas.mes(d))
 
-    /** «Del 1 al 21 de diciembre», «Del 1 de octubre al 21 de diciembre» o «El 1 de diciembre». */
-    private fun dias(desde: LocalDate, hasta: LocalDate, conAno: Boolean = false): String = when {
-        desde == hasta -> frases.texto(R.string.comparar_el, dia(desde, conAno))
-        YearMonth.from(desde) == YearMonth.from(hasta) -> frases.texto(R.string.comparar_del_al_mismo_mes, desde.dayOfMonth, dia(hasta, conAno))
-        else -> frases.texto(R.string.comparar_del_al, dia(desde, conAno && desde.year != hasta.year), dia(hasta, conAno))
+    /**
+     * «Del 1 al 21 de diciembre», «Del 1 de octubre al 21 de diciembre» o «El 1 de diciembre». Llevan el año las fechas de un
+     * [conAno], una sola vez si las dos son del mismo.
+     */
+    private fun dias(desde: LocalDate, hasta: LocalDate, conAno: (Int) -> Boolean = { false }): String = when {
+        desde == hasta -> frases.texto(R.string.comparar_el, dia(desde, conAno(desde.year)))
+        YearMonth.from(desde) == YearMonth.from(hasta) -> frases.texto(R.string.comparar_del_al_mismo_mes, desde.dayOfMonth, dia(hasta, conAno(hasta.year)))
+        else -> frases.texto(R.string.comparar_del_al, dia(desde, desde.year != hasta.year && conAno(desde.year)), dia(hasta, conAno(hasta.year)))
     }
 
     /** «De octubre a diciembre». */
@@ -125,7 +134,9 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
             if (mesNatural && porAno && a.endInclusive.minusYears(1) == b.endInclusive && a.endInclusive.dayOfMonth == b.endInclusive.dayOfMonth) {
                 return frases.texto(R.string.comparar_de_cada_ano, dias(a.start, a.endInclusive))
             }
-            return frases.texto(R.string.comparar_y, dias(a.start, a.endInclusive, porAno), minuscula(dias(b.start, b.endInclusive, porAno)))
+            // En «Año», siempre; en los demás, solo lo que no es de este año.
+            val conAno = { ano: Int -> porAno || ano != c.today.year }
+            return frases.texto(R.string.comparar_y, dias(a.start, a.endInclusive, conAno), minuscula(dias(b.start, b.endInclusive, conAno)))
         }
 
     private val empiezan: String get() = c.firstDay?.let { dia(it, conAno = it.year != c.today.year) }.orEmpty()
@@ -229,6 +240,8 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
     /** «5 % más» y «que en noviembre», para el 1x1 y para «Más». Si el porcentaje no dice nada, en euros sin céntimos. */
     fun corto(): Pair<String, String> {
         if (!comparado) return euros(lado.total) to ahora
+        // Lo mismo que dice la pantalla: «Lo mismo que en noviembre» parecería que hay algo.
+        if (nadaEnNinguno) return sinNada to ahora
         val porcentaje = lado.percent
         val texto = when {
             lado.difference == 0L -> frases.texto(R.string.comparar_lo_mismo)

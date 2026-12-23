@@ -1576,9 +1576,9 @@
     <string name="comparar_que_en_los_3_anteriores">que en los 3 meses anteriores</string>
     <string name="comparar_este_mes">este mes</string>
     <string name="comparar_el_mes_anterior">el mes anterior</string>
-    <string name="comparar_aun_no_hay_gastos">Aún no hay gastos %1$s</string>
-    <string name="comparar_aun_no_hay_ingresos">Aún no hay ingresos %1$s</string>
-    <string name="comparar_aun_no_hay_movimientos">Aún no hay movimientos %1$s</string>
+    <string name="comparar_aun_no_hay_gastos">Aún no hay gastos</string>
+    <string name="comparar_aun_no_hay_ingresos">Aún no hay ingresos</string>
+    <string name="comparar_aun_no_hay_movimientos">Aún no hay movimientos</string>
     <string name="comparar_cada_mes_entra_mas">Cada mes entra más de lo que sale</string>
     <string name="comparar_cada_mes_sale_mas">Cada mes sale más de lo que entra</string>
     <string name="comparar_entra_mas">%1$s entra más de lo que sale</string>

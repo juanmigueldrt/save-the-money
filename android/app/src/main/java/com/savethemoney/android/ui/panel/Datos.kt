@@ -141,7 +141,8 @@ fun datosComparar(finance: FinanceModel, span: ComparisonSpan = ComparisonSpan.M
     val tracking = finance.tracking
     val comparison = finance.comparison(span)
     // Los movimientos se piden al abrir la pantalla: sin error, es que están de camino.
-    return estado(tracking.comparisonLoaded, finance.isLoading || tracking.error == null, comparison.data == ComparisonData.Empty) { comparison }
+    val leyendo = finance.isLoading || tracking.isReadingComparison || tracking.comparisonError == null
+    return estado(tracking.comparisonLoaded, leyendo, comparison.data == ComparisonData.Empty) { comparison }
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */

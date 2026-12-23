@@ -2,6 +2,7 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.data.Account
@@ -31,6 +32,14 @@ class TrackingModel(private val household: Household, private val service: Finan
     /** Lo que necesita Comparar ha llegado alguna vez. */
     var comparisonLoaded by mutableStateOf(false)
         private set
+
+    /** Por qué no llegó lo de Comparar. Aparte de [error], que también cambian Patrimonio, el score y los informes. */
+    var comparisonError by mutableStateOf<String?>(null)
+        private set
+    private var comparisonReads by mutableIntStateOf(0)
+
+    /** Se está leyendo lo de Comparar. */
+    val isReadingComparison: Boolean get() = comparisonReads > 0
 
     /** Hay movimientos anteriores a [reportMovements]: los datos no empiezan en el primero de ellos. */
     var hasOlderMovements by mutableStateOf(false)
@@ -81,21 +90,31 @@ class TrackingModel(private val household: Household, private val service: Finan
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
     }
 
-    /** [loadReports], y si había algo antes que no sea de [transferCategoryIds]. */
-    private suspend fun readComparison(transferCategoryIds: Set<String>) = guarded { turn ->
-        val from = reportWindowStart(today(), household.monthStartDay)
-        val movements = service.movements(household.id, from, LocalDate.of(2999, 12, 31))
-        val older = service.hasMovementsBefore(household.id, from, transferCategoryIds)
-        turns.store(::reportMovements, movements, turn)
-        turns.store(::hasOlderMovements, older, turn)
-        comparisonLoaded = true
+    /** [loadReports], y si había algo antes que no sea de [transferCategoryIds]. false si falla: [comparisonError] dice por qué. */
+    private suspend fun readComparison(transferCategoryIds: Set<String>): Boolean {
+        val turn = turns.next()
+        comparisonReads++
+        try {
+            val from = reportWindowStart(today(), household.monthStartDay)
+            val movements = service.movements(household.id, from, LocalDate.of(2999, 12, 31))
+            val older = service.hasMovementsBefore(household.id, from, transferCategoryIds)
+            turns.store(::reportMovements, movements, turn)
+            turns.store(::hasOlderMovements, older, turn)
+            comparisonLoaded = true
+            turns.store(::comparisonError, null, turn)
+            return true
+        } catch (e: Exception) {
+            turns.fallaCarga(::comparisonError, turn, e)
+            return false
+        } finally {
+            comparisonReads--
+        }
     }
 
     /** Lo que necesita Comparar. Sin [siempre], no se repite si ya se leyó con ese mismo [origen]. */
     suspend fun loadComparison(transferCategoryIds: Set<String>, origen: Any, siempre: Boolean) {
         if (!siempre && origen == reportsFor) return
-        readComparison(transferCategoryIds)
-        if (error == null) reportsFor = origen
+        if (readComparison(transferCategoryIds)) reportsFor = origen
     }
 
     suspend fun loadScores() = guarded { turn -> turns.store(::scores, service.creditScores(), turn) }

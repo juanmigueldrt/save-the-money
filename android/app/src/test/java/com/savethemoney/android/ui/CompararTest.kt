@@ -8,13 +8,18 @@ import com.savethemoney.android.data.ComparisonData
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.SpendingReport
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosComparar
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
@@ -22,9 +27,12 @@ import java.time.LocalDate
 class CompararTest {
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var sinRed = false
+        var puerta: CompletableDeferred<Unit>? = null
         var lecturas = 0
-        override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate) =
-            if (sinRed) throw AppError.Network else real.movements(householdId, from, through).also { lecturas++ }
+        override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {
+            puerta?.await()
+            return if (sinRed) throw AppError.Network else real.movements(householdId, from, through).also { lecturas++ }
+        }
     }
 
     private val hoy = LocalDate.of(2026, 12, 21)
@@ -56,6 +64,33 @@ class CompararTest {
         // Las mismas cifras que Informes.
         val informe = SpendingReport(finance.tracking.reportMovements, finance.categories, ReportPeriod.ThisMonth.range(hoy))
         assertEquals(informe.total, mes.total)
+    }
+
+    /** Patrimonio, el score e Informes tienen su propio error: ni tapan el de Comparar ni se lo ponen. */
+    @Test
+    fun elErrorDeOtraCargaNoEsElSuyo() = runBlocking {
+        servidor.real.createAccount(AccountDraft("Cuenta"), "h")
+        finance.load()
+        servidor.sinRed = true
+        finance.loadComparison()
+        finance.tracking.loadScores()
+        assertNull("la otra carga ha ido bien", finance.tracking.error)
+        assertEquals("sigue sin llegar", EstadoTarjeta.Error, datosComparar(finance))
+
+        val puerta = CompletableDeferred<Unit>()
+        servidor.puerta = puerta
+        servidor.sinRed = false
+        val lectura = launch(start = CoroutineStart.UNDISPATCHED) { finance.loadComparison() }
+        assertEquals("se está leyendo otra vez", EstadoTarjeta.Cargando, datosComparar(finance))
+        puerta.complete(Unit)
+        lectura.join()
+        assertEquals(EstadoTarjeta.Vacia, datosComparar(finance))
+
+        servidor.puerta = null
+        servidor.sinRed = true
+        finance.tracking.loadReports()
+        assertEquals(AppError.Network.message, finance.tracking.error)
+        assertNull("Informes no ha podido leer, Comparar sí", finance.tracking.comparisonError)
     }
 
     /** Informes lee dos años: si hay algo más antiguo, los datos no empiezan en el primero que llega. */
