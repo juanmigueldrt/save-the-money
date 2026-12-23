@@ -42,6 +42,18 @@ class DashboardModel(private val household: Household, private val service: Fina
     /** Un cambio que no ha llegado al servidor, con la versión sobre la que se hizo y por qué no se guardó. */
     data class Unsaved(val dashboard: Dashboard, val reason: AppError?)
 
+    /**
+     * La última tarjeta pasada a otro panel, para decirlo y poder devolverla. [index] es su puesto en el de antes. [seen], las
+     * tarjetas de los dos paneles tal como las dejó este dispositivo: si el servidor tiene otras, las cambió otro.
+     */
+    data class Moved(val widget: DashboardWidget, val index: Int, val originId: String, val targetId: String, val seen: Map<String, List<DashboardWidget>>) {
+        /** Con la tarjeta en su sitio. Si ya está, no cambia nada. */
+        fun putBack(widgets: List<DashboardWidget>): List<DashboardWidget> =
+            if (widgets.any { it.id == widget.id }) widgets else widgets.toMutableList().apply { add(minOf(index, size), widget) }
+
+        fun takeOut(widgets: List<DashboardWidget>): List<DashboardWidget> = DashboardGrid.remove(widgets, widget.id)
+    }
+
     var status by mutableStateOf(Status.Loading)
         private set
     private var saved by mutableStateOf(emptyList<Dashboard>())
@@ -57,6 +69,10 @@ class DashboardModel(private val household: Household, private val service: Fina
 
     /** Algo que decir una vez: el panel cambió en otro dispositivo y se ha vuelto a cargar. */
     var notice by mutableStateOf<String?>(null)
+
+    /** Lo que se puede devolver con [undoMove]; nulo si no hay nada, o si ya no se ofrece. */
+    var moved by mutableStateOf<Moved?>(null)
+        private set
 
     var error by mutableStateOf<String?>(null)
         private set
@@ -194,12 +210,64 @@ class DashboardModel(private val household: Household, private val service: Fina
             val target = all.firstOrNull { it.id == targetId && it.id != origin.id } ?: return@withLock
             if (target.widgets.size >= Dashboard.MAX_WIDGETS) throw AppError.InvalidInput(Dashboard.TOO_MANY_WIDGETS)
             if (origin.updatedAt == null || origin.id in unsavedById || stored(origin.id)?.widgets != origin.widgets) persist(origin)
+            moved = null
             persist(target.copy(widgets = target.widgets + widget))
             // El de origen tiene versión nueva: se lee. Si no se pudiera, se ve ya sin la tarjeta y la versión vieja no pisará nada.
             saved = saved.map { if (it.id == origin.id) it.copy(widgets = DashboardGrid.remove(it.widgets, widgetId)) else it }
+            // Antes de leer: lo que otro dispositivo cambiara desde aquí no es lo que se dejó.
+            val seen = listOf(origin.id, target.id).associateWith { stored(it)?.widgets.orEmpty() }
             load()
             history = emptyList()
             if (draft?.id == origin.id) draft = stored(origin.id)
+            moved = Moved(widget, origin.widgets.indexOf(widget), origin.id, target.id, seen)
+        }
+    }
+
+    /**
+     * «Deshacer» de [moveToPanel]: la tarjeta vuelve a su puesto del panel de antes. Si otro dispositivo ha cambiado las tarjetas
+     * de alguno de los dos, no se toca nada y se dice. Si falla la conexión, [moved] sigue para reintentarlo.
+     */
+    suspend fun undoMove(): Unit = escritura {
+        writing.withLock {
+            val move = moved ?: return@withLock
+            val turn = turns.next()
+            val rows = service.dashboards(household.id)
+            turns.store(::saved, rows, turn)
+            val origin = rows.firstOrNull { it.id == move.originId }
+            val target = rows.firstOrNull { it.id == move.targetId }
+            val seenOrigin = move.seen.getValue(move.originId)
+            val seenTarget = move.seen.getValue(move.targetId)
+            // El primer intento llegó y se perdió la respuesta: ya está hecho.
+            val done = origin?.widgets == move.putBack(seenOrigin) && target?.widgets == move.takeOut(seenTarget)
+            if (!done) {
+                if (origin == null || origin.widgets != seenOrigin || target?.widgets != seenTarget) {
+                    moved = null
+                    throw AppError.InvalidInput(MOVE_NOT_UNDONE)
+                }
+                if (origin.widgets.size >= Dashboard.MAX_WIDGETS) throw AppError.InvalidInput(Dashboard.TOO_MANY_WIDGETS)
+                val back = origin.copy(widgets = move.putBack(origin.widgets))
+                store(recovering(back) { service.saveDashboardWidgets(back) })
+                saved = saved.map { if (it.id == move.targetId) it.copy(widgets = move.takeOut(it.widgets)) else it }
+                load()
+            }
+            moved = null
+            // Lo que se esté editando, o quedara sin guardar, sigue: con la tarjeta en su sitio y sobre la versión nueva.
+            rebase(move.originId, move::putBack)
+            rebase(move.targetId, move::takeOut)
+        }
+    }
+
+    /** Ya no se ofrece «Deshacer»: el aviso se ha cerrado. */
+    fun forgetMove() {
+        moved = null
+    }
+
+    private fun rebase(id: String, change: (List<DashboardWidget>) -> List<DashboardWidget>) {
+        fun Dashboard.rebased() = copy(widgets = change(widgets), updatedAt = stored(id)?.updatedAt)
+        unsavedById[id]?.let { unsavedById = unsavedById + (id to it.copy(dashboard = it.dashboard.rebased())) }
+        draft?.takeIf { it.id == id }?.let {
+            draft = it.rebased()
+            history = history.map(change)
         }
     }
 
@@ -249,6 +317,7 @@ class DashboardModel(private val household: Household, private val service: Fina
             val wasOpen = current.id == id
             turns.changed(::saved, saved.filter { it.id != id })
             unsavedById = unsavedById - id
+            if (moved?.let { id == it.originId || id == it.targetId } == true) moved = null
             if (wasOpen) open(all.first().id)
         }
     }
@@ -315,6 +384,8 @@ class DashboardModel(private val household: Household, private val service: Fina
 
     /** Lo que acaba de guardar el servidor: se ve ya, y lo que se esté editando encima sigue desde esta versión. */
     private fun store(panel: Dashboard) {
+        // Un cambio de este dispositivo sobre lo que él mismo dejó no impide devolver la tarjeta.
+        moved?.let { if (it.seen[panel.id] != null && it.seen[panel.id] == stored(panel.id)?.widgets) moved = it.copy(seen = it.seen + (panel.id to panel.widgets)) }
         val list = if (stored(panel.id) == null) saved + panel else saved.map { if (it.id == panel.id) panel else it }
         turns.changed(::saved, list)
         val pending = unsavedById[panel.id]?.dashboard
@@ -332,6 +403,8 @@ class DashboardModel(private val household: Household, private val service: Fina
         const val NOT_AVAILABLE = "Todavía no se pueden guardar los cambios de los paneles. Vuelve a probar más adelante."
 
         const val LOST_CHANGES = "Los paneles han cambiado en otro dispositivo. Lo que no se había guardado en este se ha descartado."
+
+        const val MOVE_NOT_UNDONE = "No se ha deshecho: los paneles han cambiado en otro dispositivo."
 
         const val ONLY_ONE = "Es el único que tienes."
 
