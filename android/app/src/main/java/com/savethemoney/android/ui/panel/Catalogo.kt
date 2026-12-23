@@ -28,6 +28,15 @@ enum class Tono {
     val borde: Color @Composable @ReadOnlyComposable get() = if (this == Normal) Stm.tokens.bordeControl else Stm.tokens.sobreContraste2
 }
 
+/** Tarjetas de contraste que admite un panel; las siguientes salen normales. */
+private const val MAX_CONTRASTE = 2
+
+/** El tono de cada tarjeta de un panel, en su orden, a partir del que prefiere cada una. */
+fun repartoDeTonos(preferidos: List<Tono>): List<Tono> {
+    var puestas = 0
+    return preferidos.map { if (it == Tono.Contraste && ++puestas > MAX_CONTRASTE) Tono.Normal else it }
+}
+
 /** Lo fijo de cada tarjeta: cómo se llama, cómo sale en «Añadir widget» y qué abre. Lo que enseña está en `Tarjetas.kt`. */
 class Ficha(
     @param:StringRes val titulo: Int,

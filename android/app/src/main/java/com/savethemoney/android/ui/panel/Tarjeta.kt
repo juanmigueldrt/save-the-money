@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.panel
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,10 +66,23 @@ import kotlinx.coroutines.delay
 /** Lo que una tarjeta sabe de su sitio. [grande]: letra grande, una columna y alto libre, así que el tamaño elegido no cuenta. */
 data class Marco(val size: WidgetSize, val tono: Tono, val grande: Boolean) {
     val corta: Boolean get() = size == WidgetSize.Small && !grande
+
+    /** 2x2 con su alto fijo. */
+    val alta: Boolean get() = size == WidgetSize.Large && !grande
 }
 
-/** Los botones de la cabecera mientras se edita. */
-class Mandos(val onMenu: () -> Unit)
+/** Los botones de la cabecera mientras se edita. [nombre]: el de la tarjeta, que no cambia con sus datos. */
+class Mandos(val nombre: String, val onMenu: () -> Unit)
+
+enum class TipoCara { Datos, Cargando, Mensaje }
+
+/** Lo que enseña una tarjeta con sus datos de ahora: el título y el icono de su cabecera, y lo de dentro. */
+class Cara(
+    @param:StringRes val titulo: Int,
+    val tipo: TipoCara = TipoCara.Datos,
+    val icono: Icono? = null,
+    val contenido: @Composable ColumnScope.() -> Unit,
+)
 
 /**
  * El marco de una tarjeta: fondo, borde de su estado y cabecera. Al editar, lo de dentro no se toca y la cabecera lleva los
@@ -74,13 +90,12 @@ class Mandos(val onMenu: () -> Unit)
  */
 @Composable
 fun Tarjeta(
-    titulo: String,
+    cara: Cara,
     marco: Marco,
     modifier: Modifier = Modifier,
     mandos: Mandos? = null,
     arrastrando: Boolean = false,
     onOpen: (() -> Unit)? = null,
-    contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val tono = marco.tono
     val toque = remember { MutableInteractionSource() }
@@ -112,30 +127,46 @@ fun Tarjeta(
             .padding(Dimens.rellenoTarjeta),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Cabecera(titulo, marco, mandos, abre != null)
-        contenido()
+        Cabecera(cara, marco, mandos, abre != null)
+        cara.contenido(this)
     }
 }
 
 @Composable
-private fun Cabecera(titulo: String, marco: Marco, mandos: Mandos?, abre: Boolean) {
+private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
     val tono = marco.tono
+    val titulo = stringResource(cara.titulo)
+    val mensaje = cara.tipo == TipoCara.Mensaje
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (marco.corta && mandos == null) 24.dp else 32.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (mandos == null && cara.tipo == TipoCara.Cargando) {
+            val color = colorEsqueleto(tono)
+            Box(Modifier.semantics { contentDescription = titulo }) { Barra(color, Modifier.width(84.dp), 16.dp) }
+            Spacer(Modifier.weight(1f))
+            if (!marco.corta) Box(Modifier.size(32.dp).clip(StmShapes.completo).background(color))
+            return@Row
+        }
+        if (mandos == null && mensaje && marco.corta) {
+            // El título no cabe: lo dice la frase, y el icono de qué tarjeta es.
+            cara.icono?.let { StmIcon(it, tono.texto, size = 20.dp, contentDescription = titulo) }
+            return@Row
+        }
         if (mandos != null && !marco.corta) StmIcon(Iconos.gripVertical, tono.texto, size = 18.dp)
+        // En 2x2, el icono del mensaje va grande y en el centro.
+        if (mandos == null && !marco.corta && !(mensaje && marco.alta)) cara.icono?.let { StmIcon(it, tono.texto, size = if (mensaje) 20.dp else 18.dp) }
         Text(
             titulo, Modifier.weight(1f).semantics { heading() },
             style = if (marco.corta) (if (mandos != null) StmType.detalleFuerte else StmType.cabeceraCorta) else StmType.cabecera,
             color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
         )
         if (mandos != null) {
-            if (!marco.corta) BotonTamano(titulo, marco.size, tono, mandos.onMenu)
+            if (!marco.corta) BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
             if (!marco.corta) Spacer(Modifier.width(4.dp))
-            Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, titulo), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
-        } else if (!marco.corta && abre) {
+            Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, mandos.nombre), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
+        } else if (!marco.corta && abre && !mensaje) {
             // Toda la tarjeta abre: la flecha solo lo enseña.
             Redondo(Iconos.arrowUpRight, null, tono)
         }
@@ -179,53 +210,97 @@ fun Hueco(size: WidgetSize, modifier: Modifier = Modifier) {
     }
 }
 
-/** Cargando: la forma de la tarjeta, sin moverse ni brillar. Sale a los 300 ms, para no parpadear. */
+/** El color de las barras de «Cargando», sin moverse ni brillar. Sale a los 300 ms, para no parpadear. */
 @Composable
-fun ColumnScope.Esqueleto(marco: Marco) {
+private fun colorEsqueleto(tono: Tono): Color {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(300)
         visible = true
     }
-    val color = if (visible) marco.tono.esqueleto else Color.Transparent
+    return if (visible) tono.esqueleto else Color.Transparent
+}
+
+@Composable
+private fun Barra(color: Color, modifier: Modifier, alto: Dp) = Box(modifier.height(alto).clip(StmShapes.grafico).background(color))
+
+/** Lo que va debajo de la cifra mientras carga: la forma de cada tarjeta, para que nada salte al llegar los datos. */
+enum class FormaEsqueleto { Cuentas, Grupos, Tarjetas }
+
+@Composable
+fun ColumnScope.Esqueleto(marco: Marco, forma: FormaEsqueleto) {
+    val color = colorEsqueleto(marco.tono)
     val lee = stringResource(R.string.comun_cargando)
-    @Composable
-    fun barra(modifier: Modifier, alto: Dp) = Box(modifier.heightIn(min = alto).clip(StmShapes.grafico).background(color))
-    Box(Modifier.semantics { contentDescription = lee }) { barra(Modifier.width(if (marco.corta) 110.dp else 180.dp), if (marco.corta) 24.dp else 32.dp) }
-    if (marco.size == WidgetSize.Large && !marco.grande) {
+    Box(Modifier.semantics { contentDescription = lee }) { Barra(color, Modifier.width(if (marco.corta) 110.dp else 180.dp), if (marco.corta) 24.dp else 32.dp) }
+    if (marco.corta) {
         Relleno()
+        Barra(color, Modifier.fillMaxWidth(), 14.dp)
+        Barra(color, Modifier.width(72.dp), 14.dp)
+        return
+    }
+    if (marco.alta && forma != FormaEsqueleto.Grupos) Relleno()
+    if (!marco.alta || forma == FormaEsqueleto.Grupos) {
+        if (!marco.alta) Relleno()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(2) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Barra(color, Modifier.width(64.dp), 12.dp)
+                    Barra(color, Modifier.width(88.dp), 16.dp)
+                }
+            }
+        }
+        if (!marco.alta) return
+        Relleno()
+    }
+    if (forma == FormaEsqueleto.Cuentas) {
         repeat(4) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(StmShapes.completo).background(color))
-                barra(Modifier.weight(1f), 14.dp)
-                barra(Modifier.width(56.dp), 14.dp)
+                Barra(color, Modifier.weight(1f), 14.dp)
+                Barra(color, Modifier.width(56.dp), 14.dp)
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            repeat(if (forma == FormaEsqueleto.Grupos) 3 else 2) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Barra(color, Modifier.width(96.dp), 14.dp)
+                        Barra(color, Modifier.width(110.dp), 14.dp)
+                    }
+                    Barra(color, Modifier.fillMaxWidth(), 12.dp)
+                    if (forma == FormaEsqueleto.Tarjetas) Barra(color, Modifier.width(150.dp), 12.dp)
+                }
             }
         }
     }
     Relleno()
-    barra(Modifier.fillMaxWidth(), 14.dp)
-    barra(Modifier.width(if (marco.corta) 72.dp else 160.dp), 14.dp)
 }
 
-/** Vacía o con error: una frase y una sola acción. En 1x1 no cabe el [detalle]. */
+/** Vacía o con error: una frase y una sola acción. En 1x1 no cabe el [detalle]; en 2x2 va centrada, con el [icono] en grande. */
 @Composable
-fun ColumnScope.Mensaje(marco: Marco, frase: String, detalle: String, accion: String, error: Boolean, onClick: () -> Unit) {
+fun ColumnScope.Mensaje(marco: Marco, icono: Icono, frase: String, detalle: String, accion: String, error: Boolean, onClick: () -> Unit) {
     val t = Stm.tokens
     val tono = marco.tono
-    if (marco.size == WidgetSize.Large) Relleno()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (error) StmIcon(Iconos.circleAlert, tono.texto, size = 20.dp)
-        Text(frase, Modifier.weight(1f), style = StmType.cuerpoFuerte, color = tono.texto)
+    if (marco.alta) {
+        Relleno()
+        StmIcon(icono, tono.texto, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp), size = 64.dp, reserva = if (tono == Tono.Contraste) t.iconoReservaContraste else t.iconoReserva)
+        Text(frase, Modifier.fillMaxWidth(), style = StmType.encabezado, color = tono.texto, textAlign = TextAlign.Center)
+        Text(detalle, Modifier.fillMaxWidth(), style = StmType.cuerpo, color = tono.texto2, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+    } else {
+        Text(frase, Modifier.fillMaxWidth(), style = StmType.cuerpoFuerte, color = tono.texto)
+        if (!marco.corta) Text(detalle, style = StmType.cuerpo, color = tono.texto2)
+        Relleno()
     }
-    if (!marco.corta) Text(detalle, style = StmType.cuerpo, color = tono.texto2)
-    Relleno()
     val (fondo, color) = when {
         tono == Tono.Contraste -> t.sobreContraste to t.contraste
         error -> t.relleno to t.texto
         else -> t.acento to t.sobreAcento
     }
     Row(
-        Modifier.let { if (marco.corta) it.fillMaxWidth() else it }.heightIn(min = Dimens.zonaTactil).clip(StmShapes.completo).background(fondo)
+        Modifier.align(if (marco.alta) Alignment.CenterHorizontally else Alignment.Start).let { if (marco.corta) it.fillMaxWidth() else it }
+            .heightIn(min = Dimens.zonaTactil).clip(StmShapes.completo).background(fondo)
             .tap(onClick = onClick).padding(horizontal = if (marco.corta) 8.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -233,6 +308,7 @@ fun ColumnScope.Mensaje(marco: Marco, frase: String, detalle: String, accion: St
         if (error) StmIcon(Iconos.rotateCw, color, size = 16.dp)
         Text(accion, style = StmType.detalleFuerte, color = color)
     }
+    if (marco.alta) Relleno()
 }
 
 /** Empuja lo que sigue al fondo de la tarjeta. Con alto libre no ocupa nada. */

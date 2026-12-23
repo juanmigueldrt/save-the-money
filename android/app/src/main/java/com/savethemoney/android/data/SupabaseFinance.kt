@@ -349,6 +349,10 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         savedDashboard(RpcEscrituras.saveDashboardWidgets(dashboard), dashboard)
     }
 
+    override suspend fun deleteDashboard(id: String) = backend.mapped<Unit> {
+        client.from("dashboards").delete { filter { eq("id", id) } }
+    }
+
     override suspend fun resetHousehold(householdId: String) = backend.mapped<Unit> {
         client.postgrest.rpc("reset_household", buildJsonObject { put("target_household", householdId) })
     }

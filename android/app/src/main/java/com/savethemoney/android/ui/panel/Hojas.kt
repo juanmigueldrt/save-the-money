@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Dashboard
 import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.data.WidgetKind
@@ -168,9 +171,18 @@ fun BoxScope.HojaDestino(paneles: List<Dashboard>, onPick: (Dashboard) -> Unit, 
         }
     }
 
-/** «Mis paneles»: abrir otro, cambiarle el nombre o crear uno. */
+/** «Mis paneles»: abrir otro, cambiarle el nombre, borrarlo o crear uno. Sin [puede], los paneles no han llegado y no se tocan. */
 @Composable
-fun BoxScope.HojaPaneles(paneles: List<Dashboard>, abierto: String, onOpen: (Dashboard) -> Unit, onRename: (Dashboard) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) =
+fun BoxScope.HojaPaneles(
+    paneles: List<Dashboard>,
+    abierto: String,
+    puede: Boolean,
+    onOpen: (Dashboard) -> Unit,
+    onRename: (Dashboard) -> Unit,
+    onDelete: (Dashboard) -> Unit,
+    onNew: () -> Unit,
+    onDismiss: () -> Unit,
+) =
     Hoja(stringResource(R.string.panel_mis_paneles), onDismiss) {
         Column(Modifier.selectableGroup()) {
             paneles.forEach { panel ->
@@ -178,11 +190,19 @@ fun BoxScope.HojaPaneles(paneles: List<Dashboard>, abierto: String, onOpen: (Das
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FilaPanel(panel, panel.id == abierto, Modifier.weight(1f).clip(StmShapes.interior).tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) })
                     Box {
-                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true })
+                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu))
                         Menu(menu, { menu = false }) {
-                            OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre)) {
+                            OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre), puede) {
                                 menu = false
                                 onRename(panel)
+                            }
+                            val unico = paneles.size == 1
+                            OpcionMenu(
+                                Iconos.trash2, stringResource(R.string.panel_borrar_panel), puede && !unico, color = Stm.tokens.error,
+                                detalle = if (unico) stringResource(R.string.panel_es_el_unico_que_tienes) else null,
+                            ) {
+                                menu = false
+                                onDelete(panel)
                             }
                         }
                     }
@@ -213,16 +233,34 @@ fun cuantasTarjetas(n: Int): String = pluralStringResource(R.plurals.panel_widge
 /** «Menú de widget» del diseño, junto al botón que lo abre. */
 @Composable
 fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) = DropdownMenu(
-    expanded, onDismiss, Modifier.widthIn(min = 232.dp).padding(horizontal = 8.dp),
+    expanded, onDismiss, Modifier.widthIn(min = 248.dp).padding(horizontal = 8.dp),
     shape = StmShapes.tarjeta, containerColor = Stm.tokens.superficie, tonalElevation = 0.dp, shadowElevation = 12.dp, border = BorderStroke(1.dp, Stm.tokens.borde), content = contenido,
 )
 
 @Composable
-fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem(
-    { Text(texto, style = StmType.cuerpo, color = Stm.tokens.texto) }, onClick,
-    Modifier.alpha(if (enabled) 1f else 0.4f).clip(StmShapes.interior),
-    leadingIcon = { StmIcon(icono, Stm.tokens.texto, size = 20.dp) }, enabled = enabled,
-)
+fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Color = Stm.tokens.texto, detalle: String? = null, onClick: () -> Unit) {
+    // Apagada, solo se atenúa la opción: el [detalle] dice por qué y tiene que leerse.
+    val tinta = if (enabled) color else Stm.tokens.texto
+    val apagada = Modifier.alpha(if (enabled) 1f else 0.4f)
+    DropdownMenuItem(
+        {
+            Column {
+                Text(texto, apagada, style = StmType.cuerpo, color = tinta)
+                if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+            }
+        },
+        onClick, Modifier.clip(StmShapes.interior),
+        leadingIcon = { StmIcon(icono, tinta, apagada, size = 20.dp) }, enabled = enabled,
+    )
+}
+
+/** Separa en un menú lo que no va con lo de arriba. */
+@Composable
+fun SeparadorMenu() = Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
+
+/** El borde del botón que tiene su menú abierto. */
+@Composable
+fun Modifier.menuAbierto(abierto: Boolean): Modifier = if (abierto) border(2.dp, Stm.tokens.texto, StmShapes.completo) else this
 
 /** «Añadir widget»: solo las tarjetas que esta versión sabe pintar. */
 @Composable
@@ -277,6 +315,45 @@ fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, on
         },
     ) {
         CampoNombre(stringResource(R.string.panel_nombre_del_panel), nombre, { nombre = it }, null, error ?: fallo, Modifier.padding(top = 12.dp), foco = true, onDone = guarda)
+    }
+}
+
+/** «Borrar panel»: siempre pregunta. Si falla sigue abierto, dice por qué y deja reintentar. */
+@Composable
+fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val t = Stm.tokens
+    val cuantas = panel.visible.size
+    StmDialog(
+        stringResource(R.string.panel_borrar_este, panel.name),
+        if (cuantas == 0) stringResource(R.string.panel_borrar_aviso_vacio) else pluralStringResource(R.plurals.panel_borrar_aviso, cuantas, cuantas),
+        onDismiss = onDismiss,
+        actions = {
+            val cancelar = @Composable { m: Modifier -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) }
+            val borrar = @Composable { m: Modifier ->
+                Boton(stringResource(if (error == null) R.string.comun_borrar else R.string.comun_reintentar), onDelete, m, TipoBoton.Destructivo, enabled = !ocupado)
+            }
+            if (LocalDensity.current.fontScale > LETRA_GRANDE) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cancelar(Modifier.fillMaxWidth())
+                    borrar(Modifier.fillMaxWidth())
+                }
+            } else {
+                cancelar(Modifier.weight(1f))
+                borrar(Modifier.weight(1f))
+            }
+        },
+    ) {
+        if (error != null) {
+            Row(
+                Modifier.padding(top = 12.dp).fillMaxWidth().clip(StmShapes.interior).background(t.errorSuave).padding(horizontal = 14.dp, vertical = 12.dp)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StmIcon(Iconos.circleAlert, t.error, size = 20.dp)
+                val motivo = if (error == AppError.Network.message) stringResource(R.string.panel_revisa_la_conexion) else error
+                Text(stringResource(R.string.panel_no_se_ha_borrado, motivo), Modifier.weight(1f), style = StmType.detalleFuerte, color = t.error)
+            }
+        }
     }
 }
 

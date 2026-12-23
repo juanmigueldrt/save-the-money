@@ -59,7 +59,7 @@ private val ANCHO_CELDA = 184.dp
 private val ALTO_CELDA = 176.dp
 
 /** Desde aquí, lo de una celda ya no cabe en sus 176 dp: una sola columna y alto libre. */
-private const val LETRA_GRANDE = 1.3f
+internal const val LETRA_GRANDE = 1.3f
 
 /** Lo que hay que quedarse sobre un puesto para que las vecinas se aparten. */
 private const val ESPERA_REACOMODO = 120L

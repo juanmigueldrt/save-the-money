@@ -28,6 +28,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -57,7 +58,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.panel.ContenidoTarjeta
+import com.savethemoney.android.ui.panel.DialogoBorrar
 import com.savethemoney.android.ui.panel.DialogoNombre
 import com.savethemoney.android.ui.panel.Entorno
 import com.savethemoney.android.ui.panel.HojaAnadir
@@ -70,8 +71,12 @@ import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.MiniaturaVacia
 import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.RejillaPanel
+import com.savethemoney.android.ui.panel.SeparadorMenu
 import com.savethemoney.android.ui.panel.Tarjeta
+import com.savethemoney.android.ui.panel.cara
 import com.savethemoney.android.ui.panel.ficha
+import com.savethemoney.android.ui.panel.menuAbierto
+import com.savethemoney.android.ui.panel.repartoDeTonos
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -89,6 +94,7 @@ private sealed interface Capa {
     data class Tarjeta(val id: String) : Capa
     data class Destino(val id: String) : Capa
     data class Nombre(val panel: Dashboard) : Capa
+    data class Borrar(val panel: Dashboard) : Capa
 }
 
 /** 04 Inicio: el panel de tarjetas de cada persona, para verlo y para editarlo. */
@@ -102,18 +108,27 @@ fun Pantalla04(nav: Nav) {
     val recarga = rememberAction()
     var capa by remember { mutableStateOf<Capa?>(null) }
     var arrastrando by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
+
+    // Algo que ha salido bien y hay que decir.
+    var hecho by remember { mutableStateOf<String?>(null) }
     val listo: () -> Unit = {
         capa = null
         scope.launch { panel.finishEditing() }
     }
     BackHandler(enabled = panel.isEditing, onBack = listo)
     BackHandler(enabled = capa != null) { capa = null }
-    val aviso = action.error ?: panel.notice
-    LaunchedEffect(aviso) {
-        if (aviso != null) {
+    // Presupuesto comparte el periodo que se mira: aquí vale el actual.
+    LaunchedEffect(Unit) { if (!finance.budgets.isCurrentPeriod) finance.budgets.showCurrent() }
+    val aviso = action.error ?: panel.notice ?: hecho
+    val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
+    LaunchedEffect(aviso, enDialogo) {
+        // El error de un diálogo se queda en él hasta que se cierre o se repita.
+        if (aviso != null && !enDialogo) {
             delay(6_000)
             action.error = null
             panel.notice = null
+            hecho = null
         }
     }
     StmScreen(
@@ -125,11 +140,19 @@ fun Pantalla04(nav: Nav) {
         bottomBar = if (panel.isEditing) {
             { BarraEdicion(panel) { capa = Capa.Anadir } }
         } else null,
-        // El error al cambiar el nombre sale en su diálogo.
-        snackbar = aviso?.takeIf { capa !is Capa.Nombre }?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(it) } } },
+        // El error al cambiar el nombre o al borrar sale en su diálogo.
+        snackbar = aviso?.takeIf { !enDialogo }?.let {
+            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(it, icon = Iconos.circleCheck.takeIf { _ -> it == hecho }) } }
+        },
         overlay = capa?.let { abierta ->
             {
-                CapaPanel(abierta, panel, action.busy, action.error, nav, { capa = it }, {
+                CapaPanel(abierta, panel, action.busy, action.error, nav, {
+                    // Un error de antes no es de lo que se abre ahora.
+                    action.error = null
+                    capa = it
+                }, { borrado, eraElAbierto ->
+                    hecho = if (eraElAbierto) resources.getString(R.string.panel_borrado_ahora_ves, borrado, panel.current.name) else resources.getString(R.string.panel_borrado, borrado)
+                }, {
                     // La nueva va al final: se baja a verla.
                     scope.launch {
                         repeat(2) { withFrameNanos {} }
@@ -166,13 +189,15 @@ private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno
     RejillaPanel(panel.current.visible, scroll, if (panel.isEditing) panel::move else null, onDragging) { widget, grande, arrastrada, modifier ->
         val kind = widget.known ?: return@RejillaPanel
         val ficha = kind.ficha
-        val marco = Marco(widget.size, ficha.tono, grande)
+        val visibles = panel.current.visible
+        val tonos = repartoDeTonos(visibles.mapNotNull { it.known?.ficha?.tono })
+        val marco = Marco(widget.size, tonos.getOrElse(visibles.indexOfFirst { it.id == widget.id }) { ficha.tono }, grande)
         Tarjeta(
-            stringResource(ficha.titulo), marco, modifier,
-            mandos = if (panel.isEditing) Mandos { onMenu(widget.id) } else null,
+            kind.cara(marco, entorno), marco, modifier,
+            mandos = if (panel.isEditing) Mandos(stringResource(ficha.titulo)) { onMenu(widget.id) } else null,
             arrastrando = arrastrada,
             onOpen = { ficha.abrir(entorno.nav) },
-        ) { ContenidoTarjeta(kind, marco, entorno) }
+        )
     }
 
 @Composable
@@ -195,7 +220,7 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
             }
         }
         Box {
-            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, tipo = TipoBoton.Tarjeta)
+            BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.current.name), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta)
             Menu(menu, { menu = false }) {
                 OpcionMenu(Iconos.layoutGrid, stringResource(R.string.panel_editar_panel), panel.canEdit) {
                     menu = false
@@ -205,6 +230,8 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
                     menu = false
                     onNombre()
                 }
+                // Aparte: cambia toda la app, no solo este panel.
+                SeparadorMenu()
                 OpcionMenu(
                     if (Vista.incognito) Iconos.eye else Iconos.eyeOff,
                     stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
@@ -307,6 +334,7 @@ private fun BoxScope.CapaPanel(
     error: String?,
     nav: Nav,
     abre: (Capa?) -> Unit,
+    onBorrado: (nombre: String, eraElAbierto: Boolean) -> Unit,
     onAnadida: () -> Unit,
     hace: (suspend () -> Unit) -> Unit,
 ) {
@@ -314,12 +342,13 @@ private fun BoxScope.CapaPanel(
     val visibles = panel.current.visible
     when (capa) {
         Capa.Paneles -> HojaPaneles(
-            panel.all, panel.current.id,
+            panel.all, panel.current.id, panel.canEdit,
             onOpen = {
                 panel.open(it.id)
                 cierra()
             },
             onRename = { abre(Capa.Nombre(it)) },
+            onDelete = { abre(Capa.Borrar(it)) },
             onNew = {
                 cierra()
                 nav.go(Route.NuevoPanel)
@@ -362,6 +391,18 @@ private fun BoxScope.CapaPanel(
             onPick = { destino ->
                 cierra()
                 hace { panel.moveToPanel(capa.id, destino.id) }
+            },
+            onDismiss = cierra,
+        )
+        is Capa.Borrar -> DialogoBorrar(
+            capa.panel, ocupado, error,
+            onDelete = {
+                hace {
+                    val eraElAbierto = panel.current.id == capa.panel.id
+                    panel.delete(capa.panel.id)
+                    cierra()
+                    onBorrado(capa.panel.name, eraElAbierto)
+                }
             },
             onDismiss = cierra,
         )
