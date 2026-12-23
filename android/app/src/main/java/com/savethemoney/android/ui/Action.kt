@@ -26,9 +26,10 @@ class Action(private val scope: CoroutineScope) {
 
     fun run(block: suspend () -> Unit) {
         if (busy) return
+        // Antes de lanzar: dos toques seguidos llegan antes de que empiece la corrutina.
+        busy = true
+        error = null
         scope.launch {
-            busy = true
-            error = null
             try {
                 block()
             } catch (e: CancellationException) {

@@ -22,6 +22,7 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.MovementSearch
 import com.savethemoney.android.data.MovementTags
 import com.savethemoney.android.data.NetWorth
+import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.Payee
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.ReportPeriod
@@ -125,8 +126,11 @@ class FinanceModel(
      * «Saldo total» y «En tus cuentas»: lo que hay en las cuentas, sin inversiones ni deudas ([NetWorth.current]). Nulo hasta que
      * llegan los activos y sus operaciones: sin ellos no se sabe si el saldo de una cuenta de inversión suma.
      */
-    val totalBalance: Long? get() =
-        if (loadedAt == null || !investments.isLoaded) null else NetWorth.current(accounts, balances, today(), investments.holdings, investments.trades).inAccounts
+    val totalBalance: Long? get() = netWorth?.inAccounts
+
+    /** El patrimonio de hoy, con la cartera. Nulo hasta que llegan las cuentas y los activos. */
+    val netWorth: NetWorthPoint? get() =
+        if (loadedAt == null || !investments.isLoaded) null else NetWorth.current(accounts, balances, today(), investments.holdings, investments.trades)
 
     /** Las cuentas que suman en [totalBalance], con su saldo. */
     val countedAccounts: List<Pair<Account, Long>> get() = NetWorth.inAccounts(accounts, balances, investments.holdings, investments.trades)

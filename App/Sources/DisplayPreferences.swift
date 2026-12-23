@@ -28,7 +28,7 @@ struct MoneyDisplayModifier: ViewModifier {
     }
 }
 
-/// Botón del ojo para el modo incógnito: en la barra del Resumen.
+/// Botón del ojo para el modo incógnito: en la barra del panel, en Mac.
 struct IncognitoButton: View {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
 
@@ -59,7 +59,7 @@ struct DisplayOptionsSection: View {
         } header: {
             Text("Vista")
         } footer: {
-            Text("Sólo en este dispositivo. El modo incógnito también se activa con el ojo del Resumen; los PDF y CSV llevan siempre los importes completos.")
+            Text("Sólo en este dispositivo. El modo incógnito también se activa desde el Panel; los PDF y CSV llevan siempre los importes completos.")
         }
     }
 }

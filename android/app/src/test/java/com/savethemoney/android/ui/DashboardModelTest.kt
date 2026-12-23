@@ -226,6 +226,22 @@ class DashboardModelTest {
         assertEquals(1, guardados().size)
     }
 
+    /** Los dos se abrieron antes de que hubiera ninguno: el segundo en guardar no crea otro «Diario». */
+    @Test
+    fun dosDispositivosNoCreanDosDiarios() = runBlocking {
+        val (uno, otro) = modelo() to modelo()
+        uno.load()
+        otro.load()
+        listOf(uno, otro).forEach {
+            it.startEditing()
+            it.remove(it.ids()[0])
+            it.finishEditing()
+        }
+        assertEquals(AppError.MovementChanged.message, otro.notice)
+        assertEquals(1, guardados().size)
+        assertEquals(guardados(), otro.all)
+    }
+
     @Test
     fun crearGuardaAntesElDePartidaYCopiaConIdsNuevos() = runBlocking {
         var abierto: String? = null

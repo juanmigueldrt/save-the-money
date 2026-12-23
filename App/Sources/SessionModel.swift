@@ -45,12 +45,12 @@ final class SessionModel {
     var isDemo: Bool { services.isDemo }
 
     private func updateModels() {
-        guard case .ready(_, let household) = state else {
+        guard case .ready(let profile, let household) = state else {
             models = nil
             return
         }
         if models?.householdId != household.id || models?.monthStartDay != household.monthStartDay {
-            models = HouseholdModels(household: household, services: services)
+            models = HouseholdModels(household: household, userId: profile.id, services: services)
         }
     }
 

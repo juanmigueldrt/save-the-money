@@ -51,6 +51,53 @@ struct TextButtonStyle: ButtonStyle {
     }
 }
 
+/// Píldora que mide lo que su texto: los botones de dentro de una tarjeta y los de la cabecera.
+struct PillButtonStyle: ButtonStyle {
+    var fill: Color
+    var foreground: Color
+    var minHeight: CGFloat = STMUI.ControlSize.hitTarget
+    @Environment(\.isEnabled) private var isEnabled
+
+    static let accent = PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento)
+    static let secondary = PillButtonStyle(fill: Palette.relleno, foreground: Palette.texto)
+    static let contrast = PillButtonStyle(fill: Palette.contraste, foreground: Palette.sobreContraste)
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(TextStyle.detalleFuerte.font)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, Spacing.s16)
+            .frame(minHeight: minHeight)
+            .background(fill, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .contentShape(Capsule())
+    }
+}
+
+/// Botón redondo de icono: 44 en iPhone y 32 en Mac, donde el puntero no necesita más.
+struct CircleButtonStyle: ButtonStyle {
+    var fill: Color = Palette.superficie
+    var foreground: Color = Palette.texto
+    @Environment(\.isEnabled) private var isEnabled
+
+    #if os(macOS)
+    static let side = STMUI.ControlSize.small
+    #else
+    static let side = STMUI.ControlSize.hitTarget
+    #endif
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: Self.side * 0.4, weight: .semibold))
+            .foregroundStyle(foreground)
+            .frame(width: Self.side, height: Self.side)
+            .background(fill, in: Circle())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .contentShape(Circle())
+    }
+}
+
 /// «Chip» del diseño: píldora con borde; el elegido, en `contraste` y con ✓.
 struct ChipButtonStyle: ButtonStyle {
     var isSelected = false

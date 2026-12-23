@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
-import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthProjection
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
@@ -53,17 +52,18 @@ fun Pantalla17(nav: Nav) {
     val c = Stm.colors
     var range by remember { mutableIntStateOf(1) }
     LaunchedEffect(finance.recent) { tracking.loadMovements() }
-    val saldos = finance.activeAccounts.map { it to finance.balance(it) }
-    val hoy = NetWorth.current(finance.accounts, finance.balances, finance.today())
+    val inversion = finance.investments
+    // Nulo hasta que llegan los activos: sin ellos la cifra sería otra.
+    val hoy = finance.netWorth
     val meses = listOf(2, 7, 13, tracking.monthsWithData)[range]
     // Rehacer el patrimonio recorre todos los movimientos: sólo cuando cambian sus datos, no en cada recomposición.
     val dia = tracking.today()
-    val historia = remember(tracking.amounts, finance.accounts, meses, dia) { tracking.history(finance.accounts, meses) }
+    val datos = listOf(tracking.amounts, finance.accounts, inversion.holdings, inversion.trades, inversion.prices, hoy == null, dia)
+    val historia = remember(datos, meses) { if (hoy == null) emptyList() else tracking.history(finance.accounts, meses, inversion) }
     val cambio = (historia.lastOrNull()?.net ?: 0) - (historia.firstOrNull()?.net ?: 0)
     val tramo = listOf(R.string.patrimonio_cambio_en_1_mes, R.string.patrimonio_cambio_en_6_meses, R.string.patrimonio_cambio_en_1_ano, R.string.patrimonio_cambio_desde_el_principio)[range]
-    val inversiones = saldos.filter { (a, b) -> a.kind == AccountKind.Investment && b > 0 }.sumOf { it.second }
-    val tarjetas = saldos.filter { (a, b) -> a.kind == AccountKind.CreditCard && b < 0 }.sumOf { it.second }
-    val otrasDeudas = saldos.filter { (a, b) -> a.kind != AccountKind.CreditCard && b < 0 }.sumOf { it.second }
+    val tarjetas = finance.activeAccounts.filter { it.kind == AccountKind.CreditCard && it.includeInNetWorth }.sumOf { minOf(0, finance.balance(it)) }
+    val otrasDeudas = -(hoy?.liabilities ?: 0) - tarjetas
     StmScreen(
         topBar = {
             TopBar(stringResource(R.string.patrimonio_patrimonio_neto), onNav = nav::back) {
@@ -72,20 +72,22 @@ fun Pantalla17(nav: Nav) {
                 }, contentDescription = stringResource(R.string.patrimonio_anadir_cuenta))
             }
         },
-        snackbar = tracking.error?.let { e -> { Snackbar(e) } },
+        snackbar = (tracking.error ?: inversion.error.takeIf { hoy == null })?.let { e -> { Snackbar(e) } },
     ) {
         Spacer(Modifier.height(8.dp))
-        Text(euros(hoy.net), style = StmType.displayMedium, color = if (hoy.net < 0) c.error else c.onSurface)
-        Spacer(Modifier.height(4.dp))
-        Pill(stringResource(tramo, euros(cambio, signed = true)), positive = cambio >= 0, icon = if (cambio >= 0) StmIcons.arrowUpward else null)
+        Text(hoy?.let { euros(it.net) } ?: "—", style = StmType.displayMedium, color = if ((hoy?.net ?: 0) < 0) c.error else c.onSurface)
+        if (hoy != null) {
+            Spacer(Modifier.height(4.dp))
+            Pill(stringResource(tramo, euros(cambio, signed = true)), positive = cambio >= 0, icon = if (cambio >= 0) StmIcons.arrowUpward else null)
+        }
         Spacer(Modifier.height(20.dp))
         Segmented(listOf(stringResource(R.string.patrimonio_1m), stringResource(R.string.patrimonio_6m), stringResource(R.string.patrimonio_1a), stringResource(R.string.patrimonio_todo)), range, { range = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
         StmCard {
             LineChart(normalizar(historia.map { it.net }), plotHeight = 160.dp)
         }
-        val prevision = remember(tracking.amounts, finance.accounts, dia) {
-            if (finance.accounts.isEmpty()) null else NetWorthProjection.of(tracking.history(finance.accounts, 7))
+        val prevision = remember(datos) {
+            if (hoy == null || finance.accounts.isEmpty()) null else NetWorthProjection.of(tracking.history(finance.accounts, 7, inversion))
         }
         if (prevision != null) {
             Spacer(Modifier.height(16.dp))
@@ -111,19 +113,19 @@ fun Pantalla17(nav: Nav) {
             ListHeader(stringResource(R.string.patrimonio_activos))
             ListItem(
                 stringResource(R.string.patrimonio_cuentas), leading = { LeadIcon(StmIcons.accountBalance) },
-                trailingText = euros(hoy.assets - inversiones), onClick = { nav.go(Route.Movimientos) },
+                trailingText = hoy?.let { euros(it.inAccounts) } ?: "—", onClick = { nav.go(Route.Movimientos) },
             )
             Divider()
             ListItem(
                 stringResource(R.string.patrimonio_inversiones), leading = { LeadIcon(StmIcons.candlestickChart, c.tertiaryContainer, c.onTertiaryContainer) },
-                trailingText = euros(inversiones), onClick = { nav.go(Route.Cartera) },
+                trailingText = hoy?.let { euros(it.investments) } ?: "—", onClick = { nav.go(Route.Cartera) },
             )
             ListHeader(stringResource(R.string.patrimonio_deudas))
             ListItem(
                 stringResource(R.string.tarjetas_tarjetas), leading = { LeadIcon(StmIcons.creditCard, c.errorContainer, c.onErrorContainer) },
                 trailingText = euros(tarjetas), onClick = { nav.go(Route.Tarjetas) },
             )
-            if (otrasDeudas != 0L) {
+            if (hoy != null && otrasDeudas != 0L) {
                 Divider()
                 ListItem(stringResource(R.string.patrimonio_otras_deudas), leading = { LeadIcon(StmIcons.description, c.errorContainer, c.onErrorContainer) }, trailingText = euros(otrasDeudas))
             }

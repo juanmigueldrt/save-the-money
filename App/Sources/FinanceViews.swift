@@ -1,150 +1,44 @@
 import SwiftUI
-import Charts
 import STMCore
 import STMUI
 
-/// Resumen: saldo total, cuentas y últimos movimientos.
-struct SummaryView: View {
+/// Las cuentas con su saldo, para abrirlas, y las archivadas. Va en Patrimonio.
+struct AccountsCard: View {
     @Environment(FinanceModel.self) private var finance
     @State private var addingAccount = false
-    @State private var addingMovement = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.s24) {
-                NavigationLink {
-                    NetWorthView()
-                } label: {
-                    VStack(alignment: .leading, spacing: Spacing.s8) {
-                        HStack {
-                            Eyebrow(String(localized: "Patrimonio neto"))
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(Typography.footnote)
-                                .foregroundStyle(Palette.labelSecondary)
-                        }
-                        Text(finance.totalBalance.formatted())
-                            .titleFont(.largeTitle)
-                            .foregroundStyle(finance.totalBalance.isNegative ? Palette.negativeText : Palette.label)
-                            .contentTransition(.numericText())
-                        Text(netWorthChangeText)
-                            .font(Typography.subheadline)
-                            .foregroundStyle(Palette.labelSecondary)
-                        Text("Lo que tienes menos lo que debes. Toca para ver cómo evoluciona.")
-                            .font(Typography.footnote)
-                            .foregroundStyle(Palette.labelSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .card()
-                }
-                .buttonStyle(.plain)
-
-                PendingChargesCard()
-
-                SpendTodayCard()
-
-                VStack(alignment: .leading, spacing: Spacing.s8) {
-                    Eyebrow(String(localized: "Gastado este mes"))
-                    Text(MonthSummary.spent(movements: finance.recent, categories: finance.categories,
-                                            monthStartDay: finance.household.monthStartDay).formatted())
-                        .titleFont(.title1)
-                        .foregroundStyle(Palette.label)
-                        .contentTransition(.numericText())
-                    Text("Sin contar traspasos entre tus cuentas.")
-                        .font(Typography.footnote)
-                        .foregroundStyle(Palette.labelSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
-                .accessibilityElement(children: .combine)
-
-                NextPaymentsCard()
-
-                FavoriteExtraBudgetCard()
-
-                WeeklySummaryCard()
-
-                AdaptiveColumns {
-                    VStack(alignment: .leading, spacing: Spacing.s16) {
-                        HStack {
-                            Text("Cuentas")
-                                .titleFont(.title2)
-                                .foregroundStyle(Palette.label)
-                            Spacer()
-                            Button("Añadir", systemImage: "plus") { addingAccount = true }
-                                .labelStyle(.titleAndIcon)
-                                .font(Typography.subheadlineEmphasis)
-                        }
-                        if finance.activeAccounts.isEmpty {
-                            EmptyHint(text: finance.isLoading ? String(localized: "Cargando…") : String(localized: "Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco."))
-                        }
-                        ForEach(finance.activeAccounts) { account in
-                            NavigationLink(value: account) {
-                                AccountRow(account: account, balance: finance.balance(of: account))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        if !finance.archivedAccounts.isEmpty {
-                            DisclosureGroup("Archivadas (\(finance.archivedAccounts.count))") {
-                                ForEach(finance.archivedAccounts) { account in
-                                    NavigationLink(value: account) {
-                                        AccountRow(account: account, balance: finance.balance(of: account))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(.top, Spacing.s8)
-                                }
-                            }
-                            .font(Typography.subheadlineEmphasis)
-                            .foregroundStyle(Palette.labelSecondary)
-                        }
-                    }
-                    .card()
-                } trailing: {
-                    VStack(alignment: .leading, spacing: Spacing.s16) {
-                        HStack {
-                            Text("Últimos movimientos")
-                                .titleFont(.title2)
-                                .foregroundStyle(Palette.label)
-                            Spacer()
-                            NavigationLink("Ver todos") { MovementsView() }
-                                .font(Typography.subheadlineEmphasis)
-                        }
-                        if finance.recent.isEmpty {
-                            EmptyHint(text: finance.isLoading ? String(localized: "Cargando…") : String(localized: "Todavía no hay movimientos."))
-                        }
-                        ForEach(finance.recent.prefix(8)) { movement in
-                            MovementRow(movement: movement, showsAccount: true)
-                        }
-                    }
-                    .card()
-                }
-
-                ErrorText(message: finance.error)
+        VStack(alignment: .leading, spacing: Spacing.s16) {
+            HStack {
+                Text("Cuentas")
+                    .titleFont(.title2)
+                    .foregroundStyle(Palette.label)
+                Spacer()
+                Button("Añadir", systemImage: "plus") { addingAccount = true }
+                    .labelStyle(.titleAndIcon)
+                    .font(Typography.subheadlineEmphasis)
             }
-            .pageLayout()
-        }
-        .background(Palette.bgGrouped)
-        .navigationTitle("Resumen")
-        .navigationDestination(for: Account.self) { AccountDetailView(account: $0) }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Nuevo movimiento", systemImage: "plus") { addingMovement = true }
-                    .disabled(finance.activeAccounts.isEmpty)
+            if finance.activeAccounts.isEmpty {
+                EmptyHint(text: finance.isLoading ? String(localized: "Cargando…") : String(localized: "Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco."))
             }
-            ToolbarItem(placement: .secondaryAction) { IncognitoButton() }
+            ForEach(finance.activeAccounts) { link(to: $0) }
+            if !finance.archivedAccounts.isEmpty {
+                DisclosureGroup("Archivadas (\(finance.archivedAccounts.count))") {
+                    ForEach(finance.archivedAccounts) { link(to: $0).padding(.top, Spacing.s8) }
+                }
+                .font(Typography.subheadlineEmphasis)
+                .foregroundStyle(Palette.labelSecondary)
+            }
         }
-        .refreshable { await finance.load() }
+        .card()
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
-        .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
     }
 
-    /// "+120 € este mes", como en Android.
-    private var netWorthChangeText: String {
-        let change = MonthSummary.netWorthChange(accounts: finance.accounts, movements: finance.recent,
-                                                 monthStartDay: finance.household.monthStartDay)
-        if change.minor == 0 { return String(localized: "Igual que a final del mes pasado") }
-        return (change.isNegative ? "−" : "+") + Money(minor: abs(change.minor)).formatted() + String(localized: " este mes")
+    private func link(to account: Account) -> some View {
+        NavigationLink { AccountDetailView(account: account) } label: {
+            AccountRow(account: account, balance: finance.balance(of: account))
+        }
+        .buttonStyle(.plain)
     }
 }
 

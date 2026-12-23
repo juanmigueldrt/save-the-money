@@ -30,6 +30,7 @@ extension ValidationIssue {
         case .plan(let issue): issue.text
         case .creditScore(let issue): issue.text
         case .recurring(let issue): issue.text
+        case .dashboard(let issue): issue.text
         }
     }
 }
@@ -243,6 +244,16 @@ extension RecurringSeries.Issue {
         case .introIncomplete: String(localized: "Indica el precio de oferta y cuántos cargos dura.")
         case .introAmountNotPositive: String(localized: "El precio de oferta tiene que ser mayor que cero.")
         case .introChargesOutOfRange: String(localized: "La oferta puede durar de 1 a 36 cargos.")
+        }
+    }
+}
+
+extension Dashboard.Issue {
+    var text: String {
+        switch self {
+        case .nameMissing: String(localized: "Ponle un nombre al panel.")
+        case .nameTooLong: String(localized: "El nombre puede tener como mucho \(Dashboard.maxNameLength) letras.")
+        case .tooManyWidgets: String(localized: "Un panel tiene como mucho \(Dashboard.maxWidgets) tarjetas.")
         }
     }
 }
