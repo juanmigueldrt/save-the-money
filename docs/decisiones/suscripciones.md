@@ -15,10 +15,10 @@ Todo lo que dibuja el diseño ya existe salvo el icono:
 | Día de cobro («día 30», «4 mar») | el próximo cargo, a partir de `starts_on` |
 | Cuota «al mes» y ranking de más cara a más barata | `monthlyAmount(on:)` en iOS y su equivalente en Android, con la oferta inicial y el fin; vector `monthly_total.json` |
 | «Total al mes» y cuántas son | suma de las cuotas al mes de las activas (`monthlyTotal`) |
-| «al año» | lo que cobrarán de verdad en los próximos 12 meses (`yearlyTotal`), como en Pagos fijos |
+| «al año» | lo que cobrarán en los próximos 12 meses (`yearlyTotal`) las mismas que suman en «Total al mes». Las que empiezan después de este mes no cuentan; en Pagos fijos sí |
 | Icono | **nuevo**: `recurring_series.icon` |
 
-Las archivadas y las terminadas no salen, igual que en el total de Pagos fijos. Si dos cuestan lo mismo al mes, van por nombre. Las que empiezan después de este mes no suman ni entran en el orden, pero salen debajo, en «Empiezan más adelante»: si no, al apuntar una desde aquí parecería que se ha perdido. El orden, los filtros y los totales están en `testdata/vectors/subscriptions.json`, para que iOS y Android den lo mismo.
+Las archivadas y las terminadas no salen, igual que en el total de Pagos fijos. Si dos cuestan lo mismo al mes, van por nombre. Las que empiezan después de este mes no suman ni entran en el orden, pero salen debajo, en «Empiezan más adelante»: si no, al apuntar una desde aquí parecería que se ha perdido. Si solo hay de esas, la tarjeta del panel enseña la primera y qué día empieza. El orden, los filtros y los totales están en `testdata/vectors/subscriptions.json`, para que iOS y Android den lo mismo.
 
 «Mensuales» son las de cada mes; «Anuales», las de una vez al año. Las demás (cada semana, cada trimestre…) solo salen en «Todas».
 

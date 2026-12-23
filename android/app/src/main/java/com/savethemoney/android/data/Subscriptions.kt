@@ -40,7 +40,7 @@ class SubscriptionList(series: List<RecurringSeries>, today: LocalDate) {
     /** «Total al mes». */
     val monthly: Long = ranking.sumOf { it.monthly }
 
-    /** «al año»: lo que cobrarán de verdad en los próximos 12 meses, como en Pagos fijos. */
+    /** «al año»: lo que cobrarán en los próximos 12 meses las de [ranking], las mismas que en [monthly]. */
     val yearly: Long = ranking.map { it.series }.yearlyTotal(setOf(RecurringKind.Subscription), today)
 
     /** La que se cobra antes. */

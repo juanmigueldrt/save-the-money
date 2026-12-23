@@ -97,8 +97,10 @@ class SuscripcionesTest {
         finance.load()
         assertEquals(EstadoTarjeta.Vacia, datosSuscripciones(finance))
         planning.save(suscripcion("futura", startsOn = "2027-01-15"))
-        assertEquals("aún no suma nada", EstadoTarjeta.Vacia, datosSuscripciones(finance))
+        val soloFutura = (datosSuscripciones(finance) as EstadoTarjeta.Lista).datos.list
+        assertTrue("aún no suma nada", soloFutura.ranking.isEmpty())
+        assertEquals("pero se ve", listOf("futura"), soloFutura.later.map { it.series.id })
         planning.save(suscripcion())
-        assertTrue(datosSuscripciones(finance) is EstadoTarjeta.Lista)
+        assertEquals(1, (datosSuscripciones(finance) as EstadoTarjeta.Lista).datos.list.ranking.size)
     }
 }
