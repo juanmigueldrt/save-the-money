@@ -369,6 +369,7 @@ class SpendingReport(
             sum += value
         }
         total = sum
+        byDay = days
         byCategory = totals.map { (key, entry) ->
             Row(key, byId[key], byId[key]?.name ?: "Sin categoría", entry.first, entry.second, if (sum > 0) max(0.0, entry.first.toDouble() / sum) else 0.0)
         }.sortedWith(compareBy({ -it.amount }, { it.title }))
