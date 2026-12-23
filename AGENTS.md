@@ -23,6 +23,7 @@ Requisitos y qué máquina sirve para cada uno: [docs/setup.md](docs/setup.md). 
 | Lógica de Swift | `swift test --package-path Packages/STMCore` |
 | Lógica de Swift en el servidor Linux | `tools/test-stmcore-linux.sh` (admite opciones de `swift test`, como `--filter MoneyTests`) |
 | Datos de Swift (Mac) | `swift test --package-path Packages/STMData` |
+| Colores de Swift (Mac) | `swift test --package-path Packages/STMUI` |
 | Base de datos (Docker) | `supabase start` y `supabase test db` |
 | App de iPhone y Mac (Mac) | `xcodegen generate` y los `xcodebuild` del [README](README.md) |
 

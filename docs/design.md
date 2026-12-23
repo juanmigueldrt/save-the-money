@@ -1,12 +1,12 @@
 # Diseño y accesibilidad
 
-Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos a mano alzada. En **Android** ya está puesta la base visual (colores, letra, formas, iconos e icono de la app); las pantallas conservan su estructura y se rehacen después. **iPhone y Mac** siguen con el manual «Estilo Monarch» v2. Los archivos de diseño no están en el repositorio.
+Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos a mano alzada. La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
 
 ## Fuentes de verdad
 
 | Qué | iPhone y Mac | Android |
 | --- | --- | --- |
-| Colores | `Packages/STMUI/Sources/STMUI/Palette.swift` | `ui/theme/Palette.kt`, generado: no se edita a mano |
+| Colores | `Packages/STMUI/Sources/STMUI/Palette.swift`, con los mismos valores que `Palette.kt` | `ui/theme/Palette.kt`, generado: no se edita a mano |
 | Iconos | SF Symbols | `ui/icons/Iconos.kt`, generado: no se edita a mano |
 | Tipografía y medidas | `Metrics.swift` y `Fonts.swift` de STMUI | `ui/theme/Theme.kt` |
 | Componentes | STMUI y `App/Sources/Components.swift` | `ui/components/` |
@@ -20,9 +20,9 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 ## Reglas
 
 - Usa los tokens semánticos, no colores sueltos.
-- Apple: títulos en Source Serif 4 y el resto en la fuente del sistema. Android: Inter en todo, con cifras tabulares; su licencia va en `assets/licencias/`.
-- Claro y oscuro, con sus versiones de más contraste: cuatro temas en Apple y seis en Android. El rediseño solo define claro y oscuro; `palette()` saca los otros cuatro con los mismos colores un paso más fuertes.
-- El acento es sólo para lo interactivo. Positivo y negativo llevan signo o símbolo, nunca sólo color.
+- Inter en todo, con cifras tabulares. La licencia va junto a la fuente: en `Fonts/` de STMUI y en `assets/licencias/` de Android.
+- Claro y oscuro, con sus versiones de más contraste: cuatro temas en Apple y seis en Android. El rediseño solo define claro y oscuro; `palette()` en Android y `Tokens.tema()` en Apple sacan los demás con los mismos colores un paso más fuertes. «Aumentar contraste» de Apple usa el paso alto de Android.
+- El naranja es sólo para lo interactivo y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.
 - iPhone y Android, en vertical. En iPhone hay pestañas; en Mac, barra lateral.
 - El modo incógnito debe ocultar cualquier importe nuevo.
@@ -37,11 +37,20 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Letra grande:** los altos de los componentes son mínimos (`heightIn`), no fijos.
 - `ContrasteTest` comprueba 4,5:1 en texto y 3:1 en controles en los seis temas.
 
+## Rediseño en iPhone y Mac
+
+- **Pantallas nuevas:** los tokens de `Palette` (`fondo`, `texto`, `acento`…), los estilos de `TextStyle` con `textStyle(_:)` y los radios de `Radius`. `Palette.label` y compañía, `Typography`, `titleFont` y `Radius.card` son puentes para las pantallas sin rehacer; se borran con la última.
+- **Tinte:** el general es `texto`, porque también pinta el texto de los botones del sistema. Los interruptores van en `acento` (`AccentToggleStyle`).
+- **Botones** de `Components.swift`: principal (`acento` con texto negro), secundario (`relleno`), de texto (subrayado, en `texto`) y chip.
+- **Pendiente, para cuando se rehagan las pantallas:** los importes aún no llevan ▼ − ni ▲ +, porque cada vista los pinta por su cuenta. Lo que dibuja el sistema (barra lateral, listas y títulos de ventana en Mac; pestañas y alertas en iPhone) sigue en la fuente del sistema. En Mac las listas van sobre `fondo`, donde el `acento` de una casilla marcada no llega a 3:1. En iPhone, los encabezados y pies de sección de las listas usan el gris del sistema, que en claro se queda en 3,2:1 sobre `fondo`; no se arregla con un color en toda la lista, porque anula el rojo de los botones de borrar y el gris de los desactivados.
+- `ContrasteTests`, en STMUI, comprueba 4,5:1 en texto y 3:1 en controles en los cuatro temas.
+
 ## Revisar una pantalla
 
 Mira claro, oscuro, texto grande, lector de pantalla y los estados vacío, cargando y error. Ayudas, sólo en depuración y con datos inventados:
 
-- Apple: `ScreenshotMode.swift`, con `-STMScreenshotSection <sección>`.
+- iPhone: `scripts/capturar-iphone.sh <carpeta> <claro|oscuro> <sección>…`, en el simulador.
+- Mac: `ScreenshotMode.swift`, con `-STMScreenshotSection <sección>`.
 - Android: `android/tools/capturar.sh <carpeta> <claro|oscuro> <n>…`, con un emulador en marcha.
 
 No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. Una búsqueda en el código tampoco encontró un tratamiento explícito de «Reducir movimiento».

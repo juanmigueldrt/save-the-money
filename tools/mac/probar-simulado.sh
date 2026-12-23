@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Prueba probar.sh sin un Mac: gh, swift, xcodebuild y el resto de Apple son simulados; git es de verdad.
+# Prueba probar.sh y el instalador sin un Mac: gh, swift, xcodebuild y el resto de Apple son simulados; git es de verdad.
 # Uso: tools/mac/probar-simulado.sh [grupo]
 # Sin grupo, los ejecuta todos a la vez. Necesita jq; con BASH_PRUEBA=<ruta> se usa otro bash, p. ej. el 3.2.
 set -u
 grupos='seleccion fallos ramas cortes limites espera
-  casa-nada casa-vacio casa-head casa-archivo casa-enlace atasco-vacio atasco-head atasco-index atasco-shallow'
+  casa-nada casa-vacio casa-head casa-archivo casa-enlace atasco-vacio atasco-head atasco-index atasco-shallow
+  instala instala-variable instala-llavero instala-bloqueado instala-parado'
 
 if [ $# = 0 ]; then
   salidas=$(mktemp -d)
@@ -27,15 +28,21 @@ export S="$tmp/simulado" HOME="$tmp/Users/usuaria-inventada"
 base="$HOME/Library/SaveTheMoney-pruebas"
 mkdir -p "$S/bin" "$S/estados" "$base"
 cp "$aqui/probar.sh" "$base/"
-export PATH="$S/bin:$PATH" STM_PRUEBAS_LATIDO=1
+export PATH="$S/bin:$PATH" STM_PRUEBAS_PATH="$S/bin:/usr/bin:/bin" STM_PRUEBAS_LATIDO=1 STM_PRUEBAS_XCODE="$tmp/Xcode.app"
+unset GH_TOKEN GITHUB_TOKEN
 fallos=0
 
 # --- Programas simulados ---
 cat >"$S/bin/gh" <<'GH'
 #!/usr/bin/env bash
 # Guarda estados y comentarios en archivos y aplica con jq los mismos filtros que recibiría gh.
-[ "$1" = auth ] && exit 0
 shift
+# Sin sesión: sólo vale la clave de la terminal, o el llavero no se deja leer desde launchd.
+if { [ -e "$S/solo-variable" ] && [ -z "${GH_TOKEN:-}" ]; } || { [ -e "$S/llavero" ] && [ -n "${LAUNCHD:-}" ]; }; then
+  echo 'To get started with GitHub CLI, please run:  gh auth login' >&2
+  exit 4
+fi
+if [ -e "$S/ventana" ] && [ -n "${LAUNCHD:-}" ]; then sleep 20; fi
 metodo=GET filtro=. ruta='' estado='' contexto='' descripcion='' cuerpo=''
 while [ $# -gt 0 ]; do
   case $1 in
@@ -82,6 +89,7 @@ exit 0
 SWIFT
 cat >"$S/bin/xcodebuild" <<'XCODE'
 #!/usr/bin/env bash
+[ -e "$S/sin-elegir-xcode" ] && [ -z "${DEVELOPER_DIR:-}" ] && exit 1
 case $1 in
   -version) echo "Xcode ${XCODE_SIMULADO:-16.4}"; exit 0 ;;
   -license) [ ! -e "$S/sin-licencia" ]; exit ;;
@@ -123,7 +131,25 @@ libre=50000000
 echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
 echo "/dev/disk3s5 482797652 400000000 $libre 90% /System/Volumes/Data"
 DF
-printf '#!/bin/sh\nexit 0\n' | tee "$S/bin/xcodegen" "$S/bin/caffeinate" "$S/bin/launchctl" "$S/bin/scutil" >/dev/null
+printf '#!/bin/sh\nexit 0\n' | tee "$S/bin/xcodegen" "$S/bin/caffeinate" "$S/bin/scutil" >/dev/null
+# shellcheck disable=SC2016 # la variable es para el programa que se crea
+printf '#!/bin/sh\n[ "${1:-}" = -m ] && echo arm64 || echo Darwin\n' >"$S/bin/uname"
+cat >"$S/bin/launchctl" <<'LAUNCHCTL'
+#!/usr/bin/env bash
+# Como launchd: arranca la orden del plist sin nada del entorno de la terminal.
+case $1 in
+  bootstrap)
+    [ -e "$S/rechaza" ] && { echo 'Bootstrap failed: 125: Domain does not support specified action' >&2; exit 125; }
+    touch "$S/cargado"
+    [ -e "$S/bloqueado" ] && exit 0
+    orden=$(sed -n 's/.*<string>\(exec .*\)<\/string>/\1/p' "$3" | sed "s|/bin/bash|$BASH_PRUEBA|")
+    env -i HOME="$HOME" S="$S" LAUNCHD=1 PATH=/usr/bin:/bin GIT_CONFIG_GLOBAL="$GIT_CONFIG_GLOBAL" \
+      STM_PRUEBAS_PATH="$STM_PRUEBAS_PATH" STM_PRUEBAS_LATIDO=1 STM_PRUEBAS_XCODE="$STM_PRUEBAS_XCODE" \
+      /bin/sh -c "$orden" >/dev/null 2>&1 & ;;
+  bootout) rm -f "$S/cargado" ;;
+  print) [ -e "$S/cargado" ] ;;
+esac
+LAUNCHCTL
 chmod +x "$S/bin/"*
 
 # --- Repositorio de mentira, en el lugar del de GitHub ---
@@ -170,7 +196,7 @@ seleccion() {
   ronda
   es "commit nuevo en main: correcto" success "$(estado "$principal")"
   es "primero pendiente y luego correcto" "pending $principal success $principal" "$(tr '\n' ' ' <"$S/publicados" | sed 's/ $//')"
-  es "seis pasos: dos de swift y tres de xcodebuild" "2 3" "$(grep -c ^swift "$S/ejecutado") $(grep -c ^xcodebuild "$S/ejecutado")"
+  es "los pasos: tres de swift y tres de xcodebuild" "3 3" "$(grep -c ^swift "$S/ejecutado") $(grep -c ^xcodebuild "$S/ejecutado")"
   es "identificador propio, no el de ejemplo" sí "$(tiene "$S/identificadores" 'com.example.savethemoney.pruebas.r[0-9]')"
   es "usa su propio simulador" sí "$(tiene "$S/ejecutado" 'id=AAAAAAAA-2222')"
   limpiar; ronda
@@ -261,8 +287,9 @@ limites() {
   rm "$S/sin-red"
   XCODE_SIMULADO=15.4 ronda
   es "Xcode viejo: ni prueba ni marca en rojo" "pending" "$(estado "$red")"
-  touch "$S/sin-simulador"; ronda
-  es "sin simulador: el resto se prueba" success "$(estado "$red")"
+  mkdir -p "$STM_PRUEBAS_XCODE/Contents/Developer"
+  touch "$S/sin-simulador" "$S/sin-elegir-xcode"; ronda
+  es "sin simulador ni Xcode elegido en el Mac: el resto se prueba" success "$(estado "$red")"
 }
 
 espera() {
@@ -323,6 +350,60 @@ dano() { # qué se estropea, y «casa» si la carpeta personal es un repositorio
     es "y sin cambios" "" "$(git -C "$HOME" status --porcelain -uno)"
   fi
   es "después del corte se vuelve a probar a la primera" success "$(estado "$c")"
+}
+
+# --- El instalador. Lo que arranca launchd no hereda nada de la terminal ---
+instalar() { # → salida en $S/salida y código en $codigo
+  export BASH_PRUEBA="$bash_prueba" STM_PRUEBAS_ESPERA=${1:-20}
+  codigo=0
+  "$bash_prueba" "$aqui/instalar.sh" >"$S/salida" 2>&1 || codigo=$?
+}
+
+instala() {
+  rm -rf "$base"
+  # gh y XcodeGen en una carpeta que sólo conoce la terminal.
+  mkdir "$tmp/herramientas"
+  mv "$S/bin/gh" "$S/bin/xcodegen" "$tmp/herramientas/"
+  PATH="$tmp/herramientas:$PATH"
+  instalar
+  es "dice que funciona" "0 sí" "$codigo $(tiene "$S/salida" '^Funciona: ha hablado con GitHub')"
+  for _ in $(seq 20); do [ "$(estado "$principal")" = success ] && break; sleep 1; done
+  es "launchd encuentra gh y XcodeGen, y prueba" success "$(estado "$principal")"
+  "$bash_prueba" "$base/probar.sh" pausar >/dev/null
+  instalar
+  es "reinstalar en pausa: funciona y lo dice" "0 sí" "$codigo $(tiene "$S/salida" 'Está en pausa')"
+  rm "$tmp/herramientas/xcodegen"; rm -rf "$base"
+  instalar
+  es "falta XcodeGen: no instala nada" "1 no" "$codigo $([ -e "$base" ] && echo sí || echo no)"
+}
+
+instala-variable() {
+  rm -rf "$base"; touch "$S/solo-variable"
+  export GH_TOKEN=clave-inventada
+  instalar
+  es "sesión sólo en una variable: no instala" "1 no" "$codigo $([ -e "$base" ] && echo sí || echo no)"
+  es "dice por qué" sí "$(tiene "$S/salida" 'clave de GH_TOKEN o GITHUB_TOKEN')"
+  es "y no enseña la clave" no "$(tiene "$S/salida" "$GH_TOKEN")"
+}
+
+instala-llavero() {
+  touch "$S/llavero"; instalar
+  es "launchd no lee el llavero: no dice que funciona" "1 no" "$codigo $(tiene "$S/salida" '^Funciona')"
+  es "dice por qué y qué hacer" "sí sí" "$(tiene "$S/salida" 'el programa no puede usarla') $(tiene "$S/salida" 'llavero')"
+  es "y lo que dice gh" sí "$(tiene "$S/salida" 'gh dice: To get started')"
+}
+
+instala-bloqueado() {
+  touch "$S/bloqueado"; instalar 2
+  es "macOS no lo arranca: lo dice" "1 sí" "$codigo $(tiene "$S/salida" 'macOS no ha arrancado el programa')"
+  touch "$S/rechaza"; instalar 2
+  es "macOS no lo acepta: lo dice" "1 sí" "$codigo $(tiene "$S/salida" 'macOS no ha aceptado el programa: Bootstrap failed')"
+}
+
+instala-parado() {
+  touch "$S/ventana"; instalar 3
+  es "se queda esperando una ventana: lo dice" "1 sí" "$codigo $(tiene "$S/salida" 'se ha quedado esperando')"
+  pkill -f "$base/probar.sh"
 }
 
 case $1 in

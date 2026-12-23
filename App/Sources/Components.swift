@@ -1,69 +1,116 @@
 import SwiftUI
 import STMUI
 
-/// Botón prominente del manual v2: cápsula `accent` de 50 pt a ancho completo con
-/// texto `on-accent` en headline (blanco sobre ember no llega a AA).
+/// Botón principal del diseño: píldora `acento` maciza de 50 pt a ancho completo, con texto `sobreAcento`
+/// (negro: el blanco sobre el naranja no llega a AA). Sin sombra en reposo.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Typography.headline)
-            .foregroundStyle(Palette.onAccent)
+            .font(TextStyle.cuerpoFuerte.font)
+            .foregroundStyle(Palette.sobreAcento)
             .frame(maxWidth: .infinity, minHeight: ControlSize.large)
-            .background(Palette.accent.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4), in: Capsule())
-            .shadow(color: Color.black.opacity(0.05), radius: 1, y: 1)
+            .background(configuration.isPressed ? Palette.acentoFuerte : Palette.acento, in: Capsule())
+            // Desactivado: todo al 40 %.
+            .opacity(isEnabled ? 1 : 0.4)
             .contentShape(Capsule())
             .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }
 
-/// Botón gris del manual v2: cápsula con relleno `fill` y texto `label`.
-/// Sustituye al botón contorneado de la v1.
+/// Botón secundario del diseño: píldora `relleno` con texto `texto`.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Typography.headline)
-            .foregroundStyle(Palette.label.opacity(isEnabled ? 1 : 0.4))
+            .font(TextStyle.cuerpoFuerte.font)
+            .foregroundStyle(Palette.texto)
             .frame(maxWidth: .infinity, minHeight: ControlSize.large)
-            .background(Palette.fill, in: Capsule())
+            .background(configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
+            .opacity(isEnabled ? 1 : 0.4)
             .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }
 
-/// Campo con etiqueta encima: cápsula `bg-grouped-2` de 44 pt con borde `separator`.
+/// Botón de texto del diseño: subrayado y en `texto`. Nunca naranja: el texto naranja es gasto, y nada más.
+struct TextButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(TextStyle.cuerpoFuerte.font)
+            .underline()
+            .foregroundStyle(Palette.texto)
+            .padding(.horizontal, Spacing.s12)
+            .frame(minHeight: ControlSize.hitTarget)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+            .contentShape(Capsule())
+    }
+}
+
+/// «Chip» del diseño: píldora con borde; el elegido, en `contraste` y con ✓.
+struct ChipButtonStyle: ButtonStyle {
+    var isSelected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Spacing.s4) {
+            if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
+            configuration.label
+        }
+        .font(TextStyle.detalleFuerte.font)
+        .foregroundStyle(isSelected ? Palette.sobreContraste : Palette.texto)
+        .padding(.horizontal, Spacing.s12)
+        .frame(minHeight: ControlSize.small)
+        .background(isSelected ? Palette.contraste : Palette.superficie, in: Capsule())
+        .overlay { if !isSelected { Capsule().strokeBorder(Palette.bordeControl, lineWidth: 1) } }
+        .opacity(configuration.isPressed ? 0.6 : 1)
+        .contentShape(Capsule())
+    }
+}
+
+/// Interruptor del diseño: encendido, en `acento`. El tinte general es `texto`, que en oscuro lo dejaría blanco
+/// sobre blanco.
+struct AccentToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).tint(Palette.acento)
+    }
+}
+
+/// Campo con etiqueta encima: `superficie` de 44 pt con radio `interior` y borde `bordeControl`.
 struct LabeledField<Field: View>: View {
     let label: String
     @ViewBuilder var field: Field
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.interior, style: .continuous)
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text(label)
-                .font(Typography.subheadlineEmphasis)
-                .foregroundStyle(Palette.label)
+                .font(TextStyle.cuerpoFuerte.font)
+                .foregroundStyle(Palette.texto)
             field
-                .font(Typography.body)
+                // En Mac el campo trae su propio marco, que quedaba dentro del nuestro.
+                .textFieldStyle(.plain)
+                .font(TextStyle.cuerpo.font)
                 .padding(.horizontal, Spacing.s16)
                 .frame(minHeight: ControlSize.regular)
-                .background(Palette.bgGrouped2, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.separator, lineWidth: 1))
+                .background(Palette.superficie, in: shape)
+                .overlay(shape.strokeBorder(Palette.bordeControl, lineWidth: 1))
         }
     }
 }
 
-/// Mensaje de error bajo un formulario.
+/// Mensaje de error bajo un formulario: en `error` y siempre con icono, porque el rojo queda cerca del naranja.
 struct ErrorText: View {
     let message: String?
 
     var body: some View {
         if let message {
-            Text(message)
-                .font(Typography.subheadline)
-                .foregroundStyle(Palette.negativeText)
+            Label(message, systemImage: "exclamationmark.circle")
+                .font(TextStyle.cuerpo.font)
+                .foregroundStyle(Palette.error)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isStaticText)
         }

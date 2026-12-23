@@ -21,12 +21,20 @@ PAUSA="$BASE/pausa"
 TURNO="$BASE/turno"
 
 LIMITE=${STM_PRUEBAS_LIMITE:-5400}   # segundos para probar un commit entero
+XCODE=${STM_PRUEBAS_XCODE:-/Applications/Xcode.app}
 MINIMO_GB=15                         # espacio libre para empezar; estimación, sin medir en un Mac
 LATIDO=${STM_PRUEBAS_LATIDO:-2}      # cada cuánto se mira si ha terminado un paso
 
-# launchd sólo da las carpetas del sistema: se añaden las de Homebrew.
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+# El mismo entorno desde la terminal que desde launchd, que no lee el perfil de la terminal. Así, lo que se comprueba
+# al instalar vale después. «ruta» la escribe el instalador: las carpetas donde encontró gh y XcodeGen.
+RUTA=${STM_PRUEBAS_RUTA:-$(cat "$BASE/ruta" 2>/dev/null)}
+export PATH="${STM_PRUEBAS_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}:/opt/homebrew/bin:/usr/local/bin${RUTA:+:$RUTA}"
+CLAVE_EN_TERMINAL=${GH_TOKEN:-${GITHUB_TOKEN:-}}
+CLAVE_EN_TERMINAL=${CLAVE_EN_TERMINAL:+sí} # sólo si la hay; la clave no se usa ni se guarda
+unset GH_TOKEN GITHUB_TOKEN GH_HOST GH_REPO GH_DEBUG GH_CONFIG_DIR XDG_CONFIG_HOME DEVELOPER_DIR
 export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GIT_TERMINAL_PROMPT=0
+# Si el dueño tiene git puesto para usar SSH con GitHub, que falle en vez de quedarse preguntando.
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=20'
 # Ningún git de aquí, tampoco los que lancen swift o xcodebuild, busca un repositorio por encima de esta carpeta:
 # la carpeta personal puede ser uno.
 export GIT_CEILING_DIRECTORIES="$BASE"
@@ -39,8 +47,8 @@ anotar() { echo "$(date '+%d/%m/%Y %H:%M:%S') $*"; }
 # Si las herramientas activas no son las de Xcode, se usa Xcode sin tocar el ajuste del Mac (pediría sudo).
 usar_xcode() {
   xcodebuild -version >/dev/null 2>&1 && return
-  if [ -d /Applications/Xcode.app/Contents/Developer ]; then
-    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+  if [ -d "$XCODE/Contents/Developer" ]; then
+    export DEVELOPER_DIR="$XCODE/Contents/Developer"
   fi
 }
 
@@ -75,9 +83,13 @@ comprobar() {
   if ! command -v gh >/dev/null 2>&1; then
     echo "FALTA  gh, el programa de GitHub. Instálalo con: brew install gh"
     falta=1
-  elif ! gh auth status --hostname github.com >/dev/null 2>&1 ||
-    ! permiso=$(gh api "repos/$REPO" --jq .permissions.admin 2>/dev/null); then
-    echo "FALTA  entrar en GitHub (o no hay internet). Hazlo con: gh auth login"
+  elif ! permiso=$(gh api "repos/$REPO" --jq .permissions.admin 2>&1); then
+    if [ -n "$CLAVE_EN_TERMINAL" ]; then
+      echo "FALTA  entrar en GitHub. Esta terminal usa una clave de GH_TOKEN o GITHUB_TOKEN, que no existe cuando el programa trabaja solo. Hazlo con: env -u GH_TOKEN -u GITHUB_TOKEN gh auth login"
+    else
+      echo "FALTA  entrar en GitHub (o no hay internet). Hazlo con: gh auth login"
+    fi
+    echo "       gh dice: $(echo "$permiso" | sed 's/^{.*}//' | grep . | head -n 1)"
     falta=1
   elif [ "$permiso" != true ]; then
     echo "FALTA  que gh use la cuenta del dueño. Es la de $REPO; entra con ella: gh auth login"
@@ -289,6 +301,7 @@ probar() { # número|main commit descripción-actual
   local ref=$1 commit=$2 id sim='' estado texto nota='' detalle motivo
   case $commit in *[!0-9a-f]* | '') return 1 ;; esac
 
+  usar_xcode # aquí, porque lo que cambie «$(comprobar)» se pierde
   # Si falta espacio, lo primero que sobra es lo compilado antes aquí.
   if [ -d "$DERIVADOS" ] && [ "$(gigas_libres)" -lt "$MINIMO_GB" ]; then rm -rf "$DERIVADOS"; fi
   if ! detalle=$(comprobar); then
@@ -297,7 +310,7 @@ probar() { # número|main commit descripción-actual
     if [ -n "$motivo" ]; then
       explicar_espera "$commit" "$3" "El MacBook no puede probar. Falta: $motivo"
     else
-      anotar "No se puede probar: $(echo "$detalle" | grep FALTA)"
+      anotar "No se puede probar: $(echo "$detalle" | grep -v '^BIEN')"
     fi
     return 1
   fi
@@ -313,7 +326,10 @@ probar() { # número|main commit descripción-actual
   fi
 
   anotar "Probando $ref ($commit)"
-  publicar "$commit" pending "Probando en el MacBook" || return 1
+  if ! publicar "$commit" pending "Probando en el MacBook"; then
+    anotar "GitHub no deja publicar el estado; no se prueba. El motivo está en la línea de gh de arriba."
+    return 1
+  fi
 
   # Mientras dure este programa, el Mac no se duerme solo. Cerrar la tapa sí lo duerme.
   caffeinate -i -w $$ &
@@ -328,6 +344,7 @@ probar() { # número|main commit descripción-actual
 
   paso 'Pruebas de STMCore' swift test --package-path Packages/STMCore --scratch-path "$DERIVADOS/STMCore"
   paso 'Pruebas de STMData' swift test --package-path Packages/STMData --scratch-path "$DERIVADOS/STMData"
+  paso 'Pruebas de STMUI' swift test --package-path Packages/STMUI --scratch-path "$DERIVADOS/STMUI"
 
   id="com.example.savethemoney.pruebas.r$(date +%s)"
   if paso 'Preparar proyecto' /bin/bash "$BASE/probar.sh" preparar-proyecto "$id"; then
@@ -415,13 +432,21 @@ ronda() {
   exec >>"$BASE/programa.log" 2>&1
   coger_turno || return 0
 
-  while [ ! -e "$PAUSA" ]; do
+  # La primera ronda después de instalar le cuenta al instalador si desde launchd funciona todo.
+  if [ -e "$BASE/recien-instalado" ]; then
+    rm -f "$BASE/recien-instalado"
+    { comprobar && candidatos >/dev/null && echo FUNCIONA; } >"$BASE/diagnostico.nuevo" 2>&1
+    mv "$BASE/diagnostico.nuevo" "$BASE/diagnostico"
+  fi
+
+  while :; do
     # La lista se pide otra vez después de cada prueba: de cada rama sólo cuenta el último commit.
     if ! lista=$(candidatos); then
       anotar "GitHub no responde; se intenta en la próxima ronda."
       return 0
     fi
     date '+%d/%m/%Y %H:%M:%S' >"$BASE/ultima-ronda"
+    [ ! -e "$PAUSA" ] || return 0
     for candidato in $lista; do
       commit=${candidato#*:}
       case $vistos in *" $commit "*) continue ;; esac

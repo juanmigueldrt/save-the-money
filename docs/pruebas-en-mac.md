@@ -7,7 +7,7 @@ Sólo prueba la rama `main` y los pull requests del dueño hechos desde este mis
 ## Qué necesitas
 
 - Un Mac con **Xcode 16 o posterior**, abierto al menos una vez.
-- **XcodeGen** y **gh** (el programa de GitHub), con la sesión del dueño iniciada.
+- **XcodeGen** y **gh** (el programa de GitHub), con la sesión del dueño iniciada con `gh auth login`. Una clave puesta en una variable de la terminal, como `GH_TOKEN`, no sirve: el programa trabaja sin la terminal.
 - **15 GB libres** en el disco. Es una estimación hasta medirlo en el Mac. Con menos, no prueba y lo dice. El Finder puede enseñar más espacio libre, porque cuenta lo que macOS podría borrar.
 - Opcional: un simulador de iPhone. Sin él, la app se compila para iPhone, pero sus pruebas sólo se pasan en el Mac.
 
@@ -21,8 +21,8 @@ Instala en este Mac las pruebas automáticas de Save the Money y comprueba que f
 1. Descarga https://github.com/juanmigueldrt/save-the-money (rama main) en una carpeta temporal
    nueva. No uses ni cambies ninguna copia del proyecto que ya tenga.
 2. Lee docs/pruebas-en-mac.md y los programas de tools/mac/ antes de ejecutar nada.
-3. Ejecuta tools/mac/instalar.sh. Si dice que FALTA algo, explícamelo en palabras sencillas,
-   pídeme permiso para instalarlo y vuelve a ejecutarlo. Si hay que iniciar sesión en GitHub,
+3. Ejecuta tools/mac/instalar.sh. Puede tardar tres minutos. Si dice que FALTA algo o que NO FUNCIONA, explícamelo en palabras sencillas,
+   pídeme permiso para arreglarlo y vuelve a ejecutarlo. Si hay que iniciar sesión en GitHub,
    dime que ejecute yo `gh auth login`; no me pidas ninguna contraseña ni token.
 4. No uses sudo, no cambies ajustes de GitHub y no toques la app Save the Money si está instalada.
 5. Ejecuta ~/Library/SaveTheMoney-pruebas/probar.sh estado cada pocos minutos hasta que acabe la
@@ -31,7 +31,9 @@ Instala en este Mac las pruebas automáticas de Save the Money y comprueba que f
    No arregles el código de la app en esta tarea.
 ```
 
-macOS puede avisar de que se ha añadido un elemento que se ejecuta en segundo plano. Es este programa; tiene que quedarse activado.
+El instalador espera a que el programa hable con GitHub por su cuenta, sin la terminal. Sólo entonces dice «Funciona». Si no, dice «NO FUNCIONA», por qué y qué hacer.
+
+macOS puede avisar de que se ha añadido un elemento que se ejecuta en segundo plano. Es este programa y puede salir como «sh» o «bash»; tiene que quedarse activado en Ajustes del Sistema > General > Ítems de inicio y extensiones.
 
 Para actualizar el programa, pega el mismo texto: el instalador cambia la versión anterior por la nueva.
 
@@ -88,6 +90,6 @@ Si `main` sigue exigiendo «MacBook (iOS y macOS)», sin el programa nada podrá
 
 ## Para quien programa
 
-- Los pasos y sus argumentos están en `tools/mac/probar.sh`. El Mac ejecuta la versión instalada, no la del pull request.
+- El Mac prueba STMCore, STMData y STMUI, compila para iPhone y pasa las pruebas de la app en el Mac y en el simulador. Los pasos y sus argumentos están en `tools/mac/probar.sh`. El Mac ejecuta la versión instalada, no la del pull request.
 - `tools/mac/probar-simulado.sh` prueba la lógica en Linux, con las herramientas de Apple simuladas.
 - Los pull requests de Dependabot no reciben este estado. Si uno interesa, el dueño lo fusiona con su permiso de administrador o lleva el cambio a una rama suya, que sí se prueba.

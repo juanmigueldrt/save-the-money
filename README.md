@@ -60,7 +60,13 @@ Pruebas de la app en el Mac (las mismas que corre el MacBook del dueño; requier
 xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destination 'platform=macOS,arch=arm64' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 ```
 
-Para compilar en el simulador de iPhone, usa `-destination 'generic/platform=iOS Simulator'` con `CODE_SIGNING_ALLOWED=NO`.
+Las mismas pruebas en un iPhone simulado, y capturas de sus pantallas (los instalados: `xcrun simctl list devices available`).
+El MacBook del dueño las pasa también así, en un simulador propio:
+
+```sh
+xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd-sim CODE_SIGNING_ALLOWED=NO
+scripts/capturar-iphone.sh <carpeta> claro summary movements budget more
+```
 
 ## Android
 
@@ -125,8 +131,7 @@ rutas bajo `/repo`, por eso CI y el comando de arriba montan el repo en esa ruta
 
 ## Fuentes
 
-El diseño sigue el manual "Estilo Monarch" v2. Los títulos usan Source Serif 4
-(licencia SIL OFL 1.1), incluida en `Packages/STMUI/Sources/STMUI/Fonts`; el resto
-del texto usa la fuente del sistema (SF Pro) con Dynamic Type.
-Android usa Inter (también SIL OFL 1.1), con su licencia en
+Las dos apps usan Inter (licencia SIL OFL 1.1) en todo el texto, con cifras tabulares.
+En iPhone y Mac va incluida en `Packages/STMUI/Sources/STMUI/Fonts`, con el texto de la
+licencia al lado, y sigue Dynamic Type. En Android, la licencia está en
 `android/app/src/main/assets/licencias`.

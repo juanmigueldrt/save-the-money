@@ -8,7 +8,7 @@
 
 ## Qué comprueba el MacBook del dueño
 
-El estado «MacBook (iOS y macOS)»: pruebas de STMCore y de STMData, compilación para iPhone, pruebas de la app en Mac y, si hay simulador, también en iPhone. Sólo prueba `main` y los PR del dueño, no los de Dependabot. Detalle: [pruebas-en-mac.md](pruebas-en-mac.md).
+El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (el contraste de los colores), compilación para iPhone, pruebas de la app en Mac y, si hay simulador, también en iPhone. Sólo prueba `main` y los PR del dueño, no los de Dependabot. Detalle: [pruebas-en-mac.md](pruebas-en-mac.md).
 
 ## Mediciones
 
@@ -20,7 +20,7 @@ El estado «MacBook (iOS y macOS)»: pruebas de STMCore y de STMData, compilaci�
 | --- | --- |
 | `Packages/STMCore` | Pruebas de STMCore; si la regla es compartida, vector y pruebas de Android |
 | `Packages/STMData` | Pruebas de STMData; con Supabase local, los scripts de `supabase/tests/api/` |
-| `App/`, `Packages/STMUI` o `project.yml` | Compilación para iPhone y pruebas en Mac |
+| `App/`, `Packages/STMUI` o `project.yml` | Pruebas en un iPhone simulado y en Mac; si cambia lo que se ve, míralo en los dos ([design.md](design.md#revisar-una-pantalla)). Si es `STMUI`, también sus pruebas |
 | `android/` | Pruebas unitarias, Lint y ktlint |
 | `supabase/` | `supabase test db` y los scripts de la API |
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |
