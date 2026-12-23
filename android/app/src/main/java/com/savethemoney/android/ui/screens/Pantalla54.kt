@@ -95,8 +95,8 @@ fun Pantalla54(nav: Nav, circleId: String) {
     LaunchedEffect(borrado, action.error) {
         if (borrado != null || action.error != null) {
             delay(duracion)
-            borrado = null
-            action.error = null
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
+            if (action.error != null) action.error = null else borrado = null
         }
     }
     val aviso: (@Composable () -> Unit)? = when {
