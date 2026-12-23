@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Espaciados del manual v2 (unidad base de 8 con medios pasos de 4).
+/// Espacios del diseño: 4, 8, 12, 16, 20, 24 y 32.
 public enum Spacing {
     public static let s4: CGFloat = 4
     public static let s8: CGFloat = 8
@@ -13,17 +13,28 @@ public enum Spacing {
     public static let s20: CGFloat = 20
     public static let s24: CGFloat = 24
     public static let s32: CGFloat = 32
+    /// Fuera de la escala del diseño: se va con las pantallas que lo usan.
     public static let s40: CGFloat = 40
-    public static let s48: CGFloat = 48
+    /// Fuera de la escala del diseño: se va con la pantalla que lo usa.
     public static let s64: CGFloat = 64
 }
 
-/// Radios concéntricos: el input (8) vive dentro de una tarjeta (16) con 8 de padding.
+/// Radios del diseño.
 public enum Radius {
-    public static let input: CGFloat = 8
-    public static let card: CGFloat = 16
-    public static let sheet: CGFloat = 28
-    public static let pill: CGFloat = 9999
+    /// Barras y piezas de un gráfico.
+    public static let grafico: CGFloat = 6
+    /// Piezas dentro de una tarjeta.
+    public static let interior: CGFloat = 16
+    /// Tarjetas y hojas.
+    public static let tarjeta: CGFloat = 24
+    /// Píldoras y círculos.
+    public static let completo: CGFloat = 9999
+
+    // Puentes: nombres del manual anterior, para las pantallas que aún no se han rehecho.
+    /// Bloque dentro de una tarjeta: `interior`.
+    public static let input = interior
+    /// Tarjeta: `tarjeta`.
+    public static let card = tarjeta
 }
 
 /// Alturas de control de las HIG: el área táctil nunca baja de 44 pt.
@@ -34,40 +45,56 @@ public enum ControlSize {
     public static let small: CGFloat = 32
 }
 
-/// Estilos de texto del manual v2, todos con Dynamic Type.
-/// Títulos en Source Serif 4 a peso 400 (las HIG desaconsejan pesos ligeros);
-/// el resto en la fuente del sistema (SF Pro), que el manual pone primero.
-public enum Typography {
-    // Calculados cada vez y no guardados: el tamaño sigue al tamaño de letra del sistema sin relanzar la app (ORC-110).
-    public static var largeTitle: Font { serif(34, relativeTo: .largeTitle) }
-    public static var title1: Font { serif(28, relativeTo: .title) }
-    public static var title2: Font { serif(22, relativeTo: .title2) }
-    public static let title3 = Font.title3
-    public static let headline = Font.headline
-    public static let body = Font.body
-    public static let callout = Font.callout
-    public static let subheadline = Font.subheadline
-    /// Subheadline a 600: etiquetas de campo y títulos de fila compactos.
-    public static let subheadlineEmphasis = Font.subheadline.weight(.semibold)
-    public static let footnote = Font.footnote
-    /// Etiqueta "eyebrow": 13/600 en MAYÚSCULAS sobre un titular.
-    public static let eyebrow = Font.footnote.weight(.semibold)
-    public static let caption1 = Font.caption
-    public static let caption2 = Font.caption2
-    /// Cifra destacada de una tarjeta de resumen: 22/28 a 600 con cifras tabulares.
-    public static let stat = Font.title2.weight(.semibold).monospacedDigit()
+/// Un estilo de texto del diseño: Inter, siempre con cifras tabulares, a un tamaño que sigue el de letra del sistema.
+public struct TextStyle {
+    let weight: Font.Weight
+    let size: CGFloat
+    /// Espacio entre letras en tanto por ciento del tamaño, como en el diseño.
+    let spacing: CGFloat
+    /// El estilo del sistema con el que crece.
+    let relativeTo: Font.TextStyle
 
-    /// Serif a 400, escalada con el tamaño de texto del sistema.
-    static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        Font(BrandFonts.variable(BrandFonts.serifFamily, size: scaled(size, style), weight: BrandFonts.serifWeight))
+    /// Total de una pantalla.
+    public static let cifraEnorme = TextStyle(weight: .semibold, size: 48, spacing: -3, relativeTo: .largeTitle)
+    /// Cifra de un widget 2x1 o 2x2.
+    public static let cifraGrande = TextStyle(weight: .semibold, size: 36, spacing: -2.5, relativeTo: .largeTitle)
+    /// Cifra de un widget 1x1.
+    public static let cifra = TextStyle(weight: .semibold, size: 22, spacing: -1.5, relativeTo: .title2)
+    /// Título de pantalla.
+    public static let titulo = TextStyle(weight: .semibold, size: 28, spacing: -2, relativeTo: .title)
+    /// Sección, hoja y diálogo.
+    public static let encabezado = TextStyle(weight: .semibold, size: 20, spacing: -1, relativeTo: .title3)
+    /// Título de tarjeta.
+    public static let cabecera = TextStyle(weight: .medium, size: 17, spacing: -0.5, relativeTo: .headline)
+    /// Título de tarjeta 1x1.
+    public static let cabeceraCorta = TextStyle(weight: .medium, size: 15, spacing: 0, relativeTo: .subheadline)
+    /// Texto normal.
+    public static let cuerpo = TextStyle(weight: .regular, size: 15, spacing: 0, relativeTo: .subheadline)
+    /// Importe de fila, botón y nombre.
+    public static let cuerpoFuerte = TextStyle(weight: .semibold, size: 15, spacing: 0, relativeTo: .subheadline)
+    /// Fecha, ciclo y ayuda.
+    public static let detalle = TextStyle(weight: .regular, size: 13, spacing: 0, relativeTo: .footnote)
+    /// Estado, chip y pestaña.
+    public static let detalleFuerte = TextStyle(weight: .semibold, size: 13, spacing: 0, relativeTo: .footnote)
+    /// Ejes de gráfico; es el mínimo.
+    public static let micro = TextStyle(weight: .medium, size: 12, spacing: 0, relativeTo: .caption)
+
+    /// Para `.font(_:)`. El espacio entre letras no cabe en un `Font`: lo pone `textStyle(_:)`.
+    public var font: Font {
+        Font.custom(BrandFonts.family, size: size, relativeTo: relativeTo).weight(weight).monospacedDigit()
     }
 
-    private static func scaled(_ size: CGFloat, _ style: Font.TextStyle) -> CGFloat {
+    /// Calculado cada vez y no guardado: sigue al tamaño de letra del sistema sin relanzar la app (ORC-110).
+    var tracking: CGFloat { scaledSize * spacing / 100 }
+
+    private var scaledSize: CGFloat {
         #if canImport(UIKit)
-        let uiStyle: UIFont.TextStyle = switch style {
+        let uiStyle: UIFont.TextStyle = switch relativeTo {
         case .largeTitle: .largeTitle
         case .title: .title1
         case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
         default: .body
         }
         return UIFontMetrics(forTextStyle: uiStyle).scaledValue(for: size)
@@ -77,29 +104,52 @@ public enum Typography {
     }
 }
 
-/// Títulos serif del manual, con su espaciado entre letras.
+/// Puentes: los estilos del manual anterior, para las pantallas que aún no se han rehecho. Las nuevas usan `TextStyle`.
+public enum Typography {
+    /// Cifra principal de una pantalla (34): `cifraGrande`.
+    public static let largeTitle = TextStyle.cifraGrande.font
+    /// Título de página (28): `titulo`.
+    public static let title1 = TextStyle.titulo.font
+    /// Título de sección (22): `encabezado`.
+    public static let title2 = TextStyle.encabezado.font
+    /// Título menor (20): `encabezado`.
+    public static let title3 = TextStyle.encabezado.font
+    /// Nombres, importes de fila y botones (17 a 600): `cuerpoFuerte`.
+    public static let headline = TextStyle.cuerpoFuerte.font
+    /// Texto (17): `cuerpo`.
+    public static let body = TextStyle.cuerpo.font
+    /// Texto (16): `cuerpo`.
+    public static let callout = TextStyle.cuerpo.font
+    /// Texto (15): `cuerpo`.
+    public static let subheadline = TextStyle.cuerpo.font
+    /// Etiquetas de campo y títulos de fila (15 a 600): `cuerpoFuerte`.
+    public static let subheadlineEmphasis = TextStyle.cuerpoFuerte.font
+    /// Metadatos y ayuda (13): `detalle`.
+    public static let footnote = TextStyle.detalle.font
+    /// Etiqueta en mayúsculas sobre un titular (13 a 600): `detalleFuerte`.
+    public static let eyebrow = TextStyle.detalleFuerte.font
+    /// Notas (12): `micro`.
+    public static let caption1 = TextStyle.micro.font
+    /// Notas (11): `micro`, que es el mínimo.
+    public static let caption2 = TextStyle.micro.font
+    /// Cifra destacada de una tarjeta de resumen (22 a 600): `cifra`.
+    public static let stat = TextStyle.cifra.font
+}
+
+/// Puentes de `titleFont(_:)`: los tres títulos del manual anterior.
 public enum TitleSize {
     case largeTitle, title1, title2
 
-    var font: Font {
+    var style: TextStyle {
         switch self {
-        case .largeTitle: Typography.largeTitle
-        case .title1: Typography.title1
-        case .title2: Typography.title2
-        }
-    }
-
-    var tracking: CGFloat {
-        switch self {
-        case .largeTitle: -0.6
-        case .title1: -0.4
-        case .title2: -0.2
+        case .largeTitle: .cifraGrande
+        case .title1: .titulo
+        case .title2: .encabezado
         }
     }
 }
 
-/// Tarjeta (bg-grouped-2) con el radio de 16 del manual v2. Nunca de vidrio:
-/// el vidrio es solo para la capa funcional (barras, pestañas, sheets).
+/// Tarjeta del diseño: `superficie` con radio de 24 y relleno de 16, sin sombra en reposo.
 public struct CardModifier: ViewModifier {
     public init() {}
 
@@ -107,37 +157,39 @@ public struct CardModifier: ViewModifier {
         content
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.bgGrouped2, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .background(Palette.superficie, in: RoundedRectangle(cornerRadius: Radius.tarjeta, style: .continuous))
     }
 }
 
-/// Leer `dynamicTypeSize` hace que el título se vuelva a pintar, con su tamaño recalculado, cuando el usuario
-/// cambia el tamaño de letra con la app abierta.
-private struct TitleFontModifier: ViewModifier {
-    let size: TitleSize
+/// Leer `dynamicTypeSize` hace que el texto se vuelva a pintar, con su espacio entre letras recalculado, cuando el
+/// usuario cambia el tamaño de letra con la app abierta.
+private struct TextStyleModifier: ViewModifier {
+    let style: TextStyle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
         // El valor no se usa: basta con depender de él.
         _ = dynamicTypeSize
-        return content.font(size.font).tracking(size.tracking)
+        return content.font(style.font).tracking(style.tracking)
     }
 }
 
 public extension View {
     func card() -> some View { modifier(CardModifier()) }
 
-    /// Título serif del manual con su espaciado.
-    func titleFont(_ size: TitleSize) -> some View { modifier(TitleFontModifier(size: size)) }
+    /// Un estilo de texto del diseño, con su espacio entre letras.
+    func textStyle(_ style: TextStyle) -> some View { modifier(TextStyleModifier(style: style)) }
 
-    /// Formularios y listas sobre el lienzo bg-grouped, no sobre el gris de iOS.
+    /// Puente: un título del manual anterior, con el estilo del diseño que le toca.
+    func titleFont(_ size: TitleSize) -> some View { textStyle(size.style) }
+
+    /// Formularios y listas sobre `fondo`, no sobre el gris del sistema.
     func brandBackground() -> some View {
-        scrollContentBackground(.hidden).background(Palette.bgGrouped)
+        scrollContentBackground(.hidden).background(Palette.fondo)
     }
 }
 
-/// Etiqueta corta en mayúsculas sobre un título. Dentro de la app va en
-/// label-secondary (el naranja queda para lo interactivo).
+/// Etiqueta corta en mayúsculas sobre un título, en `texto2`: el naranja nunca es texto.
 public struct Eyebrow: View {
     let text: String
 
@@ -147,6 +199,6 @@ public struct Eyebrow: View {
         Text(text.uppercased())
             .font(Typography.eyebrow)
             .tracking(0.5)
-            .foregroundStyle(Palette.labelSecondary)
+            .foregroundStyle(Palette.texto2)
     }
 }

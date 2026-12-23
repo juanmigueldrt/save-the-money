@@ -5,7 +5,7 @@
 `ci.yml` ejecuta seis trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
 
 - **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py` y `escrituras_idempotentes.py`.
-- **App** ejecuta también `swift test --package-path Packages/STMData`. Para iPhone sólo se compila; las pruebas corren en Mac.
+- **App** ejecuta también `swift test --package-path Packages/STMData` y `swift test --package-path Packages/STMUI` (el contraste de los colores). Para iPhone sólo se compila; las pruebas corren en Mac.
 
 `medicion.yml` mide la carga con datos inventados y sólo se lanza a mano.
 
@@ -15,7 +15,7 @@
 | --- | --- |
 | `Packages/STMCore` | Pruebas de STMCore; si la regla es compartida, vector y pruebas de Android |
 | `Packages/STMData` | Pruebas de STMData; con Supabase local, los scripts de `supabase/tests/api/` |
-| `App/`, `Packages/STMUI` o `project.yml` | Compilación para iPhone y pruebas en Mac |
+| `App/`, `Packages/STMUI` o `project.yml` | Pruebas en un iPhone simulado y en Mac; si cambia lo que se ve, míralo en los dos ([design.md](design.md#revisar-una-pantalla)). Si es `STMUI`, también sus pruebas |
 | `android/` | Pruebas unitarias, Lint y ktlint |
 | `supabase/` | `supabase test db` y los scripts de la API |
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |

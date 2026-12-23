@@ -68,9 +68,7 @@ struct LoginView: View {
             .disabled(username.isEmpty || password.isEmpty || isWorking)
 
             Button("¿No tienes cuenta? Crear una", action: onShowSignUp)
-                .font(Typography.subheadlineEmphasis)
-                .foregroundStyle(Palette.accentText)
-                .buttonStyle(.plain)
+                .buttonStyle(TextButtonStyle())
         }
     }
 
@@ -129,9 +127,7 @@ struct SignUpView: View {
             .disabled(isWorking)
 
             Button("Ya tengo cuenta", action: onShowLogin)
-                .font(Typography.subheadlineEmphasis)
-                .foregroundStyle(Palette.accentText)
-                .buttonStyle(.plain)
+                .buttonStyle(TextButtonStyle())
         }
     }
 
