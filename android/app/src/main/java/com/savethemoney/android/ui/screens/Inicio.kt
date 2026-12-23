@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,16 +140,26 @@ fun Pantalla04(nav: Nav) {
     // Comparar necesita más movimientos que el resto: solo se piden si su tarjeta está puesta.
     val compara = panel.current.visible.any { it.known == WidgetKind.Compare }
     LaunchedEffect(compara, finance.recent, finance.loadedAt, finance.categories) { if (compara) finance.loadComparison() }
-    val aviso = action.error ?: panel.notice ?: hecho
+    val pasada = panel.moved?.let { m ->
+        val destino = panel.all.firstOrNull { it.id == m.targetId } ?: return@let null
+        m.widget.known?.let { stringResource(R.string.panel_esta_ahora_en, stringResource(it.ficha.titulo), destino.name) }
+    }
+    // «Deshacer» es de este aviso: al salir de la pantalla ya no se ofrece.
+    DisposableEffect(panel) { onDispose { panel.forgetMove() } }
+    val fallo = action.error ?: panel.notice
+    val aviso = fallo ?: pasada ?: hecho
     val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
-    val duracion = duracionDeAviso()
-    LaunchedEffect(aviso, enDialogo) {
+    val conDeshacer = fallo == null && pasada != null
+    val duracion = duracionDeAviso(conBoton = conDeshacer)
+    LaunchedEffect(aviso, panel.moved?.widget?.id, enDialogo) {
         // El error de un diálogo se queda en él hasta que se cierre o se repita.
         if (aviso != null && !enDialogo) {
             delay(duracion)
             action.error = null
             panel.notice = null
             hecho = null
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
+            if (conDeshacer) panel.forgetMove()
         }
     }
     StmScreen(
@@ -162,7 +173,15 @@ fun Pantalla04(nav: Nav) {
         } else null,
         // El error al cambiar el nombre o al borrar sale en su diálogo.
         snackbar = aviso?.takeIf { !enDialogo }?.let {
-            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(it, icon = Iconos.circleCheck.takeIf { _ -> it == hecho }) } }
+            {
+                Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    if (conDeshacer) {
+                        Snackbar(it, stringResource(R.string.comun_deshacer), Iconos.circleCheck) { action.run { panel.undoMove() } }
+                    } else {
+                        Snackbar(it, icon = Iconos.circleCheck.takeIf { _ -> it == hecho })
+                    }
+                }
+            }
         },
         overlay = capa?.let { abierta ->
             {
