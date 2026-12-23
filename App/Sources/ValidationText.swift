@@ -162,7 +162,8 @@ extension Goal.Issue {
         switch self {
         case .nameMissing: String(localized: "Ponle un nombre a la meta.")
         case .nameTooLong: String(localized: "El nombre es demasiado largo.")
-        case .targetNotPositive(let kind): kind == .debt ? String(localized: "Indica cuánto se debe.") : String(localized: "Indica cuánto quieres juntar.")
+        case .targetNotPositive(.debt): String(localized: "Indica cuánto se debe.")
+        case .targetNotPositive: String(localized: "Indica cuánto quieres juntar.")
         case .startingNegative: String(localized: "Lo que ya tienes no puede ser negativo.")
         case .monthlyPlanNegative: String(localized: "La aportación mensual no puede ser negativa.")
         }
