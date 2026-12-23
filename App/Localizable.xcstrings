@@ -99,6 +99,9 @@
         }
       }
     },
+    "¿Borrar el préstamo de %@?" : {
+
+    },
     "¿Borrar esta aportación?" : {
 
     },
@@ -251,6 +254,16 @@
     "%@ de más" : {
 
     },
+    "%@ e %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ e %2$@"
+          }
+        }
+      }
+    },
     "%@ en %lld meses · %@" : {
       "localizations" : {
         "es" : {
@@ -270,6 +283,26 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ participaciones · %2$@"
+          }
+        }
+      }
+    },
+    "%@ y %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ y %2$@"
+          }
+        }
+      }
+    },
+    "%@ y %lld más" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ y %2$lld más"
           }
         }
       }
@@ -443,6 +476,62 @@
     "%lld por confirmar" : {
 
     },
+    "%lld préstamos pendientes" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos pendientes"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamo pendiente"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos pendientes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld préstamos vencidos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos vencidos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamo vencido"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos vencidos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld seleccionados" : {
       "localizations" : {
         "es" : {
@@ -571,6 +660,34 @@
         }
       }
     },
+    "A %lld personas." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A %lld personas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A una persona."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A %lld personas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A final de año" : {
 
     },
@@ -580,13 +697,28 @@
     "Abonos (ingresos)" : {
 
     },
+    "Abre el calendario" : {
+
+    },
     "Abre Save the Money en la pantalla de nuevo gasto, vacía." : {
+
+    },
+    "Abre sus opciones" : {
 
     },
     "Abrir %@\nCon el teclado: Intro abre, ⌥ y flechas mueven, ⌥ 1, 2 y 3 cambian el tamaño." : {
 
     },
     "Aceptar" : {
+
+    },
+    "Acordado: %@" : {
+
+    },
+    "Acordasteis el %@." : {
+
+    },
+    "Acordasteis hoy." : {
 
     },
     "Activo" : {
@@ -605,6 +737,9 @@
 
     },
     "Ahora no" : {
+
+    },
+    "Ahora no te llegará: enciende «Avisos de pagos fijos» en Más opciones." : {
 
     },
     "Ahora suma %lld %%. Tiene que sumar 100 %%." : {
@@ -755,6 +890,12 @@
     "Apunta el score que te da tu banco o tu proveedor para ver cómo evoluciona." : {
 
     },
+    "Apunta lo que prestes o te presten para no perder la fecha." : {
+
+    },
+    "Apunta lo que prestes." : {
+
+    },
     "Apunta primero el precio de hoy para calcular la compra." : {
 
     },
@@ -771,6 +912,9 @@
 
     },
     "Apuntar precio" : {
+
+    },
+    "Apuntar préstamo" : {
 
     },
     "Apuntar score" : {
@@ -807,6 +951,9 @@
 
     },
     "Aún no cuentan en tus saldos ni en el presupuesto." : {
+
+    },
+    "Aún no está devuelto" : {
 
     },
     "Aún no has apuntado ningún precio" : {
@@ -860,7 +1007,7 @@
     "Bloqueada, esconde todas sus ventanas. " : {
 
     },
-    "Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo." : {
+    "Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones y préstamos. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo." : {
 
     },
     "Borra tu usuario y todo lo que has apuntado. Pide la contraseña y no se puede deshacer." : {
@@ -965,6 +1112,9 @@
     "Cambiar el nombre del hogar" : {
 
     },
+    "Cambiar fecha" : {
+
+    },
     "Cambiar la categoría" : {
 
     },
@@ -1023,6 +1173,9 @@
 
     },
     "Cerrar sesión" : {
+
+    },
+    "Cierra el calendario" : {
 
     },
     "Clase" : {
@@ -1251,7 +1404,7 @@
     "Cuentas" : {
 
     },
-    "Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas e inversiones que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan." : {
+    "Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones y préstamos que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan." : {
 
     },
     "cuota %@" : {
@@ -1275,7 +1428,38 @@
     "de %lld" : {
 
     },
+    "De %lld personas." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De %lld personas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De una persona."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De %lld personas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "De quién es" : {
+
+    },
+    "Debo" : {
 
     },
     "Dejar de pagarlo desde hoy" : {
@@ -1331,6 +1515,15 @@
 
     },
     "Deudas" : {
+
+    },
+    "Devuelto" : {
+
+    },
+    "Devuelto el %@" : {
+
+    },
+    "Devuélvelo el %@" : {
 
     },
     "Día" : {
@@ -1461,6 +1654,9 @@
     "Editar plan" : {
 
     },
+    "Editar préstamo" : {
+
+    },
     "Editar presupuesto" : {
 
     },
@@ -1520,6 +1716,16 @@
     "El concepto es demasiado largo (máximo 200 caracteres)." : {
 
     },
+    "El de %@ %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "El de %1$@ %2$@."
+          }
+        }
+      }
+    },
     "El día %lld" : {
 
     },
@@ -1538,6 +1744,9 @@
           }
         }
       }
+    },
+    "El día antes, a las 9:00" : {
+
     },
     "El día de cobro tiene que estar entre 1 y 31." : {
 
@@ -1734,6 +1943,9 @@
     "Escribe el importe, por ejemplo 12,99." : {
 
     },
+    "Escribe el nombre de la persona." : {
+
+    },
     "Escribe el precio con coma para los decimales, p. ej. 12,50." : {
 
     },
@@ -1765,6 +1977,9 @@
 
     },
     "Escribe un límite, por ejemplo 800,00." : {
+
+    },
+    "Espacio marca el elegido como devuelto o pendiente, Intro lo edita y ⌘Z deshace." : {
 
     },
     "Espacio marca o desmarca el pago elegido. ⌘Z lo deshace." : {
@@ -1827,7 +2042,7 @@
     "Exportar CSV para Excel" : {
 
     },
-    "Exportar mis movimientos (CSV)" : {
+    "Exportar mis datos (CSV)" : {
 
     },
     "Extracto el día %lld" : {
@@ -1846,6 +2061,12 @@
 
     },
     "Fecha" : {
+
+    },
+    "Fecha acordada" : {
+
+    },
+    "Fecha del préstamo" : {
 
     },
     "Fecha no reconocida: «%@»" : {
@@ -2061,6 +2282,9 @@
           }
         }
       }
+    },
+    "Hay %lld vencidos." : {
+
     },
     "hay algo previsto" : {
 
@@ -2324,7 +2548,13 @@
     "La escala tiene que estar entre 100 y 1000." : {
 
     },
+    "La fecha acordada no puede ser anterior a la del préstamo." : {
+
+    },
     "La fecha de fin no puede ser anterior a la de inicio." : {
+
+    },
+    "La fecha del préstamo no puede ser posterior al día en que se devolvió." : {
 
     },
     "La frecuencia no es válida." : {
@@ -2349,6 +2579,19 @@
 
     },
     "La propuesta usa lo que gastaste de media en cada categoría en los 3 periodos anteriores. Puedes cambiarla antes de guardar." : {
+
+    },
+    "La próxima, %@, el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "La próxima, %1$@, el %2$@."
+          }
+        }
+      }
+    },
+    "La próxima, %@, hoy." : {
 
     },
     "La rentabilidad supuesta sólo sirve para la proyección." : {
@@ -2420,7 +2663,7 @@
     "Lo mismo que la semana anterior." : {
 
     },
-    "Lo que apuntaste allí se guarda hasta el %@ y después se borra. Hasta entonces puedes exportar tus movimientos." : {
+    "Lo que apuntaste allí se guarda hasta el %@ y después se borra. Hasta entonces puedes exportar tus movimientos y tus préstamos." : {
 
     },
     "Lo que cuesta aplazar" : {
@@ -2484,7 +2727,7 @@
     "Los ingresos previstos no son un importe válido." : {
 
     },
-    "Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta o aportación, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa." : {
+    "Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta, aportación o devolución de un préstamo, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa." : {
 
     },
     "Los límites no pueden ser negativos." : {
@@ -2508,6 +2751,9 @@
     "Marcado como cobrado: %@" : {
 
     },
+    "Marcado como devuelto: %@" : {
+
+    },
     "Marcado como pagado: %@" : {
 
     },
@@ -2518,6 +2764,9 @@
 
     },
     "Marcar como cobrado" : {
+
+    },
+    "Marcar como devuelto" : {
 
     },
     "Marcar como pagado" : {
@@ -2542,6 +2791,12 @@
 
     },
     "Máx. 1 año" : {
+
+    },
+    "Me deben" : {
+
+    },
+    "Me deben y debo" : {
 
     },
     "Media de %@ al mes" : {
@@ -2610,10 +2865,19 @@
     "Nada coincide con la búsqueda." : {
 
     },
+    "Nada pendiente." : {
+
+    },
     "Nada por pagar" : {
 
     },
     "Nada por pagar esta semana" : {
+
+    },
+    "Nadie debe nada" : {
+
+    },
+    "Nadie te debe nada" : {
 
     },
     "Necesidades: %lld %%" : {
@@ -2650,6 +2914,9 @@
 
     },
     "No cambiar" : {
+
+    },
+    "No debes nada" : {
 
     },
     "No disponible: configura un código en el dispositivo para poder usarlo." : {
@@ -2712,6 +2979,9 @@
     "No llegan tus paneles. %@" : {
 
     },
+    "No llegan tus préstamos" : {
+
+    },
     "No puede terminar antes de empezar." : {
 
     },
@@ -2770,7 +3040,7 @@
     "No se han podido cargar los movimientos. " : {
 
     },
-    "No se han podido exportar los movimientos." : {
+    "No se han podido exportar los datos." : {
 
     },
     "No se puede borrar esta compra: una venta posterior se quedaría sin participaciones." : {
@@ -2958,6 +3228,9 @@
     "Para lo flexible" : {
 
     },
+    "Para recordártelo hace falta una fecha acordada." : {
+
+    },
     "Participaciones" : {
 
     },
@@ -2988,6 +3261,12 @@
     "Pedir Face ID, Touch ID o código" : {
 
     },
+    "Pendiente" : {
+
+    },
+    "Pendientes" : {
+
+    },
     "Pendientes de confirmar" : {
 
     },
@@ -3003,6 +3282,9 @@
     "Periodo siguiente" : {
 
     },
+    "Persona" : {
+
+    },
     "Pide la contraseña actual. Al cambiarla se cierra la sesión en tus otros dispositivos." : {
 
     },
@@ -3016,6 +3298,9 @@
 
     },
     "Pon el límite, el día del extracto y cómo la pagas para calcular tus cargos." : {
+
+    },
+    "Poner fecha" : {
 
     },
     "Ponerles la misma categoría" : {
@@ -3079,6 +3364,15 @@
 
     },
     "Predicción del patrimonio hasta diciembre" : {
+
+    },
+    "Prestado" : {
+
+    },
+    "Prestado aún no está disponible" : {
+
+    },
+    "Prestado el %@" : {
 
     },
     "Préstamo" : {
@@ -3201,6 +3495,9 @@
     "Quitar filtros" : {
 
     },
+    "Quitar la fecha acordada" : {
+
+    },
     "Reactivar" : {
 
     },
@@ -3208,6 +3505,9 @@
 
     },
     "Recordarme apuntar gastos" : {
+
+    },
+    "Recordármelo" : {
 
     },
     "Recordatorios" : {
@@ -3369,6 +3669,9 @@
     "Se puede aplazar de 2 a 48 meses." : {
 
     },
+    "Se quita de la lista y no se puede deshacer." : {
+
+    },
     "Se repite" : {
 
     },
@@ -3500,6 +3803,12 @@
     "Sin elegir" : {
 
     },
+    "Sin fecha" : {
+
+    },
+    "Sin fecha acordada" : {
+
+    },
     "Sin grupo" : {
 
     },
@@ -3540,6 +3849,9 @@
 
     },
     "Sólo este" : {
+
+    },
+    "Solo la ves tú. No se le avisa." : {
 
     },
     "Sólo lo ves tú: no se comparte con el resto del hogar. Los tramos son orientativos." : {
@@ -3635,6 +3947,9 @@
         }
       }
     },
+    "Te lo dejó el %@" : {
+
+    },
     "Te queda" : {
 
     },
@@ -3660,6 +3975,9 @@
         }
       }
     },
+    "Te tienen que devolver" : {
+
+    },
     "Tema" : {
 
     },
@@ -3682,6 +4000,9 @@
 
     },
     "Tiene fecha objetivo" : {
+
+    },
+    "Tienes que devolver" : {
 
     },
     "TIN %@" : {
@@ -3900,7 +4221,13 @@
     "Volver a contar en el presupuesto" : {
 
     },
+    "Vuelve a probar más adelante." : {
+
+    },
     "Vuelve al periodo de hoy" : {
+
+    },
+    "Vuelve el %@" : {
 
     },
     "Widgets" : {
@@ -3912,10 +4239,19 @@
     "Y %lld más." : {
 
     },
+    "Ya devueltos" : {
+
+    },
     "Ya está" : {
 
     },
     "Ya hay una categoría de %@ con ese nombre." : {
+
+    },
+    "Ya lo devolví" : {
+
+    },
+    "Ya me lo devolvió" : {
 
     },
     "Ya no estás en %@" : {

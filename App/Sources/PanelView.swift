@@ -36,6 +36,7 @@ struct PanelView: View {
             .navigationDestination(item: $opened) { section in
                 switch section {
                 case .payments: PaymentsView()
+                case .loans: LoansView()
                 case .budget: BudgetView()
                 case .creditCards: CreditCardsView()
                 default: NetWorthView()

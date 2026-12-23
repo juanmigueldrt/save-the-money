@@ -71,7 +71,7 @@ struct AppRootView: View {
                     RootView(profile: profile, household: household,
                              finance: models.finance, budgets: models.budgets, planning: models.planning,
                              tracking: models.tracking, investments: models.investments, cards: models.cards,
-                             dashboards: models.dashboards)
+                             dashboards: models.dashboards, loans: models.loans)
                         .environment(models.household)
                         // Otro hogar u otro día de inicio del mes: modelos nuevos, así que todo se vuelve a cargar.
                         .id("\(household.id)-\(household.monthStartDay)")
@@ -103,6 +103,7 @@ struct HouseholdModels {
     let investments: InvestmentModel
     let cards: CreditCardModel
     let dashboards: DashboardModel
+    let loans: LoanModel
     let household: HouseholdModel
 
     init(household: Household, userId: UUID, services: AppServices) {
@@ -123,6 +124,8 @@ struct HouseholdModels {
                                 alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts())
         dashboards = DashboardModel(household: household, service: services.dashboards,
                                     openKey: "stm.panel.open.\(userId.uuidString).\(household.id.uuidString)")
+        loans = LoanModel(household: household, service: services.loans,
+                          reminders: services.isDemo ? NoReminders() : LocalReminders())
         self.household = HouseholdModel(householdId: household.id, service: services.households)
     }
 }

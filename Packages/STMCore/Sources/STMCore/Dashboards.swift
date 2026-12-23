@@ -18,6 +18,7 @@ public enum WidgetKind: String, CaseIterable, Sendable {
     case payments
     case budget
     case cards
+    case loans
 }
 
 /// Una tarjeta de un panel.

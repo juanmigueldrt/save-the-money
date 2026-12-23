@@ -57,6 +57,7 @@ struct AppCommands: Commands {
                     .keyboardShortcut("0")
                 Button(AppSection.creditCards.title) { actions?.show(.creditCards) }
                     .keyboardShortcut("0", modifiers: [.command, .option])
+                Button(AppSection.loans.title) { actions?.show(.loans) }
                 Divider()
                 Button(AppSection.household.title) { actions?.show(.household) }
                 Button(AppSection.more.title) { actions?.show(.more) }

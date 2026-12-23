@@ -19,6 +19,7 @@ struct PanelCard: View {
             case .payments: PaymentsPanelCard(context: context, retry: retry)
             case .budget: BudgetPanelCard(context: context, retry: retry)
             case .cards: CreditCardsPanelCard(context: context, retry: retry)
+            case .loans: LoansPanelCard(context: context, retry: retry)
             }
         }
     }
