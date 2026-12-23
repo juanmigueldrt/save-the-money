@@ -15,6 +15,7 @@ public enum WidgetSize: String, CaseIterable, Codable, Sendable {
 /// Las tarjetas que esta versión sabe pintar. El servidor admite cualquier nombre corto: una nueva no necesita migración.
 public enum WidgetKind: String, CaseIterable, Sendable {
     case totalBalance = "total_balance"
+    case payments
     case budget
     case cards
 }

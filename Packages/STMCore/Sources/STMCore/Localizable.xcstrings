@@ -296,7 +296,7 @@
     "Hoy" : {
 
     },
-    "Ingreso fijo" : {
+    "Ingreso" : {
 
     },
     "Ingresos" : {
@@ -533,6 +533,9 @@
 
     },
     "Tómate un minuto para repasar los gastos de la semana." : {
+
+    },
+    "Una vez" : {
 
     },
     "Usa solo letras sin tilde, números, punto, guion o guion bajo." : {
