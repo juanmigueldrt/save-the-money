@@ -31,6 +31,7 @@ extension ValidationIssue {
         case .creditScore(let issue): issue.text
         case .recurring(let issue): issue.text
         case .dashboard(let issue): issue.text
+        case .loan(let issue): issue.text
         }
     }
 }
@@ -254,6 +255,20 @@ extension Dashboard.Issue {
         case .nameMissing: String(localized: "Ponle un nombre al panel.")
         case .nameTooLong: String(localized: "El nombre puede tener como mucho \(Dashboard.maxNameLength) letras.")
         case .tooManyWidgets: String(localized: "Un panel tiene como mucho \(Dashboard.maxWidgets) tarjetas.")
+        }
+    }
+}
+
+extension Loan.Issue {
+    var text: String {
+        switch self {
+        case .amountNotPositive: String(localized: "Escribe un importe mayor que cero.")
+        case .personMissing: String(localized: "Escribe el nombre de la persona.")
+        case .personTooLong: String(localized: "El nombre puede tener como mucho \(Loan.maxPersonLength) letras.")
+        case .dueBeforeLent: String(localized: "La fecha acordada no puede ser anterior a la del préstamo.")
+        case .settledBeforeLent: String(localized: "La fecha del préstamo no puede ser posterior al día en que se devolvió.")
+        case .reminderWithoutDue: String(localized: "Para recordártelo hace falta una fecha acordada.")
+        case .noteTooLong: String(localized: "La nota es demasiado larga.")
         }
     }
 }

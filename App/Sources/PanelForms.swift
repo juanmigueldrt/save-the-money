@@ -19,7 +19,7 @@ struct NewPanelView: View {
     var body: some View {
         PanelSheet(title: String(localized: "Nuevo panel")) {
             VStack(alignment: .leading, spacing: Spacing.s12) {
-                PanelNameField(label: String(localized: "Nombre"), name: $name, help: String(localized: "Hasta \(Dashboard.maxNameLength) letras."),
+                NameField(label: String(localized: "Nombre"), name: $name, help: String(localized: "Hasta \(Dashboard.maxNameLength) letras."),
                                error: isTouched ? Dashboard.nameIssue(name)?.text : nil, submit: create)
                     .onChange(of: name) { isTouched = true }
                 Text("Empezar con").textStyle(.cuerpoFuerte).accessibilityAddTraits(.isHeader)
@@ -100,7 +100,7 @@ struct RenamePanelSheet: View {
     var body: some View {
         let issue = Dashboard.nameIssue(name)
         PanelSheet(title: String(localized: "Cambiar nombre"), detail: String(localized: "Solo lo ves tú.")) {
-            PanelNameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
+            NameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
         } footer: {
             HStack(spacing: Spacing.s8) {
                 Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
@@ -120,11 +120,14 @@ struct RenamePanelSheet: View {
     }
 }
 
-/// El nombre de un panel, con su etiqueta encima y la ayuda o el error debajo.
-private struct PanelNameField: View {
+/// Un nombre, de un panel o de una persona, con su etiqueta encima y la ayuda o el error debajo.
+struct NameField: View {
     let label: String
     @Binding var name: String
     var help: String?
+    var systemImage: String?
+    /// Se escribe nada más abrir la hoja.
+    var startsFocused = true
     let error: String?
     let submit: () -> Void
     @FocusState private var isFocused: Bool
@@ -134,6 +137,7 @@ private struct PanelNameField: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
             HStack(spacing: Spacing.s8) {
+                if let systemImage { Image(systemName: systemImage).frame(width: 20).accessibilityHidden(true) }
                 TextField(label, text: $name, prompt: Text(verbatim: ""))
                     .textFieldStyle(.plain)
                     .font(TextStyle.cuerpo.font)
@@ -151,6 +155,6 @@ private struct PanelNameField: View {
                 Text(text).textStyle(.detalle).foregroundStyle(error == nil ? Palette.texto2 : Palette.error)
             }
         }
-        .onAppear { isFocused = true }
+        .onAppear { if startsFocused { isFocused = true } }
     }
 }

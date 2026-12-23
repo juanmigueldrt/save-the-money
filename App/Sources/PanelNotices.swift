@@ -34,12 +34,14 @@ struct PanelNotices: View {
 /// La última recarga falló, con `error`, y lo que se ve es de antes. Si nunca hubo datos no sale.
 struct StaleDataNotice: View {
     let error: String?
+    /// Cuándo llegaron; sin él, cuando las cuentas y los movimientos.
+    var loadedAt: Date?
     let isWorking: Bool
     let reload: () -> Void
     @Environment(FinanceModel.self) private var finance
 
     var body: some View {
-        if let error, let loadedAt = finance.loadedAt {
+        if let error, let loadedAt = loadedAt ?? finance.loadedAt {
             let isOffline = error == AppError.network.text
             Notice(systemImage: isOffline ? "wifi.slash" : "exclamationmark.circle",
                    text: isOffline ? String(localized: "Sin conexión. Datos de \(moment(loadedAt)).")
@@ -194,7 +196,7 @@ private extension WidgetKind {
         switch self {
         case .totalBalance: Palette.texto
         case .payments, .budget: Palette.acento
-        case .cards: Palette.bordeControl
+        case .cards, .loans: Palette.bordeControl
         }
     }
 }

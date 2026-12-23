@@ -61,8 +61,8 @@ final class RpcPanelesTests: XCTestCase {
 
     /// Sin la migración aplicada, el código del servidor llega entero al modelo, que enseña el panel de partida.
     func testSinLaMigracionSeReconoceElFallo() {
-        XCTAssertTrue(SupabaseBackend.appError(postgresCode: "PGRST205", message: "").isMissingDashboards)
-        XCTAssertTrue(SupabaseBackend.appError(postgresCode: "PGRST202", message: "").isMissingDashboards)
+        XCTAssertTrue(SupabaseBackend.appError(postgresCode: "PGRST205", message: "").isMissingOnServer)
+        XCTAssertTrue(SupabaseBackend.appError(postgresCode: "PGRST202", message: "").isMissingOnServer)
         XCTAssertEqual(SupabaseBackend.appError(postgresCode: "STM05", message: ""), .movementChanged)
     }
 }

@@ -41,6 +41,12 @@ final class CodableSimetricoTests: XCTestCase {
                                      amount: Money(minor: 100), description: "Compra"))
     }
 
+    func testPrestamos() throws {
+        try assertRoundTrip(Loan(householdId: home, direction: .iOwe, person: " Lucía ", amount: Money(minor: 4_500), lentOn: day(2026, 11, 28),
+                                 dueOn: day(2026, 12, 20), remind: true, settledOn: day(2026, 12, 21), note: "nota", updatedAt: seen))
+        try assertRoundTrip(Loan(householdId: home, direction: .owedToMe, person: "Marta", amount: Money(minor: 1), lentOn: day(2026, 11, 28)))
+    }
+
     func testPresupuestosExtraYTarjetas() throws {
         try assertRoundTrip(ExtraBudget(householdId: home, name: " Viaje ", limit: Money(minor: 50_000),
                                         startsOn: day(2026, 12, 1), endsOn: day(2026, 12, 15), categoryIds: [other],

@@ -18,6 +18,7 @@ public enum WidgetKind: String, CaseIterable, Sendable {
     case payments
     case budget
     case cards
+    case loans
 }
 
 /// Una tarjeta de un panel.
@@ -85,14 +86,6 @@ public struct Dashboard: Identifiable, Hashable, Sendable, Named {
 
     public var issue: Issue? {
         Self.nameIssue(name) ?? (widgets.count > Self.maxWidgets ? .tooManyWidgets : nil)
-    }
-}
-
-extension AppError {
-    /// El servidor aún no tiene las tablas o las funciones de los paneles (su migración está sin aplicar).
-    public var isMissingDashboards: Bool {
-        guard case .unknown(let code) = self else { return false }
-        return ["PGRST205", "PGRST202", "42P01", "42883"].contains(code)
     }
 }
 

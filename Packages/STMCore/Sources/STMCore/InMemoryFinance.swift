@@ -180,6 +180,7 @@ extension InMemoryBackend: FinanceService {
         financeMovements.removeAll { $0.householdId == householdId && mine($0.id) }
         financeAccounts.removeAll { $0.householdId == householdId && mine($0.id) }
         financeCategories.removeAll { $0.householdId == householdId && mine($0.id) }
+        loanList.removeAll { $0.householdId == householdId && mine($0.id) }
         if withDashboards { dashboardList.removeAll { $0.householdId == householdId && mine($0.id) } }
     }
 

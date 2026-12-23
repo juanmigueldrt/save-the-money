@@ -18,6 +18,7 @@ struct AccountFormView: View {
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
     @Environment(DashboardModel.self) private var dashboards
+    @Environment(LoanModel.self) private var loans
     @Environment(SessionModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -145,7 +146,7 @@ struct AccountFormView: View {
         guard let account else { return }
         // Recarga también lo que usaba la cuenta: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                                 cards: cards, tracking: tracking, dashboards: dashboards)
+                                 cards: cards, tracking: tracking, dashboards: dashboards, loans: loans)
         if await reload.deleteAccount(account) { dismiss() } else { error = finance.error }
     }
 }

@@ -123,3 +123,16 @@ struct PaymentsCardData {
                                        overdue: schedule.overdue.count))
     }
 }
+
+/// Dinero prestado: los dos lados, con lo pendiente de cada uno.
+struct LoansCardData {
+    var owedToMe: LoanBook
+    var iOwe: LoanBook
+
+    @MainActor
+    static func state(_ loans: LoanModel) -> CardState<LoansCardData> {
+        guard loans.isLoaded else { return loans.loadError == nil || loans.isLoading ? .loading : .failed }
+        let data = LoansCardData(owedToMe: loans.book(.owedToMe), iOwe: loans.book(.iOwe))
+        return data.owedToMe.open.isEmpty && data.iOwe.open.isEmpty ? .empty : .ready(data)
+    }
+}

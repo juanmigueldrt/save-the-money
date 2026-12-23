@@ -19,8 +19,8 @@ enum ScreenshotMode {
     private enum PanelState: String {
         /// Un panel sin tarjetas, o sin nada apuntado.
         case vacio, sinDatos
-        /// Aún no llega nada, no llega nada, la última recarga falló o faltan las tablas de los paneles.
-        case cargando, error, sinConexion, sinTablas
+        /// Aún no llega nada, no llega nada, la última recarga falló o faltan las tablas de los paneles o la de los préstamos.
+        case cargando, error, sinConexion, sinTablas, sinPrestamos
         /// Presupuesto pasado; tres tarjetas de crédito, una cerca del límite y otra sin configurar; ninguna configurada.
         case pasado, varias, sinConfigurar
         case edicion
@@ -82,6 +82,7 @@ enum ScreenshotMode {
             try await prepareCard(services, household: household.id, payFrom: account.id,
                                   shopping: first(.expense, .wants), today: today)
             try await preparePayments(services.recurring, household: household.id, account: account.id, today: today)
+            try await prepareLoans(services.loans, household: household.id, today: today)
             try await preparePanel(services, household: household.id, today: today)
         } catch {
             // Si algo falla, la app queda en la pantalla de entrar, como sin este modo.
@@ -114,6 +115,27 @@ enum ScreenshotMode {
         try await add("Periódico", .subscription, 499, today.adding(days: 8))
     }
 
+    /// Un préstamo en cada estado, por los dos lados.
+    private static func prepareLoans(_ service: any LoanService, household: UUID, today: CalendarDay) async throws {
+        func add(_ direction: LoanDirection, _ person: String, _ amount: Int, lent: Int, due: Int? = nil, settled: Int? = nil) async throws {
+            var loan = try await service.createLoan(Loan(
+                householdId: household, direction: direction, person: person, amount: Money(minor: amount), lentOn: today.adding(days: -lent),
+                dueOn: due.map { today.adding(days: $0) }, remind: due != nil))
+            guard let settled else { return }
+            loan.settledOn = today.adding(days: -settled)
+            _ = try await service.updateLoan(loan)
+        }
+        try await add(.owedToMe, "Marta", 8_000, lent: 39, due: 10)
+        try await add(.owedToMe, "Iván", 4_000, lent: 19, due: 25)
+        try await add(.owedToMe, "Pablo", 2_500, lent: 79, due: 21, settled: 20)
+        try await add(.iOwe, "Lucía", 4_500, lent: 23, due: -1)
+        guard panelState == .varias else { return }
+        try await add(.owedToMe, "Maximiliano Fernández de la Vega", 123_456_78, lent: 400, due: -3)
+        try await add(.owedToMe, "Nora", 1_250, lent: 5)
+        try await add(.iOwe, "Bruno", 300, lent: 11, due: 0)
+        try await add(.iOwe, "Hilda", 6_000, lent: 200, due: 400)
+    }
+
     private static func preparePanel(_ services: AppServices, household: UUID, today: CalendarDay) async throws {
         switch panelState {
         case .varias:
@@ -137,10 +159,13 @@ enum ScreenshotMode {
         case .cargando:
             await backend.failCalls("dashboards(in:)", with: CancellationError())
             await backend.failCalls("recurringSeries(in:)", with: CancellationError())
+            await backend.failCalls("loans(in:)", with: CancellationError())
         case .error:
             await backend.failCalls("accounts(in:)")
             await backend.failCalls("recurringCharges(in:)")
+            await backend.failCalls("loans(in:)")
         case .sinTablas: await backend.failCalls("dashboards(in:)", with: AppError.unknown("PGRST205"))
+        case .sinPrestamos: await backend.failCalls("loans(in:)", with: AppError.unknown("PGRST205"))
         default: break
         }
     }
@@ -155,6 +180,7 @@ enum ScreenshotMode {
         } else {
             await (session.services.finance as? InMemoryBackend)?.failCalls()
             await session.models?.finance.load()
+            await session.models?.loans.load()
         }
     }
 

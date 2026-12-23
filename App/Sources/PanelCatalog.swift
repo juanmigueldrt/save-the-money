@@ -33,6 +33,7 @@ extension WidgetKind {
         case .payments: String(localized: "Pagos")
         case .budget: String(localized: "Presupuesto")
         case .cards: String(localized: "Tarjetas")
+        case .loans: AppSection.loans.title
         }
     }
 
@@ -42,6 +43,7 @@ extension WidgetKind {
         case .payments: String(localized: "Mes, semana o próximo pago")
         case .budget: String(localized: "Lo que queda")
         case .cards: String(localized: "Gasto y próximo cargo")
+        case .loans: String(localized: "Me deben y debo")
         }
     }
 
@@ -51,6 +53,7 @@ extension WidgetKind {
         case .payments: AppSection.payments.systemImage
         case .budget: AppSection.budget.systemImage
         case .cards: AppSection.creditCards.systemImage
+        case .loans: AppSection.loans.systemImage
         }
     }
 
@@ -60,6 +63,7 @@ extension WidgetKind {
         case .payments: .payments
         case .budget: .budget
         case .cards: .creditCards
+        case .loans: .loans
         }
     }
 

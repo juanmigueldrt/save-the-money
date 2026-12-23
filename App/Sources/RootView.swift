@@ -4,7 +4,7 @@ import STMUI
 
 /// Secciones de la app. En iPhone son pestañas; en Mac, la barra lateral.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case summary, movements, creditCards, budget, cashFlow, netWorth, reports, payments, goals, investments, creditScore, household, more
+    case summary, movements, creditCards, budget, cashFlow, netWorth, reports, payments, loans, goals, investments, creditScore, household, more
 
     var id: String { rawValue }
 
@@ -19,6 +19,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .reports: String(localized: "Informes")
         case .creditScore: String(localized: "Score crediticio")
         case .payments: String(localized: "Pagos")
+        case .loans: String(localized: "Prestado")
         case .goals: String(localized: "Metas")
         case .investments: String(localized: "Inversiones")
         case .household: String(localized: "Hogar")
@@ -37,6 +38,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .reports: "chart.bar.doc.horizontal"
         case .creditScore: "gauge.with.dots.needle.67percent"
         case .payments: "calendar.badge.checkmark"
+        case .loans: "eurosign.arrow.circlepath"
         case .goals: "flag"
         case .investments: "chart.line.uptrend.xyaxis.circle"
         case .household: "person.2"
@@ -51,7 +53,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     static let sidebarGroups: [(title: String, sections: [AppSection])] = [
         (String(localized: "Dinero"), [.summary, .movements, .creditCards, .budget, .cashFlow]),
         (String(localized: "Seguimiento"), [.netWorth, .reports, .creditScore]),
-        (String(localized: "Planificación"), [.payments, .goals, .investments]),
+        (String(localized: "Planificación"), [.payments, .loans, .goals, .investments]),
         (String(localized: "Hogar"), [.household, .more])
     ]
 }
@@ -74,6 +76,7 @@ struct RootView: View {
     @State private var investments: InvestmentModel
     @State private var cards: CreditCardModel
     @State private var dashboards: DashboardModel
+    @State private var loans: LoanModel
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
@@ -83,7 +86,7 @@ struct RootView: View {
     @State private var creatingPanel = false
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
-         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel) {
+         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel) {
         self.profile = profile
         self.household = household
         _finance = State(initialValue: finance)
@@ -93,6 +96,7 @@ struct RootView: View {
         _investments = State(initialValue: investments)
         _cards = State(initialValue: cards)
         _dashboards = State(initialValue: dashboards)
+        _loans = State(initialValue: loans)
     }
 
     var body: some View {
@@ -136,9 +140,11 @@ struct RootView: View {
         .environment(investments)
         .environment(cards)
         .environment(dashboards)
+        .environment(loans)
         .task { await finance.load() }
-        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        // Aparte: que falten los paneles o los préstamos no toca los datos, ni al revés.
         .task { await dashboards.load() }
+        .task { await loans.load() }
         // También reprograma los avisos de pagos cada vez que se abre la app.
         .task { await planning.load() }
         // Reprograma también los avisos de las aportaciones automáticas.
@@ -171,7 +177,7 @@ struct RootView: View {
 
     private var householdReload: HouseholdReload {
         HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                        cards: cards, tracking: tracking, dashboards: dashboards)
+                        cards: cards, tracking: tracking, dashboards: dashboards, loans: loans)
     }
 
     private var actions: AppActions {
@@ -302,6 +308,8 @@ struct RootView: View {
             CreditScoreView()
         case .payments:
             PaymentsView()
+        case .loans:
+            LoansView()
         case .goals:
             GoalsView()
         case .investments:
@@ -323,6 +331,7 @@ struct HouseholdReload {
     let cards: CreditCardModel
     let tracking: TrackingModel
     let dashboards: DashboardModel
+    let loans: LoanModel
 
     /// Recarga todo lo del hogar: lo que usan ⌘R («Actualizar») y «Empezar de cero». Sigue el orden de la carga
     /// de arranque: primero las cuentas y los movimientos, y después lo que depende de ellos.
@@ -330,6 +339,7 @@ struct HouseholdReload {
     @MainActor
     func reload() async {
         async let panels: Void = dashboards.load()
+        async let lent: Void = loans.load()
         await finance.load()
         await budgets.load()
         await budgets.checkAlerts(categories: finance.categories)
@@ -343,6 +353,7 @@ struct HouseholdReload {
         await tracking.loadScores()
         await tracking.loadReport()
         await panels
+        await lent
     }
 
     /// Borra la cuenta y recarga lo que la usaba (ver `reloadReferences`).
@@ -385,6 +396,7 @@ struct HouseholdReload {
                     investments: InvestmentModel(household: household, service: services.investments,
                                                  households: services.households),
                     cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance),
-                    dashboards: DashboardModel(household: household, service: services.dashboards))
+                    dashboards: DashboardModel(household: household, service: services.dashboards),
+                    loans: LoanModel(household: household, service: services.loans))
         .environment(SessionModel(services: services))
 }

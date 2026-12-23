@@ -65,6 +65,15 @@ public enum ValidationIssue: Equatable, Sendable {
     case creditScore(CreditScore.Issue)
     case recurring(RecurringSeries.Issue)
     case dashboard(Dashboard.Issue)
+    case loan(Loan.Issue)
+}
+
+extension AppError {
+    /// El servidor aún no tiene la tabla o la función que se le pide (su migración está sin aplicar).
+    public var isMissingOnServer: Bool {
+        guard case .unknown(let code) = self else { return false }
+        return ["PGRST205", "PGRST202", "42P01", "42883"].contains(code)
+    }
 }
 
 /// Registro e inicio de sesión.

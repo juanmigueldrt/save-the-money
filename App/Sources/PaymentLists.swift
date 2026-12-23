@@ -226,8 +226,8 @@ private struct PaymentRow: View {
 }
 
 #if os(macOS)
-/// El pago elegido en Mac: relleno y, si el teclado está en la lista, el anillo de foco.
-private struct ChosenRow: ViewModifier {
+/// La fila elegida en Mac: relleno y, si el teclado está en la lista, el anillo de foco.
+struct ChosenRow: ViewModifier {
     let isChosen: Bool
     let isFocused: Bool
 
@@ -316,16 +316,7 @@ struct PaymentStatusTag: View {
     var text: String?
 
     var body: some View {
-        HStack(spacing: Spacing.s4) {
-            Image(systemName: systemImage).accessibilityHidden(true)
-            Text(text ?? title)
-        }
-        .textStyle(.detalleFuerte)
-        .foregroundStyle(foreground)
-        .padding(.horizontal, Spacing.s8)
-        .padding(.vertical, Spacing.s4)
-        .background(fill, in: Capsule())
-        .overlay { if status == .paid { Capsule().strokeBorder(Palette.texto, lineWidth: 1) } }
+        StatusTag(systemImage: systemImage, text: text ?? title, foreground: foreground, fill: fill, hasBorder: status == .paid)
     }
 
     private var title: String {
@@ -362,6 +353,28 @@ struct PaymentStatusTag: View {
         case .overdue: Palette.errorSuave
         case .scheduled, .past: Palette.relleno
         }
+    }
+}
+
+/// Una etiqueta de estado. La lima no llega a 3:1 sobre blanco: lleva borde.
+struct StatusTag: View {
+    let systemImage: String
+    let text: String
+    let foreground: Color
+    let fill: Color
+    var hasBorder = false
+
+    var body: some View {
+        HStack(spacing: Spacing.s4) {
+            Image(systemName: systemImage).accessibilityHidden(true)
+            Text(text)
+        }
+        .textStyle(.detalleFuerte)
+        .foregroundStyle(foreground)
+        .padding(.horizontal, Spacing.s8)
+        .padding(.vertical, Spacing.s4)
+        .background(fill, in: Capsule())
+        .overlay { if hasBorder { Capsule().strokeBorder(Palette.texto, lineWidth: 1) } }
     }
 }
 

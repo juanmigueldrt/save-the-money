@@ -43,6 +43,7 @@ public actor InMemoryBackend: AuthService, HouseholdService {
     var creditCardList: [CreditCardTerms] = []
     var installmentList: [CardInstallment] = []
     var dashboardList: [Dashboard] = []
+    var loanList: [Loan] = []
 
     public init(now: @escaping @Sendable () -> Date = { Date() }) {
         self.now = now
@@ -319,7 +320,8 @@ public actor InMemoryBackend: AuthService, HouseholdService {
         return RemovedHouseholdExport(
             accounts: financeAccounts.filter { $0.householdId == householdId && mine($0.id) },
             categories: financeCategories.filter { $0.householdId == householdId && mine($0.id) },
-            movements: financeMovements.filter { $0.householdId == householdId && mine($0.id) })
+            movements: financeMovements.filter { $0.householdId == householdId && mine($0.id) },
+            loans: loanList.filter { $0.householdId == householdId && mine($0.id) })
     }
 
     public func transferHousehold(_ householdId: UUID, to userId: UUID) async throws {
