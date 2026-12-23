@@ -58,6 +58,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
@@ -124,6 +125,10 @@ fun Pantalla04(nav: Nav) {
         scope.launch { panel.finishEditing() }
     }
     BackHandler(enabled = panel.isEditing, onBack = listo)
+    // La edición también acaba sola, al pasar la app a segundo plano: sus hojas ya no valen.
+    LaunchedEffect(panel.isEditing) {
+        if (!panel.isEditing && (capa is Capa.Anadir || capa is Capa.Tarjeta || capa is Capa.Destino)) capa = null
+    }
     BackHandler(enabled = capa != null) { capa = null }
     // Presupuesto comparte el periodo que se mira: aquí vale el actual.
     // Y vuelve a leerse cuando cambian los movimientos, que la recarga de después de apuntar no lo trae.
@@ -132,10 +137,11 @@ fun Pantalla04(nav: Nav) {
     }
     val aviso = action.error ?: panel.notice ?: hecho
     val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
+    val duracion = duracionDeAviso()
     LaunchedEffect(aviso, enDialogo) {
         // El error de un diálogo se queda en él hasta que se cierre o se repita.
         if (aviso != null && !enDialogo) {
-            delay(6_000)
+            delay(duracion)
             action.error = null
             panel.notice = null
             hecho = null
