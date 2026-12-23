@@ -18,7 +18,7 @@ Llevar el dinero personal de personas que comparten hogar: cuentas, movimientos,
 Secciones de `App/Sources/RootView.swift` y rutas de `android/.../ui/Route.kt`:
 
 - Alta con nombre de usuario y contraseña, crear un hogar o unirse por código o QR, y borrar la cuenta.
-- Resumen, cuentas, movimientos, transferencias, categorías, importación y exportación de CSV.
+- Panel de inicio que cada persona ordena, cuentas, movimientos, transferencias, categorías, importación y exportación de CSV.
 - Tarjetas de crédito, con condiciones, aplazamientos y pagos.
 - Presupuesto por periodos y presupuestos extra; flujo de caja; patrimonio e informes.
 - Pagos fijos, calendario de pagos, metas, inversiones y score crediticio.
