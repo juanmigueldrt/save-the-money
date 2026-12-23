@@ -696,7 +696,7 @@ fun Divider(inset: Dp = 72.dp, endInset: Dp = 16.dp) {
 /**
  * «Importe» de una fila o un total. Gasto: naranja, ▼ y −; ingreso: verde, ▲ y +. Es el único texto naranja de la app.
  * [neutro], para transferencias y saldos: color de texto y sin flecha. La flecha no se lee: el signo ya lo dice.
- * Con los importes ocultos se quedan el signo y el color.
+ * Con los importes ocultos se quedan el signo y el color. [contraste]: sobre la tarjeta de contraste.
  */
 @Composable
 fun Importe(
@@ -705,15 +705,19 @@ fun Importe(
     style: TextStyle = StmType.cuerpoFuerte,
     neutro: Boolean = false,
     decimals: Boolean = true,
+    contraste: Boolean = false,
 ) {
     val t = Stm.tokens
     val texto = Money.format(minor, decimals = decimals, signed = true)
     if (neutro || minor == 0L) {
-        Text(texto, modifier, style = style, color = t.texto, textAlign = TextAlign.End)
+        Text(texto, modifier, style = style, color = if (contraste) t.sobreContraste else t.texto, textAlign = TextAlign.End)
         return
     }
     val gasto = minor < 0
-    val color = if (gasto) t.gasto else t.ingreso
+    val color = when {
+        gasto -> if (contraste) t.gastoContraste else t.gasto
+        else -> if (contraste) t.ingresoContraste else t.ingreso
+    }
     val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         // Crece con la letra: 9 junto a un texto de 15 y 12 junto a una cifra.

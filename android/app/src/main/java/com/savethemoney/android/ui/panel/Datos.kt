@@ -5,9 +5,15 @@ import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
 import com.savethemoney.android.data.CreditCardSummary
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.PeriodInsights
+import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ReportPeriod
+import com.savethemoney.android.data.ScheduledPayment
+import com.savethemoney.android.data.startOfWeek
 import com.savethemoney.android.ui.FinanceModel
+import java.time.LocalDate
+import java.time.YearMonth
 
 // Lo que enseñan las tarjetas, calculado con lo que la app ya carga. Sin pantalla, para poder probarlo.
 
@@ -49,6 +55,19 @@ fun datosPresupuesto(finance: FinanceModel): EstadoTarjeta<DatosPresupuesto> {
         val report = budgets.report(finance.categories)
         val insights = PeriodInsights(report, budgets.budget, finance.today())
         DatosPresupuesto(insights.perDay, insights.left, insights.daysToPayday, report.groups)
+    }
+}
+
+/** Pagos fijos: el mes y la semana en curso, lo próximo por pagar y cuánto hay vencido. */
+data class DatosPagos(val today: LocalDate, val month: Payments, val week: Payments, val next: ScheduledPayment?, val overdue: Int)
+
+fun datosPagos(finance: FinanceModel): EstadoTarjeta<DatosPagos> {
+    val planning = finance.planning
+    val today = finance.today()
+    val schedule = planning.schedule
+    val month = schedule.month(YearMonth.from(today))
+    return estado(planning.hasPayments, finance.isLoading, planning.activeSeries.none { it.kind != RecurringKind.Income } && month.open.isEmpty() && month.paid.isEmpty()) {
+        DatosPagos(today, month, schedule.week(today.startOfWeek), schedule.next, schedule.overdue.size)
     }
 }
 

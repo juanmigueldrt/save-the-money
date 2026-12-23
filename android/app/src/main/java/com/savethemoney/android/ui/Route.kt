@@ -113,7 +113,9 @@ sealed class Route(val screen: Int) {
     data class FormPlan(val planId: String? = null) : Route(42) {
         override val args get() = listOf(planId)
     }
-    data object Calendario : Route(43)
+
+    /** La pestaña Pagos: el calendario. */
+    data object Pagos : Route(43)
     data object DiaDeCobro : Route(44)
     data class FormExtra(val extraId: String? = null) : Route(45) {
         override val args get() = listOf(extraId)
@@ -181,7 +183,7 @@ sealed class Route(val screen: Int) {
                 40 -> ApuntarPrecio(a[0]!!)
                 41 -> Vender(a[0]!!)
                 42 -> FormPlan(a[0])
-                43 -> Calendario
+                43 -> Pagos
                 44 -> DiaDeCobro
                 45 -> FormExtra(a[0])
                 46 -> ConfirmarCargo(a[0]!!)

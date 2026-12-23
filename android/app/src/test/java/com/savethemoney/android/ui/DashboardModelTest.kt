@@ -61,7 +61,7 @@ class DashboardModelTest {
         val m = modelo()
         m.load()
         assertEquals("Diario", m.current.name)
-        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
+        assertEquals(listOf("total_balance", "payments", "budget", "cards"), m.kinds())
         m.startEditing()
         m.finishEditing()
         assertEquals("entrar y salir no es cambiarlo", emptyList<Dashboard>(), guardados())
@@ -70,7 +70,7 @@ class DashboardModelTest {
         m.move(m.ids().last(), 0)
         assertEquals("nada se manda hasta «Listo»", 0, servidor.escrituras)
         m.finishEditing()
-        assertEquals(listOf("cards", "total_balance", "budget"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("cards", "total_balance", "payments", "budget"), guardados().single().widgets.map { it.kind })
         assertNull(m.unsaved)
         assertEquals(1, servidor.escrituras)
     }
@@ -85,7 +85,7 @@ class DashboardModelTest {
         m.remove(antes[1].id)
         m.add(WidgetKind.Cards, WidgetSize.Small)
         m.move(antes[0].id, 0)
-        assertEquals(3, m.current.widgets.size)
+        assertEquals(4, m.current.widgets.size)
         m.undo()
         m.undo()
         assertEquals(antes[1].id, m.ids()[1])
@@ -105,7 +105,7 @@ class DashboardModelTest {
         m.create("viaje", "Viaje", emptyList())
         m.startEditing()
         m.fill(DashboardModel.starterWidgets())
-        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
+        assertEquals(listOf("total_balance", "payments", "budget", "cards"), m.kinds())
         m.undo()
         assertEquals(emptyList<String>(), m.kinds())
         assertFalse(m.canUndo)
@@ -120,7 +120,7 @@ class DashboardModelTest {
         servidor.falla = AppError.Network
         m.finishEditing()
         assertFalse(m.isEditing)
-        assertEquals(listOf("total_balance", "cards"), m.kinds())
+        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
         assertEquals(AppError.Network, m.unsaved?.reason)
         assertEquals(emptyList<Dashboard>(), guardados())
 
@@ -179,7 +179,7 @@ class DashboardModelTest {
         assertEquals(AppError.MovementChanged.message, m.notice)
         assertNull(m.unsaved)
         assertEquals("se ve lo del servidor, sin pisarlo", guardados(), m.all)
-        assertEquals(3, m.current.widgets.size)
+        assertEquals(4, m.current.widgets.size)
     }
 
     /** Se guardó y se perdió la respuesta: al reintentar no es un choque con otro dispositivo ni crea otro panel. */
@@ -197,7 +197,7 @@ class DashboardModelTest {
         m.startEditing()
         m.remove(m.ids()[0])
         m.finishEditing()
-        assertEquals(listOf("cards"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("budget", "cards"), guardados().single().widgets.map { it.kind })
         assertNull(m.unsaved)
 
         m.startEditing()
@@ -208,7 +208,7 @@ class DashboardModelTest {
         m.retry()
         assertNull(m.notice)
         assertNull(m.unsaved)
-        assertEquals(listOf("cards", "budget"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("budget", "cards", "budget"), guardados().single().widgets.map { it.kind })
     }
 
     @Test
@@ -235,7 +235,7 @@ class DashboardModelTest {
         assertEquals("n1", m.current.id)
         assertEquals("n1", abierto)
         val (diario, viaje) = guardados()
-        assertEquals("copiar no le quita las tarjetas al otro", 3, diario.widgets.size)
+        assertEquals("copiar no le quita las tarjetas al otro", 4, diario.widgets.size)
         assertEquals(diario.widgets.map { it.kind }, viaje.widgets.map { it.kind })
         assertTrue(diario.widgets.map { it.id }.intersect(viaje.widgets.map { it.id }.toSet()).isEmpty())
         assertEquals(listOf(0, 1), guardados().map { it.position })
@@ -269,7 +269,7 @@ class DashboardModelTest {
         m.moveToPanel(diario.widgets[1].id, "n1")
         assertTrue("sigue editando", m.isEditing)
         assertFalse("lo pasado no se deshace a medias", m.canUndo)
-        assertEquals(listOf("total_balance", "cards"), m.kinds())
+        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
         val (uno, dos) = guardados()
         assertEquals(WidgetSize.Large, uno.widgets[0].size)
         assertEquals(listOf(diario.widgets[1].id), dos.widgets.map { it.id })
@@ -278,7 +278,7 @@ class DashboardModelTest {
         m.finishEditing()
         assertNull(m.notice)
         assertNull(m.unsaved)
-        assertEquals(1, guardados().first().widgets.size)
+        assertEquals(2, guardados().first().widgets.size)
     }
 
     @Test
@@ -290,7 +290,7 @@ class DashboardModelTest {
         m.startEditing()
         servidor.falla = AppError.Network
         assertEquals(AppError.Network, fallo { m.moveToPanel(m.ids()[0], "n1") })
-        assertEquals(3, m.current.widgets.size)
+        assertEquals(4, m.current.widgets.size)
         assertTrue(m.isEditing)
     }
 
@@ -324,7 +324,7 @@ class DashboardModelTest {
         m.retry()
         assertNull(m.unsaved)
         assertNull(m.notice)
-        assertEquals("Hogar" to 2, guardados().single().let { it.name to it.widgets.size })
+        assertEquals("Hogar" to 3, guardados().single().let { it.name to it.widgets.size })
     }
 
     @Test
@@ -334,10 +334,10 @@ class DashboardModelTest {
         val m = modelo()
         m.load()
         m.startEditing()
-        assertEquals(3, m.current.visible.size)
+        assertEquals(4, m.current.visible.size)
         m.move(m.current.visible.last().id, 0)
         m.finishEditing()
-        assertEquals(listOf("de_otra_version", "cards", "total_balance", "budget"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("de_otra_version", "cards", "total_balance", "payments", "budget"), guardados().single().widgets.map { it.kind })
     }
 
     @Test
@@ -345,7 +345,7 @@ class DashboardModelTest {
         val m = modelo()
         m.load()
         m.startEditing()
-        repeat(47) { assertTrue(m.add(WidgetKind.Cards)) }
+        repeat(46) { assertTrue(m.add(WidgetKind.Cards)) }
         assertFalse(m.add(WidgetKind.Cards))
         assertEquals(50, m.current.widgets.size)
     }

@@ -28,7 +28,7 @@ class NavTest {
         val nav = Nav(Route.IniciarSesion)
         nav.go(Route.CrearCuenta)
         nav.tab(Tab.Pagos)
-        assertEquals(listOf<Route>(Route.PagosFijos), nav.stack)
+        assertEquals(listOf<Route>(Route.Pagos), nav.stack)
         nav.go(Route.FormPagoFijo("s1"))
         nav.reset(Route.IniciarSesion)
         assertEquals(listOf<Route>(Route.IniciarSesion), nav.stack)

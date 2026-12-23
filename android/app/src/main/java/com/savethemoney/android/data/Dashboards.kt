@@ -21,6 +21,7 @@ enum class WidgetSize(val columns: Int, val rows: Int) {
  */
 enum class WidgetKind(val wire: String) {
     TotalBalance("total_balance"),
+    Payments("payments"),
     Budget("budget"),
     Cards("cards");
 

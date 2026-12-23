@@ -65,10 +65,12 @@ fun Pantalla20(nav: Nav) {
     var busqueda by remember { mutableStateOf("") }
     val texto = busqueda.trim()
     val coincide = { s: RecurringSeries -> texto.isEmpty() || s.trimmedName.contains(texto, ignoreCase = true) }
-    val porFecha = planning.activeSeries.filter(coincide).sortedBy { it.nextDue(hoy) ?: LocalDate.MAX }
+    // Un pago de una vez que ya pasó no es de los próximos: baja con los archivados.
+    val pasado = { s: RecurringSeries -> s.isOneOff && s.nextDue(hoy) == null }
+    val porFecha = planning.activeSeries.filter { coincide(it) && !pasado(it) }.sortedBy { it.nextDue(hoy) ?: LocalDate.MAX }
     val gastos = porFecha.filter { it.kind != RecurringKind.Income }
     val ingresos = porFecha.filter { it.kind == RecurringKind.Income }
-    val archivados = planning.series.filter { it.isArchived && coincide(it) }
+    val archivados = planning.series.filter { (it.isArchived || pasado(it)) && coincide(it) }
     val total = planning.series.monthlyTotal(RecurringKind.Subscription, hoy) + planning.series.monthlyTotal(RecurringKind.Essential, hoy)
     val anual = planning.series.yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential), hoy)
     fun editar(s: RecurringSeries?) {
@@ -80,7 +82,6 @@ fun Pantalla20(nav: Nav) {
             Box(Modifier.fillMaxWidth().height(60.dp)) {
                 TopBar(null, navIcon = StmIcons.arrowBack.takeIf { nav.canGoBack }, onNav = nav::back) {
                     IconBtn(StmIcons.add, { editar(null) }, contentDescription = stringResource(R.string.pagos_fijos_nuevo_pago))
-                    IconBtn(StmIcons.calendarMonth, { nav.go(Route.Calendario) }, contentDescription = stringResource(R.string.calendario_calendario_de_pagos))
                     IconBtn(if (buscando) StmIcons.close else StmIcons.search, {
                         buscando = !buscando
                         busqueda = ""
@@ -156,12 +157,12 @@ fun Pantalla20(nav: Nav) {
     } else if (s.kind != RecurringKind.Income) {
         partes += s.kind.title
     }
-    if (s.recurrence != Recurrence.Monthly) partes += s.recurrence.title.lowercase()
+    if (s.isOneOff) partes += stringResource(R.string.pagos_una_vez).lowercase() else if (s.recurrence != Recurrence.Monthly) partes += s.recurrence.title.lowercase()
     return partes.joinToString(" · ")
 }
 
 // shortcut: el esquema no guarda icono en Android; se deduce del nombre. Si se añade elegir icono, usar goal.icon.
-private fun iconoPago(s: RecurringSeries): Icono {
+internal fun iconoPago(s: RecurringSeries): Icono {
     val n = s.trimmedName.lowercase()
     return when {
         s.kind == RecurringKind.Income -> StmIcons.work

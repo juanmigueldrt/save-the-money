@@ -45,15 +45,21 @@ object PendingCharges {
     /** Margen de días entre el cargo previsto y el movimiento real para emparejarlos. */
     const val MATCH_WINDOW_DAYS = 5L
 
+    /** El primer día desde el que un pago fijo pide confirmar sus cargos. */
+    private fun firstAsked(item: RecurringSeries, today: LocalDate): LocalDate =
+        maxOf(item.startDay, item.pendingDay ?: today, today.minusDays(LOOKBACK_DAYS))
+
+    /** Si el cargo de ese día, sin apuntar todavía, tiene que confirmarse. */
+    fun asks(item: RecurringSeries, due: LocalDate, today: LocalDate): Boolean =
+        !item.isArchived && item.createsPending && !due.isBefore(firstAsked(item, today))
+
     /** Los cargos que han llegado (hasta hoy) y aún no están apuntados. */
     fun missing(series: List<RecurringSeries>, existing: List<RecurringCharge>, today: LocalDate): List<RecurringCharge> {
         val known = existing.map { "${it.seriesId}|${it.due}" }.toSet()
-        val floor = today.minusDays(LOOKBACK_DAYS)
         val result = mutableListOf<RecurringCharge>()
         for (item in series) {
             if (item.isArchived || !item.createsPending) continue
-            val from = maxOf(item.startDay, item.pendingDay ?: today, floor)
-            for (due in item.occurrences(from, today)) {
+            for (due in item.occurrences(firstAsked(item, today), today)) {
                 if ("${item.id}|$due" in known) continue
                 val amount = item.amountOn(due)
                 result += RecurringCharge(

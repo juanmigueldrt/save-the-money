@@ -256,6 +256,42 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun paymentStatus() {
+        val file = Json.parseToJsonElement(File("../../testdata/vectors/payment_status.json").readText())
+        val month = YearMonth.parse(file.str("month"))
+        for (v in load("payment_status.json")) {
+            val series = v["series"]!!.jsonArray.map { s ->
+                RecurringSeries(
+                    id = s.str("id"), householdId = "home", name = s.str("id"),
+                    kind = RecurringKind.entries.first { it.name.equals(s.str("kind"), ignoreCase = true) },
+                    amountMinor = s.long("amount"), every = s.int("every"),
+                    unit = RecurrenceUnit.entries.first { it.name.equals(s.str("unit"), ignoreCase = true) },
+                    startsOn = s.str("startsOn"), endsOn = s["endsOn"]?.jsonPrimitive?.content, pendingFrom = s["pendingFrom"]?.jsonPrimitive?.content,
+                    createsPending = s["createsPending"]?.jsonPrimitive?.content != "false",
+                    archivedAt = s["archived"]?.let { "2026-12-16T10:00:00Z" },
+                )
+            }
+            val charges = v["charges"]!!.jsonArray.map { c ->
+                RecurringCharge(
+                    "${c.str("series")}-${c.str("due")}", "home", c.str("series"), c.str("due"), c.long("amount"),
+                    ChargeStatus.entries.first { it.name.equals(c.str("status"), ignoreCase = true) },
+                )
+            }
+            val schedule = PaymentSchedule(series, charges, file.date("today"))
+            val got = schedule.month(month)
+            val expected = v["payments"]!!.jsonArray.map { p -> p.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }
+            assertEquals(v.str("name"), expected, got.all.map { "${it.series.id} ${it.due} ${it.amount} ${it.status.name.lowercase()}" })
+            assertEquals(v.str("name"), v.long("openTotal"), got.openTotal)
+            assertEquals(v.str("name"), v.long("paidTotal"), got.paidTotal)
+            // El próximo, aunque sea de otro mes.
+            assertEquals(v.str("name"), v["next"]?.jsonArray?.joinToString(" ") { it.jsonPrimitive.content }, schedule.next?.let { "${it.series.id} ${it.due}" })
+            for ((day, mark) in v["marks"]!!.jsonObject) {
+                assertEquals("${v.str("name")}: $day", mark.jsonPrimitive.content, got.mark(LocalDate.parse(day)).name.lowercase())
+            }
+        }
+    }
+
+    @Test
     fun budgetPeriods() {
         for (v in load("budget_periods.json")) {
             val schedule = PaySchedule(

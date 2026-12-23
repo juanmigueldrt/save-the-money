@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import com.savethemoney.android.R
 import com.savethemoney.android.data.WidgetKind
+import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.icons.Icono
@@ -37,9 +38,19 @@ class Ficha(
     val abrir: (Nav) -> Unit,
 )
 
+/** El título de la tarjeta: Pagos dice qué enseña en cada tamaño. */
+@StringRes
+fun WidgetKind.titulo(marco: Marco): Int = when {
+    this != WidgetKind.Payments -> ficha.titulo
+    marco.corta || marco.grande -> R.string.pagos_proximo_pago
+    marco.size == WidgetSize.Wide -> R.string.pagos_de_esta_semana
+    else -> ficha.titulo
+}
+
 val WidgetKind.ficha: Ficha
     get() = when (this) {
         WidgetKind.TotalBalance -> Ficha(R.string.panel_saldo_total, R.string.panel_saldo_total_detalle, Iconos.wallet, Tono.Normal) { it.go(Route.Patrimonio) }
+        WidgetKind.Payments -> Ficha(R.string.nav_pagos, R.string.panel_pagos_detalle, Iconos.calendarCheck, Tono.Contraste) { it.go(Route.Pagos) }
         WidgetKind.Budget -> Ficha(R.string.presupuesto_presupuesto, R.string.panel_presupuesto_detalle, Iconos.chartPie, Tono.Contraste) { it.go(Route.Presupuesto) }
         WidgetKind.Cards -> Ficha(R.string.tarjetas_tarjetas, R.string.panel_tarjetas_detalle, Iconos.creditCard, Tono.Normal) { it.go(Route.Tarjetas) }
     }

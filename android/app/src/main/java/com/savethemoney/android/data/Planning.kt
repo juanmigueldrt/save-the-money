@@ -90,6 +90,9 @@ data class RecurringSeries(
     val hasIntro: Boolean get() = introMinor != null && (introCharges ?: 0) > 0
     val trimmedName: String get() = name.trim()
     val recurrence: Recurrence get() = Recurrence(every, unit)
+
+    /** Un pago de una sola vez: termina el mismo día que empieza. */
+    val isOneOff: Boolean get() = endDay == startDay
     val startDay: LocalDate get() = LocalDate.parse(startsOn.take(10))
     val endDay: LocalDate? get() = endsOn?.let { LocalDate.parse(it.take(10)) }
     val pendingDay: LocalDate? get() = pendingFrom?.let { LocalDate.parse(it.take(10)) }
@@ -359,6 +362,8 @@ data class PlannedReminder(val id: String, val fireOn: String, val hour: Int, va
 object ReminderPlanner {
     const val PREFIX = "stm.recurring."
 
+    fun id(seriesId: String, due: LocalDate): String = "$PREFIX$seriesId.$due"
+
     /** Como en iOS, que guarda 64 avisos: 20 de pagos fijos, 10 de tarjetas, 10 de aportaciones y hasta 24 de hábito. */
     fun plan(series: List<RecurringSeries>, today: LocalDate, horizonDays: Long = 45, limit: Int = 20, hour: Int = 9): List<PlannedReminder> {
         val end = today.plusDays(horizonDays)
@@ -369,7 +374,7 @@ object ReminderPlanner {
             for (due in item.occurrences(today, end.plusDays(before.toLong()))) {
                 val fire = due.minusDays(before.toLong())
                 if (fire.isBefore(today) || fire.isAfter(end)) continue
-                result += PlannedReminder("$PREFIX${item.id}.$due", fire.toString(), hour, title(item, before), body(item, due))
+                result += PlannedReminder(id(item.id, due), fire.toString(), hour, title(item, before), body(item, due))
             }
         }
         return result.sortedWith(compareBy({ it.fireOn }, { it.id })).take(limit)

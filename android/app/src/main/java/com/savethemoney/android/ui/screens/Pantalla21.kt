@@ -27,6 +27,7 @@ import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Recurrence
+import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.ui.Fechas
@@ -65,8 +66,9 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     var name by rememberSaveable(base) { mutableStateOf(base?.name ?: "") }
     var amount by rememberSaveable(base) { mutableStateOf(base?.let { Money.format(it.amountMinor, symbol = false) } ?: "") }
     var cada by remember(base) { mutableStateOf(base?.recurrence ?: Recurrence.Monthly) }
+    var unaVez by rememberSaveable(base) { mutableStateOf(base?.isOneOff ?: false) }
     var fecha by rememberSaveable(base) { mutableStateOf(base?.startDay ?: finance.today()) }
-    var conFin by rememberSaveable(base) { mutableStateOf(base?.endDay != null) }
+    var conFin by rememberSaveable(base) { mutableStateOf(base?.endDay != null && !base.isOneOff) }
     var fin by rememberSaveable(base) { mutableStateOf(base?.endDay ?: finance.today()) }
     var cuenta by rememberSaveable(base) { mutableStateOf(base?.accountId) }
     var categoria by rememberSaveable(base) { mutableStateOf(base?.categoryId) }
@@ -89,14 +91,19 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     fun guardar() = action.run {
         fun falla(texto: String): Nothing = throw AppError.InvalidInput(texto)
         val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.comun_el_importe_no_es_valido))
-        val conOferta = offer && !esIngreso
+        val conOferta = offer && !esIngreso && !unaVez
         val oferta = if (conOferta) Money.entered(offerPrice)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.form_pago_fijo_el_precio_de_oferta_no_es)) else null
         val item = (editando ?: RecurringSeries(idPago, planning.household.id, name, amountMinor = dinero, startsOn = fecha.toString())).copy(
             name = name, kind = tipos[kind], amountMinor = dinero, accountId = cuenta, categoryId = categoria,
-            every = cada.every, unit = cada.unit, startsOn = fecha.toString(), endsOn = if (conFin) fin.toString() else null,
+            every = if (unaVez) 1 else cada.every, unit = if (unaVez) RecurrenceUnit.Month else cada.unit, startsOn = fecha.toString(),
+            // Una sola vez: termina el mismo día que empieza (docs/decisiones/pagos.md).
+            endsOn = if (unaVez) fecha.toString() else if (conFin) fin.toString() else null,
             remindDaysBefore = if (remind) dias else null, introMinor = oferta, introCharges = if (conOferta) charges else null,
             createsPending = pendiente,
-        )
+        ).let {
+            // Con fecha pasada también se pide confirmarlo: si no, no habría forma de marcarlo.
+            if (unaVez && it.pendingDay?.isAfter(fecha) != false) it.copy(pendingFrom = fecha.toString()) else it
+        }
         planning.save(item)
         nav.back()
     }
@@ -141,7 +148,13 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     when (selector) {
                         "cada" -> SelectorSheet(
                             stringResource(R.string.form_movimiento_frecuencia),
-                            (if (cada in Recurrence.Common) Recurrence.Common else Recurrence.Common + cada).map { r -> r.title to { cada = r } },
+                            (if (tipos[kind] == RecurringKind.Subscription) emptyList() else listOf<Pair<String, () -> Unit>>(stringResource(R.string.pagos_una_vez) to { unaVez = true })) +
+                                (if (cada in Recurrence.Common) Recurrence.Common else Recurrence.Common + cada).map { r ->
+                                    r.title to {
+                                        cada = r
+                                        unaVez = false
+                                    }
+                                },
                             cerrar,
                         )
                         "cuenta" -> SelectorSheet(
@@ -165,6 +178,8 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 tipos.map { it.title }, kind,
                 { nuevo ->
                     kind = nuevo
+                    // Una suscripción siempre se repite.
+                    if (tipos[nuevo] == RecurringKind.Subscription) unaVez = false
                     // Una categoría de gasto no vale para un ingreso, y al revés.
                     val quiere = if (tipos[nuevo] == RecurringKind.Income) CategoryKind.Income else CategoryKind.Expense
                     if (finance.category(categoria)?.kind != quiere) categoria = null
@@ -173,13 +188,13 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             FilledField(stringResource(R.string.comun_nombre), name, { name = it })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledField(stringResource(R.string.comun_importe), amount, { amount = it }, Modifier.weight(1f), suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
-                FilledField(stringResource(R.string.comun_cada), periodo(cada), modifier = Modifier.weight(1f), trailing = StmIcons.arrowDropDown, onClick = { selector = "cada" })
+                FilledField(stringResource(R.string.comun_cada), if (unaVez) stringResource(R.string.pagos_una_vez) else periodo(cada), modifier = Modifier.weight(1f), trailing = StmIcons.arrowDropDown, onClick = { selector = "cada" })
             }
             FilledField(
-                if (editando != null) stringResource(R.string.form_pago_fijo_desde) else stringResource(R.string.comun_proximo_cargo), Fechas.largo(fecha, finance.today()),
+                if (unaVez) stringResource(R.string.comun_fecha) else if (editando != null) stringResource(R.string.form_pago_fijo_desde) else stringResource(R.string.comun_proximo_cargo), Fechas.largo(fecha, finance.today()),
                 trailing = StmIcons.calendarToday, onClick = { eligeFecha = "inicio" },
             )
-            if (!esIngreso) {
+            if (!esIngreso && !unaVez) {
                 ListCard {
                     ListItem(
                         stringResource(R.string.form_pago_fijo_precio_de_oferta_al_principio), stringResource(R.string.form_pago_fijo_por_ejemplo_3_meses_a_5),
@@ -218,10 +233,12 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     trailing = { StmSwitch(pendiente) { pendiente = it } },
                 )
             }
-            ListCard {
-                ListItem(stringResource(R.string.form_pago_fijo_tiene_fecha_de_fin), trailing = { StmSwitch(conFin) { conFin = it } })
+            if (!unaVez) {
+                ListCard {
+                    ListItem(stringResource(R.string.form_pago_fijo_tiene_fecha_de_fin), trailing = { StmSwitch(conFin) { conFin = it } })
+                }
             }
-            if (conFin) {
+            if (conFin && !unaVez) {
                 FilledField(stringResource(R.string.form_pago_fijo_ultimo_cargo), Fechas.largo(fin, finance.today()), trailing = StmIcons.calendarToday, onClick = { eligeFecha = "fin" })
             }
             if (editando != null) {

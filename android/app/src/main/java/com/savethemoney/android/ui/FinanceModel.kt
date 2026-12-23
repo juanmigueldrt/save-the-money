@@ -24,6 +24,7 @@ import com.savethemoney.android.data.MovementTags
 import com.savethemoney.android.data.Payee
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.ReportPeriod
+import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.defaultAccount
 import com.savethemoney.android.data.NoNotifier
 import com.savethemoney.android.data.Notifier
@@ -491,6 +492,26 @@ class FinanceModel(
         reloadAll()
     }
 
+    /** Marca un pago fijo como pagado y recarga saldos y movimientos. */
+    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge = escritura(::sinPantalla) {
+        planning.markPaid(payment, accountId).also { reloadAll() }
+    }
+
+    /**
+     * «Deshacer» de [markPaid]. Primero se suelta el cargo y luego se borra el movimiento: si lo segundo falla, al recargar se
+     * vuelven a emparejar y todo queda como estaba.
+     */
+    suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
+        planning.reopen(paid)
+        try {
+            service.deleteMovement(paid.movement.id)
+        } catch (e: AppError) {
+            reloadAll()
+            throw e
+        }
+        reloadAll()
+    }
+
     companion object {
         /** Movimientos recientes que se cargan para resúmenes, sugerencias y pagos fijos (la lista va por páginas). */
         private const val RECENT_LIMIT = 500
@@ -524,6 +545,17 @@ object Fechas {
         hoy -> "Hoy"
         hoy.minusDays(1) -> "Ayer"
         else -> "${d.dayOfMonth} de ${mes(d)}" + if (d.year != hoy.year) " de ${d.year}" else ""
+    }
+
+    private val semana = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+
+    /** "Miércoles 23". */
+    fun diaSemana(d: LocalDate): String = "${semana[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
+
+    /** "21 a 27 dic" o "28 dic a 3 ene": la semana que empieza ese lunes. */
+    fun semana(lunes: LocalDate): String {
+        val domingo = lunes.plusDays(6)
+        return (if (lunes.month == domingo.month) "${lunes.dayOfMonth}" else corto(lunes)) + " a " + corto(domingo)
     }
 
     /** "Hoy, 5 nov 2026" o "3 nov 2026". */

@@ -294,6 +294,11 @@ class DashboardModel(private val household: Household, private val service: Fina
         private const val MAX_POSITION = 999
 
         /** «Diario»: también es la plantilla de «Nuevo panel». */
-        fun starterWidgets() = listOf(WidgetKind.TotalBalance, WidgetKind.Budget, WidgetKind.Cards).map { DashboardWidget(it, WidgetSize.Wide) }
+        fun starterWidgets() = listOf(
+            DashboardWidget(WidgetKind.TotalBalance, WidgetSize.Wide),
+            DashboardWidget(WidgetKind.Payments, WidgetSize.Large),
+            DashboardWidget(WidgetKind.Budget, WidgetSize.Wide),
+            DashboardWidget(WidgetKind.Cards, WidgetSize.Wide),
+        )
     }
 }

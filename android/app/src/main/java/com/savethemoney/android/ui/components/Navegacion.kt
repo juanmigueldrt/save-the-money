@@ -47,7 +47,7 @@ import com.savethemoney.android.ui.theme.StmType
 enum class Tab(@param:StringRes val label: Int, val route: Route) {
     Panel(R.string.nav_panel, Route.Inicio),
     Movimientos(R.string.movimientos_movimientos, Route.Movimientos),
-    Pagos(R.string.nav_pagos, Route.PagosFijos),
+    Pagos(R.string.nav_pagos, Route.Pagos),
     Mas(R.string.nav_mas, Route.Mas),
 }
 

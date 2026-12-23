@@ -72,6 +72,7 @@ import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.RejillaPanel
 import com.savethemoney.android.ui.panel.Tarjeta
 import com.savethemoney.android.ui.panel.ficha
+import com.savethemoney.android.ui.panel.titulo
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -168,7 +169,7 @@ private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno
         val ficha = kind.ficha
         val marco = Marco(widget.size, ficha.tono, grande)
         Tarjeta(
-            stringResource(ficha.titulo), marco, modifier,
+            stringResource(kind.titulo(marco)), marco, modifier,
             mandos = if (panel.isEditing) Mandos { onMenu(widget.id) } else null,
             arrastrando = arrastrada,
             onOpen = { ficha.abrir(entorno.nav) },
@@ -249,20 +250,25 @@ private fun Ayuda(texto: String) = Row(Modifier.fillMaxWidth(), horizontalArrang
 private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolean, onRecargar: () -> Unit, onGuardar: () -> Unit) {
     val reintentar = stringResource(R.string.comun_reintentar)
     val fallo = finance.error
-    val cuando = finance.loadedAt
-    if (fallo != null && cuando != null) {
-        val sinRed = fallo == AppError.Network.message
-        Aviso(
-            if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
-            if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$fallo ${stringResource(R.string.panel_datos_de, momento(cuando))}",
-            reintentar, !ocupado, onClick = onRecargar,
-        )
-    }
+    AvisoDatosViejos(finance, fallo, ocupado, onRecargar)
     // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
     val fallaPanel = panel.error.takeIf { panel.status == DashboardModel.Status.Failed }
     if (fallaPanel != null && fallo == null) Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, fallaPanel), reintentar, !ocupado, onClick = onRecargar)
     panel.unsaved?.reason?.let { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it.message), reintentar, !ocupado, onClick = onGuardar) }
     if (Vista.incognito) Aviso(Iconos.eyeOff, stringResource(R.string.panel_importes_ocultos), stringResource(R.string.panel_mostrar), borde = false) { Vista.setIncognito(false) }
+}
+
+/** La última recarga falló, con [fallo], y lo que se ve es de antes. Si nunca hubo datos no sale. */
+@Composable
+internal fun AvisoDatosViejos(finance: FinanceModel, fallo: String?, ocupado: Boolean, onRecargar: () -> Unit) {
+    val cuando = finance.loadedAt
+    if (fallo == null || cuando == null) return
+    val sinRed = fallo == AppError.Network.message
+    Aviso(
+        if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
+        if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$fallo ${stringResource(R.string.panel_datos_de, momento(cuando))}",
+        stringResource(R.string.comun_reintentar), !ocupado, onClick = onRecargar,
+    )
 }
 
 /** «hoy a las 14:05» o «el 3 nov a las 14:05». */

@@ -62,7 +62,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.Vender -> Pantalla41(nav, route.holdingId)
         is Route.FormPlan -> Pantalla42(nav, route.planId)
         // Fuera del diseño: calendario de pagos.
-        Route.Calendario -> Pantalla43(nav)
+        Route.Pagos -> Pantalla43(nav)
         // Fuera del diseño: día de cobro y presupuestos extra (fase C), como en iOS.
         Route.DiaDeCobro -> Pantalla44(nav)
         is Route.FormExtra -> Pantalla45(nav, route.extraId)

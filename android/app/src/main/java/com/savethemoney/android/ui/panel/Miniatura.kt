@@ -28,7 +28,7 @@ fun Miniatura(widgets: List<DashboardWidget>, lado: Dp, modifier: Modifier = Mod
     val piezas = DashboardGrid.place(visibles.map { it.size }, 2).mapIndexed { i, celda ->
         celda to when (visibles[i].known) {
             WidgetKind.TotalBalance -> t.texto
-            WidgetKind.Budget -> t.acento
+            WidgetKind.Payments, WidgetKind.Budget -> t.acento
             else -> t.bordeControl
         }
     }
