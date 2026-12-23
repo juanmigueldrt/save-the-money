@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -131,6 +132,8 @@ fun Tarjeta(
                 }
             }
             .let { if (abre == null) it else it.clickable(toque, null, onClickLabel = stringResource(R.string.panel_abrir), role = Role.Button, onClick = abre) }
+            // Al editar, TalkBack termina una tarjeta antes de pasar a la de al lado.
+            .semantics { isTraversalGroup = mandos != null }
             .padding(Dimens.rellenoTarjeta),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -179,8 +182,11 @@ private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
             )
         }
         if (mandos != null) {
-            if (!marco.corta) BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
-            if (!marco.corta) Spacer(Modifier.width(4.dp))
+            // Con letra grande no cabe junto al nombre: el tamaño se cambia en «···».
+            if (!marco.corta && !marco.grande) {
+                BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
+                Spacer(Modifier.width(4.dp))
+            }
             Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, mandos.nombre), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
         } else if (!marco.corta && abre && !mensaje) {
             cara.extra?.let { Text(it, style = StmType.detalle, color = tono.texto2, maxLines = 1) }
