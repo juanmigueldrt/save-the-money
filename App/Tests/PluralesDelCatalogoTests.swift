@@ -19,6 +19,9 @@ final class PluralesDelCatalogoTests: XCTestCase {
         pin({ String(localized: "\($0) préstamos pendientes") }, "1 préstamo pendiente", "2 préstamos pendientes")
         pin({ String(localized: "De \($0) personas.") }, "De una persona.", "De 2 personas.")
         pin({ String(localized: "A \($0) personas.") }, "A una persona.", "A 2 personas.")
+        pin({ String(localized: "Otras \($0) categorías") }, "Otra categoría", "Otras 2 categorías")
+        pin({ String(localized: "Hace falta un mes completo de gastos. Llevas \($0) días.") },
+            "Hace falta un mes completo de gastos. Llevas 1 día.", "Hace falta un mes completo de gastos. Llevas 2 días.")
         pin({ String(localized: "\($0) widgets") }, "1 widget", "2 widgets")
         pin({ String(localized: "Durante \($0) cargos") }, "Durante 1 cargo", "Durante 2 cargos")
         pin({ String(localized: "Editar \($0) movimientos") }, "Editar 1 movimiento", "Editar 2 movimientos")
