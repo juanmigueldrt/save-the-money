@@ -161,6 +161,12 @@ public struct RecurringSeries: Identifiable, Hashable, Codable, Sendable, Named,
         self.pendingFrom = pendingFrom
     }
 
+    /// Un pago de una sola vez: termina el mismo día que empieza (docs/decisiones/pagos.md).
+    public var isOneOff: Bool { endsOn == startsOn }
+
+    /// "Cada mes" o "Una vez".
+    public var frequencyTitle: String { isOneOff ? localized("Una vez") : recurrence.title }
+
     public var hasIntro: Bool { introAmount != nil && (introCharges ?? 0) > 0 }
 
     /// Lo que se cobra en el cargo número `n` (0 es el primero): la oferta o el precio normal.

@@ -9,17 +9,17 @@ final class PaymentCalendarTests: XCTestCase {
 
     func day(_ y: Int, _ m: Int, _ d: Int) -> CalendarDay { CalendarDay(year: y, month: m, day: d)! }
 
-    func testWeekdayAndGrid() {
-        XCTAssertEqual(day(2026, 11, 14).weekdayFromMonday, 5) // sábado
-        XCTAssertEqual(day(2026, 11, 16).weekdayFromMonday, 0) // lunes
-        XCTAssertEqual(day(1970, 1, 1).weekdayFromMonday, 3)   // jueves
-        XCTAssertEqual(day(2026, 11, 14).weekdayTitle, "Sábado, 14 de noviembre")
-
-        let weeks = PaymentCalendar().month(MonthKey(year: 2026, month: 11)).weeks
-        XCTAssertTrue(weeks.allSatisfy { $0.count == 7 })
-        XCTAssertEqual(weeks.first?.prefix(6).compactMap { $0 }.count, 0) // el 1 de noviembre de 2026 es domingo
-        XCTAssertEqual(weeks.first?[6], day(2026, 11, 1))
-        XCTAssertEqual(weeks.flatMap { $0 }.compactMap { $0 }.count, 30)
+    func testLasSemanasVanDeLunesADomingo() {
+        let december = MonthKey(year: 2026, month: 12).weeks
+        XCTAssertEqual(december.count, 5)
+        XCTAssertNil(december[0][0])
+        XCTAssertEqual(december[0][1], day(2026, 12, 1))
+        XCTAssertTrue(december.allSatisfy { $0.count == 7 })
+        XCTAssertEqual(december.joined().compactMap { $0 }.count, 31)
+        XCTAssertEqual(MonthKey(year: 2026, month: 8).weeks.count, 6, "seis filas")
+        XCTAssertEqual(day(2026, 12, 23).weekdayTitle, "Miércoles 23")
+        XCTAssertEqual(day(2026, 12, 21).weekTitle, "21 a 27 dic")
+        XCTAssertEqual(day(2026, 12, 28).weekTitle, "28 dic a 3 ene")
     }
 
     func testJoinsSeriesCardsAndPlans() {
@@ -40,23 +40,21 @@ final class PaymentCalendarTests: XCTestCase {
                                        cardPayments: [.init(name: "Visa", accountId: card, payment: payment)],
                                        plans: [.init(name: "Fondo indexado", plan: plan)])
 
-        let november = calendar.month(MonthKey(year: 2026, month: 11))
-        XCTAssertEqual(november.payments(on: day(2026, 11, 5)).map(\.title), ["Alquiler"])
-        XCTAssertEqual(november.payments(on: day(2026, 11, 5)).first?.amount, Money(minor: -80_000))
-        XCTAssertEqual(november.payments(on: day(2026, 11, 28)).first?.source, .income)
-        XCTAssertEqual(november.payments(on: day(2026, 11, 10)).first?.source, .investment)
-        XCTAssertEqual(november.payments.filter { $0.title == "Gimnasio" }.count, 5) // 2, 9, 16, 23 y 30
-        XCTAssertFalse(november.payments.contains { $0.title == "Antigua" })
-        XCTAssertEqual(november.totalOut, Money(minor: 80_000 + 5 * 3_000 + 10_000))
-        XCTAssertEqual(november.totalIn, Money(minor: 200_000))
+        let november = calendar.payments(from: day(2026, 11, 1), through: day(2026, 11, 30))
+        func on(_ day: CalendarDay) -> CalendarPayment? { november.first { $0.day == day } }
+        XCTAssertEqual(on(day(2026, 11, 5))?.title, "Alquiler")
+        XCTAssertEqual(on(day(2026, 11, 5))?.amount, Money(minor: -80_000))
+        XCTAssertEqual(on(day(2026, 11, 28))?.source, .income)
+        XCTAssertEqual(on(day(2026, 11, 10))?.source, .investment)
+        XCTAssertEqual(november.filter { $0.title == "Gimnasio" }.count, 5) // 2, 9, 16, 23 y 30
+        XCTAssertFalse(november.contains { $0.title == "Antigua" })
 
-        let december = calendar.month(MonthKey(year: 2026, month: 12))
-        let cardDay = december.payments(on: day(2026, 12, 1))
+        let cardDay = calendar.payments(from: day(2026, 12, 1), through: day(2026, 12, 1))
         XCTAssertEqual(cardDay.first?.source, .creditCard)
         XCTAssertEqual(cardDay.first?.amount, Money(minor: -45_000))
         XCTAssertEqual(cardDay.first?.isEstimate, true)
 
-        let next = calendar.next(after: day(2026, 11, 28), limit: 3)
+        let next = calendar.payments(from: day(2026, 11, 29), through: day(2026, 12, 5))
         XCTAssertEqual(next.map(\.day), [day(2026, 11, 30), day(2026, 12, 1), day(2026, 12, 5)])
         XCTAssertEqual(next.map(\.source), [.subscription, .creditCard, .essential])
     }
@@ -66,7 +64,7 @@ final class PaymentCalendarTests: XCTestCase {
                                   startsOn: day(2026, 1, 1))
         plan.pausedAt = Date()
         let calendar = PaymentCalendar(plans: [.init(name: "Fondo", plan: plan)])
-        XCTAssertTrue(calendar.month(MonthKey(year: 2026, month: 11)).payments.isEmpty)
+        XCTAssertTrue(calendar.payments(from: day(2026, 11, 1), through: day(2026, 11, 30)).isEmpty)
     }
 
     /// Con la igualdad a mano, dos calendarios con otro nombre o otra cuenta salían iguales y la pantalla no se repintaba.

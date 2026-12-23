@@ -15,6 +15,8 @@ public enum ReminderPlanner {
     /// Prefijo de los avisos de pagos, para poder quitarlos todos sin tocar otros.
     public static let prefix = "stm.recurring."
 
+    public static func id(_ seriesId: UUID, due: CalendarDay) -> String { "\(prefix)\(seriesId.uuidString).\(due.iso)" }
+
     /// Avisos de los próximos cargos de las series activas que tienen aviso.
     /// iOS guarda como mucho 64 avisos pendientes por app, así que se limita a `limit`
     /// y la app los vuelve a calcular cada vez que se abre. Reparto de los 64: 20 de pagos fijos,
@@ -28,7 +30,7 @@ public enum ReminderPlanner {
             for due in item.occurrences(from: today, through: end.adding(days: before)) {
                 let fire = due.adding(days: -before)
                 guard fire >= today, fire <= end else { continue }
-                result.append(PlannedReminder(id: "\(prefix)\(item.id.uuidString).\(due.iso)", fireOn: fire, hour: hour,
+                result.append(PlannedReminder(id: id(item.id, due: due), fireOn: fire, hour: hour,
                                               title: title(for: item, daysBefore: before),
                                               body: body(for: item, due: due)))
             }

@@ -62,9 +62,6 @@
     " y %lld en pausa" : {
 
     },
-    ", con pagos" : {
-
-    },
     "¡Deuda pagada!" : {
 
     },
@@ -477,6 +474,34 @@
     "%lld sin importar" : {
 
     },
+    "%lld vencidos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vencidos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vencido"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vencidos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld widgets" : {
       "localizations" : {
         "es" : {
@@ -679,6 +704,9 @@
     "Añadir otro activo" : {
 
     },
+    "Añadir pago" : {
+
+    },
     "Añadir tarjeta" : {
 
     },
@@ -692,6 +720,9 @@
 
     },
     "Apariencia" : {
+
+    },
+    "Aparte, tarjetas e inversiones" : {
 
     },
     "aplazados %@" : {
@@ -716,6 +747,9 @@
 
     },
     "Apunta al QR de tu pareja." : {
+
+    },
+    "Apunta el primero." : {
 
     },
     "Apunta el score que te da tu banco o tu proveedor para ver cómo evoluciona." : {
@@ -751,7 +785,7 @@
     "Archivadas (%lld)" : {
 
     },
-    "Archivados" : {
+    "Archivados y terminados" : {
 
     },
     "Archivar" : {
@@ -922,7 +956,7 @@
     "Calendario de aportaciones del mes" : {
 
     },
-    "Calendario de pagos" : {
+    "Cambiar" : {
 
     },
     "Cambiar el beneficiario" : {
@@ -1288,6 +1322,9 @@
 
     },
     "Deshacer" : {
+
+    },
+    "Desmarcar %@" : {
 
     },
     "Deuda con intereses" : {
@@ -1664,6 +1701,9 @@
     "Empezar de cero" : {
 
     },
+    "En %lld días" : {
+
+    },
     "En pausa" : {
 
     },
@@ -1725,6 +1765,9 @@
 
     },
     "Escribe un límite, por ejemplo 800,00." : {
+
+    },
+    "Espacio marca o desmarca el pago elegido. ⌘Z lo deshace." : {
 
     },
     "Esta meta ya no existe." : {
@@ -2019,6 +2062,9 @@
         }
       }
     },
+    "hay algo previsto" : {
+
+    },
     "Historial" : {
 
     },
@@ -2035,6 +2081,9 @@
 
     },
     "Hola, %@" : {
+
+    },
+    "hoy" : {
 
     },
     "Hoy" : {
@@ -2177,9 +2226,6 @@
 
     },
     "Ingresos fijos" : {
-
-    },
-    "Ingresos fijos previstos: %@" : {
 
     },
     "Ingresos previstos" : {
@@ -2420,6 +2466,9 @@
     "Los avisos los lanza este dispositivo. Puedes apagar todos los avisos en Más opciones." : {
 
     },
+    "Los demás días no hay pagos." : {
+
+    },
     "Los domingos" : {
 
     },
@@ -2450,10 +2499,28 @@
     "luego %@" : {
 
     },
+    "Mañana" : {
+
+    },
     "Mantén pulsada una tarjeta para moverla. También puedes con «···»." : {
 
     },
+    "Marcado como cobrado: %@" : {
+
+    },
+    "Marcado como pagado: %@" : {
+
+    },
+    "Marcar %@ como pagado" : {
+
+    },
     "Marcar como" : {
+
+    },
+    "Marcar como cobrado" : {
+
+    },
+    "Marcar como pagado" : {
 
     },
     "Marcar revisado" : {
@@ -2490,6 +2557,9 @@
 
     },
     "Mes siguiente" : {
+
+    },
+    "Mes, semana o próximo pago" : {
 
     },
     "Metas" : {
@@ -2540,10 +2610,19 @@
     "Nada coincide con la búsqueda." : {
 
     },
+    "Nada por pagar" : {
+
+    },
+    "Nada por pagar esta semana" : {
+
+    },
     "Necesidades: %lld %%" : {
 
     },
     "necesitas %@ al mes" : {
+
+    },
+    "Ningún pago fijo se llama así." : {
 
     },
     "Ningún widget se llama así." : {
@@ -2564,6 +2643,9 @@
     "No apuntar en ninguna cuenta" : {
 
     },
+    "No avisarme" : {
+
+    },
     "No borra el movimiento de la cuenta, si lo había." : {
 
     },
@@ -2582,9 +2664,6 @@
     "No hay gastos esta semana." : {
 
     },
-    "No hay más pagos previstos. Añade tus pagos fijos y suscripciones para verlos aquí." : {
-
-    },
     "No hay metas en esta sección." : {
 
     },
@@ -2601,9 +2680,6 @@
 
     },
     "No hay movimientos. Apunta uno con + o importa un CSV desde Más opciones." : {
-
-    },
-    "No hay pagos este día." : {
 
     },
     "No hay pagos fijos este mes. Añádelos en Pagos fijos." : {
@@ -2628,6 +2704,9 @@
 
     },
     "No llegan tus cargos" : {
+
+    },
+    "No llegan tus pagos" : {
 
     },
     "No llegan tus paneles. %@" : {
@@ -2715,6 +2794,9 @@
     "Nombre del hogar" : {
 
     },
+    "Nombre del pago" : {
+
+    },
     "Nombre del panel" : {
 
     },
@@ -2772,7 +2854,7 @@
     "Nuevo movimiento" : {
 
     },
-    "Nuevo pago fijo" : {
+    "Nuevo pago" : {
 
     },
     "Nuevo panel" : {
@@ -2827,7 +2909,13 @@
     "Pago mínimo: al menos (€)" : {
 
     },
+    "Pagos" : {
+
+    },
     "Pagos de %@" : {
+
+    },
+    "Pagos de esta semana" : {
 
     },
     "Pagos del mes" : {
@@ -2840,9 +2928,6 @@
 
     },
     "Pagos fijos al mes" : {
-
-    },
-    "Pagos fijos, suscripciones, cargos de tarjeta y aportaciones a inversiones." : {
 
     },
     "Panel" : {
@@ -2969,6 +3054,9 @@
     "Por etiqueta" : {
 
     },
+    "Por pagar" : {
+
+    },
     "Precio" : {
 
     },
@@ -3020,6 +3108,9 @@
     "Primero, %@" : {
 
     },
+    "Programado" : {
+
+    },
     "Proponer límites (media de 3 periodos)" : {
 
     },
@@ -3044,6 +3135,9 @@
     "Próximo cargo, límite y compras a plazos" : {
 
     },
+    "Próximo pago" : {
+
+    },
     "próximo: %@" : {
 
     },
@@ -3057,9 +3151,6 @@
 
     },
     "Próximos cargos de todas las tarjetas" : {
-
-    },
-    "Próximos pagos" : {
 
     },
     "Puedes gastar hoy" : {
@@ -3111,6 +3202,9 @@
 
     },
     "Reactivar" : {
+
+    },
+    "Recordarme" : {
 
     },
     "Recordarme apuntar gastos" : {
@@ -3302,6 +3396,9 @@
     "Semana anterior" : {
 
     },
+    "Semana siguiente" : {
+
+    },
     "Separador" : {
 
     },
@@ -3391,6 +3488,9 @@
     "Sin conexión. Datos de %@." : {
 
     },
+    "Sin confirmar" : {
+
+    },
     "Sin cuenta" : {
 
     },
@@ -3413,6 +3513,12 @@
 
     },
     "Sin metas todavía" : {
+
+    },
+    "Sin pagos este día" : {
+
+    },
+    "Sin pagos este mes" : {
 
     },
     "Sin presupuesto" : {
@@ -3485,6 +3591,9 @@
     "Tamaño: %@" : {
 
     },
+    "También previsto" : {
+
+    },
     "También tapa la app en el selector de apps. " : {
 
     },
@@ -3554,6 +3663,9 @@
     "Tema" : {
 
     },
+    "terminado" : {
+
+    },
     "Terminado" : {
 
     },
@@ -3614,10 +3726,10 @@
     "Todos" : {
 
     },
-    "Total" : {
+    "Todos, con lo que suman al mes y al año" : {
 
     },
-    "Total del día" : {
+    "Total" : {
 
     },
     "Total: %@" : {
@@ -3689,6 +3801,9 @@
     "Una tarjeta de crédito no puede cambiar de tipo." : {
 
     },
+    "Una vez" : {
+
+    },
     "Únete a %@ en Save the Money con el código %@" : {
       "localizations" : {
         "es" : {
@@ -3752,10 +3867,25 @@
     "vas bien" : {
 
     },
+    "Vence" : {
+
+    },
+    "Vencido" : {
+
+    },
+    "Venció ayer" : {
+
+    },
+    "Venció hace %lld días" : {
+
+    },
     "Vender" : {
 
     },
     "Ver las %lld filas" : {
+
+    },
+    "Ver movimiento" : {
 
     },
     "Vista" : {
