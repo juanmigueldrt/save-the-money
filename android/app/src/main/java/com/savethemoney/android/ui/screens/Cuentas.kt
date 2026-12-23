@@ -37,7 +37,7 @@ internal fun CuentasSection(finance: FinanceModel, nav: Nav) {
     } else {
         ListCard {
             // La misma cifra que la tarjeta «Saldo total» del panel, que abre esta pantalla.
-            ListItem(stringResource(R.string.patrimonio_en_tus_cuentas), trailingText = Money.format(finance.totalBalance))
+            ListItem(stringResource(R.string.patrimonio_en_tus_cuentas), trailingText = finance.totalBalance?.let { Money.format(it) } ?: "—")
             cuentas.forEach { cuenta ->
                 Divider()
                 ListItem(

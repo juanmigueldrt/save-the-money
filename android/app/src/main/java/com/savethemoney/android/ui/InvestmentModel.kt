@@ -50,6 +50,10 @@ class InvestmentModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Los activos y sus operaciones han llegado alguna vez. */
+    var isLoaded by mutableStateOf(false)
+        private set
+
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
     private val turns = ReadTurns()
 
@@ -90,6 +94,7 @@ class InvestmentModel(
             turns.store(::trades, newTrades, turn)
             turns.store(::plans, newPlans, turn)
             turns.store(::error, null, turn)
+            isLoaded = true
             reschedule()
         } catch (e: Exception) {
             turns.fallaCarga(::error, turn, e)
