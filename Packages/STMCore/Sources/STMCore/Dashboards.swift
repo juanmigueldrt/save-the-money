@@ -163,4 +163,6 @@ public protocol DashboardService: Sendable {
     /// Sustituye todas las tarjetas del panel, con la misma regla de versión. Una que estuviera en otro panel propio se
     /// mueve a este, y aquel cambia de versión.
     func saveDashboardWidgets(_ dashboard: Dashboard) async throws -> Dashboard
+    /// Borra el panel con sus tarjetas, no los datos que enseñan. Repetirlo no falla.
+    func deleteDashboard(_ dashboardId: UUID) async throws
 }

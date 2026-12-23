@@ -150,6 +150,7 @@ final class SharedVectorsTests: XCTestCase {
         struct File: Decodable { var current: [Case] }
         struct Case: Decodable {
             var name: String; var assets: Int; var liabilities: Int; var investments: Int; var net: Int; var unanswered: [String]
+            var inAccounts: Int?
         }
         struct Inputs: Decodable { var current: [NetWorthInput] }
         let file: File = try load("net_worth.json")
@@ -163,6 +164,10 @@ final class SharedVectorsTests: XCTestCase {
             XCTAssertEqual(point.liabilities.minor, v.liabilities, v.name)
             XCTAssertEqual(point.investments.minor, v.investments, v.name)
             XCTAssertEqual(point.net.minor, v.net, v.name)
+            // «Saldo total», y las cuentas que enseña debajo: suman lo mismo.
+            if let inAccounts = v.inAccounts { XCTAssertEqual(point.inAccounts.minor, inAccounts, v.name) }
+            let counted = NetWorth.inAccounts(d.accounts, balances: d.balances, holdings: d.holdings, trades: d.trades)
+            XCTAssertEqual(counted.reduce(Money.zero) { $0 + $1.balance }, point.inAccounts, v.name)
             XCTAssertEqual(NetWorth.unanswered(accounts: d.accounts, holdings: d.holdings, trades: d.trades).map(\.name),
                            v.unanswered, v.name)
         }

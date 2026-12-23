@@ -1,5 +1,5 @@
 {
-  "description": "Rejilla de los paneles (docs/decisiones/paneles.md). `place`: dónde cae cada tarjeta, siguiendo siempre el orden guardado; cada celda es [columna, fila, columnas, filas]. `move`: el orden que queda al llevar una tarjeta a un puesto (desde 0) entre las que se ven; las que empiezan por «?» son de un tipo que la app no conoce: no se ven y conservan su sitio en la lista. Lo lee DashboardGridTest (Android); iPhone y Mac, cuando tengan paneles.",
+  "description": "Rejilla de los paneles (docs/decisiones/paneles.md). `place`: dónde cae cada tarjeta, siguiendo siempre el orden guardado; cada celda es [columna, fila, columnas, filas]. `move`: el orden que queda al llevar una tarjeta a un puesto (desde 0) entre las que se ven; las que empiezan por «?» son de un tipo que la app no conoce: no se ven y conservan su sitio en la lista. Lo leen DashboardGridTest (Android) y DashboardTests (iPhone y Mac).",
   "place": [
     { "name": "vacío", "columns": 2, "sizes": [], "cells": [] },
     { "name": "dos 1x1 comparten fila", "columns": 2, "sizes": ["2x1", "1x1", "1x1", "2x2", "2x1"], "cells": [[0, 0, 2, 1], [0, 1, 1, 1], [1, 1, 1, 1], [0, 2, 2, 2], [0, 4, 2, 1]] },

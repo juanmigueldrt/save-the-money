@@ -136,6 +136,25 @@ final class DashboardTests: XCTestCase {
         XCTAssertNotEqual(list[1].updatedAt, from.updatedAt)
     }
 
+    func testBorrarSoloQuitaElPropioYRepetirloNoFalla() async throws {
+        let (backend, home) = try await home()
+        let invite = try await backend.createInvite(for: home)
+        let mine = try await backend.createDashboard(Dashboard(householdId: home, name: "Diario"))
+        let other = try await backend.createDashboard(Dashboard(householdId: home, name: "Casa", position: 1))
+        try await backend.signOut()
+        _ = try await backend.signUp(username: Username("bruno"), password: "contrasena-de-prueba", displayName: nil)
+        _ = try await backend.acceptInvite(XCTUnwrap(invite.inviteCode))
+        try await backend.deleteDashboard(mine.id)
+        try await backend.signOut()
+        _ = try await backend.signIn(username: Username("ana"), password: "contrasena-de-prueba")
+        var list = try await backend.dashboards(in: home)
+        XCTAssertEqual(list, [mine, other], "el de otra persona no se borra")
+        try await backend.deleteDashboard(mine.id)
+        try await backend.deleteDashboard(mine.id)
+        list = try await backend.dashboards(in: home)
+        XCTAssertEqual(list, [other])
+    }
+
     /// Nadie ve los paneles de otro miembro; «Empezar de cero» los deja y salir del hogar se los lleva.
     func testSonDeCadaPersonaYSeVanAlSalir() async throws {
         let (backend, home) = try await home()
