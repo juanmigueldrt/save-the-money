@@ -172,12 +172,16 @@ struct DropHole: View {
     }
 }
 
+/// Lo que dibuja una tarjeta cargando: una cifra con filas, los días de Pagos o las barras de Comparar.
+enum SkeletonShape {
+    case figures, days, bars
+}
+
 /// Cargando: la forma de la tarjeta, sin moverse ni brillar. Sale a los 300 ms, para no parpadear.
 struct CardSkeleton: View {
     let context: CardContext
     let title: String
-    /// Los días de Pagos, en vez de una cifra con filas.
-    var isCalendar = false
+    var shape = SkeletonShape.figures
     @State private var isVisible = false
 
     var body: some View {
@@ -188,8 +192,15 @@ struct CardSkeleton: View {
                 if !context.isShort { Circle().fill(color).frame(width: 32, height: 32) }
             }
             .frame(minHeight: 24)
-            if !isDays { bar(width: context.isShort ? 110 : 180, height: context.isShort ? 24 : 32) }
-            if isDays {
+            if !isDays, !isBars { bar(width: context.isShort ? 110 : 180, height: context.isShort ? 24 : 32) }
+            if isBars {
+                GeometryReader { proxy in
+                    HStack(alignment: .bottom, spacing: Spacing.s8) {
+                        ForEach([0.55, 0.37, 0.48, 0.28], id: \.self) { bar(height: proxy.size.height * $0 * (context.size == .large ? 1 : 1.6)) }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+            } else if isDays {
                 ForEach(0..<(context.size == .large ? 5 : 1), id: \.self) { _ in
                     HStack(spacing: 0) {
                         ForEach(0..<7, id: \.self) { _ in Circle().fill(color).frame(height: 32).frame(maxWidth: .infinity) }
@@ -208,8 +219,8 @@ struct CardSkeleton: View {
             } else {
                 Spacer(minLength: Spacing.s24)
             }
-            bar(height: 14)
-            if !isDays { bar(width: context.isShort ? 72 : 160, height: 14) }
+            bar(width: isBars ? 140 : nil, height: isBars ? 10 : 14)
+            if !isDays, !isBars { bar(width: context.isShort ? 72 : 160, height: 14) }
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, maxHeight: context.isFree ? nil : .infinity, alignment: .topLeading)
@@ -223,7 +234,8 @@ struct CardSkeleton: View {
         .accessibilityValue("Cargando…")
     }
 
-    private var isDays: Bool { isCalendar && !context.isShort && !context.isFree }
+    private var isDays: Bool { shape == .days && !context.isShort && !context.isFree }
+    private var isBars: Bool { shape == .bars && !context.isShort && !context.isFree }
     private var color: Color { isVisible ? context.tone.skeleton : .clear }
 
     private func bar(width: CGFloat? = nil, height: CGFloat) -> some View {

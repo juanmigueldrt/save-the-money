@@ -4,7 +4,7 @@ import STMUI
 
 /// Secciones de la app. En iPhone son pestañas; en Mac, la barra lateral.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case summary, movements, creditCards, budget, cashFlow, netWorth, reports, payments, loans, goals, investments, creditScore, household, more
+    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, loans, goals, investments, creditScore, household, more
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .budget: String(localized: "Presupuesto")
         case .cashFlow: String(localized: "Flujo")
         case .netWorth: String(localized: "Patrimonio")
+        case .compare: String(localized: "Comparar")
         case .reports: String(localized: "Informes")
         case .creditScore: String(localized: "Score crediticio")
         case .payments: String(localized: "Pagos")
@@ -35,6 +36,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .budget: "chart.pie"
         case .cashFlow: "arrow.left.arrow.right"
         case .netWorth: "chart.line.uptrend.xyaxis"
+        case .compare: "chart.bar.xaxis"
         case .reports: "chart.bar.doc.horizontal"
         case .creditScore: "gauge.with.dots.needle.67percent"
         case .payments: "calendar.badge.checkmark"
@@ -52,7 +54,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Barra lateral de Mac, agrupada como en el diseño.
     static let sidebarGroups: [(title: String, sections: [AppSection])] = [
         (String(localized: "Dinero"), [.summary, .movements, .creditCards, .budget, .cashFlow]),
-        (String(localized: "Seguimiento"), [.netWorth, .reports, .creditScore]),
+        (String(localized: "Seguimiento"), [.netWorth, .compare, .reports, .creditScore]),
         (String(localized: "Planificación"), [.payments, .loans, .goals, .investments]),
         (String(localized: "Hogar"), [.household, .more])
     ]
@@ -302,6 +304,8 @@ struct RootView: View {
             CashFlowView()
         case .netWorth:
             NetWorthView()
+        case .compare:
+            CompareView()
         case .reports:
             ReportsView()
         case .creditScore:

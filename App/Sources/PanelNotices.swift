@@ -196,7 +196,7 @@ private extension WidgetKind {
         switch self {
         case .totalBalance: Palette.texto
         case .payments, .budget: Palette.acento
-        case .cards, .loans: Palette.bordeControl
+        case .cards, .loans, .compare: Palette.bordeControl
         }
     }
 }

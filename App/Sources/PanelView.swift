@@ -20,6 +20,7 @@ struct PanelView: View {
 
     @Environment(DashboardModel.self) private var dashboards
     @Environment(BudgetModel.self) private var budgets
+    @Environment(TrackingModel.self) private var tracking
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sheet: Sheet?
     /// En iPhone, la sección que se abre encima: «Atrás» vuelve al panel, donde estaba.
@@ -37,6 +38,7 @@ struct PanelView: View {
                 switch section {
                 case .payments: PaymentsView()
                 case .loans: LoansView()
+                case .compare: CompareView()
                 case .budget: BudgetView()
                 case .creditCards: CreditCardsView()
                 default: NetWorthView()
@@ -150,17 +152,19 @@ struct PanelView: View {
         let openOptions = { sheet = .widget(widget.id) }
         let controls = CardControls(actions: actions, tone: tone, openSheet: openOptions)
         let context = CardContext(size: widget.size, tone: tone, isFree: isFree, isEditing: isEditing, isLifted: isLifted,
-                                  open: { open(kind.section) }, controls: AnyView(controls))
+                                  open: { open(kind, widget.size) }, controls: AnyView(controls))
         return PanelCard(kind: kind, context: context, isLoadingPanels: dashboards.status == .loading, retry: retry)
             .modifier(WidgetAccess(actions: actions, isEditing: isEditing, isLifted: isLifted, canEdit: dashboards.canEdit,
                                     focused: $focused, open: context.open, openOptions: openOptions))
     }
 
-    private func open(_ section: AppSection) {
+    private func open(_ kind: WidgetKind, _ size: WidgetSize) {
+        // Solo el 2x2 deja elegir el filtro; las demás son de gastos.
+        if kind == .compare { tracking.compareOpening = size == .large ? tracking.compareFilter : .expense }
         #if os(macOS)
-        show(section)
+        show(kind.section)
         #else
-        opened = section
+        opened = kind.section
         #endif
     }
 

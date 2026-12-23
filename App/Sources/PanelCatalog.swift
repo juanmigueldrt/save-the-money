@@ -34,6 +34,7 @@ extension WidgetKind {
         case .budget: String(localized: "Presupuesto")
         case .cards: String(localized: "Tarjetas")
         case .loans: AppSection.loans.title
+        case .compare: AppSection.compare.title
         }
     }
 
@@ -44,6 +45,7 @@ extension WidgetKind {
         case .budget: String(localized: "Lo que queda")
         case .cards: String(localized: "Gasto y próximo cargo")
         case .loans: String(localized: "Me deben y debo")
+        case .compare: String(localized: "Este mes y el anterior")
         }
     }
 
@@ -54,6 +56,7 @@ extension WidgetKind {
         case .budget: AppSection.budget.systemImage
         case .cards: AppSection.creditCards.systemImage
         case .loans: AppSection.loans.systemImage
+        case .compare: AppSection.compare.systemImage
         }
     }
 
@@ -64,6 +67,15 @@ extension WidgetKind {
         case .budget: .budget
         case .cards: .creditCards
         case .loans: .loans
+        case .compare: .compare
+        }
+    }
+
+    var skeleton: SkeletonShape {
+        switch self {
+        case .payments: .days
+        case .compare: .bars
+        case .totalBalance, .budget, .cards, .loans: .figures
         }
     }
 

@@ -12,7 +12,7 @@ struct PanelCard: View {
 
     var body: some View {
         if isLoadingPanels {
-            CardSkeleton(context: context, title: kind.title, isCalendar: kind == .payments)
+            CardSkeleton(context: context, title: kind.title, shape: kind.skeleton)
         } else {
             switch kind {
             case .totalBalance: BalanceCard(context: context, retry: retry)
@@ -20,6 +20,7 @@ struct PanelCard: View {
             case .budget: BudgetPanelCard(context: context, retry: retry)
             case .cards: CreditCardsPanelCard(context: context, retry: retry)
             case .loans: LoansPanelCard(context: context, retry: retry)
+            case .compare: ComparePanelCard(context: context, retry: retry)
             }
         }
     }

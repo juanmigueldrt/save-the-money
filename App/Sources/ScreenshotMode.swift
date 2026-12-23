@@ -24,6 +24,8 @@ enum ScreenshotMode {
         /// Presupuesto pasado; tres tarjetas de crédito, una cerca del límite y otra sin configurar; ninguna configurada.
         case pasado, varias, sinConfigurar
         case edicion
+        /// Comparar: menos de un mes de datos, o empiezan tarde para comparar con el mes pasado.
+        case unMes, tarde
     }
 
     private static var panelState: PanelState? {
@@ -76,11 +78,13 @@ enum ScreenshotMode {
                                   amount: Money(minor: amount), description: text),
                     in: household.id)
             }
+            try await preparePast(services.finance, household: household.id, account: account.id, categories: categories, today: today)
             _ = try await services.budgets.saveBudget(
                 Budget(householdId: household.id, month: MonthKey(today), expectedIncome: Money(minor: 210_000)))
             try await prepareInvestments(services.investments, household: household.id, account: account.id, today: today)
-            try await prepareCard(services, household: household.id, payFrom: account.id,
-                                  shopping: first(.expense, .wants), today: today)
+            if panelState != .unMes, panelState != .tarde {
+                try await prepareCard(services, household: household.id, payFrom: account.id, shopping: first(.expense, .wants), today: today)
+            }
             try await preparePayments(services.recurring, household: household.id, account: account.id, today: today)
             try await prepareLoans(services.loans, household: household.id, today: today)
             try await preparePanel(services, household: household.id, today: today)
@@ -89,6 +93,29 @@ enum ScreenshotMode {
         }
         await session.start()
         await showPanelState(session)
+    }
+
+    /// Los meses anteriores, desde el principio del año pasado, y lo último de este, para Comparar.
+    private static func preparePast(_ service: any FinanceService, household: UUID, account: UUID, categories: [BudgetCategory],
+                                    today: CalendarDay) async throws {
+        let expenses = categories.filter { $0.kind == .expense }, salary = categories.first { $0.kind == .income }?.id
+        let amounts = [64_000, 9_300, 12_150, 4_600, 7_800, 3_150, 18_890, 5_200]
+        let first = panelState == .tarde ? -1 : 1 - today.month - 12
+        for index in (panelState == .unMes ? 0 : first)...0 {
+            let start = MonthKey(today).adding(months: index).firstDay
+            // Los que empiezan tarde: del 12 en adelante.
+            let days = panelState == .tarde ? [11, 13, 15, 17, 19, 21, 23, 25] : [1, 4, 8, 12, 15, 18, 22, 26]
+            for (offset, amount) in amounts.enumerated() where index < 0 || (offset > 3 && start.adding(days: days[offset]) <= today) {
+                let vary = amount * (100 + (index * 7 + offset * 11) % 23) / 100
+                _ = try await service.addMovement(MovementDraft(
+                    accountId: account, categoryId: expenses[offset % expenses.count].id, bookedOn: start.adding(days: days[offset]),
+                    amount: Money(minor: -vary), description: "Gasto de prueba"), in: household)
+            }
+            guard index < 0, panelState != .tarde else { continue }
+            _ = try await service.addMovement(MovementDraft(
+                accountId: account, categoryId: salary, bookedOn: start, amount: Money(minor: index < -10 ? 198_000 : 210_000), description: "Nómina"),
+                in: household)
+        }
     }
 
     /// Un pago fijo en cada estado: los que ya tienen su movimiento salen pagados; el resto, según su día.
@@ -160,10 +187,12 @@ enum ScreenshotMode {
             await backend.failCalls("dashboards(in:)", with: CancellationError())
             await backend.failCalls("recurringSeries(in:)", with: CancellationError())
             await backend.failCalls("loans(in:)", with: CancellationError())
+            await backend.failCalls("movements(in:from:through:)", with: CancellationError())
         case .error:
             await backend.failCalls("accounts(in:)")
             await backend.failCalls("recurringCharges(in:)")
             await backend.failCalls("loans(in:)")
+            await backend.failCalls("movements(in:from:through:)")
         case .sinTablas: await backend.failCalls("dashboards(in:)", with: AppError.unknown("PGRST205"))
         case .sinPrestamos: await backend.failCalls("loans(in:)", with: AppError.unknown("PGRST205"))
         default: break
