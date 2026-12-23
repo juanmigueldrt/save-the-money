@@ -44,9 +44,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -89,7 +93,7 @@ internal fun Modifier.anuncia(texto: String) = semantics {
 /** Hoja del rediseño: título, línea de detalle y «Cerrar». Se desplaza si no cabe. TalkBack lee el [detalle] cuando cambia. */
 @Composable
 fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
-    BottomSheet(null, onDismiss = onDismiss) {
+    BottomSheet(null, tieneCerrar = true, onDismiss = onDismiss) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { paneTitle = titulo },
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -193,11 +197,16 @@ fun BoxScope.HojaPaneles(
     onDismiss: () -> Unit,
 ) =
     Hoja(stringResource(R.string.panel_mis_paneles), onDismiss) {
-        Column(Modifier.selectableGroup()) {
-            paneles.forEach { panel ->
+        // Cada fila lleva dentro su botón de opciones: sin decir su puesto, TalkBack leería «1 de 5» en todas.
+        Column(Modifier.selectableGroup().semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
+            paneles.forEachIndexed { i, panel ->
                 var menu by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilaPanel(panel, panel.id == abierto, Modifier.weight(1f).clip(StmShapes.interior).tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) })
+                    FilaPanel(
+                        panel, panel.id == abierto,
+                        Modifier.weight(1f).clip(StmShapes.interior).semantics { collectionItemInfo = CollectionItemInfo(i, 1, 0, 1) }
+                            .tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) },
+                    )
                     Box {
                         BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu))
                         Menu(menu, { menu = false }) {

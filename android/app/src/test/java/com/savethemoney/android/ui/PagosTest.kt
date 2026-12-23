@@ -16,6 +16,8 @@ import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosPagos
 import com.savethemoney.android.ui.panel.semanasDe
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,6 +29,17 @@ import java.time.YearMonth
 
 /** Marcar un pago como pagado, deshacerlo y los pagos de una vez, con el servidor en memoria. Datos inventados. */
 class PagosTest {
+    /** Una petición a medias: avisa en [llega] y no responde hasta [sigue]. */
+    private class Parada {
+        val llega = CompletableDeferred<Unit>()
+        val sigue = CompletableDeferred<Unit>()
+
+        suspend fun espera() {
+            llega.complete(Unit)
+            sigue.await()
+        }
+    }
+
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var fallaBorrar = false
         var fallanCargos = false
@@ -36,12 +49,20 @@ class PagosTest {
         var pierdeCambio = false
         var fallaCambio = false
         var lecturasDeCargos = 0
+        var paraCambio: Parada? = null
+        var paraLectura: Parada? = null
+
+        /** Lee antes de esperar: lo que devuelve es de cuando empezó. */
+        override suspend fun recurringSeries(householdId: String) = real.recurringSeries(householdId).also { paraLectura?.espera() }
+
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
             if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
 
         override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
-        override suspend fun updateRecurring(series: RecurringSeries) =
-            if (fallaCambio) throw AppError.Network else real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
+        override suspend fun updateRecurring(series: RecurringSeries): RecurringSeries {
+            paraCambio?.espera()
+            return if (fallaCambio) throw AppError.Network else real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
+        }
 
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
         override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
@@ -320,6 +341,53 @@ class PagosTest {
         val pago = delMes().single()
         assertEquals(LocalDate.of(2026, 12, 22), pago.due)
         assertEquals(PaymentStatus.Paid, pago.status)
+    }
+
+    /** Una carga entera cabe dentro del guardado y lee el día viejo: el cambio no se olvida. */
+    @Test
+    fun cargarMientrasSeGuardaElCambioDeDiaNoLoOlvida() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-22", "2026-12-22").copy(id = "Matrícula"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        val cambio = Parada().also { servidor.paraCambio = it }
+        val guardado = launch { finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28")) }
+        cambio.llega.await()
+        finance.load()
+        assertEquals("leyó el día viejo", LocalDate.of(2026, 12, 22), delMes().single().due)
+
+        cambio.sigue.complete(Unit)
+        guardado.join()
+        sigueSiendoUnSoloPago("Matrícula", paid.movementId)
+        finance.load()
+        sigueSiendoUnSoloPago("Matrícula", paid.movementId)
+    }
+
+    /** El primer guardado falló y se repite con una carga ya empezada, que acaba antes que él: tampoco se olvida. */
+    @Test
+    fun repetirElCambioDeDiaConUnaCargaEmpezadaNoLoOlvida() = runBlocking {
+        prepara()
+        try {
+            cortaElCambioDeDia("Matrícula") { servidor.fallaCambio = it }
+            fail("tenía que fallar")
+        } catch (e: AppError) {
+            assertEquals(AppError.Network, e)
+        }
+        servidor.fallaCambio = false
+        val movimiento = servidor.deEsteMes().single().id
+        val lectura = Parada().also { servidor.paraLectura = it }
+        val cambio = Parada().also { servidor.paraCambio = it }
+        val carga = launch { finance.load() }
+        lectura.llega.await()
+        val guardado = launch { finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28")) }
+        cambio.llega.await()
+        lectura.sigue.complete(Unit)
+        carga.join()
+        assertEquals("leyó el día viejo", LocalDate.of(2026, 12, 22), delMes().single().due)
+
+        cambio.sigue.complete(Unit)
+        guardado.join()
+        sigueSiendoUnSoloPago("Matrícula", movimiento)
+        finance.load()
+        sigueSiendoUnSoloPago("Matrícula", movimiento)
     }
 
     /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
