@@ -105,11 +105,6 @@ public struct MonthlyBills: Hashable, Sendable {
         lines.filter { $0.kind == kind }.reduce(Money.zero) { $0 + $1.amount }
     }
 
-    /// Lo que aún queda por pagar desde ese día (incluido).
-    public func pending(from today: CalendarDay) -> Money {
-        lines.filter { $0.due >= today }.reduce(Money.zero) { $0 + $1.amount }
-    }
-
     public var fileName: String {
         String(format: "pagos-%04d-%02d.pdf", month.year, month.month)
     }

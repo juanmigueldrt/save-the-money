@@ -1,0 +1,80 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/pagos.md. A charge already stored wins over the expected one: its amount and status count, and skipped ones are dropped. Confirmed = paid. Unpaid: before today it is overdue if it is stored or the series asks for confirmation from that day (createsPending, on or after pendingFrom, at most 62 days back), otherwise past; up to 6 days ahead it is due; later it is scheduled. The current month also carries unpaid expenses from earlier months. A one-off payment ends the day it starts. Totals are expenses only, integer cents, negative. Day mark: overdue > unpaid > paid > other.",
+  "today": "2026-12-21",
+  "month": "2026-12",
+  "vectors": [
+    {
+      "name": "Cuatro estados de un gasto mensual y semanal",
+      "series": [
+        {"id": "luz", "kind": "essential", "amount": 6420, "every": 1, "unit": "month", "startsOn": "2026-01-23", "pendingFrom": "2026-11-01"},
+        {"id": "cuota", "kind": "essential", "amount": 5500, "every": 1, "unit": "month", "startsOn": "2026-12-18", "pendingFrom": "2026-12-01"},
+        {"id": "clase", "kind": "subscription", "amount": 699, "every": 1, "unit": "month", "startsOn": "2026-01-28", "pendingFrom": "2026-12-22"},
+        {"id": "alquiler", "kind": "essential", "amount": 70000, "every": 1, "unit": "month", "startsOn": "2026-01-01", "pendingFrom": "2026-12-01"}
+      ],
+      "charges": [{"series": "alquiler", "due": "2026-12-01", "amount": -71000, "status": "confirmed"}],
+      "payments": [
+        ["luz", "2026-11-23", -6420, "overdue"],
+        ["alquiler", "2026-12-01", -71000, "paid"],
+        ["cuota", "2026-12-18", -5500, "overdue"],
+        ["luz", "2026-12-23", -6420, "due"],
+        ["clase", "2026-12-28", -699, "scheduled"]
+      ],
+      "openTotal": -19039,
+      "paidTotal": -71000,
+      "next": ["luz", "2026-12-23"],
+      "marks": {"2026-12-01": "paid", "2026-12-18": "overdue", "2026-12-23": "due", "2026-12-28": "due", "2026-12-24": "none"}
+    },
+    {
+      "name": "El sexto día aún vence y el séptimo ya es programado; hoy vence",
+      "series": [
+        {"id": "a", "kind": "essential", "amount": 100, "every": 1, "unit": "month", "startsOn": "2026-12-21"},
+        {"id": "b", "kind": "essential", "amount": 200, "every": 1, "unit": "month", "startsOn": "2026-12-27"},
+        {"id": "c", "kind": "essential", "amount": 300, "every": 1, "unit": "month", "startsOn": "2026-12-28"}
+      ],
+      "charges": [],
+      "payments": [["a", "2026-12-21", -100, "due"], ["b", "2026-12-27", -200, "due"], ["c", "2026-12-28", -300, "scheduled"]],
+      "openTotal": -600,
+      "paidTotal": 0,
+      "next": ["a", "2026-12-21"],
+      "marks": {"2026-12-21": "due"}
+    },
+    {
+      "name": "Un pago de una vez sale un solo día, y pagado antes de tiempo deja de ser el próximo",
+      "series": [{"id": "una", "kind": "essential", "amount": 25000, "every": 1, "unit": "month", "startsOn": "2026-12-30", "endsOn": "2026-12-30"}],
+      "charges": [{"series": "una", "due": "2026-12-30", "amount": -25000, "status": "confirmed"}],
+      "payments": [["una", "2026-12-30", -25000, "paid"]],
+      "openTotal": 0,
+      "paidTotal": -25000,
+      "next": null,
+      "marks": {"2026-12-30": "paid"}
+    },
+    {
+      "name": "Saltado no sale; sin confirmación no se da por vencido; lo archivado solo si se pagó; el ingreso no suma",
+      "series": [
+        {"id": "salto", "kind": "essential", "amount": 900, "every": 1, "unit": "month", "startsOn": "2026-12-10", "endsOn": "2026-12-10", "pendingFrom": "2026-12-01"},
+        {"id": "solo", "kind": "subscription", "amount": 1000, "every": 1, "unit": "month", "startsOn": "2026-12-05", "endsOn": "2026-12-05", "createsPending": false},
+        {"id": "viejo", "kind": "subscription", "amount": 1500, "every": 1, "unit": "month", "startsOn": "2026-01-15", "archived": true},
+        {"id": "nomina", "kind": "income", "amount": 150000, "every": 1, "unit": "month", "startsOn": "2026-12-28"}
+      ],
+      "charges": [{"series": "salto", "due": "2026-12-10", "amount": -900, "status": "skipped"}, {"series": "viejo", "due": "2026-12-15", "amount": -1500, "status": "confirmed"}],
+      "payments": [["solo", "2026-12-05", -1000, "past"], ["viejo", "2026-12-15", -1500, "paid"], ["nomina", "2026-12-28", 150000, "scheduled"]],
+      "openTotal": 0,
+      "paidTotal": -1500,
+      "next": null,
+      "marks": {"2026-12-05": "other", "2026-12-10": "none", "2026-12-15": "paid", "2026-12-28": "other"}
+    },
+    {
+      "name": "Un día con varios: gana lo vencido, y se ordenan por importe",
+      "series": [
+        {"id": "x", "kind": "essential", "amount": 500, "every": 1, "unit": "month", "startsOn": "2026-12-20", "endsOn": "2026-12-20", "pendingFrom": "2026-12-01"},
+        {"id": "y", "kind": "essential", "amount": 800, "every": 1, "unit": "month", "startsOn": "2026-12-20", "endsOn": "2026-12-20", "pendingFrom": "2026-12-01"}
+      ],
+      "charges": [{"series": "y", "due": "2026-12-20", "amount": -800, "status": "confirmed"}],
+      "payments": [["y", "2026-12-20", -800, "paid"], ["x", "2026-12-20", -500, "overdue"]],
+      "openTotal": -500,
+      "paidTotal": -800,
+      "next": null,
+      "marks": {"2026-12-20": "overdue"}
+    }
+  ]
+}

@@ -91,15 +91,23 @@ public enum PendingCharges {
     /// Margen de días entre el cargo previsto y el movimiento real para emparejarlos.
     public static let matchWindowDays = 5
 
+    /// El primer día desde el que un pago fijo pide confirmar sus cargos.
+    private static func firstAsked(_ item: RecurringSeries, today: CalendarDay) -> CalendarDay {
+        max(item.startsOn, item.pendingFrom ?? today, today.adding(days: -lookbackDays))
+    }
+
+    /// Si el cargo de ese día, sin apuntar todavía, tiene que confirmarse.
+    static func asks(_ item: RecurringSeries, due: CalendarDay, today: CalendarDay) -> Bool {
+        !item.isArchived && item.createsPending && due >= firstAsked(item, today: today)
+    }
+
     /// Los cargos que han llegado (hasta hoy) y aún no están apuntados.
     public static func missing(series: [RecurringSeries], existing: [RecurringCharge],
                                today: CalendarDay) -> [RecurringCharge] {
         let known = Set(existing.map { "\($0.seriesId.uuidString)|\($0.dueOn.iso)" })
-        let floor = today.adding(days: -lookbackDays)
         var result: [RecurringCharge] = []
         for item in series where !item.isArchived && item.createsPending {
-            let from = max(item.startsOn, item.pendingFrom ?? today, floor)
-            for due in item.occurrences(from: from, through: today)
+            for due in item.occurrences(from: firstAsked(item, today: today), through: today)
             where !known.contains("\(item.id.uuidString)|\(due.iso)") {
                 let amount = item.amount(on: due)
                 result.append(RecurringCharge(householdId: item.householdId, seriesId: item.id, dueOn: due,

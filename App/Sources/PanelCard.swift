@@ -26,6 +26,8 @@ struct CardFrame<Content: View>: View {
     let context: CardContext
     let title: String
     var systemImage: String?
+    /// Un dato corto al lado de la flecha; al editar deja sitio a los mandos.
+    var detail: String?
     /// Vacía o con error, la tarjeta solo tiene su botón.
     var opens = true
     @ViewBuilder var content: Content
@@ -43,7 +45,7 @@ struct CardFrame<Content: View>: View {
 
     private func face(opens: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            CardHeader(context: context, title: title, systemImage: systemImage, opens: opens)
+            CardHeader(context: context, title: title, systemImage: systemImage, detail: detail, opens: opens)
             content
         }
         .foregroundStyle(context.tone.text)
@@ -101,6 +103,7 @@ private struct CardHeader: View {
     let context: CardContext
     let title: String
     let systemImage: String?
+    let detail: String?
     let opens: Bool
     @Environment(\.isCardHovered) private var isHovered
 
@@ -122,6 +125,7 @@ private struct CardHeader: View {
             if context.isEditing {
                 context.controls
             } else if opens, !context.isShort {
+                if let detail { Text(detail).textStyle(.detalle).foregroundStyle(context.tone.text2) }
                 // Toda la tarjeta abre: la flecha solo lo enseña.
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 13, weight: .semibold))
@@ -172,6 +176,8 @@ struct DropHole: View {
 struct CardSkeleton: View {
     let context: CardContext
     let title: String
+    /// Los días de Pagos, en vez de una cifra con filas.
+    var isCalendar = false
     @State private var isVisible = false
 
     var body: some View {
@@ -182,8 +188,15 @@ struct CardSkeleton: View {
                 if !context.isShort { Circle().fill(color).frame(width: 32, height: 32) }
             }
             .frame(minHeight: 24)
-            bar(width: context.isShort ? 110 : 180, height: context.isShort ? 24 : 32)
-            if context.size == .large, !context.isFree {
+            if !isDays { bar(width: context.isShort ? 110 : 180, height: context.isShort ? 24 : 32) }
+            if isDays {
+                ForEach(0..<(context.size == .large ? 5 : 1), id: \.self) { _ in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { _ in Circle().fill(color).frame(height: 32).frame(maxWidth: .infinity) }
+                    }
+                }
+                Spacer(minLength: 0)
+            } else if context.size == .large, !context.isFree {
                 ForEach(0..<4, id: \.self) { _ in
                     HStack(spacing: Spacing.s12) {
                         Circle().fill(color).frame(width: 32, height: 32)
@@ -196,7 +209,7 @@ struct CardSkeleton: View {
                 Spacer(minLength: Spacing.s24)
             }
             bar(height: 14)
-            bar(width: context.isShort ? 72 : 160, height: 14)
+            if !isDays { bar(width: context.isShort ? 72 : 160, height: 14) }
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, maxHeight: context.isFree ? nil : .infinity, alignment: .topLeading)
@@ -210,6 +223,7 @@ struct CardSkeleton: View {
         .accessibilityValue("Cargando…")
     }
 
+    private var isDays: Bool { isCalendar && !context.isShort && !context.isFree }
     private var color: Color { isVisible ? context.tone.skeleton : .clear }
 
     private func bar(width: CGFloat? = nil, height: CGFloat) -> some View {

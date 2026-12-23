@@ -187,7 +187,7 @@ final class PanelCardDataTests: XCTestCase {
     }
 
     func testComoMuchoDosTarjetasDeContraste() {
-        let widgets = [DashboardWidget(.budget, .wide), DashboardWidget(.cards, .wide), DashboardWidget(.budget, .small), DashboardWidget(.budget, .large)]
+        let widgets = [DashboardWidget(.budget, .wide), DashboardWidget(.cards, .wide), DashboardWidget(.payments, .small), DashboardWidget(.budget, .large)]
         let tones = CardTone.tones(widgets)
         XCTAssertEqual(widgets.map { tones[$0.id] ?? .normal }, [.contrast, .normal, .contrast, .normal])
     }
