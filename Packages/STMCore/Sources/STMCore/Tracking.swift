@@ -327,6 +327,8 @@ public struct SpendingReport: Hashable, Sendable {
     public var total: Money
     public var byCategory: [Row]
     public var byMonth: [MonthTotal]
+    /// Lo de cada día que tiene algo; sumados dan `total`.
+    public var byDay: [CalendarDay: Money]
 
     /// Días que abarca el informe (los dos extremos incluidos).
     public var dayCount: Int { range.lowerBound.days(until: range.upperBound) + 1 }
@@ -361,6 +363,7 @@ public struct SpendingReport: Hashable, Sendable {
 
         var totals: [String: (title: String, icon: String?, minor: Int, count: Int)] = [:]
         var months: [MonthKey: Int] = [:]
+        var days: [CalendarDay: Money] = [:]
         var total = 0
         let inRange = movements.filter { !$0.excluded && range.contains($0.bookedOn) }
         // Antes del filtro de cuentas: la otra pata de un traspaso puede estar en una cuenta que no se mira.
@@ -384,9 +387,11 @@ public struct SpendingReport: Hashable, Sendable {
             entry.count += 1
             totals[key] = entry
             months[MonthKey.containing(movement.bookedOn, startDay: monthStartDay), default: 0] += value
+            days[movement.bookedOn, default: .zero].minor += value
             total += value
         }
         self.total = Money(minor: total)
+        byDay = days
         byCategory = totals.map { key, entry in
             Row(id: key, title: entry.title, icon: entry.icon, amount: Money(minor: entry.minor), count: entry.count,
                 share: total > 0 ? max(0, Double(entry.minor) / Double(total)) : 0)
