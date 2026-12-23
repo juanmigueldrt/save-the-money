@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Al recrear la actividad (tema, tamaño de letra) la edición sigue.
+        if (!isChangingConfigurations) session.finance?.dashboards?.let { lifecycleScope.launch { it.saveOnLeave() } }
         Bloqueo.app.alSalir(SystemClock.elapsedRealtime())
     }
 
@@ -200,6 +202,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val PANEL_ABIERTO = "panel_abierto_"
+
 /** Una sola sesión por proceso, para que sobreviva a girar la pantalla o recrear la actividad. */
 class StmApp : android.app.Application() {
     private var session: Session? = null
@@ -226,11 +230,17 @@ class StmApp : android.app.Application() {
         // El hogar elegido se recuerda por persona en este dispositivo, con el resto de ajustes.
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         Session(
-            backend, finance, isDemo = demo, notifier = avisos, borrarLocal = { borrarExportados(this); avisos.borrarTodo() },
+            backend, finance, isDemo = demo, notifier = avisos,
+            borrarLocal = {
+                borrarExportados(this)
+                avisos.borrarTodo()
+                // La clave lleva los ids de la persona y de sus hogares.
+                ajustes.edit { ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) } }
+            },
             hogarElegido = { usuario -> ajustes.getString("hogar_abierto_$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("hogar_abierto_$usuario", hogar) } },
             panelAbierto = { usuario, hogar ->
-                val clave = "panel_abierto_${usuario}_$hogar"
+                val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
             },
         ).also { session = it }

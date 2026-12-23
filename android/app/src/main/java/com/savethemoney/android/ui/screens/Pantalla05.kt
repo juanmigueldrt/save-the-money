@@ -61,6 +61,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
@@ -98,9 +99,10 @@ fun Pantalla05(nav: Nav) {
         elegidos = emptySet()
     }
     val borrado = finance.lastDeleted
+    val duracion = duracionDeAviso(conBoton = true)
     LaunchedEffect(borrado) {
         if (borrado != null) {
-            delay(6_000)
+            delay(duracion)
             finance.lastDeleted = null
         }
     }

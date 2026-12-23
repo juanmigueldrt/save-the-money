@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +51,7 @@ import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Accion
@@ -92,7 +92,6 @@ fun Pantalla50(nav: Nav) {
     val action = rememberAction()
     val recarga = rememberAction()
     val haptic = LocalHapticFeedback.current
-    val accesibilidad = LocalAccessibilityManager.current
     val cierra = { capa = null }
     val apuntar = { nav.go(Route.FormPrestamo(direction = lado)) }
 
@@ -103,10 +102,10 @@ fun Pantalla50(nav: Nav) {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         }
     }
+    val duracion = duracionDeAviso(conBoton = devuelto != null)
     LaunchedEffect(devuelto, action.error) {
         if (devuelto != null || action.error != null) {
-            // Con un lector de pantalla hace falta más tiempo para llegar a «Deshacer».
-            delay(accesibilidad?.calculateRecommendedTimeoutMillis(6_000, containsControls = devuelto != null) ?: 6_000)
+            delay(duracion)
             devuelto = null
             action.error = null
         }
