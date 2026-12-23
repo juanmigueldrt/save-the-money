@@ -96,7 +96,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
         WidgetKind.Payments -> cara(
             marco, entorno, datosPagos(finance), FormaEsqueleto.Calendario, R.string.pagos_no_llegan,
             Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
-        ) { datos -> Cara(titulo(marco)) { Pagos(datos, marco) } }
+        ) { datos -> Cara(titulo(marco), extra = Fechas.mesTitulo(datos.today).takeIf { marco.alta }) { Pagos(datos, marco) } }
     }
 }
 
@@ -198,7 +198,7 @@ private fun ColumnScope.ProximoPago(datos: DatosPagos, marco: Marco) {
     if (proximo == null) {
         Text(stringResource(R.string.pagos_nada_por_pagar), style = StmType.cuerpoFuerte, color = tono.texto)
     } else {
-        Cifra(Money.format(proximo.amount), if (marco.grande) StmType.encabezado else StmType.cifra, if (tono == Tono.Contraste) t.gastoContraste else t.gasto)
+        CifraGasto(-proximo.amount, if (marco.grande) StmType.encabezado else StmType.cifra, if (tono == Tono.Contraste) t.gastoContraste else t.gasto)
         Text(
             "${proximo.series.trimmedName} · ${cuandoVence(proximo.due, datos.today).lowercase()}", style = StmType.detalle, color = tono.texto2,
             maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
@@ -466,8 +466,7 @@ private fun diaDeCargo(dia: LocalDate, hoy: LocalDate) = if (dia == hoy) Fechas.
 
 /** Un gasto en grande, que encoge antes que cortarse. */
 @Composable
-private fun CifraGasto(importe: Long, estilo: TextStyle) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-    val color = Stm.tokens.gasto
+private fun CifraGasto(importe: Long, estilo: TextStyle, color: Color = Stm.tokens.gasto) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
     Triangulo(true, estilo, color)
     val texto = Money.format(-importe)
     // Con los importes ocultos se queda el signo.

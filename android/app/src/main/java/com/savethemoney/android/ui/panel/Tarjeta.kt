@@ -81,6 +81,8 @@ class Cara(
     @param:StringRes val titulo: Int,
     val tipo: TipoCara = TipoCara.Datos,
     val icono: Icono? = null,
+    /** Un dato corto al lado de la flecha; al editar deja sitio a los mandos. */
+    val extra: String? = null,
     val contenido: @Composable ColumnScope.() -> Unit,
 )
 
@@ -167,6 +169,7 @@ private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
             if (!marco.corta) Spacer(Modifier.width(4.dp))
             Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, mandos.nombre), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
         } else if (!marco.corta && abre && !mensaje) {
+            cara.extra?.let { Text(it, style = StmType.detalle, color = tono.texto2, maxLines = 1) }
             // Toda la tarjeta abre: la flecha solo lo enseña.
             Redondo(Iconos.arrowUpRight, null, tono)
         }
