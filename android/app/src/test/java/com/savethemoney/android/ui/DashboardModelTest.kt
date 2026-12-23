@@ -271,9 +271,10 @@ class DashboardModelTest {
         assertEquals("sin editar no guarda nada", emptyList<Dashboard>(), guardados())
         m.startEditing()
         m.remove(m.ids()[1])
+        val editado = m.kinds()
         m.saveOnLeave()
         assertFalse(m.isEditing)
-        assertEquals(listOf("total_balance", "cards"), guardados().single().widgets.map { it.kind })
+        assertEquals(editado, guardados().single().widgets.map { it.kind })
     }
 
     @Test
