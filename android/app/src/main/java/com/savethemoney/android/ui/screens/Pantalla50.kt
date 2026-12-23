@@ -106,8 +106,8 @@ fun Pantalla50(nav: Nav) {
     LaunchedEffect(devuelto, action.error) {
         if (devuelto != null || action.error != null) {
             delay(duracion)
-            devuelto = null
-            action.error = null
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
+            if (action.error != null) action.error = null else devuelto = null
         }
     }
     val aviso: (@Composable () -> Unit)? = when {
