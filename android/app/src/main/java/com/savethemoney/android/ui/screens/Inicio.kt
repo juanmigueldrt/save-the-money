@@ -154,8 +154,8 @@ fun Pantalla04(nav: Nav) {
             action.error = null
             panel.notice = null
             hecho = null
-            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
-            if (conDeshacer) panel.forgetMove()
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez. También si el tiempo se acaba deshaciendo.
+            if (conDeshacer && !action.busy) panel.forgetMove()
         }
     }
     StmScreen(

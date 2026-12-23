@@ -81,15 +81,37 @@ enum ScreenshotMode {
             try await prepareInvestments(services.investments, household: household.id, account: account.id, today: today)
             try await prepareCard(services, household: household.id, payFrom: account.id,
                                   shopping: first(.expense, .wants), today: today)
-            // Llega hoy y espera confirmación en Movimientos.
-            _ = try await services.recurring.createRecurring(
-                RecurringSeries(householdId: household.id, name: "Gimnasio", amount: Money(minor: 2_499), accountId: account.id, startsOn: today))
+            try await preparePayments(services.recurring, household: household.id, account: account.id, today: today)
             try await preparePanel(services, household: household.id, today: today)
         } catch {
             // Si algo falla, la app queda en la pantalla de entrar, como sin este modo.
         }
         await session.start()
         await showPanelState(session)
+    }
+
+    /// Un pago fijo en cada estado: los que ya tienen su movimiento salen pagados; el resto, según su día.
+    private static func preparePayments(_ service: any RecurringService, household: UUID, account: UUID, today: CalendarDay) async throws {
+        let month = MonthKey(today).firstDay
+        func add(_ name: String, _ kind: RecurringKind, _ amount: Int, _ start: CalendarDay, once: Bool = false, account: UUID? = account,
+                 asks: Bool = true) async throws {
+            _ = try await service.createRecurring(RecurringSeries(
+                householdId: household, name: name, kind: kind, amount: Money(minor: amount), accountId: account, startsOn: start,
+                endsOn: once ? start : nil, createsPending: asks, pendingFrom: min(start, today)))
+        }
+        try await add("Nómina", .income, 210_000, month)
+        try await add("Alquiler", .essential, 75_000, min(month.adding(days: 1), today))
+        try await add("Suscripción de música", .subscription, 1_299, min(month.adding(days: 7), today))
+        // Vencidos: uno del mes pasado y otro de hace unos días. De este último no se sabe: no pide confirmación.
+        try await add("Seguro del coche", .essential, 18_000, month.adding(days: -6), once: true)
+        try await add("Comunidad", .essential, 5_500, today.adding(days: -3))
+        try await add("Nube", .subscription, 299, today.adding(days: -5), asks: false)
+        try await add("Gimnasio", .subscription, 2_499, today)
+        // Sin cuenta: al marcarlo se elige.
+        try await add("Luz", .essential, 6_420, today.adding(days: 2), account: nil)
+        try await add("Matrícula", .essential, 25_000, today.adding(days: 5), once: true)
+        try await add("Clases particulares", .income, 12_000, today.adding(days: 6))
+        try await add("Periódico", .subscription, 499, today.adding(days: 8))
     }
 
     private static func preparePanel(_ services: AppServices, household: UUID, today: CalendarDay) async throws {
@@ -112,8 +134,12 @@ enum ScreenshotMode {
         guard let backend = services.finance as? InMemoryBackend else { return }
         switch panelState {
         // Una lectura cancelada no es un fallo: se queda cargando.
-        case .cargando: await backend.failCalls("dashboards(in:)", with: CancellationError())
-        case .error: await backend.failCalls("accounts(in:)")
+        case .cargando:
+            await backend.failCalls("dashboards(in:)", with: CancellationError())
+            await backend.failCalls("recurringSeries(in:)", with: CancellationError())
+        case .error:
+            await backend.failCalls("accounts(in:)")
+            await backend.failCalls("recurringCharges(in:)")
         case .sinTablas: await backend.failCalls("dashboards(in:)", with: AppError.unknown("PGRST205"))
         default: break
         }

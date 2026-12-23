@@ -35,6 +35,7 @@ struct PanelView: View {
         content
             .navigationDestination(item: $opened) { section in
                 switch section {
+                case .payments: PaymentsView()
                 case .budget: BudgetView()
                 case .creditCards: CreditCardsView()
                 default: NetWorthView()
@@ -42,7 +43,9 @@ struct PanelView: View {
             }
             .sheet(item: $sheet) { sheetContent($0) }
             .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
-            .overlay(alignment: .bottom) { PanelSnackbar() }
+            .overlay(alignment: .bottom) {
+                if let notice = dashboards.notice { Snackbar(text: notice) { dashboards.notice = nil } }
+            }
             // Presupuesto comparte su modelo: si se quedó en otro periodo, aquí hace falta el de hoy.
             .task { if !budgets.isCurrentPeriod { await budgets.showCurrent() } }
             // Salir del panel sin pulsar «Listo» guarda igual.

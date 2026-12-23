@@ -30,6 +30,7 @@ extension WidgetKind {
     var title: String {
         switch self {
         case .totalBalance: String(localized: "Saldo total")
+        case .payments: String(localized: "Pagos")
         case .budget: String(localized: "Presupuesto")
         case .cards: String(localized: "Tarjetas")
         }
@@ -38,6 +39,7 @@ extension WidgetKind {
     var detail: String {
         switch self {
         case .totalBalance: String(localized: "Tus cuentas y lo del mes")
+        case .payments: String(localized: "Mes, semana o próximo pago")
         case .budget: String(localized: "Lo que queda")
         case .cards: String(localized: "Gasto y próximo cargo")
         }
@@ -46,6 +48,7 @@ extension WidgetKind {
     var systemImage: String {
         switch self {
         case .totalBalance: "banknote"
+        case .payments: AppSection.payments.systemImage
         case .budget: AppSection.budget.systemImage
         case .cards: AppSection.creditCards.systemImage
         }
@@ -54,12 +57,13 @@ extension WidgetKind {
     var section: AppSection {
         switch self {
         case .totalBalance: .netWorth
+        case .payments: .payments
         case .budget: .budget
         case .cards: .creditCards
         }
     }
 
-    var prefersContrast: Bool { self == .budget }
+    var prefersContrast: Bool { self == .payments || self == .budget }
 }
 
 extension WidgetSize {

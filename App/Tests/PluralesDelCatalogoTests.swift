@@ -14,6 +14,7 @@ final class PluralesDelCatalogoTests: XCTestCase {
         pin({ String(localized: "\($0) días antes") }, "1 día antes", "2 días antes")
         pin({ String(localized: "\($0) planes activos") }, "1 plan activo", "2 planes activos")
         pin({ String(localized: "\($0) seleccionados") }, "1 seleccionado", "2 seleccionados")
+        pin({ String(localized: "\($0) vencidos") }, "1 vencido", "2 vencidos")
         pin({ String(localized: "\($0) widgets") }, "1 widget", "2 widgets")
         pin({ String(localized: "Durante \($0) cargos") }, "Durante 1 cargo", "Durante 2 cargos")
         pin({ String(localized: "Editar \($0) movimientos") }, "Editar 1 movimiento", "Editar 2 movimientos")
