@@ -55,7 +55,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -75,6 +77,7 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -360,7 +363,9 @@ fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, o
     }
 }
 
-/** Un nombre, de un panel o de una persona, con su etiqueta encima y la ayuda o el error debajo. */
+/**
+ * Un campo con su etiqueta encima y la ayuda o el error debajo: un nombre, una nota de varias [lineas] o, con [dinero], un importe.
+ */
 @Composable
 fun CampoNombre(
     etiqueta: String,
@@ -371,6 +376,8 @@ fun CampoNombre(
     modifier: Modifier = Modifier,
     foco: Boolean = false,
     icono: Icono? = null,
+    lineas: Int = 1,
+    dinero: Boolean = false,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
@@ -396,8 +403,14 @@ fun CampoNombre(
                     if (it.text != valor) onValueChange(it.text)
                 },
                 Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
-                singleLine = true, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                // En una nota, la tecla de acción cambia de línea.
+                keyboardOptions = if (dinero) {
+                    KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
+                } else {
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default)
+                },
+                visualTransformation = if (dinero) ConEuro else VisualTransformation.None,
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
             )
             if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)

@@ -509,6 +509,30 @@ interface FinanceService {
 
     /** Repetirlo no falla. */
     suspend fun deleteLoan(id: String)
+
+    /** Las juntas propias del hogar, también las archivadas. */
+    suspend fun savingsCircles(householdId: String): List<SavingsCircle>
+
+    /**
+     * Crea una junta (RPC `create_savings_circle`). Repetirlo devuelve la guardada sin tocarla si coinciden nombre y tipo; si no,
+     * falla con [TransferDraft.STORED_WITH_OTHER_DATA].
+     */
+    suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle
+
+    /** Cambia la junta, también su orden, su cobro y si está archivada, si sigue en la versión leída; si no, [AppError.MovementChanged]. */
+    suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle
+
+    /** Borra la junta con sus aportes. Repetirlo no falla. */
+    suspend fun deleteSavingsCircle(id: String)
+
+    /** Los aportes propios a todas las juntas del hogar. */
+    suspend fun circleContributions(householdId: String): List<CircleContribution>
+
+    /** Apunta un aporte. Repetirlo vale con la misma junta, importe y día. */
+    suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution
+
+    /** Repetirlo no falla. */
+    suspend fun deleteCircleContribution(id: String)
 }
 
 /**
@@ -626,6 +650,8 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         trades.dropMine({ it.householdId }, { it.id })
         plans.dropMine({ it.householdId }, { it.id })
         loans.dropMine({ it.householdId }, { it.id })
+        circles.dropMine({ it.householdId }, { it.id })
+        circleContributions.dropMine({ it.householdId }, { it.id })
         if (withDashboards) dashboards.dropMine({ it.householdId }, { it.id })
     }
 
@@ -1026,6 +1052,68 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         val householdId = loans.firstOrNull { it.id == id }?.householdId ?: return
         val mine = mine(householdId)
         loans.removeAll { it.id == id && mine(it.id) }
+    }
+
+    private val circles = mutableListOf<SavingsCircle>()
+    private val circleContributions = mutableListOf<CircleContribution>()
+
+    override suspend fun savingsCircles(householdId: String): List<SavingsCircle> {
+        val mine = mine(householdId)
+        return circles.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle {
+        val user = creator(circle.householdId)
+        circle.issue?.let(::fail)
+        val clean = circle.clean
+        // Repetir el alta solo vale con el mismo hogar, nombre y tipo.
+        replayed(circles.firstOrNull { it.id == circle.id }, circle.id, mine(circle.householdId)) {
+            it.householdId == clean.householdId && it.name == clean.name && it.kind == clean.kind
+        }?.let { return it }
+        // Como `create_savings_circle`: nace sin cobrar y sin archivar.
+        return clean.copy(payoutReceivedOn = null, archivedAt = null, updatedAt = nextVersion()).also {
+            circles += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle {
+        circle.issue?.let(::fail)
+        val stored = requireCurrent(circles.firstOrNull { it.id == circle.id }, circle.id, { it.householdId }, { it.updatedAt }, circle.updatedAt)
+        val saved = circle.clean.copy(kind = stored.kind, updatedAt = nextVersion())
+        circles.replaceAll { if (it.id == saved.id) saved else it }
+        return saved
+    }
+
+    override suspend fun deleteSavingsCircle(id: String) {
+        val householdId = circles.firstOrNull { it.id == id }?.householdId ?: return
+        if (!mine(householdId)(id)) return
+        circles.removeAll { it.id == id }
+        circleContributions.removeAll { it.circleId == id }
+    }
+
+    override suspend fun circleContributions(householdId: String): List<CircleContribution> {
+        val mine = mine(householdId)
+        return circleContributions.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution {
+        val user = creator(contribution.householdId)
+        contribution.issue?.let(::fail)
+        val mine = mine(contribution.householdId)
+        if (circles.none { it.id == contribution.circleId && it.householdId == contribution.householdId && mine(it.id) }) throw AppError.Unknown("junta de otra persona")
+        replayed(circleContributions.firstOrNull { it.id == contribution.id }, contribution.id, mine) {
+            it.circleId == contribution.circleId && it.amountMinor == contribution.amountMinor && it.madeOn == contribution.madeOn
+        }?.let { return it }
+        return contribution.also {
+            circleContributions += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun deleteCircleContribution(id: String) {
+        val householdId = circleContributions.firstOrNull { it.id == id }?.householdId ?: return
+        if (mine(householdId)(id)) circleContributions.removeAll { it.id == id }
     }
 
     override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {

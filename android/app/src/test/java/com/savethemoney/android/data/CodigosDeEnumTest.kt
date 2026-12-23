@@ -34,6 +34,13 @@ class CodigosDeEnumTest {
         assertEquals(mapOf("Savings" to "savings", "Debt" to "debt"), codigos<GoalKind>())
     }
 
+    // check de savings_circles.kind y .cadence
+    @Test
+    fun laFormaYLaCadenciaDeUnaJuntaVanComoSuCheckDeLaTabla() {
+        assertEquals(mapOf("Pot" to "pot", "Rotating" to "rotating"), codigos<CircleKind>())
+        assertEquals(mapOf("Week" to "week", "Fortnight" to "fortnight", "Month" to "month"), codigos<CircleCadence>())
+    }
+
     // card_payment_mode: ('full', 'fixed', 'minimum')
     @Test
     fun elModoDePagoDeLaTarjetaVaComoSuEnumeradoDePostgres() {

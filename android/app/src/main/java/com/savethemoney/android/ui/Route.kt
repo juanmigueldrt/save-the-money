@@ -5,7 +5,7 @@ import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 
 /**
- * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–52).
+ * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–56).
  *
  * Los argumentos son ids y enums, nunca filas, importes ni nombres: la pantalla busca la fila al pintarse, así ve siempre
  * lo último. Si el id ya no está (se borró o aún no ha cargado, p. ej. tras cerrar Android la app), la pantalla lo dice y
@@ -135,6 +135,20 @@ sealed class Route(val screen: Int) {
     }
     data object Suscripciones : Route(52)
 
+    /** Ahorro, abierto por las juntas ([Metas] lo abre por las metas). */
+    data object Juntas : Route(53)
+    data class Junta(val circleId: String) : Route(54) {
+        override val args get() = listOf(circleId)
+    }
+
+    /** Nueva junta o editar [circleId]; con [orden], solo quién cobra cuándo. */
+    data class FormJunta(val circleId: String? = null, val orden: Boolean = false) : Route(55) {
+        override val args get() = listOf(circleId, "$orden")
+    }
+    data class AportarJunta(val circleId: String) : Route(56) {
+        override val args get() = listOf(circleId)
+    }
+
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
 
@@ -142,7 +156,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 52
+        const val LAST = 56
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -201,6 +215,10 @@ sealed class Route(val screen: Int) {
                 50 -> Prestado
                 51 -> FormPrestamo(a[0], a[1]?.let(LoanDirection::valueOf))
                 52 -> Suscripciones
+                53 -> Juntas
+                54 -> Junta(a[0]!!)
+                55 -> FormJunta(a[0], a[1]!!.toBooleanStrict())
+                56 -> AportarJunta(a[0]!!)
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

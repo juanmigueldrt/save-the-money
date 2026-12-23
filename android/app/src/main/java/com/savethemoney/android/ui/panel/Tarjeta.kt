@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.WidgetSize
+import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.tap
@@ -88,6 +89,10 @@ class Cara(
     val extra: String? = null,
     /** Lo mismo con un importe, con su signo. */
     val importe: Long? = null,
+    /** El nombre propio de lo que enseña, en vez del [titulo]. */
+    val nombre: String? = null,
+    /** Lo que abre, si no es la sección de la tarjeta. */
+    val abre: Route? = null,
     val contenido: @Composable ColumnScope.() -> Unit,
 )
 
@@ -143,7 +148,7 @@ fun Tarjeta(
 private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
     val tono = marco.tono
     // Al editar, los botones dejan menos sitio: va el nombre corto, que además no cambia con los datos.
-    val titulo = mandos?.nombre ?: stringResource(cara.titulo)
+    val titulo = mandos?.nombre ?: cara.nombre ?: stringResource(cara.titulo)
     val mensaje = cara.tipo == TipoCara.Mensaje
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (marco.corta && mandos == null) 24.dp else 32.dp),

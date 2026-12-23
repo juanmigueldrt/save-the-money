@@ -69,6 +69,7 @@ class FinanceModel(
     val investments = InvestmentModel(household, service, notifier, today)
     val dashboards = DashboardModel(household, service, openPanel)
     val loans = LoanModel(household, service, notifier, today)
+    val circles = CircleModel(household, service, today)
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -170,9 +171,10 @@ class FinanceModel(
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() = coroutineScope {
-        // Aparte: que falten los paneles o los préstamos no toca los datos, ni al revés.
+        // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
         launch { dashboards.load() }
         launch { loans.load() }
+        launch { circles.load() }
         loadData()
     }
 

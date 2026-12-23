@@ -272,7 +272,7 @@ private fun AccionesPrestamo(prestamo: Loan, onDevuelto: () -> Unit, onReabrir: 
 
 /** Dos botones lado a lado o, con la letra grande, uno debajo de otro. */
 @Composable
-private fun DosBotones(modifier: Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) {
+internal fun DosBotones(modifier: Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) {
     if (letraGrande()) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             uno(Modifier.fillMaxWidth())

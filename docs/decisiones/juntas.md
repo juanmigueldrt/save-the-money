@@ -1,6 +1,6 @@
 # Juntas (ORC-424)
 
-Estado: servidor hecho (`20261221130000_orc424_juntas.sql`, pruebas en `32_orc424_juntas.test.sql`). Las apps todavía no lo usan.
+Estado: servidor hecho (`20261221130000_orc424_juntas.sql`, pruebas en `32_orc424_juntas.test.sql`). Android tiene las pantallas y las tarjetas del panel. iPhone y Mac, pendiente.
 
 ## Decisión del dueño (2026-12-21)
 
@@ -28,7 +28,15 @@ Estado: servidor hecho (`20261221130000_orc424_juntas.sql`, pruebas en `32_orc42
 
 Los importes van en la moneda del hogar ([varias-monedas.md](varias-monedas.md)). El tipo no cambia después de crearla.
 
-Lo demás se calcula en la app: progreso (aportes frente a «Tu parte»), lo que cobra en su turno (`contribution_minor` × número de turnos), cuándo le toca, cuánto lleva puesto y cuánto le falta. Cuando las apps lo enseñen, esas reglas van con un vector en `testdata/vectors/`.
+Lo demás se calcula en la app: progreso (aportes frente a «Tu parte»), lo que cobra en su turno (`contribution_minor` × número de turnos), cuándo le toca, cuánto lleva puesto y cuánto le falta. Esas reglas están en `testdata/vectors/savings_circles.json`, para que iOS y Android den lo mismo.
+
+Reglas que eligió Android y son provisionales hasta que el dueño vea las capturas:
+
+- «15 días» son dos semanas exactas, para que caiga siempre el mismo día de la semana.
+- Un turno dura hasta el día antes del siguiente, y ese es el límite de «Tu aporte». No se guarda a qué turno va cada aporte: está al día quien lleva puesto lo de los turnos empezados.
+- En el bote común se propone lo mismo que la última vez, sin pasarse de lo que falta.
+- «Ya lo he recibido» se pregunta desde el día del turno propio; «Aún no me ha llegado» lo deshace, en el menú.
+- La tarjeta del panel enseña la primera junta de su forma, con las que siguen en marcha delante. Todavía no se puede elegir otra.
 
 ## Cómo escriben las apps
 
@@ -39,7 +47,7 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 - `create_savings_circle_contribution(contribution, household, circle, amount, made)`: un aporte repetido vale con la misma junta, importe y día.
 - Borrar una junta o un aporte: `delete` directo. Borrar una junta se lleva sus aportes.
 
-Se añaden a `testdata/vectors/rpc_escrituras.json` cuando una app las llame.
+Sus parámetros están en `testdata/vectors/rpc_juntas.json`, que hoy solo lee Android. Pasan a `rpc_escrituras.json` cuando iPhone y Mac las llamen: sus pruebas exigen entera esa lista.
 
 ## Al salir del hogar o empezar de cero
 

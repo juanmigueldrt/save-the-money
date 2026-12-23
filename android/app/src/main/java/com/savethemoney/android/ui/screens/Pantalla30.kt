@@ -47,6 +47,7 @@ private class Seccion(val icono: Icono, val nombre: String, val detalle: String,
 fun Pantalla30(nav: Nav) {
     val finance = LocalSession.current.finance
     val metas = finance?.planning?.goals.orEmpty().count { !it.isArchived }
+    val juntas = finance?.circles?.circles.orEmpty().count { !it.isArchived }
     val prestado = finance?.loans?.let { listOf(it.book(LoanDirection.OwedToMe), it.book(LoanDirection.IOwe)) }.orEmpty()
     val vencidos = prestado.sumOf { it.overdue.size }
     val pendientes = prestado.sumOf { it.open.size }
@@ -76,8 +77,12 @@ fun Pantalla30(nav: Nav) {
                     Route.Prestado,
                 ),
                 Seccion(
-                    Iconos.piggyBank, stringResource(R.string.metas_metas),
-                    if (metas == 0) stringResource(R.string.metas_fija_metas_y_cumplelas) else pluralStringResource(R.plurals.mas_metas, metas, metas), Route.Metas,
+                    Iconos.piggyBank, stringResource(R.string.metas_ahorro),
+                    listOfNotNull(
+                        if (metas > 0) pluralStringResource(R.plurals.mas_metas, metas, metas) else null,
+                        if (juntas > 0) pluralStringResource(R.plurals.mas_juntas, juntas, juntas) else null,
+                    ).joinToString(" · ").ifEmpty { stringResource(R.string.panel_ahorro_detalle) },
+                    if (metas == 0 && juntas > 0) Route.Juntas else Route.Metas,
                 ),
                 Seccion(Iconos.chartColumn, stringResource(R.string.flujo_flujo_de_caja), stringResource(R.string.flujo_de_donde_viene_y_a_donde), Route.Flujo),
             )

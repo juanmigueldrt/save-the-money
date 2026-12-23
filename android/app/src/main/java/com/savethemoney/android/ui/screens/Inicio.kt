@@ -201,11 +201,12 @@ private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno
         val kind = widget.known ?: return@RejillaPanel
         val ficha = kind.ficha
         val marco = marco(widget, panel.current.visible, grande)
+        val cara = kind.cara(marco, entorno)
         Tarjeta(
-            kind.cara(marco, entorno), marco, modifier,
+            cara, marco, modifier,
             mandos = if (panel.isEditing) Mandos(stringResource(ficha.titulo)) { onMenu(widget.id) } else null,
             arrastrando = arrastrada,
-            onOpen = { ficha.abrir(entorno.nav) },
+            onOpen = { cara.abre?.let(entorno.nav::go) ?: ficha.abrir(entorno.nav) },
         )
     }
 

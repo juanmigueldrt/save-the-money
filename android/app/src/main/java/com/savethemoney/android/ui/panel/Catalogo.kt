@@ -64,4 +64,7 @@ val WidgetKind.ficha: Ficha
         WidgetKind.Cards -> Ficha(R.string.tarjetas_tarjetas, R.string.panel_tarjetas_detalle, Iconos.creditCard, Tono.Normal) { it.go(Route.Tarjetas) }
         WidgetKind.Loans -> Ficha(R.string.prestado_prestado, R.string.panel_prestado_detalle, Iconos.handCoins, Tono.Normal) { it.go(Route.Prestado) }
         WidgetKind.Subscriptions -> Ficha(R.string.suscripciones_suscripciones, R.string.panel_suscripciones_detalle, Iconos.repeat, Tono.Normal) { it.go(Route.Suscripciones) }
+        WidgetKind.Savings -> Ficha(R.string.metas_ahorro, R.string.panel_ahorro_detalle, Iconos.piggyBank, Tono.Normal) { it.go(Route.Metas) }
+        WidgetKind.SavingsPot -> Ficha(R.string.panel_junta_bote, R.string.panel_junta_bote_detalle, Iconos.users, Tono.Normal) { it.go(Route.Juntas) }
+        WidgetKind.SavingsTurns -> Ficha(R.string.panel_junta_turnos, R.string.panel_junta_turnos_detalle, Iconos.users, Tono.Normal) { it.go(Route.Juntas) }
     }

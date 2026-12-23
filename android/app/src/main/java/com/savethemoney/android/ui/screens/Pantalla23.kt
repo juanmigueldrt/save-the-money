@@ -49,7 +49,6 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 /** 23 Detalle de meta: lo ahorrado, la proyección y las aportaciones. */
 @Composable
@@ -137,7 +136,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(4.dp))
         Text(importe(p.saved), style = StmType.displaySmall, color = c.onSurface)
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), (p.fraction * 100).roundToInt()), style = StmType.bodyMedium, color = c.onSurfaceVariant)
+        Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         GoalProgress(p.fraction)
         Spacer(Modifier.height(16.dp))

@@ -151,7 +151,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
 
 /** El importe en grande, con su moneda detrás y la línea de debajo. También hace cuentas («12,50+3»). */
 @Composable
-private fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: Boolean) {
+internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: Boolean) {
     val t = Stm.tokens
     val etiqueta = stringResource(R.string.comun_importe)
     var enfocado by remember { mutableStateOf(false) }
@@ -181,7 +181,7 @@ private fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: B
 }
 
 /** Añade « €» detrás de lo escrito, sin dejar poner ahí el cursor. */
-private val ConEuro = VisualTransformation { texto ->
+internal val ConEuro = VisualTransformation { texto ->
     if (texto.isEmpty()) {
         TransformedText(texto, OffsetMapping.Identity)
     } else {
@@ -197,7 +197,7 @@ private val ConEuro = VisualTransformation { texto ->
 
 /** Una fecha con su etiqueta encima; al tocarla se abre el calendario. */
 @Composable
-private fun CampoDia(etiqueta: String, valor: String, onClick: () -> Unit) {
+internal fun CampoDia(etiqueta: String, valor: String, onClick: () -> Unit) {
     val t = Stm.tokens
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)

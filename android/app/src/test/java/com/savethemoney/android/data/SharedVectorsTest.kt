@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.File
 import java.math.BigDecimal
@@ -345,6 +347,45 @@ class SharedVectorsTest {
             assertEquals(name, v.int("people"), book.people.size)
             assertEquals(name, v.str("next"), book.next?.id)
             assertEquals(name, v["overdue"]!!.jsonArray.map { it.jsonPrimitive.content }, book.overdue.map { it.id })
+        }
+    }
+
+    @Test
+    fun savingsCircles() {
+        val today = Json.parseToJsonElement(File("../../testdata/vectors/savings_circles.json").readText()).date("today")
+        for (v in load("savings_circles.json")) {
+            val name = v.str("name")
+            fun text(key: String) = v[key]?.jsonPrimitive?.contentOrNull
+            val circle = SavingsCircle(
+                name, "home", name, if (v.str("kind") == "pot") CircleKind.Pot else CircleKind.Rotating,
+                when (v.str("cadence")) {
+                    "week" -> CircleCadence.Week
+                    "fortnight" -> CircleCadence.Fortnight
+                    else -> CircleCadence.Month
+                },
+                v.str("starts"), myTargetMinor = text("my_target")?.toLong(), contributionMinor = text("contribution")?.toLong(),
+                turns = v["turns"]?.jsonArray?.map { it.jsonPrimitive.content }, myTurn = text("my_turn")?.toInt(), payoutReceivedOn = text("received"),
+            )
+            val puts = v["contributions"]!!.jsonArray.mapIndexed { i, c -> CircleContribution("$i", "home", name, c.jsonArray[1].jsonPrimitive.content.toLong(), c.jsonArray[0].jsonPrimitive.content) }
+            val p = CircleProgress(circle, puts, today)
+            assertNull(name, circle.issue)
+            assertEquals(name, v.long("put"), p.put)
+            assertEquals(name, v.long("remaining"), p.remaining)
+            assertEquals(name, v.int("percent"), p.percent)
+            assertEquals(name, text("suggested")?.toLong(), p.suggested)
+            if (circle.kind == CircleKind.Pot) {
+                assertEquals(name, text("next"), p.nextDay?.toString())
+                continue
+            }
+            assertEquals(name, v.long("payout"), p.payout)
+            assertEquals(name, v.int("turn"), p.currentTurn)
+            assertEquals(name, text("ends"), p.turnEnds?.toString())
+            assertEquals(name, text("finished").toBoolean(), p.isFinished)
+            assertEquals(name, text("collector"), p.collector)
+            assertEquals(name, text("my_day"), p.myDay?.toString())
+            assertEquals(name, text("awaits").toBoolean(), p.awaitsPayout)
+            assertEquals(name, v.long("due"), p.due)
+            assertEquals(name, v.long("late"), p.late)
         }
     }
 

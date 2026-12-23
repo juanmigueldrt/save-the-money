@@ -369,6 +369,34 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.from("loans").delete { filter { eq("id", id) } }
     }
 
+    override suspend fun savingsCircles(householdId: String): List<SavingsCircle> = allRows("savings_circles", CIRCLE, householdId, "name")
+
+    override suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle = backend.mapped {
+        circle.issue?.let(::fail)
+        client.saved(RpcEscrituras.createSavingsCircle(circle), CIRCLE).decodeSingle()
+    }
+
+    override suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle = backend.mapped {
+        circle.issue?.let(::fail)
+        client.saved(RpcEscrituras.updateSavingsCircle(circle), CIRCLE).decodeSingle()
+    }
+
+    override suspend fun deleteSavingsCircle(id: String) = backend.mapped<Unit> {
+        client.from("savings_circles").delete { filter { eq("id", id) } }
+    }
+
+    override suspend fun circleContributions(householdId: String): List<CircleContribution> =
+        allRows("savings_circle_contributions", CIRCLE_CONTRIBUTION, householdId, "made_on")
+
+    override suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution = backend.mapped {
+        contribution.issue?.let(::fail)
+        client.saved(RpcEscrituras.createCircleContribution(contribution), CIRCLE_CONTRIBUTION).decodeSingle()
+    }
+
+    override suspend fun deleteCircleContribution(id: String) = backend.mapped<Unit> {
+        client.from("savings_circle_contributions").delete { filter { eq("id", id) } }
+    }
+
     override suspend fun resetHousehold(householdId: String) = backend.mapped<Unit> {
         client.postgrest.rpc("reset_household", buildJsonObject { put("target_household", householdId) })
     }
@@ -713,6 +741,8 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"
         const val DASHBOARD = "id,household_id,name,position,updated_at"
         const val LOAN = "id,household_id,direction,person,amount_minor,lent_on,due_on,remind,settled_on,note,updated_at"
+        const val CIRCLE = "id,household_id,name,kind,cadence,starts_on,my_target_minor,people,contribution_minor,turns,my_turn,payout_received_on,note,archived_at,updated_at"
+        const val CIRCLE_CONTRIBUTION = "id,household_id,circle_id,amount_minor,made_on"
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
         const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"

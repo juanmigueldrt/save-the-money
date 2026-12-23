@@ -322,4 +322,49 @@ internal object RpcEscrituras {
     fun createLoan(loan: Loan) = RpcCall("create_loan", loan.params().with("household", loan.householdId))
 
     fun updateLoan(loan: Loan) = RpcCall("update_loan", loan.params().with("seen", loan.updatedAt).with("settled", loan.settledOn))
+
+    fun createSavingsCircle(circle: SavingsCircle) = RpcCall(
+        "create_savings_circle",
+        buildJsonObject {
+            circle.clean.params().forEach { (key, value) -> put(key, value) }
+            put("household", circle.householdId)
+            put("circle_kind", Json.encodeToJsonElement(circle.kind))
+        },
+    )
+
+    /** El tipo no va: no cambia después de crearla. */
+    fun updateSavingsCircle(circle: SavingsCircle) = RpcCall(
+        "update_savings_circle",
+        buildJsonObject {
+            circle.clean.params().forEach { (key, value) -> put(key, value) }
+            put("seen", circle.updatedAt)
+            put("received", circle.payoutReceivedOn)
+            put("archived", circle.archivedAt)
+        },
+    )
+
+    /** Lo que comparten create_savings_circle y update_savings_circle. */
+    private fun SavingsCircle.params() = buildJsonObject {
+        put("circle", id)
+        put("label", name)
+        put("cadence_kind", Json.encodeToJsonElement(cadence))
+        put("starts", startsOn)
+        put("my_target", myTargetMinor)
+        put("people_count", people)
+        put("contribution", contributionMinor)
+        put("turn_names", Json.encodeToJsonElement(turns))
+        put("mine", myTurn)
+        put("remark", note)
+    }
+
+    fun createCircleContribution(contribution: CircleContribution) = RpcCall(
+        "create_savings_circle_contribution",
+        buildJsonObject {
+            put("contribution", contribution.id)
+            put("household", contribution.householdId)
+            put("circle", contribution.circleId)
+            put("amount", contribution.amountMinor)
+            put("made", contribution.madeOn)
+        },
+    )
 }

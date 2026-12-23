@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.Loan
 import com.savethemoney.android.data.LoanBook
@@ -120,6 +121,26 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
                 Suscripciones(datos, marco) { iconoPago(it.series, finance.category(it.series.categoryId)) }
             }
         }
+        WidgetKind.Savings -> cara(
+            marco, entorno, datosAhorro(finance), R.string.metas_no_llegan,
+            Vacia(R.string.metas_sin_metas_todavia, R.string.panel_pon_un_objetivo, R.string.metas_crear) { nav.go(Route.FormMeta()) },
+        ) { datos ->
+            // En 1x1 y con la letra grande cabe una sola meta: la tarjeta lleva su nombre y la abre.
+            val meta = datos.goals.first().goal.takeIf { marco.corta || marco.grande }
+            Cara(ficha.titulo, nombre = meta?.trimmedName, abre = meta?.let { Route.Meta(it.id) }) { Ahorro(datos, marco) }
+        }
+        WidgetKind.SavingsPot, WidgetKind.SavingsTurns -> {
+            val forma = if (this == WidgetKind.SavingsPot) CircleKind.Pot else CircleKind.Rotating
+            cara(
+                marco, entorno, datosJunta(finance, forma), R.string.juntas_no_llegan,
+                Vacia(R.string.juntas_sin_juntas, R.string.panel_apunta_lo_que_pones, R.string.juntas_crear) { nav.go(Route.FormJunta()) },
+            ) { junta ->
+                val aportar = { nav.go(Route.AportarJunta(junta.circle.id)) }
+                Cara(ficha.titulo, nombre = junta.circle.trimmedName, abre = Route.Junta(junta.circle.id)) {
+                    if (forma == CircleKind.Pot) JuntaBote(junta, finance.today(), marco, aportar) else JuntaTurnos(junta, marco, aportar)
+                }
+            }
+        }
     }
 }
 
@@ -131,6 +152,7 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.Cards -> FormaEsqueleto.Tarjetas
         WidgetKind.Payments -> FormaEsqueleto.Calendario
         WidgetKind.Loans, WidgetKind.Subscriptions -> FormaEsqueleto.Filas
+        WidgetKind.Savings, WidgetKind.SavingsPot, WidgetKind.SavingsTurns -> FormaEsqueleto.Grupos
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }
@@ -316,7 +338,7 @@ private fun DosDatos(marco: Marco, uno: @Composable (Modifier) -> Unit, otro: @C
 }
 
 @Composable
-private fun Linea(marco: Marco) =
+internal fun Linea(marco: Marco) =
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (marco.tono == Tono.Contraste) Stm.tokens.contrasteRelleno else Stm.tokens.borde))
 
 @Composable

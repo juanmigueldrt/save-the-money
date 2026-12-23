@@ -4,7 +4,11 @@ import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
+import com.savethemoney.android.data.CircleKind
+import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.CreditCardSummary
+import com.savethemoney.android.data.GoalKind
+import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
@@ -111,6 +115,22 @@ data class DatosSuscripciones(val today: LocalDate, val list: SubscriptionList)
 fun datosSuscripciones(finance: FinanceModel): EstadoTarjeta<DatosSuscripciones> {
     val list = finance.planning.subscriptions
     return estado(finance.planning.seriesLoaded, finance.isLoading, list.ranking.isEmpty()) { DatosSuscripciones(finance.today(), list) }
+}
+
+/** Ahorro: las metas, primero las que siguen abiertas, y la junta de bote común que se enseña debajo, si hay. */
+data class DatosAhorro(val today: LocalDate, val goals: List<GoalProgress>, val pot: CircleProgress?)
+
+fun datosAhorro(finance: FinanceModel): EstadoTarjeta<DatosAhorro> {
+    val goals = finance.planning.progress.filter { it.goal.kind == GoalKind.Savings }.sortedBy { it.isReached }
+    return estado(finance.planning.seriesLoaded, finance.isLoading, goals.isEmpty()) {
+        DatosAhorro(finance.today(), goals, finance.circles.active.firstOrNull { it.circle.kind == CircleKind.Pot && !it.isComplete })
+    }
+}
+
+/** La junta de esa forma que enseña su tarjeta: la primera de la lista, con las que siguen en marcha delante. */
+fun datosJunta(finance: FinanceModel, kind: CircleKind): EstadoTarjeta<CircleProgress> {
+    val junta = finance.circles.active.firstOrNull { it.circle.kind == kind }
+    return estado(finance.circles.isLoaded, finance.circles.isLoading || finance.isLoading, junta == null) { junta!! }
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */

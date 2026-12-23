@@ -129,7 +129,7 @@ private fun BotonDestino(tab: Tab, activo: Boolean, estrecha: Boolean, avisa: Bo
     }
 }
 
-/** «Añadir», desde «+»: solo lo que la app ya sabe apuntar. Las juntas entran con su sección (ORC-428). */
+/** «Añadir», desde «+»: solo lo que la app ya sabe apuntar. */
 @Composable
 internal fun BoxScope.HojaCrear(nav: Nav, onDismiss: () -> Unit) {
     val sinCuentas = LocalSession.current.finance?.activeAccounts.isNullOrEmpty()
@@ -147,6 +147,7 @@ internal fun BoxScope.HojaCrear(nav: Nav, onDismiss: () -> Unit) {
             FilaGrande(Iconos.repeat, stringResource(R.string.anadir_suscripcion), stringResource(R.string.anadir_suscripcion_detalle)) { abre(Route.FormPagoFijo(kind = RecurringKind.Subscription)) }
             FilaGrande(Iconos.handCoins, stringResource(R.string.anadir_prestamo), stringResource(R.string.anadir_prestamo_detalle)) { abre(Route.FormPrestamo()) }
             FilaGrande(Iconos.piggyBank, stringResource(R.string.anadir_meta), stringResource(R.string.anadir_meta_detalle)) { abre(Route.FormMeta()) }
+            FilaGrande(Iconos.users, stringResource(R.string.anadir_junta), stringResource(R.string.anadir_junta_detalle)) { abre(Route.FormJunta()) }
         }
     }
 }

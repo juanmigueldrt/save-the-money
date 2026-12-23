@@ -56,6 +56,9 @@ class NavTest {
             Route.Prestado,
             Route.FormPrestamo(direction = LoanDirection.IOwe),
             Route.Suscripciones,
+            Route.Juntas,
+            Route.FormJunta(),
+            Route.FormJunta("j1", orden = true),
         )
         rutas.forEach(nav::go)
 
@@ -98,6 +101,7 @@ class NavTest {
         13 -> "13|t1|m1"
         21 -> "21|s1|Income"
         51 -> "51|l1|IOwe"
+        55 -> "55|j1|true"
         else -> "$n|x1"
     }
 }

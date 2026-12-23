@@ -278,6 +278,8 @@ class GoalProgress(val goal: Goal, contributions: List<GoalContribution>, today:
     val neededMonthly: Long?
 
     val fraction: Float get() = if (goal.targetMinor > 0) (saved.toDouble() / goal.targetMinor).coerceIn(0.0, 1.0).toFloat() else 0f
+    /** Hacia abajo: 100 solo cuando está todo. */
+    val percent: Int get() = if (goal.targetMinor > 0) (saved * 100 / goal.targetMinor).coerceIn(0, 100).toInt() else 0
     val isReached: Boolean get() = remaining == 0L
     val isOnTrack: Boolean? get() = if (neededMonthly != null && monthlyPace != null) monthlyPace >= neededMonthly else null
 
