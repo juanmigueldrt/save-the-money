@@ -97,6 +97,7 @@ class PlanningModel(
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() {
         val turn = turns.next()
+        val before = moving.keys.toList()
         var loaded = false
         try {
             coroutineScope {
@@ -122,6 +123,8 @@ class PlanningModel(
             turns.store(::charges, service.recurringCharges(household.id), turn)
             chargesLoaded = true
         }
+        // Lo apuntado antes de esta lectura que no cambió de día: el guardado no llegó.
+        if (loaded) before.forEach(::forgetSettled)
         // Si la carga falla, los avisos ya programados se quedan como estaban.
         if (loaded) reschedule()
     }
@@ -364,6 +367,7 @@ class PlanningModel(
             moveCharge(saved)
         }
         quietly { finishMove(saved.id) }
+        forgetSettled(saved.id)
         reschedule()
     }
 
@@ -415,7 +419,7 @@ class PlanningModel(
             moving -= seriesId
             return
         }
-        // El cambio no ha llegado al servidor, o ha vuelto a su día.
+        // Ya está en su día, o el cambio llegó y aún no se ha leído: lo quita [forgetSettled].
         if (paid.due == item.startDay) return
         fun stored() = charges.firstOrNull { it.seriesId == item.id && it.due == item.startDay }
         if (stored() == null) {
@@ -428,6 +432,12 @@ class PlanningModel(
         if (moved.status != ChargeStatus.Confirmed) put(service.updateCharge(moved, ChargeStatus.Confirmed, paid.transactionId))
         put(service.updateCharge(paid, ChargeStatus.Skipped, null))
         moving -= seriesId
+    }
+
+    /** Quita de [moving] un pago que está en el día de su cargo pagado. Solo con la serie recién leída o guardada. */
+    private fun forgetSettled(seriesId: String) {
+        val paid = moving[seriesId]?.let { id -> charges.firstOrNull { it.id == id } } ?: return
+        if (series.any { it.id == seriesId && it.startDay == paid.due }) moving -= seriesId
     }
 
     /** Acaba el cambio de día que [seriesId] tuviera a medias, con los cargos recién leídos. false si no había ninguno; lanza si no puede. */

@@ -34,14 +34,20 @@ class PagosTest {
         var fallaCrearCargo = false
         var fallaCambiarA: ChargeStatus? = null
         var pierdeCambio = false
+        var fallaCambio = false
+        var lecturasDeCargos = 0
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
             if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
 
         override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
-        override suspend fun updateRecurring(series: RecurringSeries) = real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
+        override suspend fun updateRecurring(series: RecurringSeries) =
+            if (fallaCambio) throw AppError.Network else real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
 
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
-        override suspend fun recurringCharges(householdId: String) = if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
+        override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
+            lecturasDeCargos++
+            return if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
+        }
 
         override suspend fun confirmCharge(chargeId: String, draft: MovementDraft) =
             real.confirmCharge(chargeId, draft).also { if (pierdeConfirmacion) throw AppError.Network }
@@ -296,6 +302,24 @@ class PagosTest {
         servidor.pierdeCambio = false
         finance.load()
         sigueSiendoUnSoloPago("Matrícula", servidor.deEsteMes().single().id)
+    }
+
+    /** El cambio no llegó: sigue pagado en su día y no queda nada que acabar en cada carga. */
+    @Test
+    fun siElCambioDeDiaNoLlegaNoSeQuedaApuntado() = runBlocking {
+        prepara()
+        try {
+            cortaElCambioDeDia("Matrícula") { servidor.fallaCambio = it }
+            fail("tenía que fallar")
+        } catch (e: AppError) {
+            assertEquals(AppError.Network, e)
+        }
+        servidor.lecturasDeCargos = 0
+        finance.load()
+        assertEquals("una sola lectura de los cargos", 1, servidor.lecturasDeCargos)
+        val pago = delMes().single()
+        assertEquals(LocalDate.of(2026, 12, 22), pago.due)
+        assertEquals(PaymentStatus.Paid, pago.status)
     }
 
     /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
