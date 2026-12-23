@@ -42,6 +42,7 @@ public actor InMemoryBackend: AuthService, HouseholdService {
     var planList: [InvestmentPlan] = []
     var creditCardList: [CreditCardTerms] = []
     var installmentList: [CardInstallment] = []
+    var dashboardList: [Dashboard] = []
 
     public init(now: @escaping @Sendable () -> Date = { Date() }) {
         self.now = now

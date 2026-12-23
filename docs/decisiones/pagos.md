@@ -18,11 +18,13 @@ La pestaña Pagos y la tarjeta Pagos del panel enseñan los pagos fijos (`recurr
 
 ## Marcar como pagado
 
-Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, que crea el movimiento. Antes de su día, el movimiento lleva la fecha de hoy; después, la del vencimiento. «Deshacer» suelta primero el cargo y borra después el movimiento: si lo segundo falla, la app los vuelve a emparejar.
+Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, que crea el movimiento. Antes de su día, el movimiento lleva la fecha de hoy; después, la del vencimiento. Repetirlo cuando ya estaba pagado con ese importe lo da por hecho, sin otro movimiento.
+
+«Deshacer» suelta primero el cargo y borra después el movimiento. Si lo segundo falla, la app los vuelve a emparejar; si no puede (un pago adelantado más de 5 días), recuerda el movimiento y lo borra antes de volver a pagar ese cargo. Eso no sobrevive a cerrar la app: entonces el movimiento sigue en la lista y se borra a mano. Quitar ese resto pide una función del servidor que haga las dos cosas a la vez.
 
 ## Pago de una vez
 
-Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se repite. Al cambiarlo de día, el cargo pendiente del día anterior se salta.
+Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se repite. Al cambiarlo de día, el cargo pendiente del día anterior se salta; si ya estaba pagado, lo sigue estando en el día nuevo, con el mismo movimiento.
 
 ## Pruebas
 

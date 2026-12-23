@@ -207,6 +207,7 @@ class DashboardModel(private val household: Household, private val service: Fina
         Dashboard.nameIssue(name)?.let { throw AppError.InvalidInput(it) }
         writing.withLock {
             requireTables()
+            if (saved.isEmpty()) load()
             if (saved.isEmpty()) persist(all.first())
             // Cada tarjeta copiada es otra: con el mismo id, el servidor la quitaría del panel de donde sale.
             val copies = widgets.map { it.copy(id = UUID.randomUUID().toString()) }
@@ -243,8 +244,11 @@ class DashboardModel(private val household: Household, private val service: Fina
     /** Guarda [panel] entero: lo crea si no tiene versión; si no, sustituye sus tarjetas sobre la versión que se leyó. */
     private suspend fun persist(panel: Dashboard) {
         requireTables()
+        val firstTime = panel.id == starter.id && panel.updatedAt == null
+        // Se mira otra vez justo antes de crearlo: si no, cada dispositivo crearía su «Diario».
+        if (firstTime && saved.isEmpty()) load()
         // Otro dispositivo creó los suyos mientras tanto: el de partida ya no pinta nada.
-        if (panel.id == starter.id && panel.updatedAt == null && saved.isNotEmpty() && stored(panel.id) == null) {
+        if (firstTime && saved.isNotEmpty() && stored(panel.id) == null) {
             discard(panel.id)
             throw AppError.MovementChanged
         }

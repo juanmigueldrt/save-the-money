@@ -13,6 +13,7 @@ struct ResetHouseholdView: View {
     @Environment(BudgetModel.self) private var budgets
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
+    @Environment(DashboardModel.self) private var dashboards
     @Environment(\.dismiss) private var dismiss
     @State private var confirmation = ""
     @State private var isWorking = false
@@ -78,7 +79,7 @@ struct ResetHouseholdView: View {
         }
         // Lo mismo que ⌘R: el presupuesto y el resto se recargan aunque no hubiera movimientos que cambiaran.
         await HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                              cards: cards, tracking: tracking).reload()
+                              cards: cards, tracking: tracking, dashboards: dashboards).reload()
         dismiss()
     }
 }

@@ -1,0 +1,103 @@
+import Foundation
+import STMCore
+
+// Lo que enseñan las tarjetas del panel, calculado con lo que la app ya carga. Sin pantalla, para poder probarlo.
+
+/// Qué puede enseñar una tarjeta. Si ya hubo datos se enseñan, aunque la última recarga fallara: el aviso va arriba.
+enum CardState<Content> {
+    case loading, empty, failed
+    case ready(Content)
+}
+
+/// Saldo total: el de las cuentas que cuentan en el patrimonio, y lo que ha entrado y salido en el mes del hogar.
+struct BalanceCardData {
+    var total: Money
+    var income: Money
+    var spent: Money
+    var accounts: [(account: Account, balance: Money)]
+    var month: MonthKey
+
+    var left: Money { income - spent }
+
+    @MainActor
+    static func state(_ finance: FinanceModel, today: CalendarDay = CalendarDay()) -> CardState<BalanceCardData> {
+        guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
+        guard !finance.activeAccounts.isEmpty else { return .empty }
+        let startDay = finance.household.monthStartDay
+        let month = ReportPeriod.thisMonth.range(today: today, monthStartDay: startDay)
+        // Las mismas reglas que el presupuesto: sin transferencias ni excluidos.
+        let report = BudgetReport(budget: nil, period: BudgetPeriod(start: month.lowerBound, end: month.upperBound),
+                                  categories: finance.categories, movements: finance.recent)
+        let accounts = finance.activeAccounts.filter(\.includeInNetWorth).map { ($0, finance.balance(of: $0)) }
+        return .ready(BalanceCardData(total: finance.totalBalance, income: report.income, spent: report.totalSpent,
+                                      accounts: accounts, month: .containing(today, startDay: startDay)))
+    }
+}
+
+/// Presupuesto del periodo en curso: lo que se puede gastar hoy, lo que queda y el reparto por grupos.
+struct BudgetCardData {
+    var perDay: Money
+    var left: Money
+    var daysToPayday: Int
+    /// false: aún no ha dicho cuándo cobra, y el periodo es el mes.
+    var hasPayday: Bool
+    var groups: [GroupProgress]
+
+    @MainActor
+    static func state(_ budgets: BudgetModel, finance: FinanceModel) -> CardState<BudgetCardData> {
+        // El reparto sale de las categorías y los movimientos.
+        guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
+        // Presupuesto comparte el modelo y puede haber dejado otro periodo a la vista: aquí solo vale el actual.
+        guard budgets.isLoaded, budgets.isCurrentPeriod else {
+            return budgets.error == nil || budgets.isLoading || finance.isLoading ? .loading : .failed
+        }
+        guard budgets.budget != nil else { return .empty }
+        let insights = budgets.insights(categories: finance.categories)
+        return .ready(BudgetCardData(perDay: insights.perDay, left: insights.left, daysToPayday: insights.daysToPayday,
+                                     hasPayday: budgets.hasOwnSchedule, groups: budgets.report(categories: finance.categories).groups))
+    }
+}
+
+/// Tarjetas de crédito: el próximo cargo de cada una y cuánto queda de su límite.
+struct CardsCardData {
+    struct Row: Identifiable {
+        var account: Account
+        /// Nil: le faltan el límite y la forma de pago, y no se puede calcular nada.
+        var summary: CreditCardSummary?
+
+        var id: UUID { account.id }
+        var charge: CardPayment? { summary?.next.flatMap { $0.amount.minor > 0 ? $0 : nil } }
+        var isNearLimit: Bool { summary?.isOverAlert == true }
+    }
+
+    /// Por fecha de cargo; al final, las que no tienen cargo y las que están sin configurar.
+    var rows: [Row]
+    /// La suma de los próximos cargos.
+    var total: Money
+
+    var charges: [Row] { rows.filter { $0.charge != nil } }
+    var configured: [Row] { rows.filter { $0.summary != nil } }
+    var nearLimit: Row? { rows.first(where: \.isNearLimit) }
+    var available: Money { configured.reduce(.zero) { $0 + ($1.summary?.available ?? .zero) } }
+
+    /// En 2x2 caben tres. Con más, salen dos, primero las que avisan, y cuántas quedan.
+    var shown: (rows: [Row], more: Int) {
+        guard rows.count > 3 else { return (rows, 0) }
+        return (Array((rows.filter(\.isNearLimit) + rows.filter { !$0.isNearLimit }).prefix(2)), rows.count - 2)
+    }
+
+    init(rows: [Row], total: Money) {
+        func order(_ row: Row) -> Int { row.charge?.due.ordinal ?? (row.summary == nil ? .max : .max - 1) }
+        self.rows = rows.enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element)
+        self.total = total
+    }
+
+    @MainActor
+    static func state(_ cards: CreditCardModel, finance: FinanceModel) -> CardState<CardsCardData> {
+        guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
+        guard cards.isLoaded else { return cards.error == nil || cards.isLoading || finance.isLoading ? .loading : .failed }
+        guard !cards.cardAccounts.isEmpty else { return .empty }
+        return .ready(CardsCardData(rows: cards.cardAccounts.map { Row(account: $0, summary: cards.summary(for: $0)) },
+                                    total: cards.nextPaymentsTotal))
+    }
+}

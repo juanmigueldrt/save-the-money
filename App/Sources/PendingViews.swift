@@ -4,8 +4,8 @@ import STMUI
 
 // MARK: Pagos fijos pendientes de confirmar
 
-/// Los cargos de pagos fijos que han llegado y esperan confirmación. Sale en Resumen
-/// sólo si hay alguno.
+/// Los cargos de pagos fijos que han llegado y esperan confirmación. Sale en Movimientos
+/// sólo si hay alguno; el fondo lo pone la lista.
 struct PendingChargesCard: View {
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
@@ -38,7 +38,7 @@ struct PendingChargesCard: View {
                 ErrorText(message: planning.error)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+            .padding(.vertical, Spacing.s8)
             .sheet(item: $confirming) { ConfirmChargeView(item: $0) }
         }
     }
@@ -159,7 +159,7 @@ struct ConfirmChargeView: View {
 
 // MARK: Resumen semanal
 
-/// La semana pasada en una línea; lleva al resumen completo.
+/// La semana pasada en una línea; lleva al resumen completo. Es una fila de Movimientos: el fondo y la flecha los pone la lista.
 struct WeeklySummaryCard: View {
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
@@ -170,13 +170,7 @@ struct WeeklySummaryCard: View {
             WeeklySummaryView()
         } label: {
             VStack(alignment: .leading, spacing: Spacing.s8) {
-                HStack {
-                    Eyebrow(String(localized: "La semana pasada · \(summary.title)"))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(Typography.footnote)
-                        .foregroundStyle(Palette.labelSecondary)
-                }
+                Eyebrow(String(localized: "La semana pasada · \(summary.title)"))
                 Text(summary.week.spent.formatted())
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
@@ -184,11 +178,8 @@ struct WeeklySummaryCard: View {
                     .font(Typography.subheadline)
                     .foregroundStyle(Palette.labelSecondary)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .card()
+            .padding(.vertical, Spacing.s4)
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
     }
 }

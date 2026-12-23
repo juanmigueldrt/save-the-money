@@ -72,6 +72,7 @@ struct CategoryFormView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
+    @Environment(DashboardModel.self) private var dashboards
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: CategoryKind = .expense
@@ -176,7 +177,7 @@ struct CategoryFormView: View {
         guard let category else { return }
         // Recarga también lo que usaba la categoría: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                                 cards: cards, tracking: tracking)
+                                 cards: cards, tracking: tracking, dashboards: dashboards)
         if await reload.delete(category) { dismiss() } else { error = finance.error }
     }
 }

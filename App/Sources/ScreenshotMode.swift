@@ -15,6 +15,29 @@ enum ScreenshotMode {
 
     static var isActive: Bool { section != nil }
 
+    /// Un estado del panel: `-STMPanelEstado cargando`. Sin él, todo ha ido bien.
+    private enum PanelState: String {
+        /// Un panel sin tarjetas, o sin nada apuntado.
+        case vacio, sinDatos
+        /// Aún no llega nada, no llega nada, la última recarga falló o faltan las tablas de los paneles.
+        case cargando, error, sinConexion, sinTablas
+        /// Presupuesto pasado; tres tarjetas de crédito, una cerca del límite y otra sin configurar; ninguna configurada.
+        case pasado, varias, sinConfigurar
+        case edicion
+    }
+
+    private static var panelState: PanelState? {
+        UserDefaults.standard.string(forKey: "STMPanelEstado").flatMap(PanelState.init(rawValue:))
+    }
+
+    /// Las tarjetas del panel: `-STMPanelTarjetas budget:2x2,cards:1x1`. Sin ellas, el de partida.
+    private static var panelWidgets: [DashboardWidget] {
+        (UserDefaults.standard.string(forKey: "STMPanelTarjetas") ?? "").split(separator: ",").compactMap { item in
+            let parts = item.split(separator: ":").map(String.init)
+            return parts.count == 2 ? WidgetSize(rawValue: parts[1]).map { DashboardWidget(kind: parts[0], size: $0) } : nil
+        }
+    }
+
     /// Crea una persona y un hogar de prueba con un mes de movimientos inventados.
     @MainActor
     static func prepare(_ session: SessionModel) async {
@@ -22,6 +45,12 @@ enum ScreenshotMode {
         do {
             _ = try await services.auth.signUp(username: try Username("demo"), password: "demo-capturas", displayName: "Demo")
             let household = try await services.households.createHousehold(name: "Hogar de prueba")
+            if panelState == .vacio || !panelWidgets.isEmpty {
+                _ = try await services.dashboards.createDashboard(Dashboard(householdId: household.id, name: "Diario", widgets: panelWidgets))
+                _ = try await services.dashboards.createDashboard(
+                    Dashboard(householdId: household.id, name: "Casa", position: 1, widgets: DashboardModel.starterWidgets()))
+            }
+            guard panelState != .sinDatos else { return await session.start() }
             let account = try await services.finance.createAccount(
                 AccountDraft(name: "Cuenta corriente", openingBalance: Money(minor: 250_000)), in: household.id)
             let categories = try await services.finance.categories(in: household.id)
@@ -40,7 +69,8 @@ enum ScreenshotMode {
                 (8, -1_299, first(.expense, .wants), "Suscripción de música"),
                 (10, -20_000, first(.expense, .savings), "Ahorro mensual"),
             ]
-            for (d, amount, category, text) in movements {
+            let overspent = [(11, -65_000, first(.expense, .needs), "Reforma"), (12, -70_000, first(.expense, .wants), "Viaje")]
+            for (d, amount, category, text) in movements + (panelState == .pasado ? overspent : []) {
                 _ = try await services.finance.addMovement(
                     MovementDraft(accountId: account.id, categoryId: category, bookedOn: day(d),
                                   amount: Money(minor: amount), description: text),
@@ -51,10 +81,55 @@ enum ScreenshotMode {
             try await prepareInvestments(services.investments, household: household.id, account: account.id, today: today)
             try await prepareCard(services, household: household.id, payFrom: account.id,
                                   shopping: first(.expense, .wants), today: today)
+            // Llega hoy y espera confirmación en Movimientos.
+            _ = try await services.recurring.createRecurring(
+                RecurringSeries(householdId: household.id, name: "Gimnasio", amount: Money(minor: 2_499), accountId: account.id, startsOn: today))
+            try await preparePanel(services, household: household.id, today: today)
         } catch {
             // Si algo falla, la app queda en la pantalla de entrar, como sin este modo.
         }
         await session.start()
+        await showPanelState(session)
+    }
+
+    private static func preparePanel(_ services: AppServices, household: UUID, today: CalendarDay) async throws {
+        switch panelState {
+        case .varias:
+            let card = try await services.finance.createAccount(AccountDraft(name: "Tarjeta de compras", kind: .creditCard), in: household)
+            _ = try await services.creditCards.saveCreditCard(
+                CreditCardTerms(accountId: card.id, householdId: household, creditLimit: Money(minor: 100_000), paymentDay: 5))
+            _ = try await services.finance.addMovement(
+                MovementDraft(accountId: card.id, bookedOn: MonthKey(today).adding(months: -1).firstDay.adding(days: 6), amount: Money(minor: -90_000),
+                              description: "Muebles"), in: household)
+            _ = try await services.finance.createAccount(AccountDraft(name: "Tarjeta de viajes", kind: .creditCard), in: household)
+        case .sinConfigurar:
+            for account in try await services.finance.accounts(in: household) where account.kind == .creditCard {
+                try await services.finance.deleteAccount(account.id)
+            }
+            _ = try await services.finance.createAccount(AccountDraft(name: "Tarjeta de viajes", kind: .creditCard), in: household)
+        default: break
+        }
+        guard let backend = services.finance as? InMemoryBackend else { return }
+        switch panelState {
+        // Una lectura cancelada no es un fallo: se queda cargando.
+        case .cargando: await backend.failCalls("dashboards(in:)", with: CancellationError())
+        case .error: await backend.failCalls("accounts(in:)")
+        case .sinTablas: await backend.failCalls("dashboards(in:)", with: AppError.unknown("PGRST205"))
+        default: break
+        }
+    }
+
+    /// Los estados a los que solo se llega con la app ya abierta.
+    @MainActor
+    private static func showPanelState(_ session: SessionModel) async {
+        guard panelState == .edicion || panelState == .sinConexion else { return }
+        try? await Task.sleep(for: .seconds(1))
+        if panelState == .edicion {
+            session.models?.dashboards.startEditing()
+        } else {
+            await (session.services.finance as? InMemoryBackend)?.failCalls()
+            await session.models?.finance.load()
+        }
     }
 
     /// Una tarjeta inventada con el mes pasado por pagar, compras de este mes y una compra aplazada.
