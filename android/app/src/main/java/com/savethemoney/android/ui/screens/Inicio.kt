@@ -272,7 +272,8 @@ private fun BarraEdicion(panel: DashboardModel, onAnadir: () -> Unit) = Row(
 @Composable
 private fun Ayuda(texto: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     StmIcon(Iconos.info, Stm.tokens.texto2, size = 18.dp)
-    Text(texto, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
+    // Dos líneas siempre: si cambia de alto al arrastrar, salta toda la rejilla.
+    Text(texto, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2, minLines = 2)
 }
 
 /** Lo que hay que saber antes de mirar las cifras: que son viejas, que algo no está guardado o que están ocultas. */

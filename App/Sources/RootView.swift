@@ -201,6 +201,8 @@ struct RootView: View {
                         ForEach(group.sections) { section in
                             Label(section.title, systemImage: section.systemImage)
                                 .tag(section)
+                                // Sin esto los iconos salen del color de énfasis del sistema, que no es del diseño.
+                                .listItemTint(.fixed(Palette.texto))
                         }
                     }
                 }

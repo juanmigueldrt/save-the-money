@@ -17,8 +17,9 @@ let package = Package(
         .target(
             name: "STMUI",
             dependencies: ["STMCore"],
-            // Source Serif 4 (licencia SIL OFL 1.1, texto al lado de la fuente).
+            // Inter (licencia SIL OFL 1.1, texto al lado de la fuente).
             resources: [.copy("Fonts"), .process("Localizable.xcstrings")]
         ),
+        .testTarget(name: "STMUITests", dependencies: ["STMUI"])
     ]
 )

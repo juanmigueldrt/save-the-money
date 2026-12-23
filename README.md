@@ -59,7 +59,13 @@ Pruebas de la app en el Mac (las mismas que corre CI; requiere el `Secrets.xccon
 xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destination 'platform=macOS,arch=arm64' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 ```
 
-Para compilar en el simulador de iPhone, usa `-destination 'generic/platform=iOS Simulator'` con `CODE_SIGNING_ALLOWED=NO`.
+Las mismas pruebas en un iPhone simulado, y capturas de sus pantallas (los instalados: `xcrun simctl list devices available`).
+CI sólo compila para iPhone, porque su máquina no trae simuladores:
+
+```sh
+xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd-sim CODE_SIGNING_ALLOWED=NO
+scripts/capturar-iphone.sh <carpeta> claro summary movements budget more
+```
 
 ## Android
 
@@ -111,7 +117,7 @@ Si un comportamiento debe ser igual en las dos plataformas, añade el caso en
 | Secretos | gitleaks en todo el historial | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --verbose` |
 | STMCore (Linux) | pruebas y cobertura de `STMCore` | `swift test --package-path Packages/STMCore` |
 | Supabase | migraciones, RLS y llamadas de las apps por PostgREST | `supabase start`, `supabase test db`, `python3 supabase/tests/api/filtros_postgrest.py` y `python3 supabase/tests/api/escrituras_idempotentes.py` |
-| App (iOS y macOS) | pruebas de `STMData`, compilación para iPhone y pruebas en Mac | `swift test --package-path Packages/STMData` y los comandos de arriba |
+| App (iOS y macOS) | pruebas de `STMData` y de `STMUI`, compilación para iPhone y pruebas en Mac | `swift test --package-path Packages/STMData`, `swift test --package-path Packages/STMUI` y los comandos de arriba |
 | Android | pruebas unitarias, Lint y ktlint | `./gradlew testDebugUnitTest lintDebug` y `./gradlew ktlintCheck` |
 | SwiftLint | estilo de Swift con `--strict` | `docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/realm/swiftlint:0.65.0 lint --strict` |
 
@@ -120,8 +126,7 @@ rutas bajo `/repo`, por eso CI y el comando de arriba montan el repo en esa ruta
 
 ## Fuentes
 
-El diseño sigue el manual "Estilo Monarch" v2. Los títulos usan Source Serif 4
-(licencia SIL OFL 1.1), incluida en `Packages/STMUI/Sources/STMUI/Fonts`; el resto
-del texto usa la fuente del sistema (SF Pro) con Dynamic Type.
-Android usa Inter (también SIL OFL 1.1), con su licencia en
+Las dos apps usan Inter (licencia SIL OFL 1.1) en todo el texto, con cifras tabulares.
+En iPhone y Mac va incluida en `Packages/STMUI/Sources/STMUI/Fonts`, con el texto de la
+licencia al lado, y sigue Dynamic Type. En Android, la licencia está en
 `android/app/src/main/assets/licencias`.
