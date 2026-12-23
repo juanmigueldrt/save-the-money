@@ -1,17 +1,27 @@
 package com.savethemoney.android.ui.panel
 
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.CreditCardCalculator
 import com.savethemoney.android.data.CreditCardTerms
+import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.Holding
+import com.savethemoney.android.data.Household
+import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.InvestmentTrade
 import com.savethemoney.android.data.Movement
+import com.savethemoney.android.ui.FinanceModel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.LocalDate
 
 /** Qué enseñan las tarjetas Presupuesto y Tarjetas del panel. Datos inventados. */
@@ -73,6 +83,34 @@ class DatosTest {
         assertEquals(1f, GroupProgress(BudgetGroup.Savings, 43_000, 50_000).fraction)
         assertEquals(0f, GroupProgress(BudgetGroup.Wants, 0, 0).fraction)
         assertEquals(1f, GroupProgress(BudgetGroup.Wants, 0, 100).fraction)
+    }
+
+    /** Los activos no llegan hasta que [falla] es falso. */
+    private class SinActivos(private val base: InMemoryFinance, var falla: Boolean = true) : FinanceService by base {
+        override suspend fun holdings(householdId: String): List<Holding> = if (falla) throw AppError.Network else base.holdings(householdId)
+    }
+
+    @Test
+    fun elSaldoTotalEsperaALosActivosYSoloCuentaLoQueSuma() = runBlocking {
+        val base = InMemoryFinance()
+        base.createAccount(AccountDraft("Nómina", AccountKind.Checking, 482_035), "h")
+        base.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard, -241_710), "h")
+        val broker = base.createAccount(AccountDraft("Bróker", AccountKind.Investment, 315_000), "h")
+        val fondo = base.createHolding(Holding("", "h", "Fondo", accountId = broker.id))
+        base.addTrade(InvestmentTrade("", "h", fondo.id, "2026-11-10", quantity = BigDecimal("100"), price = BigDecimal("30")))
+        val service = SinActivos(base)
+        val finance = FinanceModel(Household("h", "Casa"), service, { hoy })
+        assertNull(finance.totalBalance)
+
+        finance.load()
+        assertNull("sin los activos no se sabe si el bróker suma", finance.totalBalance)
+        assertEquals(EstadoTarjeta.Error, datosSaldo(finance))
+
+        service.falla = false
+        finance.load()
+        val datos = (datosSaldo(finance) as EstadoTarjeta.Lista).datos
+        assertEquals(482_035L, datos.total)
+        assertEquals(listOf("Nómina"), datos.accounts.map { it.first.name })
     }
 
     @Test

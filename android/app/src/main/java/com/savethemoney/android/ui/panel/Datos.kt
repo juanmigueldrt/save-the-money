@@ -32,18 +32,21 @@ private fun <T> estado(loaded: Boolean, loading: Boolean, empty: Boolean, data: 
     else -> EstadoTarjeta.Lista(data())
 }
 
-/** Saldo total: el de las cuentas que cuentan en el patrimonio, y lo que ha entrado y salido en el mes del hogar, sin transferencias. */
+/** Saldo total: lo que hay en las cuentas que suman ([accounts]), y lo que ha entrado y salido en el mes del hogar, sin transferencias. */
 data class DatosSaldo(val total: Long, val income: Long, val spent: Long, val accounts: List<Pair<Account, Long>>) {
     val left: Long get() = income - spent
 }
 
-fun datosSaldo(finance: FinanceModel): EstadoTarjeta<DatosSaldo> =
-    estado(finance.loadedAt != null, finance.isLoading, finance.activeAccounts.isEmpty()) {
+fun datosSaldo(finance: FinanceModel): EstadoTarjeta<DatosSaldo> {
+    val total = finance.totalBalance
+    // Sin cuentas no hay nada que esperar de las inversiones.
+    val vacia = finance.loadedAt != null && finance.activeAccounts.isEmpty()
+    return estado(vacia || total != null, finance.isLoading, vacia) {
         val month = ReportPeriod.ThisMonth.range(finance.today(), finance.household.monthStartDay)
         val report = BudgetReport(null, month, finance.categories, finance.recent)
-        val accounts = finance.activeAccounts.filter { it.includeInNetWorth }.map { it to finance.balance(it) }
-        DatosSaldo(finance.totalBalance, report.income, report.totalSpent, accounts)
+        DatosSaldo(total ?: 0, report.income, report.totalSpent, finance.countedAccounts)
     }
+}
 
 /** Presupuesto del periodo en curso: lo que se puede gastar hoy, lo que queda y el reparto por grupos. */
 data class DatosPresupuesto(

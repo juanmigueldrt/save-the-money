@@ -119,7 +119,10 @@ fun Pantalla04(nav: Nav) {
     BackHandler(enabled = panel.isEditing, onBack = listo)
     BackHandler(enabled = capa != null) { capa = null }
     // Presupuesto comparte el periodo que se mira: aquí vale el actual.
-    LaunchedEffect(Unit) { if (!finance.budgets.isCurrentPeriod) finance.budgets.showCurrent() }
+    // Y vuelve a leerse cuando cambian los movimientos, que la recarga de después de apuntar no lo trae.
+    LaunchedEffect(finance.recent) {
+        if (!finance.budgets.isCurrentPeriod) finance.budgets.showCurrent() else if (finance.budgets.isLoaded) finance.budgets.load()
+    }
     val aviso = action.error ?: panel.notice ?: hecho
     val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
     LaunchedEffect(aviso, enDialogo) {
@@ -151,6 +154,7 @@ fun Pantalla04(nav: Nav) {
                     action.error = null
                     capa = it
                 }, { borrado, eraElAbierto ->
+                    if (eraElAbierto) scope.launch { scroll.scrollTo(0) }
                     hecho = if (eraElAbierto) resources.getString(R.string.panel_borrado_ahora_ves, borrado, panel.current.name) else resources.getString(R.string.panel_borrado, borrado)
                 }, {
                     // La nueva va al final: se baja a verla.
@@ -158,7 +162,7 @@ fun Pantalla04(nav: Nav) {
                         repeat(2) { withFrameNanos {} }
                         scroll.animateScrollTo(scroll.maxValue)
                     }
-                }) { action.run(it) }
+                }, { scope.launch { scroll.scrollTo(0) } }) { action.run(it) }
             }
         },
     ) {
@@ -341,6 +345,7 @@ private fun BoxScope.CapaPanel(
     abre: (Capa?) -> Unit,
     onBorrado: (nombre: String, eraElAbierto: Boolean) -> Unit,
     onAnadida: () -> Unit,
+    arriba: () -> Unit,
     hace: (suspend () -> Unit) -> Unit,
 ) {
     val cierra = { abre(null) }
@@ -349,6 +354,7 @@ private fun BoxScope.CapaPanel(
         Capa.Paneles -> HojaPaneles(
             panel.all, panel.current.id, panel.canEdit,
             onOpen = {
+                if (it.id != panel.current.id) arriba()
                 panel.open(it.id)
                 cierra()
             },

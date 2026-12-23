@@ -21,6 +21,7 @@ import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.MovementSearch
 import com.savethemoney.android.data.MovementTags
+import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.Payee
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.ReportPeriod
@@ -120,8 +121,16 @@ class FinanceModel(
 
     /** Filtros de la lista de Movimientos; se mantienen al ir y volver de un movimiento. */
     var movementFilter by mutableStateOf(MovementFilter())
-    /** Patrimonio: saldo de las cuentas activas que cuentan en el patrimonio. */
-    val totalBalance: Long get() = activeAccounts.filter { it.includeInNetWorth }.sumOf(::balance)
+    /**
+     * «Saldo total» y «En tus cuentas»: lo que hay en las cuentas, sin inversiones ni deudas ([NetWorth.current]). Nulo hasta que
+     * llegan los activos y sus operaciones: sin ellos no se sabe si el saldo de una cuenta de inversión suma.
+     */
+    val totalBalance: Long? get() =
+        if (loadedAt == null || !investments.isLoaded) null else NetWorth.current(accounts, balances, today(), investments.holdings, investments.trades).inAccounts
+
+    /** Las cuentas que suman en [totalBalance], con su saldo. */
+    val countedAccounts: List<Pair<Account, Long>> get() = NetWorth.inAccounts(accounts, balances, investments.holdings, investments.trades)
+
     /** El movimiento [id], con lo último de [recent] o de la lista si está ahí; nunca otro. Nulo si no está cargado o se borró. */
     fun movement(id: String): Movement? =
         recent.firstOrNull { it.id == id } ?: tappedMovement?.takeIf { it.id == id } ?: list.rows.firstOrNull { it.id == id }

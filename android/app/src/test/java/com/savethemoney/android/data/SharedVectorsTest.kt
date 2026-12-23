@@ -132,6 +132,9 @@ class SharedVectorsTest {
             assertEquals(name, v.long("liabilities"), point.liabilities)
             assertEquals(name, v.long("investments"), point.investments)
             assertEquals(name, v.long("net"), point.net)
+            // «Saldo total»: lo que hay en las cuentas, y la lista que lo explica suma lo mismo.
+            v["inAccounts"]?.let { assertEquals(name, it.jsonPrimitive.long, point.inAccounts) }
+            assertEquals(name, point.inAccounts, NetWorth.inAccounts(d.accounts, d.balances, d.holdings, d.trades).sumOf { it.second })
             assertEquals(name, v["unanswered"]!!.jsonArray.map { it.jsonPrimitive.content }, NetWorth.unanswered(d.accounts, d.holdings, d.trades).map { it.name })
         }
     }
