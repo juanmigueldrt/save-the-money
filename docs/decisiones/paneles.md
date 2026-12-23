@@ -32,6 +32,7 @@ Las claves de las tres funciones están en `testdata/vectors/rpc_paneles.json`, 
 ## En las apps
 
 - **Editar:** los cambios se quedan en el dispositivo hasta «Listo», que guarda la lista entera de una vez; salir del panel guarda igual, y en Android también pasar la app a segundo plano (en iPhone y Mac está pendiente). En Mac, el menú y los atajos de una tarjeta guardan sin entrar en la edición.
+- **Pasar una tarjeta a otro panel** se guarda al momento. Android dice en qué panel está y deja deshacerlo mientras se ve el aviso: vuelve a su puesto del panel de antes. Si otro dispositivo ha cambiado las tarjetas de alguno de los dos, no se deshace y lo dice. En iPhone y Mac está pendiente.
 - **Si no se guarda:** el cambio se sigue viendo, el panel dice «Cambios sin guardar» y deja reintentar. No sobrevive a cerrar la app. Si ese panel deja de estar en la lista (otro dispositivo lo borró, o creó los suyos y el de partida sobra), el cambio se descarta y Android lo dice; en iPhone y Mac está pendiente.
 - **Qué panel estaba abierto** se recuerda en cada dispositivo. Android lo borra al cerrar sesión y al borrar la cuenta; en iPhone y Mac está pendiente.
 - **`STM05` o `STM01`:** se recarga. Si lo que hay en el servidor es justo lo que se mandó (se perdió la respuesta), está guardado; si no, el cambio se descarta y se avisa.
