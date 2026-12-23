@@ -10,7 +10,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .summary: String(localized: "Resumen")
+        case .summary: String(localized: "Panel")
         case .movements: String(localized: "Movimientos")
         case .creditCards: String(localized: "Tarjetas")
         case .budget: String(localized: "Presupuesto")
@@ -28,7 +28,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var systemImage: String {
         switch self {
-        case .summary: "house"
+        case .summary: "rectangle.3.group"
         case .movements: "list.bullet.rectangle"
         case .creditCards: "creditcard"
         case .budget: "chart.pie"
@@ -44,7 +44,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// Pestañas del iPhone: movimientos y patrimonio se abren desde el resumen; el resto, desde Más opciones.
+    /// Pestañas del iPhone: el resto se abre desde Más opciones; patrimonio y tarjetas, también desde el panel.
     static let phoneTabs: [AppSection] = [.summary, .budget, .cashFlow, .goals, .more]
 
     /// Barra lateral de Mac, agrupada como en el diseño.
@@ -80,6 +80,7 @@ struct RootView: View {
     @State private var router = QuickActionRouter.shared
     @State private var addingAccount = false
     @State private var importingCSV = false
+    @State private var creatingPanel = false
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
          tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel) {
@@ -96,9 +97,15 @@ struct RootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(iOS)
             if session.isDemo { DemoBanner() }
+            #endif
             // Modo incógnito y sin céntimos: al cambiar se vuelve a pintar el contenido (los modelos se conservan).
             content.modifier(MoneyDisplayModifier())
+            // En Mac va abajo: arriba empujaba la ventana por debajo de su barra y tapaba el principio de cada sección.
+            #if os(macOS)
+            if session.isDemo { DemoBanner() }
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 900, minHeight: 600)
@@ -106,6 +113,7 @@ struct RootView: View {
         // Las hojas de los menús van dentro de los .environment para recibir los modelos.
         .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil).id(newMovementForm) }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
+        .sheet(isPresented: $creatingPanel) { NewPanelView() }
         .sheet(isPresented: $importingCSV) {
             NavigationStack {
                 CSVImportView()
@@ -208,6 +216,7 @@ struct RootView: View {
                                 .tag(section)
                                 // Sin esto los iconos salen del color de énfasis del sistema, que no es del diseño.
                                 .listItemTint(.fixed(Palette.texto))
+                            if section == .summary { panelRows }
                         }
                     }
                 }
@@ -222,6 +231,40 @@ struct RootView: View {
         #endif
     }
 
+    #if os(macOS)
+    /// Los paneles de la persona, debajo de «Panel».
+    @ViewBuilder private var panelRows: some View {
+        ForEach(dashboards.all) { panel in
+            let isOpen = panel.id == dashboards.current.id
+            Button {
+                dashboards.open(panel.id)
+                selection = .summary
+            } label: {
+                Label(panel.name, systemImage: isOpen ? "circle.fill" : "circle").imageScale(.small)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .fontWeight(isOpen ? .semibold : .regular)
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+        }
+        .modifier(PanelRowStyle())
+        .disabled(dashboards.isEditing)
+        Button { creatingPanel = true } label: {
+            Label("Nuevo panel", systemImage: "plus").imageScale(.small)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .modifier(PanelRowStyle())
+        .disabled(dashboards.isEditing)
+    }
+
+    private struct PanelRowStyle: ViewModifier {
+        func body(content: Content) -> some View {
+            content.buttonStyle(.plain).listItemTint(.fixed(Palette.texto)).padding(.leading, Spacing.s16)
+        }
+    }
+    #endif
+
     #if os(iOS)
     private var tabs: some View {
         TabView(selection: $selection) {
@@ -230,6 +273,8 @@ struct RootView: View {
                     screen(for: section)
                 }
                 .tabItem { Label(section == .more ? String(localized: "Más") : section.title, systemImage: section.systemImage) }
+                // Los pagos por confirmar están en Movimientos, dentro de Más.
+                .badge(section == .more ? planning.pending.count : 0)
                 .tag(Optional(section))
             }
         }
@@ -240,7 +285,7 @@ struct RootView: View {
     private func screen(for section: AppSection) -> some View {
         switch section {
         case .summary:
-            SummaryView()
+            PanelView(show: { selection = $0 }, reload: { await householdReload.reload() })
         case .movements:
             MovementsView()
         case .creditCards:

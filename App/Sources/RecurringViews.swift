@@ -269,7 +269,7 @@ struct RecurringFormView: View {
                 Section {
                     Toggle("Apuntarlo como pendiente al llegar el día", isOn: $createsPending)
                 } footer: {
-                    Text("El día del cargo aparece en Resumen para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.")
+                    Text("El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.")
                 }
                 if let series {
                     Section {
