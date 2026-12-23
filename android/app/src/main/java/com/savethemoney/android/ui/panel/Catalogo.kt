@@ -67,5 +67,5 @@ val WidgetKind.ficha: Ficha
         WidgetKind.Savings -> Ficha(R.string.metas_ahorro, R.string.panel_ahorro_detalle, Iconos.piggyBank, Tono.Normal) { it.go(Route.Metas) }
         WidgetKind.SavingsPot -> Ficha(R.string.panel_junta_bote, R.string.panel_junta_bote_detalle, Iconos.users, Tono.Normal) { it.go(Route.Juntas) }
         WidgetKind.SavingsTurns -> Ficha(R.string.panel_junta_turnos, R.string.panel_junta_turnos_detalle, Iconos.users, Tono.Normal) { it.go(Route.Juntas) }
-        WidgetKind.Compare -> Ficha(R.string.comparar_comparar, R.string.panel_comparar_detalle, Iconos.chartColumn, Tono.Normal) { it.go(Route.Comparar) }
+        WidgetKind.Compare -> Ficha(R.string.comparar_comparar, R.string.panel_comparar_detalle, Iconos.chartColumn, Tono.Normal) { it.go(Route.Comparar()) }
     }

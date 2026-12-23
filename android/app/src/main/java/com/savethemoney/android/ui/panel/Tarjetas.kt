@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.CircleKind
+import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.Loan
 import com.savethemoney.android.data.LoanBook
@@ -150,7 +151,10 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
                 marco.size == WidgetSize.Wide && !marco.grande -> R.string.panel_comparar_por_semana
                 else -> ficha.titulo
             }
-            Cara(titulo) { Comparar(datos, marco) }
+            val tracking = finance.tracking
+            // Solo el 2x2 deja elegir; los demás son siempre de gastos.
+            val filtro = if (marco.alta) tracking.compareFilter else ComparisonFilter.Expense
+            Cara(titulo, abre = Route.Comparar(filtro)) { Comparar(datos, marco, filtro) { tracking.compareFilter = it } }
         }
     }
 }

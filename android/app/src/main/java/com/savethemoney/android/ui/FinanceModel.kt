@@ -10,6 +10,8 @@ import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.BalanceAdjustment
+import com.savethemoney.android.data.Comparison
+import com.savethemoney.android.data.ComparisonSpan
 import com.savethemoney.android.data.MovementFilter
 import com.savethemoney.android.data.BudgetCategory
 import com.savethemoney.android.data.CardPurchase
@@ -219,7 +221,17 @@ class FinanceModel(
     }
 
     /** Lo que comparan el panel y «Más». Se vuelve a leer cuando cambian los movimientos, se recarga todo o pasa el día. */
-    suspend fun loadComparison() = tracking.loadReports(Triple(recent, loadedAt, today()))
+    suspend fun loadComparison() = tracking.loadComparison(Triple(recent, loadedAt, today()))
+
+    private val comparisons = mutableMapOf<ComparisonSpan, Pair<List<Any>, Comparison>>()
+
+    /** La comparación de ese tramo. Recorre todos los movimientos: solo se rehace si cambia algo de lo que depende. */
+    fun comparison(span: ComparisonSpan): Comparison {
+        val from = listOf(tracking.reportMovements, categories, today(), household.monthStartDay, tracking.hasOlderMovements)
+        comparisons[span]?.let { (key, saved) -> if (key == from) return saved }
+        return Comparison(tracking.reportMovements, categories, today(), span, household.monthStartDay, tracking.hasOlderMovements)
+            .also { comparisons[span] = from to it }
+    }
 
     /** Los últimos movimientos de la cuenta, para su gráfico. */
     suspend fun movements(account: Account): List<Movement> = service.movements(household.id, account.id, RECENT_LIMIT)

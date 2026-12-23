@@ -2,11 +2,11 @@ package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.ComparisonData
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.MovementDraft
-import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.SpendingReport
 import com.savethemoney.android.ui.panel.EstadoTarjeta
@@ -16,7 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
-/** Comparar, con el servidor en memoria. El cálculo está en `testdata/vectors/month_comparison.json`. Datos inventados. */
+/** Comparar, con el servidor en memoria. El cálculo está en `testdata/vectors/comparison.json`. Datos inventados. */
 class CompararTest {
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var sinRed = false
@@ -43,17 +43,31 @@ class CompararTest {
         servidor.sinRed = false
         gasto(cuenta, hoy, 1000)
         finance.loadComparison()
-        assertEquals("solo hay de este mes", EstadoTarjeta.Vacia, datosComparar(finance))
+        assertEquals("no llega a un mes de datos", EstadoTarjeta.Vacia, datosComparar(finance))
 
-        gasto(cuenta, LocalDate.of(2026, 11, 20), 400)
+        gasto(cuenta, LocalDate.of(2026, 11, 1), 400)
         finance.loadComparison()
-        val mes = (datosComparar(finance) as EstadoTarjeta.Lista).datos.mes(ReportKind.Expense)
+        val mes = (datosComparar(finance) as EstadoTarjeta.Lista).datos.expense
         assertEquals(1000L, mes.total)
         assertEquals(400L, mes.previousTotal)
 
         // Las mismas cifras que Informes.
         val informe = SpendingReport(finance.tracking.reportMovements, finance.categories, ReportPeriod.ThisMonth.range(hoy))
         assertEquals(informe.total, mes.total)
+    }
+
+    /** Informes lee dos años: si hay algo más antiguo, los datos no empiezan en el primero que llega. */
+    @Test
+    fun preguntaSiHayAlgoMasAntiguo() = runBlocking {
+        val cuenta = servidor.real.createAccount(AccountDraft("Cuenta"), "h").id
+        finance.load()
+        gasto(cuenta, hoy, 1000)
+        gasto(cuenta, LocalDate.of(2015, 3, 1), 400)
+        finance.loadComparison()
+        assertEquals(1, finance.tracking.reportMovements.size)
+        val c = (datosComparar(finance) as EstadoTarjeta.Lista).datos
+        assertEquals(ComparisonData.Full, c.data)
+        assertEquals(0L, c.expense.previousTotal)
     }
 
     /** El panel y «Más» la piden al abrirse: sin cambios no se vuelve a leer. */

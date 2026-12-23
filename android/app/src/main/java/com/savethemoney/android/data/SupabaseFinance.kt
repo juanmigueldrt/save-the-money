@@ -471,6 +471,18 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         Unit
     }
 
+    override suspend fun hasMovementsBefore(householdId: String, day: LocalDate): Boolean = backend.mapped {
+        client.from("transactions").select(Columns.raw(MOVEMENT)) {
+            filter {
+                eq("household_id", householdId)
+                eq("excluded", false)
+                lt("booked_on", day.toString())
+            }
+            params["transfer_id"] = listOf("is.null")
+            limit(1)
+        }.decodeList<Movement>().isNotEmpty()
+    }
+
     // Cargos pendientes: de quien los crea; se borran con su serie (on delete cascade).
 
     override suspend fun recurringCharges(householdId: String): List<RecurringCharge> = backend.mapped {

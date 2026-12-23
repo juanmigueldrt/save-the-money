@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.CreditScore
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
@@ -27,9 +28,16 @@ class TrackingModel(private val household: Household, private val service: Finan
     var reportMovements by mutableStateOf(emptyList<Movement>())
         private set
 
-    /** [reportMovements] ha llegado alguna vez. */
-    var reportsLoaded by mutableStateOf(false)
+    /** Lo que necesita Comparar ha llegado alguna vez. */
+    var comparisonLoaded by mutableStateOf(false)
         private set
+
+    /** Hay movimientos anteriores a [reportMovements]: los datos no empiezan en el primero de ellos. */
+    var hasOlderMovements by mutableStateOf(false)
+        private set
+
+    /** El filtro de la tarjeta Comparar de 2x2; al tocarla se abre la pantalla con él. */
+    var compareFilter by mutableStateOf(ComparisonFilter.Expense)
     private var reportsFor: Any? = null
     var scores by mutableStateOf(emptyList<CreditScore>())
         private set
@@ -71,13 +79,22 @@ class TrackingModel(private val household: Household, private val service: Finan
     suspend fun loadReports() = guarded { turn ->
         val from = reportWindowStart(today(), household.monthStartDay)
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
-        reportsLoaded = true
     }
 
-    /** [loadReports], salvo que ya se hayan leído con ese mismo [origen]: el panel y «Más» los piden cada vez que se abren. */
-    suspend fun loadReports(origen: Any) {
+    /** [loadReports], y si había algo antes. */
+    suspend fun loadComparison() = guarded { turn ->
+        val from = reportWindowStart(today(), household.monthStartDay)
+        val movements = service.movements(household.id, from, LocalDate.of(2999, 12, 31))
+        val older = service.hasMovementsBefore(household.id, from)
+        turns.store(::reportMovements, movements, turn)
+        turns.store(::hasOlderMovements, older, turn)
+        comparisonLoaded = true
+    }
+
+    /** [loadComparison], salvo que ya se hayan leído con ese mismo [origen]: el panel y «Más» los piden cada vez que se abren. */
+    suspend fun loadComparison(origen: Any) {
         if (origen == reportsFor) return
-        loadReports()
+        loadComparison()
         if (error == null) reportsFor = origen
     }
 

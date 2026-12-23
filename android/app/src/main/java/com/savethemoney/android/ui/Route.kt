@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 
@@ -149,7 +150,10 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(circleId)
     }
 
-    data object Comparar : Route(57)
+    /** Empieza en «Mes» y con ese filtro. */
+    data class Comparar(val filter: ComparisonFilter = ComparisonFilter.Expense) : Route(57) {
+        override val args get() = listOf(filter.name)
+    }
 
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
@@ -221,7 +225,7 @@ sealed class Route(val screen: Int) {
                 54 -> Junta(a[0]!!)
                 55 -> FormJunta(a[0], a[1]!!.toBooleanStrict())
                 56 -> AportarJunta(a[0]!!)
-                57 -> Comparar
+                57 -> Comparar(ComparisonFilter.valueOf(a[0]!!))
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

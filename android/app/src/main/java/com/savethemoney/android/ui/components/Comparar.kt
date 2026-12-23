@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,40 +32,39 @@ import com.savethemoney.android.ui.theme.StmType
 /** El color de una barra. Sin [borde] es maciza. */
 class ColorBarra(val relleno: Color, val borde: Color? = null)
 
-/** Dos barras juntas con su [rotulo] debajo. Sin [segunda], aún no ha llegado y queda una raya. [lee]: lo que dice TalkBack. */
-class ParDeBarras(val rotulo: String, val primera: Long, val segunda: Long?, val lee: String)
+/** Barras juntas con su [rotulo] debajo. Una sin valor aún no ha llegado y queda en una raya. [lee]: lo que dice TalkBack. */
+class GrupoDeBarras(val rotulo: String, val barras: List<Pair<Long?, ColorBarra>>, val lee: String)
 
 private val CIMA = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
 
 /**
  * Barras comparadas, todas con la misma escala. El alto lo da [modifier]. Un importe negativo (más devoluciones que gastos) se
- * queda en la raya de abajo. Con [onToque], cada par se elige al tocarlo; TalkBack lee cada par de una vez.
+ * queda en 2 dp. Con [onToque], cada grupo se elige al tocarlo; TalkBack lo lee de una vez.
  */
 @Composable
 fun BarrasComparadas(
-    pares: List<ParDeBarras>,
-    primera: ColorBarra,
-    segunda: ColorBarra,
+    grupos: List<GrupoDeBarras>,
     modifier: Modifier = Modifier,
     texto: Color = Stm.tokens.texto2,
     elegido: Int? = null,
     onToque: ((Int) -> Unit)? = null,
 ) {
-    val tope = pares.maxOfOrNull { maxOf(it.primera, it.segunda ?: 0) }?.coerceAtLeast(1) ?: 1
+    val tope = grupos.flatMap { it.barras }.maxOfOrNull { it.first ?: 0 }?.coerceAtLeast(1) ?: 1
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        pares.forEachIndexed { i, par ->
+        grupos.forEachIndexed { i, grupo ->
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .let { if (onToque == null) it else it.tapSelect(i == elegido, Role.RadioButton) { onToque(i) } }
-                    .semantics(mergeDescendants = true) { contentDescription = par.lee },
+                    .semantics(mergeDescendants = true) { contentDescription = grupo.lee },
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                    Barra(par.primera, tope, primera, Modifier.weight(1f))
-                    Barra(par.segunda ?: 0, tope, if (par.segunda == null) ColorBarra(Stm.tokens.bordeControl) else segunda, Modifier.weight(1f))
+                    grupo.barras.forEach { (valor, color) ->
+                        Barra(valor ?: 0, tope, if (valor == null) ColorBarra(Stm.tokens.bordeControl) else color, Modifier.weight(1f))
+                    }
                 }
                 Text(
-                    par.rotulo, Modifier.fillMaxWidth().clearAndSetSemantics {}, style = if (i == elegido) StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight) else StmType.micro,
+                    grupo.rotulo, Modifier.fillMaxWidth().clearAndSetSemantics {}, style = if (i == elegido) StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight) else StmType.micro,
                     color = texto, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                 )
             }
@@ -79,10 +79,10 @@ private fun Barra(valor: Long, tope: Long, color: ColorBarra, modifier: Modifier
         .let { if (color.borde == null) it else it.border(1.dp, color.borde, CIMA) },
 )
 
-/** Qué es cada color, debajo de las barras. No se lee: cada par ya lo dice. */
+/** Qué es cada color, debajo de las barras. No se lee: cada grupo ya lo dice. */
 @Composable
-fun LeyendaBarras(vararg colores: Pair<ColorBarra, String>, texto: Color = Stm.tokens.texto) =
-    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+fun LeyendaBarras(colores: List<Pair<ColorBarra, String>>, texto: Color = Stm.tokens.texto) =
+    FlowRow(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val forma = RoundedCornerShape(3.dp)
         colores.forEach { (color, nombre) ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +92,7 @@ fun LeyendaBarras(vararg colores: Pair<ColorBarra, String>, texto: Color = Stm.t
         }
     }
 
-/** «Etiqueta emergente»: el detalle del par [indice] de [cuantos], encima de él y sin salirse de los lados. */
+/** «Etiqueta emergente»: el detalle del grupo [indice] de [cuantos], encima de él y sin salirse de los lados. */
 @Composable
 fun EtiquetaGrafico(titulo: String, indice: Int, cuantos: Int, contenido: @Composable () -> Unit) {
     val t = Stm.tokens
@@ -105,7 +105,7 @@ fun EtiquetaGrafico(titulo: String, indice: Int, cuantos: Int, contenido: @Compo
                 etiqueta.place((centro - etiqueta.width / 2).coerceIn(0, maxOf(0, ancho - etiqueta.width)), 0)
             }
         }
-            // Lo mismo lo lee cada par de barras.
+            // Lo mismo lo lee cada grupo de barras.
             .clearAndSetSemantics {}
             .clip(RoundedCornerShape(10.dp)).background(t.contraste).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

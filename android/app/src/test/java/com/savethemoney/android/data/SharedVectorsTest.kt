@@ -437,33 +437,41 @@ class SharedVectorsTest {
     }
 
     @Test
-    fun monthComparison() {
-        val categorias = load("month_comparison.json", "categories").map {
+    fun comparison() {
+        val categorias = load("comparison.json", "categories").map {
             BudgetCategory(it.str("id"), "hogar", it.str("id"), if (it.str("kind") == "income") CategoryKind.Income else CategoryKind.Expense)
         }
-        for (v in load("month_comparison.json")) {
+        fun String.capital() = replaceFirstChar { it.uppercase() }
+        for (v in load("comparison.json")) {
             val name = v.str("name")
             val movimientos = v["movements"]!!.jsonArray.mapIndexed { i, m ->
                 Movement("m$i", "hogar", "cuenta", m["category"]?.jsonPrimitive?.content, m.str("day"), m.long("minor"), "Movimiento")
             }
-            val c = MonthComparison(
-                movimientos, categorias, v.date("today"), if (v.str("kind") == "income") ReportKind.Income else ReportKind.Expense, v.int("monthStartDay"),
-            )
-            assertEquals(name, v.str("month"), "${c.month}")
+            val c = Comparison(movimientos, categorias, v.date("today"), ComparisonSpan.valueOf(v.str("span").capital()), v.int("monthStartDay"))
             assertEquals(name, v.rango("range"), "${c.range.start}..${c.range.endInclusive}")
             assertEquals(name, v.rango("previousRange"), "${c.previousRange.start}..${c.previousRange.endInclusive}")
-            assertEquals(name, v.long("total"), c.total)
-            assertEquals(name, v.long("previousTotal"), c.previousTotal)
-            assertEquals(name, v.long("difference"), c.difference)
-            assertEquals(name, v["percent"]?.jsonPrimitive?.long, c.percent)
-            assertEquals(
-                name, v["weeks"]!!.jsonArray.map { "${it.rango("range")} ${it.long("previous")} ${it["current"]?.jsonPrimitive?.long}" },
-                c.weeks.map { "${it.start}..${it.end} ${it.previous} ${it.current}" },
-            )
-            assertEquals(
-                name, v["changes"]!!.jsonArray.map { "${it["category"]?.jsonPrimitive?.content} ${it.long("minor")} ${it.long("difference")}" },
-                c.changes.map { "${it.category?.id} ${it.amount} ${it.difference}" },
-            )
+            val grupos = v["groups"]!!.jsonArray
+            assertEquals(name, grupos.map { it.rango("range") }, c.groups.map { "${it.start}..${it.end}" })
+            for ((clave, lado) in listOf("expense" to c.expense, "income" to c.income)) {
+                val donde = "$name, $clave"
+                val esperado = v[clave]!!
+                assertEquals(donde, grupos.map { it[clave]?.jsonPrimitive?.long }, lado.current)
+                assertEquals(donde, grupos.map { it.long("previous${clave.capital()}") }, lado.previous)
+                assertEquals(donde, esperado.long("total"), lado.total)
+                assertEquals(donde, esperado.long("previousTotal"), lado.previousTotal)
+                assertEquals(donde, esperado["percent"]?.jsonPrimitive?.long, lado.percent)
+                assertEquals(
+                    donde, esperado["changes"]!!.jsonArray.map { "${it["category"]?.jsonPrimitive?.content} ${it.long("minor")} ${it.long("difference")}" },
+                    lado.changes.map { "${it.category?.id} ${it.amount} ${it.difference}" },
+                )
+                assertEquals(
+                    donde, esperado["others"]?.let { Comparison.Others(it.int("count"), it.long("minor"), it.long("difference")) }, lado.others,
+                )
+            }
+            assertEquals(name, v["firstDay"]?.jsonPrimitive?.content, c.firstDay?.toString())
+            assertEquals(name, v.str("data").capital(), c.data.name)
+            assertEquals(name, v.str("balance").capital(), c.balance.name)
+            assertEquals(name, v["moreOutGroups"]!!.jsonArray.map { it.jsonPrimitive.int }, c.moreOutGroups)
         }
     }
 

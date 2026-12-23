@@ -2,6 +2,7 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.components.Tab
@@ -57,7 +58,7 @@ class NavTest {
             Route.FormPrestamo(direction = LoanDirection.IOwe),
             Route.Suscripciones,
             Route.Juntas,
-            Route.Comparar,
+            Route.Comparar(ComparisonFilter.Both),
             Route.FormJunta(),
             Route.FormJunta("j1", orden = true),
         )
@@ -103,6 +104,7 @@ class NavTest {
         21 -> "21|s1|Income"
         51 -> "51|l1|IOwe"
         55 -> "55|j1|true"
+        57 -> "57|Income"
         else -> "$n|x1"
     }
 }
