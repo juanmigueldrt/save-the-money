@@ -84,6 +84,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Dias
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
+import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.cuandoVence
 import com.savethemoney.android.ui.panel.datosPagos
 import com.savethemoney.android.ui.panel.semanasDe
@@ -290,12 +291,9 @@ private fun CalendarioDePagos(
     val conOtros = otros.map { it.day }.toSet()
     Column(Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(t.contraste).padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val titulo = if (porMes) "${Fechas.mesTitulo(ancla)} ${ancla.year}" else Fechas.semana(lunes)
             Text(
-                if (porMes) "${Fechas.mesTitulo(ancla)} ${ancla.year}" else Fechas.semana(lunes),
-                Modifier.weight(1f).semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
+                titulo, Modifier.weight(1f).anuncia(titulo).semantics { heading() },
                 style = StmType.encabezado, color = t.sobreContraste,
             )
             Flecha(Iconos.chevronLeft, stringResource(if (porMes) R.string.calendario_mes_anterior else R.string.pagos_semana_anterior)) { onMueve(-1) }

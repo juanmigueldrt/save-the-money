@@ -24,7 +24,7 @@ Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, 
 
 ## Pago de una vez
 
-Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se repite. Al cambiarlo de día, el cargo pendiente del día anterior se salta; si ya estaba pagado, lo sigue estando en el día nuevo, con el mismo movimiento. Si se corta en medio, la app lo recuerda y lo acaba al volver a cargar o antes de pagarlo; mientras no pueda, no deja pagarlo otra vez. Eso no sobrevive a cerrar la app: entonces solo se arregla si los dos cargos ya tenían ese movimiento; si no, el día nuevo sale por pagar. Cerrarlo del todo pide una función del servidor (ORC-447).
+Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se repite. Al cambiarlo de día, el cargo pendiente del día anterior se salta; si ya estaba pagado, lo sigue estando en el día nuevo, con el mismo movimiento. Si se corta en medio, la app lo recuerda y lo acaba al volver a cargar o antes de pagarlo; mientras no pueda, no deja pagarlo otra vez. Eso no sobrevive a cerrar la app, ni lo sabe otro dispositivo que pague antes de que acabe el cambio: solo se arregla si los dos cargos ya tenían ese movimiento; si no, el día nuevo sale por pagar y se puede pagar dos veces. Cerrarlo del todo pide una función del servidor (ORC-447).
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
