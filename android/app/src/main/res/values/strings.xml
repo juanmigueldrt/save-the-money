@@ -1066,6 +1066,7 @@
     <string name="pagos_los_demas_dias_no_hay">Los demás días no hay pagos.</string>
     <string name="pagos_nada_por_pagar">Nada por pagar</string>
     <string name="pagos_nada_esta_semana">Nada por pagar esta semana</string>
+    <string name="pagos_aparte_tarjetas_e_inversiones">Aparte, tarjetas e inversiones</string>
     <string name="pagos_tambien_previsto">También previsto</string>
     <string name="pagos_ingreso">Ingreso</string>
     <string name="pagos_una_vez">Una vez</string>

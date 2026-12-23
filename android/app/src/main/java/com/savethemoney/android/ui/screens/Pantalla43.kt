@@ -336,6 +336,14 @@ private fun ListasDelMes(
             Total(stringResource(R.string.pagos_pagado), pagos.paidTotal, Modifier.weight(1f))
         }
     }
+    // Va aparte de lo que queda por pagar, pero a la vista: es dinero que también sale.
+    val saldra = otros.filter { it.amount < 0 }.sumOf { it.amount }
+    if (saldra != 0L) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.pagos_aparte_tarjetas_e_inversiones), Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
+            Importe(saldra)
+        }
+    }
     // Lo recién marcado no salta de lista: se ve cómo queda hecho donde se ha tocado.
     val porPagar = pagos.all.filter { it.isExpense && (it.isOpen || it.id == reciente) }
     val pagados = pagos.paid.filter { it.id != reciente }
@@ -352,16 +360,6 @@ private fun ListasDelMes(
             }
         }
     }
-    if (pagados.isNotEmpty()) {
-        Lista(stringResource(R.string.pagos_pagado)) {
-            pagados.forEachIndexed { i, p ->
-                key(p.id) {
-                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                    FilaPagoDelMes(p, hoy, false, onMarca) { abreMovimiento(finance, nav, p) ?: onDia(p.due) }
-                }
-            }
-        }
-    }
     if (pagos.income.isNotEmpty() || otros.isNotEmpty()) {
         Lista(stringResource(R.string.pagos_tambien_previsto)) {
             val filas = pagos.income.map { Triple(it.due, it.series.trimmedName, it.amount) to stringResource(R.string.pagos_ingreso) } +
@@ -369,6 +367,16 @@ private fun ListasDelMes(
             filas.sortedBy { it.first.first }.forEachIndexed { i, (fila, origen) ->
                 if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
                 FilaPrevista(fila.second, "${Fechas.diaSemana(fila.first)} · $origen", fila.third) { onDia(fila.first) }
+            }
+        }
+    }
+    if (pagados.isNotEmpty()) {
+        Lista(stringResource(R.string.pagos_pagado)) {
+            pagados.forEachIndexed { i, p ->
+                key(p.id) {
+                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
+                    FilaPagoDelMes(p, hoy, false, onMarca) { abreMovimiento(finance, nav, p) ?: onDia(p.due) }
+                }
             }
         }
     }
