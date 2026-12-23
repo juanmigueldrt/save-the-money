@@ -94,7 +94,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             }
         }
         WidgetKind.Payments -> cara(
-            marco, entorno, datosPagos(finance), FormaEsqueleto.Calendario, R.string.pagos_no_llegan,
+            marco, entorno, datosPagos(finance), R.string.pagos_no_llegan,
             Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
         ) { datos -> Cara(titulo(marco), extra = Fechas.mesTitulo(datos.today).takeIf { marco.alta }) { Pagos(datos, marco) } }
     }
@@ -106,6 +106,7 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.TotalBalance -> FormaEsqueleto.Cuentas
         WidgetKind.Budget -> FormaEsqueleto.Grupos
         WidgetKind.Cards -> FormaEsqueleto.Tarjetas
+        WidgetKind.Payments -> FormaEsqueleto.Calendario
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }
