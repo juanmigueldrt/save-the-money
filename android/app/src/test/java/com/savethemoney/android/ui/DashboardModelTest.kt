@@ -243,6 +243,40 @@ class DashboardModelTest {
     }
 
     @Test
+    fun siLoSinGuardarYaNoTieneDondeVerseLoDice() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        servidor.falla = AppError.Network
+        m.finishEditing()
+        assertNotNull(m.unsaved)
+        servidor.falla = null
+        servidor.real.createDashboard(Dashboard("d1", "h", "Del Mac"))
+        m.load()
+        assertEquals("d1", m.current.id)
+        assertEquals(DashboardModel.LOST_CHANGES, m.notice)
+
+        // Una vez dicho, no se repite.
+        m.notice = null
+        m.load()
+        assertNull(m.notice)
+    }
+
+    @Test
+    fun alPasarASegundoPlanoGuardaComoListo() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.saveOnLeave()
+        assertEquals("sin editar no guarda nada", emptyList<Dashboard>(), guardados())
+        m.startEditing()
+        m.remove(m.ids()[1])
+        m.saveOnLeave()
+        assertFalse(m.isEditing)
+        assertEquals(listOf("total_balance", "cards"), guardados().single().widgets.map { it.kind })
+    }
+
+    @Test
     fun crearGuardaAntesElDePartidaYCopiaConIdsNuevos() = runBlocking {
         var abierto: String? = null
         val m = modelo(OpenPanel({ abierto }) { abierto = it })
