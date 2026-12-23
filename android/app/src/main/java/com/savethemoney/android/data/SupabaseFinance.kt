@@ -477,8 +477,8 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
                 eq("household_id", householdId)
                 eq("excluded", false)
                 lt("booked_on", day.toString())
+                exact("transfer_id", null)
             }
-            params["transfer_id"] = listOf("is.null")
             limit(1)
         }.decodeList<Movement>().isNotEmpty()
     }
