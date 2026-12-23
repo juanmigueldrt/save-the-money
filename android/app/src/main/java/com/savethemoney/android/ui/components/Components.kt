@@ -720,20 +720,26 @@ fun Importe(
     }
     val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Crece con la letra: 9 junto a un texto de 15 y 12 junto a una cifra.
-        val lado = with(LocalDensity.current) { (if (style.fontSize.value >= 22f) 12.sp else 9.sp).toDp() }
-        Canvas(Modifier.size(lado, lado * 0.85f)) {
-            val base = if (gasto) 0f else size.height
-            val punta = size.height - base
-            val path = Path().apply {
-                moveTo(0f, base)
-                lineTo(size.width, base)
-                lineTo(size.width / 2, punta)
-                close()
-            }
-            drawPath(path, color)
-        }
+        Triangulo(gasto, style, color)
         Text(if (texto.startsWith(signo)) texto else signo + texto, style = style, color = color, textAlign = TextAlign.End)
+    }
+}
+
+/** ▼ de gasto o ▲ de ingreso, junto a un importe de estilo [style]. No se lee. */
+@Composable
+internal fun Triangulo(gasto: Boolean, style: TextStyle, color: Color) {
+    // Crece con la letra: 9 junto a un texto de 15 y 12 junto a una cifra.
+    val lado = with(LocalDensity.current) { (if (style.fontSize.value >= 22f) 12.sp else 9.sp).toDp() }
+    Canvas(Modifier.size(lado, lado * 0.85f)) {
+        val base = if (gasto) 0f else size.height
+        val punta = size.height - base
+        val path = Path().apply {
+            moveTo(0f, base)
+            lineTo(size.width, base)
+            lineTo(size.width / 2, punta)
+            close()
+        }
+        drawPath(path, color)
     }
 }
 
@@ -757,17 +763,22 @@ fun Pill(text: String, positive: Boolean = true, icon: Icono? = StmIcons.arrowUp
 
 /** «Progreso»: barra lima con borde, porque la lima sola no llega a 3:1 sobre blanco. [color] cambia el relleno si te pasas. */
 @Composable
-fun Progress(fraction: Float, modifier: Modifier = Modifier.fillMaxWidth(), color: Color = Stm.tokens.lima) {
-    val t = Stm.tokens
+fun Progress(
+    fraction: Float,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    color: Color = Stm.tokens.lima,
+    pista: Color = Stm.tokens.relleno,
+    borde: Color = Stm.tokens.texto,
+) {
     val f = fraction.coerceIn(0f, 1f)
     Box(
-        modifier.height(12.dp).clip(StmShapes.completo).background(t.relleno).border(1.dp, t.texto, StmShapes.completo).drawBehind {
+        modifier.height(12.dp).clip(StmShapes.completo).background(pista).border(1.dp, borde, StmShapes.completo).drawBehind {
             val r = CornerRadius(size.height / 2)
             val lleno = Size((size.width * f).coerceAtLeast(if (f > 0f) size.height else 0f), size.height)
             if (f > 0f) {
                 drawRoundRect(color, size = lleno, cornerRadius = r)
                 val linea = 1.dp.toPx()
-                drawRoundRect(t.texto, Offset(linea / 2, linea / 2), Size(lleno.width - linea, lleno.height - linea), r, Stroke(linea))
+                drawRoundRect(borde, Offset(linea / 2, linea / 2), Size(lleno.width - linea, lleno.height - linea), r, Stroke(linea))
             }
         },
     )
@@ -877,13 +888,17 @@ fun BoxScope.StmDialog(
 
 /** «Aviso» flotante, en contraste. */
 @Composable
-fun Snackbar(message: String, action: String? = null, onAction: (() -> Unit)? = null) {
+fun Snackbar(message: String, action: String? = null, onAction: (() -> Unit)? = null, icon: Icono? = null) {
     val shape = StmShapes.interior
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).shadow(4.dp, shape).clip(shape).background(Stm.colors.inverseSurface)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            StmIcon(icon, Stm.colors.inverseOnSurface, size = 20.dp)
+            Spacer(Modifier.width(10.dp))
+        }
         Text(message, Modifier.weight(1f), style = StmType.bodyMedium, color = Stm.colors.inverseOnSurface)
         if (action != null) Btn(action, onAction, kind = BtnKind.Text, color = Stm.colors.inversePrimary)
     }

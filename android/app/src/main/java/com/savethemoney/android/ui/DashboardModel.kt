@@ -215,6 +215,23 @@ class DashboardModel(private val household: Household, private val service: Fina
         open(id)
     }
 
+    /**
+     * Borra el panel, nunca los datos que enseña. Siempre queda uno. Si era el abierto, se abre el primero de la lista. Si falla
+     * no cambia nada, y repetirlo sirve aunque el primer intento llegara.
+     */
+    suspend fun delete(id: String): Unit = escritura {
+        writing.withLock {
+            if (all.none { it.id == id }) return@withLock
+            if (all.size == 1) throw AppError.InvalidInput(ONLY_ONE)
+            requireTables()
+            service.deleteDashboard(id)
+            val wasOpen = current.id == id
+            turns.changed(::saved, saved.filter { it.id != id })
+            unsavedById = unsavedById - id
+            if (wasOpen) open(all.first().id)
+        }
+    }
+
     private fun stored(id: String) = saved.firstOrNull { it.id == id }
 
     /** Las tablas pueden haber llegado desde la última vez: se comprueba antes de decir que no se puede guardar. */
@@ -289,6 +306,8 @@ class DashboardModel(private val household: Household, private val service: Fina
 
         /** Las tablas aún no están en el servidor. */
         const val NOT_AVAILABLE = "Todavía no se pueden guardar los cambios de los paneles. Vuelve a probar más adelante."
+
+        const val ONLY_ONE = "Es el único que tienes."
 
         /** El tope de `position` en el servidor. */
         private const val MAX_POSITION = 999

@@ -485,6 +485,9 @@ interface FinanceService {
      * este, y aquel cambia de versión.
      */
     suspend fun saveDashboardWidgets(dashboard: Dashboard): Dashboard
+
+    /** Borra el panel con sus tarjetas, nunca los datos que enseñan. Repetirlo no falla. */
+    suspend fun deleteDashboard(id: String)
 }
 
 /**
@@ -959,6 +962,12 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             if (d.id != saved.id && d.widgets.any { it.id in moved }) d.copy(widgets = d.widgets.filter { it.id !in moved }, updatedAt = nextVersion()) else d
         }
         return saved
+    }
+
+    override suspend fun deleteDashboard(id: String) {
+        val householdId = dashboards.firstOrNull { it.id == id }?.householdId ?: return
+        val mine = mine(householdId)
+        dashboards.removeAll { it.id == id && mine(it.id) }
     }
 
     override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {

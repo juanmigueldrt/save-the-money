@@ -58,6 +58,7 @@ fun Dias(
     modifier: Modifier = Modifier,
     elegido: LocalDate? = null,
     onDia: ((LocalDate) -> Unit)? = null,
+    tono: Tono = Tono.Contraste,
 ) {
     val iniciales = listOf(
         R.string.comun_inicial_lunes, R.string.comun_inicial_martes, R.string.comun_inicial_miercoles, R.string.comun_inicial_jueves,
@@ -67,7 +68,7 @@ fun Dias(
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             iniciales.forEach {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(stringResource(it), style = ajustada(StmType.micro, 14.dp), color = Stm.tokens.sobreContraste2, maxLines = 1)
+                    Text(stringResource(it), style = ajustada(StmType.micro, 14.dp), color = tono.texto2, maxLines = 1)
                 }
             }
         }
@@ -77,7 +78,7 @@ fun Dias(
                     if (d == null) {
                         Box(Modifier.weight(1f).height(alto))
                     } else {
-                        Dia(d, marca(d), alto, hoy, d == elegido, onDia, Modifier.weight(1f))
+                        Dia(d, marca(d), alto, hoy, d == elegido, onDia, tono, Modifier.weight(1f))
                     }
                 }
             }
@@ -86,7 +87,7 @@ fun Dias(
 }
 
 @Composable
-private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegido: Boolean, onDia: ((LocalDate) -> Unit)?, modifier: Modifier) {
+private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegido: Boolean, onDia: ((LocalDate) -> Unit)?, tono: Tono, modifier: Modifier) {
     val t = Stm.tokens
     val base = modifier.height(alto).let {
         if (onDia == null) {
@@ -97,13 +98,13 @@ private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegid
         }
     }
     val color = when {
-        elegido -> t.contraste
+        elegido -> tono.fondo
         marca == DayMark.Due -> t.sobreAcento
         marca == DayMark.Overdue -> t.error
-        else -> t.sobreContraste
+        else -> tono.texto
     }
     val fondo = when {
-        elegido -> t.sobreContraste
+        elegido -> tono.texto
         marca == DayMark.Paid -> t.lima
         marca == DayMark.Due -> t.acento
         marca == DayMark.Overdue -> t.errorSuave
@@ -113,8 +114,8 @@ private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegid
         val borde = when {
             elegido -> null
             marca == DayMark.Overdue -> 2.dp to t.error
-            dia == hoy -> 2.dp to t.sobreContraste
-            marca == DayMark.Paid || marca == DayMark.Due -> 1.dp to t.sobreContraste
+            dia == hoy -> 2.dp to tono.texto
+            marca == DayMark.Paid || marca == DayMark.Due -> 1.dp to tono.texto
             else -> null
         }
         Box(

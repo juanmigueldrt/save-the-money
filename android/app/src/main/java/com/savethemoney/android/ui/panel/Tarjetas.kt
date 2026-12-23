@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.panel
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,13 +19,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.WidgetKind
@@ -36,7 +41,9 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LeadIcon
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.Triangulo
 import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.theme.Stm
@@ -45,44 +52,66 @@ import com.savethemoney.android.ui.theme.StmType
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+/** Desde aquí, en 1x1 cabe una línea menos. */
+private const val LETRA_APRETADA = 1.2f
 
 /** Qué hace falta para pintar una tarjeta. */
 class Entorno(val finance: FinanceModel, val nav: Nav, val cargandoPanel: Boolean, val reintentar: () -> Unit)
 
-/** El contenido de cada tarjeta, según su tamaño. Una nueva se añade aquí, en [WidgetKind] y en `Catalogo.kt`. */
-@Composable
-fun ColumnScope.ContenidoTarjeta(kind: WidgetKind, marco: Marco, entorno: Entorno) {
-    if (entorno.cargandoPanel) {
-        Esqueleto(marco)
-        return
-    }
-    when (kind) {
-        WidgetKind.TotalBalance -> when (val estado = datosSaldo(entorno.finance)) {
-            EstadoTarjeta.Cargando -> Esqueleto(marco)
-            EstadoTarjeta.Error -> ErrorDeCarga(marco, stringResource(R.string.panel_no_llega_tu_saldo), entorno.reintentar)
-            EstadoTarjeta.Vacia -> Mensaje(
-                marco, stringResource(R.string.panel_sin_cuentas), stringResource(R.string.panel_anade_una_y_veras_tu_saldo),
-                stringResource(R.string.patrimonio_anadir_cuenta), error = false,
-            ) { entorno.nav.go(Route.FormCuenta()) }
-            is EstadoTarjeta.Lista -> Saldo(estado.datos, marco, Fechas.mes(entorno.finance.today()))
+/** Lo que se dice cuando no hay nada que enseñar y qué se puede hacer. */
+private class Vacia(@param:StringRes val frase: Int, @param:StringRes val detalle: Int, @param:StringRes val accion: Int, val onClick: () -> Unit)
+
+/** La cara de cada tarjeta según sus datos y su sitio. Una nueva se añade aquí, en [WidgetKind] y en `Catalogo.kt`. */
+fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
+    val finance = entorno.finance
+    val nav = entorno.nav
+    return when (this) {
+        WidgetKind.TotalBalance -> cara(
+            marco, entorno, datosSaldo(finance), FormaEsqueleto.Cuentas, R.string.panel_no_llega_tu_saldo,
+            Vacia(R.string.panel_sin_cuentas, R.string.panel_anade_una_y_veras_tu_saldo, R.string.patrimonio_anadir_cuenta) { nav.go(Route.FormCuenta()) },
+        ) { datos -> Cara(ficha.titulo) { Saldo(datos, marco, Fechas.mes(finance.today())) } }
+        WidgetKind.Budget -> cara(
+            marco, entorno, datosPresupuesto(finance), FormaEsqueleto.Grupos, R.string.panel_no_llega_tu_presupuesto,
+            Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto) },
+        ) { datos -> Cara(if (marco.corta) ficha.titulo else R.string.periodos_puedes_gastar_hoy) { Presupuesto(datos, marco) } }
+        WidgetKind.Cards -> cara(
+            marco, entorno, datosTarjetas(finance), FormaEsqueleto.Tarjetas, R.string.panel_no_llegan_tus_cargos,
+            Vacia(R.string.panel_sin_tarjetas, R.string.panel_anade_una_y_veras_que_te_cobran, R.string.tarjetas_anadir_tarjeta) { nav.go(Route.FormCuenta(kind = AccountKind.CreditCard)) },
+        ) { datos ->
+            if (datos.isUnconfigured) {
+                mensaje(marco, Vacia(R.string.panel_faltan_datos_de_tu_tarjeta, R.string.panel_pon_el_limite_y_como_la_pagas, R.string.panel_configurar) {
+                    nav.go(datos.cards.singleOrNull()?.let { Route.CondicionesTarjeta(it.account.id) } ?: Route.Tarjetas)
+                })
+            } else {
+                val titulo = when {
+                    marco.corta -> ficha.titulo
+                    datos.hasSeveralCharges -> R.string.panel_proximos_cargos
+                    else -> R.string.comun_proximo_cargo
+                }
+                Cara(titulo, icono = ficha.icono) { Tarjetas(datos, marco, finance.today()) }
+            }
         }
-        WidgetKind.Payments -> when (val estado = datosPagos(entorno.finance)) {
-            EstadoTarjeta.Cargando -> Esqueleto(marco)
-            EstadoTarjeta.Error -> ErrorDeCarga(marco, stringResource(R.string.pagos_no_llegan), entorno.reintentar)
-            EstadoTarjeta.Vacia -> Mensaje(
-                marco, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero),
-                stringResource(R.string.pagos_anadir_pago), error = false,
-            ) { entorno.nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
-            is EstadoTarjeta.Lista -> Pagos(estado.datos, marco)
-        }
-        // Faltan sus dibujos en el maestro (ORC-426): los datos ya están en Datos.kt.
-        WidgetKind.Budget, WidgetKind.Cards -> Unit
+        WidgetKind.Payments -> cara(
+            marco, entorno, datosPagos(finance), FormaEsqueleto.Calendario, R.string.pagos_no_llegan,
+            Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
+        ) { datos -> Cara(titulo(marco)) { Pagos(datos, marco) } }
     }
 }
 
-@Composable
-private fun ColumnScope.ErrorDeCarga(marco: Marco, frase: String, reintentar: () -> Unit) =
-    Mensaje(marco, frase, stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar), error = true, onClick = reintentar)
+private fun <T> WidgetKind.cara(marco: Marco, entorno: Entorno, estado: EstadoTarjeta<T>, forma: FormaEsqueleto, fallo: Int, vacia: Vacia, lista: (T) -> Cara): Cara = when {
+    entorno.cargandoPanel || estado == EstadoTarjeta.Cargando -> Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
+    estado is EstadoTarjeta.Lista -> lista(estado.datos)
+    estado == EstadoTarjeta.Vacia -> mensaje(marco, vacia)
+    else -> Cara(ficha.titulo, TipoCara.Mensaje, Iconos.circleAlert) {
+        Mensaje(marco, Iconos.circleAlert, stringResource(fallo), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar), error = true, onClick = entorno.reintentar)
+    }
+}
+
+private fun WidgetKind.mensaje(marco: Marco, vacia: Vacia) = Cara(ficha.titulo, TipoCara.Mensaje, ficha.icono) {
+    Mensaje(marco, ficha.icono, stringResource(vacia.frase), stringResource(vacia.detalle), stringResource(vacia.accion), error = false, onClick = vacia.onClick)
+}
 
 @Composable
 private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
@@ -135,28 +164,28 @@ private fun ColumnScope.Pagos(datos: DatosPagos, marco: Marco) {
         ProximoPago(datos, marco)
         return
     }
-    val t = Stm.tokens
+    val tono = marco.tono
     val porPagar = datos.week.open.firstOrNull { !it.due.isBefore(datos.today) } ?: datos.week.open.firstOrNull()
     if (marco.size == WidgetSize.Wide) {
         val lunes = datos.today.startOfWeek
-        Dias(listOf((0L..6L).map { lunes.plusDays(it) }), 38.dp, datos.today, datos.week::mark)
+        Dias(listOf((0L..6L).map { lunes.plusDays(it) }), 38.dp, datos.today, datos.week::mark, tono = tono)
         Relleno()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val texto = if (porPagar == null) stringResource(R.string.pagos_nada_esta_semana) else "${porPagar.series.trimmedName} · ${Fechas.diaSemana(porPagar.due).lowercase()}"
-            Text(texto, Modifier.weight(1f), style = StmType.detalleFuerte, color = t.sobreContraste, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (porPagar != null) Importe(porPagar.amount, contraste = true)
+            Text(texto, Modifier.weight(1f), style = StmType.detalleFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (porPagar != null) Importe(porPagar.amount, contraste = tono == Tono.Contraste)
         }
         return
     }
     val semanas = semanasDe(YearMonth.from(datos.today))
     val holgada = LocalDensity.current.fontScale <= 1.1f
     val alto = if (semanas.size > 5) (if (holgada) 33.dp else 30.dp) else (if (holgada) 40.dp else 36.dp)
-    Dias(semanas, alto, datos.today, datos.month::mark)
+    Dias(semanas, alto, datos.today, datos.month::mark, tono = tono)
     Relleno()
-    Leyenda()
+    Leyenda(tono)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.pagos_por_pagar), Modifier.weight(1f), style = StmType.detalle, color = t.sobreContraste2)
-        Importe(datos.month.openTotal, contraste = true)
+        Text(stringResource(R.string.pagos_por_pagar), Modifier.weight(1f), style = StmType.detalle, color = tono.texto2)
+        Importe(datos.month.openTotal, contraste = tono == Tono.Contraste)
     }
 }
 
@@ -164,43 +193,44 @@ private fun ColumnScope.Pagos(datos: DatosPagos, marco: Marco) {
 @Composable
 private fun ColumnScope.ProximoPago(datos: DatosPagos, marco: Marco) {
     val t = Stm.tokens
+    val tono = marco.tono
     val proximo = datos.next
     if (proximo == null) {
-        Text(stringResource(R.string.pagos_nada_por_pagar), style = StmType.cuerpoFuerte, color = t.sobreContraste)
+        Text(stringResource(R.string.pagos_nada_por_pagar), style = StmType.cuerpoFuerte, color = tono.texto)
     } else {
-        Cifra(Money.format(proximo.amount), if (marco.grande) StmType.encabezado else StmType.cifra, t.gastoContraste)
+        Cifra(Money.format(proximo.amount), if (marco.grande) StmType.encabezado else StmType.cifra, if (tono == Tono.Contraste) t.gastoContraste else t.gasto)
         Text(
-            "${proximo.series.trimmedName} · ${cuandoVence(proximo.due, datos.today).lowercase()}", style = StmType.detalle, color = t.sobreContraste2,
+            "${proximo.series.trimmedName} · ${cuandoVence(proximo.due, datos.today).lowercase()}", style = StmType.detalle, color = tono.texto2,
             maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
         )
     }
     Relleno()
     if (datos.overdue > 0) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StmIcon(Iconos.circleAlert, t.sobreContraste, size = 16.dp)
-            Text(pluralStringResource(R.plurals.pagos_vencidos, datos.overdue, datos.overdue), style = StmType.detalleFuerte, color = t.sobreContraste)
+            StmIcon(Iconos.circleAlert, tono.texto, size = 16.dp)
+            Text(pluralStringResource(R.plurals.pagos_vencidos, datos.overdue, datos.overdue), style = StmType.detalleFuerte, color = tono.texto)
         }
     }
     if (marco.grande) {
-        Text(stringResource(R.string.pagos_por_pagar), style = StmType.detalle, color = t.sobreContraste2)
-        Importe(datos.month.openTotal, contraste = true)
+        Text(stringResource(R.string.pagos_por_pagar), style = StmType.detalle, color = tono.texto2)
+        Importe(datos.month.openTotal, contraste = tono == Tono.Contraste)
     }
 }
 
 /** Qué quiere decir cada marca del mes. */
 @Composable
-private fun Leyenda() {
+private fun Leyenda(tono: Tono) {
     val t = Stm.tokens
     @Composable
     fun rotulo(texto: Int, marca: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         marca()
-        Text(stringResource(texto), style = StmType.micro, color = t.sobreContraste, maxLines = 1)
+        Text(stringResource(texto), style = StmType.micro, color = tono.texto, maxLines = 1)
     }
     Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        rotulo(R.string.pagos_pagado) { StmIcon(Iconos.check, t.sobreContraste, size = 14.dp) }
+        rotulo(R.string.pagos_pagado) { StmIcon(Iconos.check, tono.texto, size = 14.dp) }
         rotulo(R.string.pagos_vence) { Box(Modifier.size(10.dp).clip(StmShapes.completo).background(t.acento)) }
-        rotulo(R.string.pagos_vencido) { Text("!", style = StmType.detalleFuerte, color = t.sobreContraste) }
-        rotulo(R.string.pagos_leyenda_hoy) { Box(Modifier.size(10.dp).border(1.5.dp, t.sobreContraste, StmShapes.completo)) }
+        rotulo(R.string.pagos_vencido) { Text("!", style = StmType.detalleFuerte, color = tono.texto) }
+        rotulo(R.string.pagos_leyenda_hoy) { Box(Modifier.size(10.dp).border(1.5.dp, tono.texto, StmShapes.completo)) }
     }
 }
 
@@ -222,4 +252,224 @@ fun cuandoVence(dia: LocalDate, hoy: LocalDate): String {
 private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.micro, color = Stm.tokens.texto2)
     Importe(importe)
+}
+
+/** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */
+@Composable
+private fun DatoCorto(rotulo: String, dato: String, marco: Marco, modifier: Modifier = Modifier, avisa: Boolean = false, color: Color = marco.tono.texto) =
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val lineas = if (marco.grande) Int.MAX_VALUE else 1
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (avisa) StmIcon(Iconos.circleAlert, color, size = if (marco.grande) 24.dp else 14.dp)
+            Text(rotulo, style = if (marco.grande) StmType.detalle else StmType.micro, color = if (avisa) color else marco.tono.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+        }
+        Text(dato, style = StmType.cuerpoFuerte, color = color, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+    }
+
+/** Los dos datos de debajo de la cifra: lado a lado o, con la letra grande, uno bajo otro. */
+@Composable
+private fun DosDatos(marco: Marco, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) {
+    if (marco.grande) {
+        uno(Modifier)
+        otro(Modifier)
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+            uno(Modifier.weight(1f))
+            otro(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Linea(marco: Marco) =
+    Box(Modifier.fillMaxWidth().height(1.dp).background(if (marco.tono == Tono.Contraste) Stm.tokens.contrasteRelleno else Stm.tokens.borde))
+
+@Composable
+private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
+    val tono = marco.tono
+    val hoy = Money.format(datos.perDay)
+    val queda = Money.format(abs(datos.left))
+    val dias = pluralStringResource(R.plurals.panel_dias, datos.daysToPayday, datos.daysToPayday)
+    if (marco.corta) {
+        // Con la letra algo más grande no caben las cinco líneas: se va la que menos dice.
+        val apretada = LocalDensity.current.fontScale > LETRA_APRETADA
+        Cifra(hoy, StmType.cifra, tono.texto)
+        if (!(apretada && datos.isOver)) Text(stringResource(R.string.panel_para_gastar_hoy), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Relleno()
+        if (datos.isOver) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StmIcon(Iconos.circleAlert, tono.texto, size = 16.dp)
+                Text(stringResource(R.string.panel_te_has_pasado_cuanto, queda), style = StmType.detalleFuerte, color = tono.texto)
+            }
+        } else {
+            Text(stringResource(R.string.panel_quedan, queda), style = StmType.detalleFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!apretada) Text(stringResource(R.string.panel_para_dias, dias), style = StmType.detalle, color = tono.texto2, maxLines = 1)
+        }
+        return
+    }
+    Cifra(hoy, if (marco.grande) StmType.encabezado else StmType.cifraGrande, tono.texto)
+    if (marco.alta) Spacer(Modifier.height(4.dp)) else Relleno()
+    DosDatos(
+        marco,
+        { DatoCorto(stringResource(if (datos.isOver) R.string.panel_te_has_pasado else R.string.panel_te_quedan), queda, marco, it, avisa = datos.isOver) },
+        { DatoCorto(stringResource(if (datos.knowsPayday) R.string.panel_cobras_en else R.string.panel_el_mes_acaba_en), dias, marco, it) },
+    )
+    if (marco.size != WidgetSize.Large) return
+    Spacer(Modifier.height(6.dp))
+    Linea(marco)
+    Relleno()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { datos.groups.forEach { Grupo(it, marco) } }
+    Relleno()
+}
+
+/** Un grupo del reparto. Pasado de su límite: «!», cuánto va de más y la barra roja llena. */
+@Composable
+private fun Grupo(grupo: GroupProgress, marco: Marco) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val t = Stm.tokens
+    val tono = marco.tono
+    val pasado = grupo.over > 0
+    val cuanto = if (pasado) stringResource(R.string.panel_de_mas, Money.format(grupo.over))
+    else stringResource(R.string.tarjetas_de, Money.format(grupo.spent, symbol = false), Money.format(grupo.allocated))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (pasado) StmIcon(Iconos.circleAlert, tono.texto, size = if (marco.grande) 24.dp else 16.dp)
+        Text(grupo.group.title, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        if (!marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto, maxLines = 1)
+    }
+    if (marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto)
+    Progress(if (pasado) 1f else grupo.fraction, barra(marco), if (pasado) t.error else t.lima, tono.relleno, tono.texto)
+}
+
+private fun barra(marco: Marco) = Modifier.fillMaxWidth().height(if (marco.grande) 16.dp else 12.dp)
+
+@Composable
+private fun ColumnScope.Tarjetas(datos: DatosTarjetas, marco: Marco, hoy: LocalDate) {
+    val t = Stm.tokens
+    val tono = marco.tono
+    val primera = datos.first ?: return
+    val cargo = primera.charge
+    val cerca = datos.nearLimit
+    if (cargo == null) Cifra(Money.format(0), marco.cifra, tono.texto) else CifraGasto(datos.nextTotal, marco.cifra)
+    if (marco.corta) {
+        Text(
+            stringResource(if (datos.hasSeveralCharges) R.string.panel_proximos_cargos_corto else R.string.panel_proximo_cargo_corto),
+            style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Relleno()
+        val (icono, texto) = when {
+            cerca != null -> Iconos.circleAlert to stringResource(R.string.panel_limite_cerca)
+            cargo == null -> Iconos.check to stringResource(R.string.tarjetas_sin_cargos)
+            datos.hasSeveralCharges -> Iconos.calendarDays to stringResource(R.string.panel_primero, Fechas.corto(cargo.due))
+            else -> Iconos.calendarDays to diaDeCargo(cargo.due, hoy)
+        }
+        val color = if (cerca != null) t.error else tono.texto
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            StmIcon(icono, color, size = 16.dp)
+            Text(texto, style = StmType.detalleFuerte, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
+    if (marco.size == WidgetSize.Large) {
+        Detalle(datos, marco, hoy)
+        return
+    }
+    Relleno()
+    val cuando = when {
+        cargo == null -> stringResource(R.string.tarjetas_sin_cargos)
+        datos.hasSeveralCharges -> stringResource(R.string.panel_primero, diaDeCargo(cargo.due, hoy).replaceFirstChar { it.lowercase() })
+        else -> diaDeCargo(cargo.due, hoy)
+    }
+    DosDatos(
+        marco,
+        { DatoCorto(cuando, primera.account.name, marco, it) },
+        {
+            if (cerca != null) DatoCorto(cerca.account.name, stringResource(R.string.panel_quedan, Money.format(cerca.summary?.available ?: 0)), marco, it, avisa = true, color = t.error)
+            else DatoCorto(stringResource(R.string.tarjetas_disponible), Money.format(datos.available), marco, it)
+        },
+    )
+}
+
+/** Las tarjetas una a una. Con más de las que caben salen dos y cuántas faltan; con la letra grande, todas. */
+@Composable
+private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDate) {
+    val t = Stm.tokens
+    val caben = if (marco.grande) Int.MAX_VALUE else if (LocalDensity.current.fontScale > 1.1f) 2 else 3
+    val filas = if (datos.cards.size > caben) datos.cards.take(2) else datos.cards
+    Spacer(Modifier.height(4.dp))
+    Linea(marco)
+    Spacer(Modifier.height(2.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        filas.forEachIndexed { i, tarjeta ->
+            if (i > 0) Linea(marco)
+            FilaTarjeta(tarjeta, datos.hasSeveralCharges, marco, hoy)
+        }
+        val mas = datos.cards.size - filas.size
+        if (mas > 0) Text(pluralStringResource(R.plurals.panel_y_mas, mas, mas), style = StmType.detalle, color = t.texto2)
+    }
+    Relleno()
+    if (filas.size > 2) return
+    Row(
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.relleno).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f), style = StmType.detalle, color = t.texto2)
+        Text(Money.format(datos.available), style = StmType.cuerpoFuerte, color = t.texto)
+    }
+}
+
+/** Una tarjeta: su próximo cargo, la barra de uso y cuánto lleva del límite. Al llegar al aviso, barra roja y lo que queda. */
+@Composable
+private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco, hoy: LocalDate) = Column(verticalArrangement = Arrangement.spacedBy(if (tarjeta.summary == null) 2.dp else 6.dp)) {
+    val t = Stm.tokens
+    val lineas = if (marco.grande) Int.MAX_VALUE else 1
+    val nombre = @Composable { modifier: Modifier -> Text(tarjeta.account.name, modifier, style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis) }
+    val resumen = tarjeta.summary
+    if (resumen == null) {
+        nombre(Modifier)
+        Text(stringResource(R.string.tarjetas_falta_poner_el_limite_y_como), style = StmType.detalle, color = t.texto2)
+        return@Column
+    }
+    val cargo = tarjeta.charge
+    val cuando = @Composable {
+        val texto = if (cargo == null) stringResource(R.string.tarjetas_sin_cargos) else if (varios && !marco.grande) Fechas.corto(cargo.due) else diaDeCargo(cargo.due, hoy)
+        Text(texto, style = StmType.detalle, color = t.texto2)
+        // Con un solo cargo, el importe ya está arriba.
+        if (cargo != null && varios) Importe(-cargo.amount, style = StmType.detalleFuerte)
+    }
+    if (marco.grande) {
+        nombre(Modifier)
+        cuando()
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            nombre(Modifier.weight(1f))
+            cuando()
+        }
+    }
+    val avisa = tarjeta.isNearLimit
+    Progress(resumen.usedFraction.toFloat(), barra(marco), if (avisa) t.error else t.acento)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (avisa) StmIcon(Iconos.circleAlert, t.error, size = if (marco.grande) 24.dp else 14.dp)
+        Text(
+            if (avisa) stringResource(R.string.panel_te_quedan_cuanto, Money.format(resumen.available))
+            else stringResource(R.string.panel_usado_de, Money.format(resumen.used, symbol = false), Money.format(resumen.terms.creditLimit)),
+            Modifier.weight(1f), style = if (avisa) StmType.detalleFuerte else StmType.detalle, color = if (avisa) t.error else t.texto2,
+            maxLines = lineas, overflow = TextOverflow.Ellipsis,
+        )
+        Text(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), style = StmType.detalleFuerte, color = if (avisa) t.error else t.texto)
+    }
+}
+
+private val Marco.cifra: TextStyle get() = if (corta) StmType.cifra else if (grande) StmType.encabezado else StmType.cifraGrande
+
+/** «Hoy», «1 de enero». Sin el año: el próximo cargo nunca está lejos. */
+private fun diaDeCargo(dia: LocalDate, hoy: LocalDate) = if (dia == hoy) Fechas.dia(dia, hoy) else "${dia.dayOfMonth} de ${Fechas.mes(dia)}"
+
+/** Un gasto en grande, que encoge antes que cortarse. */
+@Composable
+private fun CifraGasto(importe: Long, estilo: TextStyle) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    val color = Stm.tokens.gasto
+    Triangulo(true, estilo, color)
+    val texto = Money.format(-importe)
+    // Con los importes ocultos se queda el signo.
+    Cifra(if (texto.startsWith(Money.MINUS)) texto else Money.MINUS + texto, estilo, color, Modifier.weight(1f))
 }

@@ -37,6 +37,7 @@ class DashboardModelTest {
         override suspend fun createDashboard(dashboard: Dashboard) = escribe { real.createDashboard(dashboard) }
         override suspend fun renameDashboard(dashboard: Dashboard) = escribe { real.renameDashboard(dashboard) }
         override suspend fun saveDashboardWidgets(dashboard: Dashboard) = escribe { real.saveDashboardWidgets(dashboard) }
+        override suspend fun deleteDashboard(id: String) = escribe { real.deleteDashboard(id) }
     }
 
     private val casa = Household("h", "Casa")
@@ -306,6 +307,51 @@ class DashboardModelTest {
         servidor.falla = AppError.Network
         fallo { m.rename(m.current.id, "Otro") }
         assertEquals("sin guardar no se enseña", "Casa", m.current.name)
+    }
+
+    @Test
+    fun borrarElPanelAbiertoAbreElPrimero() = runBlocking {
+        var abierto: String? = null
+        val m = modelo(OpenPanel({ abierto }) { abierto = it })
+        m.load()
+        m.create("n1", "Casa", emptyList())
+        m.create("n2", "Viaje", emptyList())
+        m.delete("n2")
+        assertEquals("Diario", m.current.name)
+        assertEquals(m.current.id, abierto)
+        m.open("n1")
+        m.delete(m.all.first().id)
+        assertEquals("borrar otro no cambia el abierto", "Casa", m.current.name)
+        assertEquals(listOf("Casa"), guardados().map { it.name })
+    }
+
+    @Test
+    fun elUltimoPanelNoSeBorra() = runBlocking {
+        val m = modelo()
+        m.load()
+        assertEquals(DashboardModel.ONLY_ONE, fallo { m.delete(m.current.id) }.message)
+        m.rename(m.current.id, "Casa")
+        assertEquals(DashboardModel.ONLY_ONE, fallo { m.delete(m.current.id) }.message)
+        assertEquals(listOf("Casa"), guardados().map { it.name })
+    }
+
+    @Test
+    fun siBorrarFallaSigueAhiYSePuedeRepetir() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.create("n1", "Casa", emptyList())
+        servidor.falla = AppError.Network
+        assertEquals(AppError.Network, fallo { m.delete("n1") })
+        assertEquals("Casa", m.current.name)
+        assertEquals(2, m.all.size)
+        // Llegó y se perdió la respuesta: repetirlo lo da por borrado.
+        servidor.falla = null
+        servidor.pierdeRespuesta = true
+        assertEquals(AppError.Network, fallo { m.delete("n1") })
+        servidor.pierdeRespuesta = false
+        m.delete("n1")
+        assertEquals(listOf("Diario"), m.all.map { it.name })
+        assertEquals(1, guardados().size)
     }
 
     /** Un cambio sin guardar sigue ahí tras cambiar el nombre, y se guarda sobre la versión nueva. */

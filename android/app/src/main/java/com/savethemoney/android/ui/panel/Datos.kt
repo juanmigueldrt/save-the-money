@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.panel
 
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
 import com.savethemoney.android.data.CreditCardSummary
@@ -45,7 +46,22 @@ fun datosSaldo(finance: FinanceModel): EstadoTarjeta<DatosSaldo> =
     }
 
 /** Presupuesto del periodo en curso: lo que se puede gastar hoy, lo que queda y el reparto por grupos. */
-data class DatosPresupuesto(val perDay: Long, val left: Long, val daysToPayday: Int, val groups: List<GroupProgress>)
+data class DatosPresupuesto(
+    val perDay: Long,
+    /** Negativo si se ha pasado. */
+    val left: Long,
+    val daysToPayday: Int,
+    /** Si no ha dicho cuándo cobra, los días son los que le quedan al mes. */
+    val knowsPayday: Boolean,
+    val groups: List<GroupProgress>,
+) {
+    val isOver: Boolean get() = left < 0
+}
+
+/** Cuánto se ha pasado el grupo; cero si no. Ahorrar más de lo previsto no es pasarse. */
+val GroupProgress.over: Long get() = if (group == BudgetGroup.Savings) 0 else maxOf(0, spent - allocated)
+
+val GroupProgress.fraction: Float get() = if (allocated > 0) (spent.toDouble() / allocated).coerceIn(0.0, 1.0).toFloat() else if (spent > 0) 1f else 0f
 
 fun datosPresupuesto(finance: FinanceModel): EstadoTarjeta<DatosPresupuesto> {
     val budgets = finance.budgets
@@ -54,7 +70,7 @@ fun datosPresupuesto(finance: FinanceModel): EstadoTarjeta<DatosPresupuesto> {
     return estado(loaded, finance.isLoading || (budgets.error == null && finance.loadedAt != null), budgets.budget == null) {
         val report = budgets.report(finance.categories)
         val insights = PeriodInsights(report, budgets.budget, finance.today())
-        DatosPresupuesto(insights.perDay, insights.left, insights.daysToPayday, report.groups)
+        DatosPresupuesto(insights.perDay, insights.left, insights.daysToPayday, budgets.hasOwnSchedule, report.groups)
     }
 }
 
@@ -72,17 +88,38 @@ fun datosPagos(finance: FinanceModel): EstadoTarjeta<DatosPagos> {
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */
-data class DatosUnaTarjeta(val account: Account, val summary: CreditCardSummary?)
+data class DatosUnaTarjeta(val account: Account, val summary: CreditCardSummary?) {
+    val charge: CardPayment? get() = summary?.next?.takeIf { it.amount > 0 }
 
-data class DatosTarjetas(val cards: List<DatosUnaTarjeta>, val nextTotal: Long) {
-    /** El cargo que llega antes, con su tarjeta. */
-    val first: Pair<Account, CardPayment>? get() =
-        cards.mapNotNull { c -> c.summary?.next?.takeIf { it.amount > 0 }?.let { c.account to it } }.minByOrNull { it.second.due }
+    /** Ha llegado al aviso que la persona puso en ella. */
+    val isNearLimit: Boolean get() = summary?.isOverAlert == true
+}
+
+/** Las tarjetas, primero las que avisan y luego por fecha de cargo; las que no tienen cargo o están sin configurar, al final. */
+class DatosTarjetas(cards: List<DatosUnaTarjeta>) {
+    val cards: List<DatosUnaTarjeta> = cards.sortedWith(
+        compareBy<DatosUnaTarjeta> { !it.isNearLimit }.thenBy { it.summary == null }.thenBy { it.charge == null }.thenBy { it.charge?.due },
+    )
+    private val charged = this.cards.filter { it.charge != null }
+
+    /** Lo que suman los próximos cargos. */
+    val nextTotal: Long = charged.sumOf { it.charge?.amount ?: 0 }
+    val hasSeveralCharges: Boolean = charged.size > 1
+
+    /** La del cargo que llega antes; si no hay cargos, la primera configurada. */
+    val first: DatosUnaTarjeta? = charged.minByOrNull { it.charge!!.due } ?: this.cards.firstOrNull { it.summary != null }
+
+    /** La que más se acerca a su límite, si alguna avisa. */
+    val nearLimit: DatosUnaTarjeta? = this.cards.filter { it.isNearLimit }.maxByOrNull { it.summary!!.usedFraction }
+    val available: Long = this.cards.sumOf { it.summary?.available ?: 0 }
+
+    /** Sin el límite de ninguna no hay nada que calcular: «0,00 €» sería falso. */
+    val isUnconfigured: Boolean = this.cards.all { it.summary == null }
 }
 
 fun datosTarjetas(finance: FinanceModel): EstadoTarjeta<DatosTarjetas> {
     val cards = finance.cards
     return estado(cards.isLoaded, finance.isLoading, cards.cardAccounts.isEmpty()) {
-        DatosTarjetas(cards.cardAccounts.map { DatosUnaTarjeta(it, cards.summary(it)) }, cards.nextPaymentsTotal)
+        DatosTarjetas(cards.cardAccounts.map { DatosUnaTarjeta(it, cards.summary(it)) })
     }
 }

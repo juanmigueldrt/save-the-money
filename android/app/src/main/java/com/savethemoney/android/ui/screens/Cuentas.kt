@@ -36,8 +36,10 @@ internal fun CuentasSection(finance: FinanceModel, nav: Nav) {
         Vacio(stringResource(R.string.inicio_anade_tu_primera_cuenta_para))
     } else {
         ListCard {
-            cuentas.forEachIndexed { i, cuenta ->
-                if (i > 0) Divider()
+            // La misma cifra que la tarjeta «Saldo total» del panel, que abre esta pantalla.
+            ListItem(stringResource(R.string.patrimonio_en_tus_cuentas), trailingText = Money.format(finance.totalBalance))
+            cuentas.forEach { cuenta ->
+                Divider()
                 ListItem(
                     cuenta.name,
                     if (cuenta.isShared) stringResource(R.string.comun_tipo_cuenta_compartida, stringResource(cuenta.kind.titulo)) else stringResource(cuenta.kind.titulo),

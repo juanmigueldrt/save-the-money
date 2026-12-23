@@ -485,6 +485,7 @@
     <string name="patrimonio_cuentas">Cuentas</string>
     <string name="patrimonio_inversiones">Inversiones</string>
     <string name="patrimonio_deudas">Deudas</string>
+    <string name="patrimonio_en_tus_cuentas">En tus cuentas</string>
     <string name="patrimonio_otras_deudas">Otras deudas</string>
     <string name="patrimonio_se_calcula_con_el_saldo_inicial">Se calcula con el saldo inicial de cada cuenta y sus movimientos. Las cuentas archivadas no cuentan.</string>
 
@@ -1376,6 +1377,55 @@
     <string name="panel_eliges_tu_cada_widget">Eliges tú cada widget</string>
     <string name="panel_plantilla_diario_detalle">Saldo, pagos, presupuesto y tarjetas</string>
     <string name="panel_copia_de">Copia de «%1$s»</string>
+    <string name="panel_no_llega_tu_presupuesto">No llega tu presupuesto</string>
+    <string name="panel_sin_presupuesto">Sin presupuesto</string>
+    <string name="panel_crea_uno_y_veras_que_puedes_gastar">Crea uno y verás qué puedes gastar.</string>
+    <string name="panel_crear">Crear</string>
+    <string name="panel_para_gastar_hoy">para gastar hoy</string>
+    <string name="panel_quedan">Quedan %1$s</string>
+    <string name="panel_te_quedan">Te quedan</string>
+    <string name="panel_te_quedan_cuanto">Te quedan %1$s</string>
+    <string name="panel_para_dias">para %1$s</string>
+    <string name="panel_te_has_pasado">Te has pasado</string>
+    <string name="panel_te_has_pasado_cuanto">Te has pasado %1$s</string>
+    <string name="panel_cobras_en">Cobras en</string>
+    <string name="panel_el_mes_acaba_en">El mes acaba en</string>
+    <string name="panel_de_mas">%1$s de más</string>
+    <string name="panel_no_llegan_tus_cargos">No llegan tus cargos</string>
+    <string name="panel_sin_tarjetas">Sin tarjetas</string>
+    <string name="panel_anade_una_y_veras_que_te_cobran">Añade una y verás qué te cobran.</string>
+    <string name="panel_faltan_datos_de_tu_tarjeta">Faltan datos de tu tarjeta</string>
+    <string name="panel_pon_el_limite_y_como_la_pagas">Pon el límite y cómo la pagas.</string>
+    <string name="panel_configurar">Configurar</string>
+    <string name="panel_proximos_cargos">Próximos cargos</string>
+    <string name="panel_proximo_cargo_corto">próximo cargo</string>
+    <string name="panel_proximos_cargos_corto">próximos cargos</string>
+    <string name="panel_limite_cerca">Límite cerca</string>
+    <string name="panel_primero">Primero, %1$s</string>
+    <string name="panel_usado_de">Usado %1$s de %2$s</string>
+    <string name="panel_por_ciento">%1$d %%</string>
+    <string name="panel_borrar_panel">Borrar panel</string>
+    <string name="panel_es_el_unico_que_tienes">Es el único que tienes</string>
+    <string name="panel_borrar_este">¿Borrar «%1$s»?</string>
+    <string name="panel_no_se_ha_borrado">No se ha borrado. %1$s</string>
+    <string name="panel_borrado">Panel «%1$s» borrado</string>
+    <string name="panel_borrado_ahora_ves">Panel «%1$s» borrado. Ahora ves «%2$s».</string>
+    <plurals name="panel_dias">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="panel_y_mas">
+        <item quantity="one">y %1$d más</item>
+        <item quantity="many">y %1$d más</item>
+        <item quantity="other">y %1$d más</item>
+    </plurals>
+    <plurals name="panel_borrar_aviso">
+        <item quantity="one">Se borra el panel, con su widget. Tus datos no se borran. No se puede deshacer.</item>
+        <item quantity="many">Se borra el panel, con sus %1$d widgets. Tus datos no se borran. No se puede deshacer.</item>
+        <item quantity="other">Se borra el panel, con sus %1$d widgets. Tus datos no se borran. No se puede deshacer.</item>
+    </plurals>
+    <string name="panel_borrar_aviso_vacio">Se borra el panel. Tus datos no se borran. No se puede deshacer.</string>
     <plurals name="panel_widgets">
         <item quantity="one">%1$d widget</item>
         <item quantity="many">%1$d widgets</item>

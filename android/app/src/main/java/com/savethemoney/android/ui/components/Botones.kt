@@ -25,7 +25,7 @@ import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
 /** Los botones del rediseño, de 48 dp. [Tarjeta] es el redondo blanco de las cabeceras. */
-enum class TipoBoton { Primario, Contraste, Secundario, Tarjeta, Texto }
+enum class TipoBoton { Primario, Contraste, Secundario, Tarjeta, Texto, Destructivo }
 
 @Composable
 @ReadOnlyComposable
@@ -37,6 +37,7 @@ private fun TipoBoton.colores(): Pair<Color, Color> {
         TipoBoton.Secundario -> t.relleno to t.texto
         TipoBoton.Tarjeta -> t.superficie to t.texto
         TipoBoton.Texto -> Color.Transparent to t.texto
+        TipoBoton.Destructivo -> t.errorSuave to t.error
     }
 }
 
