@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
@@ -18,6 +19,7 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
+import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.SectionHeader
 import com.savethemoney.android.ui.components.StmIcon
@@ -37,18 +39,21 @@ internal fun CuentasSection(finance: FinanceModel, nav: Nav) {
     } else {
         ListCard {
             // La misma cifra que la tarjeta «Saldo total» del panel, que abre esta pantalla.
-            ListItem(stringResource(R.string.patrimonio_en_tus_cuentas), trailingText = finance.totalBalance?.let { Money.format(it) } ?: "—")
-            cuentas.forEach { cuenta ->
+            val total = finance.totalBalance
+            ListItem(stringResource(R.string.patrimonio_en_tus_cuentas), trailingText = total?.let { Money.format(it) } ?: "—")
+            // Aparte lo que no está en esa cifra (deudas, el bróker si su saldo no cuenta…): así cuadra con lo que tiene debajo.
+            val suman = finance.countedAccounts.map { it.first.id }.toSet()
+            val (dentro, fuera) = cuentas.partition { total == null || it.id in suman || finance.balance(it) == 0L }
+            dentro.forEach { cuenta ->
                 Divider()
-                ListItem(
-                    cuenta.name,
-                    if (cuenta.isShared) stringResource(R.string.comun_tipo_cuenta_compartida, stringResource(cuenta.kind.titulo)) else stringResource(cuenta.kind.titulo),
-                    trailingText = Money.format(finance.balance(cuenta)),
-                    leading = { LeadIcon(iconoCuenta(cuenta.kind)) },
-                    onClick = {
-                        nav.go(Route.Cuenta(cuenta.id))
-                    },
-                )
+                FilaCuenta(cuenta, finance, nav)
+            }
+            if (fuera.isNotEmpty()) {
+                ListHeader(stringResource(R.string.patrimonio_fuera_de_tus_cuentas))
+                fuera.forEachIndexed { i, cuenta ->
+                    if (i > 0) Divider()
+                    FilaCuenta(cuenta, finance, nav)
+                }
             }
         }
     }
@@ -78,4 +83,15 @@ internal fun CuentasSection(finance: FinanceModel, nav: Nav) {
             }
         }
     }
+}
+
+@Composable
+private fun FilaCuenta(cuenta: Account, finance: FinanceModel, nav: Nav) {
+    ListItem(
+        cuenta.name,
+        if (cuenta.isShared) stringResource(R.string.comun_tipo_cuenta_compartida, stringResource(cuenta.kind.titulo)) else stringResource(cuenta.kind.titulo),
+        trailingText = Money.format(finance.balance(cuenta)),
+        leading = { LeadIcon(iconoCuenta(cuenta.kind)) },
+        onClick = { nav.go(Route.Cuenta(cuenta.id)) },
+    )
 }

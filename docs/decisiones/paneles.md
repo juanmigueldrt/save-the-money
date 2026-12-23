@@ -1,6 +1,6 @@
 # Paneles y módulos por persona (ORC-421)
 
-Estado: servidor hecho (`20261221090000_orc421_paneles.sql`, pruebas en `28_orc421_paneles.test.sql`). Las apps todavía no lo usan.
+Estado: servidor hecho (`20261221090000_orc421_paneles.sql`, pruebas en `28_orc421_paneles.test.sql`). iPhone y Mac lo usan (ORC-425), con tres tarjetas: `total_balance`, `budget` y `cards`; el resto son de ORC-427. Android lo hace en ORC-426.
 
 ## Qué se guarda
 
@@ -27,7 +27,17 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 
 `widgets` es una lista en orden: `[{"id": "…", "kind": "loans", "size": "2x1", "settings": {}}, …]`. Sin `settings`, o con `"settings": null`, se guarda `{}`. El identificador de cada módulo lo elige la app y se conserva al moverlo.
 
-Las funciones no están en `testdata/vectors/rpc_escrituras.json` porque ninguna app las llama todavía; se añaden en la tarea que las use, junto con sus pruebas en las dos plataformas.
+Las claves de las tres funciones están en `testdata/vectors/rpc_paneles.json`, y las reglas de la rejilla (colocar y mover), en `dashboard_grid.json`. Los leen las pruebas de las dos plataformas.
+
+## En las apps
+
+- **Editar:** los cambios se quedan en el dispositivo hasta «Listo», que guarda la lista entera de una vez; salir del panel guarda igual. En Mac, el menú y los atajos de una tarjeta guardan sin entrar en la edición.
+- **Si no se guarda:** el cambio se sigue viendo, el panel dice «Cambios sin guardar» y deja reintentar. No sobrevive a cerrar la app.
+- **`STM05` o `STM01`:** se recarga. Si lo que hay en el servidor es justo lo que se mandó (se perdió la respuesta), está guardado; si no, el cambio se descarta y se avisa.
+- **Sin la migración aplicada** (`PGRST205`, `PGRST202`, `42P01` o `42883`): se ve y se edita el panel de partida, y al guardar dice que todavía no se puede. No bloquea nada más.
+- **Si los paneles no llegan** por otra causa: se ve el de partida sin poder editarlo, porque puede haber otros guardados.
+- **Más de dos tarjetas de contraste** en un panel: la tercera sale en blanco. Es cómo se pinta, no se guarda.
+- **Borrar un panel** no está en las apps: es una propuesta del diseño, sin aprobar.
 
 ## Tipos de módulo
 
@@ -37,7 +47,7 @@ Una app que recibe un tipo que no conoce **lo salta** sin fallar y sin borrarlo:
 
 ## Primer uso
 
-Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Así dos dispositivos que se abren a la vez no crean dos «Diario».
+Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Justo antes de crearlo, Android vuelve a mirar si ya hay alguno, para que dos dispositivos que se abrieron a la vez no creen dos «Diario»; en iPhone y Mac está pendiente. Si guardan en el mismo instante aún pueden salir dos; uno se borra a mano.
 
 ## Al salir del hogar o empezar de cero
 

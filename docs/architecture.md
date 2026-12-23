@@ -32,7 +32,7 @@ STMData (supabase-swift)              data/Supabase*.kt (supabase-kt)
 
 ## Vectores compartidos
 
-La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Dos van aparte: `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real.
+La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros van aparte: `dashboard_grid.json` y `rpc_paneles.json` los leen las pruebas de los paneles; `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real.
 
 ## Datos y permisos
 
