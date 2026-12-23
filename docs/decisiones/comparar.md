@@ -28,8 +28,8 @@ Cuenta el primer día con datos: el del movimiento más antiguo que ve esa perso
 | Los datos empiezan | Qué sale |
 | --- | --- |
 | Con el tramo anterior, o antes | Se compara. Un tramo sin gastos es un cero de verdad |
-| En sus 7 primeros días | Se compara y se avisa del día, igual en Mes, Trimestre y Año |
-| Del octavo día en adelante | Solo las barras de ahora: compararlo daría una subida falsa |
+| En sus 7 primeros días, sin pasar de su último día | Se compara y se avisa del día, igual en Mes, Trimestre y Año |
+| Más tarde | Solo las barras de ahora: compararlo daría una subida falsa |
 | Hace menos de un mes, o no hay | «Aún no hay qué comparar» |
 
 ## Tarjeta del panel

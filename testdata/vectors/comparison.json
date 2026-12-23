@@ -1,5 +1,5 @@
 {
-  "_source": "Rule: docs/decisiones/comparar.md. Ranges are those of report_periods.json. A group that has started runs to the last day of its range on both sides; one that has not started is null now and whole before. 'data' says if there is something to compare with, from the first day with data. Percent is unsigned and rounded half up. Changes are the categories that differ: up to six, or the five largest plus the rest in 'others'; first the rises and then the falls, both from largest to smallest. 'balance' is the headline of income against expenses; 'moreOutGroups', the finished groups to name (from 0). The three 'example of the rule' cases carry the figures worked out by hand in the rule; the rest were computed with a separate script and checked against its invariants: started bars add up to the totals, and the changes to the difference. 'olderData' (optional) says the server has movements before those listed; 'excluded', 'transfer' (id of a linked transfer) and 'account' are optional in a movement. Data that starts within the first seven days of the previous range is 'partial'; later, 'notComparable'. Invented data.",
+  "_source": "Rule: docs/decisiones/comparar.md. Ranges are those of report_periods.json. A group that has started runs to the last day of its range on both sides; one that has not started is null now and whole before. 'data' says if there is something to compare with, from the first day with data. Percent is unsigned and rounded half up. Changes are the categories that differ: up to six, or the five largest plus the rest in 'others'; first the rises and then the falls, both from largest to smallest. 'balance' is the headline of income against expenses; 'moreOutGroups', the finished groups to name (from 0). The three 'example of the rule' cases carry the figures worked out by hand in the rule; the rest were computed with a separate script and checked against its invariants: started bars add up to the totals, and the changes to the difference. 'olderData' (optional) says the server has movements before those listed; 'excluded', 'transfer' (id of a linked transfer) and 'account' are optional in a movement. Data that starts within the first seven days of the previous range, without going past its last day, is 'partial'; later, 'notComparable'. Invented data.",
   "categories": [
     {"id": "food", "kind": "expense"},
     {"id": "gifts", "kind": "expense"},
@@ -1160,6 +1160,81 @@
       "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
       "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
       "firstDay": "2025-01-08",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, january 3, data starts on the last day of a three-day previous range: compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2027-01-03",
+      "movements": [
+        {"day": "2026-01-03", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2027-01-02", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2027-01-01", "2027-01-03"],
+      "previousRange": ["2026-01-01", "2026-01-03"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-03-31"], "expense": 1500, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2027-04-01", "2027-06-30"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-07-01", "2027-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-10-01", "2027-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1000, "percent": 50, "changes": [{"category": "food", "minor": 1500, "difference": 500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-01-03",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, january 3, data starts after a three-day previous range: not compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2027-01-03",
+      "movements": [
+        {"day": "2026-01-05", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2027-01-02", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2027-01-01", "2027-01-03"],
+      "previousRange": ["2026-01-01", "2026-01-03"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-03-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2027-04-01", "2027-06-30"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-07-01", "2027-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-10-01", "2027-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-01-05",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year from the 25th, december 26, data starts after a two-day previous range: not compared",
+      "span": "year",
+      "monthStartDay": 25,
+      "today": "2026-12-26",
+      "movements": [
+        {"day": "2025-12-28", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-25", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-25", "2026-12-26"],
+      "previousRange": ["2025-12-25", "2025-12-26"],
+      "groups": [
+        {"range": ["2026-12-25", "2027-03-24"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2027-03-25", "2027-06-24"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-06-25", "2027-09-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-09-25", "2027-12-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-12-28",
       "data": "notComparable",
       "balance": "noIncome",
       "moreOutGroups": []

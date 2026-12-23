@@ -83,7 +83,7 @@ class Comparison(
         olderData -> ComparisonData.Full
         firstDay == null || firstDay.isAfter(ReportPeriod.ThisMonth.previousRange(today, monthStartDay).endInclusive) -> ComparisonData.Empty
         !firstDay.isAfter(previousRange.start) -> ComparisonData.Full
-        !firstDay.isAfter(previousRange.start.plusDays(GRACE_DAYS - 1)) -> ComparisonData.Partial
+        !firstDay.isAfter(minOf(previousRange.start.plusDays(GRACE_DAYS - 1), previousRange.endInclusive)) -> ComparisonData.Partial
         else -> ComparisonData.NotComparable
     }
 
@@ -158,7 +158,7 @@ class Comparison(
         /** Filas de «Dónde cambia», con «Otras» si hace falta. */
         const val MAX_ROWS = 6
 
-        /** Días del tramo anterior en los que pueden empezar los datos sin que deje de compararse. */
+        /** Primeros días del tramo anterior, sin pasar de su final, en los que pueden empezar los datos sin que deje de compararse. */
         const val GRACE_DAYS = 7L
     }
 }
