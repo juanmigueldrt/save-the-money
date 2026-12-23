@@ -30,7 +30,7 @@ struct AppCommands: Commands {
 
     /// Atajos ⌘1…⌘9 en el orden de la barra lateral.
     static let shortcutSections: [AppSection] = [
-        .summary, .movements, .budget, .cashFlow, .netWorth, .reports, .subscriptions, .goals, .creditScore,
+        .summary, .movements, .budget, .cashFlow, .netWorth, .reports, .payments, .goals, .creditScore
     ]
 
     var body: some Commands {

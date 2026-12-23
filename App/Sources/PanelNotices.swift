@@ -14,13 +14,7 @@ struct PanelNotices: View {
 
     var body: some View {
         let retry = String(localized: "Reintentar")
-        if let error = finance.loadError, let loadedAt = finance.loadedAt {
-            let isOffline = error == AppError.network.text
-            Notice(systemImage: isOffline ? "wifi.slash" : "exclamationmark.circle",
-                   text: isOffline ? String(localized: "Sin conexión. Datos de \(moment(loadedAt)).")
-                                   : error + " " + String(localized: "Datos de \(moment(loadedAt))."),
-                   action: retry, isWorking: isWorking, perform: reload)
-        }
+        StaleDataNotice(error: finance.loadError, isWorking: isWorking, reload: reload)
         // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
         if dashboards.status == .failed, let error = dashboards.loadError, finance.loadError == nil {
             Notice(systemImage: "exclamationmark.circle", text: String(localized: "No llegan tus paneles. \(error)"),
@@ -33,6 +27,24 @@ struct PanelNotices: View {
         if incognito {
             Notice(systemImage: "eye.slash", text: String(localized: "Importes ocultos"), action: String(localized: "Mostrar"),
                    isWorking: false, hasBorder: false) { incognito = false }
+        }
+    }
+}
+
+/// La última recarga falló, con `error`, y lo que se ve es de antes. Si nunca hubo datos no sale.
+struct StaleDataNotice: View {
+    let error: String?
+    let isWorking: Bool
+    let reload: () -> Void
+    @Environment(FinanceModel.self) private var finance
+
+    var body: some View {
+        if let error, let loadedAt = finance.loadedAt {
+            let isOffline = error == AppError.network.text
+            Notice(systemImage: isOffline ? "wifi.slash" : "exclamationmark.circle",
+                   text: isOffline ? String(localized: "Sin conexión. Datos de \(moment(loadedAt)).")
+                                   : error + " " + String(localized: "Datos de \(moment(loadedAt))."),
+                   action: String(localized: "Reintentar"), isWorking: isWorking, perform: reload)
         }
     }
 
@@ -70,33 +82,43 @@ private struct Notice: View {
     }
 }
 
-/// Algo que decir una vez: un cambio que no se ha podido hacer, o que el panel cambió en otro dispositivo.
-struct PanelSnackbar: View {
-    @Environment(DashboardModel.self) private var dashboards
+/// Algo que decir una vez, abajo: lo que se ha hecho, con su «Deshacer», o lo que no se ha podido hacer. Se va solo.
+struct Snackbar: View {
+    let text: String
+    var undo: (() -> Void)?
+    let close: () -> Void
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
-        if let text = dashboards.notice {
-            HStack(spacing: Spacing.s12) {
-                Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-                Text(text).textStyle(.cuerpo).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Cerrar", systemImage: "xmark") { dashboards.notice = nil }
+        HStack(spacing: Spacing.s12) {
+            Image(systemName: undo == nil ? "exclamationmark.circle" : "checkmark.circle").accessibilityHidden(true)
+            Text(text).textStyle(.cuerpo).frame(maxWidth: .infinity, alignment: .leading)
+            if let undo {
+                Button(action: undo) {
+                    Text("Deshacer").textStyle(.cuerpoFuerte).underline().frame(minHeight: ControlSize.hitTarget).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, Spacing.s16)
+            } else {
+                Button("Cerrar", systemImage: "xmark", action: close)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .frame(width: ControlSize.hitTarget, height: ControlSize.hitTarget)
             }
-            .foregroundStyle(Palette.sobreContraste)
-            .padding(.leading, Spacing.s16)
-            .padding(.vertical, Spacing.s4)
-            .background(Palette.contraste, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
-            .shadow(color: Palette.sombraFuerte, radius: 16, y: 12)
-            .frame(maxWidth: 480)
-            .padding(Spacing.s16)
-            .transition(.opacity)
-            .task(id: text) {
-                AccessibilityNotification.Announcement(text).post()
-                try? await Task.sleep(for: .seconds(6))
-                if !Task.isCancelled { dashboards.notice = nil }
-            }
+        }
+        .foregroundStyle(Palette.sobreContraste)
+        .padding(.leading, Spacing.s16)
+        .padding(.vertical, Spacing.s4)
+        .background(Palette.contraste, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        .shadow(color: Palette.sombraFuerte, radius: 16, y: 12)
+        .frame(maxWidth: 480)
+        .padding(Spacing.s16)
+        .transition(.opacity)
+        .task(id: text) {
+            AccessibilityNotification.Announcement(text).post()
+            // Con VoiceOver hace falta más tiempo para llegar a «Deshacer».
+            try? await Task.sleep(for: .seconds(voiceOver && undo != nil ? 30 : 6))
+            if !Task.isCancelled { close() }
         }
     }
 }
@@ -171,7 +193,7 @@ private extension WidgetKind {
     var thumbnailColor: Color {
         switch self {
         case .totalBalance: Palette.texto
-        case .budget: Palette.acento
+        case .payments, .budget: Palette.acento
         case .cards: Palette.bordeControl
         }
     }

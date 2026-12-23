@@ -19,7 +19,7 @@ struct BillsReportView: View {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 CapsuleSegmented(String(localized: "Mes"), selection: $monthOffset, options: [0, 1]) { $0 == 0 ? String(localized: "Este mes") : String(localized: "El mes que viene") }
 
-                BillsSummary(bills: bills, today: CalendarDay())
+                BillsSummary(bills: bills, left: monthOffset == 0 ? -planning.schedule.month(month).openTotal : nil, today: CalendarDay())
                     .card()
 
                 if let pdf {
@@ -60,6 +60,8 @@ struct BillsReportView: View {
 /// Resumen en pantalla de lo que hay que pagar.
 struct BillsSummary: View {
     let bills: MonthlyBills
+    /// Lo que queda por pagar, si es el mes en curso.
+    let left: Money?
     let today: CalendarDay
 
     var body: some View {
@@ -68,8 +70,8 @@ struct BillsSummary: View {
             Text(bills.total.formatted())
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
-            if MonthKey(today) == bills.month {
-                Text("Quedan \(bills.pending(from: today).formatted()) por pagar")
+            if let left {
+                Text("Quedan \(left.formatted()) por pagar")
                     .font(Typography.subheadline)
                     .foregroundStyle(Palette.labelSecondary)
             }
