@@ -258,13 +258,13 @@ private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolea
         Aviso(
             if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
             if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$fallo ${stringResource(R.string.panel_datos_de, momento(cuando))}",
-            reintentar, !ocupado, onRecargar,
+            reintentar, !ocupado, onClick = onRecargar,
         )
     }
     // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
     val fallaPanel = panel.error.takeIf { panel.status == DashboardModel.Status.Failed }
-    if (fallaPanel != null && fallo == null) Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, fallaPanel), reintentar, !ocupado, onRecargar)
-    panel.unsaved?.reason?.let { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it.message), reintentar, !ocupado, onGuardar) }
+    if (fallaPanel != null && fallo == null) Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, fallaPanel), reintentar, !ocupado, onClick = onRecargar)
+    panel.unsaved?.reason?.let { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it.message), reintentar, !ocupado, onClick = onGuardar) }
     if (Vista.incognito) Aviso(Iconos.eyeOff, stringResource(R.string.panel_importes_ocultos), stringResource(R.string.panel_mostrar), borde = false) { Vista.setIncognito(false) }
 }
 
