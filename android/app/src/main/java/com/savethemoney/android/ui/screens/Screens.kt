@@ -69,6 +69,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         // Fuera del diseño: confirmar un pago fijo pendiente y resumen semanal (fase D), como en iOS.
         is Route.ConfirmarCargo -> Pantalla46(nav, route.chargeId)
         Route.ResumenSemanal -> Pantalla47(nav)
+        Route.PorConfirmar -> Pantalla58(nav)
         Route.NuevoPanel -> Pantalla48(nav)
         Route.Ajustes -> Pantalla49(nav)
         Route.Prestado -> Pantalla50(nav)

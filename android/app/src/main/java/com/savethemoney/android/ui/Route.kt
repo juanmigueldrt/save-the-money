@@ -155,6 +155,9 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(filter.name)
     }
 
+    /** Los cargos de los pagos fijos que esperan a que digas si se han cobrado. */
+    data object PorConfirmar : Route(58)
+
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
 
@@ -162,7 +165,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 57
+        const val LAST = 58
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -226,6 +229,7 @@ sealed class Route(val screen: Int) {
                 55 -> FormJunta(a[0], a[1]!!.toBooleanStrict())
                 56 -> AportarJunta(a[0]!!)
                 57 -> Comparar(ComparisonFilter.valueOf(a[0]!!))
+                58 -> PorConfirmar
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

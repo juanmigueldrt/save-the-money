@@ -31,7 +31,6 @@
     <string name="comun_importe">Importe</string>
     <string name="comun_concepto">Concepto</string>
     <string name="comun_cada">Cada</string>
-    <string name="comun_eliminar">Eliminar</string>
     <string name="comun_entendido">Entendido</string>
     <string name="comun_el_importe_no_es_valido">El importe no es válido.</string>
     <string name="comun_inicial_lunes">L</string>
@@ -97,10 +96,7 @@
     <string name="movimientos_filtros_2">Filtros</string>
     <string name="movimientos_excluido_del_presupuesto">Excluido del presupuesto</string>
     <string name="movimientos_revisado">Revisado</string>
-    <string name="movimientos_elegido">Elegido</string>
     <string name="movimientos_borrar_la_transferencia">¿Borrar la transferencia?</string>
-    <string name="movimientos_borrar_los_dos_movimientos">Borrar los dos movimientos</string>
-    <string name="movimientos_anadir_nota">Añadir nota</string>
     <string name="movimientos_ahora_llevan">Ahora llevan: %1$s</string>
     <plurals name="movimientos_borrar_movimientos">
         <item quantity="one">¿Borrar %1$d movimiento?</item>
@@ -123,15 +119,12 @@
         <item quantity="other">Editar %1$d movimientos</item>
     </plurals>
     <string name="movimientos_concepto_beneficiario_etiqueta_o">Concepto, beneficiario, #etiqueta o importe</string>
-    <string name="movimientos_movimiento_eliminado">Movimiento eliminado</string>
     <string name="movimientos_todas_las_categorias">Todas las categorías</string>
     <string name="movimientos_las_transferencias_se_borran_con">Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer.</string>
     <string name="movimientos_no_se_puede_deshacer">No se puede deshacer.</string>
     <string name="movimientos_terminar_seleccion">Terminar selección</string>
     <string name="movimientos_seleccionar">Seleccionar</string>
     <string name="movimientos_quitar_filtros_y_busqueda">Quitar filtros y búsqueda</string>
-    <string name="movimientos_no_hay_movimientos_apunta_uno_con">No hay movimientos. Apunta uno con Añadir o importa un CSV desde Más opciones.</string>
-    <string name="movimientos_nada_coincide_con_la_busqueda_o">Nada coincide con la búsqueda o los filtros.</string>
     <string name="movimientos_todas">Todas</string>
     <string name="movimientos_tipo">Tipo</string>
     <string name="movimientos_estado">Estado</string>
@@ -142,16 +135,12 @@
     <string name="movimientos_hasta">Hasta</string>
     <string name="movimientos_quitar_filtros">Quitar filtros</string>
     <string name="movimientos_ver_movimientos">Ver movimientos</string>
-    <string name="movimientos_gastos_ingresos">Gastos %1$s · Ingresos %2$s</string>
     <string name="movimientos_ninguno">Ninguno</string>
     <string name="movimientos_todos">Todos</string>
     <string name="movimientos_cambiar_la_fecha">Cambiar la fecha</string>
     <string name="movimientos_cambiar_la_categoria">Cambiar la categoría</string>
     <string name="movimientos_cambiar_la_cuenta">Cambiar la cuenta</string>
     <string name="movimientos_cambiar_el_beneficiario">Cambiar el beneficiario</string>
-    <string name="movimientos_beneficiario_vacio_lo_quita">Beneficiario (vacío lo quita)</string>
-    <string name="movimientos_anadir_etiquetas_p_ej_viaje">Añadir etiquetas, p. ej. viaje</string>
-    <string name="movimientos_quitar_etiquetas">Quitar etiquetas</string>
     <string name="movimientos_no_cambiar">No cambiar</string>
     <string name="movimientos_marcar_revisados">Marcar revisados</string>
     <string name="movimientos_presupuesto_e_informes">Presupuesto e informes</string>
@@ -159,6 +148,24 @@
     <string name="movimientos_volver_a_contar">Volver a contar</string>
     <string name="movimientos_aviso_borrar_transferencia">Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer.</string>
     <string name="movimientos_no_se_han_podido_cargar">No se han podido cargar los movimientos. %1$s</string>
+    <string name="movimientos_apunta_el_primero">Apunta el primero o importa un CSV de tu banco.</string>
+    <string name="movimientos_beneficiario">Beneficiario</string>
+    <string name="movimientos_borrar_busqueda">Borrar la búsqueda</string>
+    <string name="movimientos_etiquetas">Etiquetas</string>
+    <string name="movimientos_excluido">Excluido</string>
+    <string name="movimientos_hacia_2">Hacia</string>
+    <string name="movimientos_la_semana_pasada">La semana pasada</string>
+    <string name="movimientos_movimiento_borrado">Movimiento borrado</string>
+    <string name="movimientos_nada_coincide">Nada coincide</string>
+    <string name="movimientos_ninguna">Ninguna</string>
+    <string name="movimientos_no_hay">No hay movimientos</string>
+    <string name="movimientos_no_llegan">No llegan los movimientos</string>
+    <string name="movimientos_por_confirmar">Por confirmar</string>
+    <string name="movimientos_prueba_con_otra">Prueba con otra palabra o quita algún filtro.</string>
+    <string name="movimientos_quitar">Quitar</string>
+    <string name="movimientos_se_aplican_a_los_cargados">Se aplican a los movimientos ya cargados</string>
+    <string name="movimientos_vacio_lo_quita">Vacío lo quita</string>
+    <string name="movimientos_ver_n">Ver %1$d</string>
 
     <!-- cuenta -->
     <string name="cuenta_no_se_han_podido_cargar_los">No se han podido cargar los movimientos del gráfico. %1$s</string>
@@ -177,13 +184,6 @@
     <string name="cuenta_escribe_el_saldo_por_ejemplo_1">Escribe el saldo, por ejemplo 1.250,00.</string>
 
     <!-- form_movimiento -->
-    <string name="form_movimiento_cambiar_tambien_su_categoria">¿Quieres cambiar también su categoría a «%1$s»?</string>
-    <string name="form_movimiento_al_mes_total_intereses_tin">%1$s al mes · total %2$s · intereses %3$s (TIN %4$s %%)</string>
-    <plurals name="form_movimiento_hay_movimientos_con_el_mismo">
-        <item quantity="one">Hay %1$d movimiento con el mismo concepto</item>
-        <item quantity="many">Hay %1$d movimientos con el mismo concepto</item>
-        <item quantity="other">Hay %1$d movimientos con el mismo concepto</item>
-    </plurals>
     <string name="form_movimiento_escribe_un_importe_por_ejemplo_12">Escribe un importe, por ejemplo 12,50.</string>
     <string name="form_movimiento_elige_una_cuenta">Elige una cuenta.</string>
     <string name="form_movimiento_elige_la_cuenta_de_destino">Elige la cuenta de destino.</string>
@@ -191,36 +191,48 @@
     <string name="form_movimiento_editar_movimiento">Editar movimiento</string>
     <string name="form_movimiento_nuevo_movimiento">Nuevo movimiento</string>
     <string name="form_movimiento_solo_este">Sólo este</string>
-    <string name="form_movimiento_ponerles_la_misma_categoria">Ponerles la misma categoría</string>
     <string name="form_movimiento_frecuencia">Frecuencia</string>
     <string name="form_movimiento_cuenta_de_destino">Cuenta de destino</string>
     <string name="form_movimiento_gasto">Gasto</string>
     <string name="form_movimiento_ingreso">Ingreso</string>
     <string name="form_movimiento_transferencia">Transferencia</string>
-    <string name="form_movimiento_tipo_de_compra">Tipo de compra</string>
     <string name="form_movimiento_normal">Normal</string>
     <string name="form_movimiento_a_plazos">A plazos</string>
-    <string name="form_movimiento_recurrente">Recurrente</string>
     <string name="form_movimiento_plazos">Plazos</string>
     <string name="form_movimiento_meses">%1$s meses</string>
     <string name="form_movimiento_muchos_contratos_solo_aplazan">Muchos contratos sólo aplazan compras de 50 € o más</string>
     <string name="form_movimiento_se_crea_un_pago_fijo_con">Se crea un pago fijo con este concepto, importe y categoría. Los próximos cargos saldrán como pendientes de confirmar.</string>
-    <string name="form_movimiento_beneficiario_opcional">Beneficiario (opcional)</string>
-    <string name="form_movimiento_etiquetas_p_ej_viaje_regalos">Etiquetas, p. ej. viaje, regalos</string>
-    <string name="form_movimiento_las_etiquetas_sirven_para_juntar">Las etiquetas sirven para juntar gastos de distintas categorías, como un viaje. Sepáralas con comas.</string>
-    <string name="form_movimiento_notas">Notas</string>
-    <string name="form_movimiento_revisado">Revisado</string>
-    <string name="form_movimiento_excluir_del_presupuesto_e_informes">Excluir del presupuesto e informes</string>
-    <string name="form_movimiento_un_movimiento_excluido_sigue">Un movimiento excluido sigue contando en el saldo de la cuenta, pero no en el presupuesto, los informes ni el flujo de caja.</string>
     <string name="form_movimiento_nota_transferencia">Es una transferencia: el importe y la fecha cambian también en el movimiento de la otra cuenta.</string>
+    <string name="form_movimiento_borrar">Borrar movimiento</string>
+    <string name="form_movimiento_borrar_transferencia">Borrar transferencia</string>
+    <string name="form_movimiento_cambiar_los_n">Cambiar los %1$d</string>
+    <string name="form_movimiento_cambiar_tambien_los_otros">¿Cambiar también los otros?</string>
+    <string name="form_movimiento_como_la_pagas">¿Cómo la pagas?</string>
+    <string name="form_movimiento_cuota_al_mes">Cuota al mes</string>
+    <string name="form_movimiento_intereses">Intereses</string>
+    <string name="form_movimiento_la_cuota_se_suma">La cuota se suma a cada cargo de la tarjeta.</string>
+    <string name="form_movimiento_nota">Nota</string>
+    <string name="form_movimiento_opcional">Opcional</string>
+    <string name="form_movimiento_que_es">Qué es</string>
+    <string name="form_movimiento_se_apuntan_dos">Se apuntan dos movimientos, uno en cada cuenta. No cuentan como gasto ni como ingreso.</string>
+    <string name="form_movimiento_se_repite">Se repite</string>
+    <string name="form_movimiento_separadas_por_comas">Separadas por comas</string>
+    <string name="form_movimiento_sigue_contando">Sigue contando en el saldo de la cuenta.</string>
+    <string name="form_movimiento_sugerida">Sugerida por tu historial</string>
+    <string name="form_movimiento_tin">%1$s %% TIN</string>
+    <string name="form_movimiento_total">Total</string>
+    <plurals name="form_movimiento_hay_mas_con_el_concepto">
+        <item quantity="one">Hay %1$d movimiento más con el concepto «%2$s». Puedes pasarlo a «%3$s».</item>
+        <item quantity="many">Hay %1$d movimientos más con el concepto «%2$s». Puedes pasarlos a «%3$s».</item>
+        <item quantity="other">Hay %1$d movimientos más con el concepto «%2$s». Puedes pasarlos a «%3$s».</item>
+    </plurals>
 
     <!-- acciones_movimiento -->
-    <string name="acciones_movimiento_cambiar_categoria">Cambiar categoría</string>
     <string name="acciones_movimiento_marcar_sin_revisar">Marcar sin revisar</string>
     <string name="acciones_movimiento_marcar_revisado">Marcar revisado</string>
     <string name="acciones_movimiento_volver_a_contar_en_el_presupuesto">Volver a contar en el presupuesto</string>
     <string name="acciones_movimiento_excluir_del_presupuesto">Excluir del presupuesto</string>
-    <string name="acciones_movimiento_aplazar_con_la_tarjeta">Aplazar con la tarjeta</string>
+    <string name="acciones_movimiento_pagar_a_plazos">Pagar a plazos</string>
 
     <!-- form_cuenta -->
     <string name="form_cuenta_el_saldo_inicial_no_es_un">El saldo inicial no es un importe válido.</string>
@@ -954,19 +966,43 @@
     <string name="categorias_reordenar">Reordenar</string>
 
     <!-- importar_csv -->
-    <string name="importar_csv_columna">Columna %1$s</string>
-    <string name="importar_csv_categoria">Categoría: %1$s</string>
-    <string name="importar_csv_filas_separador">%1$s filas · separador %2$s</string>
-    <string name="importar_csv_tabulador">tabulador</string>
-    <string name="importar_csv_coma_decimal">%1$s · coma decimal</string>
-    <plurals name="importar_csv_pagos_recurrentes_creados">
-        <item quantity="one">" %1$d pago recurrente creado."</item>
-        <item quantity="many">" %1$d pagos recurrentes creados."</item>
-        <item quantity="other">" %1$d pagos recurrentes creados."</item>
+    <string name="importar_csv_importar_del_banco">Importar del banco</string>
+    <string name="importar_csv_revisar_filas">Revisar filas</string>
+    <plurals name="importar_csv_revisar_n_filas">
+        <item quantity="one">Revisar %1$d fila</item>
+        <item quantity="many">Revisar %1$d filas</item>
+        <item quantity="other">Revisar %1$d filas</item>
     </plurals>
+    <plurals name="importar_csv_movimientos_importados">
+        <item quantity="one">%1$d movimiento importado</item>
+        <item quantity="many">%1$d movimientos importados</item>
+        <item quantity="other">%1$d movimientos importados</item>
+    </plurals>
+    <plurals name="importar_csv_ya_estaban">
+        <item quantity="one">%1$d ya estaba y no se ha repetido.</item>
+        <item quantity="many">%1$d ya estaban y no se han repetido.</item>
+        <item quantity="other">%1$d ya estaban y no se han repetido.</item>
+    </plurals>
+    <plurals name="importar_csv_pagos_fijos_creados">
+        <item quantity="one">Se ha creado %1$d pago fijo.</item>
+        <item quantity="many">Se han creado %1$d pagos fijos.</item>
+        <item quantity="other">Se han creado %1$d pagos fijos.</item>
+    </plurals>
+    <plurals name="importar_csv_filas_que_no_se_importaran">
+        <item quantity="one">%1$d fila no se importará</item>
+        <item quantity="many">%1$d filas no se importarán</item>
+        <item quantity="other">%1$d filas no se importarán</item>
+    </plurals>
+    <string name="importar_csv_importar_otro_archivo">Importar otro archivo</string>
+    <string name="importar_csv_no_se_importara">No se importará</string>
+    <string name="importar_csv_cargos_y_abonos_en_columnas">Cargos y abonos separados</string>
+    <string name="importar_csv_columnas_como_la_ultima_vez_con">Columnas como la última vez con este banco</string>
+    <string name="importar_csv_ver_las_n_filas">Ver las %1$d filas</string>
+    <string name="importar_csv_opciones_de">Opciones de %1$s</string>
+    <string name="importar_csv_marcar_como">Marcar como</string>
+    <string name="importar_csv_que_hace_marcar">Recurrente y suscripción crean un pago fijo mensual desde esa fecha. Una compra con tarjeta se apunta en la tarjeta.</string>
+    <string name="importar_csv_columna">Columna %1$s</string>
     <string name="importar_csv_importar_csv">Importar CSV</string>
-    <string name="importar_csv_movimientos_importados">%1$s movimientos importados.</string>
-    <string name="importar_csv_ya_estaban_y_no_se_han">" %1$s ya estaban y no se han repetido."</string>
     <string name="importar_csv_importando">Importando…</string>
     <string name="importar_csv_importar">Importar</string>
     <string name="importar_csv_importar_esta_fila">Importar esta fila</string>
@@ -981,21 +1017,12 @@
     <string name="importar_csv_si_las_columnas_salen_mal_prueba">Si las columnas salen mal, prueba con otro separador.</string>
     <string name="importar_csv_no_he_reconocido_las_columnas_de">No he reconocido las columnas de fecha, concepto e importe de este archivo.</string>
     <string name="importar_csv_crear_una_cuenta">Crear una cuenta</string>
-    <string name="importar_csv_columnas_como_la_ultima_vez_con">Columnas como la última vez con este banco.</string>
     <string name="importar_csv_que_columna_es_cada_dato">Qué columna es cada dato</string>
-    <string name="importar_csv_revisa_fila_a_fila">Revisa fila a fila</string>
-    <string name="importar_csv_sin_importar">%1$s sin importar</string>
-    <string name="importar_csv_no_se_importara">%1$s · No se importará</string>
-    <string name="importar_csv_excluido">Excluido</string>
     <string name="importar_csv_recurrente_cada_mes">Recurrente, cada mes</string>
     <string name="importar_csv_suscripcion_cada_mes">Suscripción, cada mes</string>
     <string name="importar_csv_compra_con_tarjeta">Compra con tarjeta</string>
-    <string name="importar_csv_y_mas">… y %1$s más</string>
     <string name="importar_csv_elige_una_tarjeta">Elige una tarjeta</string>
-    <string name="importar_csv_toca_una_fila_para_no_importarla">Toca una fila para no importarla, cambiar su categoría o excluirla del presupuesto. En un gasto también puedes marcarlo como recurrente o suscripción (se crea un pago mensual desde esa fecha, que puedes ajustar en Pagos fijos) o como compra con tarjeta de crédito (se apunta en la tarjeta).</string>
-    <string name="importar_csv_filas_que_no_se_importaran">Filas que no se importarán (%1$s)</string>
     <string name="importar_csv_fila">Fila %1$s: %2$s</string>
-    <string name="importar_csv_cargos_y_abonos_en_columnas">Cargos y abonos en columnas separadas</string>
     <string name="importar_csv_el_archivo_es_demasiado_grande">El archivo es demasiado grande (máximo 10 MB).</string>
     <string name="importar_csv_no_he_podido_abrir_el_archivo">No he podido abrir el archivo.</string>
     <string name="importar_csv_punto_y_coma">Punto y coma (;)</string>
@@ -1011,9 +1038,6 @@
 
     <!-- detalle_movimiento -->
     <string name="detalle_movimiento_duplicar">Duplicar</string>
-    <string name="detalle_movimiento_sin_revisar">Sin revisar</string>
-    <string name="detalle_movimiento_aplazar">Aplazar</string>
-    <string name="detalle_movimiento_revisado">Revisado</string>
 
     <!-- aportar -->
     <string name="aportar_aportacion">Aportación</string>
@@ -1251,7 +1275,8 @@
     <string name="confirmar_cargo_escribe_el_importe_por_ejemplo_12">Escribe el importe, por ejemplo 12,99.</string>
     <string name="confirmar_cargo_elige_la_cuenta_del_cargo">Elige la cuenta del cargo.</string>
     <string name="confirmar_cargo_dia">Día</string>
-    <string name="confirmar_cargo_se_apunta_como_un_movimiento">Se apunta como un movimiento normal. Si el importe ha cambiado, pon el que te han cobrado de verdad.</string>
+    <string name="confirmar_cargo_confirmar_x">Confirmar «%1$s»</string>
+    <string name="confirmar_cargo_si_ha_cambiado">Si ha cambiado, pon lo que te han cobrado.</string>
 
     <!-- resumen_semanal -->
     <string name="resumen_semanal_resumen_semanal">Resumen semanal</string>
@@ -1263,7 +1288,6 @@
     <string name="resumen_semanal_no_hay_gastos_esta_semana">No hay gastos esta semana.</string>
     <string name="resumen_semanal_en_que_se_fue">En qué se fue</string>
     <string name="resumen_semanal_dia_a_dia">Día a día</string>
-    <string name="resumen_semanal_cuanto_mas_oscuro_mas_gastaste_ese">Cuanto más oscuro, más gastaste ese día. Las últimas 6 semanas.</string>
     <string name="resumen_semanal_lunes">Lunes</string>
     <string name="resumen_semanal_martes">Martes</string>
     <string name="resumen_semanal_miercoles">Miércoles</string>
@@ -1271,13 +1295,13 @@
     <string name="resumen_semanal_viernes">Viernes</string>
     <string name="resumen_semanal_sabado">Sábado</string>
     <string name="resumen_semanal_domingo">Domingo</string>
+    <string name="resumen_semanal_cuanto_mas_intenso">Cuanto más intenso, más gastaste ese día. Las últimas 6 semanas.</string>
 
     <!-- pendientes -->
-    <string name="pendientes_pendientes_de_confirmar">Pendientes de confirmar</string>
     <string name="pendientes_aun_no_cuentan_en_tus_saldos">Aún no cuentan en tus saldos ni en el presupuesto.</string>
     <string name="pendientes_no_se_ha_cobrado">No se ha cobrado</string>
-    <string name="pendientes_y_mas">Y %1$s más.</string>
-    <string name="pendientes_la_semana_pasada">La semana pasada · %1$s</string>
+    <string name="pendientes_nada_por_confirmar">Nada por confirmar</string>
+    <string name="pendientes_todo_al_dia">Cuando toque un pago fijo, saldrá aquí para que digas si se ha cobrado.</string>
 
     <!-- calculadora -->
     <string name="calculadora_la_cuenta_no_esta_completa">La cuenta no está completa</string>

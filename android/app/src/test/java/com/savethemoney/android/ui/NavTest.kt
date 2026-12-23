@@ -54,6 +54,7 @@ class NavTest {
             Route.AplazarCompra("t1"),
             Route.FormExtra(),
             Route.ConfirmarCargo("c1"),
+            Route.PorConfirmar,
             Route.Prestado,
             Route.FormPrestamo(direction = LoanDirection.IOwe),
             Route.Suscripciones,

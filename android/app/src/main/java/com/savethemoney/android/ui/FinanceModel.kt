@@ -591,6 +591,10 @@ object Fechas {
 
     private val semana = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 
+    /** Cabecera de grupo con su día de la semana: "Hoy", "Ayer", "Sábado, 19 de diciembre". */
+    fun diaLargo(d: LocalDate, hoy: LocalDate): String =
+        if (d == hoy || d == hoy.minusDays(1)) dia(d, hoy) else "${semana[d.dayOfWeek.value - 1]}, ${dia(d, hoy)}"
+
     /** "Miércoles 23". */
     fun diaSemana(d: LocalDate): String = "${semana[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
 

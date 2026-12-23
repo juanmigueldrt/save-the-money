@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -26,6 +25,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,15 +33,22 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
+import com.savethemoney.android.data.MovementBulkEdit
 import com.savethemoney.android.data.MovementDay
 import com.savethemoney.android.data.MovementText
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -49,23 +56,25 @@ import com.savethemoney.android.ui.MovementForm
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.Alerta
+import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Chip
-import com.savethemoney.android.ui.components.ChipRow
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Importe
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.MerchantLogo
-import com.savethemoney.android.ui.components.StmDialog
+import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmSwitch
-import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoCategoria
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -73,6 +82,7 @@ import com.savethemoney.android.ui.theme.StmType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.UUID
 
 /**
  * Lo que trae escrito el formulario 07 al abrirse con [route]. El pago de una tarjeta lleva su próximo cargo y su nombre
@@ -98,109 +108,172 @@ internal fun PieLista(finance: FinanceModel) {
     val action = rememberAction()
     val error = finance.listError
     if (error != null) {
-        Text(stringResource(R.string.movimientos_no_se_han_podido_cargar, error), Modifier.padding(vertical = 8.dp), style = StmType.bodyMedium, color = Stm.colors.error)
-        Btn(stringResource(R.string.comun_reintentar), { action.run { finance.retryList() } }.takeIf { !finance.isLoadingList }, kind = BtnKind.Outlined)
-    } else if (finance.list.hasMore) {
-        Btn(if (finance.isLoadingList) stringResource(R.string.comun_cargando) else stringResource(R.string.movimientos_cargar_mas_movimientos), { action.run { finance.loadMoreList() } }.takeIf { !finance.isLoadingList }, kind = BtnKind.Outlined)
-    }
-    Spacer(Modifier.height(16.dp))
-}
-
-/** Barra de 05 y 08: atrás, título, filtros (con cuántos hay puestos) y más opciones. */
-@Composable
-internal fun MovimientosTopBar(nav: Nav, filtros: Int = 0, onFiltros: (() -> Unit)? = null, onMas: (() -> Unit)? = null) {
-    TopBar(stringResource(R.string.movimientos_movimientos), navIcon = StmIcons.arrowBack.takeIf { nav.canGoBack }, onNav = nav::back) {
-        Box {
-            IconBtn(StmIcons.tune, onFiltros, tint = if (filtros > 0) Stm.colors.primary else Stm.colors.onSurfaceVariant, contentDescription = if (filtros > 0) stringResource(R.string.movimientos_filtros, filtros) else stringResource(R.string.movimientos_filtros_2))
-            if (filtros > 0) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 2.dp).height(16.dp).width(16.dp).clip(RoundedCornerShape(8.dp)).background(Stm.colors.primary),
-                    contentAlignment = Alignment.Center,
-                ) { Text("$filtros", style = StmType.labelSmall, color = Stm.colors.onPrimary) }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Alerta(stringResource(R.string.movimientos_no_se_han_podido_cargar, error), error = true)
+            Boton(stringResource(R.string.comun_reintentar), { action.run { finance.retryList() } }, Modifier.fillMaxWidth(), TipoBoton.Contraste, Iconos.rotateCw, enabled = !finance.isLoadingList)
         }
-        IconBtn(StmIcons.moreVert, onMas, contentDescription = stringResource(R.string.comun_mas_opciones))
+    } else if (finance.list.hasMore) {
+        Boton(
+            stringResource(if (finance.isLoadingList) R.string.comun_cargando else R.string.movimientos_cargar_mas_movimientos), { action.run { finance.loadMoreList() } },
+            Modifier.fillMaxWidth(), TipoBoton.Tarjeta, enabled = !finance.isLoadingList,
+        )
     }
 }
 
-/** Movimientos agrupados por día ("Hoy", "Ayer", "3 de noviembre") con lo que suma cada día, sin transferencias. */
+/** Movimientos agrupados por día («Hoy», «Ayer», «Sábado, 19 de diciembre») con lo que suma cada día, sin transferencias. */
 @Composable
-fun ListaMovimientos(
+internal fun ListaMovimientos(
     items: List<Movement>,
     finance: FinanceModel,
-    totales: Boolean = true,
     /** En modo «Seleccionar», los elegidos; nulo fuera de ese modo. */
     seleccion: Set<String>? = null,
     onClick: (Movement) -> Unit,
-) {
-    ListCard {
-        MovementDay.group(items, finance.categories).forEach { (dia, delDia, total) ->
-            Row(Modifier.fillMaxWidth().padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ListHeader(Fechas.dia(dia, finance.today())) }
-                if (totales && total != 0L) {
-                    Text(Money.format(total, signed = true), Modifier.padding(top = 8.dp), style = StmType.labelMedium, color = Stm.colors.onSurfaceVariant)
-                }
+) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val t = Stm.tokens
+    MovementDay.group(items, finance.categories).forEach { (dia, delDia, total) ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f).semantics { heading() }, style = StmType.cuerpoFuerte, color = t.texto)
+                if (total != 0L) Text(Money.format(total, signed = true), style = StmType.detalle, color = t.texto2)
             }
-            delDia.forEachIndexed { i, m ->
-                if (i > 0) Divider()
-                FilaMovimiento(m, finance, elegido = seleccion?.contains(m.id), onClick = { onClick(m) })
+            StmCard(padding = 0.dp) {
+                delDia.forEachIndexed { i, m ->
+                    if (i > 0) LineaFila()
+                    FilaMovimiento(m, finance, elegido = seleccion?.contains(m.id), onClick = { onClick(m) })
+                }
             }
         }
     }
 }
 
+/** Un movimiento. Con [elegido] no nulo se marca al tocarlo. Con la letra grande no se corta nada y el importe va debajo. */
 @Composable
 internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String? = null, elegido: Boolean? = null, onClick: () -> Unit) {
-    val c = Stm.colors
+    val t = Stm.tokens
+    val grande = letraGrande()
     val cat = finance.category(m.categoryId)
-    val icono = iconoCategoria(cat)
+    // En una pata de transferencia, la cuenta de la otra pata: «Hacia Ahorro» o «Desde Nómina».
+    val otra = m.transferId?.let { id -> finance.recent.firstOrNull { it.transferId == id && it.id != m.id } ?: finance.list.rows.firstOrNull { it.transferId == id && it.id != m.id } }
+        ?.let { finance.account(it.accountId)?.name }
     val partes = listOfNotNull(
         detalle ?: cat?.name ?: stringResource(R.string.comun_sin_categoria),
-        if (detalle == null) finance.account(m.accountId)?.name else null,
-        // En una pata de transferencia, la cuenta de la otra pata: «Hacia Ahorro» o «Desde Nómina».
-        m.transferId?.let { t -> (finance.recent.firstOrNull { it.transferId == t && it.id != m.id } ?: finance.list.rows.firstOrNull { it.transferId == t && it.id != m.id }) }
-            ?.let { otra -> finance.account(otra.accountId)?.name }?.let { if (m.isExpense) stringResource(R.string.movimientos_hacia, it) else stringResource(R.string.movimientos_desde, it) },
+        if (detalle == null && otra == null) finance.account(m.accountId)?.name else null,
+        otra?.let { stringResource(if (m.isExpense) R.string.movimientos_hacia else R.string.movimientos_desde, it) },
         m.payee,
         m.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" },
     )
-    ListItem(
-        MovementText.display(m.description),
-        partes.joinToString(" · "),
-        trailing = {
-            Column(horizontalAlignment = Alignment.End) {
-                if (m.excluded) {
-                    Text(
-                        Money.format(m.amountMinor, signed = true), style = StmType.labelLarge, textAlign = TextAlign.End,
-                        color = c.onSurfaceVariant, textDecoration = TextDecoration.LineThrough,
-                    )
-                } else {
-                    // Una transferencia no es gasto ni ingreso.
-                    Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde))
-                }
-                if (m.excluded || m.isReviewed) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (m.excluded) StmIcon(StmIcons.visibilityOff, c.onSurfaceVariant, size = 16.dp, contentDescription = stringResource(R.string.movimientos_excluido_del_presupuesto))
-                        if (m.isReviewed) StmIcon(StmIcons.check, c.success, size = 16.dp, contentDescription = stringResource(R.string.movimientos_revisado))
-                    }
-                }
+    val importe = @Composable {
+        Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Una transferencia no es gasto ni ingreso, y lo excluido no cuenta.
+            if (m.excluded) {
+                Text(Money.format(m.amountMinor, signed = true), style = StmType.cuerpoFuerte, color = t.texto2)
+                EstadoMovimiento(Iconos.eyeOff, stringResource(R.string.movimientos_excluido))
+            } else {
+                Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde))
             }
-        },
-        leading = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (elegido != null) {
-                    Box(
-                        Modifier.width(24.dp).height(24.dp).clip(CircleShape)
-                            .let { if (elegido) it.background(c.primary) else it.border(2.dp, c.outline, CircleShape) },
-                        contentAlignment = Alignment.Center,
-                    ) { if (elegido) StmIcon(StmIcons.check, c.onPrimary, size = 16.dp, contentDescription = stringResource(R.string.movimientos_elegido)) }
-                    Spacer(Modifier.width(12.dp))
-                }
-                if (m.isExpense) MerchantLogo(m.description, icono)
-                else MerchantLogo(m.description, icono, c.successContainer, c.onSuccessContainer)
+            if (m.isReviewed) EstadoMovimiento(Iconos.check, stringResource(R.string.movimientos_revisado))
+        }
+    }
+    val base = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+    Row(
+        (if (elegido == null) base.tap(onClick = onClick) else base.tapToggle(elegido, Role.Checkbox) { onClick() }).padding(horizontal = 16.dp, vertical = 8.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        if (elegido == null) MerchantLogo(m.description, iconoCategoria(cat), t.relleno, t.texto, 44.dp) else MarcaElegido(elegido)
+        Column(Modifier.weight(1f)) {
+            val lineas = if (grande) Int.MAX_VALUE else 1
+            Text(MovementText.display(m.description), style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+            Text(partes.joinToString(" · "), style = StmType.detalle, color = t.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+            if (grande) importe()
+        }
+        if (!grande) importe()
+    }
+}
+
+@Composable
+private fun EstadoMovimiento(icono: Icono, texto: String) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    StmIcon(icono, Stm.tokens.texto2, size = 14.dp)
+    Text(texto, style = StmType.micro, color = Stm.tokens.texto2)
+}
+
+/** El círculo de una fila que se puede marcar. No se lee: la fila ya dice si está marcada. */
+@Composable
+internal fun MarcaElegido(elegido: Boolean) {
+    val t = Stm.tokens
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(if (elegido) t.contraste else t.superficie).border(1.5.dp, if (elegido) t.contraste else t.bordeControl, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (elegido) StmIcon(Iconos.check, t.sobreContraste, size = 16.dp) }
+}
+
+/**
+ * Lo que se puede hacer con un movimiento. [cerrar] va antes de abrir otra pantalla y al terminar; [fuera], además, cuando
+ * ya no es este el que toca ver: se ha borrado o se ha hecho una copia.
+ */
+@Composable
+internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, action: Action, cerrar: () -> Unit, fuera: () -> Unit = {}, onBorrarTransferencia: () -> Unit) = Column {
+    // El de la copia: si «Duplicar» se repite tras un fallo de red, no se apunta dos veces.
+    val idCopia = rememberSaveable(m.id) { UUID.randomUUID().toString() }
+    fun cambia(cambio: MovementBulkEdit) = action.run {
+        finance.update(cambio.changes(listOf(m)))
+        cerrar()
+    }
+    Accion(Iconos.pencil, stringResource(R.string.comun_editar)) {
+        cerrar()
+        nav.go(Route.FormMovimiento(movementId = m.id))
+    }
+    Accion(Iconos.check, stringResource(if (m.isReviewed) R.string.acciones_movimiento_marcar_sin_revisar else R.string.acciones_movimiento_marcar_revisado)) {
+        cambia(MovementBulkEdit(reviewed = !m.isReviewed))
+    }
+    Accion(
+        if (m.excluded) Iconos.eye else Iconos.eyeOff,
+        stringResource(if (m.excluded) R.string.acciones_movimiento_volver_a_contar_en_el_presupuesto else R.string.acciones_movimiento_excluir_del_presupuesto),
+    ) { cambia(MovementBulkEdit(excluded = !m.excluded)) }
+    // Duplicar una pata apuntaría solo un lado de la transferencia.
+    if (m.transferId == null) {
+        Accion(Iconos.copy, stringResource(R.string.detalle_movimiento_duplicar)) {
+            action.run {
+                finance.add(m.toDraft().copy(importHash = null, id = idCopia))
+                cerrar()
+                fuera()
             }
-        },
-        onClick = onClick,
-    )
+        }
+    }
+    if (sePuedeAplazar(m, finance.account(m.accountId))) {
+        Accion(Iconos.creditCard, stringResource(R.string.acciones_movimiento_pagar_a_plazos)) {
+            cerrar()
+            nav.go(Route.AplazarCompra(m.accountId, m.id))
+        }
+    }
+    Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error) {
+        if (m.transferId != null) {
+            onBorrarTransferencia()
+        } else {
+            // La lista enseña «Deshacer», se borre desde donde se borre.
+            action.run {
+                finance.delete(m)
+                cerrar()
+                fuera()
+            }
+        }
+    }
+    action.error?.let { Alerta(it, error = true) }
+}
+
+/** «Pagar a plazos» solo se ofrece en un gasto de una tarjeta en uso. Si esa compra no se puede aplazar, lo explica su pantalla. */
+internal fun sePuedeAplazar(m: Movement, cuenta: Account?): Boolean =
+    m.isExpense && m.transferId == null && cuenta?.kind == AccountKind.CreditCard && !cuenta.isArchived
+
+/**
+ * El movimiento [id] mientras exista. Al borrarlo sigue siendo el último que se vio hasta que [ocupado] acaba: sin esto, la
+ * pantalla diría que no lo encuentra justo antes de cerrarse.
+ */
+@Composable
+internal fun rememberMovimiento(id: String, finance: FinanceModel, ocupado: Boolean): Movement? {
+    val ultimo = remember(id) { arrayOfNulls<Movement>(1) }
+    val actual = finance.movement(id)
+    if (actual != null || !ocupado) ultimo[0] = actual
+    return ultimo[0]
 }
 
 /** Interruptor con texto y, si hace falta, una explicación debajo. */
@@ -217,29 +290,14 @@ internal fun FilaInterruptor(label: String, nota: String?, checked: Boolean, onC
 
 /** Antes de borrar una pata de transferencia: avisa de que se borran las dos. */
 @Composable
-internal fun BoxScope.DialogoBorrarTransferencia(
-    m: Movement,
-    finance: FinanceModel,
-    action: com.savethemoney.android.ui.Action,
-    onDismiss: () -> Unit,
-    onDeleted: () -> Unit,
+internal fun BoxScope.DialogoBorrarTransferencia(m: Movement, finance: FinanceModel, action: Action, onDismiss: () -> Unit, onDeleted: () -> Unit) = DialogoConfirmar(
+    stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), onDismiss,
 ) {
-    StmDialog(
-        stringResource(R.string.movimientos_borrar_la_transferencia),
-        stringResource(R.string.movimientos_aviso_borrar_transferencia),
-        icon = StmIcons.deleteForever,
-        onDismiss = onDismiss,
-        actions = {
-            Btn(stringResource(R.string.comun_cancelar), onDismiss, kind = BtnKind.Text)
-            Btn(stringResource(R.string.movimientos_borrar_los_dos_movimientos), {
-                onDismiss()
-                action.run {
-                    finance.delete(m)
-                    onDeleted()
-                }
-            }, kind = BtnKind.Error)
-        },
-    )
+    onDismiss()
+    action.run {
+        finance.delete(m)
+        onDeleted()
+    }
 }
 
 /** Texto gris para listas vacías. */
@@ -266,25 +324,31 @@ fun SelectorFecha(inicial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: ()
     ) { DatePicker(state) }
 }
 
-/** «Campo de texto» con borde, lupa y texto de ejemplo, sin etiqueta. */
+/** Buscador: píldora con lupa, texto de ejemplo y, con algo escrito, la ✕ que lo borra. */
 @Composable
-internal fun CampoBusqueda(value: String, onValueChange: (String) -> Unit, placeholder: String, autoFocus: Boolean = false) {
-    val c = Stm.colors
+internal fun CampoBusqueda(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier.padding(horizontal = 16.dp), autoFocus: Boolean = false) {
+    val t = Stm.tokens
     val foco = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { foco.requestFocus() }
     Row(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 56.dp)
-            .background(c.surfaceContainerLowest, StmShapes.completo).border(1.dp, c.outline, StmShapes.completo).padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).background(t.superficie, StmShapes.completo).border(1.dp, t.bordeControl, StmShapes.completo).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StmIcon(StmIcons.search, c.onSurfaceVariant)
-        Spacer(Modifier.width(12.dp))
+        StmIcon(Iconos.search, t.texto2, size = 20.dp)
+        Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(placeholder, style = StmType.bodyLarge, color = c.onSurfaceVariant)
+            if (value.isEmpty()) Text(placeholder, Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
-                value, onValueChange, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true,
-                textStyle = StmType.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
+                value, onValueChange, Modifier.fillMaxWidth().focusRequester(foco).semantics { contentDescription = placeholder }, singleLine = true,
+                textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
             )
+        }
+        if (value.isEmpty()) {
+            Spacer(Modifier.width(16.dp))
+        } else {
+            Box(Modifier.size(48.dp).tap(CircleShape) { onValueChange("") }, contentAlignment = Alignment.Center) {
+                StmIcon(Iconos.x, t.texto, size = 18.dp, contentDescription = stringResource(R.string.movimientos_borrar_busqueda))
+            }
         }
     }
 }
@@ -303,14 +367,5 @@ internal fun CifraCuenta(label: String, note: String, cifra: @Composable () -> U
         cifra()
         Spacer(Modifier.height(4.5.dp))
         Text(note, style = StmType.bodyMedium, color = c.onSurfaceVariant)
-    }
-}
-
-/** Chip de acción «Añadir nota» (07 y 34). «Dividir gasto» llegará en una fase futura. */
-@Composable
-internal fun ChipsMovimiento(conNota: Boolean, onNota: () -> Unit) {
-    val c = Stm.colors
-    ChipRow(Modifier.fillMaxWidth()) {
-        Chip(stringResource(R.string.movimientos_anadir_nota), selected = conNota, onClick = onNota, icon = StmIcons.stickyNote2, labelColor = c.onSurface)
     }
 }

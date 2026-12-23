@@ -54,13 +54,13 @@ import com.savethemoney.android.ui.theme.StmType
 
 // ───────────────────────── Piezas de estas pantallas ─────────────────────────
 
-/** Cabecera de una sección interior del rediseño: atrás y título. */
+/** Cabecera de una sección interior del rediseño: atrás (sin [onBack] no sale) y título. */
 @Composable
-internal fun CabeceraInterna(titulo: String, onBack: () -> Unit, accion: @Composable () -> Unit = {}) = Row(
+internal fun CabeceraInterna(titulo: String, onBack: (() -> Unit)?, accion: @Composable () -> Unit = {}) = Row(
     Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
+    if (onBack != null) BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
     Text(titulo, Modifier.weight(1f).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
     accion()
 }

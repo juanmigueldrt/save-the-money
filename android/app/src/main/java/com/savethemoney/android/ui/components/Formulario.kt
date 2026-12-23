@@ -1,0 +1,321 @@
+package com.savethemoney.android.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.savethemoney.android.R
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.panel.LETRA_GRANDE
+import com.savethemoney.android.ui.panel.esqueletoVisible
+import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
+import com.savethemoney.android.ui.theme.StmType
+
+/** «Grupo»: filas en una tarjeta, separadas por líneas. Las filas nulas no salen. */
+@Composable
+fun Grupo(titulo: String?, vararg filas: (@Composable () -> Unit)?) = Column(
+    Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).padding(vertical = 4.dp),
+) {
+    if (titulo != null) {
+        Text(titulo, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp).semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
+    }
+    Filas(16.dp, *filas)
+}
+
+/** Las filas de un [Grupo], también sin tarjeta (en una hoja). */
+@Composable
+fun Filas(lado: Dp, vararg filas: (@Composable () -> Unit)?) {
+    val primera = filas.indexOfFirst { it != null }
+    filas.forEachIndexed { i, fila ->
+        if (fila != null) {
+            // Cada una conserva lo suyo (foco, texto) aunque aparezca otra encima.
+            key(i) {
+                Column {
+                    if (i != primera) LineaFila(lado)
+                    fila()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LineaFila(lado: Dp = 16.dp) = Box(Modifier.fillMaxWidth().padding(horizontal = lado).height(1.dp).background(Stm.tokens.borde))
+
+/** El nombre y lo elegido, a los lados o, con la letra grande, uno debajo del otro. */
+@Composable
+private fun RowScope.NombreYValor(nombre: String, detalle: String?, valor: (@Composable () -> Unit)?) {
+    val rotulo = @Composable { m: Modifier ->
+        Column(m) {
+            Text(nombre, style = StmType.cuerpo, color = Stm.tokens.texto)
+            if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+        }
+    }
+    when {
+        valor == null -> rotulo(Modifier.weight(1f))
+        LocalDensity.current.fontScale > LETRA_GRANDE -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rotulo(Modifier)
+            valor()
+        }
+        else -> Row(Modifier.weight(1f), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            rotulo(Modifier.weight(1f, fill = false).padding(end = 12.dp))
+            Box(Modifier.weight(1f, fill = false)) { valor() }
+        }
+    }
+}
+
+/** Fila que abre algo: un selector o una pantalla. [valor] es lo elegido; [cifra], si es un importe. */
+@Composable
+fun FilaElegir(
+    nombre: String,
+    valor: String? = null,
+    detalle: String? = null,
+    icono: Icono? = null,
+    lado: Dp = 16.dp,
+    cifra: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)
+    val texto: (@Composable () -> Unit)? = if (valor == null) null else ({ Text(valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto) })
+    NombreYValor(nombre, detalle, cifra ?: texto)
+    StmIcon(Iconos.chevronRight, Stm.tokens.texto2, size = 18.dp)
+}
+
+/** Fila con interruptor: se pulsa entera. */
+@Composable
+fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: Dp = 16.dp, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).tapToggle(activo, Role.Switch, onChange).padding(horizontal = lado, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    NombreYValor(nombre, detalle, null)
+    Box(Modifier.clearAndSetSemantics {}) { StmSwitch(activo) }
+}
+
+/** Fila que solo enseña un dato. */
+@Composable
+fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {}.padding(horizontal = lado, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) { NombreYValor(nombre, detalle, valor) }
+
+@Composable
+fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { Text(valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto) }
+
+/** Fila en la que se escribe. [ejemplo] sale mientras está vacía; las [sugerencias], debajo mientras se escribe en ella. */
+@Composable
+fun FilaEscribir(
+    nombre: String,
+    valor: String,
+    onValueChange: (String) -> Unit,
+    ejemplo: String,
+    detalle: String? = null,
+    lineas: Int = 1,
+    sugerencias: List<String> = emptyList(),
+    onSugerencia: (String) -> Unit = onValueChange,
+) {
+    val t = Stm.tokens
+    val grande = LocalDensity.current.fontScale > LETRA_GRANDE
+    var enfocado by remember { mutableStateOf(false) }
+    // El cursor empieza detrás de lo que ya hay escrito.
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
+    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val pide = remember { FocusRequester() }
+    val lado = if (grande) TextAlign.Start else TextAlign.End
+    val escribe = @Composable { m: Modifier ->
+        Box(m, contentAlignment = if (grande) Alignment.CenterStart else Alignment.CenterEnd) {
+            if (valor.isEmpty()) Text(ejemplo, Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2, textAlign = lado)
+            BasicTextField(
+                campo,
+                {
+                    campo = it
+                    if (it.text != valor) onValueChange(it.text)
+                },
+                Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }
+                    .semantics { contentDescription = if (detalle == null) nombre else "$nombre. $detalle" },
+                singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = lado), cursorBrush = SolidColor(t.texto),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default),
+            )
+        }
+    }
+    val rotulo = @Composable { m: Modifier ->
+        Column(m.clearAndSetSemantics {}) {
+            Text(nombre, style = StmType.cuerpo, color = t.texto)
+            if (detalle != null) Text(detalle, style = StmType.detalle, color = t.texto2)
+        }
+    }
+    Column(
+        // Tocar el nombre también lleva al campo. TalkBack ya llega a él directamente.
+        Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { pide.requestFocus() } }.padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (grande) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                rotulo(Modifier)
+                escribe(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                rotulo(Modifier.widthIn(max = 180.dp))
+                escribe(Modifier.weight(1f))
+            }
+        }
+        if (enfocado && sugerencias.isNotEmpty()) {
+            ChipRow(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { sugerencias.forEach { s -> Chip(s, onClick = { onSugerencia(s) }) } }
+        }
+    }
+}
+
+/** Texto gris de ayuda, con su dibujo si hace falta. */
+@Composable
+fun Ayuda(texto: String, icono: Icono? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp)) {
+    if (icono != null) StmIcon(icono, Stm.tokens.texto2, size = 18.dp)
+    Text(texto, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
+}
+
+/** Lo que conviene mirar antes de seguir. Con [error], en rojo. TalkBack lo lee al salir. */
+@Composable
+fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
+    val t = Stm.tokens
+    val color = if (error) t.error else t.texto
+    Row(
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(if (error) t.errorSuave else t.acentoSuave)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        StmIcon(if (error) Iconos.circleAlert else Iconos.triangleAlert, color, size = 20.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = StmType.cuerpoFuerte, color = color)
+            if (detalle != null) Text(detalle, style = StmType.detalle, color = t.texto)
+        }
+    }
+}
+
+/** La acción fija de abajo en un formulario. Sube con el teclado. */
+@Composable
+fun PieAccion(texto: String, enabled: Boolean = true, onClick: () -> Unit) = Boton(
+    texto, onClick, Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = enabled,
+)
+
+/** Una opción de [HojaElegir]. */
+class Eleccion(val texto: String, val elegida: Boolean, val onPick: () -> Unit)
+
+/** Hoja para elegir una opción, con la puesta marcada. */
+@Composable
+fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () -> Unit) = Hoja(titulo, onDismiss) {
+    Column(Modifier.selectableGroup()) {
+        opciones.forEach { o ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).tapSelect(o.elegida, Role.RadioButton) {
+                    o.onPick()
+                    onDismiss()
+                }.padding(vertical = 6.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Text(o.texto, Modifier.weight(1f), style = if (o.elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = Stm.tokens.texto)
+                if (o.elegida) StmIcon(Iconos.check, Stm.tokens.texto, size = 20.dp)
+            }
+        }
+    }
+}
+
+/** Pregunta antes de algo que no se deshace. Con la letra grande, un botón debajo del otro. */
+@Composable
+fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, onConfirm: () -> Unit) = StmDialog(
+    titulo, texto, onDismiss = onDismiss,
+    actions = {
+        if (LocalDensity.current.fontScale > LETRA_GRANDE) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.fillMaxWidth(), TipoBoton.Secundario)
+                Boton(accion, onConfirm, Modifier.fillMaxWidth(), tipo)
+            }
+        } else {
+            Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
+            Boton(accion, onConfirm, Modifier.weight(1f), tipo)
+        }
+    },
+)
+
+/** Vacío, sin resultados, con error o terminado: un dibujo, una frase y una acción, sin tarjeta. */
+@Composable
+fun EstadoPantalla(icono: Icono, frase: String, detalle: String, accion: String, iconoAccion: Icono? = null, error: Boolean = false, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 72.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+) {
+    Box(Modifier.size(112.dp).clip(StmShapes.completo).background(Stm.tokens.superficie), contentAlignment = Alignment.Center) { IconoGrande(icono, 72.dp) }
+    Text(frase, Modifier.padding(top = 8.dp).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
+    Text(detalle, Modifier.padding(bottom = 8.dp), style = StmType.cuerpo, color = Stm.tokens.texto2, textAlign = TextAlign.Center)
+    Boton(accion, onClick, tipo = if (error) TipoBoton.Contraste else TipoBoton.Primario, icono = iconoAccion)
+}
+
+/** Cargando una lista: la forma de sus filas, quieta. */
+@Composable
+fun CargandoLista() {
+    if (!esqueletoVisible()) return
+    val lee = stringResource(R.string.comun_cargando)
+    val barra = Stm.tokens.rellenoFuerte
+    Column(
+        Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee }.padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        repeat(5) {
+            Row(Modifier.fillMaxWidth().height(60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(StmShapes.completo).background(barra))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(120.dp, 14.dp).clip(StmShapes.grafico).background(barra))
+                    Box(Modifier.size(80.dp, 12.dp).clip(StmShapes.grafico).background(barra))
+                }
+                Box(Modifier.size(64.dp, 16.dp).clip(StmShapes.grafico).background(barra))
+            }
+        }
+    }
+}
