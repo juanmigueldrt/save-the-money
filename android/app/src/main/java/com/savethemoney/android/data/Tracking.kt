@@ -19,6 +19,9 @@ import kotlin.math.max
 data class NetWorthPoint(val month: YearMonth, val assets: Long, val liabilities: Long, val investments: Long = 0) {
     val net: Long get() = assets - liabilities
 
+    /** Lo que hay en las cuentas que suman, sin inversiones ni deudas: «Saldo total» y «En tus cuentas». */
+    val inAccounts: Long get() = assets - investments
+
     companion object {
         fun of(month: YearMonth, balances: List<Long>, investments: Long = 0) =
             NetWorthPoint(month, balances.filter { it > 0 }.sum() + investments, -balances.filter { it < 0 }.sum(), investments)
@@ -47,9 +50,15 @@ object NetWorth {
         val held = Valuation(accounts, holdings, trades, null)
         return NetWorthPoint.of(
             YearMonth.from(today),
-            accounts.filter { !it.isArchived && it.includeInNetWorth && held.balanceCounts(it) }.map { balances[it.id] ?: it.openingMinor },
+            accounts.filter { held.countsToday(it) }.map { balances[it.id] ?: it.openingMinor },
             held.value { it.price },
         )
+    }
+
+    /** Las cuentas que suman en [NetWorthPoint.inAccounts], con su saldo: las que cuentan y están en positivo. */
+    fun inAccounts(accounts: List<Account>, balances: Map<String, Long>, holdings: List<Holding>, trades: List<InvestmentTrade>): List<Pair<Account, Long>> {
+        val held = Valuation(accounts, holdings, trades, null)
+        return accounts.filter { held.countsToday(it) }.map { it to (balances[it.id] ?: it.openingMinor) }.filter { it.second > 0 }
     }
 
     /**
@@ -131,6 +140,9 @@ object NetWorth {
             if (account.kind != AccountKind.Investment || account.investmentBalance == InvestmentBalance.Cash) return true
             return account.id !in locations && null !in locations
         }
+
+        /** Si su saldo de hoy entra en el patrimonio. */
+        fun countsToday(account: Account): Boolean = !account.isArchived && account.includeInNetWorth && balanceCounts(account)
 
         /** Valor de los activos que suman, con el precio que se elija para cada uno. */
         fun value(price: (Holding) -> BigDecimal): Long = counted.sumOf { (h, quantity) -> quantity.multiply(price(h)).toMinor() }
