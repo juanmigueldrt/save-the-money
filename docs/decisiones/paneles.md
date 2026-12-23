@@ -37,7 +37,7 @@ Una app que recibe un tipo que no conoce **lo salta** sin fallar y sin borrarlo:
 
 ## Primer uso
 
-Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Así dos dispositivos que se abren a la vez no crean dos «Diario».
+Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Justo antes de crearlo vuelve a mirar si ya hay alguno, para que dos dispositivos que se abrieron a la vez no creen dos «Diario». Si guardan en el mismo instante aún pueden salir dos; uno se borra a mano.
 
 ## Al salir del hogar o empezar de cero
 
