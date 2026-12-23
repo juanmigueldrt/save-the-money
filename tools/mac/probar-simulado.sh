@@ -3,7 +3,7 @@
 # Uso: tools/mac/probar-simulado.sh [grupo]
 # Sin grupo, los ejecuta todos a la vez. Necesita jq; con BASH_PRUEBA=<ruta> se usa otro bash, p. ej. el 3.2.
 set -u
-grupos='seleccion fallos ramas cortes limites espera
+grupos='seleccion fallos ramas cortes limites espera iphone
   casa-nada casa-vacio casa-head casa-archivo casa-enlace atasco-vacio atasco-head atasco-index atasco-shallow
   instala instala-variable instala-llavero instala-bloqueado instala-parado'
 
@@ -97,6 +97,11 @@ case $1 in
 esac
 echo "xcodebuild $(git rev-parse HEAD) $*" >>"$S/ejecutado"
 grep STM_BUNDLE_ID Config/Secrets.xcconfig | tail -n 1 >>"$S/identificadores"
+if [ -e "$S/sin-destino" ] && [[ $* == *Simulator* ]]; then
+  echo 'xcodebuild: error: Unable to find a destination matching the provided destination specifier:'
+  echo '		{ platform:iOS, id:x, name:Any iOS Device, error:iOS 27.3 is not installed. }'
+  exit 70
+fi
 if [ -e falla ] && [ "$1" = test ]; then
   echo "Command line invocation: $PWD"
   echo "{ platform:macOS, arch:arm64, id:00006000-001A2B3C4D5E6F70, name:MacBook de Inventada } error: destino"
@@ -118,7 +123,8 @@ case "$*" in
     echo '    iPhone SE (3rd generation) (11111111-2222-3333-4444-555555555555) (Shutdown) '
     echo '    iPad mini (11111111-2222-3333-4444-666666666666) (Shutdown) '
     [ -e "$S/creado" ] && echo '    Save the Money (pruebas) (AAAAAAAA-2222-3333-4444-555555555555) (Shutdown) ' ;;
-  'simctl create '*) [ "$4" = 'iPhone SE (3rd generation)' ] && touch "$S/creado" && echo AAAAAAAA-2222-3333-4444-555555555555 ;;
+  'simctl create '*) [ ! -e "$S/no-crea" ] && [ "$4" = 'iPhone SE (3rd generation)' ] && touch "$S/creado" && echo AAAAAAAA-2222-3333-4444-555555555555 ;;
+  'simctl bootstatus '*) [ ! -e "$S/no-arranca" ] || exit 1 ;;
 esac
 exit 0
 XCRUN
@@ -131,7 +137,8 @@ libre=50000000
 echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
 echo "/dev/disk3s5 482797652 400000000 $libre 90% /System/Volumes/Data"
 DF
-printf '#!/bin/sh\nexit 0\n' | tee "$S/bin/xcodegen" "$S/bin/caffeinate" "$S/bin/scutil" >/dev/null
+printf '#!/bin/sh\nmkdir -p SaveTheMoney.xcodeproj\n' >"$S/bin/xcodegen"
+printf '#!/bin/sh\nexit 0\n' | tee "$S/bin/caffeinate" "$S/bin/scutil" >/dev/null
 # shellcheck disable=SC2016 # la variable es para el programa que se crea
 printf '#!/bin/sh\n[ "${1:-}" = -m ] && echo arm64 || echo Darwin\n' >"$S/bin/uname"
 cat >"$S/bin/launchctl" <<'LAUNCHCTL'
@@ -196,7 +203,7 @@ seleccion() {
   ronda
   es "commit nuevo en main: correcto" success "$(estado "$principal")"
   es "primero pendiente y luego correcto" "pending $principal success $principal" "$(tr '\n' ' ' <"$S/publicados" | sed 's/ $//')"
-  es "los pasos: tres de swift y tres de xcodebuild" "3 3" "$(grep -c ^swift "$S/ejecutado") $(grep -c ^xcodebuild "$S/ejecutado")"
+  es "los pasos: tres de swift y dos de xcodebuild" "3 2" "$(grep -c ^swift "$S/ejecutado") $(grep -c ^xcodebuild "$S/ejecutado")"
   es "identificador propio, no el de ejemplo" sí "$(tiene "$S/identificadores" 'com.example.savethemoney.pruebas.r[0-9]')"
   es "usa su propio simulador" sí "$(tiene "$S/ejecutado" 'id=AAAAAAAA-2222')"
   limpiar; ronda
@@ -220,7 +227,7 @@ fallos() {
   c="$S/comentario-6"
   es "un fallo: estado fallido" failure "$(estado "$malo")"
   es "el comentario dice la prueba, con ruta del repositorio" sí "$(tiene "$c" '^App/Tests/AlgoTests.swift:12: error')"
-  es "el comentario lista los pasos" sí "$(tiene "$c" 'Ha fallado: Pruebas en Mac, Pruebas en iPhone')"
+  es "el comentario lista los pasos" sí "$(tiene "$c" 'Ha fallado: Pruebas en iPhone, Pruebas en Mac')"
   for secreto in usuaria-inventada otra-persona 192.168 fe80 ana@ ghp_ Inventada 001A2B3C "$tmp" "$(id -un)"; do
     es "el comentario no enseña «${secreto%%"$tmp"*}»" no "$(tiene "$c" "$secreto")"
   done
@@ -288,14 +295,14 @@ limites() {
   XCODE_SIMULADO=15.4 ronda
   es "Xcode viejo: ni prueba ni marca en rojo" "pending" "$(estado "$red")"
   mkdir -p "$STM_PRUEBAS_XCODE/Contents/Developer"
-  touch "$S/sin-simulador" "$S/sin-elegir-xcode"; ronda
-  es "sin simulador ni Xcode elegido en el Mac: el resto se prueba" success "$(estado "$red")"
+  touch "$S/sin-elegir-xcode"; ronda
+  es "Xcode no está elegido en el Mac: se prueba igual" success "$(estado "$red")"
 }
 
 espera() {
   c=$(confirmar espera r); mio 13 "$c" | prs; limpiar
   touch "$S/lleno"; ronda; ronda; ronda
-  es "sin espacio: no se prueba" "" "$(cat "$S/ejecutado")"
+  es "sin espacio: no se prueba" no "$(tiene "$S/ejecutado" '^swift\|^xcodebuild')"
   es "sin espacio: pendiente, publicado una sola vez" "pending $c" "$(cat "$S/publicados")"
   es "sin espacio: dice el motivo" "El MacBook no puede probar. Falta: 15 GB libres en el disco" "$(texto "$c")"
   touch "$S/sin-licencia"; ronda; ronda
@@ -313,6 +320,28 @@ espera() {
   c=$(printf '%040d' 7); mio 13 "$c" | prs; limpiar; ronda; ronda
   es "no se puede bajar: pendiente, una sola vez" "pending $c" "$(cat "$S/publicados")"
   mv "$tmp/otro" "$tmp/github"
+}
+
+iphone() {
+  c=$(confirmar iphone u); mio 14 "$c" | prs
+  probar_sin() { # avería motivo
+    limpiar; touch "$S/$1"; ronda; ronda; ronda; rm "$S/$1"
+    es "$1: pendiente con el motivo" "pending El MacBook no puede probar$2" "$(estado "$c") $(texto "$c")"
+    es "$1: publicado sin repetir en cada ronda" "$3" "$(grep -c . "$S/publicados")"
+    es "$1: no se prueba lo demás" no "$(tiene "$S/ejecutado" ^swift)"
+  }
+  probar_sin sin-simulador '. Falta: un simulador de iPhone' 1
+  probar_sin no-crea ': no consigue crear su simulador de iPhone' 1
+  probar_sin no-arranca ': su simulador de iPhone no arranca' 1
+  probar_sin sin-destino ': Xcode no puede usar su simulador de iPhone' 1
+  limpiar; ronda
+  es "arreglado: se prueba solo" "success Todo bien" "$(estado "$c") $(texto "$c")"
+  es "y antes dice que está probando" "pending success" "$(cut -d ' ' -f 1 "$S/publicados" | tr '\n' ' ' | sed 's/ $//')"
+
+  # Con un commit que aún no dice nada: primero «Probando» y luego el motivo.
+  c=$(confirmar iphone v); mio 14 "$c" | prs
+  probar_sin sin-destino ': Xcode no puede usar su simulador de iPhone' 2
+  es "sin comentario en el PR: no es fallo del código" "" "$(cat "$S/comentarios")"
 }
 
 # La carpeta personal es un repositorio, como hace quien guarda ahí sus ajustes.
@@ -372,7 +401,9 @@ instala() {
   "$bash_prueba" "$base/probar.sh" pausar >/dev/null
   instalar
   es "reinstalar en pausa: funciona y lo dice" "0 sí" "$codigo $(tiene "$S/salida" 'Está en pausa')"
-  rm "$tmp/herramientas/xcodegen"; rm -rf "$base"
+  rm -rf "$base"; touch "$S/sin-simulador"; instalar; rm "$S/sin-simulador"
+  es "falta el simulador: no instala nada y dice cómo" "1 no sí" "$codigo $([ -e "$base" ] && echo sí || echo no) $(tiene "$S/salida" 'downloadPlatform iOS')"
+  rm "$tmp/herramientas/xcodegen"
   instalar
   es "falta XcodeGen: no instala nada" "1 no" "$codigo $([ -e "$base" ] && echo sí || echo no)"
 }

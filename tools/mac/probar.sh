@@ -12,6 +12,8 @@ CONTEXTO='MacBook (iOS y macOS)'
 MARCA='<!-- macbook-ios-macos -->'
 SIMULADOR='Save the Money (pruebas)'
 SERVICIO=savethemoney.pruebas
+PROBANDO='Probando en el MacBook'
+NO_PUEDE='El MacBook no puede probar'
 
 BASE="${HOME:?}/Library/SaveTheMoney-pruebas"
 COPIA="$BASE/repo"
@@ -73,6 +75,12 @@ comprobar() {
     falta=1
   else
     echo "BIEN   Xcode $version"
+    if xcrun simctl list devices available 2>/dev/null | grep -q -e '^ *iPhone' -e "^ *$SIMULADOR ("; then
+      echo "BIEN   Simulador de iPhone"
+    else
+      echo "FALTA  un simulador de iPhone. Descárgalo con: xcodebuild -downloadPlatform iOS (ocupa varios gigas)"
+      falta=1
+    fi
   fi
   if command -v xcodegen >/dev/null 2>&1; then
     echo "BIEN   XcodeGen"
@@ -103,9 +111,6 @@ comprobar() {
     falta=1
   else
     echo "BIEN   Espacio en el disco: $libre GB libres"
-  fi
-  if [ "$falta" = 0 ] && ! xcrun simctl list devices available 2>/dev/null | grep -q '^ *iPhone'; then
-    echo "AVISO  No hay ningún simulador de iPhone: esas pruebas se saltan, y puede fallar la compilación para iPhone. Para añadirlo: xcodebuild -downloadPlatform iOS"
   fi
   return "$falta"
 }
@@ -267,14 +272,14 @@ preparar_proyecto() {
     xcodegen generate
 }
 
-# Un simulador propio, para no tocar los del dueño. Vacío si no hay ninguno del que copiar el modelo.
+# Un simulador propio, para no tocar los del dueño. Vacío si no se puede crear.
 simulador() {
   local lista modelo
   lista=$(xcrun simctl list devices available 2>/dev/null) || return 0
   if ! echo "$lista" | grep -qF "$SIMULADOR ("; then
     modelo=$(echo "$lista" | sed -n 's/^ *\(iPhone.*\) ([0-9A-F-]\{36\}) .*/\1/p' | tail -n 1)
     [ -n "$modelo" ] || return 0
-    xcrun simctl create "$SIMULADOR" "$modelo" 2>/dev/null | tail -n 1
+    xcrun simctl create "$SIMULADOR" "$modelo" | tail -n 1
     return 0
   fi
   echo "$lista" | grep -F "$SIMULADOR (" | sed -n 's/.*(\([0-9A-F-]\{36\}\)).*/\1/p' | tail -n 1
@@ -298,7 +303,7 @@ bajar() { # commit
 }
 
 probar() { # número|main commit descripción-actual
-  local ref=$1 commit=$2 id sim='' estado texto nota='' detalle motivo
+  local ref=$1 commit=$2 actual=$3 id sim estado texto detalle motivo
   case $commit in *[!0-9a-f]* | '') return 1 ;; esac
 
   usar_xcode # aquí, porque lo que cambie «$(comprobar)» se pierde
@@ -308,7 +313,7 @@ probar() { # número|main commit descripción-actual
     # Sin gh, sin sesión o sin internet no se puede publicar; si ha sido un corte breve, no es el motivo.
     motivo=$(echo "$detalle" | sed -n '/^FALTA  gh,/d; /entrar en GitHub/d; s/^FALTA  \([^.]*\)\..*/\1/p' | awk '{ printf "%s%s", (NR > 1 ? "; " : ""), $0 }')
     if [ -n "$motivo" ]; then
-      explicar_espera "$commit" "$3" "El MacBook no puede probar. Falta: $motivo"
+      explicar_espera "$commit" "$actual" "$NO_PUEDE. Falta: $motivo"
     else
       anotar "No se puede probar: $(echo "$detalle" | grep -v '^BIEN')"
     fi
@@ -320,16 +325,36 @@ probar() { # número|main commit descripción-actual
     anotar "La copia del proyecto no sirve o ha fallado la descarga: se hace otra."
     rm -rf "$COPIA"
     if ! bajar "$commit"; then
-      explicar_espera "$commit" "$3" "El MacBook no ha podido bajar este commit; lo sigue intentando"
+      explicar_espera "$commit" "$actual" "El MacBook no ha podido bajar este commit; lo sigue intentando"
       return 1
     fi
   fi
 
-  anotar "Probando $ref ($commit)"
-  if ! publicar "$commit" pending "Probando en el MacBook"; then
-    anotar "GitHub no deja publicar el estado; no se prueba. El motivo está en la línea de gh de arriba."
+  # El simulador se enciende antes de probar nada: si no se puede, es cosa del Mac.
+  sim=$(simulador)
+  if [ -z "$sim" ]; then
+    explicar_espera "$commit" "$actual" "$NO_PUEDE: no consigue crear su simulador de iPhone"
     return 1
   fi
+  RESTANTE=$((LIMITE < 600 ? LIMITE : 600))
+  if ! con_limite xcrun simctl bootstatus "$sim" -b >"$BASE/simulador.log" 2>&1; then
+    xcrun simctl shutdown "$sim" >/dev/null 2>&1
+    explicar_espera "$commit" "$actual" "$NO_PUEDE: su simulador de iPhone no arranca"
+    return 1
+  fi
+
+  anotar "Probando $ref ($commit)"
+  # Si ya dice que no puede, no se cambia hasta ver que Xcode sí usa el simulador: si no, cambiaría en cada ronda.
+  case $actual in
+    "$NO_PUEDE"*) ;;
+    *)
+      if ! publicar "$commit" pending "$PROBANDO"; then
+        xcrun simctl shutdown "$sim" >/dev/null 2>&1
+        anotar "GitHub no deja publicar el estado; no se prueba. El motivo está en la línea de gh de arriba."
+        return 1
+      fi
+      ;;
+  esac
 
   # Mientras dure este programa, el Mac no se duerme solo. Cerrar la tapa sí lo duerme.
   caffeinate -i -w $$ &
@@ -342,17 +367,26 @@ probar() { # número|main commit descripción-actual
   (cd "$REGISTROS" && ls -t | tail -n +11 | while read -r viejo; do rm -rf "./$viejo"; done)
   RESTANTE=$LIMITE FALLOS='' CORTADO=''
 
-  paso 'Pruebas de STMCore' swift test --package-path Packages/STMCore --scratch-path "$DERIVADOS/STMCore"
-  paso 'Pruebas de STMData' swift test --package-path Packages/STMData --scratch-path "$DERIVADOS/STMData"
-  paso 'Pruebas de STMUI' swift test --package-path Packages/STMUI --scratch-path "$DERIVADOS/STMUI"
-
+  # El iPhone, lo primero: el simulador ya está encendido y así se apaga cuanto antes.
   id="com.example.savethemoney.pruebas.r$(date +%s)"
   if paso 'Preparar proyecto' /bin/bash "$BASE/probar.sh" preparar-proyecto "$id"; then
-    # Los mismos argumentos que usaba el trabajo «App (iOS y macOS)» de ci.yml, más la carpeta propia.
-    paso 'Compilar para iPhone' xcodebuild build \
+    paso 'Pruebas en iPhone' xcodebuild test \
       -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -derivedDataPath "$DERIVADOS/app" \
-      -destination 'generic/platform=iOS Simulator' \
+      -destination "platform=iOS Simulator,id=$sim" -parallel-testing-enabled NO \
       CODE_SIGNING_ALLOWED=NO
+    xcrun simctl uninstall "$sim" "$id" >/dev/null 2>&1
+  fi
+  xcrun simctl shutdown "$sim" >/dev/null 2>&1
+  # Esto lo dice Xcode cuando el problema es del Mac, no del código.
+  if grep -qE 'Unable to find a (destination|device) matching|iOS [0-9.]+ is not installed|Unable to boot' \
+    "$CARPETA/Pruebas en iPhone.log" 2>/dev/null && [ -n "$FALLOS" ]; then
+    explicar_espera "$commit" "$actual" "$NO_PUEDE: Xcode no puede usar su simulador de iPhone"
+    return 1
+  fi
+  case $actual in "$NO_PUEDE"*) publicar "$commit" pending "$PROBANDO" ;; esac
+
+  if [ -e "$COPIA/SaveTheMoney.xcodeproj" ]; then
+    # Los mismos argumentos que usaba el trabajo «App (iOS y macOS)» de ci.yml, más la carpeta propia.
     paso 'Pruebas en Mac' xcodebuild test \
       -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -derivedDataPath "$DERIVADOS/app" \
       -destination "platform=macOS,arch=$(uname -m)" \
@@ -360,27 +394,19 @@ probar() { # número|main commit descripción-actual
     # Que los enlaces savethemoney:// no abran la app de prueba.
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
       -u "$DERIVADOS/app/Build/Products/Debug/SaveTheMoney.app" >/dev/null 2>&1
-
-    [ -n "$CORTADO" ] || sim=$(simulador)
-    if [ -n "$sim" ]; then
-      paso 'Pruebas en iPhone' xcodebuild test \
-        -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -derivedDataPath "$DERIVADOS/app" \
-        -destination "platform=iOS Simulator,id=$sim" -parallel-testing-enabled NO \
-        CODE_SIGNING_ALLOWED=NO
-      xcrun simctl uninstall "$sim" "$id" >/dev/null 2>&1
-      xcrun simctl shutdown "$sim" >/dev/null 2>&1
-    elif [ -z "$CORTADO" ]; then
-      nota=' (sin simulador de iPhone)'
-    fi
   fi
 
+  paso 'Pruebas de STMCore' swift test --package-path Packages/STMCore --scratch-path "$DERIVADOS/STMCore"
+  paso 'Pruebas de STMData' swift test --package-path Packages/STMData --scratch-path "$DERIVADOS/STMData"
+  paso 'Pruebas de STMUI' swift test --package-path Packages/STMUI --scratch-path "$DERIVADOS/STMUI"
+
   if [ -z "$FALLOS" ]; then
-    estado=success texto="Todo bien$nota"
-    printf '%s\n**MacBook (iOS y macOS): todo bien%s**\n\nCommit %s.\n' "$MARCA" "$nota" "$commit" >"$CARPETA/comentario.md"
+    estado=success texto="Todo bien"
+    printf '%s\n**MacBook (iOS y macOS): todo bien**\n\nCommit %s.\n' "$MARCA" "$commit" >"$CARPETA/comentario.md"
   else
     estado=failure texto="Ha fallado: $FALLOS"
     {
-      printf '%s\n**MacBook (iOS y macOS): ha fallado**\n\nCommit %s. Ha fallado: %s.%s\n' "$MARCA" "$commit" "$FALLOS" "$nota"
+      printf '%s\n**MacBook (iOS y macOS): ha fallado**\n\nCommit %s. Ha fallado: %s.\n' "$MARCA" "$commit" "$FALLOS"
       cat "$CARPETA/detalle.md"
     } >"$CARPETA/comentario.md"
     # La siguiente prueba empieza de cero, por si el fallo viene de restos de compilación.

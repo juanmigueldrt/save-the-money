@@ -9,7 +9,7 @@ Sólo prueba la rama `main` y los pull requests del dueño hechos desde este mis
 - Un Mac con **Xcode 16 o posterior**, abierto al menos una vez.
 - **XcodeGen** y **gh** (el programa de GitHub), con la sesión del dueño iniciada con `gh auth login`. Una clave puesta en una variable de la terminal, como `GH_TOKEN`, no sirve: el programa trabaja sin la terminal.
 - **15 GB libres** en el disco. Es una estimación hasta medirlo en el Mac. Con menos, no prueba y lo dice. El Finder puede enseñar más espacio libre, porque cuenta lo que macOS podría borrar.
-- Opcional: un simulador de iPhone. Sin él, la app se compila para iPhone, pero sus pruebas sólo se pasan en el Mac.
+- **Un simulador de iPhone.** Si no hay ninguno, el instalador lo dice y no sigue. Se descarga con `xcodebuild -downloadPlatform iOS` y ocupa varios gigas.
 
 ## Cómo se instala
 
@@ -41,7 +41,7 @@ Para actualizar el programa, pega el mismo texto: el instalador cambia la versi�
 
 En GitHub, cada pull request tuyo enseña abajo **MacBook (iOS y macOS)**:
 
-- **Amarillo:** se está probando o está esperando. Si al Mac le falta algo, como espacio en el disco o aceptar la licencia de Xcode, el texto de al lado dice qué. Cuando lo arregles, se prueba solo.
+- **Amarillo:** se está probando o está esperando. Si al Mac le falta algo, como espacio en el disco, un simulador de iPhone o aceptar la licencia de Xcode, el texto de al lado dice qué. Cuando lo arregles, se prueba solo.
 - **Verde:** todo bien.
 - **Rojo:** algo ha fallado. Un comentario del pull request dice qué, con las líneas que hacen falta para arreglarlo.
 
@@ -84,12 +84,12 @@ Si `main` sigue exigiendo «MacBook (iOS y macOS)», sin el programa nada podrá
 - Trabaja en `~/Library/SaveTheMoney-pruebas`, con su propia copia del proyecto y de lo que compila. Swift y Xcode guardan además sus descargas en sus cachés de siempre. No entra en la carpeta donde programas.
 - La app de prueba tiene un identificador propio, distinto en cada prueba. Así no comparte preferencias ni archivos con la app instalada. Arranca en modo demo: no se conecta a Supabase ni usa el Llavero.
 - Si un corte de luz estropea su copia del proyecto, la borra y la baja otra vez. Aunque tu carpeta personal sea un repositorio de git, no la toca.
-- Usa su propio simulador, «Save the Money (pruebas)».
+- Usa su propio simulador, «Save the Money (pruebas)». Si no consigue crearlo o encenderlo, el cambio queda en amarillo con el motivo, nunca en verde. Prueba a reiniciar el Mac; si sigue igual, bórralo con `xcrun simctl delete 'Save the Money (pruebas)'` y el programa crea otro.
 - Usa la sesión de `gh` que ya existe. No pide, guarda ni enseña claves.
 - Antes de publicar un error quita el nombre de usuario, el del Mac, las rutas personales, los correos y las direcciones IP. Los registros completos se quedan en el Mac.
 
 ## Para quien programa
 
-- El Mac prueba STMCore, STMData y STMUI, compila para iPhone y pasa las pruebas de la app en el Mac y en el simulador. Los pasos y sus argumentos están en `tools/mac/probar.sh`. El Mac ejecuta la versión instalada, no la del pull request.
+- El Mac prueba STMCore, STMData y STMUI, y pasa las pruebas de la app en un iPhone simulado y en el Mac. Los pasos y sus argumentos están en `tools/mac/probar.sh`. El Mac ejecuta la versión instalada, no la del pull request.
 - `tools/mac/probar-simulado.sh` prueba la lógica en Linux, con las herramientas de Apple simuladas.
 - Los pull requests de Dependabot no reciben este estado. Si uno interesa, el dueño lo fusiona con su permiso de administrador o lleva el cambio a una rama suya, que sí se prueba.

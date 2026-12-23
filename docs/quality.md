@@ -8,7 +8,7 @@
 
 ## Qué comprueba el MacBook del dueño
 
-El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (el contraste de los colores), compilación para iPhone, pruebas de la app en Mac y, si hay simulador, también en iPhone. Sólo prueba `main` y los PR del dueño, no los de Dependabot. Detalle: [pruebas-en-mac.md](pruebas-en-mac.md).
+El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (el contraste de los colores), y pruebas de la app en un iPhone simulado y en Mac. Sólo prueba `main` y los PR del dueño, no los de Dependabot. Detalle: [pruebas-en-mac.md](pruebas-en-mac.md).
 
 ## Mediciones
 
