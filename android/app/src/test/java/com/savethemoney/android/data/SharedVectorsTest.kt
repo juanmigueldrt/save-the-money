@@ -351,6 +351,18 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun goalProgress() {
+        for (v in load("goal_progress.json")) {
+            val name = v.str("name")
+            val goal = Goal("m", "home", name, targetMinor = v.long("target"), startingMinor = v.long("starting"))
+            val puts = v["contributions"]!!.jsonArray.mapIndexed { i, c -> GoalContribution("$i", "home", "m", c.jsonPrimitive.long, "2026-12-01") }
+            val p = GoalProgress(goal, puts, LocalDate.of(2026, 12, 21))
+            assertEquals(name, v.long("saved"), p.saved)
+            assertEquals(name, v.int("percent"), p.percent)
+        }
+    }
+
+    @Test
     fun savingsCircles() {
         val today = Json.parseToJsonElement(File("../../testdata/vectors/savings_circles.json").readText()).date("today")
         for (v in load("savings_circles.json")) {

@@ -1362,6 +1362,7 @@
     <string name="juntas_te_falta_por_poner">Te falta por poner</string>
     <string name="juntas_tus_aportes">Tus aportes</string>
     <string name="juntas_borrar_este_aporte">Borrar este aporte</string>
+    <string name="juntas_aporte_borrado">Aporte de %1$s borrado</string>
     <string name="juntas_tu_nota">Tu nota</string>
     <string name="juntas_nota_vacia">Con quién es, fechas o lo que quieras recordar.</string>
     <string name="juntas_editar_nota">Editar tu nota</string>

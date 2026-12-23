@@ -102,7 +102,13 @@ class CircleModel(private val household: Household, private val service: Finance
 
     /** [id] lo da el formulario, uno por formulario: apuntarlo otra vez con el mismo no lo duplica. */
     suspend fun contribute(id: String, circle: SavingsCircle, amount: Long, day: LocalDate): Unit = escritura(::sinPantalla) {
-        val item = CircleContribution(id, household.id, circle.id, amount, day.toString())
+        add(CircleContribution(id, household.id, circle.id, amount, day.toString()))
+    }
+
+    /** «Deshacer» de borrar un aporte: vuelve con su mismo id, así que repetirlo no lo duplica. */
+    suspend fun restore(contribution: CircleContribution): Unit = escritura(::sinPantalla) { add(contribution) }
+
+    private suspend fun add(item: CircleContribution) {
         item.issue?.let { throw AppError.InvalidInput(it) }
         val saved = recargaSiFalla { service.createCircleContribution(item) }
         turns.changed(::contributions, contributions.filter { it.id != saved.id } + saved)

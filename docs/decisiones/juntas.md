@@ -30,6 +30,8 @@ Los importes van en la moneda del hogar ([varias-monedas.md](varias-monedas.md))
 
 Lo demás se calcula en la app: progreso (aportes frente a «Tu parte»), lo que cobra en su turno (`contribution_minor` × número de turnos), cuándo le toca, cuánto lleva puesto y cuánto le falta. Esas reglas están en `testdata/vectors/savings_circles.json`, para que iOS y Android den lo mismo.
 
+El porcentaje, en las metas y en las juntas, va hacia abajo: «100 %» solo sale cuando está todo. El de las metas está en `testdata/vectors/goal_progress.json`. **Pendiente en iPhone y Mac (ORC-427):** allí el de las metas redondea al más cercano, así que con 996 € de 1.000 € dice 100 % y Android, 99 %.
+
 Reglas que eligió Android y son provisionales hasta que el dueño vea las capturas:
 
 - «15 días» son dos semanas exactas, para que caiga siempre el mismo día de la semana.

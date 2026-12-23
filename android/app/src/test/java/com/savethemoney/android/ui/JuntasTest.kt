@@ -62,8 +62,14 @@ class JuntasTest {
         assertEquals("repetir el mismo aporte no lo duplica", 5_000L, modelo.progress(junta).put)
         rechaza(TransferDraft.STORED_WITH_OTHER_DATA) { modelo.contribute("k1", junta, 6_000, hoy) }
 
-        modelo.delete(modelo.contributions.single())
+        val aporte = modelo.contributions.single()
+        modelo.delete(aporte)
         assertEquals(0L, modelo.progress(junta).put)
+        modelo.restore(aporte)
+        modelo.restore(aporte)
+        assertEquals("«Deshacer» lo devuelve una sola vez", listOf(aporte), servidor.real.circleContributions("h"))
+        assertEquals(5_000L, modelo.progress(junta).put)
+        modelo.delete(aporte)
 
         modelo.contribute("k2", junta, 1_000, hoy)
         modelo.delete(junta)

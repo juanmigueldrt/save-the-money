@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.TodosLosTurnos
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Accion
@@ -63,6 +65,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /** Lo que hay abierto encima de una junta. */
@@ -82,10 +85,38 @@ fun Pantalla54(nav: Nav, circleId: String) {
     val p = modelo.progress(junta)
     val hoy = finance.today()
     var capa by remember { mutableStateOf<CapaJunta?>(null) }
+    var borrado by remember { mutableStateOf<CircleContribution?>(null) }
     val action = rememberAction()
     val haptic = LocalHapticFeedback.current
     val cierra = { capa = null }
     val aportar = { nav.go(Route.AportarJunta(junta.id)) }
+
+    val duracion = duracionDeAviso(conBoton = borrado != null)
+    LaunchedEffect(borrado, action.error) {
+        if (borrado != null || action.error != null) {
+            delay(duracion)
+            borrado = null
+            action.error = null
+        }
+    }
+    val aviso: (@Composable () -> Unit)? = when {
+        action.error != null -> {
+            { Snackbar(action.error.orEmpty()) }
+        }
+        borrado != null -> {
+            {
+                borrado?.let { aporte ->
+                    Snackbar(stringResource(R.string.juntas_aporte_borrado, Money.format(aporte.amountMinor)), stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
+                        action.run {
+                            modelo.restore(aporte)
+                            borrado = null
+                        }
+                    }
+                }
+            }
+        }
+        else -> null
+    }
 
     StmScreen(
         topBar = {
@@ -94,7 +125,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
             }
         },
         destino = Destino(Tab.Mas, nav),
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        snackbar = aviso?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { it() } } },
         overlay = capa?.let { abierta ->
             {
                 when (abierta) {
@@ -144,7 +175,10 @@ fun Pantalla54(nav: Nav, circleId: String) {
                         Hoja(Money.format(aporte.amountMinor), cierra, Fechas.dia(aporte.day, hoy)) {
                             Accion(Iconos.trash2, stringResource(R.string.juntas_borrar_este_aporte), color = Stm.tokens.error) {
                                 capa = null
-                                action.run { modelo.delete(aporte) }
+                                action.run {
+                                    modelo.delete(aporte)
+                                    borrado = aporte
+                                }
                             }
                         }
                     }
