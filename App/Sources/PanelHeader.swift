@@ -107,6 +107,8 @@ struct PanelMenu: View {
         Button("Cambiar nombre") { sheet = .rename(dashboards.current.id) }
             .disabled(!dashboards.canEdit)
         Button("Nuevo panel") { sheet = .new }
+        Divider()
+        DeletePanelButton(panel: dashboards.current, sheet: $sheet)
     }
 }
 #else

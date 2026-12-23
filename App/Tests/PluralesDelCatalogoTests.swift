@@ -23,6 +23,8 @@ final class PluralesDelCatalogoTests: XCTestCase {
         pin({ String(localized: "Hace falta un mes completo de gastos. Llevas \($0) días.") },
             "Hace falta un mes completo de gastos. Llevas 1 día.", "Hace falta un mes completo de gastos. Llevas 2 días.")
         pin({ String(localized: "\($0) widgets") }, "1 widget", "2 widgets")
+        pin(DeletePanelSheet.warning, "Se borra el panel, con su widget. Tus datos no se borran. No se puede deshacer.",
+            "Se borra el panel, con sus 2 widgets. Tus datos no se borran. No se puede deshacer.")
         pin({ String(localized: "Durante \($0) cargos") }, "Durante 1 cargo", "Durante 2 cargos")
         pin({ String(localized: "Editar \($0) movimientos") }, "Editar 1 movimiento", "Editar 2 movimientos")
         pin({ String(localized: "Hay \($0) movimientos con el mismo concepto") },

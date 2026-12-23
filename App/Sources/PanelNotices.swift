@@ -87,13 +87,15 @@ private struct Notice: View {
 /// Algo que decir una vez, abajo: lo que se ha hecho, con su «Deshacer», o lo que no se ha podido hacer. Se va solo.
 struct Snackbar: View {
     let text: String
+    /// Se ha hecho, aunque no se pueda deshacer.
+    var isDone = false
     var undo: (() -> Void)?
     let close: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         HStack(spacing: Spacing.s12) {
-            Image(systemName: undo == nil ? "exclamationmark.circle" : "checkmark.circle").accessibilityHidden(true)
+            Image(systemName: isDone || undo != nil ? "checkmark.circle" : "exclamationmark.circle").accessibilityHidden(true)
             Text(text).textStyle(.cuerpo).frame(maxWidth: .infinity, alignment: .leading)
             if let undo {
                 Button(action: undo) {
@@ -118,11 +120,13 @@ struct Snackbar: View {
         .transition(.opacity)
         .task(id: text) {
             AccessibilityNotification.Announcement(text).post()
-            // Con VoiceOver hace falta más tiempo para llegar a «Deshacer».
-            try? await Task.sleep(for: .seconds(voiceOver && undo != nil ? 30 : 6))
+            try? await Task.sleep(for: Self.duration(voiceOver: voiceOver))
             if !Task.isCancelled { close() }
         }
     }
+
+    /// Con VoiceOver hace falta más tiempo para oírlo y llegar a su botón.
+    static func duration(voiceOver: Bool) -> Duration { .seconds(voiceOver ? 30 : 6) }
 }
 
 /// Un panel sin tarjetas.

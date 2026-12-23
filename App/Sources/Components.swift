@@ -19,17 +19,18 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Botón secundario del diseño: píldora `relleno` con texto `texto`.
+/// Botón secundario del diseño: píldora `relleno` con texto `texto`. El que borra, en `errorSuave` y `error`.
 struct SecondaryButtonStyle: ButtonStyle {
+    var isDestructive = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(TextStyle.cuerpoFuerte.font)
-            .foregroundStyle(Palette.texto)
+            .foregroundStyle(isDestructive ? Palette.error : Palette.texto)
             .frame(maxWidth: .infinity, minHeight: ControlSize.large)
-            .background(configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
-            .opacity(isEnabled ? 1 : 0.4)
+            .background(isDestructive ? Palette.errorSuave : configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
+            .opacity(isEnabled ? (isDestructive && configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
             .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }

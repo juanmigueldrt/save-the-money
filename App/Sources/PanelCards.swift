@@ -32,6 +32,7 @@ private struct BalanceCard: View {
     let context: CardContext
     let retry: () -> Void
     @Environment(FinanceModel.self) private var finance
+    @Environment(InvestmentModel.self) private var investments
     @State private var addingAccount = false
 
     var body: some View {
@@ -41,7 +42,7 @@ private struct BalanceCard: View {
     }
 
     @ViewBuilder private var card: some View {
-        switch BalanceCardData.state(finance) {
+        switch BalanceCardData.state(finance, investments: investments) {
         case .loading:
             CardSkeleton(context: context, title: WidgetKind.totalBalance.title)
         case .failed:

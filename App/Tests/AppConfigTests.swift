@@ -145,7 +145,7 @@ final class FinanceModelTests: XCTestCase {
         let day = try XCTUnwrap(CalendarDay(year: 2026, month: 10, day: 1))
         let added = await finance.add(MovementDraft(accountId: account.id, bookedOn: day, amount: Money(minor: -2_500), description: "Compra"))
         XCTAssertTrue(added)
-        XCTAssertEqual(finance.totalBalance.minor, 7_500)
+        XCTAssertEqual(finance.balance(of: account).minor, 7_500)
 
         let table = CSVTable.parse("Fecha;Concepto;Importe\n02/10/2026;Café;-1,50")
         let mapping = try XCTUnwrap(CSVMapping.detect(in: table))
@@ -155,7 +155,7 @@ final class FinanceModelTests: XCTestCase {
         let again = await finance.importMovements(drafts)
         XCTAssertEqual(again?.duplicates, 1)
         XCTAssertEqual(finance.recent.count, 2)
-        XCTAssertEqual(finance.totalBalance.minor, 7_350)
+        XCTAssertEqual(finance.balance(of: account).minor, 7_350)
 
         let failed = await finance.add(MovementDraft(accountId: account.id, bookedOn: day, amount: .zero, description: "Nada"))
         XCTAssertFalse(failed)
