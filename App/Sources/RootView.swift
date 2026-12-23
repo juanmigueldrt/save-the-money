@@ -73,6 +73,7 @@ struct RootView: View {
     @State private var tracking: TrackingModel
     @State private var investments: InvestmentModel
     @State private var cards: CreditCardModel
+    @State private var dashboards: DashboardModel
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
@@ -81,7 +82,7 @@ struct RootView: View {
     @State private var importingCSV = false
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
-         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel) {
+         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel) {
         self.profile = profile
         self.household = household
         _finance = State(initialValue: finance)
@@ -90,6 +91,7 @@ struct RootView: View {
         _tracking = State(initialValue: tracking)
         _investments = State(initialValue: investments)
         _cards = State(initialValue: cards)
+        _dashboards = State(initialValue: dashboards)
     }
 
     var body: some View {
@@ -125,7 +127,10 @@ struct RootView: View {
         .environment(tracking)
         .environment(investments)
         .environment(cards)
+        .environment(dashboards)
         .task { await finance.load() }
+        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        .task { await dashboards.load() }
         // También reprograma los avisos de pagos cada vez que se abre la app.
         .task { await planning.load() }
         // Reprograma también los avisos de las aportaciones automáticas.
@@ -158,7 +163,7 @@ struct RootView: View {
 
     private var householdReload: HouseholdReload {
         HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                        cards: cards, tracking: tracking)
+                        cards: cards, tracking: tracking, dashboards: dashboards)
     }
 
     private var actions: AppActions {
@@ -272,12 +277,14 @@ struct HouseholdReload {
     let investments: InvestmentModel
     let cards: CreditCardModel
     let tracking: TrackingModel
+    let dashboards: DashboardModel
 
     /// Recarga todo lo del hogar: lo que usan ⌘R («Actualizar») y «Empezar de cero». Sigue el orden de la carga
     /// de arranque: primero las cuentas y los movimientos, y después lo que depende de ellos.
     /// No se puede confiar en el cambio de `CreditCardModel.Inputs`: si la recarga no cambia nada, no se dispara.
     @MainActor
     func reload() async {
+        async let panels: Void = dashboards.load()
         await finance.load()
         await budgets.load()
         await budgets.checkAlerts(categories: finance.categories)
@@ -290,6 +297,7 @@ struct HouseholdReload {
         await tracking.loadSixMonths()
         await tracking.loadScores()
         await tracking.loadReport()
+        await panels
     }
 
     /// Borra la cuenta y recarga lo que la usaba (ver `reloadReferences`).
@@ -331,6 +339,7 @@ struct HouseholdReload {
                                             scores: services.creditScores),
                     investments: InvestmentModel(household: household, service: services.investments,
                                                  households: services.households),
-                    cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance))
+                    cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance),
+                    dashboards: DashboardModel(household: household, service: services.dashboards))
         .environment(SessionModel(services: services))
 }
