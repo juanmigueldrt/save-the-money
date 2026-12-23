@@ -510,19 +510,9 @@ class FinanceModel(
         planning.markPaid(payment, accountId).also { reloadAll() }
     }
 
-    /**
-     * «Deshacer» de [markPaid]. Primero se suelta el cargo y luego se borra el movimiento: si lo segundo falla, al recargar se
-     * vuelven a emparejar y todo queda como estaba.
-     */
+    /** «Deshacer» de [markPaid]. Si se queda a medias, al recargar se vuelven a emparejar el cargo y su movimiento. */
     suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
-        planning.reopen(paid)
-        try {
-            service.deleteMovement(paid.movement.id)
-        } catch (e: AppError) {
-            reloadAll()
-            throw e
-        }
-        reloadAll()
+        guardarYRecargar({ reloadAll() }) { planning.undo(paid) }
     }
 
     companion object {

@@ -7,6 +7,7 @@ import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
@@ -28,8 +29,14 @@ class PagosTest {
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var fallaBorrar = false
         var fallanCargos = false
+        var pierdeConfirmacion = false
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
         override suspend fun recurringCharges(householdId: String) = if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
+
+        override suspend fun confirmCharge(chargeId: String, draft: MovementDraft) =
+            real.confirmCharge(chargeId, draft).also { if (pierdeConfirmacion) throw AppError.Network }
+
+        suspend fun deEsteMes() = real.movements("h", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
     }
 
     private val hoy = LocalDate.of(2026, 12, 21)
@@ -55,7 +62,7 @@ class PagosTest {
         assertEquals(PaymentStatus.Due, delMes().single().status)
 
         val paid = finance.markPaid(delMes().single(), cuenta.id)
-        assertEquals("lleva la fecha de hoy, no la de un día que no ha llegado", hoy, paid.movement.day)
+        assertEquals("lleva la fecha de hoy, no la de un día que no ha llegado", hoy, servidor.deEsteMes().single { it.id == paid.movementId }.day)
         assertEquals(-6420L, finance.balance(cuenta))
         assertEquals(PaymentStatus.Paid, delMes().single().status)
         assertTrue("ya no está entre los próximos", finance.planning.upcoming.none { it.due == LocalDate.of(2026, 12, 23) })
@@ -75,7 +82,8 @@ class PagosTest {
         prepara(serie("Comunidad", "2026-12-18"))
         val vencido = delMes().single()
         assertEquals(PaymentStatus.Overdue, vencido.status)
-        assertEquals(LocalDate.of(2026, 12, 18), finance.markPaid(vencido, cuenta.id).movement.day)
+        finance.markPaid(vencido, cuenta.id)
+        assertEquals(LocalDate.of(2026, 12, 18), servidor.deEsteMes().single().day)
         assertTrue(finance.planning.pending.isEmpty())
     }
 
@@ -107,7 +115,62 @@ class PagosTest {
             assertEquals(AppError.Network, e)
         }
         assertEquals(PaymentStatus.Paid, delMes().single().status)
-        assertEquals(paid.movement.id, cargos().single().transactionId)
+        assertEquals(paid.movementId, cargos().single().transactionId)
+    }
+
+    /** Sin conexión a mitad de «Deshacer», con el pago adelantado (no se empareja solo): volver a pagarlo no lo apunta dos veces. */
+    @Test
+    fun deshacerAMediasYVolverAPagarNoDuplica() = runBlocking {
+        prepara(serie("Luz", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        servidor.fallaBorrar = true
+        val errores = mutableListOf<AppError>()
+        suspend fun intenta(block: suspend () -> Unit) = try {
+            block()
+        } catch (e: AppError) {
+            errores += e
+        }
+        intenta { finance.undoPaid(paid) }
+        assertEquals(PaymentStatus.Scheduled, delMes().single().status)
+        intenta { finance.markPaid(delMes().single(), cuenta.id) }
+        assertEquals("no se paga otra vez si el movimiento sigue ahí", listOf<AppError>(AppError.Network, AppError.Network), errores)
+        assertEquals(1, servidor.deEsteMes().size)
+
+        servidor.fallaBorrar = false
+        finance.markPaid(delMes().single(), cuenta.id)
+        assertEquals(1, servidor.deEsteMes().size)
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** El pago llegó y se perdió la respuesta: repetirlo lo da por pagado, sin error y sin otro movimiento. */
+    @Test
+    fun repetirUnPagoQueYaLlegoLoDaPorPagado() = runBlocking {
+        prepara(serie("Luz", "2026-12-23"))
+        servidor.pierdeConfirmacion = true
+        servidor.fallanCargos = true
+        try {
+            finance.markPaid(delMes().single(), cuenta.id)
+            fail("tenía que fallar")
+        } catch (e: AppError) {
+            assertEquals(AppError.Network, e)
+        }
+        servidor.pierdeConfirmacion = false
+        servidor.fallanCargos = false
+        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+        assertEquals(paid.movementId, servidor.deEsteMes().single().id)
+    }
+
+    @Test
+    fun unPagoDeUnaVezYaPagadoSigueEstandoloAlCambiarDeDia() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-22", "2026-12-22"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+        val pago = delMes().single()
+        assertEquals(LocalDate.of(2026, 12, 28), pago.due)
+        assertEquals(PaymentStatus.Paid, pago.status)
+        assertEquals(paid.movementId, pago.charge?.transactionId)
+        assertEquals(1, servidor.deEsteMes().size)
     }
 
     @Test
