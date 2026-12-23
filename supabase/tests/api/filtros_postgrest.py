@@ -10,6 +10,7 @@ Comprueba:
   - que el cursor recorre la lista entera, página a página, sin repetir ni saltarse filas;
   - que el cursor de la descarga completa (ORC-70), en el orden de cada app, también la recorre entera;
   - que dos or=(…) en la misma petición se juntan con AND (búsqueda y cursor);
+  - qué movimientos cuentan en los informes, con y sin categoría y con transferencias enlazadas (ORC-428);
   - que una lista de más de 1000 filas (aportaciones a una meta, ORC-65) se pide entera con order + offset/limit.
 
 Uso, con el Supabase local arrancado (`supabase start`): python3 supabase/tests/api/filtros_postgrest.py
@@ -28,6 +29,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 VECTORS = json.loads((ROOT / "testdata/vectors/postgrest_filters.json").read_text(encoding="utf-8"))
@@ -224,8 +226,30 @@ expected = sorted(expected, key=lambda r: r["made_on"], reverse=True)  # estable
 check("aportaciones: en el orden pedido (día descendente, id ascendente), también entre páginas", "order=made_on.desc,id.asc",
       True, [r["id"] for r in rows] == [r["id"] for r in expected])
 
+# 5. ORC-428: qué cuenta en los informes, para saber si hay datos más antiguos (countedMovementFilter de Android).
+counted = VECTORS["counted"]
+category_ids = {kind: counted[f"{kind}CategoryId"].lower() for kind in ("transfer", "expense")}
+must("crear las categorías", *call("POST", "/rest/v1/categories", token=token, prefer="return=minimal", body=[
+    {"id": category_id, "household_id": household_id, "name": f"Prueba {kind}", "kind": kind}
+    for kind, category_id in category_ids.items()
+]))
+must("guardar los movimientos antiguos", *call("POST", "/rest/v1/transactions", token=token, prefer="return=minimal", body=[
+    {"household_id": household_id, "account_id": account_id, "booked_on": "2010-01-10", "amount_minor": -100,
+     "description": m["key"], "category_id": category_ids.get(m["category"]),
+     "transfer_id": str(uuid.uuid4()) if m["linked"] else None, "transfer_out": True if m["linked"] else None}
+    for m in counted["movements"]
+]))
+for name, filter_key, matches_key in (("con categorías de transferencia", "filter", "matches"),
+                                      ("sin ninguna", "filterWithoutTransferCategories", "matchesWithoutTransferCategories")):
+    query = [("select", "description"), ("household_id", f"eq.{household_id}"), ("excluded", "eq.false"),
+             ("booked_on", "lt.2011-01-01"), ("or", f"({counted[filter_key]})")]
+    code, rows = call("GET", "/rest/v1/transactions", query, token=token)
+    check(f"lo que cuenta en los informes, {name}", shown("/rest/v1/transactions", query), sorted(counted[matches_key]),
+          sorted(r["description"] for r in rows) if code == 200 else f"HTTP {code} {rows}")
+
 # Limpieza: los ids de los movimientos son fijos y chocarían si se vuelve a correr sobre la misma base.
 call("DELETE", "/rest/v1/transactions", [("household_id", f"eq.{household_id}")], token=token)
+call("DELETE", "/rest/v1/categories", [("household_id", f"eq.{household_id}")], token=token)
 
 print(f"\n{failures} comprobaciones fallidas" if failures else "\nTodas las comprobaciones pasan", flush=True)
 sys.exit(1 if failures else 0)

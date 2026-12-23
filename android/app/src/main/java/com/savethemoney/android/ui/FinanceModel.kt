@@ -220,8 +220,14 @@ class FinanceModel(
         }
     }
 
-    /** Lo que comparan el panel y «Más». Se vuelve a leer cuando cambian los movimientos, se recarga todo o pasa el día. */
-    suspend fun loadComparison() = tracking.loadComparison(Triple(recent, loadedAt, today()))
+    /**
+     * Lo que compara Comparar. El panel y «Más» lo piden cada vez que se abren: solo se vuelve a leer cuando cambian los
+     * movimientos o las categorías de transferencia, se recarga todo o pasa el día. Con [siempre], se lee sin mirar.
+     */
+    suspend fun loadComparison(siempre: Boolean = false) {
+        val transferencias = categories.filter { it.kind == CategoryKind.Transfer }.mapTo(mutableSetOf()) { it.id }
+        tracking.loadComparison(transferencias, listOf(recent, loadedAt, today(), transferencias), siempre)
+    }
 
     private val comparisons = mutableMapOf<ComparisonSpan, Pair<List<Any>, Comparison>>()
 

@@ -76,11 +76,11 @@ fun Pantalla57(nav: Nav, inicial: ComparisonFilter) {
     var filtro by rememberSaveable { mutableStateOf(inicial) }
     var span by rememberSaveable { mutableStateOf(ComparisonSpan.Month) }
     val recarga = rememberAction()
-    LaunchedEffect(finance.recent) { tracking.loadComparison() }
+    LaunchedEffect(finance.recent, finance.categories) { finance.loadComparison(siempre = true) }
     val reintenta = {
         recarga.run {
             finance.load()
-            tracking.loadComparison()
+            finance.loadComparison(siempre = true)
         }
     }
     val estado = datosComparar(finance, span)

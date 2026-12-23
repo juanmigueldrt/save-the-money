@@ -84,6 +84,9 @@ class BusquedaEnServidorTest {
             val movement = Movement(m.str("id"), "h1", "a1", null, m.str("bookedOn"), -1, "x")
             assertEquals(m.str("key"), m.str("cursor"), movementAfterFilter(movement))
         }
+        val counted = file["counted"]!!.jsonObject
+        assertEquals(counted.str("filter"), countedMovementFilter(setOf(counted.str("transferCategoryId"))))
+        assertEquals(counted.str("filterWithoutTransferCategories"), countedMovementFilter(emptySet()))
     }
 
     @Test

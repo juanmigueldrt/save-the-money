@@ -58,7 +58,7 @@ fun Pantalla30(nav: Nav) {
     val prestado = finance?.loans?.let { listOf(it.book(LoanDirection.OwedToMe), it.book(LoanDirection.IOwe)) }.orEmpty()
     val vencidos = prestado.sumOf { it.overdue.size }
     val pendientes = prestado.sumOf { it.open.size }
-    LaunchedEffect(finance, finance?.recent, finance?.loadedAt) { finance?.loadComparison() }
+    LaunchedEffect(finance, finance?.recent, finance?.loadedAt, finance?.categories) { finance?.loadComparison() }
     StmScreen(
         topBar = {
             Row(

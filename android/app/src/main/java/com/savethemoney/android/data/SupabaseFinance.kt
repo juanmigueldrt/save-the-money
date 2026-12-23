@@ -471,14 +471,15 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         Unit
     }
 
-    override suspend fun hasMovementsBefore(householdId: String, day: LocalDate): Boolean = backend.mapped {
+    @OptIn(SupabaseExperimental::class)
+    override suspend fun hasMovementsBefore(householdId: String, day: LocalDate, transferCategoryIds: Set<String>): Boolean = backend.mapped {
         client.from("transactions").select(Columns.raw(MOVEMENT)) {
             filter {
                 eq("household_id", householdId)
                 eq("excluded", false)
                 lt("booked_on", day.toString())
-                exact("transfer_id", null)
             }
+            params["or"] = listOf("(${countedMovementFilter(transferCategoryIds)})")
             limit(1)
         }.decodeList<Movement>().isNotEmpty()
     }
@@ -924,6 +925,16 @@ internal fun movementSearchFilter(search: MovementSearch): String {
         parts += if (search.signedAmount) "amount_minor.eq.$amount" else "amount_minor.in.(${abs(amount)},${-abs(amount)})"
     }
     return parts.joinToString(",")
+}
+
+/**
+ * Lo que va dentro de `or=(…)` para dejar solo lo que cuenta en los informes: lo que tiene una categoría que no es de
+ * transferencia y lo que no tiene ninguna, salvo las transferencias enlazadas. Lo sin categoría va aparte porque un
+ * `not.in` descarta los nulos.
+ */
+internal fun countedMovementFilter(transferCategoryIds: Set<String>): String {
+    val categorized = if (transferCategoryIds.isEmpty()) "category_id.not.is.null" else "category_id.not.in.(${transferCategoryIds.map { it.lowercase() }.sorted().joinToString(",")})"
+    return "and(category_id.is.null,transfer_id.is.null),$categorized"
 }
 
 /**

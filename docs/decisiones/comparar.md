@@ -22,7 +22,7 @@ Las categorías cuya cifra cambia: hasta seis o, si son más, las cinco que más
 
 ## Cuándo no se compara
 
-Cuenta el primer día con datos: el del movimiento más antiguo que ve esa persona, sin excluidos ni traspasos. La app solo carga una parte, así que pregunta al servidor si hay algo anterior (`hasMovementsBefore`).
+Cuenta el primer día con datos: el del movimiento más antiguo que ve esa persona, sin excluidos ni traspasos, igual que en Informes. La app solo carga una parte, así que pregunta al servidor si hay algo anterior (`hasMovementsBefore`). Esa pregunta no empareja los traspasos sin categoría ni enlace, que Informes reconoce por día e importe: si lo único antiguo fuera eso, contaría como dato.
 
 | Los datos empiezan | Qué sale |
 | --- | --- |
@@ -30,8 +30,6 @@ Cuenta el primer día con datos: el del movimiento más antiguo que ve esa perso
 | Dentro de su primer grupo | Se compara y se avisa del día |
 | Más tarde | Solo las barras de ahora: compararlo daría una subida falsa |
 | Hace menos de un mes, o no hay | «Aún no hay qué comparar» |
-
-La pregunta al servidor descarta las transferencias enlazadas, pero no los movimientos sueltos con una categoría de transferencia.
 
 ## Tarjeta del panel
 

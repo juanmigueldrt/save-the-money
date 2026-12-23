@@ -138,7 +138,7 @@ fun Pantalla04(nav: Nav) {
     }
     // Comparar necesita más movimientos que el resto: solo se piden si su tarjeta está puesta.
     val compara = panel.current.visible.any { it.known == WidgetKind.Compare }
-    LaunchedEffect(compara, finance.recent, finance.loadedAt) { if (compara) finance.loadComparison() }
+    LaunchedEffect(compara, finance.recent, finance.loadedAt, finance.categories) { if (compara) finance.loadComparison() }
     val aviso = action.error ?: panel.notice ?: hecho
     val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
     val duracion = duracionDeAviso()

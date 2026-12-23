@@ -389,9 +389,14 @@ interface FinanceService {
     suspend fun deleteExtraBudget(id: String)
     suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement>
 
-    /** Si hay algún movimiento anterior a [day], sin excluidos ni transferencias enlazadas: los datos ya habían empezado. */
-    suspend fun hasMovementsBefore(householdId: String, day: LocalDate): Boolean =
-        movements(householdId, LocalDate.of(1900, 1, 1), day.minusDays(1)).any { !it.excluded && it.transferId == null }
+    /**
+     * Si hay algún movimiento anterior a [day] que cuente en los informes: los datos ya habían empezado. No cuentan los excluidos,
+     * los de una categoría de [transferCategoryIds] ni, sin categoría, las transferencias enlazadas.
+     */
+    suspend fun hasMovementsBefore(householdId: String, day: LocalDate, transferCategoryIds: Set<String>): Boolean =
+        movements(householdId, LocalDate.of(1900, 1, 1), day.minusDays(1)).any { m ->
+            !m.excluded && (m.categoryId?.let { it !in transferCategoryIds } ?: (m.transferId == null))
+        }
 
     /** Todos los movimientos del hogar con sólo cuenta, día e importe, para rehacer el patrimonio (ORC-149). */
     suspend fun movementAmounts(householdId: String): List<MovementAmount> =

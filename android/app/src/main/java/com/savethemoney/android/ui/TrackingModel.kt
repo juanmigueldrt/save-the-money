@@ -81,20 +81,20 @@ class TrackingModel(private val household: Household, private val service: Finan
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
     }
 
-    /** [loadReports], y si había algo antes. */
-    suspend fun loadComparison() = guarded { turn ->
+    /** [loadReports], y si había algo antes que no sea de [transferCategoryIds]. */
+    private suspend fun readComparison(transferCategoryIds: Set<String>) = guarded { turn ->
         val from = reportWindowStart(today(), household.monthStartDay)
         val movements = service.movements(household.id, from, LocalDate.of(2999, 12, 31))
-        val older = service.hasMovementsBefore(household.id, from)
+        val older = service.hasMovementsBefore(household.id, from, transferCategoryIds)
         turns.store(::reportMovements, movements, turn)
         turns.store(::hasOlderMovements, older, turn)
         comparisonLoaded = true
     }
 
-    /** [loadComparison], salvo que ya se hayan leído con ese mismo [origen]: el panel y «Más» los piden cada vez que se abren. */
-    suspend fun loadComparison(origen: Any) {
-        if (origen == reportsFor) return
-        loadComparison()
+    /** Lo que necesita Comparar. Sin [siempre], no se repite si ya se leyó con ese mismo [origen]. */
+    suspend fun loadComparison(transferCategoryIds: Set<String>, origen: Any, siempre: Boolean) {
+        if (!siempre && origen == reportsFor) return
+        readComparison(transferCategoryIds)
         if (error == null) reportsFor = origen
     }
 

@@ -2,6 +2,8 @@ package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.BudgetCategory
+import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.ComparisonData
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
@@ -68,6 +70,24 @@ class CompararTest {
         val c = (datosComparar(finance) as EstadoTarjeta.Lista).datos
         assertEquals(ComparisonData.Full, c.data)
         assertEquals(0L, c.expense.previousTotal)
+    }
+
+    /** Una transferencia antigua no es un dato: si contara, se compararía con un cero que no es de verdad. */
+    @Test
+    fun loMasAntiguoNoCuentaSiEsUnaTransferencia() = runBlocking {
+        val cuenta = servidor.real.createAccount(AccountDraft("Cuenta"), "h").id
+        servidor.real.createCategory(BudgetCategory("traspaso", "h", "Entre cuentas", CategoryKind.Transfer))
+        servidor.real.createCategory(BudgetCategory("comida", "h", "Comida de prueba"))
+        finance.load()
+        gasto(cuenta, hoy, 1000)
+        val antiguo = LocalDate.of(2015, 3, 1)
+        finance.add(MovementDraft(cuenta, "traspaso", antiguo, -400, "Traspaso"))
+        finance.loadComparison()
+        assertEquals("solo hay una transferencia", EstadoTarjeta.Vacia, datosComparar(finance))
+
+        finance.add(MovementDraft(cuenta, "comida", antiguo, -400, "Compra"))
+        finance.loadComparison()
+        assertEquals(ComparisonData.Full, (datosComparar(finance) as EstadoTarjeta.Lista).datos.data)
     }
 
     /** El panel y «Más» la piden al abrirse: sin cambios no se vuelve a leer. */
