@@ -140,6 +140,10 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
                     }
                     Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo. $cuando" }) { StmSwitch(recordar) { recordar = it } }
                 }
+                // Todos los avisos con fecha dependen del mismo ajuste: sin decirlo, este no llegaría y no se sabría por qué.
+                if (recordar && !finance.planning.alertsEnabled) {
+                    Text(stringResource(R.string.prestado_avisos_apagados), style = StmType.detalle, color = Stm.tokens.texto2)
+                }
             }
         }
     }

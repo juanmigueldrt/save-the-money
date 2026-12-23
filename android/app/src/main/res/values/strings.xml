@@ -1154,6 +1154,7 @@
     <string name="prestado_sin_fecha">Sin fecha</string>
     <string name="prestado_quitar_la_fecha">Quitar la fecha acordada</string>
     <string name="prestado_recordarmelo">Recordármelo</string>
+    <string name="prestado_avisos_apagados">Ahora no te llegará: enciende «Avisos de pagos fijos» en Ajustes.</string>
     <string name="prestado_el_dia_antes">El día antes, a las 9:00</string>
 
     <!-- suscripciones -->
