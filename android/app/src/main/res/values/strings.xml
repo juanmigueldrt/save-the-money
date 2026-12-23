@@ -234,7 +234,7 @@
     <string name="form_cuenta_tu_pareja_vera_el_saldo_y">Tu pareja verá el saldo y los movimientos</string>
     <string name="form_cuenta_cuenta_predeterminada">Cuenta predeterminada</string>
     <string name="form_cuenta_contar_en_el_patrimonio">Contar en el patrimonio</string>
-    <string name="form_cuenta_la_predeterminada_sale_elegida_al">La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en el patrimonio neto.</string>
+    <string name="form_cuenta_la_predeterminada_sale_elegida_al">La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto.</string>
 
     <!-- tarjetas -->
     <string name="tarjetas_proximo_cargo_fecha">Próximo cargo · %1$s</string>
