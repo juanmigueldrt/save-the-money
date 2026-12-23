@@ -130,7 +130,7 @@ class DashboardModelTest {
         assertNotNull(m.unsaved)
         m.retry()
         assertNull(m.unsaved)
-        assertEquals(listOf("total_balance", "cards"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("total_balance", "budget", "cards"), guardados().single().widgets.map { it.kind })
     }
 
     @Test
@@ -152,7 +152,7 @@ class DashboardModelTest {
         servidor.falla = null
         m.retry()
         assertNull(m.unsaved)
-        assertEquals(listOf("budget", "cards"), guardados().single().widgets.map { it.kind })
+        assertEquals(listOf("payments", "budget", "cards"), guardados().single().widgets.map { it.kind })
     }
 
     @Test
