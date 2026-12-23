@@ -15,7 +15,7 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - Las rutas de Android cuelgan de `android/app/src/main/java/com/savethemoney/android/`.
 - `Palette.kt` e `Iconos.kt` se regeneran con `python3 -I android/tools/build_tokens.py <carpeta del diseño> <carpeta ui>`. La carpeta del diseño (`TOKENS.md` y los SVG) no está en el repositorio.
 - `android/design/screens.json` es una exportación del diseño anterior.
-- Cada `Route` de Android lleva el número de su pantalla en el diseño (1 a 48).
+- Cada `Route` de Android lleva el número de su pantalla en el diseño (1 a 47).
 
 ## Reglas
 
@@ -35,8 +35,6 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Una sola lima**, `#B4F03C`. No llega a 3:1 sobre blanco: todo relleno lima que informe lleva borde de 1 en `texto`.
 - **Iconos:** `StmIcon` elige el dibujo por tamaño: sólo trazo hasta 31 dp y mancha lima desde 32. Signos y avisos, nunca con mancha.
 - **Letra grande:** los altos de los componentes son mínimos (`heightIn`), no fijos.
-- **Panel de inicio** (`ui/panel/`): `Rejilla.kt` coloca y decide a qué puesto va lo que se arrastra; `RejillaPanel.kt` pinta, anima y recoge el gesto. Con la letra por encima del 130 % pasa a una columna de alto libre. Todo lo que se hace arrastrando está también en «Más opciones» de cada tarjeta.
-- **Tarjeta nueva del panel:** su entrada en `WidgetKind`, su ficha en `Catalogo.kt`, sus datos en `Datos.kt` (sin pantalla, con prueba) y su contenido en `Tarjetas.kt`, en los tres tamaños, con letra grande y con los estados cargando, vacía y error.
 - `ContrasteTest` comprueba 4,5:1 en texto y 3:1 en controles en los seis temas.
 
 ## Rediseño en iPhone y Mac
@@ -44,15 +42,18 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Pantallas nuevas:** los tokens de `Palette` (`fondo`, `texto`, `acento`…), los estilos de `TextStyle` con `textStyle(_:)` y los radios de `Radius`. `Palette.label` y compañía, `Typography`, `titleFont` y `Radius.card` son puentes para las pantallas sin rehacer; se borran con la última.
 - **Tinte:** el general es `texto`, porque también pinta el texto de los botones del sistema. Los interruptores van en `acento` (`AccentToggleStyle`).
 - **Botones** de `Components.swift`: principal (`acento` con texto negro), secundario (`relleno`), de texto (subrayado, en `texto`) y chip.
-- **Pendiente, para cuando se rehagan las pantallas:** los importes aún no llevan ▼ − ni ▲ +, porque cada vista los pinta por su cuenta. Lo que dibuja el sistema (barra lateral, listas y títulos de ventana en Mac; pestañas y alertas en iPhone) sigue en la fuente del sistema. En Mac las listas van sobre `fondo`, donde el `acento` de una casilla marcada no llega a 3:1. En iPhone, los encabezados y pies de sección de las listas usan el gris del sistema, que en claro se queda en 3,2:1 sobre `fondo`; no se arregla con un color en toda la lista, porque anula el rojo de los botones de borrar y el gris de los desactivados.
+- **Pendiente, para cuando se rehagan las pantallas:** fuera del panel, los importes aún no llevan ▼ − ni ▲ +, porque cada vista los pinta por su cuenta. Lo que dibuja el sistema (barra lateral, listas y títulos de ventana en Mac; pestañas y alertas en iPhone) sigue en la fuente del sistema. En Mac las listas van sobre `fondo`, donde el `acento` de una casilla marcada no llega a 3:1. En iPhone, los encabezados y pies de sección de las listas usan el gris del sistema, que en claro se queda en 3,2:1 sobre `fondo`; no se arregla con un color en toda la lista, porque anula el rojo de los botones de borrar y el gris de los desactivados.
+- **Panel de inicio** (`Panel*.swift`): `PanelGeometry` coloca y decide a qué puesto va lo que se arrastra; `PanelGrid` pinta, anima y recoge el gesto, con `PanelSurface` para lo que SwiftUI no da (mantener pulsado dentro de un desplazamiento y desplazar cerca de un borde). Dos columnas en iPhone y de 3 a 6 en Mac; 2 en su ventana mínima con la biblioteca abierta. Con la letra por encima del 130 %, una columna de alto libre.
+- **Sin arrastrar** se puede lo mismo: «···» y acciones de VoiceOver en los dos; en Mac, además, menú contextual y atajos con la tarjeta enfocada (⌥ y flechas, ⌥ 1, 2 y 3). «Reducir movimiento» quita escalas, giros y recorridos del panel.
+- **Tarjeta nueva del panel:** su entrada en `WidgetKind`, su ficha en `PanelCatalog.swift`, sus datos en `PanelCardData.swift` (sin pantalla, con prueba) y su contenido en `PanelCards.swift`, en los tres tamaños, con letra grande y con los estados cargando, vacía y error.
 - `ContrasteTests`, en STMUI, comprueba 4,5:1 en texto y 3:1 en controles en los cuatro temas.
 
 ## Revisar una pantalla
 
 Mira claro, oscuro, texto grande, lector de pantalla y los estados vacío, cargando y error. Ayudas, sólo en depuración y con datos inventados:
 
-- iPhone: `scripts/capturar-iphone.sh <carpeta> <claro|oscuro> <sección>…`, en el simulador.
+- iPhone: `scripts/capturar-iphone.sh <carpeta> <claro|oscuro> <sección>…`, en el simulador. Los estados del panel, con `OPCIONES="-STMPanelEstado <estado>"`.
 - Mac: `ScreenshotMode.swift`, con `-STMScreenshotSection <sección>`.
 - Android: `android/tools/capturar.sh <carpeta> <claro|oscuro> <n>…`, con un emulador en marcha.
 
-No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. «Reducir movimiento» solo tiene tratamiento propio en el panel de inicio de Android.
+No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. «Reducir movimiento» solo tiene tratamiento propio en el panel de inicio.

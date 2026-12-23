@@ -28,6 +28,20 @@ struct MoreView: View {
             #if os(iOS)
             Section {
                 NavigationLink {
+                    MovementsView()
+                } label: {
+                    HStack {
+                        Label(AppSection.movements.title, systemImage: AppSection.movements.systemImage)
+                        Spacer()
+                        // Los que esperan confirmación.
+                        if !planning.pending.isEmpty {
+                            Text("\(planning.pending.count)")
+                                .foregroundStyle(Palette.texto2)
+                                .accessibilityLabel("\(planning.pending.count) por confirmar")
+                        }
+                    }
+                }
+                NavigationLink {
                     HouseholdView(profile: profile, household: household)
                 } label: {
                     Label("Hogar: \(household.name)", systemImage: AppSection.household.systemImage)

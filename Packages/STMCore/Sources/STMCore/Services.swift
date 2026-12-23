@@ -64,6 +64,7 @@ public enum ValidationIssue: Equatable, Sendable {
     case plan(InvestmentPlan.Issue)
     case creditScore(CreditScore.Issue)
     case recurring(RecurringSeries.Issue)
+    case dashboard(Dashboard.Issue)
 }
 
 /// Registro e inicio de sesión.

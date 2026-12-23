@@ -5,7 +5,7 @@ import STMUI
 // MARK: «Puedes gastar hoy»
 
 /// Cuánto puedes gastar hoy y cuántos días faltan para cobrar, del periodo en curso.
-/// Sale en Resumen y arriba del presupuesto.
+/// Sale arriba del presupuesto.
 struct SpendTodayCard: View {
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
@@ -262,7 +262,7 @@ struct ExtraBudgetFormView: View {
                 Section {
                     TextField("Nombre, p. ej. Vacaciones", text: $name)
                     AmountField(String(localized: "Límite, p. ej. 800,00"), text: $limit)
-                    Toggle("Favorito (sale en Resumen)", isOn: $isFavorite)
+                    Toggle("Favorito", isOn: $isFavorite)
                 }
                 Section {
                     DatePicker("Desde", selection: $start, displayedComponents: .date)
@@ -349,27 +349,5 @@ struct ExtraBudgetFormView: View {
         isWorking = true
         defer { isWorking = false }
         if await budgets.save(updated) { dismiss() } else { error = budgets.error }
-    }
-}
-
-/// El presupuesto extra favorito, en Resumen.
-struct FavoriteExtraBudgetCard: View {
-    @Environment(BudgetModel.self) private var budgets
-    @Environment(FinanceModel.self) private var finance
-    @State private var spent: Money = .zero
-
-    var body: some View {
-        if let favorite = budgets.extraBudgets.first(where: \.isFavorite) {
-            ExtraBudgetRow(extra: favorite, spent: spent)
-                .card()
-                .task(id: favorite) {
-                    let list = await budgets.movements(for: favorite)
-                    spent = favorite.spent(movements: list, categories: finance.categories)
-                }
-                .task(id: finance.recent) {
-                    let list = await budgets.movements(for: favorite)
-                    spent = favorite.spent(movements: list, categories: finance.categories)
-                }
-        }
     }
 }

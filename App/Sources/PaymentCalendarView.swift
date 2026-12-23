@@ -248,38 +248,3 @@ struct PaymentRow: View {
         return parts.joined(separator: " · ")
     }
 }
-
-/// Tarjeta del Resumen con el próximo pago y el acceso al calendario.
-struct NextPaymentsCard: View {
-    @Environment(PlanningModel.self) private var planning
-    @Environment(CreditCardModel.self) private var cards
-    @Environment(InvestmentModel.self) private var investments
-
-    var body: some View {
-        let calendar = PaymentCalendarSource(planning: planning, cards: cards, investments: investments).calendar
-        let next = calendar.next(after: planning.day.adding(days: -1), limit: 3)
-        NavigationLink {
-            PaymentCalendarView()
-        } label: {
-            VStack(alignment: .leading, spacing: Spacing.s16) {
-                HStack {
-                    Text("Calendario de pagos")
-                        .titleFont(.title2)
-                        .foregroundStyle(Palette.label)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(Typography.footnote)
-                        .foregroundStyle(Palette.labelSecondary)
-                }
-                if next.isEmpty {
-                    EmptyHint(text: planning.isLoading ? String(localized: "Cargando…") : String(localized: "Cuando añadas pagos fijos o suscripciones verás aquí los próximos."))
-                }
-                ForEach(next) { PaymentRow(payment: $0, showsDay: true) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .card()
-        }
-        .buttonStyle(.plain)
-    }
-}
