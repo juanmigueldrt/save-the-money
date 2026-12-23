@@ -109,12 +109,12 @@ fun datosPrestado(finance: FinanceModel): EstadoTarjeta<DatosPrestado> {
     }
 }
 
-/** Suscripciones: la lista y el día que es. Vacía si no hay ninguna que cuente este mes. */
+/** Suscripciones: la lista y el día que es. Con las que empiezan más adelante no está vacía, aunque aún no sumen. */
 data class DatosSuscripciones(val today: LocalDate, val list: SubscriptionList)
 
 fun datosSuscripciones(finance: FinanceModel): EstadoTarjeta<DatosSuscripciones> {
     val list = finance.planning.subscriptions
-    return estado(finance.planning.seriesLoaded, finance.isLoading, list.ranking.isEmpty()) { DatosSuscripciones(finance.today(), list) }
+    return estado(finance.planning.seriesLoaded, finance.isLoading, list.isEmpty) { DatosSuscripciones(finance.today(), list) }
 }
 
 /** Ahorro: las metas, primero las que siguen abiertas, y la junta de bote común que se enseña debajo, si hay. */

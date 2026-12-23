@@ -117,7 +117,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             marco, entorno, datosSuscripciones(finance), R.string.suscripciones_no_llegan,
             Vacia(R.string.suscripciones_ninguna, R.string.panel_anade_una_y_veras_el_total, R.string.comun_anadir) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Subscription)) },
         ) { datos ->
-            Cara(ficha.titulo, importe = (-datos.list.monthly).takeIf { marco.size == WidgetSize.Wide && !marco.grande }) {
+            Cara(ficha.titulo, importe = (-datos.list.monthly).takeIf { marco.size == WidgetSize.Wide && !marco.grande && datos.list.ranking.isNotEmpty() }) {
                 Suscripciones(datos, marco) { iconoPago(it.series, finance.category(it.series.categoryId)) }
             }
         }
@@ -642,12 +642,27 @@ internal fun llevaE(nombre: String): Boolean = Regex("^h?[ií](?![aeoáéó]).*"
 /** La primera letra del nombre, entera aunque ocupe dos unidades. */
 internal fun inicial(nombre: String): String = nombre.trim().let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
 
+/** Solo hay suscripciones que aún no han empezado: la primera, qué día empieza y cuántas más hay. */
+@Composable
+private fun ColumnScope.EmpiezaMasAdelante(later: List<Subscription>, hoy: LocalDate, marco: Marco) {
+    val primera = later.first().series
+    val mas = later.size - 1
+    Relleno()
+    Text(
+        primera.trimmedName, style = if (marco.corta) StmType.cuerpoFuerte else StmType.encabezado, color = marco.tono.texto,
+        maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+    )
+    Text(stringResource(R.string.suscripciones_empieza_el, Fechas.cercana(primera.startDay, hoy)), style = StmType.detalle, color = marco.tono.texto2)
+    if (mas > 0) Text(pluralStringResource(R.plurals.panel_y_mas, mas, mas), style = StmType.detalle, color = marco.tono.texto2)
+}
+
 /** Suscripciones: en 1x1, el total y la más cara; en 2x1, las tres primeras; en 2x2, cinco con su cobro y el total. */
 @Composable
 private fun ColumnScope.Suscripciones(datos: DatosSuscripciones, marco: Marco, icono: (Subscription) -> Icono) {
     val tono = marco.tono
     val lista = datos.list
     val contraste = tono == Tono.Contraste
+    if (lista.ranking.isEmpty()) return EmpiezaMasAdelante(lista.later, datos.today, marco)
     if (marco.corta || marco.grande) {
         val primera = lista.ranking.first()
         Importe(-lista.monthly, style = if (marco.grande) StmType.encabezado else StmType.cifra, contraste = contraste)
