@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prueba probar.sh sin un Mac: gh, swift, xcodebuild y el resto de Apple son simulados; git es de verdad.
-# Uso: tools/mac/probar-simulado.sh [seleccion | fallos | ramas | cortes | limites]
+# Uso: tools/mac/probar-simulado.sh [grupo]
 # Sin grupo, los ejecuta todos a la vez. Necesita jq; con BASH_PRUEBA=<ruta> se usa otro bash, p. ej. el 3.2.
 set -u
-grupos='seleccion fallos ramas cortes limites'
+grupos='seleccion fallos ramas cortes limites espera
+  casa-nada casa-vacio casa-head casa-archivo casa-enlace atasco-vacio atasco-head atasco-index atasco-shallow'
 
 if [ $# = 0 ]; then
   salidas=$(mktemp -d)
@@ -35,13 +36,13 @@ cat >"$S/bin/gh" <<'GH'
 # Guarda estados y comentarios en archivos y aplica con jq los mismos filtros que recibiría gh.
 [ "$1" = auth ] && exit 0
 shift
-metodo=GET filtro=. ruta='' estado='' contexto='' cuerpo=''
+metodo=GET filtro=. ruta='' estado='' contexto='' descripcion='' cuerpo=''
 while [ $# -gt 0 ]; do
   case $1 in
     --paginate) ;;
     --jq) filtro=$2; shift ;;
     --method) metodo=$2; shift ;;
-    -f) case $2 in state=*) estado=${2#*=} ;; context=*) contexto=${2#*=} ;; esac; shift ;;
+    -f) case $2 in state=*) estado=${2#*=} ;; context=*) contexto=${2#*=} ;; description=*) descripcion=${2#*=} ;; esac; shift ;;
     -F) cuerpo=${2#body=@}; shift ;;
     *) ruta=${1%%\?*} ;;
   esac
@@ -55,11 +56,13 @@ case "$metodo $ruta" in
   'GET /branches/main') jq -n --arg s "$(cat "$S/main")" '{commit:{sha:$s}}' ;;
   'GET /commits/'*)
     c=${ruta#/commits/}; c=${c%/status}
-    jq -n --arg s "$(cat "$S/estados/$c" 2>/dev/null)" \
-      '{statuses: [{context:"otro",state:"success"}, (select($s != "") | {context:"MacBook (iOS y macOS)",state:$s})]}' ;;
+    jq -n --arg s "$(cat "$S/estados/$c" 2>/dev/null)" --arg d "$(cat "$S/estados/$c.texto" 2>/dev/null)" \
+      '{statuses: [{context:"otro",state:"success"}, (select($s != "") | {context:"MacBook (iOS y macOS)",state:$s,description:$d})]}' ;;
   'POST /statuses/'*)
     [ "$contexto" = 'MacBook (iOS y macOS)' ] || exit 1
-    echo "$estado" >"$S/estados/${ruta##*/}"; echo "$estado ${ruta##*/}" >>"$S/publicados"; echo '{}' ;;
+    [ "${#descripcion}" -le 140 ] || exit 1
+    echo "$estado" >"$S/estados/${ruta##*/}"; echo "$descripcion" >"$S/estados/${ruta##*/}.texto"
+    echo "$estado ${ruta##*/}" >>"$S/publicados"; echo '{}' ;;
   'GET /issues/'*)
     n=${ruta#/issues/}; n=${n%/comments}
     if [ -e "$S/comentario-$n" ]; then
@@ -81,7 +84,8 @@ cat >"$S/bin/xcodebuild" <<'XCODE'
 #!/usr/bin/env bash
 case $1 in
   -version) echo "Xcode ${XCODE_SIMULADO:-16.4}"; exit 0 ;;
-  -license | -checkFirstLaunchStatus) exit 0 ;;
+  -license) [ ! -e "$S/sin-licencia" ]; exit ;;
+  -checkFirstLaunchStatus) exit 0 ;;
 esac
 echo "xcodebuild $(git rev-parse HEAD) $*" >>"$S/ejecutado"
 grep STM_BUNDLE_ID Config/Secrets.xcconfig | tail -n 1 >>"$S/identificadores"
@@ -110,6 +114,15 @@ case "$*" in
 esac
 exit 0
 XCRUN
+cat >"$S/bin/df" <<'DF'
+#!/bin/sh
+# Con «lleno», el disco no tiene sitio; con «lleno-aqui», lo ocupa lo compilado por las pruebas.
+libre=50000000
+[ -e "$S/lleno" ] && libre=9000000
+[ -e "$S/lleno-aqui" ] && [ -d "$HOME/Library/SaveTheMoney-pruebas/DerivedData" ] && libre=9000000
+echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+echo "/dev/disk3s5 482797652 400000000 $libre 90% /System/Volumes/Data"
+DF
 printf '#!/bin/sh\nexit 0\n' | tee "$S/bin/xcodegen" "$S/bin/caffeinate" "$S/bin/launchctl" "$S/bin/scutil" >/dev/null
 chmod +x "$S/bin/"*
 
@@ -144,6 +157,7 @@ es() { # nombre esperado real
   if [ "$2" = "$3" ]; then echo "bien  $1"; else
     echo "MAL   $1"; echo "        esperado: $2"; echo "        real:     $3"; fallos=$((fallos + 1)); fi
 }
+texto() { cat "$S/estados/$1.texto" 2>/dev/null; }
 estado() { cat "$S/estados/$1" 2>/dev/null || echo ninguno; }
 tiene() { if grep -q -- "$2" "$1" 2>/dev/null; then echo sí; else echo no; fi; }
 
@@ -246,10 +260,74 @@ limites() {
   es "sin red no prueba" "" "$(cat "$S/ejecutado")"
   rm "$S/sin-red"
   XCODE_SIMULADO=15.4 ronda
-  es "Xcode viejo: ni prueba ni marca en rojo" ninguno "$(estado "$red")"
+  es "Xcode viejo: ni prueba ni marca en rojo" "pending" "$(estado "$red")"
   touch "$S/sin-simulador"; ronda
   es "sin simulador: el resto se prueba" success "$(estado "$red")"
 }
 
-"$1"
+espera() {
+  c=$(confirmar espera r); mio 13 "$c" | prs; limpiar
+  touch "$S/lleno"; ronda; ronda; ronda
+  es "sin espacio: no se prueba" "" "$(cat "$S/ejecutado")"
+  es "sin espacio: pendiente, publicado una sola vez" "pending $c" "$(cat "$S/publicados")"
+  es "sin espacio: dice el motivo" "El MacBook no puede probar. Falta: 15 GB libres en el disco" "$(texto "$c")"
+  touch "$S/sin-licencia"; ronda; ronda
+  es "otro motivo: se publica una vez más" 2 "$(wc -l <"$S/publicados" | tr -d ' ')"
+  es "y dice los dos" "El MacBook no puede probar. Falta: terminar de preparar Xcode; 15 GB libres en el disco" "$(texto "$c")"
+  otro=$(confirmar espera s); mio 13 "$otro" | prs; ronda
+  es "commit nuevo: también lo dice" "$(texto "$c")" "$(texto "$otro")"
+  rm "$S/lleno" "$S/sin-licencia"; ronda
+  es "arreglado: se prueba solo" "success Todo bien" "$(estado "$otro") $(texto "$otro")"
+
+  c=$(confirmar espera t); mio 13 "$c" | prs; touch "$S/lleno-aqui"; ronda; rm "$S/lleno-aqui"
+  es "el espacio lo ocupan las pruebas: se libera y se prueba" success "$(estado "$c")"
+
+  mv "$tmp/github" "$tmp/otro"
+  c=$(printf '%040d' 7); mio 13 "$c" | prs; limpiar; ronda; ronda
+  es "no se puede bajar: pendiente, una sola vez" "pending $c" "$(cat "$S/publicados")"
+  mv "$tmp/otro" "$tmp/github"
+}
+
+# La carpeta personal es un repositorio, como hace quien guarda ahí sus ajustes.
+casa_repo() {
+  git init -q "$HOME"
+  mkdir -p "$HOME/Documentos"
+  echo importante >"$HOME/Documentos/tesis.txt"
+  echo x >"$HOME/.zshrc"
+  git -C "$HOME" add Documentos/tesis.txt .zshrc
+  git -C "$HOME" commit -qm 'mis cosas'
+  antes=$(git -C "$HOME" rev-parse HEAD)
+}
+
+estropear() { # cómo queda la copia
+  case $1 in
+    vacio) rm -rf "$base/repo"; mkdir -p "$base/repo/.git" ;;
+    head) : >"$base/repo/.git/HEAD" ;;
+    index) : >"$base/repo/.git/index.lock" ;;
+    shallow) : >"$base/repo/.git/shallow.lock" ;;
+    archivo) rm -rf "$base/repo/.git"; echo "gitdir: $HOME/.git" >"$base/repo/.git" ;;
+    enlace) rm -rf "$base/repo"; ln -s "$HOME" "$base/repo" ;;
+    nada) ;;
+  esac
+}
+
+dano() { # qué se estropea, y «casa» si la carpeta personal es un repositorio
+  c=$(confirmar primera p); mio 12 "$c" | prs; limpiar; ronda
+  es "antes del corte se prueba" success "$(estado "$c")"
+  [ "$2" = casa ] && casa_repo
+  estropear "$1"
+  c=$(confirmar segunda q); mio 12 "$c" | prs; limpiar; ronda
+  if [ "$2" = casa ]; then
+    es "los archivos personales siguen ahí" "importante x" "$(cat "$HOME/Documentos/tesis.txt" "$HOME/.zshrc" | tr '\n' ' ' | sed 's/ $//')"
+    es "el repositorio personal sigue en su commit" "$antes" "$(git -C "$HOME" rev-parse HEAD)"
+    es "y sin cambios" "" "$(git -C "$HOME" status --porcelain -uno)"
+  fi
+  es "después del corte se vuelve a probar a la primera" success "$(estado "$c")"
+}
+
+case $1 in
+  casa-*) dano "${1#casa-}" casa ;;
+  atasco-*) dano "${1#atasco-}" no ;;
+  *) "$1" ;;
+esac
 if [ "$fallos" = 0 ]; then echo "Todo bien."; else echo "Fallos: $fallos"; tail -n 20 "$base/programa.log"; exit 1; fi

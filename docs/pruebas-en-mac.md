@@ -8,7 +8,7 @@ Sólo prueba la rama `main` y los pull requests del dueño hechos desde este mis
 
 - Un Mac con **Xcode 16 o posterior**, abierto al menos una vez.
 - **XcodeGen** y **gh** (el programa de GitHub), con la sesión del dueño iniciada.
-- Espacio libre en el disco: la compilación ocupa varios gigas.
+- **15 GB libres** en el disco. Es una estimación hasta medirlo en el Mac. Con menos, no prueba y lo dice. El Finder puede enseñar más espacio libre, porque cuenta lo que macOS podría borrar.
 - Opcional: un simulador de iPhone. Sin él, la app se compila para iPhone, pero sus pruebas sólo se pasan en el Mac.
 
 ## Cómo se instala
@@ -39,7 +39,7 @@ Para actualizar el programa, pega el mismo texto: el instalador cambia la versi�
 
 En GitHub, cada pull request tuyo enseña abajo **MacBook (iOS y macOS)**:
 
-- **Amarillo:** se está probando o le falta poco.
+- **Amarillo:** se está probando o está esperando. Si al Mac le falta algo, como espacio en el disco o aceptar la licencia de Xcode, el texto de al lado dice qué. Cuando lo arregles, se prueba solo.
 - **Verde:** todo bien.
 - **Rojo:** algo ha fallado. Un comentario del pull request dice qué, con las líneas que hacen falta para arreglarlo.
 
@@ -81,6 +81,7 @@ Si `main` sigue exigiendo «MacBook (iOS y macOS)», sin el programa nada podrá
 
 - Trabaja en `~/Library/SaveTheMoney-pruebas`, con su propia copia del proyecto y de lo que compila. Swift y Xcode guardan además sus descargas en sus cachés de siempre. No entra en la carpeta donde programas.
 - La app de prueba tiene un identificador propio, distinto en cada prueba. Así no comparte preferencias ni archivos con la app instalada. Arranca en modo demo: no se conecta a Supabase ni usa el Llavero.
+- Si un corte de luz estropea su copia del proyecto, la borra y la baja otra vez. Aunque tu carpeta personal sea un repositorio de git, no la toca.
 - Usa su propio simulador, «Save the Money (pruebas)».
 - Usa la sesión de `gh` que ya existe. No pide, guarda ni enseña claves.
 - Antes de publicar un error quita el nombre de usuario, el del Mac, las rutas personales, los correos y las direcciones IP. Los registros completos se quedan en el Mac.

@@ -21,11 +21,16 @@ PAUSA="$BASE/pausa"
 TURNO="$BASE/turno"
 
 LIMITE=${STM_PRUEBAS_LIMITE:-5400}   # segundos para probar un commit entero
+MINIMO_GB=15                         # espacio libre para empezar; estimación, sin medir en un Mac
 LATIDO=${STM_PRUEBAS_LATIDO:-2}      # cada cuánto se mira si ha terminado un paso
 
 # launchd sólo da las carpetas del sistema: se añaden las de Homebrew.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GIT_TERMINAL_PROMPT=0
+# Ningún git de aquí, tampoco los que lancen swift o xcodebuild, busca un repositorio por encima de esta carpeta:
+# la carpeta personal puede ser uno.
+export GIT_CEILING_DIRECTORIES="$BASE"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 
 anotar() { echo "$(date '+%d/%m/%Y %H:%M:%S') $*"; }
 
@@ -39,9 +44,17 @@ usar_xcode() {
   fi
 }
 
+gigas_libres() {
+  local carpeta=$BASE
+  [ -d "$carpeta" ] || carpeta=$HOME # antes de instalar
+  df -Pk "$carpeta" 2>/dev/null |
+    awk 'NR == 2 { for (i = 2; i <= NF; i++) if ($i ~ /%$/) n = int($(i - 1) / 1048576) } END { print n + 0 }'
+}
+
 # Dice en claro qué falta. Devuelve 1 si no se puede probar.
+# Lo que va entre FALTA y el primer punto se publica en GitHub: corto y sin nada de este Mac.
 comprobar() {
-  local falta=0 version
+  local falta=0 version libre permiso
   usar_xcode
   version=$(xcodebuild -version 2>/dev/null | awk 'NR == 1 { print int($2) }')
   if [ "${version:-0}" -lt 16 ]; then
@@ -62,14 +75,22 @@ comprobar() {
   if ! command -v gh >/dev/null 2>&1; then
     echo "FALTA  gh, el programa de GitHub. Instálalo con: brew install gh"
     falta=1
-  elif ! gh auth status --hostname github.com >/dev/null 2>&1; then
+  elif ! gh auth status --hostname github.com >/dev/null 2>&1 ||
+    ! permiso=$(gh api "repos/$REPO" --jq .permissions.admin 2>/dev/null); then
     echo "FALTA  entrar en GitHub (o no hay internet). Hazlo con: gh auth login"
     falta=1
-  elif [ "$(gh api "repos/$REPO" --jq .permissions.admin 2>/dev/null)" != true ]; then
-    echo "FALTA  que gh use la cuenta del dueño de $REPO. Entra con ella: gh auth login"
+  elif [ "$permiso" != true ]; then
+    echo "FALTA  que gh use la cuenta del dueño. Es la de $REPO; entra con ella: gh auth login"
     falta=1
   else
     echo "BIEN   Sesión de GitHub"
+  fi
+  libre=$(gigas_libres)
+  if [ "$libre" -lt "$MINIMO_GB" ]; then
+    echo "FALTA  $MINIMO_GB GB libres en el disco. Hay $libre. Vacía la papelera o borra lo que no uses."
+    falta=1
+  else
+    echo "BIEN   Espacio en el disco: $libre GB libres"
   fi
   if [ "$falta" = 0 ] && ! xcrun simctl list devices available 2>/dev/null | grep -q '^ *iPhone'; then
     echo "AVISO  No hay ningún simulador de iPhone: esas pruebas se saltan, y puede fallar la compilación para iPhone. Para añadirlo: xcodebuild -downloadPlatform iOS"
@@ -90,9 +111,10 @@ candidatos() {
   gh api "repos/$REPO/branches/main" --jq '"main:\(.commit.sha)"'
 }
 
-estado_de() { # commit
+estado_de() { # commit → «estado descripción»
   gh api "repos/$REPO/commits/$1/status?per_page=100" \
-    --jq "[.statuses[] | select(.context == \"$CONTEXTO\") | .state][0] // \"ninguno\""
+    --jq "[.statuses[] | select(.context == \"$CONTEXTO\")][0] // {state: \"ninguno\"}
+      | \"\(.state) \(.description // \"\")\""
 }
 
 publicar() { # commit estado descripción
@@ -103,6 +125,13 @@ publicar() { # commit estado descripción
     [ "$intento" = 5 ] || sleep $((LATIDO * 5))
   done
   return 1
+}
+
+# Que en GitHub se vea por qué no se prueba. Sólo si no lo dice ya: la ronda se repite cada dos minutos.
+explicar_espera() { # commit descripción-actual motivo
+  [ "$2" != "$3" ] || return 0
+  anotar "$1: $3"
+  publicar "$1" pending "$3"
 }
 
 # Un solo comentario por PR, que se actualiza. Si todo va bien y no había ninguno, no se crea.
@@ -239,23 +268,48 @@ simulador() {
   echo "$lista" | grep -F "$SIMULADOR (" | sed -n 's/.*(\([0-9A-F-]\{36\}\)).*/\1/p' | tail -n 1
 }
 
-probar() { # número|main commit
-  local ref=$1 commit=$2 id sim='' estado texto nota='' detalle
+# Siempre con la carpeta puesta a mano, para que git no elija otro repositorio. Sin los hooks que tenga el dueño.
+git_copia() {
+  git --git-dir="$COPIA/.git" --work-tree="$COPIA" -C "$COPIA" -c core.hooksPath=/dev/null "$@"
+}
+
+# Copia propia y sin credenciales: el repositorio es público.
+bajar() { # commit
+  # Un enlace, o un .git que sea un archivo, puede llevar a otro repositorio.
+  if [ -L "$COPIA" ] || [ -L "$COPIA/.git" ] || [ ! -d "$COPIA/.git" ]; then
+    rm -rf "$COPIA"
+    git init -q "$COPIA" || return 1
+  fi
+  git_copia -c credential.helper= fetch -q --depth 1 "https://github.com/$REPO.git" "$1" &&
+    git_copia checkout -q --force --detach "$1" &&
+    git_copia clean -ffdxq
+}
+
+probar() { # número|main commit descripción-actual
+  local ref=$1 commit=$2 id sim='' estado texto nota='' detalle motivo
   case $commit in *[!0-9a-f]* | '') return 1 ;; esac
 
+  # Si falta espacio, lo primero que sobra es lo compilado antes aquí.
+  if [ -d "$DERIVADOS" ] && [ "$(gigas_libres)" -lt "$MINIMO_GB" ]; then rm -rf "$DERIVADOS"; fi
   if ! detalle=$(comprobar); then
-    anotar "No se puede probar todavía:"
-    echo "$detalle" | grep FALTA
+    # Sin gh, sin sesión o sin internet no se puede publicar; si ha sido un corte breve, no es el motivo.
+    motivo=$(echo "$detalle" | sed -n '/^FALTA  gh,/d; /entrar en GitHub/d; s/^FALTA  \([^.]*\)\..*/\1/p' | awk '{ printf "%s%s", (NR > 1 ? "; " : ""), $0 }')
+    if [ -n "$motivo" ]; then
+      explicar_espera "$commit" "$3" "El MacBook no puede probar. Falta: $motivo"
+    else
+      anotar "No se puede probar: $(echo "$detalle" | grep FALTA)"
+    fi
     return 1
   fi
 
-  # Copia propia y sin credenciales: el repositorio es público. Sin los hooks que tenga el dueño.
-  [ -d "$COPIA/.git" ] || git init -q "$COPIA" || return 1
-  if ! { git -C "$COPIA" -c credential.helper= fetch -q --depth 1 "https://github.com/$REPO.git" "$commit" &&
-    git -C "$COPIA" -c core.hooksPath=/dev/null checkout -q --force --detach "$commit" &&
-    git -C "$COPIA" clean -ffdxq; }; then
-    anotar "No se ha podido bajar $commit; se intenta en la próxima ronda."
-    return 1
+  # Un corte puede dejar la copia inservible. No se busca la avería: se hace otra, que es pequeña.
+  if ! bajar "$commit"; then
+    anotar "La copia del proyecto no sirve o ha fallado la descarga: se hace otra."
+    rm -rf "$COPIA"
+    if ! bajar "$commit"; then
+      explicar_espera "$commit" "$3" "El MacBook no ha podido bajar este commit; lo sigue intentando"
+      return 1
+    fi
   fi
 
   anotar "Probando $ref ($commit)"
@@ -344,7 +398,9 @@ coger_turno() {
     if ps -p "$(cat "$TURNO/pid" 2>/dev/null || echo 0)" -o command= 2>/dev/null | grep -q 'probar\.sh ronda'; then
       return 1
     fi
-    rm -rf "$TURNO"
+    # Lo que se estaba compilando puede haber quedado a medias.
+    parar_todo
+    rm -rf "$TURNO" "$DERIVADOS"
     mkdir "$TURNO" 2>/dev/null || return 1
   fi
   echo $$ >"$TURNO/pid"
@@ -353,12 +409,11 @@ coger_turno() {
 }
 
 ronda() {
-  local lista candidato commit estado vistos=' '
+  local lista candidato commit resultado vistos=' '
   mkdir -p "$REGISTROS"
   if [ "$(cat "$BASE/programa.log" 2>/dev/null | wc -c)" -gt 1000000 ]; then : >"$BASE/programa.log"; fi
   exec >>"$BASE/programa.log" 2>&1
   coger_turno || return 0
-  parar_todo # restos de una prueba cortada en seco
 
   while [ ! -e "$PAUSA" ]; do
     # La lista se pide otra vez después de cada prueba: de cada rama sólo cuenta el último commit.
@@ -372,11 +427,11 @@ ronda() {
       case $vistos in *" $commit "*) continue ;; esac
       vistos="$vistos$commit "
       # Sin respuesta de GitHub no se sabe si está probado: se deja para la próxima ronda.
-      estado=$(estado_de "$commit") || continue
-      case $estado in
-        success | failure | error) ;;
-        # «Pendiente» es una prueba cortada o que se ha pedido repetir.
-        *) probar "${candidato%%:*}" "$commit"; continue 2 ;;
+      resultado=$(estado_de "$commit") || continue
+      case $resultado in
+        'success '* | 'failure '* | 'error '*) ;;
+        # «Pendiente» es una prueba cortada, que no se podía hacer o que se ha pedido repetir.
+        *) probar "${candidato%%:*}" "$commit" "${resultado#* }"; continue 2 ;;
       esac
     done
     break
