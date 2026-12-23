@@ -25,6 +25,7 @@ Jetpack Compose para Android, con Supabase de backend.
 | `supabase/` | Migraciones SQL, políticas RLS y sus pruebas pgTAP en `tests/database/` |
 | `testdata/vectors/` | Vectores de prueba compartidos por iOS y Android (ver abajo) |
 | `Config/` | Ajustes de compilación; los secretos van en `Secrets.xcconfig`, que git ignora |
+| `tools/mac/` | Pruebas de iPhone y Mac en el MacBook del dueño ([guía](docs/pruebas-en-mac.md)) |
 | `.github/workflows/` | CI (`ci.yml`), aplicación de migraciones (`deploy-db.yml`) y medición de carga, sólo a mano (`medicion.yml`) |
 
 ## Empezar en el Mac
@@ -53,7 +54,7 @@ Pruebas de la lógica, sin simulador:
 swift test --package-path Packages/STMCore
 ```
 
-Pruebas de la app en el Mac (las mismas que corre CI; requiere el `Secrets.xcconfig` de arriba):
+Pruebas de la app en el Mac (las mismas que corre el MacBook del dueño; requiere el `Secrets.xcconfig` de arriba):
 
 ```sh
 xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destination 'platform=macOS,arch=arm64' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
@@ -104,14 +105,18 @@ PostgREST real: `postgrest_filters.json` y `rpc_escrituras.json`.
 Si un comportamiento debe ser igual en las dos plataformas, añade el caso en
 `testdata/vectors/`, no dos pruebas separadas.
 
-`ci.yml` ejecuta seis trabajos en cada PR:
+Las pruebas de iPhone y Mac no las hace GitHub: las hace el MacBook del dueño, que
+prueba el último commit de `main` y de cada PR suyo y publica el estado «MacBook (iOS y
+macOS)». Un cambio no está terminado hasta que ese estado está en verde. Qué prueba y
+cómo se instala: [docs/pruebas-en-mac.md](docs/pruebas-en-mac.md).
+
+El resto lo hace GitHub: `ci.yml` ejecuta cinco trabajos en cada PR:
 
 | Trabajo | Qué comprueba | Cómo reproducirlo |
 | --- | --- | --- |
 | Secretos | gitleaks en todo el historial | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --verbose` |
 | STMCore (Linux) | pruebas y cobertura de `STMCore` | `swift test --package-path Packages/STMCore` |
 | Supabase | migraciones, RLS y llamadas de las apps por PostgREST | `supabase start`, `supabase test db`, `python3 supabase/tests/api/filtros_postgrest.py` y `python3 supabase/tests/api/escrituras_idempotentes.py` |
-| App (iOS y macOS) | pruebas de `STMData`, compilación para iPhone y pruebas en Mac | `swift test --package-path Packages/STMData` y los comandos de arriba |
 | Android | pruebas unitarias, Lint y ktlint | `./gradlew testDebugUnitTest lintDebug` y `./gradlew ktlintCheck` |
 | SwiftLint | estilo de Swift con `--strict` | `docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/realm/swiftlint:0.65.0 lint --strict` |
 

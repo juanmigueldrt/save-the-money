@@ -26,7 +26,9 @@ Requisitos y qué máquina sirve para cada uno: [docs/setup.md](docs/setup.md). 
 | Base de datos (Docker) | `supabase start` y `supabase test db` |
 | App de iPhone y Mac (Mac) | `xcodegen generate` y los `xcodebuild` del [README](README.md) |
 
-No hay un comando único que lo ejecute todo; eso lo hace `ci.yml` en cada PR.
+No hay un comando único que lo ejecute todo. En cada PR, `ci.yml` hace en GitHub lo que no necesita un Mac; las pruebas de iPhone y Mac las hace el MacBook del dueño ([docs/pruebas-en-mac.md](docs/pruebas-en-mac.md)).
+
+**Un cambio no está terminado hasta que «MacBook (iOS y macOS)» está en verde** en su último commit. Si el MacBook está cerrado, di que queda pendiente. Si falla, lo que hay que arreglar está en un comentario del PR.
 
 ## Al cambiar código
 
