@@ -97,7 +97,7 @@ class FinanceModel(
 
     /** Qué lectura gana cuando dos se cruzan (ORC-122). */
     private val turns = ReadTurns()
-    private var loads = 0
+    private var loads by mutableStateOf(0)
 
     /** Cuándo llegaron las cuentas y los movimientos que se ven; nulo si aún no han llegado nunca. */
     var loadedAt by mutableStateOf<LocalDateTime?>(null)
