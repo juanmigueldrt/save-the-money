@@ -244,7 +244,8 @@ fun PanelAbriendo(finance: FinanceModel?) {
                 BotonIcono(Iconos.ellipsis, "", {}, tipo = TipoBoton.Tarjeta)
             }
         },
-        bottomBar = { NavBar(Tab.Inicio, {}) },
+        // La barra se ve, pero aún no lleva a ningún sitio.
+        destino = Destino(Tab.Panel, remember { Nav(Route.Inicio) }),
     ) {
         CompositionLocalProvider(LocalEsqueletoYa provides visible) {
             RejillaPanel(widgets, scroll, null) { widget, grande, _, modifier ->
