@@ -106,6 +106,7 @@ import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -667,6 +668,8 @@ fun ListItem(
     onClick: (() -> Unit)? = null,
 ) {
     val minH = if (supporting == null) 56.dp else 72.dp
+    // Con letra grande no se corta nada: el texto ocupa las líneas que haga falta y el importe va debajo.
+    val grande = LocalDensity.current.fontScale > LETRA_GRANDE
     Row(
         modifier.fillMaxWidth().heightIn(min = minH).tap(onClick = onClick).padding(start = 16.dp, end = 24.dp, top = if (supporting == null) 8.dp else 12.dp, bottom = if (supporting == null) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -676,12 +679,13 @@ fun ListItem(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = if (grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             if (supporting != null) {
-                Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = supportingLines, overflow = TextOverflow.Ellipsis)
+                Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = if (grande) Int.MAX_VALUE else supportingLines, overflow = TextOverflow.Ellipsis)
             }
+            if (trailingText != null && grande) Text(trailingText, style = StmType.labelLarge, color = trailingColor)
         }
-        if (trailingText != null) {
+        if (trailingText != null && !grande) {
             Spacer(Modifier.width(16.dp))
             Text(trailingText, style = StmType.labelLarge, color = trailingColor, textAlign = TextAlign.End)
         }
@@ -811,7 +815,7 @@ fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: ()
     Scrim(onDismiss)
     val shape = StmShapes.hoja
     Column(
-        Modifier.align(Alignment.BottomCenter).zIndex(2f).fillMaxWidth().shadow(8.dp, shape).clip(shape)
+        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().fillMaxWidth().shadow(8.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerLow)
             .pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.

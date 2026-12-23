@@ -170,8 +170,11 @@ private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
             color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
         )
         if (mandos != null) {
-            if (!marco.corta) BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
-            if (!marco.corta) Spacer(Modifier.width(4.dp))
+            // Con letra grande no cabe junto al nombre: el tamaño se cambia en «···».
+            if (!marco.corta && !marco.grande) {
+                BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
+                Spacer(Modifier.width(4.dp))
+            }
             Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, mandos.nombre), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
         } else if (!marco.corta && abre && !mensaje) {
             cara.extra?.let { Text(it, style = StmType.detalle, color = tono.texto2, maxLines = 1) }
