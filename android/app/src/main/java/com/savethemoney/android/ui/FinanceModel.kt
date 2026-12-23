@@ -31,9 +31,11 @@ import com.savethemoney.android.ui.icons.StmIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.text.Collator
 import com.savethemoney.android.data.MovementsCsv
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** Lo que trae escrito la pantalla 07 (sale de su ruta): un movimiento a editar, una cuenta preelegida o una transferencia. */
 data class MovementForm(
@@ -51,6 +53,7 @@ class FinanceModel(
     private val service: FinanceService,
     val today: () -> LocalDate = LocalDate::now,
     notifier: Notifier = NoNotifier,
+    openPanel: OpenPanel = OpenPanel(),
 ) {
     /** Cambia si el dueño le pone otro nombre; el id es siempre el mismo. */
     var household by mutableStateOf(household)
@@ -60,6 +63,7 @@ class FinanceModel(
     val cards = CreditCardModel(household, service, notifier, today)
     val tracking = TrackingModel(household, service, today)
     val investments = InvestmentModel(household, service, notifier, today)
+    val dashboards = DashboardModel(household, service, openPanel)
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -93,6 +97,10 @@ class FinanceModel(
     /** Qué lectura gana cuando dos se cruzan (ORC-122). */
     private val turns = ReadTurns()
     private var loads = 0
+
+    /** Cuándo llegaron las cuentas y los movimientos que se ven; nulo si aún no han llegado nunca. */
+    var loadedAt by mutableStateOf<LocalDateTime?>(null)
+        private set
 
     /** Hay una carga completa en marcha. */
     val isLoading: Boolean get() = loads > 0
@@ -148,7 +156,13 @@ class FinanceModel(
     }
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
-    suspend fun load() {
+    suspend fun load() = coroutineScope {
+        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        launch { dashboards.load() }
+        loadData()
+    }
+
+    private suspend fun loadData() {
         val turn = turns.next()
         loads++
         try {
@@ -169,6 +183,7 @@ class FinanceModel(
                 turns.store(::recent, newRecent, turn)
             }
             turns.store(::error, null, turn)
+            turns.store(::loadedAt, LocalDateTime.now(), turn)
             reloadList()
             planning.load()
             planning.syncCharges(recent)

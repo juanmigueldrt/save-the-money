@@ -60,6 +60,7 @@ import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.OpenPanel
 import com.savethemoney.android.ui.PantallaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
@@ -225,6 +226,10 @@ class StmApp : android.app.Application() {
             backend, finance, isDemo = demo, notifier = avisos, borrarLocal = { borrarExportados(this); avisos.borrarTodo() },
             hogarElegido = { usuario -> ajustes.getString("hogar_abierto_$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("hogar_abierto_$usuario", hogar) } },
+            panelAbierto = { usuario, hogar ->
+                val clave = "panel_abierto_${usuario}_$hogar"
+                OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
+            },
         ).also { session = it }
     }
 }

@@ -318,6 +318,37 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         Unit
     }
 
+    override suspend fun dashboards(householdId: String): List<Dashboard> = backend.mapped {
+        allPages { from, to ->
+            client.from("dashboards").select(Columns.raw("$DASHBOARD,dashboard_widgets(id,kind,size,settings,position)")) {
+                filter { eq("household_id", householdId) }
+                order("position", Order.ASCENDING)
+                order("created_at", Order.ASCENDING)
+                order("id", Order.ASCENDING)
+                range(from, to)
+            }.decodeList<DashboardRow>()
+        }.map { it.dashboard }
+    }
+
+    /** Las tarjetas guardadas son las enviadas: la respuesta de la función no puede traerlas (lee lo que había antes de ella). */
+    private suspend fun savedDashboard(call: RpcCall, sent: Dashboard): Dashboard =
+        client.saved(call, DASHBOARD).decodeSingle<DashboardRow>().dashboard.copy(widgets = sent.widgets)
+
+    override suspend fun createDashboard(dashboard: Dashboard): Dashboard = backend.mapped {
+        dashboard.issue?.let(::fail)
+        savedDashboard(RpcEscrituras.createDashboard(dashboard), dashboard)
+    }
+
+    override suspend fun renameDashboard(dashboard: Dashboard): Dashboard = backend.mapped {
+        dashboard.issue?.let(::fail)
+        savedDashboard(RpcEscrituras.renameDashboard(dashboard), dashboard)
+    }
+
+    override suspend fun saveDashboardWidgets(dashboard: Dashboard): Dashboard = backend.mapped {
+        dashboard.issue?.let(::fail)
+        savedDashboard(RpcEscrituras.saveDashboardWidgets(dashboard), dashboard)
+    }
+
     override suspend fun resetHousehold(householdId: String) = backend.mapped<Unit> {
         client.postgrest.rpc("reset_household", buildJsonObject { put("target_household", householdId) })
     }
@@ -656,6 +687,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         const val GOAL = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"
+        const val DASHBOARD = "id,household_id,name,position,updated_at"
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
         const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"
@@ -733,6 +765,29 @@ private data class ExtraRow(
     val extra: ExtraBudget get() = ExtraBudget(
         id, householdId, name, limit, LocalDate.parse(startsOn.take(10)), endsOn?.let { LocalDate.parse(it.take(10)) },
         categoryIds, accountIds, isFavorite, updatedAt,
+    )
+}
+
+@Serializable
+internal data class DashboardRow(
+    val id: String,
+    @SerialName("household_id") val householdId: String,
+    val name: String,
+    val position: Int = 0,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("dashboard_widgets") val widgets: List<Widget> = emptyList(),
+) {
+    @Serializable
+    data class Widget(
+        val id: String,
+        val kind: String,
+        val size: WidgetSize,
+        val settings: JsonObject = JsonObject(emptyMap()),
+        val position: Int,
+    )
+
+    val dashboard: Dashboard get() = Dashboard(
+        id, householdId, name, position, widgets.sortedBy { it.position }.map { DashboardWidget(it.id, it.kind, it.size, it.settings) }, updatedAt,
     )
 }
 

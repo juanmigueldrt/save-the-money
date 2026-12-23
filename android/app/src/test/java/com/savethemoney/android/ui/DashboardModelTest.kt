@@ -1,0 +1,339 @@
+package com.savethemoney.android.ui
+
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Dashboard
+import com.savethemoney.android.data.DashboardWidget
+import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.Household
+import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.WidgetKind
+import com.savethemoney.android.data.WidgetSize
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** Los paneles: editar, deshacer y guardar, también cuando el guardado falla o el servidor aún no tiene las tablas. */
+class DashboardModelTest {
+    /** El servidor, con los fallos que se le pidan: antes de guardar, o después (se guarda y se pierde la respuesta). */
+    private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
+        var falla: AppError? = null
+        var pierdeRespuesta = false
+        var escrituras = 0
+
+        private suspend fun <T> escribe(block: suspend () -> T): T {
+            falla?.let { throw it }
+            escrituras++
+            val saved = block()
+            if (pierdeRespuesta) throw AppError.Network
+            return saved
+        }
+
+        override suspend fun dashboards(householdId: String): List<Dashboard> = falla?.let { throw it } ?: real.dashboards(householdId)
+        override suspend fun createDashboard(dashboard: Dashboard) = escribe { real.createDashboard(dashboard) }
+        override suspend fun renameDashboard(dashboard: Dashboard) = escribe { real.renameDashboard(dashboard) }
+        override suspend fun saveDashboardWidgets(dashboard: Dashboard) = escribe { real.saveDashboardWidgets(dashboard) }
+    }
+
+    private val casa = Household("h", "Casa")
+    private val servidor = Servidor()
+    private fun modelo(abierto: OpenPanel = OpenPanel()) = DashboardModel(casa, servidor, abierto)
+    private fun DashboardModel.kinds() = current.widgets.map { it.kind }
+    private fun DashboardModel.ids() = current.widgets.map { it.id }
+    private suspend fun guardados() = servidor.real.dashboards("h")
+
+    private suspend fun fallo(block: suspend () -> Unit): AppError {
+        try {
+            block()
+        } catch (e: AppError) {
+            return e
+        }
+        fail("tenía que fallar")
+        error("")
+    }
+
+    @Test
+    fun elPanelDePartidaNoSeGuardaHastaQueCambia() = runBlocking {
+        val m = modelo()
+        m.load()
+        assertEquals("Diario", m.current.name)
+        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
+        m.startEditing()
+        m.finishEditing()
+        assertEquals("entrar y salir no es cambiarlo", emptyList<Dashboard>(), guardados())
+
+        m.startEditing()
+        m.move(m.ids().last(), 0)
+        assertEquals("nada se manda hasta «Listo»", 0, servidor.escrituras)
+        m.finishEditing()
+        assertEquals(listOf("cards", "total_balance", "budget"), guardados().single().widgets.map { it.kind })
+        assertNull(m.unsaved)
+        assertEquals(1, servidor.escrituras)
+    }
+
+    @Test
+    fun deshacerVuelvePasoAPaso() = runBlocking {
+        val m = modelo()
+        m.load()
+        val antes = m.current.widgets
+        m.startEditing()
+        m.resize(antes[0].id, WidgetSize.Large)
+        m.remove(antes[1].id)
+        m.add(WidgetKind.Cards, WidgetSize.Small)
+        m.move(antes[0].id, 0)
+        assertEquals(3, m.current.widgets.size)
+        m.undo()
+        m.undo()
+        assertEquals(antes[1].id, m.ids()[1])
+        assertEquals(WidgetSize.Large, m.current.widgets[0].size)
+        m.undo()
+        assertEquals(antes, m.current.widgets)
+        assertFalse(m.canUndo)
+        m.undo()
+        m.finishEditing()
+        assertEquals("deshecho todo, no hay nada que guardar", 0, servidor.escrituras)
+    }
+
+    @Test
+    fun siElGuardadoFallaSeVeElCambioYDiceQueNoEstaGuardado() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[1])
+        servidor.falla = AppError.Network
+        m.finishEditing()
+        assertFalse(m.isEditing)
+        assertEquals(listOf("total_balance", "cards"), m.kinds())
+        assertEquals(AppError.Network, m.unsaved?.reason)
+        assertEquals(emptyList<Dashboard>(), guardados())
+
+        // Una recarga no lo da por guardado; «Reintentar» lo guarda.
+        servidor.falla = null
+        m.load()
+        assertNotNull(m.unsaved)
+        m.retry()
+        assertNull(m.unsaved)
+        assertEquals(listOf("total_balance", "cards"), guardados().single().widgets.map { it.kind })
+    }
+
+    @Test
+    fun sinTablasSeUsaElDePartidaYAvisaDeQueNoGuarda() = runBlocking {
+        servidor.falla = AppError.Unknown("PGRST205")
+        val m = modelo()
+        m.load()
+        assertEquals(DashboardModel.Status.Missing, m.status)
+        assertTrue(m.canEdit)
+        m.startEditing()
+        m.remove(m.ids()[0])
+        m.finishEditing()
+        assertEquals(DashboardModel.NOT_AVAILABLE, m.unsaved?.reason?.message)
+        assertEquals(DashboardModel.NOT_AVAILABLE, fallo { m.create("n", "Viaje", emptyList()) }.message)
+        assertEquals(DashboardModel.NOT_AVAILABLE, fallo { m.rename(m.current.id, "Otro") }.message)
+        assertEquals("Diario", m.all.single().name)
+
+        // La migración llega: el mismo cambio se guarda.
+        servidor.falla = null
+        m.retry()
+        assertNull(m.unsaved)
+        assertEquals(listOf("budget", "cards"), guardados().single().widgets.map { it.kind })
+    }
+
+    @Test
+    fun siNoSePuedenLeerNoSeEditaElDePartida() = runBlocking {
+        servidor.falla = AppError.Network
+        val m = modelo()
+        m.load()
+        assertEquals(DashboardModel.Status.Failed, m.status)
+        m.startEditing()
+        assertFalse(m.isEditing)
+    }
+
+    @Test
+    fun siOtroDispositivoGuardoAntesRecargaYAvisa() = runBlocking {
+        servidor.real.createDashboard(Dashboard("d1", "h", "Casa", widgets = DashboardModel.starterWidgets()))
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        // El otro cambia el tamaño de la última.
+        val otro = guardados().single()
+        servidor.real.saveDashboardWidgets(otro.copy(widgets = otro.widgets.map { it.copy(size = WidgetSize.Large) }))
+        m.finishEditing()
+        assertEquals(AppError.MovementChanged.message, m.notice)
+        assertNull(m.unsaved)
+        assertEquals("se ve lo del servidor, sin pisarlo", guardados(), m.all)
+        assertEquals(3, m.current.widgets.size)
+    }
+
+    /** Se guardó y se perdió la respuesta: al reintentar no es un choque con otro dispositivo ni crea otro panel. */
+    @Test
+    fun unaRespuestaPerdidaNoDuplicaNiDaFalsoAviso() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        servidor.pierdeRespuesta = true
+        m.finishEditing()
+        assertNotNull(m.unsaved)
+        // Antes de reintentar cambia otra cosa: el alta repetida no toca las tarjetas, pero tiene que quedar lo último.
+        servidor.pierdeRespuesta = false
+        m.startEditing()
+        m.remove(m.ids()[0])
+        m.finishEditing()
+        assertEquals(listOf("cards"), guardados().single().widgets.map { it.kind })
+        assertNull(m.unsaved)
+
+        m.startEditing()
+        m.add(WidgetKind.Budget)
+        servidor.pierdeRespuesta = true
+        m.finishEditing()
+        servidor.pierdeRespuesta = false
+        m.retry()
+        assertNull(m.notice)
+        assertNull(m.unsaved)
+        assertEquals(listOf("cards", "budget"), guardados().single().widgets.map { it.kind })
+    }
+
+    @Test
+    fun siYaHayPanelesDeOtroDispositivoElDePartidaNoSeSuma() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        servidor.real.createDashboard(Dashboard("d1", "h", "Del Mac"))
+        m.load()
+        m.finishEditing()
+        assertEquals(AppError.MovementChanged.message, m.notice)
+        assertEquals(listOf("Del Mac"), m.all.map { it.name })
+        assertEquals(1, guardados().size)
+    }
+
+    @Test
+    fun crearGuardaAntesElDePartidaYCopiaConIdsNuevos() = runBlocking {
+        var abierto: String? = null
+        val m = modelo(OpenPanel({ abierto }) { abierto = it })
+        m.load()
+        m.create("n1", " Viaje ", m.current.widgets)
+        assertEquals(listOf("Diario", "Viaje"), m.all.map { it.name })
+        assertEquals("n1", m.current.id)
+        assertEquals("n1", abierto)
+        val (diario, viaje) = guardados()
+        assertEquals("copiar no le quita las tarjetas al otro", 3, diario.widgets.size)
+        assertEquals(diario.widgets.map { it.kind }, viaje.widgets.map { it.kind })
+        assertTrue(diario.widgets.map { it.id }.intersect(viaje.widgets.map { it.id }.toSet()).isEmpty())
+        assertEquals(listOf(0, 1), guardados().map { it.position })
+        // Otro arranque abre el mismo.
+        val otra = modelo(OpenPanel({ abierto }))
+        otra.load()
+        assertEquals("Viaje", otra.current.name)
+    }
+
+    @Test
+    fun repetirCrearNoHaceDos() = runBlocking {
+        val m = modelo()
+        m.load()
+        servidor.pierdeRespuesta = true
+        assertEquals(AppError.Network, fallo { m.create("n1", "Viaje", emptyList()) })
+        servidor.pierdeRespuesta = false
+        m.create("n1", "Viaje", listOf(DashboardWidget(WidgetKind.Cards, WidgetSize.Small)))
+        assertEquals(listOf("Diario", "Viaje"), guardados().map { it.name })
+        assertEquals(listOf("cards"), m.kinds())
+    }
+
+    @Test
+    fun pasarAOtroPanelLaMueveYGuardaLoEditado() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.create("n1", "Casa", emptyList())
+        val diario = m.all.first()
+        m.open(diario.id)
+        m.startEditing()
+        m.resize(diario.widgets[0].id, WidgetSize.Large)
+        m.moveToPanel(diario.widgets[1].id, "n1")
+        assertTrue("sigue editando", m.isEditing)
+        assertFalse("lo pasado no se deshace a medias", m.canUndo)
+        assertEquals(listOf("total_balance", "cards"), m.kinds())
+        val (uno, dos) = guardados()
+        assertEquals(WidgetSize.Large, uno.widgets[0].size)
+        assertEquals(listOf(diario.widgets[1].id), dos.widgets.map { it.id })
+        // La versión del de origen cambió en el servidor: el siguiente guardado entra igual.
+        m.remove(m.ids()[0])
+        m.finishEditing()
+        assertNull(m.notice)
+        assertNull(m.unsaved)
+        assertEquals(1, guardados().first().widgets.size)
+    }
+
+    @Test
+    fun siPasarDePanelFallaLaTarjetaSigueDondeEstaba() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.create("n1", "Casa", emptyList())
+        m.open(m.all.first().id)
+        m.startEditing()
+        servidor.falla = AppError.Network
+        assertEquals(AppError.Network, fallo { m.moveToPanel(m.ids()[0], "n1") })
+        assertEquals(3, m.current.widgets.size)
+        assertTrue(m.isEditing)
+    }
+
+    @Test
+    fun cambiarElNombre() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.rename(m.current.id, "Día a día")
+        assertEquals("Día a día", guardados().single().name)
+        m.rename(m.current.id, "Casa")
+        assertEquals("Casa", m.current.name)
+        assertNotNull(fallo { m.rename(m.current.id, " ") }.message)
+        servidor.falla = AppError.Network
+        fallo { m.rename(m.current.id, "Otro") }
+        assertEquals("sin guardar no se enseña", "Casa", m.current.name)
+    }
+
+    /** Un cambio sin guardar sigue ahí tras cambiar el nombre, y se guarda sobre la versión nueva. */
+    @Test
+    fun elNombreNoSeLlevaPorDelanteLoSinGuardar() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.rename(m.current.id, "Casa")
+        m.startEditing()
+        m.remove(m.ids()[0])
+        servidor.falla = AppError.Network
+        m.finishEditing()
+        servidor.falla = null
+        m.rename(m.current.id, "Hogar")
+        assertNotNull(m.unsaved)
+        m.retry()
+        assertNull(m.unsaved)
+        assertNull(m.notice)
+        assertEquals("Hogar" to 2, guardados().single().let { it.name to it.widgets.size })
+    }
+
+    @Test
+    fun loQueNoConoceSeConservaAlGuardar() = runBlocking {
+        val rara = DashboardWidget("w0", "de_otra_version", WidgetSize.Large)
+        servidor.real.createDashboard(Dashboard("d1", "h", "Casa", widgets = listOf(rara) + DashboardModel.starterWidgets()))
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        assertEquals(3, m.current.visible.size)
+        m.move(m.current.visible.last().id, 0)
+        m.finishEditing()
+        assertEquals(listOf("de_otra_version", "cards", "total_balance", "budget"), guardados().single().widgets.map { it.kind })
+    }
+
+    @Test
+    fun unPanelLlenoNoAdmiteMas() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        repeat(47) { assertTrue(m.add(WidgetKind.Cards)) }
+        assertFalse(m.add(WidgetKind.Cards))
+        assertEquals(50, m.current.widgets.size)
+    }
+}

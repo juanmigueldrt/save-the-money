@@ -32,6 +32,8 @@ class Session(
     /** El hogar que eligió cada persona en este dispositivo (id de usuario a id de hogar), en las preferencias. */
     private val hogarElegido: (String) -> String? = { null },
     private val eligeHogar: (String, String) -> Unit = { _, _ -> },
+    /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
+    private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
 ) {
     sealed interface State {
         data object Loading : State
@@ -147,7 +149,7 @@ class Session(
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
             if (finance?.household?.id != next.household.id || finance?.household?.monthStartDay != next.household.monthStartDay) {
-                finance = FinanceModel(next.household, financeService, today, notifier).also { it.load() }
+                finance = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id)).also { it.load() }
             }
         } else if (next !is State.Loading) {
             finance = null
@@ -263,7 +265,7 @@ class Session(
         households = households.map { if (it.id == updated.id) updated else it }
         val s = state
         if (s is State.Ready && s.household.id == updated.id) {
-            val nuevo = FinanceModel(updated, financeService, today, notifier).also { it.load() }
+            val nuevo = FinanceModel(updated, financeService, today, notifier, panelAbierto(s.profile.id, updated.id)).also { it.load() }
             // Si mientras cargaba se abrió otro hogar, no se pisa.
             val ahora = state
             if (ahora is State.Ready && ahora.household.id == updated.id) {

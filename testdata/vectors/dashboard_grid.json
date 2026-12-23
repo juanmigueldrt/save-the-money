@@ -1,0 +1,19 @@
+{
+  "description": "Rejilla de los paneles (docs/decisiones/paneles.md). `place`: dónde cae cada tarjeta, siguiendo siempre el orden guardado; cada celda es [columna, fila, columnas, filas]. `move`: el orden que queda al llevar una tarjeta a un puesto (desde 0) entre las que se ven; las que empiezan por «?» son de un tipo que la app no conoce: no se ven y conservan su sitio en la lista. Lo lee DashboardGridTest (Android); iPhone y Mac, cuando tengan paneles.",
+  "place": [
+    { "name": "vacío", "columns": 2, "sizes": [], "cells": [] },
+    { "name": "dos 1x1 comparten fila", "columns": 2, "sizes": ["2x1", "1x1", "1x1", "2x2", "2x1"], "cells": [[0, 0, 2, 1], [0, 1, 1, 1], [1, 1, 1, 1], [0, 2, 2, 2], [0, 4, 2, 1]] },
+    { "name": "un 1x1 suelto deja hueco: el orden manda", "columns": 2, "sizes": ["1x1", "2x1", "1x1", "1x1"], "cells": [[0, 0, 1, 1], [0, 1, 2, 1], [0, 2, 1, 1], [1, 2, 1, 1]] },
+    { "name": "una columna", "columns": 1, "sizes": ["2x2", "1x1", "2x1"], "cells": [[0, 0, 1, 2], [0, 2, 1, 1], [0, 3, 1, 1]] },
+    { "name": "tres columnas, junto a un 2x2", "columns": 3, "sizes": ["2x2", "1x1", "1x1", "2x1", "1x1"], "cells": [[0, 0, 2, 2], [2, 0, 1, 1], [2, 1, 1, 1], [0, 2, 2, 1], [2, 2, 1, 1]] }
+  ],
+  "move": [
+    { "name": "adelante", "order": ["a", "b", "c"], "id": "a", "to": 2, "result": ["b", "c", "a"] },
+    { "name": "atrás", "order": ["a", "b", "c"], "id": "c", "to": 0, "result": ["c", "a", "b"] },
+    { "name": "al mismo sitio", "order": ["a", "b", "c"], "id": "b", "to": 1, "result": ["a", "b", "c"] },
+    { "name": "más allá del final", "order": ["a", "b", "c"], "id": "a", "to": 9, "result": ["b", "c", "a"] },
+    { "name": "una que no está", "order": ["a", "b"], "id": "z", "to": 0, "result": ["a", "b"] },
+    { "name": "la desconocida conserva su sitio", "order": ["a", "?x", "b", "c"], "id": "c", "to": 0, "result": ["c", "?x", "a", "b"] },
+    { "name": "la desconocida del final", "order": ["a", "b", "?x"], "id": "a", "to": 1, "result": ["b", "a", "?x"] }
+  ]
+}
