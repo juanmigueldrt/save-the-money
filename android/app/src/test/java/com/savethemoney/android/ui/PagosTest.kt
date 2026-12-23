@@ -31,9 +31,14 @@ class PagosTest {
         var fallaBorrar = false
         var fallanCargos = false
         var pierdeConfirmacion = false
-        var fallaSaltar = false
+        var fallaCrearCargo = false
+        var fallaCambiarA: ChargeStatus? = null
+        var pierdeCambio = false
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
-            if (fallaSaltar && status == ChargeStatus.Skipped) throw AppError.Network else real.updateCharge(charge, status, transactionId)
+            if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
+
+        override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
+        override suspend fun updateRecurring(series: RecurringSeries) = real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
 
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
         override suspend fun recurringCharges(householdId: String) = if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
@@ -211,17 +216,102 @@ class PagosTest {
     fun siSeCortaAlCambiarDeDiaUnPagoYaPagadoSeReparaAlCargar() = runBlocking {
         prepara(serie("Matrícula", "2026-12-22", "2026-12-22"))
         val paid = finance.markPaid(delMes().single(), cuenta.id)!!
-        servidor.fallaSaltar = true
+        servidor.fallaCambiarA = ChargeStatus.Skipped
         finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
         assertEquals("los dos con el mismo movimiento", listOf(paid.movementId, paid.movementId), cargos().map { it.transactionId })
 
-        servidor.fallaSaltar = false
-        finance.load()
-        val pago = delMes().single()
+        servidor.fallaCambiarA = null
+        // La app se cerró y no recuerda el cambio.
+        val otra = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val pago = otra.planning.schedule.month(YearMonth.of(2026, 12)).all.single()
         assertEquals(LocalDate.of(2026, 12, 28), pago.due)
         assertEquals(PaymentStatus.Paid, pago.status)
         assertEquals(paid.movementId, pago.charge?.transactionId)
         assertEquals(1, servidor.deEsteMes().size)
+    }
+
+    private val cortes = listOf<Pair<String, (Boolean) -> Unit>>(
+        "al crear el cargo" to { falla -> servidor.fallaCrearCargo = falla },
+        "al darlo por pagado" to { falla -> servidor.fallaCambiarA = ChargeStatus.Confirmed.takeIf { falla } },
+        "al saltar el anterior" to { falla -> servidor.fallaCambiarA = ChargeStatus.Skipped.takeIf { falla } },
+    )
+
+    /** Paga un pago de una vez del día 22, lo pasa al 28 y lo corta. Devuelve su movimiento. */
+    private suspend fun cortaElCambioDeDia(nombre: String, corta: (Boolean) -> Unit): String {
+        finance.planning.save(serie(nombre, "2026-12-22", "2026-12-22").copy(id = nombre))
+        val paid = finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!!
+        corta(true)
+        finance.planning.save(finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+        return paid.movementId
+    }
+
+    private suspend fun sigueSiendoUnSoloPago(nombre: String, movimiento: String) {
+        val pago = delMes().single { it.series.id == nombre }
+        assertEquals(nombre, LocalDate.of(2026, 12, 28), pago.due)
+        assertEquals(nombre, PaymentStatus.Paid, pago.status)
+        assertEquals(nombre, movimiento, pago.charge?.transactionId)
+        assertEquals(nombre, 1, servidor.deEsteMes().count { it.description == nombre })
+    }
+
+    @Test
+    fun unCambioDeDiaCortadoEnCualquierPasoSeAcabaAlCargar() = runBlocking {
+        prepara()
+        for ((nombre, corta) in cortes) {
+            val movimiento = cortaElCambioDeDia(nombre, corta)
+            corta(false)
+            finance.load()
+            sigueSiendoUnSoloPago(nombre, movimiento)
+        }
+    }
+
+    /** Sin volver a cargar: o se acaba el cambio o no se paga, pero nunca dos veces. */
+    @Test
+    fun unCambioDeDiaCortadoNoSePagaDosVeces() = runBlocking {
+        prepara()
+        for ((nombre, corta) in cortes) {
+            val movimiento = cortaElCambioDeDia(nombre, corta)
+            val visto = delMes().single { it.series.id == nombre && it.due == LocalDate.of(2026, 12, 28) }
+            try {
+                finance.markPaid(visto, cuenta.id)
+                fail("tenía que fallar: $nombre")
+            } catch (e: AppError) {
+                assertEquals(nombre, AppError.Network, e)
+            }
+            corta(false)
+            assertNull("ya estaba pagado: $nombre", finance.markPaid(visto, cuenta.id))
+            sigueSiendoUnSoloPago(nombre, movimiento)
+        }
+    }
+
+    /** El cambio de día llegó y se perdió la respuesta. */
+    @Test
+    fun siSePierdeLaRespuestaDelCambioDeDiaSiguePagado() = runBlocking {
+        prepara()
+        try {
+            cortaElCambioDeDia("Matrícula") { servidor.pierdeCambio = it }
+            fail("tenía que fallar")
+        } catch (e: AppError) {
+            assertEquals(AppError.Network, e)
+        }
+        servidor.pierdeCambio = false
+        finance.load()
+        sigueSiendoUnSoloPago("Matrícula", servidor.deEsteMes().single().id)
+    }
+
+    /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
+    @Test
+    fun unaSerieMensualQuePasaASerDeUnaVezNoSaleComoPagada() = runBlocking {
+        prepara(serie("Clases", "2026-12-18"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        for (dia in listOf("2026-12-28", "2026-12-30")) {
+            finance.planning.save(finance.planning.series.single().copy(startsOn = dia, endsOn = dia))
+            finance.load()
+            assertEquals(
+                listOf(LocalDate.of(2026, 12, 18) to PaymentStatus.Paid, LocalDate.parse(dia) to PaymentStatus.Scheduled),
+                delMes().map { it.due to it.status },
+            )
+            assertEquals(paid.movementId, cargos().single { it.status == ChargeStatus.Confirmed }.transactionId)
+        }
     }
 
     @Test
