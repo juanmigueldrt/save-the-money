@@ -61,19 +61,19 @@ final class DashboardModelTests: XCTestCase {
     func testElPanelDePartidaNoSeGuardaHastaQueCambia() async throws {
         let model = await modelo()
         XCTAssertEqual(model.current.name, "Diario")
-        XCTAssertEqual(kinds(model.current), ["total_balance", "budget", "cards"])
+        XCTAssertEqual(kinds(model.current), ["total_balance", "payments", "budget", "cards"])
         model.startEditing()
         await model.finishEditing()
         var saved = try await guardados()
         XCTAssertEqual(saved, [], "entrar y salir no es cambiarlo")
 
         model.startEditing()
-        model.move(ids(model)[2], to: 0)
+        model.move(ids(model)[3], to: 0)
         var writes = await servidor.escrituras
         XCTAssertEqual(writes, 0, "nada se manda hasta «Listo»")
         await model.finishEditing()
         saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["cards", "total_balance", "budget"]])
+        XCTAssertEqual(saved.map(kinds), [["cards", "total_balance", "payments", "budget"]])
         XCTAssertNil(model.unsaved)
         writes = await servidor.escrituras
         XCTAssertEqual(writes, 1)
@@ -87,7 +87,7 @@ final class DashboardModelTests: XCTestCase {
         model.remove(before[1].id)
         model.add(.cards, .small)
         model.move(before[0].id, to: 0)
-        XCTAssertEqual(model.current.widgets.count, 3, "moverla a donde está no es un cambio")
+        XCTAssertEqual(model.current.widgets.count, 4, "moverla a donde está no es un cambio")
         model.undo()
         model.undo()
         XCTAssertEqual(ids(model)[1], before[1].id)
@@ -106,7 +106,7 @@ final class DashboardModelTests: XCTestCase {
         await model.create(id: UUID(), name: "Viaje", widgets: [])
         model.startEditing()
         model.fill(DashboardModel.starterWidgets())
-        XCTAssertEqual(kinds(model.current), ["total_balance", "budget", "cards"])
+        XCTAssertEqual(kinds(model.current), ["total_balance", "payments", "budget", "cards"])
         model.undo()
         XCTAssertEqual(kinds(model.current), [])
         XCTAssertFalse(model.canUndo)
@@ -119,7 +119,7 @@ final class DashboardModelTests: XCTestCase {
         await servidor.falla(.network)
         await model.finishEditing()
         XCTAssertFalse(model.isEditing)
-        XCTAssertEqual(kinds(model.current), ["total_balance", "cards"])
+        XCTAssertEqual(kinds(model.current), ["total_balance", "budget", "cards"])
         XCTAssertEqual(model.unsaved?.reason, AppError.network.text)
         var saved = try await guardados()
         XCTAssertEqual(saved, [])
@@ -131,7 +131,7 @@ final class DashboardModelTests: XCTestCase {
         await model.retry()
         XCTAssertNil(model.unsaved)
         saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["total_balance", "cards"]])
+        XCTAssertEqual(saved.map(kinds), [["total_balance", "budget", "cards"]])
     }
 
     func testSinTablasSeUsaElDePartidaYAvisaDeQueNoGuarda() async throws {
@@ -155,7 +155,7 @@ final class DashboardModelTests: XCTestCase {
         await model.retry()
         XCTAssertNil(model.unsaved)
         let saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["budget", "cards"]])
+        XCTAssertEqual(saved.map(kinds), [["payments", "budget", "cards"]])
     }
 
     func testSiNoSePuedenLeerNoSeEditaElDePartida() async {
@@ -190,7 +190,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertNil(model.unsaved)
         let saved = try await guardados()
         XCTAssertEqual(model.all, saved, "se ve lo del servidor, sin pisarlo")
-        XCTAssertEqual(model.current.widgets.count, 3)
+        XCTAssertEqual(model.current.widgets.count, 4)
     }
 
     /// Se guardó y se perdió la respuesta: al reintentar no es un choque con otro dispositivo ni crea otro panel.
@@ -207,7 +207,7 @@ final class DashboardModelTests: XCTestCase {
         model.remove(ids(model)[0])
         await model.finishEditing()
         var saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["cards"]])
+        XCTAssertEqual(saved.map(kinds), [["budget", "cards"]])
         XCTAssertNil(model.unsaved)
 
         model.startEditing()
@@ -219,7 +219,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertNil(model.notice)
         XCTAssertNil(model.unsaved)
         saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["cards", "budget"]])
+        XCTAssertEqual(saved.map(kinds), [["budget", "cards", "budget"]])
     }
 
     func testSiYaHayPanelesDeOtroDispositivoElDePartidaNoSeSuma() async throws {
@@ -246,7 +246,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertEqual(model.all.map(\.name), ["Diario", "Viaje"])
         XCTAssertEqual(model.current.id, id)
         let saved = try await guardados()
-        XCTAssertEqual(saved.map(\.widgets.count), [3, 3], "copiar no le quita las tarjetas al otro")
+        XCTAssertEqual(saved.map(\.widgets.count), [4, 4], "copiar no le quita las tarjetas al otro")
         XCTAssertEqual(kinds(saved[0]), kinds(saved[1]))
         XCTAssertTrue(Set(saved[0].widgets.map(\.id)).isDisjoint(with: saved[1].widgets.map(\.id)))
         XCTAssertEqual(saved.map(\.position), [0, 1])
@@ -283,7 +283,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertTrue(moved)
         XCTAssertTrue(model.isEditing, "sigue editando")
         XCTAssertFalse(model.canUndo, "lo pasado no se deshace a medias")
-        XCTAssertEqual(kinds(model.current), ["total_balance", "cards"])
+        XCTAssertEqual(kinds(model.current), ["total_balance", "budget", "cards"])
         var saved = try await guardados()
         XCTAssertEqual(saved[0].widgets[0].size, .large)
         XCTAssertEqual(saved[1].widgets.map(\.id), [diario.widgets[1].id])
@@ -293,7 +293,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertNil(model.notice)
         XCTAssertNil(model.unsaved)
         saved = try await guardados()
-        XCTAssertEqual(saved[0].widgets.count, 1)
+        XCTAssertEqual(saved[0].widgets.count, 2)
     }
 
     func testSiPasarDePanelFallaLaTarjetaSigueDondeEstaba() async {
@@ -306,7 +306,7 @@ final class DashboardModelTests: XCTestCase {
         let moved = await model.moveWidget(ids(model)[0], toPanel: casaId)
         XCTAssertFalse(moved)
         XCTAssertEqual(model.error, AppError.network.text)
-        XCTAssertEqual(model.current.widgets.count, 3)
+        XCTAssertEqual(model.current.widgets.count, 4)
         XCTAssertTrue(model.isEditing)
     }
 
@@ -341,7 +341,7 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertNil(model.notice)
         let saved = try await guardados()
         XCTAssertEqual(saved.map(\.name), ["Hogar"])
-        XCTAssertEqual(saved.map(\.widgets.count), [2])
+        XCTAssertEqual(saved.map(\.widgets.count), [3])
     }
 
     func testLoQueNoConoceSeConservaAlGuardar() async throws {
@@ -350,18 +350,18 @@ final class DashboardModelTests: XCTestCase {
             Dashboard(householdId: casa.id, name: "Casa", widgets: [rare] + DashboardModel.starterWidgets()))
         let model = await modelo()
         model.startEditing()
-        XCTAssertEqual(model.current.visible.count, 3)
-        model.move(model.current.visible[2].id, to: 0)
+        XCTAssertEqual(model.current.visible.count, 4)
+        model.move(model.current.visible[3].id, to: 0)
         await model.finishEditing()
         let saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["de_otra_version", "cards", "total_balance", "budget"]])
+        XCTAssertEqual(saved.map(kinds), [["de_otra_version", "cards", "total_balance", "payments", "budget"]])
         XCTAssertEqual(saved.first?.widgets.first, rare)
     }
 
     func testUnPanelLlenoNoAdmiteMas() async {
         let model = await modelo()
         model.startEditing()
-        for _ in 0..<47 { XCTAssertTrue(model.add(.cards)) }
+        for _ in 0..<46 { XCTAssertTrue(model.add(.cards)) }
         XCTAssertFalse(model.add(.cards))
         XCTAssertEqual(model.current.widgets.count, 50)
     }
@@ -371,10 +371,10 @@ final class DashboardModelTests: XCTestCase {
         let model = await modelo()
         model.startEditing()
         model.add(.cards, at: 1)
-        XCTAssertEqual(kinds(model.current), ["total_balance", "cards", "budget", "cards"])
+        XCTAssertEqual(kinds(model.current), ["total_balance", "cards", "payments", "budget", "cards"])
         model.undo()
         XCTAssertFalse(model.canUndo)
-        XCTAssertEqual(model.current.widgets.count, 3)
+        XCTAssertEqual(model.current.widgets.count, 4)
     }
 
     /// Los atajos de Mac cambian sin entrar en la edición: varios seguidos no se pisan aunque el primero no haya acabado.
@@ -393,6 +393,6 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertNil(model.unsaved)
         XCTAssertNil(model.notice)
         let saved = try await guardados()
-        XCTAssertEqual(saved.map(kinds), [["budget", "total_balance", "cards"]])
+        XCTAssertEqual(saved.map(kinds), [["payments", "total_balance", "budget", "cards"]])
     }
 }

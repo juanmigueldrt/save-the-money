@@ -62,7 +62,9 @@ final class DashboardModel: ServerModel {
 
     static let starterName = "Diario"
     /// «Diario»: también es la plantilla de «Nuevo panel».
-    static func starterWidgets() -> [DashboardWidget] { WidgetKind.allCases.map { DashboardWidget($0, .wide) } }
+    static func starterWidgets() -> [DashboardWidget] {
+        [DashboardWidget(.totalBalance, .wide), DashboardWidget(.payments, .large), DashboardWidget(.budget, .wide), DashboardWidget(.cards, .wide)]
+    }
     /// Las tablas aún no están en el servidor.
     static let notAvailable = String(localized: "Todavía no se pueden guardar los cambios de los paneles. Vuelve a probar más adelante.")
     /// El tope de `position` en el servidor.

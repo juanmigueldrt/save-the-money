@@ -12,10 +12,11 @@ struct PanelCard: View {
 
     var body: some View {
         if isLoadingPanels {
-            CardSkeleton(context: context, title: kind.title)
+            CardSkeleton(context: context, title: kind.title, isCalendar: kind == .payments)
         } else {
             switch kind {
             case .totalBalance: BalanceCard(context: context, retry: retry)
+            case .payments: PaymentsPanelCard(context: context, retry: retry)
             case .budget: BudgetPanelCard(context: context, retry: retry)
             case .cards: CreditCardsPanelCard(context: context, retry: retry)
             }
@@ -220,7 +221,7 @@ private struct GroupBar: View {
 }
 
 /// La línea de abajo de un 1x1, con su icono.
-private struct CardNote: View {
+struct CardNote: View {
     let systemImage: String
     let text: String
 
