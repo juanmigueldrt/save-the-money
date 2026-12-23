@@ -4,34 +4,68 @@ import Foundation
 
 /// Lo que se tiene menos lo que se debe, con las cuentas no archivadas.
 /// Una cuenta con saldo negativo (tarjeta, préstamo, descubierto) cuenta como deuda.
+/// Lo que se tiene incluye la cartera de inversiones (`investments`), si se le pasan los activos.
 public struct NetWorthPoint: Hashable, Sendable, Identifiable {
     public var month: MonthKey
-    /// Suma de los saldos positivos.
+    /// Suma de los saldos positivos y de la cartera.
     public var assets: Money
     /// Suma de los saldos negativos, en positivo.
     public var liabilities: Money
+    /// La parte de `assets` que es la cartera: el valor de los activos que cuentan.
+    public var investments: Money
 
     public var net: Money { assets - liabilities }
     public var id: MonthKey { month }
 
-    public init(month: MonthKey, assets: Money, liabilities: Money) {
+    public init(month: MonthKey, assets: Money, liabilities: Money, investments: Money = .zero) {
         self.month = month
         self.assets = assets
         self.liabilities = liabilities
+        self.investments = investments
     }
 
-    public init(month: MonthKey, balances: [Money]) {
+    public init(month: MonthKey, balances: [Money], investments: Money = .zero) {
         self.init(month: month,
-                  assets: Money(minor: balances.filter { $0.minor > 0 }.reduce(0) { $0 + $1.minor }),
-                  liabilities: Money(minor: balances.filter { $0.minor < 0 }.reduce(0) { $0 - $1.minor }))
+                  assets: Money(minor: balances.filter { $0.minor > 0 }.reduce(0) { $0 + $1.minor } + investments.minor),
+                  liabilities: Money(minor: balances.filter { $0.minor < 0 }.reduce(0) { $0 - $1.minor }),
+                  investments: investments)
+    }
+}
+
+extension Portfolio {
+    /// Lo que el patrimonio necesita de la cartera para rehacerla en cualquier día.
+    struct Inputs {
+        var holdings: [Holding]
+        var trades: [InvestmentTrade]
+        var prices: [HoldingPrice]
     }
 }
 
 public enum NetWorth {
-    /// Patrimonio de hoy con los saldos actuales.
-    public static func current(accounts: [Account], balances: [UUID: Money], today: CalendarDay = CalendarDay()) -> NetWorthPoint {
-        let active = accounts.filter { !$0.isArchived && $0.includeInNetWorth }
-        return NetWorthPoint(month: MonthKey(today), balances: active.map { balances[$0.id] ?? $0.openingBalance })
+    /// Patrimonio de hoy con los saldos actuales y, si se pasan, los activos de la cartera.
+    ///
+    /// Regla del patrimonio con inversiones (la misma en Android, con vectores en `testdata/vectors/net_worth.json`;
+    /// decisión en docs/decisiones/patrimonio-con-inversiones.md):
+    /// - La cartera suma: valor de los activos no archivados con participaciones, al precio actual.
+    /// - Un activo situado en una cuenta sin «Contar en el patrimonio» no suma.
+    /// - El saldo de una cuenta de tipo «Inversión» no suma si su saldo lo incluye todo o está sin contestar,
+    ///   y hay algún activo en esa cuenta o en «Ninguna cuenta». Con «solo efectivo» suma, como las demás.
+    public static func current(accounts: [Account], balances: [UUID: Money], today: CalendarDay = CalendarDay(),
+                               holdings: [Holding] = [], trades: [InvestmentTrade] = []) -> NetWorthPoint {
+        let held = Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
+        let active = accounts.filter { !$0.isArchived && $0.includeInNetWorth && held.balanceCounts($0) }
+        return NetWorthPoint(month: MonthKey(today), balances: active.map { balances[$0.id] ?? $0.openingBalance },
+                             investments: held.value { $0.price })
+    }
+
+    /// Cuentas de tipo «Inversión» que hay que preguntar: sin contestar, activas, en el patrimonio y con algún
+    /// activo en ellas o en «Ninguna cuenta». Una pregunta por cuenta, en el orden en que llegan.
+    public static func unanswered(accounts: [Account], holdings: [Holding], trades: [InvestmentTrade]) -> [Account] {
+        let held = Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
+        return accounts.filter { account in
+            account.kind == .investment && account.balanceIncludes == nil && !account.isArchived
+                && account.includeInNetWorth && !held.balanceCounts(account)
+        }
     }
 
     /// Patrimonio al final de cada uno de los últimos `months` meses (el último, el de `through`),
@@ -42,40 +76,87 @@ public enum NetWorth {
     ///   movimiento si es anterior (movimientos importados): es el saldo de antes de todos sus movimientos.
     ///   Antes de eso la cuenta no existía y suma 0. Sin `createdAt` cuenta desde siempre.
     /// - Una cuenta archivada sigue en los meses que terminan antes del día en que se archivó.
-    /// - Las inversiones no suman: su valor no es el saldo de ninguna cuenta, no hay precio de cada fin
-    ///   de mes y el dinero de una cartera puede estar ya en una cuenta de inversión (se contaría dos veces).
-    public static func history(accounts: [Account], movements: [Movement], months: Int = 12,
-                               through: MonthKey) -> [NetWorthPoint] {
-        rebuilt(accounts: accounts, movements: movements, months: months, through: through)
+    /// - La cartera, con la regla de `current`, mirada a fin de cada mes: participaciones de ese día por el último
+    ///   precio conocido (`PriceHistory`). El mes `through` usa el precio actual de cada activo, como `current`.
+    public static func history(accounts: [Account], movements: [Movement], months: Int = 12, through: MonthKey,
+                               holdings: [Holding] = [], trades: [InvestmentTrade] = [],
+                               prices: [HoldingPrice] = []) -> [NetWorthPoint] {
+        rebuilt(accounts: accounts, movements: movements, months: months, through: through,
+                portfolio: Portfolio.Inputs(holdings: holdings, trades: trades, prices: prices))
     }
 
     /// Lo mismo con los movimientos reducidos de `FinanceService.movementAmounts`.
-    public static func history(accounts: [Account], amounts: [MovementAmount], months: Int = 12,
-                               through: MonthKey) -> [NetWorthPoint] {
-        rebuilt(accounts: accounts, movements: amounts, months: months, through: through)
+    public static func history(accounts: [Account], amounts: [MovementAmount], months: Int = 12, through: MonthKey,
+                               holdings: [Holding] = [], trades: [InvestmentTrade] = [],
+                               prices: [HoldingPrice] = []) -> [NetWorthPoint] {
+        rebuilt(accounts: accounts, movements: amounts, months: months, through: through,
+                portfolio: Portfolio.Inputs(holdings: holdings, trades: trades, prices: prices))
     }
 
-    private static func rebuilt<M: AccountAmount>(accounts: [Account], movements: [M], months: Int,
-                                                  through: MonthKey) -> [NetWorthPoint] {
+    private static func rebuilt<M: AccountAmount>(accounts: [Account], movements: [M], months: Int, through: MonthKey,
+                                                  portfolio: Portfolio.Inputs) -> [NetWorthPoint] {
+        let (holdings, trades) = (portfolio.holdings, portfolio.trades)
         let counted = accounts.filter(\.includeInNetWorth)
         let ids = Set(counted.map(\.id))
         let byAccount = Dictionary(grouping: movements.filter { ids.contains($0.accountId) }, by: \.accountId)
             .mapValues { $0.sorted { $0.bookedOn < $1.bookedOn } }
+        let series = Dictionary(holdings.map { ($0.id, PriceHistory.points(for: $0, prices: portfolio.prices, trades: trades)) },
+                                uniquingKeysWith: { first, _ in first })
         var points: [NetWorthPoint] = []
         for offset in stride(from: months - 1, through: 0, by: -1) {
             let month = through.adding(months: -offset)
             let lastDay = month.adding(months: 1).firstDay.adding(days: -1)
+            let held = Valuation(accounts: accounts, holdings: holdings, trades: trades, through: lastDay)
             let balances = counted.compactMap { account -> Money? in
                 if let archived = account.archivedAt, CalendarDay(archived) <= lastDay { return nil }
+                guard held.balanceCounts(account) else { return nil }
                 let done = (byAccount[account.id] ?? []).prefix { $0.bookedOn <= lastDay }
                 let opened = account.createdAt.map { CalendarDay($0) <= lastDay } ?? true
                 guard opened || !done.isEmpty else { return nil }
                 let moved = done.reduce(0) { $0 + $1.amount.minor }
                 return Money(minor: account.openingBalance.minor + moved, currency: account.currency)
             }
-            points.append(NetWorthPoint(month: month, balances: balances))
+            let investments = held.value { holding in
+                offset == 0 ? holding.price
+                    : PriceHistory.price(on: lastDay, in: series[holding.id] ?? [], fallback: holding.price)
+            }
+            points.append(NetWorthPoint(month: month, balances: balances, investments: investments))
         }
         return points
+    }
+
+    /// Los activos con participaciones un día (o hoy) y qué saldos de cuentas de inversión dejan de sumar por ellos.
+    struct Valuation {
+        /// Activos no archivados con participaciones, con cuántas.
+        var held: [(holding: Holding, quantity: Decimal)]
+        /// Los que suman: no están en una cuenta sin «Contar en el patrimonio».
+        var counted: [(holding: Holding, quantity: Decimal)]
+        /// Dónde están los activos con participaciones; nil = en «Ninguna cuenta» (o en una cuenta que no se conoce).
+        var locations: Set<UUID?>
+
+        init(accounts: [Account], holdings: [Holding], trades: [InvestmentTrade], through day: CalendarDay?) {
+            let byId = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            held = holdings.filter { !$0.isArchived }
+                .map { (holding: $0, quantity: Position.quantity(of: $0.id, in: trades, through: day)) }
+                .filter { $0.quantity > 0 }
+            // Un activo en otra moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera.
+            counted = held.filter { item in
+                item.holding.currency == AppRegion.currency
+                    && (item.holding.accountId.flatMap { byId[$0] }?.includeInNetWorth ?? true)
+            }
+            locations = Set(held.map { item in item.holding.accountId.flatMap { byId[$0] }?.id })
+        }
+
+        /// Si el saldo de la cuenta suma (regla 2 y 3 de la decisión).
+        func balanceCounts(_ account: Account) -> Bool {
+            guard account.kind == .investment, account.balanceIncludes != .cash else { return true }
+            return !locations.contains(account.id) && !locations.contains(nil)
+        }
+
+        /// Valor de los activos que suman, con el precio que se elija para cada uno.
+        func value(price: (Holding) -> Decimal) -> Money {
+            Money(minor: counted.reduce(0) { $0 + Money(decimal: $1.quantity * price($1.holding)).minor })
+        }
     }
 }
 
@@ -562,11 +643,41 @@ public enum MonthSummary {
     /// Cuánto ha cambiado el patrimonio en el mes del hogar de `today` hasta hoy: la suma de los movimientos
     /// de las cuentas que cuentan. Una cuenta archivada cuenta hasta el día en que se archivó (como `NetWorth.history`).
     /// Los traspasos entre cuentas propias se anulan solos.
+    ///
+    /// Con los activos, también el cambio de valor de la cartera desde el día antes de empezar el mes (si no,
+    /// comprar un fondo parecería una pérdida), y sin los movimientos de las cuentas de inversión cuyo saldo no
+    /// suma hoy o no sumaba al empezar el mes (regla de `NetWorth.current`); la que cambia entra o sale con su saldo. Mismos vectores que en Android (`net_worth.json`, `monthChange`).
     public static func netWorthChange(accounts: [Account], movements: [Movement],
-                                      today: CalendarDay = CalendarDay(), monthStartDay: Int = 1) -> Money {
-        let counted = Dictionary(accounts.filter(\.includeInNetWorth).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                                      today: CalendarDay = CalendarDay(), monthStartDay: Int = 1,
+                                      holdings: [Holding] = [], trades: [InvestmentTrade] = [],
+                                      prices: [HoldingPrice] = []) -> Money {
+        let now = NetWorth.Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
         let start = MonthKey.containing(today, startDay: monthStartDay).period(startDay: monthStartDay).lowerBound
-        return Money(minor: movements
+        let before = start.adding(days: -1)
+        let then = NetWorth.Valuation(accounts: accounts, holdings: holdings, trades: trades, through: before)
+        // Cuentas que suman hoy y también sumaban el día antes de empezar el mes: cuentan sus movimientos del mes.
+        let counted = Dictionary(accounts.filter { $0.includeInNetWorth && now.balanceCounts($0) && then.balanceCounts($0) }
+                                     .map { ($0.id, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        let series = Dictionary(holdings.map { ($0.id, PriceHistory.points(for: $0, prices: prices, trades: trades)) },
+                                uniquingKeysWith: { first, _ in first })
+        let portfolio = now.value { $0.price }.minor
+            - then.value { PriceHistory.price(on: before, in: series[$0.id] ?? [], fallback: $0.price) }.minor
+        // Una cuenta de inversión que empieza o deja de sumar dentro del mes (porque aparece o se vacía un activo):
+        // entra o sale con su saldo entero, como en `NetWorth.history`. Si no, «Este mes» no cuadraría con la evolución.
+        let switched = accounts.filter { account in
+            account.includeInNetWorth && account.archivedAt == nil && now.balanceCounts(account) != then.balanceCounts(account)
+        }.reduce(0) { sum, account in
+            let own = movements.filter { $0.accountId == account.id }
+            func balance(through day: CalendarDay) -> Int {
+                let done = own.filter { $0.bookedOn <= day }
+                let opened = account.createdAt.map { CalendarDay($0) <= day } ?? true
+                guard opened || !done.isEmpty else { return 0 }
+                return account.openingBalance.minor + done.reduce(0) { $0 + $1.amount.minor }
+            }
+            return now.balanceCounts(account) ? sum + balance(through: today) : sum - balance(through: before)
+        }
+        return Money(minor: portfolio + switched + movements
             .filter { movement in
                 guard let account = counted[movement.accountId], movement.bookedOn >= start, movement.bookedOn <= today else {
                     return false

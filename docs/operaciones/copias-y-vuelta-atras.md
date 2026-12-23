@@ -1,6 +1,7 @@
 # Copias de seguridad y vuelta atrás de migraciones
 
-Estado: procedimiento escrito, **restauración todavía sin probar** (ver «Prueba pendiente»).
+Estado: copia y restauración **probadas en local** con datos inventados; **sin probar en un
+proyecto real de Supabase** (ver «Prueba pendiente»).
 Ticket: ORC-73. Documentación de Supabase consultada el 26-11-2026:
 [Database Backups](https://supabase.com/docs/guides/platform/backups),
 [Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore),
@@ -75,21 +76,135 @@ automatizarlo.
 
 ## Hacer una copia lógica en local
 
-Necesita Docker en marcha y la contraseña de la base de datos. Guarda los ficheros en una carpeta
-dentro de un disco cifrado (FileVault basta), **fuera del repositorio**.
+Necesita Docker en marcha, `psql` (`brew install postgresql@17`) y la contraseña de la base de
+datos. Guarda los ficheros en una carpeta dentro de un disco cifrado (FileVault basta), **fuera del
+repositorio**.
+
+1. Crea la carpeta y guarda en ella, como `comprobar.sql`, la consulta de «Consulta de
+   comprobación».
+2. Haz la copia:
 
 ```sh
-CARPETA=~/CopiasSTM/$(date +%Y%m%d-%H%M)
-mkdir -p "$CARPETA" && cd "$CARPETA"
+# En la carpeta de la copia, por ejemplo ~/CopiasSTM/AAAAMMDD-HHMM
+psql -X "$URL_PRODUCCION" -v ON_ERROR_STOP=1 -f comprobar.sql > original.txt
 supabase db dump --remote="$URL_PRODUCCION" -f roles.sql --role-only
 supabase db dump --remote="$URL_PRODUCCION" -f schema.sql
-supabase db dump --remote="$URL_PRODUCCION" -f data.sql --use-copy --data-only
+supabase db dump --remote="$URL_PRODUCCION" -f data.sql --use-copy --data-only \
+  -x storage.buckets_vectors -x storage.vector_indexes
 supabase db dump --remote="$URL_PRODUCCION" -f history_schema.sql --schema supabase_migrations
 supabase db dump --remote="$URL_PRODUCCION" -f history_data.sql --use-copy --data-only --schema supabase_migrations
+supabase db dump --remote="$URL_PRODUCCION" -f auth_schema.sql --schema auth
+grep -E '^CREATE (OR REPLACE )?TRIGGER ' auth_schema.sql > auth_triggers.sql
+psql -X "$URL_PRODUCCION" -v ON_ERROR_STOP=1 -f comprobar.sql | diff original.txt - && echo "Sin cambios durante la copia"
 ```
+
+3. Sólo si el proyecto ya tiene `pg_cron` (desde `20261127090000_orc56_datos_al_salir.sql`), guarda
+   también sus tareas programadas:
+
+```sh
+psql -X "$URL_PRODUCCION" -v ON_ERROR_STOP=1 -At -o cron_jobs.sql \
+  -c "select format('select cron.schedule(%L, %L, %L);', jobname, schedule, command) from cron.job order by jobname"
+```
+
+Si no sale «Sin cambios durante la copia», alguien usó la app mientras tanto: repite la copia desde
+el principio.
+
+Lo que los volcados normales no traen y por eso se guarda aparte:
+
+- **`auth_triggers.sql`**: `schema.sql` no incluye el esquema `auth`, y con él se queda fuera
+  `on_auth_user_created`, el trigger de `auth.users` que crea el perfil de cada usuario nuevo. Este
+  fichero tiene que contenerlo; si está vacío, la copia no sirve. De `auth_schema.sql` no se
+  restaura nada más: las tablas de `auth` las crea Supabase.
+- **`cron_jobs.sql`**: `pg_cron` se vuelve a instalar con `schema.sql`, pero sin sus tareas. Tras
+  ORC-56 tiene que aparecer `orc56-purga-de-miembros-quitados`.
+
+`storage.buckets_vectors` y `storage.vector_indexes` se excluyen como indica la guía de Supabase
+enlazada arriba (consultada el 21-12-2026). La app no usa Storage.
 
 `$URL_PRODUCCION` es la cadena de conexión del *Session pooler* (panel: **Connect**). No la
 escribas en ningún fichero del repositorio. Borra las copias antiguas cuando ya no hagan falta.
+
+### Consulta de comprobación
+
+Sólo lee, y sólo devuelve recuentos, la suma de importes, nombres de tareas y huellas (`md5`), nunca
+filas. Se ejecuta igual en el proyecto original y en el restaurado: si los dos resultados son
+iguales, también lo son los permisos y las políticas de `public` y `private`, los triggers (también
+los de `auth`) y las tareas programadas. Usa órdenes de `psql`, así que no funciona pegada en el SQL
+Editor.
+
+```sql
+begin read only;
+set local search_path = '';
+select 'households' as tabla, count(*) from public.households
+union all select 'household_members', count(*) from public.household_members
+union all select 'accounts', count(*) from public.accounts
+union all select 'transactions', count(*) from public.transactions
+union all select 'categories', count(*) from public.categories
+union all select 'budgets', count(*) from public.budgets
+union all select 'recurring_series', count(*) from public.recurring_series
+union all select 'holdings', count(*) from public.holdings
+union all select 'investment_trades', count(*) from public.investment_trades
+union all select 'credit_cards', count(*) from public.credit_cards
+union all select 'auth.users', count(*) from auth.users;
+select sum(amount_minor) as suma_movimientos from public.transactions;
+select max(version) as ultima_migracion from supabase_migrations.schema_migrations;
+-- Permisos, triggers y políticas. `de_anon` cuenta los permisos del rol sin sesión.
+with permisos as (
+  select case c.relkind when 'S' then 'secuencias' else 'tablas y vistas' end as clase,
+         c.oid::regclass::text as objeto, c.relowner as dueno,
+         coalesce(c.relacl, acldefault(case c.relkind when 'S' then 's' else 'r' end::"char", c.relowner)) as acl
+  from pg_class c
+  where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
+    and c.relkind in ('r', 'p', 'v', 'm', 'S')
+  union all
+  select 'columnas', a.attrelid::regclass::text || '.' || a.attname, c.relowner, a.attacl
+  from pg_attribute a join pg_class c on c.oid = a.attrelid
+  where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace) and a.attacl is not null
+  union all
+  select 'funciones', p.oid::regprocedure::text, p.proowner, coalesce(p.proacl, acldefault('f', p.proowner))
+  from pg_proc p
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+  union all
+  select 'esquemas', n.nspname, n.nspowner, coalesce(n.nspacl, acldefault('n', n.nspowner))
+  from pg_namespace n where n.nspname in ('public', 'private')
+  union all
+  select 'por defecto', d.defaclnamespace::regnamespace::text || ' ' || d.defaclobjtype::text, d.defaclrole, d.defaclacl
+  from pg_default_acl d
+  where d.defaclrole = 'postgres'::regrole
+    and d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+), detalle as (
+  select 'permisos: ' || p.clase as clase, p.objeto, a.grantee = 'anon'::regrole as es_anon,
+         concat_ws(' ', p.objeto, p.dueno::regrole, a.grantee::regrole, a.privilege_type, a.is_grantable) as linea
+  from permisos p left join lateral aclexplode(p.acl) a on true
+  union all
+  select 'triggers', t.oid::text, false, pg_get_triggerdef(t.oid) || ' ' || t.tgenabled::text
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid
+  where not t.tgisinternal
+    and c.relnamespace in ('public'::regnamespace, 'private'::regnamespace, 'auth'::regnamespace)
+  union all
+  select 'políticas', p.oid::text, false,
+         concat_ws(' ', p.polrelid::regclass, p.polname, p.polcmd, p.polpermissive,
+                   (select string_agg(r::regrole::text, ',' order by r::regrole::text) from unnest(p.polroles) r),
+                   pg_get_expr(p.polqual, p.polrelid), '|', pg_get_expr(p.polwithcheck, p.polrelid))
+  from pg_policy p join pg_class c on c.oid = p.polrelid
+  where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
+  union all
+  select 'tablas con RLS', c.oid::text, false, concat_ws(' ', c.oid::regclass, c.relforcerowsecurity)
+  from pg_class c
+  where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace) and c.relrowsecurity
+)
+select clase, count(distinct objeto) as objetos, count(*) filter (where es_anon) as de_anon,
+       md5(string_agg(linea, E'\n' order by linea collate "C")) as huella
+from detalle group by clase order by clase collate "C";
+select count(*) as trigger_de_perfiles from pg_trigger
+where tgrelid = 'auth.users'::regclass and tgname = 'on_auth_user_created' and tgenabled = 'O';
+-- Tareas de pg_cron, si está instalado.
+select to_regclass('cron.job') is not null as hay_cron \gset
+\if :hay_cron
+select jobname, schedule, active, username, md5(command) as orden from cron.job order by jobname collate "C";
+\endif
+rollback;
+```
 
 ## Restaurar en un proyecto de pruebas, paso a paso
 
@@ -102,49 +217,59 @@ Se restaura siempre primero en un proyecto **nuevo y desechable**, nunca encima 
 3. Elige la copia:
    - **Desde una copia diaria (Pro o superior):** sigue
      [Duplicate Project](https://supabase.com/docs/guides/platform/clone-project) para restaurar la
-     copia elegida en el proyecto nuevo. Salta al paso 6.
+     copia elegida en el proyecto nuevo. Salta al paso 6. Como esta copia no trae `original.txt`,
+     sácalo ahora del proyecto real con `comprobar.sql`: los recuentos y la suma pueden diferir por
+     lo escrito después de la copia; lo demás tiene que ser igual, salvo que entre medias se haya
+     aplicado una migración.
    - **Desde una copia lógica:** usa los ficheros de la sección anterior.
 4. Toma la cadena de conexión del proyecto nuevo (*Session pooler*) en `$URL_PRUEBAS`.
    Comprueba dos veces que **no** es la del proyecto real.
-5. Restaura (necesita `psql`, `brew install postgresql@17`):
+5. Restaura, en la carpeta de la copia (necesita `psql`, `brew install postgresql@17`):
 
    ```sh
-   psql --single-transaction --variable ON_ERROR_STOP=1 \
-     --file roles.sql --file schema.sql \
+   psql -X --single-transaction --variable ON_ERROR_STOP=1 \
+     --file roles.sql \
+     --command 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM postgres, anon, authenticated, service_role' \
+     --command 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM postgres, anon, authenticated, service_role' \
+     --command 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM postgres, anon, authenticated, service_role' \
+     --file schema.sql \
      --command 'SET session_replication_role = replica' \
      --file data.sql \
+     --file auth_triggers.sql \
      --dbname "$URL_PRUEBAS"
-   psql --single-transaction --variable ON_ERROR_STOP=1 \
+   psql -X --single-transaction --variable ON_ERROR_STOP=1 \
      --file history_schema.sql --file history_data.sql \
      --dbname "$URL_PRUEBAS"
+   # Sólo si la copia tiene cron_jobs.sql:
+   psql -X --single-transaction --variable ON_ERROR_STOP=1 --file cron_jobs.sql --dbname "$URL_PRUEBAS"
    ```
+
+   Los tres `ALTER DEFAULT PRIVILEGES` van antes de `schema.sql` a propósito. Un proyecto nuevo puede
+   dar por defecto a `anon` y a los demás roles permisos sobre todo lo que se crea en `public`, y el
+   volcado añade los permisos del original pero no quita esos. Sin este paso, `anon` acaba pudiendo
+   llamar a funciones que el original le niega. `schema.sql` vuelve a poner al final los permisos
+   por defecto del original.
 
    `session_replication_role = replica` desactiva los triggers durante la carga (si no, por
    ejemplo, `households_seed_categories` volvería a crear categorías). Si falla por permisos de
    `supabase_admin` o `cli_login_postgres`, sigue la sección *Troubleshooting* de la guía de
    Supabase enlazada arriba.
-6. Comprueba la restauración. En los dos proyectos, en sólo lectura, compara los números:
+6. Comprueba la restauración con la misma consulta y compárala con el original:
 
-   ```sql
-   begin read only;
-   select 'households' as tabla, count(*) from public.households
-   union all select 'household_members', count(*) from public.household_members
-   union all select 'accounts', count(*) from public.accounts
-   union all select 'transactions', count(*) from public.transactions
-   union all select 'categories', count(*) from public.categories
-   union all select 'budgets', count(*) from public.budgets
-   union all select 'recurring_series', count(*) from public.recurring_series
-   union all select 'holdings', count(*) from public.holdings
-   union all select 'investment_trades', count(*) from public.investment_trades
-   union all select 'credit_cards', count(*) from public.credit_cards
-   union all select 'auth.users', count(*) from auth.users;
-   select sum(amount_minor) as suma_movimientos from public.transactions;
-   select max(version) as ultima_migracion from supabase_migrations.schema_migrations;
-   rollback;
+   ```sh
+   psql -X "$URL_PRUEBAS" -v ON_ERROR_STOP=1 -f comprobar.sql > restaurado.txt
+   diff original.txt restaurado.txt && echo "Igual que el original"
    ```
 
-   Los recuentos y la suma de importes (en céntimos, entera) tienen que ser iguales a los del
-   momento de la copia. La última migración tiene que ser la que esperabas.
+   Tiene que salir «Igual que el original». Mira además en `restaurado.txt` que
+   `trigger_de_perfiles` es 1 y que `ultima_migracion` es la que esperabas. Si hay diferencias:
+   - **Recuentos o suma de importes** (en céntimos, entera): faltan datos; la restauración no vale.
+   - **`permisos: …`**: algún rol tiene más o menos permisos que en el original. Si sube `de_anon`,
+     casi siempre es que faltó quitar los permisos por defecto del paso 5: repite en otro proyecto
+     nuevo.
+   - **`triggers`** o `trigger_de_perfiles` 0: falta `auth_triggers.sql`. Sin él, quien se registre
+     se queda sin perfil.
+   - **Tareas de `pg_cron`**: falta `cron_jobs.sql`.
 7. Apunta en el ticket (privado, nunca en un issue público) la fecha, la copia usada, cuánto
    tardó y si los números del paso 6 cuadraron.
 8. Borra el proyecto de pruebas y los ficheros locales de la copia, salvo que los quieras guardar
@@ -152,9 +277,16 @@ Se restaura siempre primero en un proyecto **nuevo y desechable**, nunca encima 
 
 ### Prueba pendiente
 
-Este procedimiento **no se ha probado todavía**: al escribirlo no había Docker en marcha ni un
-proyecto de pruebas, y no se tocó el proyecto real. Lo prueba el dueño una vez siguiendo los pasos
-de arriba, y entonces se quita esta sección y el «sin probar» del principio.
+**Probado en local** (21-12-2026), con la imagen `supabase/postgres` 17.11, las migraciones de este
+repositorio y datos inventados: la copia, la restauración como `postgres` en otra base vacía y la
+comparación, antes y después de aplicar las migraciones de ORC-56, ORC-59 y ORC-74. También se
+comprobó que la comparación detecta que falte cada una de estas cosas: los permisos por defecto
+retirados, el trigger y la tarea programada.
+
+**Sin probar en un proyecto real de Supabase:** la conexión por el *Session pooler*, los permisos de
+`postgres` sobre `auth` y `storage`, los permisos por defecto que trae un proyecto nuevo, la
+activación de `pg_cron` y restaurar desde una copia diaria. Lo prueba el dueño una vez siguiendo los
+pasos de arriba, y entonces se quita esta sección y el «sin probar» del principio.
 
 ## Volver atrás
 
@@ -317,8 +449,8 @@ from public.recurring_series;
 
 - **Confirmar el plan del proyecto real.** En Free no hay ninguna copia automática: cada despliegue
   necesita antes una copia lógica a mano. En Pro hay una diaria de los últimos 7 días.
-- **Probar una vez la restauración** con «Restaurar en un proyecto de pruebas». Crear un proyecto
-  de pruebas puede costar dinero según el plan.
+- **Probar una vez la restauración en un proyecto real de Supabase** con «Restaurar en un proyecto
+  de pruebas». Crear un proyecto de pruebas puede costar dinero según el plan.
 - **Revisar el primer despliegue** con estos pasos: si `supabase backups list` falla por permisos
   del token `SUPABASE_ACCESS_TOKEN` (necesita leer copias, `backups_read` en un token con
   permisos acotados), el despliegue avisa y sigue; hay que dar ese permiso al token para que la

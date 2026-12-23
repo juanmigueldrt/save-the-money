@@ -7,6 +7,15 @@ public enum AccountKind: String, Codable, CaseIterable, Sendable {
     public var isLiability: Bool { self == .creditCard || self == .loan }
 }
 
+/// Qué incluye el saldo de una cuenta de tipo «Inversión» (regla del patrimonio:
+/// docs/decisiones/patrimonio-con-inversiones.md). Sin contestar (`nil`) se trata como `everything`.
+public enum InvestmentBalance: String, Codable, CaseIterable, Sendable {
+    /// Solo el efectivo sin invertir: suman el saldo y la cartera.
+    case cash
+    /// Todo, también lo invertido: el saldo no suma; suma la cartera.
+    case everything
+}
+
 /// Cuenta de un hogar. `ownerId` nil significa compartida.
 public struct Account: Identifiable, Hashable, Codable, Sendable, Named, Archivable {
     public let id: UUID
@@ -24,14 +33,17 @@ public struct Account: Identifiable, Hashable, Codable, Sendable, Named, Archiva
     public var isDefault: Bool
     /// Si suma en el patrimonio neto.
     public var includeInNetWorth: Bool
+    /// Solo en las de tipo «Inversión»: qué incluye su saldo. Nil = sin contestar.
+    public var balanceIncludes: InvestmentBalance?
     /// Versión de la fila: el `updated_at` del servidor tal cual llegó (como `Movement.updatedAt`). Se devuelve igual al cambiarla.
     public var updatedAt: String?
 
     public init(id: UUID = UUID(), householdId: UUID, name: String, kind: AccountKind = .checking,
                 currency: String = AppRegion.currency, openingBalance: Money = .zero, ownerId: UUID? = nil,
                 archivedAt: Date? = nil, isDefault: Bool = false, includeInNetWorth: Bool = true,
-                createdAt: Date? = nil, updatedAt: String? = nil) {
+                createdAt: Date? = nil, updatedAt: String? = nil, balanceIncludes: InvestmentBalance? = nil) {
         self.updatedAt = updatedAt
+        self.balanceIncludes = balanceIncludes
         self.id = id
         self.householdId = householdId
         self.name = name
@@ -56,6 +68,7 @@ public struct Account: Identifiable, Hashable, Codable, Sendable, Named, Archiva
         case createdAt = "created_at"
         case isDefault = "is_default"
         case includeInNetWorth = "include_in_net_worth"
+        case balanceIncludes = "balance_includes"
         case updatedAt = "updated_at"
     }
 
@@ -72,6 +85,8 @@ public struct Account: Identifiable, Hashable, Codable, Sendable, Named, Archiva
         createdAt = try c.decodeIfPresent(ServerDate.self, forKey: .createdAt)?.date
         isDefault = try c.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
         includeInNetWorth = try c.decodeIfPresent(Bool.self, forKey: .includeInNetWorth) ?? true
+        // Un valor que esta versión no conoce cuenta como sin contestar: no se infla el patrimonio.
+        balanceIncludes = try c.decodeIfPresent(String.self, forKey: .balanceIncludes).flatMap(InvestmentBalance.init)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
     }
 
@@ -88,6 +103,7 @@ public struct Account: Identifiable, Hashable, Codable, Sendable, Named, Archiva
         try c.encodeIfPresent(createdAt.map(ServerDate.init), forKey: .createdAt)
         try c.encode(isDefault, forKey: .isDefault)
         try c.encode(includeInNetWorth, forKey: .includeInNetWorth)
+        try c.encodeIfPresent(balanceIncludes, forKey: .balanceIncludes)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
     }
 }

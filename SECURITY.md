@@ -9,8 +9,8 @@ la app viven en su dispositivo y en su proyecto de Supabase, protegidos por RLS.
   datos y los tokens `sbp_…`. Van sólo en los secretos de GitHub del repositorio.
 - `Config/Secrets.xcconfig` (URL y clave anon del proyecto real).
 - CSV de bancos, PDF o CSV exportados, copias de la base de datos o capturas con
-  datos reales. Los CSV sólo se permiten dentro de carpetas `Fixtures/` y deben
-  ser inventados.
+  datos reales. `.gitignore` sólo deja pasar los CSV que estén en una carpeta
+  `Fixtures/` (hoy no hay ninguna), y tienen que ser inventados.
 - Certificados y perfiles de firma de Apple.
 
 `.gitignore`, gitleaks (en pre-commit y en CI) y la protección de push de GitHub
@@ -22,8 +22,10 @@ Supabase en el momento: borrarlo del historial no basta.
 - Todas las tablas tienen RLS y el rol `anon` no tiene permisos sobre ninguna.
 - Cada tabla nueva llega con pruebas en `supabase/tests/database` que comprueban
   que otro hogar no puede leerla ni escribirla.
-- Las funciones `security definer` fijan `search_path = ''` y comprueban
-  `auth.uid()`.
+- Todas las funciones `security definer` fijan `search_path = ''`. Las que puede
+  llamar una persona con sesión usan `auth.uid()` para limitarse a lo que le
+  corresponde. Las internas (triggers y tareas de limpieza) no siempre lo usan, y
+  ni `anon` ni `authenticated` tienen permiso para ejecutarlas.
 - Las migraciones se aplican al proyecto real sólo desde GitHub Actions y con
   aprobación manual en el entorno `produccion`. Antes de aplicarlas, el despliegue
   lista las copias de seguridad y las migraciones pendientes, y se para si no puede
@@ -36,9 +38,9 @@ Regla decidida el 2026-11-27 (ORC-56). La aplica el servidor con un trigger, as�
 versiones antiguas de las apps. Pruebas: `supabase/tests/database/25_orc56_datos_al_salir.test.sql`.
 
 - **Sales por tu cuenta:** se borra en el momento todo lo que apuntaste en ese hogar (cuentas, movimientos,
-  categorías, presupuestos, metas, tarjetas, inversiones y pagos fijos). La app lo avisa antes y no se puede deshacer.
+  categorías, presupuestos, metas, tarjetas, inversiones, pagos fijos, paneles, préstamos y juntas). La app lo avisa antes y no se puede deshacer.
 - **Te quita el dueño:** dejas de ser miembro en el momento, pero tus datos se guardan 30 días. En ese plazo sólo tú
-  puedes exportar tus movimientos; nadie más los ve, tampoco el dueño. Si vuelves a entrar antes, los recuperas.
+  puedes exportar tus cuentas, categorías, movimientos, préstamos y juntas; nadie más los ve, tampoco el dueño. Si vuelves a entrar antes, los recuperas.
   A los 30 días ya no se pueden exportar y una tarea diaria los borra.
 - **Se borra tu usuario:** se borran todas tus filas de todos los hogares.
 
