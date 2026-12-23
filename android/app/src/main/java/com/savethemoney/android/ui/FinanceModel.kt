@@ -509,8 +509,8 @@ class FinanceModel(
         reloadAll()
     }
 
-    /** Marca un pago fijo como pagado y recarga saldos y movimientos. */
-    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge = escritura(::sinPantalla) {
+    /** Marca un pago fijo como pagado y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
+    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
         planning.markPaid(payment, accountId).also { reloadAll() }
     }
 

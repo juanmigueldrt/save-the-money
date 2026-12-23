@@ -151,6 +151,21 @@ class PlanningModel(
         }
         // Si alguno no se pudo enlazar (por ejemplo, otro dispositivo lo cambió antes), se vuelven a leer.
         if (stale) reloadCharges()
+        repairMoved()
+    }
+
+    /**
+     * Un [movePaid] cortado a la mitad deja el mismo movimiento en el cargo del día nuevo y en el del anterior: el que no es del
+     * día de su pago de una vez se salta. Nunca lanza.
+     */
+    private suspend fun repairMoved() {
+        for (item in series.filter { it.isOneOff }) {
+            val paid = charges.filter { it.seriesId == item.id && it.status == ChargeStatus.Confirmed && it.transactionId != null }
+            val current = paid.firstOrNull { it.due == item.startDay } ?: continue
+            for (old in paid.filter { it.id != current.id && it.transactionId == current.transactionId }) {
+                quietly { put(service.updateCharge(old, ChargeStatus.Skipped, null)) }
+            }
+        }
     }
 
     /** Nunca lanza: si no se pueden leer, se quedan los que había. */
@@ -171,9 +186,10 @@ class PlanningModel(
 
     /**
      * Crea el movimiento del cargo, con el importe, día, cuenta y categoría que se hayan puesto, y devuelve su id. Repetirlo sirve
-     * aunque el primer intento llegara y se perdiera la respuesta.
+     * aunque el primer intento llegara y se perdiera la respuesta. Nulo si ya estaba pagado con otro movimiento (uno importado, por
+     * ejemplo): está hecho, pero ese movimiento no es de este pago y no se puede deshacer desde aquí.
      */
-    suspend fun confirm(item: PendingCharge, draft: MovementDraft): String = escritura(::sinPantalla) {
+    suspend fun confirm(item: PendingCharge, draft: MovementDraft): String? = escritura(::sinPantalla) {
         draft.issue?.let { throw AppError.InvalidInput(it) }
         // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces.
         undone[item.id]?.let { service.deleteMovement(it) }
@@ -184,8 +200,9 @@ class PlanningModel(
             reloadCharges()
             val now = charges.firstOrNull { it.id == item.id }
             if (now == null || now.isPending) throw e
-            // Ya estaba pagado con ese importe: era este pago. Con otro, o saltado, lo cambió otro dispositivo.
-            return@escritura now.transactionId?.takeIf { now.amountMinor == draft.amountMinor } ?: throw AppError.MovementChanged
+            // Con otro importe, o saltado, lo cambió otro dispositivo.
+            val stored = now.transactionId?.takeIf { now.amountMinor == draft.amountMinor } ?: throw AppError.MovementChanged
+            return@escritura stored.takeIf { isOwn(it, draft) }
         }
         turns.changed(
             ::charges,
@@ -198,11 +215,25 @@ class PlanningModel(
         movement.id
     }
 
+    /** Si ese movimiento es el que iba a crear [draft]. El importe del cargo no lo dice: al emparejarlo con uno importado no cambia. */
+    private suspend fun isOwn(movementId: String, draft: MovementDraft): Boolean {
+        var own = false
+        // Si no se puede leer no se sabe: mejor no ofrecer borrarlo.
+        quietly {
+            own = service.movements(household.id, listOf(movementId)).any {
+                it.importHash == null && it.accountId == draft.accountId && it.day == draft.bookedOn &&
+                    it.amountMinor == draft.amountMinor && it.description == draft.description.trim()
+            }
+        }
+        return own
+    }
+
     /**
      * Marca un pago como pagado (o cobrado) desde [accountId], con el importe previsto. Si aún no había llegado su día, se apunta
-     * ahora su cargo y el movimiento lleva la fecha de hoy; si ya había pasado, la suya, como al confirmarlo.
+     * ahora su cargo y el movimiento lleva la fecha de hoy; si ya había pasado, la suya, como al confirmarlo. Nulo si queda pagado
+     * pero no hay nada que deshacer: su movimiento no es de este pago ([confirm]).
      */
-    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge = escritura(::sinPantalla) {
+    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
         val item = payment.series
         fun stored() = charges.firstOrNull { it.seriesId == item.id && it.due == payment.due }
         if (stored() == null) {
@@ -215,7 +246,7 @@ class PlanningModel(
         val draft = MovementDraft(accountId, item.categoryId, minOf(payment.due, today()), payment.amount, item.trimmedName)
         val movementId = confirm(PendingCharge(charge, item), draft)
         reschedule()
-        PaidCharge(charge.id, movementId)
+        movementId?.let { PaidCharge(charge.id, it) }
     }
 
     /**

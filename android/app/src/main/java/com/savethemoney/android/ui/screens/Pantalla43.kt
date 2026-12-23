@@ -102,8 +102,8 @@ private sealed interface CapaPagos {
     data class Aviso(val pago: ScheduledPayment) : CapaPagos
 }
 
-/** Lo último que se ha marcado: se queda en su sitio de la lista mientras se puede deshacer. */
-private class Marcado(val id: String, val nombre: String, val ingreso: Boolean, val paid: PaidCharge)
+/** Lo último que se ha marcado: se queda en su sitio de la lista mientras se ve el aviso. Sin [paid] no se puede deshacer. */
+private class Marcado(val id: String, val nombre: String, val ingreso: Boolean, val paid: PaidCharge?)
 
 /** 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. */
 @Composable
@@ -158,12 +158,12 @@ fun Pantalla43(nav: Nav) {
     val abreDia: (LocalDate) -> Unit = { tocado = if (porMes && tocado == it) null else it }
     val nuevo = { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
 
-    val duracion = duracionDeAviso(conBoton = marcado != null)
+    val duracion = duracionDeAviso(conBoton = marcado?.paid != null)
     LaunchedEffect(marcado, action.error) {
         if (marcado != null || action.error != null) {
             delay(duracion)
-            marcado = null
-            action.error = null
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
+            if (action.error != null) action.error = null else marcado = null
         }
     }
     val aviso: (@Composable () -> Unit)? = when {
@@ -173,10 +173,16 @@ fun Pantalla43(nav: Nav) {
         marcado != null -> {
             {
                 marcado?.let { hecho ->
-                    Snackbar(stringResource(if (hecho.ingreso) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre), stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
-                        action.run {
-                            finance.undoPaid(hecho.paid)
-                            marcado = null
+                    val texto = stringResource(if (hecho.ingreso) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre)
+                    val paid = hecho.paid
+                    if (paid == null) {
+                        Snackbar(texto, icon = Iconos.circleCheck)
+                    } else {
+                        Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
+                            action.run {
+                                finance.undoPaid(paid)
+                                marcado = null
+                            }
                         }
                     }
                 }
