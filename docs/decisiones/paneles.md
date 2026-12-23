@@ -37,7 +37,7 @@ Las claves de las tres funciones están en `testdata/vectors/rpc_paneles.json`, 
 - **Sin la migración aplicada** (`PGRST205`, `PGRST202`, `42P01` o `42883`): se ve y se edita el panel de partida, y al guardar dice que todavía no se puede. No bloquea nada más.
 - **Si los paneles no llegan** por otra causa: se ve el de partida sin poder editarlo, porque puede haber otros guardados.
 - **Más de dos tarjetas de contraste** en un panel: la tercera sale en blanco. Es cómo se pinta, no se guarda.
-- **Borrar un panel** no está en las apps: es una propuesta del diseño, sin aprobar.
+- **Borrar un panel** está aprobado por el dueño (2026-12-23). Android lo hace, con confirmación, y siempre queda uno; en iPhone y Mac está pendiente (ORC-445).
 
 ## Tipos de módulo
 
