@@ -69,7 +69,7 @@ struct PanelToolbar: ToolbarContent {
     }
 }
 
-private extension ToolbarContent {
+extension ToolbarContent {
     /// Los botones ya traen su fondo: desde macOS 26 el sistema les pondría otro de vidrio detrás.
     @ToolbarContentBuilder
     func withoutGlass() -> some ToolbarContent {

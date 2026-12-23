@@ -61,9 +61,9 @@ struct MoreView: View {
                     }
                 }
                 NavigationLink {
-                    RecurringView()
+                    PaymentsView()
                 } label: {
-                    Label(AppSection.subscriptions.title, systemImage: AppSection.subscriptions.systemImage)
+                    Label(AppSection.payments.title, systemImage: AppSection.payments.systemImage)
                 }
                 NavigationLink {
                     InvestmentsView()
