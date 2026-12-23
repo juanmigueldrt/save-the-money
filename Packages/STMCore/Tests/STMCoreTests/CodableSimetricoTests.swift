@@ -110,7 +110,7 @@ final class CodableSimetricoTests: XCTestCase {
                                             startsOn: day(2026, 11, 5), endsOn: day(2027, 11, 5), remindDaysBefore: 2,
                                             archivedAt: date("2026-11-04T10:00:00.010+00:00"), introAmount: Money(minor: 699),
                                             introCharges: 3, createsPending: false, pendingFrom: day(2026, 11, 1),
-                                            updatedAt: seen))
+                                            icon: "music.note", updatedAt: seen))
         try assertRoundTrip(RecurringSeries(householdId: home, name: "Música", amount: Money(minor: 1_199),
                                             startsOn: day(2026, 11, 5), remindDaysBefore: nil))
         try assertRoundTrip(RecurringCharge(householdId: home, seriesId: other, dueOn: day(2026, 11, 5),

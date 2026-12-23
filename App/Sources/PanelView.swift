@@ -70,6 +70,7 @@ struct PanelView: View {
                 case .budget: BudgetView()
                 case .cards: CreditCardsView()
                 case .savings: SavingsView(tab: .goals)
+                case .subscriptions: SubscriptionsView()
                 case .savingsPot, .savingsTurns: SavingsView(tab: .circles)
                 case .totalBalance: NetWorthView()
                 }

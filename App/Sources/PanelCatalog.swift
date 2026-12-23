@@ -38,6 +38,7 @@ extension WidgetKind {
         case .savings: AppSection.goals.title
         case .savingsPot: String(localized: "Junta, bote común")
         case .savingsTurns: String(localized: "Junta por turnos")
+        case .subscriptions: AppSection.subscriptions.title
         }
     }
 
@@ -52,6 +53,7 @@ extension WidgetKind {
         case .savings: String(localized: "Metas y juntas")
         case .savingsPot: String(localized: "Tu parte y lo que queda")
         case .savingsTurns: String(localized: "A quién le toca y cuándo cobras")
+        case .subscriptions: String(localized: "Por precio")
         }
     }
 
@@ -65,6 +67,7 @@ extension WidgetKind {
         case .compare: AppSection.compare.systemImage
         case .savings: AppSection.goals.systemImage
         case .savingsPot, .savingsTurns: "person.2"
+        case .subscriptions: AppSection.subscriptions.systemImage
         }
     }
 
@@ -77,6 +80,7 @@ extension WidgetKind {
         case .loans: .loans
         case .compare: .compare
         case .savings, .savingsPot, .savingsTurns: .goals
+        case .subscriptions: .subscriptions
         }
     }
 
@@ -84,7 +88,7 @@ extension WidgetKind {
         switch self {
         case .payments: .days
         case .compare: .bars
-        case .totalBalance, .budget, .cards, .loans, .savings, .savingsPot, .savingsTurns: .figures
+        case .totalBalance, .budget, .cards, .loans, .savings, .savingsPot, .savingsTurns, .subscriptions: .figures
         }
     }
 

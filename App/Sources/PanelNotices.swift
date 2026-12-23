@@ -200,7 +200,7 @@ private extension WidgetKind {
         switch self {
         case .totalBalance: Palette.texto
         case .payments, .budget: Palette.acento
-        case .cards, .loans, .compare: Palette.bordeControl
+        case .cards, .loans, .compare, .subscriptions: Palette.bordeControl
         case .savings, .savingsPot, .savingsTurns: Palette.lima
         }
     }

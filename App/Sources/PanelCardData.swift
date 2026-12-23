@@ -171,6 +171,16 @@ extension CircleProgress {
     }
 }
 
+extension SubscriptionList {
+    /// Con las que empiezan más adelante no está vacía, aunque aún no sumen.
+    @MainActor
+    static func state(_ planning: PlanningModel) -> CardState<SubscriptionList> {
+        guard planning.isLoaded else { return planning.loadError == nil || planning.isLoading ? .loading : .failed }
+        let list = planning.subscriptions
+        return list.isEmpty ? .empty : .ready(list)
+    }
+}
+
 extension Comparison {
     /// Vacía con menos de un mes de datos: no hay con qué comparar.
     @MainActor
