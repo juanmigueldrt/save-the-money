@@ -32,13 +32,13 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Btn
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.LargeTitle
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SemicircleGauge
@@ -75,13 +75,13 @@ fun Pantalla14(nav: Nav) {
     val lineas = report.lines.filter { it.category.budgetGroup != null }
     StmScreen(
         topBar = {
-            TopBar(null, navIcon = null) {
+            TopBar(null, onNav = nav::back) {
                 IconBtn(StmIcons.edit, { nav.go(Route.EditarPresupuesto) }, contentDescription = stringResource(R.string.presupuesto_editar_presupuesto))
                 IconBtn(StmIcons.moreVert, { eligiendo = true }, contentDescription = stringResource(R.string.comun_mas_opciones))
             }
             LargeTitle(stringResource(R.string.presupuesto_presupuesto), stringResource(R.string.presupuesto_plantilla, budgets.period.title, template.needs, template.wants, template.savings))
         },
-        bottomBar = { NavBar(Tab.Presupuesto, nav::tab) },
+        destino = Destino(Tab.Mas, nav),
         snackbar = budgets.error?.let { e -> { Snackbar(e) } },
         overlay = if (eligiendo) {
             {

@@ -82,7 +82,6 @@
     <string name="pantallas_no_se_encuentra_puede_que_se">No se encuentra. Puede que se haya borrado o que aún se esté cargando.</string>
 
     <!-- inicio -->
-    <string name="inicio_anadir_movimiento">Añadir movimiento</string>
     <string name="inicio_cuentas">Cuentas</string>
     <string name="inicio_anade_tu_primera_cuenta_para">Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco.</string>
     <string name="inicio_archivadas">Archivadas (%1$s)</string>
@@ -856,10 +855,19 @@
     <string name="invitar_unete_a_nuestro_hogar_en_save">Únete a nuestro hogar en Save the Money: %1$s (código %2$s)</string>
 
     <!-- mas -->
+    <string name="mas_ajustes">Ajustes</string>
+    <plurals name="mas_metas">
+        <item quantity="one">%1$d meta</item>
+        <item quantity="many">%1$d metas</item>
+        <item quantity="other">%1$d metas</item>
+    </plurals>
+    <string name="mas_presupuesto_detalle">Por categorías</string>
+    <string name="mas_tarjetas_detalle">Límites y próximos cargos</string>
+    <string name="mas_patrimonio">Patrimonio</string>
+    <string name="mas_patrimonio_detalle">Lo que tienes y lo que debes</string>
+    <string name="mas_hogar_detalle">Miembros e invitaciones</string>
     <string name="mas_tema">Tema</string>
     <string name="mas_recordarme_apuntar_gastos">Recordarme apuntar gastos</string>
-    <string name="mas_patrimonio_informes_y_score">Patrimonio, informes y score</string>
-    <string name="mas_inversiones">Inversiones</string>
     <string name="mas_datos">Datos</string>
     <string name="mas_pdf_de_pagos_del_mes">PDF de pagos del mes</string>
     <string name="mas_csv_para_excel">CSV para Excel</string>
@@ -1095,11 +1103,18 @@
     <string name="calculadora_calcular">Calcular</string>
 
     <!-- nav -->
-    <string name="nav_inicio">Inicio</string>
-    <string name="nav_presupuesto">Presupuesto</string>
-    <string name="nav_flujo">Flujo</string>
-    <string name="nav_metas">Metas</string>
+    <string name="nav_panel">Panel</string>
+    <string name="nav_pagos">Pagos</string>
     <string name="nav_mas">Más</string>
+    <string name="nav_con_pagos_por_confirmar">%1$s, hay pagos por confirmar</string>
+    <string name="anadir_gasto_detalle">Lo más usado</string>
+    <string name="anadir_ingreso_detalle">Nómina, venta o devolución</string>
+    <string name="anadir_pago">Pago</string>
+    <string name="anadir_pago_detalle">Se repite cada mes o cuando elijas</string>
+    <string name="anadir_suscripcion">Suscripción</string>
+    <string name="anadir_suscripcion_detalle">Mensual o anual</string>
+    <string name="anadir_meta">Meta</string>
+    <string name="anadir_meta_detalle">Para ahorrar por tu cuenta</string>
 
     <!-- bloqueo -->
     <string name="bloqueo_desbloquea_save_the_money">Desbloquea Save the Money</string>

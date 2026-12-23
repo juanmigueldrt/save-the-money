@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -43,10 +44,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -100,7 +99,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
-import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
@@ -167,11 +165,13 @@ fun Modifier.tapSelect(isSelected: Boolean, kind: Role, onClick: (() -> Unit)?):
 
 /**
  * Pantalla completa: barra superior, contenido desplazable, barra de navegación, FAB y capas
- * (hojas, diálogos, snackbar). El fondo es `surface`.
+ * (hojas, diálogos, snackbar). El fondo es `surface`. Con [destino], la barra de navegación flota sobre
+ * el contenido y su «+» abre «Añadir»; [bottomBar] es para las barras propias de una pantalla.
  */
 @Composable
 fun StmScreen(
     topBar: @Composable ColumnScope.() -> Unit = {},
+    destino: Destino? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     fab: (@Composable () -> Unit)? = null,
     snackbar: (@Composable () -> Unit)? = null,
@@ -181,9 +181,12 @@ fun StmScreen(
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var anadiendo by remember { mutableStateOf(false) }
+    val creando = anadiendo && destino != null
+    BackHandler(enabled = creando) { anadiendo = false }
     Box(Modifier.fillMaxSize().background(Stm.colors.surface)) {
         // Con una hoja o un diálogo encima, TalkBack no lee lo de debajo.
-        Column(Modifier.fillMaxSize().let { if (overlay != null) it.clearAndSetSemantics {} else it }) {
+        Column(Modifier.fillMaxSize().let { if (overlay != null || creando) it.clearAndSetSemantics {} else it }) {
             Column(Modifier.statusBarsPadding(), content = topBar)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val body = Modifier.fillMaxSize().let { if (scroll) it.verticalScroll(scrollState) else it }
@@ -192,19 +195,27 @@ fun StmScreen(
                     content()
                     // Espacio para que el FAB no tape lo último.
                     Spacer(Modifier.height(if (fab != null) 88.dp else 24.dp))
+                    // Y para que lo último se pueda subir por encima de la barra flotante.
+                    if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
                 }
-                Column(Modifier.align(Alignment.BottomEnd).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
+                val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
+                Column(Modifier.align(Alignment.BottomEnd).then(sobreBarra).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
                     fab?.invoke()
                     if (snackbar != null) {
                         Spacer(Modifier.height(12.dp))
                         snackbar()
                     }
-                    if (fab != null || snackbar != null) Spacer(Modifier.height(if (bottomBar == null) 16.dp else 0.dp))
+                    if (fab != null || snackbar != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
                 }
+                if (destino != null) BarraNavegacion(destino.tab, destino.nav::tab, { anadiendo = true }, Modifier.align(Alignment.BottomCenter))
             }
-            if (bottomBar != null) bottomBar() else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            when {
+                bottomBar != null -> bottomBar()
+                destino == null -> Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
         }
         overlay?.invoke(this)
+        if (creando) HojaCrear(destino.nav) { anadiendo = false }
     }
 }
 
@@ -756,52 +767,6 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier.fillMaxWidth(), colo
             }
         },
     )
-}
-
-// ───────────────────────── Navegación ─────────────────────────
-
-enum class Tab(@androidx.annotation.StringRes val label: Int, val route: Route) { Inicio(R.string.nav_inicio, Route.Inicio), Presupuesto(R.string.nav_presupuesto, Route.Presupuesto), Flujo(R.string.nav_flujo, Route.Flujo), Metas(R.string.nav_metas, Route.Metas), Mas(R.string.nav_mas, Route.Mas) }
-
-private val Tab.icon: Icono
-    get() = when (this) {
-        Tab.Inicio -> StmIcons.home
-        Tab.Presupuesto -> StmIcons.donutLarge
-        Tab.Flujo -> StmIcons.syncAlt
-        Tab.Metas -> StmIcons.flag
-        Tab.Mas -> StmIcons.moreHoriz
-    }
-
-/** «Barra de navegación» (80 dp + barra de gestos): el destino elegido, en contraste. */
-@Composable
-fun NavBar(selected: Tab?, onSelect: (Tab) -> Unit, badgeOnMore: Boolean = false) {
-    val c = Stm.colors
-    Column(Modifier.fillMaxWidth().background(c.surfaceContainer).navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 8.dp, vertical = 12.dp).selectableGroup()) {
-            Tab.entries.forEach { tab ->
-                val on = tab == selected
-                Column(
-                    Modifier.weight(1f).heightIn(min = 56.dp).tapSelect(on, Role.Tab, { onSelect(tab) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier.size(56.dp, 32.dp).clip(StmShapes.completo).let { if (on) it.background(c.primary) else it },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        StmIcon(tab.icon, if (on) c.onPrimary else c.onSurface, size = 22.dp)
-                        if (tab == Tab.Mas && badgeOnMore) {
-                            Box(Modifier.align(Alignment.TopStart).offset(36.dp, 4.dp).size(6.dp).clip(CircleShape).background(c.error))
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    // Encoge si no cabe: «Presupuesto» llena casi toda su celda. Con la letra al 200 % ni encogida cabe, y acaba en «…» en vez de cortada.
-                    BasicText(
-                        stringResource(tab.label), style = StmType.micro.copy(color = if (on) c.onSurface else c.onSurfaceVariant), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = StmType.micro.fontSize, stepSize = 0.5.sp),
-                    )
-                }
-            }
-        }
-    }
 }
 
 // ───────────────────────── Capas ─────────────────────────

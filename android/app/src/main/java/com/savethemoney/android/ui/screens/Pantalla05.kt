@@ -52,9 +52,8 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
-import com.savethemoney.android.ui.components.Fab
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.Snackbar
@@ -122,8 +121,9 @@ fun Pantalla05(nav: Nav) {
             }
             Spacer(Modifier.height(12.dp))
         },
-        bottomBar = {
-            if (seleccionando) {
+        destino = if (seleccionando) null else Destino(Tab.Movimientos, nav),
+        bottomBar = if (!seleccionando) null else {
+            {
                 BarraSeleccion(
                     marcados.size, todos = marcados.size == visibles.size && visibles.isNotEmpty(),
                     onTodos = { elegidos = if (marcados.size == visibles.size) emptySet() else visibles.map { it.id }.toSet() },
@@ -131,11 +131,8 @@ fun Pantalla05(nav: Nav) {
                     onEditar = { hoja = "masiva" },
                     onBorrar = { hoja = "borrar" },
                 )
-            } else {
-                NavBar(Tab.Inicio, nav::tab)
             }
         },
-        fab = if (seleccionando) null else { { Fab(stringResource(R.string.comun_anadir)) { nav.go(if (finance.activeAccounts.isEmpty()) Route.FormCuenta() else Route.FormMovimiento()) } } },
         snackbar = if (action.error != null) {
             { Snackbar(action.error!!) }
         } else if (!seleccionando && borrado != null) {

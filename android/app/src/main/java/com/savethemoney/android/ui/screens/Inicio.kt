@@ -48,8 +48,7 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
-import com.savethemoney.android.ui.components.Fab
-import com.savethemoney.android.ui.components.NavBar
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
@@ -122,12 +121,10 @@ fun Pantalla04(nav: Nav) {
         topBar = {
             if (panel.isEditing) CabeceraEdicion(panel.current.name, listo) else CabeceraPanel(panel, { capa = Capa.Paneles }) { capa = Capa.Nombre(panel.current) }
         },
-        bottomBar = {
-            if (panel.isEditing) BarraEdicion(panel) { capa = Capa.Anadir } else NavBar(Tab.Inicio, nav::tab, badgeOnMore = finance.planning.pending.isNotEmpty())
-        },
-        fab = if (panel.isEditing) null else {
-            { Fab(stringResource(R.string.inicio_anadir_movimiento)) { nav.go(if (finance.activeAccounts.isEmpty()) Route.FormCuenta() else Route.FormMovimiento()) } }
-        },
+        destino = if (panel.isEditing) null else Destino(Tab.Panel, nav),
+        bottomBar = if (panel.isEditing) {
+            { BarraEdicion(panel) { capa = Capa.Anadir } }
+        } else null,
         // El error al cambiar el nombre sale en su diálogo.
         snackbar = aviso?.takeIf { capa !is Capa.Nombre }?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(it) } } },
         overlay = capa?.let { abierta ->

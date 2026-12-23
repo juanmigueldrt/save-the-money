@@ -109,7 +109,7 @@ internal fun PieLista(finance: FinanceModel) {
 /** Barra de 05 y 08: atrás, título, filtros (con cuántos hay puestos) y más opciones. */
 @Composable
 internal fun MovimientosTopBar(nav: Nav, filtros: Int = 0, onFiltros: (() -> Unit)? = null, onMas: (() -> Unit)? = null) {
-    TopBar(stringResource(R.string.movimientos_movimientos), onNav = nav::back) {
+    TopBar(stringResource(R.string.movimientos_movimientos), navIcon = StmIcons.arrowBack.takeIf { nav.canGoBack }, onNav = nav::back) {
         Box {
             IconBtn(StmIcons.tune, onFiltros, tint = if (filtros > 0) Stm.colors.primary else Stm.colors.onSurfaceVariant, contentDescription = if (filtros > 0) stringResource(R.string.movimientos_filtros, filtros) else stringResource(R.string.movimientos_filtros_2))
             if (filtros > 0) {

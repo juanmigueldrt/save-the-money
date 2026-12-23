@@ -52,7 +52,7 @@ import com.savethemoney.android.ui.theme.StmType
 
 /** 21 Nuevo o editar pago fijo: tipo, importe, periodicidad, precio de oferta con contador de cargos y avisos. */
 @Composable
-fun Pantalla21(nav: Nav, seriesId: String?) {
+fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     val session = LocalSession.current
     val finance = session.finance ?: return
     val planning = finance.planning
@@ -61,7 +61,7 @@ fun Pantalla21(nav: Nav, seriesId: String?) {
     if (seriesId != null && editando == null) return NoEncontrado(nav)
     val base = editando
     val tipos = RecurringKind.entries
-    var kind by rememberSaveable(base) { mutableIntStateOf(tipos.indexOf(base?.kind ?: RecurringKind.Subscription)) }
+    var kind by rememberSaveable(base) { mutableIntStateOf(tipos.indexOf(base?.kind ?: nuevo ?: RecurringKind.Subscription)) }
     var name by rememberSaveable(base) { mutableStateOf(base?.name ?: "") }
     var amount by rememberSaveable(base) { mutableStateOf(base?.let { Money.format(it.amountMinor, symbol = false) } ?: "") }
     var cada by remember(base) { mutableStateOf(base?.recurrence ?: Recurrence.Monthly) }

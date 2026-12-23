@@ -8,7 +8,6 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.theme.Stm
@@ -41,6 +40,6 @@ class Ficha(
 val WidgetKind.ficha: Ficha
     get() = when (this) {
         WidgetKind.TotalBalance -> Ficha(R.string.panel_saldo_total, R.string.panel_saldo_total_detalle, Iconos.wallet, Tono.Normal) { it.go(Route.Patrimonio) }
-        WidgetKind.Budget -> Ficha(R.string.presupuesto_presupuesto, R.string.panel_presupuesto_detalle, Iconos.chartPie, Tono.Contraste) { it.tab(Tab.Presupuesto) }
+        WidgetKind.Budget -> Ficha(R.string.presupuesto_presupuesto, R.string.panel_presupuesto_detalle, Iconos.chartPie, Tono.Contraste) { it.go(Route.Presupuesto) }
         WidgetKind.Cards -> Ficha(R.string.tarjetas_tarjetas, R.string.panel_tarjetas_detalle, Iconos.creditCard, Tono.Normal) { it.go(Route.Tarjetas) }
     }

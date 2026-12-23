@@ -1,9 +1,10 @@
 package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.RecurringKind
 
 /**
- * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–48).
+ * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–49).
  *
  * Los argumentos son ids y enums, nunca filas, importes ni nombres: la pantalla busca la fila al pintarse, así ve siempre
  * lo último. Si el id ya no está (se borró o aún no ha cargado, p. ej. tras cerrar Android la app), la pantalla lo dice y
@@ -25,6 +26,7 @@ sealed class Route(val screen: Int) {
     /**
      * Nuevo o editar movimiento. [movementId] edita ese; si no, [accountId] es la cuenta preelegida y, en una transferencia,
      * [toAccountId] la de destino. [cardPayment]: el pago de la tarjeta [toAccountId], con su próximo cargo ya escrito.
+     * [income]: el nuevo empieza como ingreso.
      */
     data class FormMovimiento(
         val movementId: String? = null,
@@ -32,8 +34,9 @@ sealed class Route(val screen: Int) {
         val transfer: Boolean = false,
         val toAccountId: String? = null,
         val cardPayment: Boolean = false,
+        val income: Boolean = false,
     ) : Route(7) {
-        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$cardPayment")
+        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$cardPayment", "$income")
     }
     data class AccionesMovimiento(val movementId: String) : Route(8) {
         override val args get() = listOf(movementId)
@@ -64,8 +67,10 @@ sealed class Route(val screen: Int) {
     data object Informes : Route(18)
     data object Score : Route(19)
     data object PagosFijos : Route(20)
-    data class FormPagoFijo(val seriesId: String? = null) : Route(21) {
-        override val args get() = listOf(seriesId)
+
+    /** Nuevo pago fijo (del tipo [kind], si viene) o editar [seriesId]. */
+    data class FormPagoFijo(val seriesId: String? = null, val kind: RecurringKind? = null) : Route(21) {
+        override val args get() = listOf(seriesId, kind?.name)
     }
     data object Metas : Route(22)
     data class Meta(val goalId: String) : Route(23) {
@@ -118,6 +123,7 @@ sealed class Route(val screen: Int) {
     }
     data object ResumenSemanal : Route(47)
     data object NuevoPanel : Route(48)
+    data object Ajustes : Route(49)
 
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
@@ -126,7 +132,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 48
+        const val LAST = 49
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -139,7 +145,7 @@ sealed class Route(val screen: Int) {
                 4 -> Inicio
                 5 -> Movimientos
                 6 -> Cuenta(a[0]!!)
-                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict())
+                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict(), a[5]!!.toBooleanStrict())
                 8 -> AccionesMovimiento(a[0]!!)
                 9 -> FormCuenta(a[0], a[1]?.let(AccountKind::valueOf))
                 10 -> Tarjetas
@@ -153,7 +159,7 @@ sealed class Route(val screen: Int) {
                 18 -> Informes
                 19 -> Score
                 20 -> PagosFijos
-                21 -> FormPagoFijo(a[0])
+                21 -> FormPagoFijo(a[0], a[1]?.let(RecurringKind::valueOf))
                 22 -> Metas
                 23 -> Meta(a[0]!!)
                 24 -> FormMeta(a[0])
@@ -181,6 +187,7 @@ sealed class Route(val screen: Int) {
                 46 -> ConfirmarCargo(a[0]!!)
                 47 -> ResumenSemanal
                 48 -> NuevoPanel
+                49 -> Ajustes
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

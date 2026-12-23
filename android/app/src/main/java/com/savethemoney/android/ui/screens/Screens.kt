@@ -35,7 +35,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         Route.Informes -> Pantalla18(nav)
         Route.Score -> Pantalla19(nav)
         Route.PagosFijos -> Pantalla20(nav)
-        is Route.FormPagoFijo -> Pantalla21(nav, route.seriesId)
+        is Route.FormPagoFijo -> Pantalla21(nav, route.seriesId, route.kind)
         Route.Metas -> Pantalla22(nav)
         is Route.Meta -> Pantalla23(nav, route.goalId)
         is Route.FormMeta -> Pantalla24(nav, route.goalId)
@@ -70,6 +70,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.ConfirmarCargo -> Pantalla46(nav, route.chargeId)
         Route.ResumenSemanal -> Pantalla47(nav)
         Route.NuevoPanel -> Pantalla48(nav)
+        Route.Ajustes -> Pantalla49(nav)
     }
 }
 

@@ -34,14 +34,13 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.Fab
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -79,7 +78,8 @@ fun Pantalla20(nav: Nav) {
         topBar = {
             // En el diseño la fila mide 60 (no 64) y el título va justo debajo, sin subtítulo.
             Box(Modifier.fillMaxWidth().height(60.dp)) {
-                TopBar(null, onNav = nav::back) {
+                TopBar(null, navIcon = StmIcons.arrowBack.takeIf { nav.canGoBack }, onNav = nav::back) {
+                    IconBtn(StmIcons.add, { editar(null) }, contentDescription = stringResource(R.string.pagos_fijos_nuevo_pago))
                     IconBtn(StmIcons.calendarMonth, { nav.go(Route.Calendario) }, contentDescription = stringResource(R.string.calendario_calendario_de_pagos))
                     IconBtn(if (buscando) StmIcons.close else StmIcons.search, {
                         buscando = !buscando
@@ -93,8 +93,7 @@ fun Pantalla20(nav: Nav) {
                 Spacer(Modifier.height(16.dp))
             }
         },
-        bottomBar = { NavBar(Tab.Mas, nav::tab) },
-        fab = { Fab(stringResource(R.string.pagos_fijos_nuevo_pago)) { editar(null) } },
+        destino = Destino(Tab.Pagos, nav),
         snackbar = planning.error?.let { e -> { Snackbar(e) } },
     ) {
         StmCard {

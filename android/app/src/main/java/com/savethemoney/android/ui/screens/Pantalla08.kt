@@ -16,7 +16,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.NavBar
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
@@ -36,7 +36,7 @@ fun Pantalla08(nav: Nav, movementId: String) {
     }
     StmScreen(
         topBar = { MovimientosTopBar(nav) },
-        bottomBar = { NavBar(Tab.Inicio, nav::tab) },
+        destino = Destino(Tab.Movimientos, nav),
         overlay = if (confirmaTransferencia) {
             { DialogoBorrarTransferencia(m, finance, action, { confirmaTransferencia = false }) { nav.back() } }
         } else {

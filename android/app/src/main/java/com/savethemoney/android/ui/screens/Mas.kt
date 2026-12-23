@@ -2,6 +2,7 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,14 +32,20 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -47,12 +54,14 @@ import com.savethemoney.android.ui.theme.StmType
 
 // ───────────────────────── Piezas de estas pantallas ─────────────────────────
 
-/** Cabecera de Más opciones: barra vacía de 64 y título grande (152 dp en total). */
+/** Cabecera de una sección interior del rediseño: atrás y título. */
 @Composable
-internal fun MasHeader() {
-    Spacer(Modifier.height(88.dp))
-    Text(stringResource(R.string.comun_mas_opciones), Modifier.padding(start = 16.dp), style = StmType.headlineLarge, color = Stm.colors.onSurface)
-    Spacer(Modifier.height(24.dp))
+internal fun CabeceraInterna(titulo: String, onBack: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
+    Text(titulo, Modifier.weight(1f).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
 }
 
 /** Barra superior mediana (112 dp): fila de 60 con atrás y acciones, y título de 28 debajo. */
