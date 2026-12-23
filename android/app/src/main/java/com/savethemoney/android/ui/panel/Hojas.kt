@@ -80,6 +80,12 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
+/** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
+internal fun Modifier.anuncia(texto: String) = semantics {
+    liveRegion = LiveRegionMode.Polite
+    contentDescription = texto
+}
+
 /** Hoja del rediseño: título, línea de detalle y «Cerrar». Se desplaza si no cabe. TalkBack lee el [detalle] cuando cambia. */
 @Composable
 fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
@@ -90,7 +96,7 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
-                if (detalle != null) Text(detalle, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalle, color = Stm.tokens.texto2)
+                if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
             }
             BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), onDismiss)
         }
@@ -290,13 +296,20 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
         Column {
             fichas.forEach { (kind, titulo, detalle) ->
                 val ya = kind in puestas
+                val grande = LocalDensity.current.fontScale > LETRA_GRANDE
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconoGrande(kind.ficha.icono)
-                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                        Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
-                        Text(detalle, style = StmType.detalle, color = t.texto2)
+                    Row(
+                        Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
+                            Text(detalle, style = StmType.detalle, color = t.texto2)
+                            if (ya && grande) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
+                        }
+                        if (ya && !grande) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
                     }
-                    if (ya) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
                     BotonIcono(Iconos.plus, stringResource(R.string.panel_anadir_la, titulo), { onAdd(kind) }, tipo = if (ya) TipoBoton.Secundario else TipoBoton.Primario)
                 }
             }

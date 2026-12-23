@@ -8,6 +8,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -74,10 +74,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +88,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import com.savethemoney.android.R
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,10 +101,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -665,6 +668,8 @@ fun ListItem(
     onClick: (() -> Unit)? = null,
 ) {
     val minH = if (supporting == null) 56.dp else 72.dp
+    // Con letra grande no se corta nada: el texto ocupa las líneas que haga falta y el importe va debajo.
+    val grande = LocalDensity.current.fontScale > LETRA_GRANDE
     Row(
         modifier.fillMaxWidth().heightIn(min = minH).tap(onClick = onClick).padding(start = 16.dp, end = 24.dp, top = if (supporting == null) 8.dp else 12.dp, bottom = if (supporting == null) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -674,12 +679,13 @@ fun ListItem(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = if (grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             if (supporting != null) {
-                Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = supportingLines, overflow = TextOverflow.Ellipsis)
+                Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = if (grande) Int.MAX_VALUE else supportingLines, overflow = TextOverflow.Ellipsis)
             }
+            if (trailingText != null && grande) Text(trailingText, style = StmType.labelLarge, color = trailingColor)
         }
-        if (trailingText != null) {
+        if (trailingText != null && !grande) {
             Spacer(Modifier.width(16.dp))
             Text(trailingText, style = StmType.labelLarge, color = trailingColor, textAlign = TextAlign.End)
         }
@@ -789,11 +795,13 @@ fun Progress(
 
 // ───────────────────────── Capas ─────────────────────────
 
-/** «Velo» que cierra la capa al tocarlo. */
+/** «Velo» que cierra la capa al tocarlo o con Atrás. TalkBack lo lee «Cerrar». */
 @Composable
 fun BoxScope.Scrim(onDismiss: () -> Unit) {
+    BackHandler(onBack = onDismiss)
+    val cerrar = stringResource(R.string.panel_cerrar)
     Box(
-        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo)
+        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo).semantics { contentDescription = cerrar }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     )
 }
@@ -807,9 +815,9 @@ fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: ()
     Scrim(onDismiss)
     val shape = StmShapes.hoja
     Column(
-        Modifier.align(Alignment.BottomCenter).zIndex(2f).fillMaxWidth().shadow(8.dp, shape).clip(shape)
+        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().fillMaxWidth().shadow(8.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerLow)
-            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
@@ -870,7 +878,7 @@ fun BoxScope.StmDialog(
         // Con el teclado abierto, el diálogo se centra en lo que queda.
         Modifier.align(Alignment.Center).zIndex(2f).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
-            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .pointerInput(Unit) { detectTapGestures {} }
             .padding(24.dp),
         horizontalAlignment = if (icon != null) Alignment.CenterHorizontally else Alignment.Start,
     ) {
