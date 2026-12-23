@@ -1,0 +1,35 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/prestamos.md. A loan with a settled date is settled. Otherwise: agreed date before today = overdue; from today up to 14 days ahead = due; later, or with no agreed date = pending. Each side (owed_to_me, i_owe) lists its open loans by agreed date (no date last), then lent date, then person, and its settled ones by settled date, latest first. total is the sum of the open ones, integer cents, unsigned. people counts open names ignoring case and surrounding spaces. next is the first open loan whose agreed date is today or later. overdue lists the open ones already past.",
+  "today": "2026-12-21",
+  "loans": [
+    {"id": "marta", "direction": "owed_to_me", "person": "Marta", "amount": 8000, "lent": "2026-11-12", "due": "2026-12-31"},
+    {"id": "ivan", "direction": "owed_to_me", "person": "Iván", "amount": 4000, "lent": "2026-12-02", "due": "2027-01-15"},
+    {"id": "pablo", "direction": "owed_to_me", "person": "Pablo", "amount": 2500, "lent": "2026-10-03", "due": "2026-11-30", "settled": "2026-12-01"},
+    {"id": "nora", "direction": "owed_to_me", "person": "Nora", "amount": 1000, "lent": "2026-12-05", "settled": "2026-12-15"},
+    {"id": "sinfecha", "direction": "owed_to_me", "person": " marta ", "amount": 1505, "lent": "2026-09-01"},
+    {"id": "lucia", "direction": "i_owe", "person": "Lucía", "amount": 4500, "lent": "2026-11-28", "due": "2026-12-20"},
+    {"id": "hoy", "direction": "i_owe", "person": "Bruno", "amount": 300, "lent": "2026-12-10", "due": "2026-12-21"},
+    {"id": "catorce", "direction": "i_owe", "person": "Carla", "amount": 200, "lent": "2026-12-10", "due": "2027-01-04"},
+    {"id": "quince", "direction": "i_owe", "person": "Carla", "amount": 100, "lent": "2026-12-10", "due": "2027-01-05"}
+  ],
+  "vectors": [
+    {
+      "direction": "owed_to_me",
+      "open": [["marta", "due"], ["ivan", "pending"], ["sinfecha", "pending"]],
+      "settled": ["nora", "pablo"],
+      "total": 13505,
+      "people": 2,
+      "next": "marta",
+      "overdue": []
+    },
+    {
+      "direction": "i_owe",
+      "open": [["lucia", "overdue"], ["hoy", "due"], ["catorce", "due"], ["quince", "pending"]],
+      "settled": [],
+      "total": 5100,
+      "people": 3,
+      "next": "hoy",
+      "overdue": ["lucia"]
+    }
+  ]
+}

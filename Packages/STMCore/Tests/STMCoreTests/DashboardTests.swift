@@ -74,9 +74,9 @@ final class DashboardTests: XCTestCase {
     }
 
     func testFaltanLasTablasSoloConSusCodigos() {
-        for code in ["PGRST205", "PGRST202", "42P01", "42883"] { XCTAssertTrue(AppError.unknown(code).isMissingDashboards, code) }
-        XCTAssertFalse(AppError.unknown("42501").isMissingDashboards)
-        XCTAssertFalse(AppError.network.isMissingDashboards)
+        for code in ["PGRST205", "PGRST202", "42P01", "42883"] { XCTAssertTrue(AppError.unknown(code).isMissingOnServer, code) }
+        XCTAssertFalse(AppError.unknown("42501").isMissingOnServer)
+        XCTAssertFalse(AppError.network.isMissingOnServer)
     }
 
     // MARK: Servicio en memoria

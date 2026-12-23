@@ -88,14 +88,6 @@ public struct Dashboard: Identifiable, Hashable, Sendable, Named {
     }
 }
 
-extension AppError {
-    /// El servidor aún no tiene las tablas o las funciones de los paneles (su migración está sin aplicar).
-    public var isMissingDashboards: Bool {
-        guard case .unknown(let code) = self else { return false }
-        return ["PGRST205", "PGRST202", "42P01", "42883"].contains(code)
-    }
-}
-
 /// Dónde cae una tarjeta en la rejilla.
 public struct GridCell: Hashable, Sendable {
     public var column: Int

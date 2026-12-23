@@ -95,7 +95,7 @@ final class DashboardModel: ServerModel {
             Self.record(error, in: #function)
             loadError = message
             // Leídos una vez, sirven: la versión de cada uno evita pisar lo de otro dispositivo.
-            if status != .ready { status = (error as? AppError)?.isMissingDashboards == true ? .missing : .failed }
+            if status != .ready { status = (error as? AppError)?.isMissingOnServer == true ? .missing : .failed }
         }
     }
 

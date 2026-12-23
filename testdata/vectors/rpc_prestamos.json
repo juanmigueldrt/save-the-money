@@ -1,0 +1,7 @@
+{
+  "description": "ORC-428. Las funciones de 20261221110000_orc422_prestamos.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandan las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde la migración. Aparte de rpc_escrituras.json porque esa lista la exigen entera las pruebas de iPhone y Mac, que aún no llaman a estas funciones. Lo lee RpcPrestamosTest (Android).",
+  "functions": [
+    { "name": "create_loan", "keys": ["loan", "household", "loan_direction", "person_name", "amount", "lent", "due", "remind_me", "remark"] },
+    { "name": "update_loan", "keys": ["loan", "seen", "loan_direction", "person_name", "amount", "lent", "due", "remind_me", "settled", "remark"] }
+  ]
+}
