@@ -28,6 +28,14 @@ Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se r
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
+## Diferencias en iPhone y Mac
+
+La regla es la de arriba en las dos. Pendiente allí (ORC-427):
+
+- Un pago de una vez ya pagado que cambia de día no se mueve: en el día nuevo sale otra vez por pagar.
+- Si «Deshacer» no puede borrar el movimiento, vuelve a enlazar el cargo directamente. Si eso también falla, no recuerda el movimiento.
+- Repetir un pago que ya estaba hecho da un aviso, en vez de darlo por hecho, y «Deshacer» no comprueba que el movimiento sea el de ese pago.
+
 ## Pruebas
 
-`testdata/vectors/payment_status.json`. Android lo cumple (`PaymentSchedule.kt`). **Pendiente en iPhone y Mac:** estos estados y el nombre «Una vez»; hasta entonces un pago de una vez se ve allí como mensual con fecha de fin, y se cobra una sola vez igualmente.
+`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en Android.

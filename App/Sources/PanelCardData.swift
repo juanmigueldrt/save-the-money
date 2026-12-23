@@ -101,3 +101,25 @@ struct CardsCardData {
                                     total: cards.nextPaymentsTotal))
     }
 }
+
+/// Pagos fijos: el mes y la semana en curso, lo próximo por pagar y cuánto hay vencido.
+struct PaymentsCardData {
+    var today: CalendarDay
+    var month: Payments
+    var week: Payments
+    var next: ScheduledPayment?
+    var overdue: Int
+
+    /// Lo que queda por pagar esta semana: desde hoy o, si no, lo vencido.
+    var nextThisWeek: ScheduledPayment? { week.open.first { $0.due >= today } ?? week.open.first }
+
+    @MainActor
+    static func state(_ planning: PlanningModel) -> CardState<PaymentsCardData> {
+        guard planning.isLoaded else { return planning.loadError == nil || planning.isLoading ? .loading : .failed }
+        let today = planning.day, schedule = planning.schedule
+        let month = schedule.month(MonthKey(today))
+        guard planning.activeSeries.contains(where: { $0.kind != .income }) || !month.open.isEmpty || !month.paid.isEmpty else { return .empty }
+        return .ready(PaymentsCardData(today: today, month: month, week: schedule.week(today.startOfWeek), next: schedule.next,
+                                       overdue: schedule.overdue.count))
+    }
+}

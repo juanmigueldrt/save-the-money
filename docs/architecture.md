@@ -63,5 +63,5 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Dinero prestado](decisiones/prestamos.md) | Servidor y Android hechos; iPhone y Mac, pendientes |
 | [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; Android hecho; iPhone y Mac, pendientes |
 | [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos; servidor y Android hechos; iPhone y Mac, pendientes |
-| [Pagos](decisiones/pagos.md) | Hecho en Android; iPhone y Mac, pendientes |
+| [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
 | [Juntas](decisiones/juntas.md) | Servidor y Android hechos; iPhone y Mac, pendientes |
