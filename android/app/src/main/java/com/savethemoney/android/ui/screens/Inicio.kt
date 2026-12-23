@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Dashboard
+import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.ui.DashboardModel
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -65,6 +68,7 @@ import com.savethemoney.android.ui.panel.HojaAnadir
 import com.savethemoney.android.ui.panel.HojaDestino
 import com.savethemoney.android.ui.panel.HojaPaneles
 import com.savethemoney.android.ui.panel.HojaTarjeta
+import com.savethemoney.android.ui.panel.LocalEsqueletoYa
 import com.savethemoney.android.ui.panel.Mandos
 import com.savethemoney.android.ui.panel.Marco
 import com.savethemoney.android.ui.panel.Menu
@@ -73,7 +77,10 @@ import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.RejillaPanel
 import com.savethemoney.android.ui.panel.SeparadorMenu
 import com.savethemoney.android.ui.panel.Tarjeta
+import com.savethemoney.android.ui.panel.Tono
 import com.savethemoney.android.ui.panel.cara
+import com.savethemoney.android.ui.panel.cargando
+import com.savethemoney.android.ui.panel.esqueletoVisible
 import com.savethemoney.android.ui.panel.ficha
 import com.savethemoney.android.ui.panel.menuAbierto
 import com.savethemoney.android.ui.panel.repartoDeTonos
@@ -193,9 +200,7 @@ private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno
     RejillaPanel(panel.current.visible, scroll, if (panel.isEditing) panel::move else null, onDragging) { widget, grande, arrastrada, modifier ->
         val kind = widget.known ?: return@RejillaPanel
         val ficha = kind.ficha
-        val visibles = panel.current.visible
-        val tonos = repartoDeTonos(visibles.mapNotNull { it.known?.ficha?.tono })
-        val marco = Marco(widget.size, tonos.getOrElse(visibles.indexOfFirst { it.id == widget.id }) { ficha.tono }, grande)
+        val marco = marco(widget, panel.current.visible, grande)
         Tarjeta(
             kind.cara(marco, entorno), marco, modifier,
             mandos = if (panel.isEditing) Mandos(stringResource(ficha.titulo)) { onMenu(widget.id) } else null,
@@ -203,6 +208,54 @@ private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno
             onOpen = { ficha.abrir(entorno.nav) },
         )
     }
+
+/** El sitio de una tarjeta entre las [visibles] de su panel. */
+private fun marco(widget: DashboardWidget, visibles: List<DashboardWidget>, grande: Boolean): Marco {
+    val tonos = repartoDeTonos(visibles.mapNotNull { it.known?.ficha?.tono })
+    return Marco(widget.size, tonos.getOrElse(visibles.indexOfFirst { it.id == widget.id }) { Tono.Normal }, grande)
+}
+
+/**
+ * Inicio al abrir la app, antes de tener los datos: la misma pantalla con sus tarjetas en «Cargando». Hasta que llegan los
+ * paneles de [finance] se ve la forma del de partida.
+ */
+@Composable
+fun PanelAbriendo(finance: FinanceModel?) {
+    val partida = remember { DashboardModel.starterWidgets() }
+    val panel = finance?.dashboards?.takeIf { it.status != DashboardModel.Status.Loading }?.current
+    val widgets = panel?.visible ?: partida
+    val scroll = rememberScrollState()
+    // Se espera una vez por todas: si al llegar los paneles cambian las tarjetas, las barras no vuelven a apagarse.
+    val visible = esqueletoVisible()
+    StmScreen(
+        scrollState = scroll,
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (panel != null) {
+                        Text(panel.name, style = StmType.titulo, color = Stm.tokens.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else if (visible) {
+                        Box(Modifier.size(120.dp, 28.dp).clip(StmShapes.grafico).background(Stm.tokens.rellenoFuerte))
+                    }
+                }
+                BotonIcono(Iconos.ellipsis, "", {}, tipo = TipoBoton.Tarjeta)
+            }
+        },
+        // La barra se ve, pero aún no lleva a ningún sitio.
+        destino = Destino(Tab.Panel, remember { Nav(Route.Inicio) }),
+    ) {
+        CompositionLocalProvider(LocalEsqueletoYa provides visible) {
+            RejillaPanel(widgets, scroll, null) { widget, grande, _, modifier ->
+                val kind = widget.known ?: return@RejillaPanel
+                val marco = marco(widget, widgets, grande)
+                Tarjeta(kind.cargando(marco), marco, modifier)
+            }
+        }
+    }
+}
 
 @Composable
 private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre: () -> Unit) {

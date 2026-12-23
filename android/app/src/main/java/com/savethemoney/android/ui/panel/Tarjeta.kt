@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,7 +138,8 @@ fun Tarjeta(
 @Composable
 private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
     val tono = marco.tono
-    val titulo = stringResource(cara.titulo)
+    // Al editar, los botones dejan menos sitio: va el nombre corto, que además no cambia con los datos.
+    val titulo = mandos?.nombre ?: stringResource(cara.titulo)
     val mensaje = cara.tipo == TipoCara.Mensaje
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (marco.corta && mandos == null) 24.dp else 32.dp),
@@ -213,16 +215,23 @@ fun Hueco(size: WidgetSize, modifier: Modifier = Modifier) {
     }
 }
 
-/** El color de las barras de «Cargando», sin moverse ni brillar. Sale a los 300 ms, para no parpadear. */
+/** Las barras de «Cargando» salen ya, sin esperar: alguien ha esperado antes por todas. */
+val LocalEsqueletoYa = compositionLocalOf { false }
+
+/** Si toca enseñar «Cargando»: a los 300 ms, para no parpadear. */
 @Composable
-private fun colorEsqueleto(tono: Tono): Color {
+fun esqueletoVisible(): Boolean {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(300)
         visible = true
     }
-    return if (visible) tono.esqueleto else Color.Transparent
+    return visible || LocalEsqueletoYa.current
 }
+
+/** El color de las barras de «Cargando», sin moverse ni brillar. */
+@Composable
+private fun colorEsqueleto(tono: Tono): Color = if (esqueletoVisible()) tono.esqueleto else Color.Transparent
 
 @Composable
 private fun Barra(color: Color, modifier: Modifier, alto: Dp) = Box(modifier.height(alto).clip(StmShapes.grafico).background(color))
