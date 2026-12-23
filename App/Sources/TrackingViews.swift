@@ -68,8 +68,7 @@ struct NetWorthView: View {
                     projectionCard(projection)
                 }
 
-                accountsCard(title: String(localized: "Lo que tienes"), accounts: finance.activeAccounts.filter { !finance.balance(of: $0).isNegative })
-                accountsCard(title: String(localized: "Lo que debes"), accounts: finance.activeAccounts.filter { finance.balance(of: $0).isNegative })
+                AccountsCard()
 
                 Text("Se calcula con el saldo inicial de cada cuenta y sus movimientos. Las cuentas archivadas no cuentan.")
                     .font(Typography.footnote)
@@ -134,20 +133,5 @@ struct NetWorthView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func accountsCard(title: String, accounts: [Account]) -> some View {
-        if !accounts.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.s16) {
-                Text(title)
-                    .titleFont(.title2)
-                    .foregroundStyle(Palette.label)
-                ForEach(accounts) { account in
-                    AccountRow(account: account, balance: finance.balance(of: account))
-                }
-            }
-            .card()
-        }
     }
 }

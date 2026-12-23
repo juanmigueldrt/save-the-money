@@ -43,5 +43,5 @@ Sin activos, las funciones dan exactamente lo mismo que antes: los parámetros n
 ## Pendiente (tareas de pantallas)
 
 - Leer la columna: añadir `balance_includes` a las columnas que piden `SupabaseFinance.swift` y `SupabaseFinance.kt`. No se ha hecho aquí para que una app compilada desde `main` no pida una columna que producción aún no tiene. Hasta entonces las apps la ven siempre sin contestar.
-- Pasar activos, operaciones y precios a `NetWorth.current`, `NetWorth.history` y al cambio del mes en Patrimonio y Resumen. En Android, `FinanceModel.netThisMonth` puede pasar a usar `MonthSummary.netWorthChange`.
+- Pasar activos, operaciones y precios a `NetWorth.current`, `NetWorth.history` y al cambio del mes en Patrimonio y Resumen. En Android, Patrimonio ya lo hace (`FinanceModel.netWorth`); faltan el Resumen y iOS. `FinanceModel.netThisMonth` puede pasar a usar `MonthSummary.netWorthChange`.
 - La pregunta «¿El saldo de «Bróker» ya incluye tus inversiones?», con «Sí, todo» y «No, solo efectivo», y la fila «Qué incluye el saldo» en la cuenta. Guardan con `set_account_balance_includes`; «Deshacer» manda `null`. Cuando una app la llame, se añade a `testdata/vectors/rpc_escrituras.json`.

@@ -36,8 +36,9 @@ class TrackingModel(private val household: Household, private val service: Finan
 
     val latestScore: CreditScore? get() = scores.firstOrNull()
 
-    fun history(accounts: List<Account>, months: Int): List<NetWorthPoint> =
-        NetWorth.history(accounts, amounts, months, YearMonth.from(today()))
+    /** Con la cartera de [investments]. */
+    fun history(accounts: List<Account>, months: Int, investments: InvestmentModel): List<NetWorthPoint> =
+        NetWorth.history(accounts, amounts, months, YearMonth.from(today()), investments.holdings, investments.trades, investments.prices)
 
     /** Meses desde el primer movimiento hasta hoy, ambos incluidos. */
     val monthsWithData: Int get() {

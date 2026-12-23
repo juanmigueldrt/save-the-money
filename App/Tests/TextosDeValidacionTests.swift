@@ -43,6 +43,15 @@ final class TextosDeValidacionTests: XCTestCase {
         pin(Budget(householdId: home, period: period, warnPercent: 40).issue?.text, "El aviso tiene que estar entre el 50 % y el 100 %.")
     }
 
+    func testPanel() {
+        func panel(_ name: String, widgets: Int = 0) -> Dashboard {
+            Dashboard(householdId: home, name: name, widgets: (0..<widgets).map { _ in DashboardWidget(.cards, .small) })
+        }
+        pin(panel(" ").issue?.text, "Ponle un nombre al panel.")
+        pin(panel(String(repeating: "a", count: 25)).issue?.text, "El nombre puede tener como mucho 24 letras.")
+        pin(panel("Casa", widgets: 51).issue?.text, "Un panel tiene como mucho 50 tarjetas.")
+    }
+
     func testFilasDelCSV() {
         let table = CSVTable(rows: [["32/13/2026", "x", "1,00", ""], ["01/06/2026", "x", "1,00", "2,00"], ["01/06/2026", "x", "", ""]],
                              delimiter: ";")
