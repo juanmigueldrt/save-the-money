@@ -19,6 +19,8 @@ final class CreditCardModel: ServerModel {
     private(set) var installments: [CardInstallment] = []
     private(set) var movements: [UUID: [Movement]] = [:]
     private(set) var summaries: [UUID: CreditCardSummary] = [:]
+    /// Las condiciones de las tarjetas han llegado alguna vez.
+    private(set) var isLoaded = false
     var isLoading = false
     var error: String?
     @ObservationIgnored var turns = ReadTurns()
@@ -113,6 +115,7 @@ final class CreditCardModel: ServerModel {
         }
         // Cancelada, no cambia nada: ni el resumen ni los avisos.
         guard !Task.isCancelled else { return }
+        if succeeded { isLoaded = true }
         // Si la carga falla, el resumen se ve igual, pero los avisos ya programados no se tocan.
         await recompute(rescheduling: succeeded)
     }

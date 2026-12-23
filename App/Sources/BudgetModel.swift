@@ -3,7 +3,7 @@ import Observation
 import STMCore
 
 /// Presupuesto y flujo de caja del periodo elegido (de un cobro al siguiente). Lo comparten
-/// la pantalla de presupuesto, la de flujo y el Resumen, para que todas miren el mismo periodo.
+/// la pantalla de presupuesto, la de flujo y el panel, para que todas miren el mismo periodo.
 @Observable
 @MainActor
 final class BudgetModel: ServerModel {
@@ -26,6 +26,8 @@ final class BudgetModel: ServerModel {
     /// Movimientos de este periodo y de los 3 anteriores (para arrastre y presupuesto inteligente).
     private(set) var movements: [Movement] = []
     private(set) var extraBudgets: [ExtraBudget] = []
+    /// El periodo que ya se ha cargado; nil si aún no ha llegado ninguno.
+    private var loadedPeriod: BudgetPeriod?
     var isLoading = false
     var error: String?
     @ObservationIgnored var turns = ReadTurns()
@@ -94,6 +96,8 @@ final class BudgetModel: ServerModel {
     }
 
     var isCurrentPeriod: Bool { period.contains(today()) }
+    /// Hay datos del periodo en pantalla, no de otro que se veía antes.
+    var isLoaded: Bool { loadedPeriod == period }
 
     func showPrevious() async { await show(schedule.period(before: period)) }
     func showNext() async { await show(schedule.period(after: period)) }
@@ -136,6 +140,7 @@ final class BudgetModel: ServerModel {
             store(latest, in: \.previousBudget, turn: turn)
             store(list, in: \.movements, turn: turn)
             store(extraList, in: \.extraBudgets, turn: turn)
+            store(period, in: \.loadedPeriod, turn: turn)
         }
     }
 
