@@ -1,6 +1,6 @@
 # Paneles y módulos por persona (ORC-421)
 
-Estado: servidor hecho (`20261221090000_orc421_paneles.sql`, pruebas en `28_orc421_paneles.test.sql`). iPhone y Mac lo usan (ORC-425), con cinco tarjetas: `total_balance`, `payments`, `budget`, `cards` y `loans`; el resto son de ORC-427. Android lo hace en ORC-426.
+Estado: servidor hecho (`20261221090000_orc421_paneles.sql`, pruebas en `28_orc421_paneles.test.sql`). iPhone y Mac lo usan (ORC-425), con seis tarjetas: `total_balance`, `payments`, `budget`, `cards`, `loans` y `compare`; el resto son de ORC-427. Android lo hace en ORC-426.
 
 ## Qué se guarda
 
