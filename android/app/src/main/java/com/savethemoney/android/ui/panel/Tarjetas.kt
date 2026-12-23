@@ -105,7 +105,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
         ) { datos -> Cara(titulo(marco), extra = Fechas.mesTitulo(datos.today).takeIf { marco.alta }) { Pagos(datos, marco) } }
         WidgetKind.Loans -> cara(
-            marco, entorno, datosPrestado(finance), FormaEsqueleto.Cuentas, R.string.prestado_no_llegan,
+            marco, entorno, datosPrestado(finance), R.string.prestado_no_llegan,
             Vacia(R.string.prestado_nadie_debe_nada, R.string.panel_apunta_lo_que_prestes, R.string.panel_apuntar) { nav.go(Route.FormPrestamo()) },
         ) { datos -> Cara(ficha.titulo) { Prestado(datos, marco) { nav.go(Route.FormPrestamo()) } } }
     }
@@ -118,6 +118,7 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.Budget -> FormaEsqueleto.Grupos
         WidgetKind.Cards -> FormaEsqueleto.Tarjetas
         WidgetKind.Payments -> FormaEsqueleto.Calendario
+        WidgetKind.Loans -> FormaEsqueleto.Cuentas
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }
