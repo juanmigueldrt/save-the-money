@@ -25,8 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -246,8 +250,8 @@ fun Pantalla18(nav: Nav) {
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LegendItem(c.tertiary, stringResource(R.string.informes_ingresos))
-                LegendItem(c.primary, stringResource(R.string.informes_gastos))
+                LegendItem(Stm.tokens.lima, stringResource(R.string.informes_ingresos))
+                LegendItem(Stm.tokens.acento, stringResource(R.string.informes_gastos))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -315,20 +319,25 @@ private fun textoIngresosGastos(ingresos: SpendingReport, gastos: SpendingReport
 }
 
 /**
- * Barras agrupadas de 148 dp: 3 guías, por mes una barra de ingresos (`tertiary`) y otra de gastos
- * (`primary`) de 14 dp separadas 4, con grupos cada 58 dp desde x = 13. Alturas en dp.
+ * Barras agrupadas de 148 dp: 3 guías, por mes una barra de ingresos (`lima`) y otra de gastos
+ * (`acento`) de 14 dp, con borde y solo las esquinas de arriba redondeadas, separadas 4, con grupos cada 58 dp desde x = 13. Alturas en dp.
  */
 @Composable
 private fun GroupedBars(income: List<Float>, spending: List<Float>) {
-    val c = Stm.colors
+    val t = Stm.tokens
     Canvas(Modifier.fillMaxWidth().height(148.dp)) {
         val u = 1.dp.toPx()
-        repeat(3) { i -> drawRect(c.outlineVariant, Offset(0f, size.height * i / 3f), Size(size.width, u)) }
-        fun bar(x: Float, h: Float, color: Color) =
-            drawRoundRect(color, Offset(x * u, size.height - h * u), Size(14 * u, h * u), CornerRadius(4 * u))
+        repeat(3) { i -> drawRect(t.borde, Offset(0f, size.height * i / 3f), Size(size.width, u)) }
+        fun bar(x: Float, h: Float, color: Color) {
+            if (h <= 0f) return
+            val r = CornerRadius(minOf(6f, h) * u)
+            val barra = Path().apply { addRoundRect(RoundRect(Rect(Offset(x * u, size.height - h * u), Size(14 * u, h * u)), topLeft = r, topRight = r)) }
+            drawPath(barra, color)
+            drawPath(barra, t.texto, style = Stroke(u))
+        }
         income.indices.forEach { i ->
-            bar(13f + 58f * i, income[i], c.tertiary)
-            bar(31f + 58f * i, spending[i], c.primary)
+            bar(13f + 58f * i, income[i], t.lima)
+            bar(31f + 58f * i, spending[i], t.acento)
         }
     }
 }

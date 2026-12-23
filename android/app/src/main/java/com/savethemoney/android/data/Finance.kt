@@ -39,9 +39,26 @@ data class Account(
     @SerialName("include_in_net_worth") val includeInNetWorth: Boolean = true,
     /** Versión de la fila: el `updated_at` del servidor tal cual llegó (como [Movement.updatedAt]). Se devuelve igual al cambiarla. */
     @SerialName("updated_at") val updatedAt: String? = null,
+    /** Solo en las de tipo «Inversión»: qué incluye su saldo, tal cual llega ("cash" o "everything"). Nulo = sin contestar. */
+    @SerialName("balance_includes") val balanceIncludes: String? = null,
 ) {
     val isArchived: Boolean get() = archivedAt != null
     val isShared: Boolean get() = ownerId == null
+
+    /** Un valor que esta versión no conoce cuenta como sin contestar: no se infla el patrimonio. */
+    val investmentBalance: InvestmentBalance? get() = InvestmentBalance.entries.firstOrNull { it.wire == balanceIncludes }
+}
+
+/**
+ * Qué incluye el saldo de una cuenta de tipo «Inversión» (regla del patrimonio:
+ * docs/decisiones/patrimonio-con-inversiones.md). Sin contestar se trata como [Everything].
+ */
+enum class InvestmentBalance(val wire: String) {
+    /** Solo el efectivo sin invertir: suman el saldo y la cartera. */
+    Cash("cash"),
+
+    /** Todo, también lo invertido: el saldo no suma; suma la cartera. */
+    Everything("everything"),
 }
 
 @Serializable

@@ -1,12 +1,16 @@
 # Save the Money
 
-App de presupuesto personal para dos personas que comparten hogar: cuentas,
-movimientos, presupuesto 50/30/20, flujo de caja, suscripciones, metas de ahorro
-y de deudas. Nativa en SwiftUI para iPhone y Mac, y en Kotlin con Jetpack Compose
-para Android, con Supabase de backend.
+App de presupuesto personal, pensada para dos personas que comparten hogar (el
+servidor no fija un máximo de miembros). Cada una ve y cambia sólo lo que ha
+creado; [compartir algo concreto](docs/decisiones/compartir-entre-miembros.md)
+está diseñado, pero no hecho.
+
+Incluye cuentas, movimientos, presupuesto 50/30/20, flujo de caja, suscripciones,
+metas de ahorro y de deudas. Nativa en SwiftUI para iPhone y Mac, y en Kotlin con
+Jetpack Compose para Android, con Supabase de backend.
 
 > Este repositorio es público. No contiene claves ni datos de nadie: todo lo que
-> hay en `Fixtures/` y en las pruebas es inventado. Lee [SECURITY.md](SECURITY.md)
+> hay en `testdata/` y en las pruebas es inventado. Lee [SECURITY.md](SECURITY.md)
 > antes de contribuir.
 
 ## Estructura
@@ -21,7 +25,7 @@ para Android, con Supabase de backend.
 | `supabase/` | Migraciones SQL, políticas RLS y sus pruebas pgTAP en `tests/database/` |
 | `testdata/vectors/` | Vectores de prueba compartidos por iOS y Android (ver abajo) |
 | `Config/` | Ajustes de compilación; los secretos van en `Secrets.xcconfig`, que git ignora |
-| `.github/workflows/` | CI (`ci.yml`) y aplicación de migraciones (`deploy-db.yml`) |
+| `.github/workflows/` | CI (`ci.yml`), aplicación de migraciones (`deploy-db.yml`) y medición de carga, sólo a mano (`medicion.yml`) |
 
 ## Empezar en el Mac
 
@@ -77,6 +81,12 @@ Las líneas base de Android Lint y ktlint (`android/app/lint-baseline.xml` y
 `android/app/config/ktlint/baseline.xml`) ocultan los avisos que ya había: sólo
 fallan los nuevos.
 
+## Versiones
+
+Cada app lleva su propio número de versión y hoy no coinciden: el de iPhone y Mac es
+`MARKETING_VERSION`, en `project.yml`, y el de Android es `appVersionName`, en
+`android/app/build.gradle.kts`.
+
 ## Base de datos
 
 `supabase start` levanta Postgres, Auth y Studio en Docker. `supabase test db`
@@ -86,9 +96,13 @@ funciones SQL. Las migraciones de producción sólo se aplican desde GitHub Acti
 
 ## Pruebas compartidas y CI
 
-Los archivos de `testdata/vectors/` los leen `SharedVectorsTests.swift` (STMCore) y
-`SharedVectorsTest.kt` (Android). Si un comportamiento debe ser igual en las dos
-plataformas, añade el caso ahí, no dos pruebas separadas.
+Casi todos los archivos de `testdata/vectors/` los leen `SharedVectorsTests.swift`
+(STMCore) y `SharedVectorsTest.kt` (Android). Dos tienen pruebas propias en STMData
+y en Android, y además los usan los scripts de `supabase/tests/api/` contra un
+PostgREST real: `postgrest_filters.json` y `rpc_escrituras.json`.
+
+Si un comportamiento debe ser igual en las dos plataformas, añade el caso en
+`testdata/vectors/`, no dos pruebas separadas.
 
 `ci.yml` ejecuta seis trabajos en cada PR:
 
@@ -96,8 +110,8 @@ plataformas, añade el caso ahí, no dos pruebas separadas.
 | --- | --- | --- |
 | Secretos | gitleaks en todo el historial | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --verbose` |
 | STMCore (Linux) | pruebas y cobertura de `STMCore` | `swift test --package-path Packages/STMCore` |
-| Supabase | migraciones y RLS | `supabase start` y `supabase test db` |
-| App (iOS y macOS) | compilación para iPhone y pruebas en Mac | comandos de arriba |
+| Supabase | migraciones, RLS y llamadas de las apps por PostgREST | `supabase start`, `supabase test db`, `python3 supabase/tests/api/filtros_postgrest.py` y `python3 supabase/tests/api/escrituras_idempotentes.py` |
+| App (iOS y macOS) | pruebas de `STMData`, compilación para iPhone y pruebas en Mac | `swift test --package-path Packages/STMData` y los comandos de arriba |
 | Android | pruebas unitarias, Lint y ktlint | `./gradlew testDebugUnitTest lintDebug` y `./gradlew ktlintCheck` |
 | SwiftLint | estilo de Swift con `--strict` | `docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/realm/swiftlint:0.65.0 lint --strict` |
 
@@ -109,3 +123,5 @@ rutas bajo `/repo`, por eso CI y el comando de arriba montan el repo en esa ruta
 El diseño sigue el manual "Estilo Monarch" v2. Los títulos usan Source Serif 4
 (licencia SIL OFL 1.1), incluida en `Packages/STMUI/Sources/STMUI/Fonts`; el resto
 del texto usa la fuente del sistema (SF Pro) con Dynamic Type.
+Android usa Inter (también SIL OFL 1.1), con su licencia en
+`android/app/src/main/assets/licencias`.

@@ -424,6 +424,7 @@
     <string name="periodos_de">%1$s de %2$s</string>
     <string name="periodos_del_al">Del %1$s al %2$s</string>
     <string name="periodos_desde_el_sin_fecha_de_fin">Desde el %1$s, sin fecha de fin</string>
+    <string name="periodos_favorito">%1$s · favorito</string>
 
     <!-- presupuesto -->
     <string name="presupuesto_de">de %1$s</string>

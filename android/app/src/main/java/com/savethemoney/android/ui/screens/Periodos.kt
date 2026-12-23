@@ -133,16 +133,17 @@ private fun ExtraRow(extra: ExtraBudget, spent: Long, onClick: () -> Unit) {
     val fraction = if (extra.limit > 0) (spent.toDouble() / extra.limit).coerceIn(0.0, 1.0).toFloat() else 0f
     Column(Modifier.fillMaxWidth().tap(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StmIcon(if (extra.isFavorite) StmIcons.flagFilled else StmIcons.flag, c.onSurfaceVariant)
+            StmIcon(StmIcons.flag, c.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
             Text(extra.name, Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
             Text(stringResource(R.string.periodos_de, Money.format(spent), Money.format(extra.limit)), style = StmType.bodySmall, color = if (over) c.error else c.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
-        if (over) Progress(fraction, color = c.error, track = c.errorContainer) else Progress(fraction)
+        if (over) Progress(fraction, color = c.error) else Progress(fraction)
         Spacer(Modifier.height(4.dp))
         Text(
-            extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn)),
+            (extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn)))
+                .let { if (extra.isFavorite) stringResource(R.string.periodos_favorito, it) else it },
             style = StmType.bodySmall, color = c.onSurfaceVariant,
         )
     }

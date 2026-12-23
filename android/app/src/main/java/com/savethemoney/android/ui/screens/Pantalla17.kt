@@ -34,6 +34,7 @@ import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.Pill
+import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
@@ -78,7 +79,7 @@ fun Pantalla17(nav: Nav) {
         Spacer(Modifier.height(4.dp))
         Pill(stringResource(tramo, euros(cambio, signed = true)), positive = cambio >= 0, icon = if (cambio >= 0) StmIcons.arrowUpward else null)
         Spacer(Modifier.height(20.dp))
-        SegmentedWrap(listOf(stringResource(R.string.patrimonio_1m), stringResource(R.string.patrimonio_6m), stringResource(R.string.patrimonio_1a), stringResource(R.string.patrimonio_todo)), range) { range = it }
+        Segmented(listOf(stringResource(R.string.patrimonio_1m), stringResource(R.string.patrimonio_6m), stringResource(R.string.patrimonio_1a), stringResource(R.string.patrimonio_todo)), range, { range = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
         StmCard {
             LineChart(normalizar(historia.map { it.net }), plotHeight = 160.dp)
@@ -130,7 +131,7 @@ fun Pantalla17(nav: Nav) {
         // El diseño no dibuja cómo se llega a estas dos; en iOS están en el mismo apartado.
         Spacer(Modifier.height(16.dp))
         ListCard {
-            ListItem(stringResource(R.string.informes_informes), leading = { LeadIcon(StmIcons.monitoring) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Informes) })
+            ListItem(stringResource(R.string.informes_informes), leading = { LeadIcon(StmIcons.description) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Informes) })
             Divider()
             ListItem(stringResource(R.string.score_score_crediticio), leading = { LeadIcon(StmIcons.creditScore) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Score) })
         }

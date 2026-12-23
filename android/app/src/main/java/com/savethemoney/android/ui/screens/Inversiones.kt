@@ -22,13 +22,13 @@ internal fun nombreDueno(inv: InvestmentModel, id: String?): String =
 
 @Composable
 internal fun AssetClass.color(): Color {
-    val c = Stm.colors
+    val t = Stm.tokens
     return when (this) {
-        AssetClass.Equity -> c.primary
-        AssetClass.FixedIncome -> c.tertiary
-        AssetClass.Crypto -> c.success
-        AssetClass.Cash -> c.secondaryContainer
-        AssetClass.Other -> c.outline
+        AssetClass.Equity -> t.texto
+        AssetClass.FixedIncome -> t.bordeControl
+        AssetClass.Crypto -> t.ingreso
+        AssetClass.Cash -> t.foco
+        AssetClass.Other -> t.texto2
     }
 }
 

@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -52,6 +51,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
 /** 13 Aplazar compra: hoja inferior con plazos, TIN y cuota resultante sobre el detalle de la tarjeta. */
@@ -136,12 +136,12 @@ private fun BoxScope.HojaAplazar(
             SuffixOutlinedField(stringResource(R.string.aplazar_compra_tin_anual), tin, onTin, "%", c.surfaceContainerLow)
             Spacer(Modifier.height(16.dp))
             StmCard(color = c.surfaceContainerHighest) {
-                Row(Modifier.fillMaxWidth().height(28.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 28.dp)) {
                     Text(stringResource(R.string.aplazar_compra_cuota), Modifier.weight(1f).alignByBaseline(), style = StmType.bodyMedium, color = c.onSurfaceVariant)
                     Text(cuota, Modifier.alignByBaseline(), style = StmType.titleLarge, color = c.onSurface)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.aplazar_compra_intereses_en_total), Modifier.weight(1f), style = StmType.bodyMedium, color = c.onSurfaceVariant)
                     Text(intereses, style = StmType.labelLarge, color = c.onSurface)
                 }
@@ -161,9 +161,9 @@ private fun BoxScope.HojaAplazar(
 private fun SuffixOutlinedField(label: String, value: String, onValueChange: (String) -> Unit, suffix: String, labelBackground: Color) {
     val c = Stm.colors
     var focused by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().height(56.dp)) {
+    Box(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxSize().border(if (focused) 2.dp else 1.dp, if (focused) c.primary else c.outline, RoundedCornerShape(4.dp))
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, if (focused) Stm.tokens.foco else c.outline, StmShapes.interior)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -176,7 +176,7 @@ private fun SuffixOutlinedField(label: String, value: String, onValueChange: (St
             Text(suffix, style = StmType.bodyLarge, color = c.onSurfaceVariant)
         }
         Text(
-            label, style = StmType.bodySmall, color = if (focused) c.primary else c.onSurfaceVariant,
+            label, style = StmType.bodySmall, color = c.onSurfaceVariant,
             modifier = Modifier.offset(x = 12.dp, y = (-8).dp).background(labelBackground).padding(horizontal = 4.dp),
         )
     }

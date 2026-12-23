@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de las notificaciones: la capa monocroma del icono de la app, en blanco y sin el margen que pide el lanzador. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="-20%">
+    <bitmap android:src="@drawable/ic_launcher_monochrome" android:gravity="fill" android:tint="#FFFFFF" />
+</inset>

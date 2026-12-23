@@ -114,7 +114,7 @@ private fun MapaCalor(semanas: List<List<WeeklySummary.Day>>) {
         semanas.forEach { semana ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 semana.forEach { d ->
-                    val color = if (d.spent == 0L) c.surfaceContainer else c.primary.copy(alpha = (0.2 + 0.8 * d.intensity).toFloat())
+                    val color = if (d.spent == 0L) c.surfaceContainerHighest else c.primary.copy(alpha = (0.2 + 0.8 * d.intensity).toFloat())
                     val nombreDia = stringResource(DIAS[d.day.dayOfWeek.value - 1])
                     Box(
                         Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(color)

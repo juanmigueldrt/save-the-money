@@ -38,7 +38,6 @@ import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.LargeTitle
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.NavBar
@@ -202,7 +201,7 @@ private fun porcentaje(milesimas: Long): String {
     return "${if (milesimas < 0) Money.MINUS else "+"}${valor / 10},${valor % 10}%"
 }
 
-/** Tarjeta pequeña con etiqueta, cifra serif y nota. */
+/** Tarjeta pequeña con etiqueta, cifra y nota. */
 @Composable
 fun Stat(label: String, value: String, note: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val c = Stm.colors

@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,8 +43,10 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LargeTitle
 import com.savethemoney.android.ui.components.NavBar
+import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -88,7 +89,7 @@ fun Pantalla16(nav: Nav) {
     ) {
         SelectorPeriodo(budgets)
         Spacer(Modifier.height(16.dp))
-        SegmentedWrap(listOf(stringResource(R.string.flujo_mes), stringResource(R.string.flujo_trimestre), stringResource(R.string.flujo_ano)), period) { period = it }
+        Segmented(listOf(stringResource(R.string.flujo_mes), stringResource(R.string.flujo_trimestre), stringResource(R.string.flujo_ano)), period, { period = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
         StmCard {
             Text(stringResource(R.string.flujo_de_donde_viene_y_a_donde), style = StmType.titleMedium, color = c.onSurface)
@@ -104,19 +105,19 @@ fun Pantalla16(nav: Nav) {
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowStat(stringResource(R.string.flujo_entra), Money.format(report.income, decimals = false, signed = true), c.success, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
-            FlowStat(stringResource(R.string.flujo_sale), Money.format(-report.totalSpent, decimals = false), c.onSurface, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
+            FlowStat(stringResource(R.string.flujo_entra), report.income, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
+            FlowStat(stringResource(R.string.flujo_sale), -report.totalSpent, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
         }
     }
 }
 
-/** Tarjeta de total: etiqueta y cifra serif en color. */
+/** Tarjeta de total: etiqueta y cifra con su signo. */
 @Composable
-private fun FlowStat(label: String, value: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun FlowStat(label: String, minor: Long, modifier: Modifier, onClick: () -> Unit) {
     StmCard(modifier, onClick = onClick) {
         Text(label, style = StmType.labelMedium, color = Stm.colors.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Text(value, style = StmType.titleLarge, color = color)
+        Importe(minor, style = StmType.titleLarge, decimals = false)
     }
 }
 

@@ -15,8 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,14 +30,15 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.Fab
+import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -95,11 +94,8 @@ fun Pantalla22(nav: Nav) {
                 Text(stringResource(R.string.metas_no_hay_metas_en_esta_seccion), style = StmType.bodyMedium, color = c.onSurfaceVariant)
             }
             visibles.forEach { p ->
-                val deuda = p.goal.kind == GoalKind.Debt
                 GoalCard(
                     iconoMeta(p.goal), p.goal.trimmedName, resumenMeta(p), p.fraction, importe(p.saved), stringResource(R.string.metas_de, importe(p.goal.targetMinor)),
-                    if (deuda) c.errorContainer else c.secondaryContainer,
-                    if (deuda) c.onErrorContainer else c.onSecondaryContainer,
                 ) {
                     nav.go(Route.Meta(p.goal.id))
                 }
@@ -108,7 +104,7 @@ fun Pantalla22(nav: Nav) {
     }
 }
 
-private fun iconoMeta(g: Goal): ImageVector {
+private fun iconoMeta(g: Goal): Icono {
     val n = g.trimmedName.lowercase()
     return when {
         "viaje" in n -> StmIcons.flight
@@ -136,20 +132,18 @@ private fun iconoMeta(g: Goal): ImageVector {
 /** Tarjeta de una meta: icono, nombre, porcentaje, progreso e importes. */
 @Composable
 private fun GoalCard(
-    icon: ImageVector,
+    icon: Icono,
     title: String,
     subtitle: String,
     fraction: Float,
     saved: String,
     total: String,
-    container: Color = Stm.colors.secondaryContainer,
-    tint: Color = Stm.colors.onSecondaryContainer,
     onClick: () -> Unit,
 ) {
     val c = Stm.colors
     StmCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LeadIcon(icon, container, tint)
+            IconoGrande(icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = StmType.titleMedium, color = c.onSurface)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -272,7 +273,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     ) {
         Spacer(Modifier.height(8.dp))
         Row(
-            Modifier.fillMaxWidth().height(72.dp).clip(cardShape).background(c.surface)
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(cardShape).background(c.surface)
                 .border(1.dp, c.outlineVariant, cardShape).tap(onClick = abrir).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

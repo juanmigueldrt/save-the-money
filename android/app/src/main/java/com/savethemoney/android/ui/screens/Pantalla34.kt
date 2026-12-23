@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -25,13 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
-import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementBulkEdit
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Fechas
@@ -40,11 +39,13 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -124,9 +125,8 @@ fun Pantalla34(nav: Nav, movementId: String) {
     ) {
         CifraCuenta(
             listOfNotNull(cat?.name ?: stringResource(R.string.comun_sin_categoria), finance.account(m.accountId)?.name).joinToString(" · "),
-            Money.format(m.amountMinor, signed = true),
             Fechas.largo(m.day, finance.today()),
-        )
+        ) { Importe(m.amountMinor, style = StmType.displaySmall, neutro = m.excluded || m.transferId != null) }
         Spacer(Modifier.height(16.dp))
         ChipsMovimiento(!m.notes.isNullOrEmpty(), editar)
         m.notes?.takeIf { it.isNotEmpty() }?.let {
@@ -161,14 +161,14 @@ private fun MenuDesplegable(modifier: Modifier, content: @Composable ColumnScope
 /** «Elemento de menú» (48 dp): icono de 24 y texto. */
 @Composable
 private fun ElementoMenu(
-    icon: ImageVector,
+    icon: Icono,
     label: String,
     color: Color = Stm.colors.onSurface,
     iconTint: Color = Stm.colors.onSurfaceVariant,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).tap(onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StmIcon(icon, iconTint)

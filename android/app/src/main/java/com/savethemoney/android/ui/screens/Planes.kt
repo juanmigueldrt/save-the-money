@@ -1,22 +1,14 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +19,9 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Progress
+import com.savethemoney.android.ui.theme.StmShapes
+import androidx.compose.foundation.layout.heightIn
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -50,7 +45,7 @@ internal fun textoAviso(dias: Int) =
 internal fun Stepper(text: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     val c = Stm.colors
     Row(
-        Modifier.width(194.dp).height(56.dp).border(1.dp, c.outline, RoundedCornerShape(4.dp)).padding(start = 16.dp, end = 4.dp),
+        Modifier.width(194.dp).heightIn(min = 56.dp).border(1.dp, c.outline, StmShapes.interior).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
@@ -60,17 +55,6 @@ internal fun Stepper(text: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     }
 }
 
-/** «Progreso» grueso de las metas: 8 dp, hueco de 6 e indicador de parada. */
+/** Progreso de una meta. */
 @Composable
-internal fun GoalProgress(fraction: Float) {
-    val bar = Stm.colors.primary
-    val track = Stm.colors.secondaryContainer
-    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-        val r = CornerRadius(size.height / 2)
-        val w = size.width * fraction
-        val start = w + 6.dp.toPx()
-        drawRoundRect(bar, size = Size(w, size.height), cornerRadius = r)
-        drawRoundRect(track, Offset(start, 0f), Size(size.width - start, size.height), r)
-        drawRoundRect(bar, Offset(size.width - size.height, 0f), Size(size.height, size.height), r)
-    }
-}
+internal fun GoalProgress(fraction: Float) = Progress(fraction)

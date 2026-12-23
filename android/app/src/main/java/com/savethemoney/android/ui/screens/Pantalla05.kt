@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -328,16 +329,25 @@ private fun ResumenFiltro(items: List<Movement>, finance: FinanceModel, quitar: 
     val contados = items.filter { !it.excluded && finance.category(it.categoryId)?.kind != CategoryKind.Transfer }
     val gastos = contados.filter { it.isExpense }.sumOf { it.amountMinor }
     val ingresos = contados.filter { !it.isExpense }.sumOf { it.amountMinor }
+    val resumen = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Text(pluralStringResource(R.plurals.movimientos_movimientos_2, items.size, items.size), style = StmType.titleMedium, color = c.onSurface)
+            Text(
+                stringResource(R.string.movimientos_gastos_ingresos, Money.format(gastos, signed = true), Money.format(ingresos, signed = true)),
+                style = StmType.bodySmall, color = c.onSurfaceVariant,
+            )
+        }
+    }
     StmCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(pluralStringResource(R.plurals.movimientos_movimientos_2, items.size, items.size), style = StmType.titleMedium, color = c.onSurface)
-                Text(
-                    stringResource(R.string.movimientos_gastos_ingresos, Money.format(gastos, signed = true), Money.format(ingresos, signed = true)),
-                    style = StmType.bodySmall, color = c.onSurfaceVariant,
-                )
-            }
+        // Con la letra muy grande, el botón al lado dejaba tan poco sitio que «movimientos» se partía por la mitad.
+        if (LocalDensity.current.fontScale >= 1.5f) {
+            resumen(Modifier)
             Btn(stringResource(R.string.movimientos_quitar_filtros), quitar, kind = BtnKind.Text)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                resumen(Modifier.weight(1f))
+                Btn(stringResource(R.string.movimientos_quitar_filtros), quitar, kind = BtnKind.Text)
+            }
         }
     }
 }
@@ -361,7 +371,7 @@ private fun BarraSeleccion(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Btn(stringResource(R.string.movimientos_revisado), onRevisado, kind = BtnKind.Tonal, icon = StmIcons.check, enabled = cuantos > 0)
-            Btn(stringResource(R.string.comun_editar), onEditar, kind = BtnKind.Outlined, icon = StmIcons.tune, enabled = cuantos > 0)
+            Btn(stringResource(R.string.comun_editar), onEditar, kind = BtnKind.Outlined, icon = StmIcons.edit, enabled = cuantos > 0)
             Spacer(Modifier.weight(1f))
             Btn(stringResource(R.string.comun_borrar), onBorrar, kind = BtnKind.Error, icon = StmIcons.delete, enabled = cuantos > 0)
         }

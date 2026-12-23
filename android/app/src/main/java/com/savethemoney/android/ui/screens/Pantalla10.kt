@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,7 @@ import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 
@@ -131,17 +133,17 @@ fun Pantalla10(nav: Nav) {
             Spacer(Modifier.height(16.dp))
         }
         if (vista != null) {
-            // «Tarjeta visual» en inverse-surface: en oscuro sale clara.
+            // «Tarjeta visual» en contraste: en oscuro sale clara.
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.inverseSurface)
+                Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(c.inverseSurface)
                     .tap { abrir(principal, Route::Tarjeta) }.padding(20.dp),
             ) {
-                Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(vista.nombre, Modifier.weight(1f), style = StmType.titleMedium, color = c.inverseOnSurface)
-                    Box(Modifier.size(40.dp, 28.dp).clip(RoundedCornerShape(6.dp)).background(c.primaryContainer))
+                    Box(Modifier.size(40.dp, 28.dp).clip(RoundedCornerShape(6.dp)).background(Stm.tokens.contrasteRelleno))
                 }
                 Spacer(Modifier.height(37.dp))
-                val soft = c.inverseOnSurface.copy(alpha = 0.8f)
+                val soft = Stm.tokens.sobreContraste2
                 Text(stringResource(R.string.tarjetas_usado), style = StmType.labelMedium, color = soft)
                 Spacer(Modifier.height(4.dp))
                 Text(vista.usado, style = StmType.headlineMedium, color = c.inverseOnSurface)
@@ -150,14 +152,14 @@ fun Pantalla10(nav: Nav) {
             }
             Spacer(Modifier.height(16.dp))
             StmCard(onClick = { abrir(principal, Route::CondicionesTarjeta) }) {
-                Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.tarjetas_limite), Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
                     Text(vista.limite, style = StmType.bodyMedium, color = if (vista.alerta) c.error else c.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(12.dp))
                 if (vista.alerta) Progress(vista.fraccion, color = c.error) else Progress(vista.fraccion)
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().height(20.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
                     Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f).alignByBaseline(), style = StmType.bodySmall, color = c.onSurfaceVariant)
                     Text(vista.disponible, Modifier.alignByBaseline(), style = StmType.labelLarge, color = c.onSurface)
                 }
