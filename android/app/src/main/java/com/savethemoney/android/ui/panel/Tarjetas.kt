@@ -141,6 +141,17 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
                 }
             }
         }
+        WidgetKind.Compare -> cara(
+            marco, entorno, datosComparar(finance), R.string.comparar_no_llega,
+            Vacia(R.string.comparar_aun_no_hay, R.string.comparar_falta_un_mes, R.string.comparar_anadir_gasto) { nav.go(Route.FormMovimiento()) },
+        ) { datos ->
+            val titulo = when {
+                marco.corta -> R.string.panel_comparar_gasto
+                marco.size == WidgetSize.Wide && !marco.grande -> R.string.panel_comparar_por_semana
+                else -> ficha.titulo
+            }
+            Cara(titulo) { Comparar(datos, marco) }
+        }
     }
 }
 
@@ -153,6 +164,7 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.Payments -> FormaEsqueleto.Calendario
         WidgetKind.Loans, WidgetKind.Subscriptions -> FormaEsqueleto.Filas
         WidgetKind.Savings, WidgetKind.SavingsPot, WidgetKind.SavingsTurns -> FormaEsqueleto.Grupos
+        WidgetKind.Compare -> FormaEsqueleto.Barras
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }

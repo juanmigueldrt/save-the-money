@@ -78,6 +78,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.Junta -> Pantalla54(nav, route.circleId)
         is Route.FormJunta -> Pantalla55(nav, route.circleId, route.orden)
         is Route.AportarJunta -> Pantalla56(nav, route.circleId)
+        Route.Comparar -> Pantalla57(nav)
     }
 }
 

@@ -28,7 +28,8 @@ enum class WidgetKind(val wire: String) {
     Subscriptions("subscriptions"),
     Savings("savings"),
     SavingsPot("savings_pot"),
-    SavingsTurns("savings_turns");
+    SavingsTurns("savings_turns"),
+    Compare("compare");
 
     companion object {
         fun of(wire: String): WidgetKind? = entries.firstOrNull { it.wire == wire }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -34,6 +37,10 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.EstadoTarjeta
+import com.savethemoney.android.ui.panel.cuantoCambia
+import com.savethemoney.android.ui.panel.datosComparar
+import com.savethemoney.android.ui.panel.nombreDelMes
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -51,6 +58,7 @@ fun Pantalla30(nav: Nav) {
     val prestado = finance?.loans?.let { listOf(it.book(LoanDirection.OwedToMe), it.book(LoanDirection.IOwe)) }.orEmpty()
     val vencidos = prestado.sumOf { it.overdue.size }
     val pendientes = prestado.sumOf { it.open.size }
+    LaunchedEffect(finance, finance?.recent, finance?.loadedAt) { finance?.loadComparison() }
     StmScreen(
         topBar = {
             Row(
@@ -84,7 +92,8 @@ fun Pantalla30(nav: Nav) {
                     ).joinToString(" · ").ifEmpty { stringResource(R.string.panel_ahorro_detalle) },
                     if (metas == 0 && juntas > 0) Route.Juntas else Route.Metas,
                 ),
-                Seccion(Iconos.chartColumn, stringResource(R.string.flujo_flujo_de_caja), stringResource(R.string.flujo_de_donde_viene_y_a_donde), Route.Flujo),
+                Seccion(Iconos.chartColumn, stringResource(R.string.comparar_comparar), finance?.let { comparacion(it) } ?: stringResource(R.string.panel_comparar_detalle), Route.Comparar),
+                Seccion(Iconos.arrowLeftRight, stringResource(R.string.flujo_flujo_de_caja), stringResource(R.string.flujo_de_donde_viene_y_a_donde), Route.Flujo),
             )
             Secciones(
                 nav,
@@ -110,6 +119,14 @@ private fun suscripciones(finance: FinanceModel): String? {
         dia.isBefore(hoy.plusDays(7)) -> stringResource(R.string.mas_suscripciones_el, cuantas, Fechas.diaSemana(dia).lowercase())
         else -> stringResource(R.string.mas_suscripciones_el, cuantas, stringResource(R.string.comun_dia_de_mes, dia.dayOfMonth, Fechas.mes(dia)))
     }
+}
+
+/** «5 % más que en noviembre». Nulo si aún no hay con qué comparar. */
+@Composable
+private fun comparacion(finance: FinanceModel): String? {
+    val datos = (datosComparar(finance) as? EstadoTarjeta.Lista)?.datos ?: return null
+    val mes = remember(datos) { datos.mes(ReportKind.Expense) }
+    return stringResource(R.string.comparar_cuanto_que_en, cuantoCambia(mes), nombreDelMes(mes.previousMonth))
 }
 
 @Composable

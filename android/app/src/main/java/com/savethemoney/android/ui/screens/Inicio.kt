@@ -43,6 +43,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Dashboard
 import com.savethemoney.android.data.DashboardWidget
+import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.ui.DashboardModel
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -135,6 +136,9 @@ fun Pantalla04(nav: Nav) {
     LaunchedEffect(finance.recent) {
         if (!finance.budgets.isCurrentPeriod) finance.budgets.showCurrent() else if (finance.budgets.isLoaded) finance.budgets.load()
     }
+    // Comparar necesita más movimientos que el resto: solo se piden si su tarjeta está puesta.
+    val compara = panel.current.visible.any { it.known == WidgetKind.Compare }
+    LaunchedEffect(compara, finance.recent, finance.loadedAt) { if (compara) finance.loadComparison() }
     val aviso = action.error ?: panel.notice ?: hecho
     val enDialogo = capa is Capa.Nombre || capa is Capa.Borrar
     val duracion = duracionDeAviso()

@@ -1557,6 +1557,35 @@
     <string name="agrupar_por_etiqueta">Por etiqueta</string>
     <string name="agrupar_por_beneficiario">Por beneficiario</string>
 
+    <!-- Comparar -->
+    <string name="comparar_comparar">Comparar</string>
+    <string name="comparar_mas">%1$s más</string>
+    <string name="comparar_menos">%1$s menos</string>
+    <string name="comparar_lo_mismo">Lo mismo</string>
+    <string name="comparar_porcentaje">%1$d %%</string>
+    <string name="comparar_que_en">que en %1$s</string>
+    <string name="comparar_cuanto_que_en">%1$s que en %2$s</string>
+    <string name="comparar_del_al">Del %1$s al %2$s</string>
+    <string name="comparar_de_cada_mes">Del %1$d al %2$d de cada mes: %3$s y %4$s.</string>
+    <string name="comparar_dos_periodos">Del %1$s al %2$s: %3$s. Del %4$s al %5$s: %6$s.</string>
+    <string name="comparar_en">en %1$s</string>
+    <string name="comparar_par_leido">Del %1$s al %2$s: %3$s en %4$s y %5$s en %6$s</string>
+    <string name="comparar_par_por_venir">Del %1$s al %2$s: aún no ha llegado en %3$s; %4$s en %5$s</string>
+    <string name="comparar_donde_cambia">Dónde cambia</string>
+    <string name="comparar_ninguna_categoria_cambia">Ninguna categoría cambia.</string>
+    <string name="comparar_no_llega">No llega la comparación</string>
+    <string name="comparar_aun_no_hay">Aún no hay qué comparar</string>
+    <string name="comparar_falta_un_mes">Hace falta un mes completo de gastos.</string>
+    <plurals name="comparar_llevas_dias">
+        <item quantity="one">Hace falta un mes completo de gastos. Llevas %1$d día.</item>
+        <item quantity="many">Hace falta un mes completo de gastos. Llevas %1$d días.</item>
+        <item quantity="other">Hace falta un mes completo de gastos. Llevas %1$d días.</item>
+    </plurals>
+    <string name="comparar_anadir_gasto">Añadir gasto</string>
+    <string name="comparar_compartir">Compartir la comparación</string>
+    <string name="comparar_titulo_compartido">%1$s: %2$s y %3$s</string>
+    <string name="comparar_linea_compartida">%1$s: %2$s (%3$s)</string>
+
     <!-- Panel de inicio -->
     <string name="panel_saldo_total">Saldo total</string>
     <string name="panel_saldo_total_detalle">Tus cuentas y lo del mes</string>
@@ -1572,6 +1601,9 @@
         <item quantity="many">al mes · son %1$d</item>
         <item quantity="other">al mes · son %1$d</item>
     </plurals>
+    <string name="panel_comparar_detalle">Este mes y el anterior</string>
+    <string name="panel_comparar_gasto">Gasto</string>
+    <string name="panel_comparar_por_semana">Gasto por semana</string>
     <string name="panel_ahorro_detalle">Metas y juntas</string>
     <string name="panel_junta_bote">Junta, bote común</string>
     <string name="panel_junta_bote_detalle">Tu parte y lo que queda</string>

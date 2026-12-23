@@ -218,6 +218,9 @@ class FinanceModel(
         }
     }
 
+    /** Lo que comparan el panel y «Más». Se vuelve a leer cuando cambian los movimientos, se recarga todo o pasa el día. */
+    suspend fun loadComparison() = tracking.loadReports(Triple(recent, loadedAt, today()))
+
     /** Los últimos movimientos de la cuenta, para su gráfico. */
     suspend fun movements(account: Account): List<Movement> = service.movements(household.id, account.id, RECENT_LIMIT)
 

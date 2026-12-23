@@ -57,6 +57,7 @@ class NavTest {
             Route.FormPrestamo(direction = LoanDirection.IOwe),
             Route.Suscripciones,
             Route.Juntas,
+            Route.Comparar,
             Route.FormJunta(),
             Route.FormJunta("j1", orden = true),
         )

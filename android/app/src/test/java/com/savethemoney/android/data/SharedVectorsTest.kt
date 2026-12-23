@@ -436,6 +436,37 @@ class SharedVectorsTest {
         }
     }
 
+    @Test
+    fun monthComparison() {
+        val categorias = load("month_comparison.json", "categories").map {
+            BudgetCategory(it.str("id"), "hogar", it.str("id"), if (it.str("kind") == "income") CategoryKind.Income else CategoryKind.Expense)
+        }
+        for (v in load("month_comparison.json")) {
+            val name = v.str("name")
+            val movimientos = v["movements"]!!.jsonArray.mapIndexed { i, m ->
+                Movement("m$i", "hogar", "cuenta", m["category"]?.jsonPrimitive?.content, m.str("day"), m.long("minor"), "Movimiento")
+            }
+            val c = MonthComparison(
+                movimientos, categorias, v.date("today"), if (v.str("kind") == "income") ReportKind.Income else ReportKind.Expense, v.int("monthStartDay"),
+            )
+            assertEquals(name, v.str("month"), "${c.month}")
+            assertEquals(name, v.rango("range"), "${c.range.start}..${c.range.endInclusive}")
+            assertEquals(name, v.rango("previousRange"), "${c.previousRange.start}..${c.previousRange.endInclusive}")
+            assertEquals(name, v.long("total"), c.total)
+            assertEquals(name, v.long("previousTotal"), c.previousTotal)
+            assertEquals(name, v.long("difference"), c.difference)
+            assertEquals(name, v["percent"]?.jsonPrimitive?.long, c.percent)
+            assertEquals(
+                name, v["weeks"]!!.jsonArray.map { "${it.rango("range")} ${it.long("previous")} ${it["current"]?.jsonPrimitive?.long}" },
+                c.weeks.map { "${it.start}..${it.end} ${it.previous} ${it.current}" },
+            )
+            assertEquals(
+                name, v["changes"]!!.jsonArray.map { "${it["category"]?.jsonPrimitive?.content} ${it.long("minor")} ${it.long("difference")}" },
+                c.changes.map { "${it.category?.id} ${it.amount} ${it.difference}" },
+            )
+        }
+    }
+
     /** ORC-80: los traspasos sin categoría no cuentan en el presupuesto ni en los informes. */
     @Test
     fun uncategorizedTransfers() {

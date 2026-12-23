@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.panel
 
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.BudgetCategory
 import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
@@ -12,9 +13,12 @@ import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.MonthComparison
+import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.data.RecurringKind
+import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.SubscriptionList
@@ -131,6 +135,23 @@ fun datosAhorro(finance: FinanceModel): EstadoTarjeta<DatosAhorro> {
 fun datosJunta(finance: FinanceModel, kind: CircleKind): EstadoTarjeta<CircleProgress> {
     val junta = finance.circles.active.firstOrNull { it.circle.kind == kind }
     return estado(finance.circles.isLoaded, finance.circles.isLoading || finance.isLoading, junta == null) { junta!! }
+}
+
+/** Comparar: de qué se hacen las cuentas, que se hacen al pintarlas ([mes]) y no en cada recomposición. */
+data class DatosComparar(val movements: List<Movement>, val categories: List<BudgetCategory>, val today: LocalDate, val monthStartDay: Int) {
+    fun mes(kind: ReportKind) = MonthComparison(movements, categories, today, kind, monthStartDay)
+}
+
+/** Vacía mientras no haya nada apuntado antes de este mes: no hay con qué comparar. */
+fun datosComparar(finance: FinanceModel): EstadoTarjeta<DatosComparar> {
+    val tracking = finance.tracking
+    val today = finance.today()
+    val startDay = finance.household.monthStartDay
+    val start = ReportPeriod.ThisMonth.range(today, startDay).start
+    // Los movimientos se piden al abrir la pantalla: sin error, es que están de camino.
+    return estado(tracking.reportsLoaded, finance.isLoading || tracking.error == null, tracking.reportMovements.none { it.day.isBefore(start) }) {
+        DatosComparar(tracking.reportMovements, finance.categories, today, startDay)
+    }
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */

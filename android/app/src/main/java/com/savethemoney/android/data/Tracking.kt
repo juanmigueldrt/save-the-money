@@ -321,6 +321,9 @@ class SpendingReport(
     val byCategory: List<Row>
     val byMonth: List<MonthTotal>
 
+    /** Lo de cada día que tiene algo; sumados dan [total]. */
+    val byDay: Map<LocalDate, Long>
+
     val range: ClosedRange<LocalDate> = range
 
     /** Días que abarca el informe (los dos extremos incluidos). */
@@ -342,6 +345,7 @@ class SpendingReport(
         val byId = categories.associateBy { it.id }
         val totals = linkedMapOf<String, Pair<Long, Int>>()
         val months = mutableMapOf<YearMonth, Long>()
+        val days = mutableMapOf<LocalDate, Long>()
         var sum = 0L
         val transfers = uncategorizedTransferIds(movements.filter { !it.excluded && it.day in range }, byId.keys)
         for (m in movements) {
@@ -361,6 +365,7 @@ class SpendingReport(
             totals[key] = amount + value to count + 1
             val month = monthContaining(m.day, monthStartDay)
             months[month] = (months[month] ?: 0) + value
+            days[m.day] = (days[m.day] ?: 0) + value
             sum += value
         }
         total = sum

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -255,7 +256,7 @@ private fun colorEsqueleto(tono: Tono): Color = if (esqueletoVisible()) tono.esq
 private fun Barra(color: Color, modifier: Modifier, alto: Dp) = Box(modifier.height(alto).clip(StmShapes.grafico).background(color))
 
 /** Lo que va debajo de la cifra mientras carga: la forma de cada tarjeta, para que nada salte al llegar los datos. */
-enum class FormaEsqueleto { Cuentas, Grupos, Tarjetas, Calendario, Filas }
+enum class FormaEsqueleto { Cuentas, Grupos, Tarjetas, Calendario, Filas, Barras }
 
 @Composable
 fun ColumnScope.Esqueleto(marco: Marco, forma: FormaEsqueleto) {
@@ -273,6 +274,17 @@ fun ColumnScope.Esqueleto(marco: Marco, forma: FormaEsqueleto) {
         }
         Relleno()
         Barra(color, Modifier.fillMaxWidth(), 16.dp)
+        return
+    }
+    if (forma == FormaEsqueleto.Barras && !marco.corta && !marco.grande) {
+        if (marco.alta) {
+            Barra(color, Modifier.width(180.dp), 20.dp)
+            Barra(color, Modifier.width(120.dp), 14.dp)
+        }
+        Row(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = lee }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+            listOf(0.9f, 0.4f, 0.6f, 0.3f).forEach { Box(Modifier.weight(1f).fillMaxHeight(it).clip(StmShapes.grafico).background(color)) }
+        }
+        Barra(color, Modifier.width(150.dp), 12.dp)
         return
     }
     if (forma == FormaEsqueleto.Filas && !marco.corta && !marco.grande) {

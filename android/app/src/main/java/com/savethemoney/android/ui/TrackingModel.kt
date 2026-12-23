@@ -26,6 +26,11 @@ class TrackingModel(private val household: Household, private val service: Finan
     /** Movimientos desde [reportWindowStart]: lo que pintan los informes (ORC-149). */
     var reportMovements by mutableStateOf(emptyList<Movement>())
         private set
+
+    /** [reportMovements] ha llegado alguna vez. */
+    var reportsLoaded by mutableStateOf(false)
+        private set
+    private var reportsFor: Any? = null
     var scores by mutableStateOf(emptyList<CreditScore>())
         private set
     var error by mutableStateOf<String?>(null)
@@ -66,6 +71,14 @@ class TrackingModel(private val household: Household, private val service: Finan
     suspend fun loadReports() = guarded { turn ->
         val from = reportWindowStart(today(), household.monthStartDay)
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
+        reportsLoaded = true
+    }
+
+    /** [loadReports], salvo que ya se hayan leído con ese mismo [origen]: el panel y «Más» los piden cada vez que se abren. */
+    suspend fun loadReports(origen: Any) {
+        if (origen == reportsFor) return
+        loadReports()
+        if (error == null) reportsFor = origen
     }
 
     suspend fun loadScores() = guarded { turn -> turns.store(::scores, service.creditScores(), turn) }
