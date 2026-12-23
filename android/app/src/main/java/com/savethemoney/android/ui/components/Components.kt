@@ -888,7 +888,7 @@ fun BoxScope.StmDialog(
 
 /** «Aviso» flotante, en contraste. */
 @Composable
-fun Snackbar(message: String, action: String? = null, onAction: (() -> Unit)? = null, icon: Icono? = null) {
+fun Snackbar(message: String, action: String? = null, icon: Icono? = null, onAction: (() -> Unit)? = null) {
     val shape = StmShapes.interior
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).shadow(4.dp, shape).clip(shape).background(Stm.colors.inverseSurface)
