@@ -52,6 +52,14 @@ class Session(
     var finance by mutableStateOf<FinanceModel?>(null)
         private set
 
+    /** Al abrir la app: hay sesión guardada y sus datos están en camino. Solo cuenta con [state] en [State.Loading]. */
+    var isOpening by mutableStateOf(false)
+        private set
+
+    /** Las finanzas que se cargan al abrir la app, para enseñar ya la forma del panel. Pasan a [finance] cuando están enteras. */
+    var opening by mutableStateOf<FinanceModel?>(null)
+        private set
+
     /** Código recibido por enlace o QR, pendiente de usar. */
     var pendingInvite by mutableStateOf<InviteCode?>(null)
 
@@ -119,6 +127,7 @@ class Session(
             if (backend.currentUserId() == null) {
                 State.SignedOut
             } else {
+                isOpening = true
                 val profile = backend.myProfile()
                 val homes = backend.households()
                 households = homes
@@ -149,11 +158,15 @@ class Session(
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
             if (finance?.household?.id != next.household.id || finance?.household?.monthStartDay != next.household.monthStartDay) {
-                finance = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id)).also { it.load() }
+                val model = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id))
+                if (state == State.Loading) opening = model
+                model.load()
+                finance = model
             }
         } else if (next !is State.Loading) {
             finance = null
         }
+        opening = null
         state = next
     }
 
