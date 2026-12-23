@@ -316,7 +316,7 @@ private struct TipLayout: Layout {
             let gap = ComparisonBars.gap, middle = (bounds.width + gap) * center - gap / 2
             let left = min(max(0, middle - size.width / 2), max(0, bounds.width - size.width))
             // Debajo de las barras va su rótulo.
-            let bars = height.map { (bounds.height - ComparisonBars.labelHeight) * (1 - $0) - Spacing.s8 } ?? bounds.height
+            let bars: CGFloat = height.map { (bounds.height - ComparisonBars.labelHeight) * (1 - CGFloat($0)) - Spacing.s8 } ?? bounds.height
             view.place(at: CGPoint(x: bounds.minX + (index == 0 ? left : 0), y: bounds.minY + max(0, bars - size.height)), proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
     }
