@@ -52,8 +52,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -371,6 +373,9 @@ fun CampoNombre(
 ) {
     val t = Stm.tokens
     var enfocado by remember { mutableStateOf(false) }
+    // El cursor empieza detrás de lo que ya hay escrito.
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
+    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val borde = if (error != null) t.error else if (enfocado) t.foco else t.bordeControl
@@ -382,7 +387,11 @@ fun CampoNombre(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                valor, onValueChange,
+                campo,
+                {
+                    campo = it
+                    if (it.text != valor) onValueChange(it.text)
+                },
                 Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
                 singleLine = true, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
