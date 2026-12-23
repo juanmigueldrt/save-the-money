@@ -361,7 +361,10 @@ class FlexBudget(report: BudgetReport, series: List<RecurringSeries>, today: Loc
 
 /** Aviso local de un pago; el mismo cargo da siempre el mismo id, así que reprogramar no duplica. */
 @Serializable
-data class PlannedReminder(val id: String, val fireOn: String, val hour: Int, val title: String, val body: String)
+data class PlannedReminder(val id: String, val fireOn: String, val hour: Int, val title: String, val body: String) {
+    /** El mismo aviso sin cifras. */
+    fun hidingAmounts() = copy(title = Money.hide(title), body = Money.hide(body))
+}
 
 object ReminderPlanner {
     const val PREFIX = "stm.recurring."
@@ -451,6 +454,9 @@ interface Notifier {
 
     /** Sustituye los avisos pendientes cuyo id empieza por [prefix]; sin prefijo, todos. */
     fun replaceReminders(reminders: List<PlannedReminder>, prefix: String = "")
+
+    /** Quita los importes de todos los avisos pendientes, también los de datos que esta vez no se han cargado. */
+    fun hideAmounts()
     fun budgetAlerts(alerts: List<BudgetAlert>)
 }
 
@@ -459,5 +465,6 @@ object NoNotifier : Notifier {
     override var budgetAlertsEnabled = true
     override var habits = HabitSettings()
     override fun replaceReminders(reminders: List<PlannedReminder>, prefix: String) = Unit
+    override fun hideAmounts() = Unit
     override fun budgetAlerts(alerts: List<BudgetAlert>) = Unit
 }

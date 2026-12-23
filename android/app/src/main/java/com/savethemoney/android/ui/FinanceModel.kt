@@ -239,6 +239,14 @@ class FinanceModel(
             .also { comparisons[span] = from to it }
     }
 
+    /** Vuelve a escribir los avisos con lo ya cargado. Lo que no ha llegado no se toca: sus avisos se perderían. */
+    fun reschedule() {
+        if (planning.seriesLoaded) planning.reschedule()
+        if (cards.isLoaded) cards.reschedule()
+        if (investments.isLoaded) investments.reschedule()
+        if (loans.isLoaded) loans.reschedule()
+    }
+
     /** Los últimos movimientos de la cuenta, para su gráfico. */
     suspend fun movements(account: Account): List<Movement> = service.movements(household.id, account.id, RECENT_LIMIT)
 

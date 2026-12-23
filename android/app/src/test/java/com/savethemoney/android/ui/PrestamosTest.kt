@@ -50,6 +50,7 @@ class PrestamosTest {
             prestamos = reminders
             veces++
         }
+        override fun hideAmounts() = Unit
         override fun budgetAlerts(alerts: List<BudgetAlert>) = Unit
     }
 

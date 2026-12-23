@@ -289,6 +289,7 @@ fun PanelAbriendo(finance: FinanceModel?) {
 
 @Composable
 private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre: () -> Unit) {
+    val session = LocalSession.current
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
@@ -324,7 +325,7 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
                     stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
                 ) {
                     menu = false
-                    Vista.setIncognito(!Vista.incognito)
+                    session.setIncognito(!Vista.incognito)
                 }
             }
         }

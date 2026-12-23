@@ -181,6 +181,12 @@ class Session(
         refresh()
     }
 
+    /** Oculta o enseña los importes, también en los avisos ya programados (ORC-443). */
+    fun setIncognito(on: Boolean) {
+        Vista.setIncognito(on)
+        if (on) notifier.hideAmounts() else finance?.reschedule()
+    }
+
     /** La contraseña se ha cambiado, para decirlo en Ajustes aunque su diálogo ya no esté. */
     var passwordChanged by mutableStateOf(false)
         private set

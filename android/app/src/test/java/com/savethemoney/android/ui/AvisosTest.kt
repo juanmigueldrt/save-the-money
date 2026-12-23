@@ -13,9 +13,14 @@ import com.savethemoney.android.data.HabitReminderPlanner
 import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.Household
+import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InvestmentPlan
 import com.savethemoney.android.data.InvestmentReminders
+import com.savethemoney.android.data.Loan
+import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.LoanReminders
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.Notifier
@@ -23,6 +28,7 @@ import com.savethemoney.android.data.PlannedReminder
 import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ReminderPlanner
+import com.savethemoney.android.data.Username
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,6 +55,7 @@ class AvisosTest {
             byPrefix[prefix] = reminders
             calls += prefix
         }
+        override fun hideAmounts() = byPrefix.replaceAll { _, list -> list.map { it.hidingAmounts() } }
         override fun budgetAlerts(alerts: List<BudgetAlert>) = Unit
         fun count(prefix: String) = calls.count { it == prefix }
     }
@@ -112,6 +119,81 @@ class AvisosTest {
         assertEquals(AppError.Network.message, reopened.error)
         assertEquals("una carga fallida no reprograma", 1, notifier.count(CardAlerts.PREFIX))
         assertEquals(scheduled, notifier.byPrefix[CardAlerts.PREFIX])
+    }
+
+    /** ORC-443: tapar las cifras de un aviso ya escrito da el mismo texto que escribirlo con los importes ocultos. */
+    @Test fun ocultarUnAvisoEscritoEsComoEscribirloOculto() {
+        val today = day(2026, 11, 2)
+        val oferta = RecurringSeries("s", home, "Pago de prueba", amountMinor = 123_456, startsOn = "2026-11-10", introMinor = 999, introCharges = 1)
+        val holding = Holding("h", home, "Fondo de prueba", price = BigDecimal.TEN)
+        val plan = InvestmentPlan("p", home, holding.id, amountMinor = 5000, startsOn = "2026-11-15")
+        val loan = Loan("l", home, LoanDirection.OwedToMe, "Persona de prueba", 7_550, "2026-10-01", dueOn = "2026-11-20", remind = true)
+        val purchase = Movement("m", home, "card", null, "2026-10-10", -50_000, "Compra de prueba")
+        val card = CreditCardCalculator.summary(CreditCardTerms("card", home, 300_000), -50_000, listOf(purchase), emptyList(), emptySet(), today)
+        fun avisos() = mapOf(
+            "pagos fijos" to ReminderPlanner.plan(listOf(oferta), today),
+            "inversiones" to InvestmentReminders.plan(listOf(plan), listOf(holding), today),
+            "préstamos" to LoanReminders.plan(listOf(loan), today),
+            // En la cuenta de pago hay menos que el cargo, y en negativo: el texto lleva dos importes.
+            "tarjetas" to CardAlerts.plan(listOf(CardReminder(card, "Tarjeta de prueba", -1_050)), today),
+        )
+        val antes = Money.display
+        try {
+            for (vista in listOf(Money.Display.Standard, Money.Display(roundsToUnits = true))) {
+                Money.display = vista
+                val escritos = avisos()
+                Money.display = vista.copy(hidesAmounts = true)
+                val ocultos = avisos()
+                for ((tipo, lista) in escritos) {
+                    assertTrue("$tipo: hay avisos", lista.isNotEmpty())
+                    assertTrue("$tipo: llevan importe", lista.all { " €" in it.body && Money.HIDDEN !in it.body })
+                    assertEquals(tipo, ocultos[tipo], lista.map { it.hidingAmounts() })
+                }
+            }
+        } finally {
+            Money.display = antes
+        }
+    }
+
+    @Test fun ocultarSoloTocaLosImportes() {
+        val texto = "En 2 días: Piso 3. Se cobran 1.234,56 € el 3 de enero de 2027, el 80 %."
+        assertEquals("En 2 días: Piso 3. Se cobran •••• € el 3 de enero de 2027, el 80 %.", Money.hide(texto))
+    }
+
+    /** ORC-443: al ocultar y al volver a enseñar los importes cambian los avisos ya programados. */
+    @Test fun alOcultarLosImportesCambianLosAvisosProgramados() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        val casa = memory.createHousehold("Casa de prueba")
+        val backend = InMemoryFinance(memory)
+        backend.createRecurring(RecurringSeries("", casa.id, "Gimnasio", amountMinor = 3000, startsOn = "2026-11-20", remindDaysBefore = 1))
+        val notifier = Recorded()
+        fun pagos() = notifier.byPrefix.getValue(ReminderPlanner.PREFIX)
+        fun sesion(service: FinanceService) = Session(memory, service, isDemo = true, today = { day(2026, 11, 10) }, notifier = notifier)
+        val antes = Money.display
+        try {
+            Money.display = Money.Display.Standard
+            val session = sesion(backend)
+            session.refresh()
+            val escritos = pagos()
+            assertTrue(escritos.all { "30,00 €" in it.body })
+
+            session.setIncognito(true)
+            assertTrue(pagos().isNotEmpty() && pagos().none { "30,00" in it.body })
+            session.setIncognito(false)
+            assertEquals("vuelven las cifras", escritos, pagos())
+
+            // Sin conexión no se han cargado los pagos: se ocultan igual, y al enseñarlos no se pierde ningún aviso.
+            val sinRed = sesion(offline(backend))
+            sinRed.refresh()
+            sinRed.setIncognito(true)
+            val ocultos = pagos()
+            assertEquals(escritos.map { it.hidingAmounts() }, ocultos)
+            sinRed.setIncognito(false)
+            assertEquals(ocultos, pagos())
+        } finally {
+            Money.display = antes
+        }
     }
 
     @Test fun avisoDeHoyConLaHoraPasadaSeMuestraAlMomento() {

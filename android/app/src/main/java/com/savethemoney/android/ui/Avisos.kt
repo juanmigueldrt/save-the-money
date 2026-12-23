@@ -59,6 +59,12 @@ class LocalNotifier(private val context: Context) : Notifier {
         arm()
     }
 
+    override fun hideAmounts() {
+        prefs.edit().putString(KEY_PENDING, Json.encodeToString(pending().map { it.hidingAmounts() })).apply()
+        // Las alarmas llevan el texto dentro: al volver a ponerlas, el nuevo sustituye al de antes.
+        arm()
+    }
+
     /**
      * Programa lo guardado y muestra ya lo de hoy cuya hora ha pasado. [AvisosReceiver] lo llama al reiniciar
      * el teléfono, al actualizar la app y al cambiar la hora o la zona horaria.

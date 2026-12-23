@@ -200,7 +200,7 @@ fun Pantalla05(nav: Nav) {
                         }
                         SheetItem(if (Vista.incognito) StmIcons.visibility else StmIcons.visibilityOff, if (Vista.incognito) stringResource(R.string.comun_mostrar_importes) else stringResource(R.string.comun_ocultar_importes)) {
                             hoja = null
-                            Vista.setIncognito(!Vista.incognito)
+                            session.setIncognito(!Vista.incognito)
                         }
                         SheetItem(StmIcons.uploadFile, stringResource(R.string.importar_csv_importar_csv)) {
                             hoja = null

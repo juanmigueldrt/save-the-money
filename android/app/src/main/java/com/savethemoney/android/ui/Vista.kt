@@ -31,7 +31,8 @@ object Vista {
         verde = prefs.getBoolean(GREEN, true)
     }
 
-    fun setIncognito(on: Boolean) = save(INCOGNITO, on) { Money.display = Money.display.copy(hidesAmounts = on) }
+    /** Desde una pantalla, [Session.setIncognito]: cambia también los avisos programados. */
+    internal fun setIncognito(on: Boolean) = save(INCOGNITO, on) { Money.display = Money.display.copy(hidesAmounts = on) }
     fun setSinCentimos(on: Boolean) = save(ROUND, on) { Money.display = Money.display.copy(roundsToUnits = on) }
     fun setSignoMas(on: Boolean) = save(PLUS, on) { Money.display = Money.display.copy(plusSign = on) }
     fun setIngresosEnVerde(on: Boolean) = save(GREEN, on) { verde = on }

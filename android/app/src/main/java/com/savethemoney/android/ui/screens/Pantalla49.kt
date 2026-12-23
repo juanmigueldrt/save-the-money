@@ -215,7 +215,7 @@ fun Pantalla49(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         ListCard {
             ListHeader(stringResource(R.string.mas_vista))
-            InterruptorVista(StmIcons.visibilityOff, stringResource(R.string.mas_modo_incognito), stringResource(R.string.mas_oculta_los_importes_tambien_con_el), Vista.incognito, Vista::setIncognito)
+            InterruptorVista(StmIcons.visibilityOff, stringResource(R.string.mas_modo_incognito), stringResource(R.string.mas_oculta_los_importes_tambien_con_el), Vista.incognito, session::setIncognito)
             InterruptorVista(StmIcons.savings, stringResource(R.string.mas_sin_centimos), stringResource(R.string.mas_1_235_en_vez_de_1), Vista.sinCentimos, Vista::setSinCentimos)
             InterruptorVista(StmIcons.add, stringResource(R.string.mas_mostrar_en_los_ingresos), "+1.200,00 €", Vista.signoMas, Vista::setSignoMas)
             InterruptorVista(StmIcons.trendingUp, stringResource(R.string.mas_ingresos_en_verde), stringResource(R.string.mas_en_las_listas_de_movimientos), Vista.ingresosEnVerde, Vista::setIngresosEnVerde)

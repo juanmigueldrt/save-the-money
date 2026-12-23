@@ -318,7 +318,7 @@ class PlanningModel(
         }
     }
 
-    private fun reschedule() {
+    fun reschedule() {
         // De lo que ya se pagó antes de su día no se avisa.
         val done = settled.map { (id, due) -> ReminderPlanner.id(id, due) }.toSet()
         notifier.replaceReminders(ReminderPlanner.plan(series, today()).filter { it.id !in done }, ReminderPlanner.PREFIX)
