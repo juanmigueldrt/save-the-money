@@ -130,6 +130,9 @@ class DashboardModel(private val household: Household, private val service: Fina
         return true
     }
 
+    /** «Usar una plantilla» en un panel vacío: sus tarjetas, de una vez. */
+    fun fill(widgets: List<DashboardWidget>) = edit { it + widgets }
+
     fun undo() {
         val last = history.lastOrNull() ?: return
         history = history.dropLast(1)

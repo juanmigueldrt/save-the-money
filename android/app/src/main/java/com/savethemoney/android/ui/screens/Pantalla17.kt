@@ -128,6 +128,8 @@ fun Pantalla17(nav: Nav) {
                 ListItem(stringResource(R.string.patrimonio_otras_deudas), leading = { LeadIcon(StmIcons.description, c.errorContainer, c.onErrorContainer) }, trailingText = euros(otrasDeudas))
             }
         }
+        Spacer(Modifier.height(16.dp))
+        CuentasSection(finance, nav)
         // El diseño no dibuja cómo se llega a estas dos; en iOS están en el mismo apartado.
         Spacer(Modifier.height(16.dp))
         ListCard {

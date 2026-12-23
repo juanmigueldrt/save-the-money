@@ -99,6 +99,19 @@ class DashboardModelTest {
     }
 
     @Test
+    fun laPlantillaEntraDeUnaVezYSeDeshaceDeUnaVez() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.create("viaje", "Viaje", emptyList())
+        m.startEditing()
+        m.fill(DashboardModel.starterWidgets())
+        assertEquals(listOf("total_balance", "budget", "cards"), m.kinds())
+        m.undo()
+        assertEquals(emptyList<String>(), m.kinds())
+        assertFalse(m.canUndo)
+    }
+
+    @Test
     fun siElGuardadoFallaSeVeElCambioYDiceQueNoEstaGuardado() = runBlocking {
         val m = modelo()
         m.load()

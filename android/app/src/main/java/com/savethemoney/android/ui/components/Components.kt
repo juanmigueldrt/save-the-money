@@ -2,6 +2,7 @@ package com.savethemoney.android.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -75,6 +77,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -173,15 +176,17 @@ fun StmScreen(
     fab: (@Composable () -> Unit)? = null,
     snackbar: (@Composable () -> Unit)? = null,
     scroll: Boolean = true,
+    scrollState: ScrollState = rememberScrollState(),
     contentPadding: Dp = 16.dp,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Stm.colors.surface)) {
-        Column(Modifier.fillMaxSize()) {
+        // Con una hoja o un diálogo encima, TalkBack no lee lo de debajo.
+        Column(Modifier.fillMaxSize().let { if (overlay != null) it.clearAndSetSemantics {} else it }) {
             Column(Modifier.statusBarsPadding(), content = topBar)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val body = Modifier.fillMaxSize().let { if (scroll) it.verticalScroll(rememberScrollState()) else it }
+                val body = Modifier.fillMaxSize().let { if (scroll) it.verticalScroll(scrollState) else it }
                 Column(body.padding(horizontal = contentPadding)) {
                     Spacer(Modifier.height(4.dp))
                     content()
@@ -879,7 +884,8 @@ fun BoxScope.StmDialog(
     Scrim(onDismiss)
     val shape = StmShapes.tarjeta
     Column(
-        Modifier.align(Alignment.Center).zIndex(2f).width(312.dp).shadow(6.dp, shape).clip(shape)
+        // Con el teclado abierto, el diálogo se centra en lo que queda.
+        Modifier.align(Alignment.Center).zIndex(2f).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
             .padding(24.dp),

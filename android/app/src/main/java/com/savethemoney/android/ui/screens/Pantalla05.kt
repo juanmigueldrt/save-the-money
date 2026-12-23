@@ -217,6 +217,15 @@ fun Pantalla05(nav: Nav) {
             ResumenFiltro(visibles, finance) { finance.movementFilter = MovementFilter() }
             Spacer(Modifier.height(16.dp))
         }
+        // Estaban en Inicio: lo que espera confirmación y la semana pasada. Al buscar o seleccionar estorban.
+        if (!filtrando && !seleccionando) {
+            if (finance.planning.pending.isNotEmpty()) {
+                PendientesCard(finance, nav)
+                Spacer(Modifier.height(16.dp))
+            }
+            SemanaCard(finance, nav)
+            Spacer(Modifier.height(16.dp))
+        }
         if (visibles.isEmpty()) {
             when {
                 finance.listError != null -> Unit

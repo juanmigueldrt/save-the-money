@@ -15,7 +15,7 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - Las rutas de Android cuelgan de `android/app/src/main/java/com/savethemoney/android/`.
 - `Palette.kt` e `Iconos.kt` se regeneran con `python3 -I android/tools/build_tokens.py <carpeta del diseño> <carpeta ui>`. La carpeta del diseño (`TOKENS.md` y los SVG) no está en el repositorio.
 - `android/design/screens.json` es una exportación del diseño anterior.
-- Cada `Route` de Android lleva el número de su pantalla en el diseño (1 a 47).
+- Cada `Route` de Android lleva el número de su pantalla en el diseño (1 a 48).
 
 ## Reglas
 
@@ -35,6 +35,8 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Una sola lima**, `#B4F03C`. No llega a 3:1 sobre blanco: todo relleno lima que informe lleva borde de 1 en `texto`.
 - **Iconos:** `StmIcon` elige el dibujo por tamaño: sólo trazo hasta 31 dp y mancha lima desde 32. Signos y avisos, nunca con mancha.
 - **Letra grande:** los altos de los componentes son mínimos (`heightIn`), no fijos.
+- **Panel de inicio** (`ui/panel/`): `Rejilla.kt` coloca y decide a qué puesto va lo que se arrastra; `RejillaPanel.kt` pinta, anima y recoge el gesto. Con la letra por encima del 130 % pasa a una columna de alto libre. Todo lo que se hace arrastrando está también en «Más opciones» de cada tarjeta.
+- **Tarjeta nueva del panel:** su entrada en `WidgetKind`, su ficha en `Catalogo.kt`, sus datos en `Datos.kt` (sin pantalla, con prueba) y su contenido en `Tarjetas.kt`, en los tres tamaños, con letra grande y con los estados cargando, vacía y error.
 - `ContrasteTest` comprueba 4,5:1 en texto y 3:1 en controles en los seis temas.
 
 ## Revisar una pantalla
@@ -44,4 +46,4 @@ Mira claro, oscuro, texto grande, lector de pantalla y los estados vacío, carga
 - Apple: `ScreenshotMode.swift`, con `-STMScreenshotSection <sección>`.
 - Android: `android/tools/capturar.sh <carpeta> <claro|oscuro> <n>…`, con un emulador en marcha.
 
-No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. Una búsqueda en el código tampoco encontró un tratamiento explícito de «Reducir movimiento».
+No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. «Reducir movimiento» solo tiene tratamiento propio en el panel de inicio de Android.

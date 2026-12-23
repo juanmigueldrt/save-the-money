@@ -82,22 +82,7 @@
     <string name="pantallas_no_se_encuentra_puede_que_se">No se encuentra. Puede que se haya borrado o que aún se esté cargando.</string>
 
     <!-- inicio -->
-    <plurals name="inicio_mes_y_cuentas">
-        <item quantity="one">%1$s · %2$d cuenta</item>
-        <item quantity="many">%1$s · %2$d cuentas</item>
-        <item quantity="other">%1$s · %2$d cuentas</item>
-    </plurals>
-    <string name="inicio_este_mes">%1$s este mes</string>
-    <string name="inicio_hola">Hola, %1$s</string>
     <string name="inicio_anadir_movimiento">Añadir movimiento</string>
-    <string name="inicio_vs">vs. %1$s</string>
-    <string name="inicio_gastado">Gastado</string>
-    <string name="inicio_este_mes_2">este mes</string>
-    <string name="inicio_sin_cargos_a_la_vista">Sin cargos a la vista</string>
-    <string name="inicio_lo_que_se_cobra_cada_dia">Lo que se cobra cada día</string>
-    <string name="inicio_ultimos_movimientos">Últimos movimientos</string>
-    <string name="inicio_ver_todo">Ver todo</string>
-    <string name="inicio_todavia_no_hay_movimientos">Todavía no hay movimientos.</string>
     <string name="inicio_cuentas">Cuentas</string>
     <string name="inicio_anade_tu_primera_cuenta_para">Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco.</string>
     <string name="inicio_archivadas">Archivadas (%1$s)</string>
@@ -585,7 +570,7 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="form_pago_fijo_si_dejas_de_pagarlo_se_guarda">Si dejas de pagarlo, se guarda con fecha de fin y no habrá más cargos ni avisos. Si lo borras, desaparece con sus cargos pendientes. Los movimientos ya apuntados no se tocan en ningún caso.</string>
-    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Resumen para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.</string>
+    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.</string>
     <plurals name="form_pago_fijo_cargos">
         <item quantity="one">%1$d cargo</item>
         <item quantity="many">%1$d cargos</item>
@@ -1057,7 +1042,7 @@
     <string name="form_extra_los_movimientos_no_se_borran">Los movimientos no se borran.</string>
     <string name="form_extra_nombre_p_ej_vacaciones">Nombre, p. ej. Vacaciones</string>
     <string name="form_extra_limite_p_ej_800_00">Límite, p. ej. 800,00</string>
-    <string name="form_extra_favorito_sale_en_resumen">Favorito (sale en Resumen)</string>
+    <string name="form_extra_favorito_sale_en_resumen">Favorito</string>
     <string name="form_extra_con_fecha_de_fin">Con fecha de fin</string>
     <string name="form_extra_desde">Desde</string>
     <string name="form_extra_hasta">Hasta</string>
@@ -1263,4 +1248,71 @@
     <!-- agrupar -->
     <string name="agrupar_por_etiqueta">Por etiqueta</string>
     <string name="agrupar_por_beneficiario">Por beneficiario</string>
+
+    <!-- Panel de inicio -->
+    <string name="panel_saldo_total">Saldo total</string>
+    <string name="panel_saldo_total_detalle">Tus cuentas y lo del mes</string>
+    <string name="panel_presupuesto_detalle">Lo que queda</string>
+    <string name="panel_tarjetas_detalle">Gasto y próximo cargo</string>
+    <string name="panel_abrir">Abrir</string>
+    <string name="panel_mas_opciones_de">Más opciones de %1$s</string>
+    <string name="panel_cambiar_tamano_de">Tamaño de %1$s: %2$s. Cambiar</string>
+    <string name="panel_suelta_aqui">Suelta aquí</string>
+    <string name="panel_uno_por_uno">Uno por uno</string>
+    <string name="panel_dos_por_uno">Dos por uno</string>
+    <string name="panel_dos_por_dos">Dos por dos</string>
+    <string name="panel_no_llega_tu_saldo">No llega tu saldo</string>
+    <string name="panel_revisa_la_conexion">Revisa la conexión.</string>
+    <string name="panel_sin_cuentas">Sin cuentas</string>
+    <string name="panel_anade_una_y_veras_tu_saldo">Añade una y verás tu saldo.</string>
+    <string name="panel_ingresos_de">Ingresos de %1$s</string>
+    <string name="panel_gastos_hasta_hoy">Gastos hasta hoy</string>
+    <string name="panel_te_queda_de_este_mes">Te queda de este mes</string>
+    <string name="panel_cerrar">Cerrar</string>
+    <string name="panel_tarjeta_de">Tarjeta %1$d de %2$d</string>
+    <string name="panel_mover_antes">Mover antes</string>
+    <string name="panel_mover_despues">Mover después</string>
+    <string name="panel_queda_la">queda la %1$d.ª</string>
+    <string name="panel_pasar_a_otro_panel">Pasar a otro panel</string>
+    <string name="panel_solo_tienes_un_panel">Solo tienes un panel</string>
+    <string name="panel_quitar_del_panel">Quitar del panel</string>
+    <string name="panel_mis_paneles">Mis paneles</string>
+    <string name="panel_cambiar_nombre">Cambiar nombre</string>
+    <string name="panel_nuevo_panel">Nuevo panel</string>
+    <string name="panel_abierto">%1$s · abierto</string>
+    <string name="panel_anadir_widget">Añadir widget</string>
+    <string name="panel_puedes_poner_el_mismo_dos_veces">Puedes poner el mismo dos veces</string>
+    <string name="panel_ya_esta">Ya está</string>
+    <string name="panel_anadir_la">Añadir %1$s</string>
+    <string name="panel_ninguna_se_llama_asi">Ningún widget se llama así.</string>
+    <string name="panel_solo_lo_ves_tu">Solo lo ves tú.</string>
+    <string name="panel_nombre_del_panel">Nombre del panel</string>
+    <string name="panel_suelta_la_tarjeta_en_el_hueco">Suelta la tarjeta en el hueco.</string>
+    <string name="panel_manten_pulsada_una_tarjeta">Mantén pulsada una tarjeta para moverla. También puedes con «···».</string>
+    <string name="panel_elegir_panel">Elegir panel</string>
+    <string name="panel_editar_panel">Editar panel</string>
+    <string name="panel_listo">Listo</string>
+    <string name="panel_sin_conexion_datos_de">Sin conexión. Datos de %1$s.</string>
+    <string name="panel_datos_de">Datos de %1$s.</string>
+    <string name="panel_hoy_a_las">hoy a las %1$s</string>
+    <string name="panel_el_dia_a_las">%1$s a las %2$s</string>
+    <string name="panel_no_llegan_tus_paneles">No llegan tus paneles. %1$s</string>
+    <string name="panel_sin_guardar">Cambios sin guardar. %1$s</string>
+    <string name="panel_importes_ocultos">Importes ocultos</string>
+    <string name="panel_mostrar">Mostrar</string>
+    <string name="panel_este_panel_esta_vacio">Este panel está vacío</string>
+    <string name="panel_anade_lo_que_quieras_ver">Añade lo que quieras ver cada día. Puedes moverlo después.</string>
+    <string name="panel_usar_una_plantilla">Usar una plantilla</string>
+    <string name="panel_crear_panel">Crear panel</string>
+    <string name="panel_hasta_letras">Hasta %1$d letras.</string>
+    <string name="panel_empezar_con">Empezar con</string>
+    <string name="panel_vacio">Vacío</string>
+    <string name="panel_eliges_tu_cada_widget">Eliges tú cada widget</string>
+    <string name="panel_plantilla_diario_detalle">Saldo, presupuesto y tarjetas</string>
+    <string name="panel_copia_de">Copia de «%1$s»</string>
+    <plurals name="panel_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="many">%1$d widgets</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
 </resources>

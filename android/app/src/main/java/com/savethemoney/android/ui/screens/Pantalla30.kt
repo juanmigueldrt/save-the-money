@@ -115,6 +115,8 @@ fun Pantalla30(nav: Nav) {
         },
     ) {
         ListCard {
+            // Hasta que la barra nueva tenga Movimientos, se entra por aquí; el contador, los pagos por confirmar.
+            MenuRow(StmIcons.syncAlt, stringResource(R.string.movimientos_movimientos), count = finance?.planning?.pending?.size?.takeIf { it > 0 }?.toString()) { nav.go(Route.Movimientos) }
             MenuRow(StmIcons.creditCard, stringResource(R.string.tarjetas_tarjetas)) { nav.go(Route.Tarjetas) }
             MenuRow(StmIcons.eventRepeat, stringResource(R.string.pagos_fijos_pagos_fijos), count = LocalSession.current.finance?.planning?.activeSeries?.size?.toString()) { nav.go(Route.PagosFijos) }
             MenuRow(StmIcons.monitoring, stringResource(R.string.mas_patrimonio_informes_y_score)) { nav.go(Route.Patrimonio) }

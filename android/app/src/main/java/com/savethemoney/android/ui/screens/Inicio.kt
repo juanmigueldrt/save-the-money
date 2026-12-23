@@ -1,214 +1,382 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Dashboard
+import com.savethemoney.android.ui.DashboardModel
 import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
-import com.savethemoney.android.ui.rememberAction
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.savethemoney.android.ui.iconoCuenta
-import com.savethemoney.android.ui.components.Avatar
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Fab
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.NavBar
-import com.savethemoney.android.ui.components.Pill
-import com.savethemoney.android.ui.components.SectionHeader
-import com.savethemoney.android.ui.components.StmCard
+import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
-import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.ContenidoTarjeta
+import com.savethemoney.android.ui.panel.DialogoNombre
+import com.savethemoney.android.ui.panel.Entorno
+import com.savethemoney.android.ui.panel.HojaAnadir
+import com.savethemoney.android.ui.panel.HojaDestino
+import com.savethemoney.android.ui.panel.HojaPaneles
+import com.savethemoney.android.ui.panel.HojaTarjeta
+import com.savethemoney.android.ui.panel.Mandos
+import com.savethemoney.android.ui.panel.Marco
+import com.savethemoney.android.ui.panel.Menu
+import com.savethemoney.android.ui.panel.MiniaturaVacia
+import com.savethemoney.android.ui.panel.OpcionMenu
+import com.savethemoney.android.ui.panel.RejillaPanel
+import com.savethemoney.android.ui.panel.Tarjeta
+import com.savethemoney.android.ui.panel.ficha
+import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
-import com.savethemoney.android.ui.titulo
-import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
 
-/** 04 Inicio: patrimonio, gastado, próximo cargo y últimos movimientos. */
+/** Lo que hay abierto encima del panel. */
+private sealed interface Capa {
+    data object Paneles : Capa
+    data object Anadir : Capa
+    data class Tarjeta(val id: String) : Capa
+    data class Destino(val id: String) : Capa
+    data class Nombre(val panel: Dashboard) : Capa
+}
+
+/** 04 Inicio: el panel de tarjetas de cada persona, para verlo y para editarlo. */
 @Composable
 fun Pantalla04(nav: Nav) {
-    val c = Stm.colors
-    val session = LocalSession.current
-    val finance = session.finance ?: return
-    val name = session.profile?.name ?: ""
-    val hoy = finance.today()
-    val cuentas = finance.activeAccounts
-    val total = finance.totalBalance
-    val inicioMes = total - finance.netThisMonth
-    val variacion = if (inicioMes > 0) finance.netThisMonth * 1000 / inicioMes else null
-    val proximo = finance.planning.nextExpense
-    val anadir = { nav.go(if (cuentas.isEmpty()) Route.FormCuenta() else Route.FormMovimiento()) }
+    val finance = LocalSession.current.finance ?: return
+    val panel = finance.dashboards
+    val scope = rememberCoroutineScope()
+    val scroll = rememberScrollState()
+    val action = rememberAction()
     val recarga = rememberAction()
+    var capa by remember { mutableStateOf<Capa?>(null) }
+    var arrastrando by remember { mutableStateOf(false) }
+    val listo: () -> Unit = {
+        capa = null
+        scope.launch { panel.finishEditing() }
+    }
+    BackHandler(enabled = panel.isEditing, onBack = listo)
+    BackHandler(enabled = capa != null) { capa = null }
+    val aviso = action.error ?: panel.notice
+    LaunchedEffect(aviso) {
+        if (aviso != null) {
+            delay(6_000)
+            action.error = null
+            panel.notice = null
+        }
+    }
     StmScreen(
+        scrollState = scroll,
         topBar = {
-            TopBar(null, navIcon = StmIcons.menu, onNav = { nav.tab(Tab.Mas) }) {
-                IconBtn(
-                    if (Vista.incognito) StmIcons.visibilityOff else StmIcons.visibility, { Vista.setIncognito(!Vista.incognito) },
-                    contentDescription = if (Vista.incognito) stringResource(R.string.comun_mostrar_importes) else stringResource(R.string.comun_ocultar_importes),
-                )
-                IconBtn(StmIcons.search, { nav.go(Route.Movimientos) }, contentDescription = stringResource(R.string.comun_buscar))
-                Box(Modifier.size(40.dp).tap(CircleShape) { nav.go(Route.Hogar) }, contentAlignment = Alignment.Center) {
-                    Avatar(name.take(1).uppercase(), c.primaryContainer, c.onPrimaryContainer, size = 32.dp)
-                }
-            }
-            LargeTitle(stringResource(R.string.inicio_hola, name), pluralStringResource(R.plurals.inicio_mes_y_cuentas, cuentas.size, Fechas.mesTitulo(hoy), cuentas.size))
+            if (panel.isEditing) CabeceraEdicion(panel.current.name, listo) else CabeceraPanel(panel, { capa = Capa.Paneles }) { capa = Capa.Nombre(panel.current) }
         },
-        bottomBar = { NavBar(Tab.Inicio, nav::tab, badgeOnMore = true) },
-        fab = { Fab(stringResource(R.string.inicio_anadir_movimiento), onClick = anadir) },
-    ) {
-        StmCard(onClick = { nav.go(Route.Patrimonio) }) {
-            Text(stringResource(R.string.patrimonio_patrimonio_neto), style = StmType.labelMedium, color = c.onSurfaceVariant)
-            Spacer(Modifier.height(3.dp))
-            Text(Money.format(total, decimals = false), style = StmType.displaySmall, color = c.onSurface)
-            Spacer(Modifier.height(8.dp))
-            if (variacion != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(stringResource(R.string.inicio_este_mes, porcentaje(variacion)), positive = variacion >= 0, icon = if (variacion >= 0) StmIcons.arrowUpward else null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.inicio_vs, Fechas.mes(hoy.minusMonths(1))), style = StmType.bodySmall, color = c.onSurfaceVariant)
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Presupuesto (paso 4) y tarjetas (paso 6) aún no calculan: en la app real no se inventan cifras.
-            Stat(stringResource(R.string.inicio_gastado), Money.format(finance.spentThisMonth, decimals = false), stringResource(R.string.inicio_este_mes_2), Modifier.weight(1f)) { nav.tab(Tab.Presupuesto) }
-            Stat(
-                stringResource(R.string.comun_proximo_cargo), proximo?.let { Money.format(it.amount, decimals = false) } ?: "—",
-                proximo?.let { "${it.series.trimmedName} · ${Fechas.corto(it.due)}" } ?: stringResource(R.string.inicio_sin_cargos_a_la_vista),
-                Modifier.weight(1f),
-            ) { nav.go(Route.PagosFijos) }
-        }
-        if (finance.planning.pending.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            PendientesCard(finance, nav)
-        }
-        Spacer(Modifier.height(16.dp))
-        GastarHoyCard(finance.budgets, finance) { nav.tab(Tab.Presupuesto) }
-        if (finance.budgets.extraBudgets.any { it.isFavorite }) {
-            Spacer(Modifier.height(16.dp))
-            FavoritoExtraCard(finance.budgets, finance, nav)
-        }
-        Spacer(Modifier.height(16.dp))
-        SemanaCard(finance, nav)
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListItem(
-                stringResource(R.string.calendario_calendario_de_pagos), stringResource(R.string.inicio_lo_que_se_cobra_cada_dia),
-                leading = { LeadIcon(StmIcons.calendarMonth, c.secondaryContainer, c.onSecondaryContainer) },
-                trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) },
-                onClick = { nav.go(Route.Calendario) },
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.inicio_ultimos_movimientos), stringResource(R.string.inicio_ver_todo)) { nav.go(Route.Movimientos) }
-        if (finance.recent.isEmpty()) {
-            Vacio(stringResource(R.string.inicio_todavia_no_hay_movimientos))
-        } else {
-            ListaMovimientos(finance.recent.take(3), finance) { m ->
-                finance.tappedMovement = m
-                nav.go(Route.DetalleMovimiento(m.id))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.inicio_cuentas), stringResource(R.string.comun_anadir)) { nav.go(Route.FormCuenta()) }
-        if (cuentas.isEmpty()) {
-            Vacio(stringResource(R.string.inicio_anade_tu_primera_cuenta_para))
-        } else {
-            ListCard {
-                cuentas.forEachIndexed { i, cuenta ->
-                    if (i > 0) Divider()
-                    ListItem(
-                        cuenta.name,
-                        if (cuenta.isShared) stringResource(R.string.comun_tipo_cuenta_compartida, stringResource(cuenta.kind.titulo)) else stringResource(cuenta.kind.titulo),
-                        trailingText = Money.format(finance.balance(cuenta)),
-                        leading = { LeadIcon(iconoCuenta(cuenta.kind)) },
-                        onClick = {
-                            nav.go(Route.Cuenta(cuenta.id))
-                        },
-                    )
-                }
-            }
-        }
-        val archivadas = finance.archivedAccounts
-        if (archivadas.isNotEmpty()) {
-            var abiertas by remember { mutableStateOf(false) }
-            Spacer(Modifier.height(16.dp))
-            ListCard {
-                ListItem(
-                    stringResource(R.string.inicio_archivadas, archivadas.size), if (abiertas) null else stringResource(R.string.inicio_abrelas_para_verlas_o),
-                    trailing = { StmIcon(if (abiertas) StmIcons.arrowDropDown else StmIcons.chevronRight, c.onSurfaceVariant) },
-                    onClick = { abiertas = !abiertas },
-                )
-                if (abiertas) {
-                    archivadas.forEach { cuenta ->
-                        Divider()
-                        ListItem(
-                            cuenta.name, stringResource(R.string.inicio_archivada, stringResource(cuenta.kind.titulo)),
-                            trailingText = Money.format(finance.balance(cuenta)),
-                            trailingColor = c.onSurfaceVariant,
-                            leading = { LeadIcon(iconoCuenta(cuenta.kind)) },
-                            onClick = {
-                                nav.go(Route.Cuenta(cuenta.id))
-                            },
-                        )
+        bottomBar = {
+            if (panel.isEditing) BarraEdicion(panel) { capa = Capa.Anadir } else NavBar(Tab.Inicio, nav::tab, badgeOnMore = finance.planning.pending.isNotEmpty())
+        },
+        fab = if (panel.isEditing) null else {
+            { Fab(stringResource(R.string.inicio_anadir_movimiento)) { nav.go(if (finance.activeAccounts.isEmpty()) Route.FormCuenta() else Route.FormMovimiento()) } }
+        },
+        // El error al cambiar el nombre sale en su diálogo.
+        snackbar = aviso?.takeIf { capa !is Capa.Nombre }?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(it) } } },
+        overlay = capa?.let { abierta ->
+            {
+                CapaPanel(abierta, panel, action.busy, action.error, nav, { capa = it }, {
+                    // La nueva va al final: se baja a verla.
+                    scope.launch {
+                        repeat(2) { withFrameNanos {} }
+                        scroll.animateScrollTo(scroll.maxValue)
                     }
-                }
+                }) { action.run(it) }
             }
-        }
-        finance.error?.let {
-            Spacer(Modifier.height(16.dp))
-            Text(it, style = StmType.bodySmall, color = c.error)
-            // Es un problema de carga (también tras guardar algo): se reintenta cargando, nunca guardando otra vez.
-            Btn(stringResource(R.string.comun_reintentar), { recarga.run { finance.load() } }, kind = BtnKind.Text, enabled = !recarga.busy)
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+            if (panel.isEditing) {
+                Ayuda(stringResource(if (arrastrando) R.string.panel_suelta_la_tarjeta_en_el_hueco else R.string.panel_manten_pulsada_una_tarjeta))
+            } else {
+                Avisos(finance, panel, recarga.busy, { recarga.run { finance.load() } }) { recarga.run { panel.retry() } }
+            }
+            if (panel.current.visible.isEmpty() && !panel.isEditing) {
+                PanelVacio(panel.canEdit, {
+                    panel.startEditing()
+                    capa = Capa.Anadir
+                }) {
+                    panel.startEditing()
+                    panel.fill(DashboardModel.starterWidgets())
+                }
+            } else {
+                val entorno = Entorno(finance, nav, panel.status == DashboardModel.Status.Loading) { recarga.run { finance.load() } }
+                Rejilla(panel, scroll, entorno, { arrastrando = it }) { capa = Capa.Tarjeta(it) }
+            }
         }
     }
 }
 
-/** "+2,4%" a partir de milésimas. */
-private fun porcentaje(milesimas: Long): String {
-    val valor = abs(milesimas)
-    return "${if (milesimas < 0) Money.MINUS else "+"}${valor / 10},${valor % 10}%"
+@Composable
+private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno, onDragging: (Boolean) -> Unit, onMenu: (String) -> Unit) =
+    RejillaPanel(panel.current.visible, scroll, if (panel.isEditing) panel::move else null, onDragging) { widget, grande, arrastrada, modifier ->
+        val kind = widget.known ?: return@RejillaPanel
+        val ficha = kind.ficha
+        val marco = Marco(widget.size, ficha.tono, grande)
+        Tarjeta(
+            stringResource(ficha.titulo), marco, modifier,
+            mandos = if (panel.isEditing) Mandos { onMenu(widget.id) } else null,
+            arrastrando = arrastrada,
+            onOpen = { ficha.abrir(entorno.nav) },
+        ) { ContenidoTarjeta(kind, marco, entorno) }
+    }
+
+@Composable
+private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier.heightIn(min = Dimens.zonaTactil).tap(StmShapes.interior, onClick = onPaneles),
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    panel.current.name, Modifier.weight(1f, fill = false).semantics { heading() }, style = StmType.titulo, color = Stm.tokens.texto,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                StmIcon(Iconos.chevronDown, Stm.tokens.texto, size = 24.dp, contentDescription = stringResource(R.string.panel_elegir_panel))
+            }
+        }
+        Box {
+            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, tipo = TipoBoton.Tarjeta)
+            Menu(menu, { menu = false }) {
+                OpcionMenu(Iconos.layoutGrid, stringResource(R.string.panel_editar_panel), panel.canEdit) {
+                    menu = false
+                    panel.startEditing()
+                }
+                OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre), panel.canEdit) {
+                    menu = false
+                    onNombre()
+                }
+                OpcionMenu(
+                    if (Vista.incognito) Iconos.eye else Iconos.eyeOff,
+                    stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
+                ) {
+                    menu = false
+                    Vista.setIncognito(!Vista.incognito)
+                }
+            }
+        }
+    }
 }
 
-/** Tarjeta pequeña con etiqueta, cifra y nota. */
 @Composable
-fun Stat(label: String, value: String, note: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val c = Stm.colors
-    StmCard(modifier, onClick = onClick) {
-        Text(label, style = StmType.labelMedium, color = c.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(value, style = StmType.titleLarge, color = c.onSurface)
-        Text(note, style = StmType.bodySmall, color = c.onSurfaceVariant)
+private fun CabeceraEdicion(nombre: String, onListo: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(R.string.panel_editar_panel), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+        Text(nombre, style = StmType.detalle, color = Stm.tokens.texto2)
+    }
+    Boton(stringResource(R.string.panel_listo), onListo, tipo = TipoBoton.Contraste)
+}
+
+@Composable
+private fun BarraEdicion(panel: DashboardModel, onAnadir: () -> Unit) = Row(
+    Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.weight(1f), icono = Iconos.plus)
+    BotonIcono(Iconos.undo2, stringResource(R.string.comun_deshacer), panel::undo, tipo = TipoBoton.Tarjeta, enabled = panel.canUndo)
+}
+
+@Composable
+private fun Ayuda(texto: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    StmIcon(Iconos.info, Stm.tokens.texto2, size = 18.dp)
+    Text(texto, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
+}
+
+/** Lo que hay que saber antes de mirar las cifras: que son viejas, que algo no está guardado o que están ocultas. */
+@Composable
+private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolean, onRecargar: () -> Unit, onGuardar: () -> Unit) {
+    val reintentar = stringResource(R.string.comun_reintentar)
+    val fallo = finance.error
+    val cuando = finance.loadedAt
+    if (fallo != null && cuando != null) {
+        val sinRed = fallo == AppError.Network.message
+        Aviso(
+            if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
+            if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$fallo ${stringResource(R.string.panel_datos_de, momento(cuando))}",
+            reintentar, !ocupado, onRecargar,
+        )
+    }
+    // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
+    val fallaPanel = panel.error.takeIf { panel.status == DashboardModel.Status.Failed }
+    if (fallaPanel != null && fallo == null) Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, fallaPanel), reintentar, !ocupado, onRecargar)
+    panel.unsaved?.reason?.let { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it.message), reintentar, !ocupado, onGuardar) }
+    if (Vista.incognito) Aviso(Iconos.eyeOff, stringResource(R.string.panel_importes_ocultos), stringResource(R.string.panel_mostrar), borde = false) { Vista.setIncognito(false) }
+}
+
+/** «hoy a las 14:05» o «el 3 nov a las 14:05». */
+@Composable
+private fun momento(t: LocalDateTime): String {
+    val hora = "%02d:%02d".format(t.hour, t.minute)
+    return if (t.toLocalDate() == LocalDate.now()) stringResource(R.string.panel_hoy_a_las, hora) else stringResource(R.string.panel_el_dia_a_las, Fechas.corto(t.toLocalDate()), hora)
+}
+
+@Composable
+private fun Aviso(icono: Icono, texto: String, accion: String, enabled: Boolean = true, borde: Boolean = true, onClick: () -> Unit) {
+    val t = Stm.tokens
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.zonaTactil).clip(StmShapes.interior).background(t.superficie)
+            .let { if (borde) it.border(1.dp, t.bordeControl, StmShapes.interior) else it }.padding(start = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StmIcon(icono, t.texto, size = 20.dp)
+        Text(texto, Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalleFuerte, color = t.texto)
+        Boton(accion, onClick, tipo = TipoBoton.Texto, enabled = enabled)
+    }
+}
+
+@Composable
+private fun PanelVacio(puede: Boolean, onAnadir: () -> Unit, onPlantilla: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).padding(24.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    MiniaturaVacia()
+    Text(stringResource(R.string.panel_este_panel_esta_vacio), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
+    Text(stringResource(R.string.panel_anade_lo_que_quieras_ver), style = StmType.cuerpo, color = Stm.tokens.texto2, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(4.dp))
+    Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.fillMaxWidth(), icono = Iconos.plus, enabled = puede)
+    Boton(stringResource(R.string.panel_usar_una_plantilla), onPlantilla, Modifier.fillMaxWidth(), TipoBoton.Texto, enabled = puede)
+}
+
+@Composable
+private fun BoxScope.CapaPanel(
+    capa: Capa,
+    panel: DashboardModel,
+    ocupado: Boolean,
+    error: String?,
+    nav: Nav,
+    abre: (Capa?) -> Unit,
+    onAnadida: () -> Unit,
+    hace: (suspend () -> Unit) -> Unit,
+) {
+    val cierra = { abre(null) }
+    val visibles = panel.current.visible
+    when (capa) {
+        Capa.Paneles -> HojaPaneles(
+            panel.all, panel.current.id,
+            onOpen = {
+                panel.open(it.id)
+                cierra()
+            },
+            onRename = { abre(Capa.Nombre(it)) },
+            onNew = {
+                cierra()
+                nav.go(Route.NuevoPanel)
+            },
+            onDismiss = cierra,
+        )
+        Capa.Anadir -> {
+            val lleno = Dashboard.TOO_MANY_WIDGETS
+            HojaAnadir(
+                visibles.mapNotNull { it.known }.toSet(),
+                onAdd = { kind ->
+                    cierra()
+                    if (panel.add(kind)) onAnadida() else panel.notice = lleno
+                },
+                onDismiss = cierra,
+            )
+        }
+        is Capa.Tarjeta -> {
+            val puesto = visibles.indexOfFirst { it.id == capa.id }
+            val widget = visibles.getOrNull(puesto)
+            val kind = widget?.known
+            if (kind == null) {
+                LaunchedEffect(capa) { cierra() }
+                return
+            }
+            HojaTarjeta(
+                stringResource(kind.ficha.titulo), widget, puesto, visibles.size, hayOtroPanel = panel.all.size > 1,
+                onSize = { panel.resize(widget.id, it) },
+                onMove = { panel.move(widget.id, it) },
+                onPasar = { abre(Capa.Destino(widget.id)) },
+                onQuitar = {
+                    cierra()
+                    panel.remove(widget.id)
+                },
+                onDismiss = cierra,
+            )
+        }
+        is Capa.Destino -> HojaDestino(
+            panel.all.filter { it.id != panel.current.id },
+            onPick = { destino ->
+                cierra()
+                hace { panel.moveToPanel(capa.id, destino.id) }
+            },
+            onDismiss = cierra,
+        )
+        is Capa.Nombre -> DialogoNombre(
+            capa.panel.name, ocupado, error,
+            onSave = { nombre ->
+                hace {
+                    panel.rename(capa.panel.id, nombre)
+                    cierra()
+                }
+            },
+            onDismiss = cierra,
+        )
     }
 }
