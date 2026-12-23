@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -316,8 +317,9 @@ private fun Flecha(icono: Icono, descripcion: String, onClick: () -> Unit) {
     }
 }
 
+/** Con la letra así de grande, lo que iba lado a lado va uno debajo de otro. */
 @Composable
-private fun letraGrande() = LocalDensity.current.fontScale > LETRA_GRANDE
+internal fun letraGrande() = LocalDensity.current.fontScale > LETRA_GRANDE
 
 /** Los totales del mes, lo que queda por pagar, lo pagado y lo demás que se espera. */
 @Composable
@@ -392,7 +394,7 @@ private fun abreMovimiento(finance: FinanceModel, nav: Nav, pago: ScheduledPayme
     pago.charge?.transactionId?.takeIf { finance.movement(it) != null }?.let { nav.go(Route.DetalleMovimiento(it)) }
 
 @Composable
-private fun Lista(titulo: String, contenido: @Composable ColumnScope.() -> Unit) = StmCard {
+internal fun Lista(titulo: String, contenido: @Composable ColumnScope.() -> Unit) = StmCard {
     Text(titulo, Modifier.padding(bottom = 4.dp).semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
     contenido()
 }
@@ -404,7 +406,7 @@ private fun Total(rotulo: String, importe: Long, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun Nota(texto: String) = Text(texto, Modifier.padding(horizontal = 4.dp), style = StmType.detalle, color = Stm.tokens.texto2)
+internal fun Nota(texto: String) = Text(texto, Modifier.padding(horizontal = 4.dp), style = StmType.detalle, color = Stm.tokens.texto2)
 
 /** Un pago con su casilla. Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
 @Composable
@@ -493,13 +495,16 @@ private fun Etiqueta(estado: PaymentStatus, texto: String? = null) {
         PaymentStatus.Overdue -> t.errorSuave to t.error
         PaymentStatus.Scheduled, PaymentStatus.Past -> t.relleno to t.texto
     }
-    Row(
-        Modifier.heightIn(min = 26.dp).clip(StmShapes.completo).background(fondo).padding(start = 8.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StmIcon(icono, color, size = 14.dp)
-        Text(texto ?: stringResource(rotulo), style = StmType.detalleFuerte, color = color)
-    }
+    Etiqueta(icono, texto ?: stringResource(rotulo), fondo, color)
+}
+
+@Composable
+internal fun Etiqueta(icono: Icono, texto: String, fondo: Color, color: Color) = Row(
+    Modifier.heightIn(min = 26.dp).clip(StmShapes.completo).background(fondo).padding(start = 8.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    StmIcon(icono, color, size = 14.dp)
+    Text(texto, style = StmType.detalleFuerte, color = color)
 }
 
 /** El desglose de un día: cada pago con sus acciones y, debajo, lo demás que se espera. */
@@ -587,7 +592,7 @@ private fun TarjetaDePago(
 
 /** Vacío o con error: un dibujo, una frase y una sola acción. */
 @Composable
-private fun Recado(icono: Icono, frase: String, detalle: String, accion: String, onClick: () -> Unit) = StmCard {
+internal fun Recado(icono: Icono, frase: String, detalle: String, accion: String, onClick: () -> Unit) = StmCard {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         IconoGrande(icono, 64.dp)
         Text(frase, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)

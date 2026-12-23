@@ -6,6 +6,8 @@ import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
 import com.savethemoney.android.data.CreditCardSummary
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.LoanBook
+import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.data.RecurringKind
@@ -87,6 +89,18 @@ fun datosPagos(finance: FinanceModel): EstadoTarjeta<DatosPagos> {
     val month = schedule.month(YearMonth.from(today))
     return estado(planning.hasPayments, finance.isLoading, planning.activeSeries.none { it.kind != RecurringKind.Income } && month.open.isEmpty() && month.paid.isEmpty()) {
         DatosPagos(today, month, schedule.week(today.startOfWeek), schedule.next, schedule.overdue.size)
+    }
+}
+
+/** Dinero prestado: los dos lados, con lo pendiente de cada uno. */
+data class DatosPrestado(val today: LocalDate, val owedToMe: LoanBook, val iOwe: LoanBook)
+
+fun datosPrestado(finance: FinanceModel): EstadoTarjeta<DatosPrestado> {
+    val loans = finance.loans
+    val owedToMe = loans.book(LoanDirection.OwedToMe)
+    val iOwe = loans.book(LoanDirection.IOwe)
+    return estado(loans.isLoaded, loans.isLoading || finance.isLoading, owedToMe.open.isEmpty() && iOwe.open.isEmpty()) {
+        DatosPrestado(finance.today(), owedToMe, iOwe)
     }
 }
 

@@ -38,6 +38,8 @@ import java.text.Collator
 import com.savethemoney.android.data.MovementsCsv
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /** Lo que trae escrito la pantalla 07 (sale de su ruta): un movimiento a editar, una cuenta preelegida o una transferencia. */
 data class MovementForm(
@@ -66,6 +68,7 @@ class FinanceModel(
     val tracking = TrackingModel(household, service, today)
     val investments = InvestmentModel(household, service, notifier, today)
     val dashboards = DashboardModel(household, service, openPanel)
+    val loans = LoanModel(household, service, notifier, today)
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -167,8 +170,9 @@ class FinanceModel(
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() = coroutineScope {
-        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        // Aparte: que falten los paneles o los préstamos no toca los datos, ni al revés.
         launch { dashboards.load() }
+        launch { loans.load() }
         loadData()
     }
 
@@ -555,6 +559,10 @@ object Fechas {
         hoy.minusDays(1) -> "Ayer"
         else -> "${d.dayOfMonth} de ${mes(d)}" + if (d.year != hoy.year) " de ${d.year}" else ""
     }
+
+    /** "31 dic"; con el año si queda a once meses o más, cuando el mes solo ya no dice cuál es. */
+    fun cercana(d: LocalDate, hoy: LocalDate): String =
+        if (abs(ChronoUnit.MONTHS.between(hoy, d)) >= 11) "${corto(d)} ${d.year}" else corto(d)
 
     private val semana = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 

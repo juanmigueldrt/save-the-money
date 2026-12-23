@@ -295,6 +295,29 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun loans() {
+        val file = Json.parseToJsonElement(File("../../testdata/vectors/loans.json").readText())
+        val today = file.date("today")
+        fun direction(text: String) = if (text == "owed_to_me") LoanDirection.OwedToMe else LoanDirection.IOwe
+        val loans = file.jsonObject.getValue("loans").jsonArray.map { l ->
+            Loan(
+                l.str("id"), "home", direction(l.str("direction")), l.str("person"), l.long("amount"), l.str("lent"),
+                dueOn = l.jsonObject["due"]?.jsonPrimitive?.content, settledOn = l.jsonObject["settled"]?.jsonPrimitive?.content,
+            )
+        }
+        for (v in load("loans.json")) {
+            val name = v.str("direction")
+            val book = LoanBook(loans, direction(name), today)
+            assertEquals(name, v["open"]!!.jsonArray.map { o -> o.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }, book.open.map { "${it.id} ${it.status(today).name.lowercase()}" })
+            assertEquals(name, v["settled"]!!.jsonArray.map { it.jsonPrimitive.content }, book.settled.map { it.id })
+            assertEquals(name, v.long("total"), book.total)
+            assertEquals(name, v.int("people"), book.people.size)
+            assertEquals(name, v.str("next"), book.next?.id)
+            assertEquals(name, v["overdue"]!!.jsonArray.map { it.jsonPrimitive.content }, book.overdue.map { it.id })
+        }
+    }
+
+    @Test
     fun budgetPeriods() {
         for (v in load("budget_periods.json")) {
             val schedule = PaySchedule(

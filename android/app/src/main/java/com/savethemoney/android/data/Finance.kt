@@ -488,6 +488,21 @@ interface FinanceService {
 
     /** Borra el panel con sus tarjetas, nunca los datos que enseñan. Repetirlo no falla. */
     suspend fun deleteDashboard(id: String)
+
+    /** Los préstamos propios del hogar, pendientes y devueltos. */
+    suspend fun loans(householdId: String): List<Loan>
+
+    /**
+     * Apunta un préstamo (RPC `create_loan`). Repetirlo devuelve el guardado sin tocarlo si coinciden tipo, persona, importe y
+     * fecha; si no, falla con [TransferDraft.STORED_WITH_OTHER_DATA].
+     */
+    suspend fun createLoan(loan: Loan): Loan
+
+    /** Cambia el préstamo, también para marcarlo como devuelto, si sigue en la versión leída; si no, [AppError.MovementChanged]. */
+    suspend fun updateLoan(loan: Loan): Loan
+
+    /** Repetirlo no falla. */
+    suspend fun deleteLoan(id: String)
 }
 
 /**
@@ -604,6 +619,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         prices.dropMine({ it.householdId }, { it.id })
         trades.dropMine({ it.householdId }, { it.id })
         plans.dropMine({ it.householdId }, { it.id })
+        loans.dropMine({ it.householdId }, { it.id })
         if (withDashboards) dashboards.dropMine({ it.householdId }, { it.id })
     }
 
@@ -968,6 +984,42 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         val householdId = dashboards.firstOrNull { it.id == id }?.householdId ?: return
         val mine = mine(householdId)
         dashboards.removeAll { it.id == id && mine(it.id) }
+    }
+
+    private val loans = mutableListOf<Loan>()
+
+    override suspend fun loans(householdId: String): List<Loan> {
+        val mine = mine(householdId)
+        return loans.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createLoan(loan: Loan): Loan {
+        val user = creator(loan.householdId)
+        loan.issue?.let(::fail)
+        // Repetir el alta solo vale con el mismo hogar, tipo, persona, importe y fecha.
+        replayed(loans.firstOrNull { it.id == loan.id }, loan.id, mine(loan.householdId)) {
+            it.householdId == loan.householdId && it.direction == loan.direction && it.person == loan.trimmedPerson &&
+                it.amountMinor == loan.amountMinor && it.lentOn == loan.lentOn
+        }?.let { return it }
+        // Como `create_loan`: un préstamo nace pendiente.
+        return loan.copy(person = loan.trimmedPerson, settledOn = null, updatedAt = nextVersion()).also {
+            loans += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun updateLoan(loan: Loan): Loan {
+        loan.issue?.let(::fail)
+        requireCurrent(loans.firstOrNull { it.id == loan.id }, loan.id, { it.householdId }, { it.updatedAt }, loan.updatedAt)
+        val saved = loan.copy(person = loan.trimmedPerson, updatedAt = nextVersion())
+        loans.replaceAll { if (it.id == saved.id) saved else it }
+        return saved
+    }
+
+    override suspend fun deleteLoan(id: String) {
+        val householdId = loans.firstOrNull { it.id == id }?.householdId ?: return
+        val mine = mine(householdId)
+        loans.removeAll { it.id == id && mine(it.id) }
     }
 
     override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {

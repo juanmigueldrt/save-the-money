@@ -862,6 +862,16 @@
         <item quantity="many">%1$d metas</item>
         <item quantity="other">%1$d metas</item>
     </plurals>
+    <plurals name="mas_prestamos_vencidos">
+        <item quantity="one">%1$d préstamo vencido</item>
+        <item quantity="many">%1$d préstamos vencidos</item>
+        <item quantity="other">%1$d préstamos vencidos</item>
+    </plurals>
+    <plurals name="mas_prestamos_pendientes">
+        <item quantity="one">%1$d préstamo pendiente</item>
+        <item quantity="many">%1$d préstamos pendientes</item>
+        <item quantity="other">%1$d préstamos pendientes</item>
+    </plurals>
     <string name="mas_presupuesto_detalle">Por categorías</string>
     <string name="mas_tarjetas_detalle">Límites y próximos cargos</string>
     <string name="mas_patrimonio">Patrimonio</string>
@@ -981,7 +991,7 @@
     <!-- borrar_datos -->
     <string name="borrar_datos_escribe_para_confirmar">Escribe «%1$s» para confirmar</string>
     <string name="borrar_datos_borrar_lo_que_creaste">¿Borrar lo que creaste?</string>
-    <string name="borrar_datos_borra_lo_que_creaste_tu_cuentas">Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Esta acción no se puede deshacer.</string>
+    <string name="borrar_datos_borra_lo_que_creaste_tu_cuentas">Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones y préstamos. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Esta acción no se puede deshacer.</string>
     <string name="borrar_datos_palabra">borrar</string>
     <string name="borrar_datos_borrar_datos_y_empezar_de_cero">Borrar datos y empezar de cero</string>
 
@@ -1077,6 +1087,67 @@
     <string name="pagos_de_esta_semana">Pagos de esta semana</string>
     <string name="pagos_fijos_detalle">Todos, con lo que suman al mes y al año</string>
 
+    <!-- prestado -->
+    <string name="prestado_prestado">Prestado</string>
+    <string name="prestado_me_deben">Me deben</string>
+    <string name="prestado_debo">Debo</string>
+    <string name="prestado_apuntar">Apuntar préstamo</string>
+    <string name="prestado_editar">Editar préstamo</string>
+    <string name="prestado_te_tienen_que_devolver">Te tienen que devolver</string>
+    <string name="prestado_tienes_que_devolver">Tienes que devolver</string>
+    <string name="prestado_nada_pendiente">Nada pendiente.</string>
+    <string name="prestado_de_una_persona">De una persona.</string>
+    <string name="prestado_de_personas">De %1$d personas.</string>
+    <string name="prestado_a_una_persona">A una persona.</string>
+    <string name="prestado_a_personas">A %1$d personas.</string>
+    <string name="prestado_la_proxima">La próxima, %1$s, el %2$s.</string>
+    <string name="prestado_la_proxima_hoy">La próxima, %1$s, hoy.</string>
+    <string name="prestado_acordasteis_el">Acordasteis el %1$s.</string>
+    <string name="prestado_acordasteis_hoy">Acordasteis hoy.</string>
+    <string name="prestado_el_de">El de %1$s %2$s.</string>
+    <string name="prestado_vencidos">Hay %1$d vencidos.</string>
+    <string name="prestado_pendiente">Pendiente</string>
+    <string name="prestado_pendientes">Pendientes</string>
+    <string name="prestado_ya_devueltos">Ya devueltos</string>
+    <string name="prestado_devuelto">Devuelto</string>
+    <string name="prestado_prestado_el">Prestado el %1$s</string>
+    <string name="prestado_te_lo_dejo_el">Te lo dejó el %1$s</string>
+    <string name="prestado_acordado">Acordado: %1$s</string>
+    <string name="prestado_sin_fecha_acordada">Sin fecha acordada</string>
+    <string name="prestado_devuelto_el">Devuelto el %1$s</string>
+    <string name="prestado_ya_me_lo_devolvio">Ya me lo devolvió</string>
+    <string name="prestado_ya_lo_devolvi">Ya lo devolví</string>
+    <string name="prestado_cambiar_fecha">Cambiar fecha</string>
+    <string name="prestado_poner_fecha">Poner fecha</string>
+    <string name="prestado_aun_no_esta_devuelto">Aún no está devuelto</string>
+    <string name="prestado_marcado">Marcado como devuelto: %1$s</string>
+    <string name="prestado_nadie_debe_nada">Nadie debe nada</string>
+    <string name="prestado_nadie_te_debe_nada">Nadie te debe nada</string>
+    <string name="prestado_no_debes_nada">No debes nada</string>
+    <string name="prestado_apunta_lo_que_prestes">Apunta lo que prestes o te presten para no perder la fecha.</string>
+    <string name="prestado_no_llegan">No llegan tus préstamos</string>
+    <string name="prestado_revisa_la_conexion">Revisa la conexión. Lo que ya habías apuntado no se pierde.</string>
+    <string name="prestado_borrar_este">¿Borrar el préstamo de %1$s?</string>
+    <string name="prestado_borrar_aviso">Se quita de la lista y no se puede deshacer.</string>
+    <string name="prestado_y">%1$s y %2$s</string>
+    <string name="prestado_e">%1$s e %2$s</string>
+    <plurals name="prestado_y_mas">
+        <item quantity="one">%1$s y %2$d más</item>
+        <item quantity="many">%1$s y %2$d más</item>
+        <item quantity="other">%1$s y %2$d más</item>
+    </plurals>
+    <string name="prestado_quien_y_cuando">%1$s · %2$s</string>
+    <string name="prestado_vuelve_el">Vuelve el %1$s</string>
+    <string name="prestado_devuelvelo_el">Devuélvelo el %1$s</string>
+    <string name="prestado_persona">Persona</string>
+    <string name="prestado_solo_la_ves_tu">Solo la ves tú. No se le avisa.</string>
+    <string name="prestado_fecha_del_prestamo">Fecha del préstamo</string>
+    <string name="prestado_fecha_acordada">Fecha acordada</string>
+    <string name="prestado_sin_fecha">Sin fecha</string>
+    <string name="prestado_quitar_la_fecha">Quitar la fecha acordada</string>
+    <string name="prestado_recordarmelo">Recordármelo</string>
+    <string name="prestado_el_dia_antes">El día antes, a las 9:00</string>
+
     <!-- calendario -->
     <string name="calendario_inversion">Inversión</string>
     <string name="calendario_mes_anterior">Mes anterior</string>
@@ -1165,6 +1236,8 @@
     <string name="anadir_pago_detalle">Una vez o cada mes</string>
     <string name="anadir_suscripcion">Suscripción</string>
     <string name="anadir_suscripcion_detalle">Mensual o anual</string>
+    <string name="anadir_prestamo">Préstamo</string>
+    <string name="anadir_prestamo_detalle">Me deben o debo</string>
     <string name="anadir_meta">Meta</string>
     <string name="anadir_meta_detalle">Para ahorrar por tu cuenta</string>
 
@@ -1320,6 +1393,9 @@
     <string name="panel_saldo_total">Saldo total</string>
     <string name="panel_saldo_total_detalle">Tus cuentas y lo del mes</string>
     <string name="panel_pagos_detalle">Mes, semana o próximo pago</string>
+    <string name="panel_prestado_detalle">Me deben y debo</string>
+    <string name="panel_apunta_lo_que_prestes">Apunta lo que prestes.</string>
+    <string name="panel_apuntar">Apuntar</string>
     <string name="panel_presupuesto_detalle">Lo que queda</string>
     <string name="panel_tarjetas_detalle">Gasto y próximo cargo</string>
     <string name="panel_abrir">Abrir</string>

@@ -1,6 +1,6 @@
 # Dinero prestado: «Me deben» y «Debo» (ORC-422)
 
-Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). Las apps todavía no lo usan.
+Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). Android lo usa: sección Prestado, tarjeta del panel y «Añadir». iPhone y Mac, pendiente.
 
 ## Qué se guarda
 
@@ -18,7 +18,7 @@ Una fila de `loans` por préstamo:
 
 No hay devoluciones parciales: el diseño solo tiene «Ya lo devolví». Si hicieran falta, irían en una tabla hija.
 
-El estado se calcula en la app: devuelto si tiene `settled_on`, vencido si la fecha acordada ya pasó, pendiente si no. Cuando las apps lo enseñen, esa regla y los totales («Te tienen que devolver», «la próxima») van con un vector en `testdata/vectors/` para que den lo mismo en iOS y Android.
+El estado se calcula en la app: devuelto si tiene `settled_on`, vencido si la fecha acordada ya pasó, pendiente si no. De lo pendiente, lo que vence entre hoy y dentro de 14 días se enseña con su plazo («Mañana», «En 5 días»); ese margen lo eligió Android y es provisional. Esa regla, el orden de las listas y los totales («Te tienen que devolver», «la próxima») están en `testdata/vectors/loans.json`, para que den lo mismo en iOS y Android.
 
 ## Quién lo ve
 
@@ -32,7 +32,7 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 - `update_loan(loan, seen, loan_direction, person_name, amount, lent, due, remind_me, settled, remark)`: también para «Ya lo devolví» (`settled` = hoy), deshacerlo (`null`) y «Cambiar fecha». `STM05` si cambió.
 - Borrar: `delete` directo.
 
-Se añaden a `testdata/vectors/rpc_escrituras.json` cuando una app las llame.
+Sus parámetros están en `testdata/vectors/rpc_prestamos.json`, que hoy solo lee Android. Pasan a `rpc_escrituras.json` cuando iPhone y Mac las llamen: sus pruebas exigen entera esa lista.
 
 ## Al salir del hogar o empezar de cero
 

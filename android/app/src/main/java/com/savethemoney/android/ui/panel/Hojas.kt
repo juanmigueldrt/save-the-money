@@ -153,8 +153,9 @@ private fun OpcionTamano(size: WidgetSize, elegido: Boolean, modifier: Modifier,
     }
 }
 
+/** Una acción de una hoja: icono, texto y, a la derecha, un detalle. */
 @Composable
-private fun Accion(icono: Icono, texto: String, detalle: String? = null, color: Color = Stm.tokens.texto, enabled: Boolean = true, onClick: () -> Unit) = Row(
+internal fun Accion(icono: Icono, texto: String, detalle: String? = null, color: Color = Stm.tokens.texto, enabled: Boolean = true, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).heightIn(min = Dimens.zonaTactil).tap(enabled = enabled, onClick = onClick).padding(vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -359,7 +360,7 @@ fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, o
     }
 }
 
-/** El nombre de un panel, con su etiqueta encima y la ayuda o el error debajo. */
+/** Un nombre, de un panel o de una persona, con su etiqueta encima y la ayuda o el error debajo. */
 @Composable
 fun CampoNombre(
     etiqueta: String,
@@ -369,6 +370,7 @@ fun CampoNombre(
     error: String?,
     modifier: Modifier = Modifier,
     foco: Boolean = false,
+    icono: Icono? = null,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
@@ -386,6 +388,7 @@ fun CampoNombre(
                 .border(if (enfocado || error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
             BasicTextField(
                 campo,
                 {

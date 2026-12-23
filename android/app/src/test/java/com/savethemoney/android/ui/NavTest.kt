@@ -2,6 +2,7 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.components.Tab
 import org.junit.Assert.assertEquals
@@ -52,6 +53,8 @@ class NavTest {
             Route.AplazarCompra("t1"),
             Route.FormExtra(),
             Route.ConfirmarCargo("c1"),
+            Route.Prestado,
+            Route.FormPrestamo(direction = LoanDirection.IOwe),
         )
         rutas.forEach(nav::go)
 
@@ -93,6 +96,7 @@ class NavTest {
         9 -> "9|a1|Savings"
         13 -> "13|t1|m1"
         21 -> "21|s1|Income"
+        51 -> "51|l1|IOwe"
         else -> "$n|x1"
     }
 }

@@ -149,6 +149,7 @@ fun Pantalla49(nav: Nav) {
                         finance?.planning?.alertsEnabled = it
                         finance?.cards?.reschedule()
                         finance?.investments?.reschedule()
+                        finance?.loans?.reschedule()
                     }
                 },
             )

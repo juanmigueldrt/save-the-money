@@ -296,4 +296,20 @@ internal object RpcEscrituras {
             put("widgets", dashboard.widgetList())
         },
     )
+
+    /** Lo que comparten create_loan y update_loan. */
+    private fun Loan.params() = buildJsonObject {
+        put("loan", id)
+        put("loan_direction", Json.encodeToJsonElement(direction))
+        put("person_name", trimmedPerson)
+        put("amount", amountMinor)
+        put("lent", lentOn)
+        put("due", dueOn)
+        put("remind_me", remind)
+        put("remark", note)
+    }
+
+    fun createLoan(loan: Loan) = RpcCall("create_loan", loan.params().with("household", loan.householdId))
+
+    fun updateLoan(loan: Loan) = RpcCall("update_loan", loan.params().with("seen", loan.updatedAt).with("settled", loan.settledOn))
 }

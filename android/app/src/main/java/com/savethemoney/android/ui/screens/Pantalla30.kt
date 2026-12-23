@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
@@ -42,7 +43,11 @@ private class Seccion(val icono: Icono, val nombre: String, val detalle: String,
 /** 30 Más: las secciones que no están en la barra; los ajustes, en el botón de arriba. */
 @Composable
 fun Pantalla30(nav: Nav) {
-    val metas = LocalSession.current.finance?.planning?.goals.orEmpty().count { !it.isArchived }
+    val finance = LocalSession.current.finance
+    val metas = finance?.planning?.goals.orEmpty().count { !it.isArchived }
+    val prestado = finance?.loans?.let { listOf(it.book(LoanDirection.OwedToMe), it.book(LoanDirection.IOwe)) }.orEmpty()
+    val vencidos = prestado.sumOf { it.overdue.size }
+    val pendientes = prestado.sumOf { it.open.size }
     StmScreen(
         topBar = {
             Row(
@@ -58,6 +63,15 @@ fun Pantalla30(nav: Nav) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             Secciones(
                 nav,
+                Seccion(
+                    Iconos.handCoins, stringResource(R.string.prestado_prestado),
+                    when {
+                        vencidos > 0 -> pluralStringResource(R.plurals.mas_prestamos_vencidos, vencidos, vencidos)
+                        pendientes > 0 -> pluralStringResource(R.plurals.mas_prestamos_pendientes, pendientes, pendientes)
+                        else -> stringResource(R.string.panel_prestado_detalle)
+                    },
+                    Route.Prestado,
+                ),
                 Seccion(
                     Iconos.piggyBank, stringResource(R.string.metas_metas),
                     if (metas == 0) stringResource(R.string.metas_fija_metas_y_cumplelas) else pluralStringResource(R.plurals.mas_metas, metas, metas), Route.Metas,

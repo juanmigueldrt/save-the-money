@@ -56,12 +56,13 @@ import com.savethemoney.android.ui.theme.StmType
 
 /** Cabecera de una sección interior del rediseño: atrás y título. */
 @Composable
-internal fun CabeceraInterna(titulo: String, onBack: () -> Unit) = Row(
+internal fun CabeceraInterna(titulo: String, onBack: () -> Unit, accion: @Composable () -> Unit = {}) = Row(
     Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
     Text(titulo, Modifier.weight(1f).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+    accion()
 }
 
 /** Barra superior mediana (112 dp): fila de 60 con atrás y acciones, y título de 28 debajo. */

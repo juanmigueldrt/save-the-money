@@ -353,6 +353,22 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.from("dashboards").delete { filter { eq("id", id) } }
     }
 
+    override suspend fun loans(householdId: String): List<Loan> = allRows("loans", LOAN, householdId, "lent_on")
+
+    override suspend fun createLoan(loan: Loan): Loan = backend.mapped {
+        loan.issue?.let(::fail)
+        client.saved(RpcEscrituras.createLoan(loan), LOAN).decodeSingle()
+    }
+
+    override suspend fun updateLoan(loan: Loan): Loan = backend.mapped {
+        loan.issue?.let(::fail)
+        client.saved(RpcEscrituras.updateLoan(loan), LOAN).decodeSingle()
+    }
+
+    override suspend fun deleteLoan(id: String) = backend.mapped<Unit> {
+        client.from("loans").delete { filter { eq("id", id) } }
+    }
+
     override suspend fun resetHousehold(householdId: String) = backend.mapped<Unit> {
         client.postgrest.rpc("reset_household", buildJsonObject { put("target_household", householdId) })
     }
@@ -692,6 +708,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"
         const val DASHBOARD = "id,household_id,name,position,updated_at"
+        const val LOAN = "id,household_id,direction,person,amount_minor,lent_on,due_on,remind,settled_on,note,updated_at"
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
         const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"

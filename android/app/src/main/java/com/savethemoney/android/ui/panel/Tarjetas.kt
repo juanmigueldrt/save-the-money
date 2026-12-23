@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.Loan
+import com.savethemoney.android.data.LoanBook
+import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.LoanStatus
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.WidgetKind
@@ -39,10 +43,13 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Avatar
+import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.Triangulo
 import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.icons.Iconos
@@ -97,6 +104,10 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             marco, entorno, datosPagos(finance), FormaEsqueleto.Calendario, R.string.pagos_no_llegan,
             Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
         ) { datos -> Cara(titulo(marco), extra = Fechas.mesTitulo(datos.today).takeIf { marco.alta }) { Pagos(datos, marco) } }
+        WidgetKind.Loans -> cara(
+            marco, entorno, datosPrestado(finance), FormaEsqueleto.Cuentas, R.string.prestado_no_llegan,
+            Vacia(R.string.prestado_nadie_debe_nada, R.string.panel_apunta_lo_que_prestes, R.string.panel_apuntar) { nav.go(Route.FormPrestamo()) },
+        ) { datos -> Cara(ficha.titulo) { Prestado(datos, marco) { nav.go(Route.FormPrestamo()) } } }
     }
 }
 
@@ -472,3 +483,115 @@ private fun CifraGasto(importe: Long, estilo: TextStyle, color: Color = Stm.toke
     // Con los importes ocultos se queda el signo.
     Cifra(if (texto.startsWith(Money.MINUS)) texto else Money.MINUS + texto, estilo, color, Modifier.weight(1f))
 }
+
+/** Prestado: cuánto me deben y cuánto debo; en 2x1, además quién, y en 2x2, uno a uno. */
+@Composable
+private fun ColumnScope.Prestado(datos: DatosPrestado, marco: Marco, onApuntar: () -> Unit) {
+    val tono = marco.tono
+    val lados = listOf(R.string.prestado_me_deben to datos.owedToMe, R.string.prestado_debo to datos.iOwe)
+    if (marco.alta) {
+        PrestadoUnoAUno(lados, datos.today, marco)
+        Relleno()
+        Boton(stringResource(R.string.prestado_apuntar), onApuntar, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.plus)
+        return
+    }
+    if (marco.corta) {
+        Relleno()
+        lados.forEach { (rotulo, lado) ->
+            Column {
+                Text(stringResource(rotulo), style = StmType.detalle, color = tono.texto2, maxLines = 1)
+                Importe(lado.signedTotal)
+            }
+        }
+        return
+    }
+    val ladoEntero = @Composable { rotulo: Int, lado: LoanBook, modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(rotulo), style = StmType.detalle, color = tono.texto2)
+            Importe(lado.signedTotal, style = if (marco.grande) StmType.encabezado else StmType.cifra)
+            if (lado.open.isNotEmpty()) {
+                Text(
+                    quienes(lado, datos.today), style = StmType.detalle, color = tono.texto2,
+                    maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (marco.grande) {
+        lados.forEach { (rotulo, lado) -> ladoEntero(rotulo, lado, Modifier) }
+        return
+    }
+    Relleno()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        lados.forEachIndexed { i, (rotulo, lado) ->
+            if (i > 0) Box(Modifier.size(1.dp, 72.dp).background(Stm.tokens.borde))
+            ladoEntero(rotulo, lado, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PrestadoUnoAUno(lados: List<Pair<Int, LoanBook>>, hoy: LocalDate, marco: Marco) {
+    // Caben tres filas, o dos con la letra algo más grande. Cada lado con algo enseña al menos una.
+    val caben = if (LocalDensity.current.fontScale > 1.1f) 2 else 3
+    val (meDeben, debo) = lados.map { it.second }
+    val arriba = minOf(meDeben.open.size, caben - minOf(debo.open.size, 1))
+    val filas = listOf(arriba, minOf(debo.open.size, caben - arriba))
+    lados.forEachIndexed { i, (rotulo, lado) ->
+        if (i > 0) Linea(marco)
+        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val nombre = stringResource(rotulo)
+            val mas = lado.open.size - filas[i]
+            // El total suma también los que no caben.
+            val texto = if (mas > 0) stringResource(R.string.prestado_quien_y_cuando, nombre, pluralStringResource(R.plurals.panel_y_mas, mas, mas)) else nombre
+            Text(texto, Modifier.weight(1f), style = StmType.detalleFuerte, color = marco.tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Importe(lado.signedTotal, style = StmType.detalleFuerte)
+        }
+        lado.open.take(filas[i]).forEach { FilaPrestamo(it, hoy) }
+    }
+}
+
+@Composable
+private fun FilaPrestamo(prestamo: Loan, hoy: LocalDate) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    val due = prestamo.dueDay
+    val vencido = prestamo.status(hoy) == LoanStatus.Overdue
+    val cuando = when {
+        due == null -> stringResource(R.string.prestado_sin_fecha_acordada)
+        vencido || due == hoy -> cuandoVence(due, hoy)
+        else -> stringResource(if (prestamo.direction == LoanDirection.OwedToMe) R.string.prestado_vuelve_el else R.string.prestado_devuelvelo_el, Fechas.cercana(due, hoy))
+    }
+    Avatar(inicial(prestamo.trimmedPerson), t.relleno, t.texto, 36.dp)
+    Column(Modifier.weight(1f)) {
+        Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (vencido) StmIcon(Iconos.circleAlert, t.error, size = 14.dp)
+            Text(cuando, style = StmType.detalle, color = if (vencido) t.error else t.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Importe(prestamo.signedAmount)
+}
+
+/** «Marta e Iván», «Marta y 2 más» o «Lucía · venció ayer». */
+@Composable
+private fun quienes(lado: LoanBook, hoy: LocalDate): String {
+    val personas = lado.people
+    val vencidos = lado.overdue
+    val quien = when (personas.size) {
+        1 -> personas[0]
+        2 -> stringResource(if (llevaE(personas[1])) R.string.prestado_e else R.string.prestado_y, personas[0], personas[1])
+        else -> pluralStringResource(R.plurals.prestado_y_mas, personas.size - 1, personas[0], personas.size - 1)
+    }
+    if (vencidos.isEmpty()) return quien
+    val cuando = vencidos.singleOrNull()?.dueDay?.takeIf { lado.open.size == 1 }?.let { cuandoVence(it, hoy).lowercase() }
+        ?: pluralStringResource(R.plurals.pagos_vencidos, vencidos.size, vencidos.size)
+    return stringResource(R.string.prestado_quien_y_cuando, quien, cuando)
+}
+
+/** «e» en vez de «y» delante del sonido «i»: Iván, Hilda; pero no delante de «Ia…», «Hie…». */
+internal fun llevaE(nombre: String): Boolean = Regex("^h?[ií](?![aeoáéó]).*", RegexOption.IGNORE_CASE).matches(nombre.trim())
+
+/** La primera letra del nombre, entera aunque ocupe dos unidades. */
+internal fun inicial(nombre: String): String = nombre.trim().let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
