@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.components
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -74,6 +75,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -915,6 +918,17 @@ fun BoxScope.StmDialog(
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = actions)
     }
+}
+
+/**
+ * Cuánto se ve un aviso que se cierra solo, en ms. Con TalkBack hace falta más para oírlo y llegar a su botón, y el tiempo
+ * recomendado del sistema no lo tiene en cuenta: solo sigue el ajuste de «Tiempo para realizar acciones».
+ */
+@Composable
+fun duracionDeAviso(conBoton: Boolean = false): Long {
+    val recomendado = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(6_000, containsText = true, containsControls = conBoton) ?: 6_000
+    val lector = LocalContext.current.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    return if (lector) maxOf(recomendado, 30_000) else recomendado
 }
 
 /** «Aviso» flotante, en contraste. */

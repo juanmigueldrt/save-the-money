@@ -84,6 +84,7 @@ class DashboardModel(private val household: Household, private val service: Fina
             val rows = service.dashboards(household.id)
             if (turns.mayStore(::saved, turn)) {
                 saved = rows
+                dropLost()
                 status = Status.Ready
             }
             turns.store(::error, null, turn)
@@ -95,6 +96,17 @@ class DashboardModel(private val household: Household, private val service: Fina
             // Leídos una vez, sirven: la versión de cada uno evita pisar lo de otro dispositivo.
             if (status != Status.Ready) status = if ((e as? AppError)?.isMissingDashboards == true) Status.Missing else Status.Failed
         }
+    }
+
+    /**
+     * Los cambios sin guardar de un panel que ya no está (otro dispositivo lo borró, o creó los suyos y el de partida sobra) no
+     * se verían en ningún sitio: se quitan y se dice.
+     */
+    private fun dropLost() {
+        val shown = all.map { it.id }.toSet()
+        if (shown.containsAll(unsavedById.keys)) return
+        unsavedById = unsavedById.filterKeys { it in shown }
+        notice = LOST_CHANGES
     }
 
     fun open(id: String) {
@@ -147,6 +159,14 @@ class DashboardModel(private val household: Household, private val service: Fina
         if (unsavedById[done.id] == null && (saved.firstOrNull { it.id == done.id } ?: starter).widgets == done.widgets) return
         unsavedById = unsavedById + (done.id to Unsaved(done, null))
         retry(done.id)
+    }
+
+    /**
+     * La app pasa a segundo plano, donde el sistema puede cerrarla: guarda como «Listo». Con otra escritura en marcha no hace
+     * nada: «Pasar a otro panel» ya guarda lo que se estaba editando.
+     */
+    suspend fun saveOnLeave() {
+        if (!writing.isLocked) finishEditing()
     }
 
     /** Vuelve a guardar lo que quedó sin guardar. */
@@ -310,6 +330,8 @@ class DashboardModel(private val household: Household, private val service: Fina
 
         /** Las tablas aún no están en el servidor. */
         const val NOT_AVAILABLE = "Todavía no se pueden guardar los cambios de los paneles. Vuelve a probar más adelante."
+
+        const val LOST_CHANGES = "Los paneles han cambiado en otro dispositivo. Lo que no se había guardado en este se ha descartado."
 
         const val ONLY_ONE = "Es el único que tienes."
 
