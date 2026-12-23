@@ -139,6 +139,38 @@ struct LoansCardData {
     }
 }
 
+/// Ahorro: las metas de ahorro, primero las que siguen abiertas, y la junta de bote común que se enseña debajo, si hay.
+struct SavingsCardData {
+    var today: CalendarDay
+    var goals: [GoalProgress]
+    var pot: CircleProgress?
+
+    /// Lo que se ha previsto aportar cada mes a las que siguen abiertas.
+    var monthly: Money { goals.monthlyPlan }
+
+    @MainActor
+    static func state(_ planning: PlanningModel, circles: CircleModel) -> CardState<SavingsCardData> {
+        guard planning.isLoaded else { return planning.loadError == nil || planning.isLoading ? .loading : .failed }
+        let goals = planning.progress.filter { $0.goal.kind == .savings }
+        guard !goals.isEmpty else { return .empty }
+        return .ready(SavingsCardData(today: planning.day, goals: goals.filter { !$0.isReached } + goals.filter(\.isReached),
+                                      pot: circles.active.first { $0.circle.kind == .pot && !$0.isComplete }))
+    }
+}
+
+extension [GoalProgress] {
+    var monthlyPlan: Money { filter { !$0.isReached }.reduce(.zero) { $0 + ($1.goal.monthlyPlan ?? .zero) } }
+}
+
+extension CircleProgress {
+    /// La junta de esa forma que enseña su tarjeta: la primera de la lista, con las que siguen en marcha delante.
+    @MainActor
+    static func state(_ circles: CircleModel, kind: CircleKind) -> CardState<CircleProgress> {
+        guard circles.isLoaded else { return circles.loadError == nil || circles.isLoading ? .loading : .failed }
+        return circles.active.first { $0.circle.kind == kind }.map { .ready($0) } ?? .empty
+    }
+}
+
 extension Comparison {
     /// Vacía con menos de un mes de datos: no hay con qué comparar.
     @MainActor

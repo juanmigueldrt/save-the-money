@@ -68,7 +68,7 @@ enum CardShape {
 }
 
 /// Pulsada: relleno más oscuro, borde de 2 y encoge al 98 %. Con el cursor encima (Mac): borde de 1,5 y flecha rellena.
-private struct CardPressStyle: ButtonStyle {
+struct CardPressStyle: ButtonStyle {
     let tone: CardTone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
@@ -251,13 +251,15 @@ struct CardMessage: View {
     let detail: String
     let action: String
     var isError = false
+    /// Si no es el de su tarjeta del panel.
+    var title: String?
     let perform: () -> Void
 
     var body: some View {
         // En 2x2 va centrado y con el icono grande.
         let centered = context.size == .large && !context.isFree
         let icon = isError ? "exclamationmark.circle" : kind.systemImage
-        CardFrame(context: context, title: context.isShort && !context.isEditing ? "" : kind.title,
+        CardFrame(context: context, title: context.isShort && !context.isEditing ? "" : title ?? kind.title,
                   systemImage: centered ? nil : icon, opens: false) {
             VStack(alignment: centered ? .center : .leading, spacing: Spacing.s4) {
                 if centered {

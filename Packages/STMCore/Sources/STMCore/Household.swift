@@ -185,19 +185,31 @@ public struct RemovedHousehold: Identifiable, Hashable, Codable, Sendable {
 }
 
 /// Lo que puede llevarse quien ha sido quitado de un hogar: sus movimientos, con sus cuentas y categorías
-/// para poner los nombres en el CSV, y sus préstamos.
+/// para poner los nombres en el CSV, sus préstamos y sus juntas.
 public struct RemovedHouseholdExport: Hashable, Decodable, Sendable {
     public var accounts: [Account]
     public var categories: [BudgetCategory]
     public var movements: [Movement]
     /// Nil si el servidor aún no los tiene.
     public var loans: [Loan]?
+    /// Las juntas y sus aportes; nil si el servidor aún no las tiene.
+    public var circles: [SavingsCircle]?
+    public var circleContributions: [CircleContribution]?
 
-    public init(accounts: [Account], categories: [BudgetCategory], movements: [Movement], loans: [Loan]? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case accounts, categories, movements, loans
+        case circles = "savings_circles"
+        case circleContributions = "savings_circle_contributions"
+    }
+
+    public init(accounts: [Account], categories: [BudgetCategory], movements: [Movement], loans: [Loan]? = nil,
+                circles: [SavingsCircle]? = nil, circleContributions: [CircleContribution]? = nil) {
         self.accounts = accounts
         self.categories = categories
         self.movements = movements
         self.loans = loans
+        self.circles = circles
+        self.circleContributions = circleContributions
     }
 }
 
@@ -214,7 +226,7 @@ public enum LeavingHousehold {
     /// Lo que la app avisa antes de salir de un hogar.
     public static let leaveWarning = localized("""
         Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, \
-        inversiones, pagos fijos y préstamos. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Más opciones.
+        inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Más opciones.
         """)
     /// Lo que se añade a ese aviso cuando quien sale es el único miembro (ORC-59).
     public static let lastMemberWarning = localized("Eres el único miembro: el hogar también se borrará.")

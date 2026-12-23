@@ -1,0 +1,12 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/juntas.md. Integer cents. saved is starting plus the contributions. percent is saved over target, rounded down and kept between 0 and 100, so 100 only shows when everything is there.",
+  "vectors": [
+    {"name": "casi todo no es 100", "target": 100000, "starting": 0, "contributions": [99600], "saved": 99600, "percent": 99},
+    {"name": "falta un centimo", "target": 100000, "starting": 50000, "contributions": [49999], "saved": 99999, "percent": 99},
+    {"name": "justo", "target": 100000, "starting": 50000, "contributions": [30000, 20000], "saved": 100000, "percent": 100},
+    {"name": "de mas", "target": 100000, "starting": 0, "contributions": [120000], "saved": 120000, "percent": 100},
+    {"name": "hacia abajo", "target": 30000, "starting": 0, "contributions": [20000], "saved": 20000, "percent": 66},
+    {"name": "menos del uno por ciento", "target": 100000, "starting": 0, "contributions": [900], "saved": 900, "percent": 0},
+    {"name": "sin nada", "target": 100000, "starting": 0, "contributions": [], "saved": 0, "percent": 0}
+  ]
+}

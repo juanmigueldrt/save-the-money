@@ -21,6 +21,9 @@ struct PanelCard: View {
             case .cards: CreditCardsPanelCard(context: context, retry: retry)
             case .loans: LoansPanelCard(context: context, retry: retry)
             case .compare: ComparePanelCard(context: context, retry: retry)
+            case .savings: SavingsPanelCard(context: context, retry: retry)
+            case .savingsPot: CirclePanelCard(kind: .pot, context: context, retry: retry)
+            case .savingsTurns: CirclePanelCard(kind: .rotating, context: context, retry: retry)
             }
         }
     }

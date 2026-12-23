@@ -181,7 +181,7 @@ struct DeletePanelSheet: View {
     }
 }
 
-/// Un nombre, de un panel o de una persona, con su etiqueta encima y la ayuda o el error debajo.
+/// Un nombre o una nota, con su etiqueta encima y la ayuda o el error debajo.
 struct NameField: View {
     let label: String
     @Binding var name: String
@@ -189,6 +189,8 @@ struct NameField: View {
     var systemImage: String?
     /// Se escribe nada más abrir la hoja.
     var startsFocused = true
+    /// Más de una: crece con lo que se escribe, hasta estas líneas.
+    var maxLines = 1
     let error: String?
     let submit: () -> Void
     @FocusState private var isFocused: Bool
@@ -199,8 +201,10 @@ struct NameField: View {
             Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
             HStack(spacing: Spacing.s8) {
                 if let systemImage { Image(systemName: systemImage).frame(width: 20).accessibilityHidden(true) }
-                TextField(label, text: $name, prompt: Text(verbatim: ""))
+                TextField(label, text: $name, prompt: Text(verbatim: ""), axis: maxLines > 1 ? .vertical : .horizontal)
                     .textFieldStyle(.plain)
+                    .lineLimit(maxLines)
+                    .padding(.vertical, maxLines > 1 ? Spacing.s12 : 0)
                     .font(TextStyle.cuerpo.font)
                     .submitLabel(.done)
                     .accessibilityLabel(label)

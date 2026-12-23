@@ -173,6 +173,20 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    func testGoalProgress() throws {
+        struct File: Decodable { var vectors: [Case] }
+        struct Case: Decodable { var name: String; var target: Int; var starting: Int; var contributions: [Int]; var saved: Int; var percent: Int }
+        let file: File = try load("goal_progress.json"), home = UUID()
+        XCTAssertFalse(file.vectors.isEmpty)
+        for v in file.vectors {
+            let goal = Goal(householdId: home, name: v.name, target: Money(minor: v.target), starting: Money(minor: v.starting))
+            let puts = v.contributions.map { GoalContribution(householdId: home, goalId: goal.id, amount: Money(minor: $0), madeOn: day("2026-12-01")) }
+            let progress = GoalProgress(goal: goal, contributions: puts, today: day("2026-12-21"))
+            XCTAssertEqual(progress.saved.minor, v.saved, v.name)
+            XCTAssertEqual(progress.percent, v.percent, v.name)
+        }
+    }
+
     func testNetWorthMonthChange() throws {
         struct File: Decodable { var monthChange: [Case] }
         struct Case: Decodable { var name: String; var today: String; var monthStartDay: Int; var change: Int }

@@ -2,77 +2,6 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Metas de ahorro y de deudas del hogar, con su progreso y cuándo se alcanzarán.
-struct GoalsView: View {
-    @Environment(PlanningModel.self) private var planning
-    @State private var adding = false
-    @State private var filter: GoalFilter = .savings
-
-    /// Ahorro, Deudas o Completadas, como en Android.
-    enum GoalFilter: String, CaseIterable, Hashable {
-        case savings, debt, completed
-
-        var title: String {
-            switch self {
-            case .savings: String(localized: "Ahorro")
-            case .debt: String(localized: "Deudas")
-            case .completed: String(localized: "Completadas")
-            }
-        }
-
-        func includes(_ progress: GoalProgress) -> Bool {
-            switch self {
-            case .savings: progress.goal.kind == .savings && !progress.isReached
-            case .debt: progress.goal.kind == .debt && !progress.isReached
-            case .completed: progress.isReached
-            }
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.s24) {
-                if planning.progress.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Sin metas todavía")
-                            .titleFont(.title2)
-                            .foregroundStyle(Palette.label)
-                        EmptyHint(text: planning.isLoading ? String(localized: "Cargando…") : String(localized: "Crea una meta para ahorrar (un viaje, un fondo de emergencia) o para terminar de pagar una deuda. Verás cuánto falta y cuándo llegarás."))
-                        Button("Crear una meta") { adding = true }
-                            .buttonStyle(PrimaryButtonStyle())
-                    }
-                    .card()
-                }
-                if !planning.progress.isEmpty {
-                    CapsuleSegmented(String(localized: "Mostrar"), selection: $filter, options: GoalFilter.allCases) { $0.title }
-                    let items = planning.progress.filter(filter.includes)
-                    if items.isEmpty {
-                        EmptyHint(text: String(localized: "No hay metas en esta sección."))
-                    }
-                    ForEach(items) { progress in
-                        NavigationLink(value: progress.goal) {
-                            GoalCard(progress: progress)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                ErrorText(message: planning.error)
-            }
-            .pageLayout()
-        }
-        .background(Palette.bgGrouped)
-        .navigationTitle("Metas")
-        .navigationDestination(for: Goal.self) { GoalDetailView(goalId: $0.id) }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Nueva meta", systemImage: "plus") { adding = true }
-            }
-        }
-        .refreshable { await planning.load() }
-        .sheet(isPresented: $adding) { GoalFormView(goal: nil) }
-    }
-}
-
 /// Tarjeta de una meta: barra de progreso y proyección.
 struct GoalCard: View {
     let progress: GoalProgress
@@ -80,11 +9,11 @@ struct GoalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             HStack {
-                Label(progress.goal.trimmedName, systemImage: progress.goal.icon ?? progress.goal.kind.systemImage)
+                Label(progress.goal.trimmedName, systemImage: progress.goal.systemImage)
                     .font(Typography.headline)
                     .foregroundStyle(Palette.label)
                 Spacer()
-                Text("\(Int((progress.fraction * 100).rounded())) %")
+                Text("\(progress.percent) %")
                     .font(Typography.subheadlineEmphasis)
                     .foregroundStyle(progress.isReached ? Palette.positiveText : Palette.labelSecondary)
             }

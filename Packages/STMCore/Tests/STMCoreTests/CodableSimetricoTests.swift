@@ -41,6 +41,14 @@ final class CodableSimetricoTests: XCTestCase {
                                      amount: Money(minor: 100), description: "Compra"))
     }
 
+    func testJuntas() throws {
+        try assertRoundTrip(SavingsCircle(householdId: home, name: " Oficina ", kind: .rotating, cadence: .fortnight, startsOn: day(2026, 10, 5),
+                                          contribution: Money(minor: 5_000), turns: ["Nora", "Tú"], myTurn: 2, payoutReceivedOn: day(2026, 12, 21),
+                                          note: "nota", archivedAt: Date(timeIntervalSince1970: 1_797_000_000), updatedAt: seen))
+        try assertRoundTrip(SavingsCircle(householdId: home, name: "Viaje", kind: .pot, startsOn: day(2026, 10, 1), myTarget: Money(minor: 20_000), people: 4))
+        try assertRoundTrip(CircleContribution(householdId: home, circleId: UUID(), amount: Money(minor: 1), madeOn: day(2026, 12, 1)))
+    }
+
     func testPrestamos() throws {
         try assertRoundTrip(Loan(householdId: home, direction: .iOwe, person: " Lucía ", amount: Money(minor: 4_500), lentOn: day(2026, 11, 28),
                                  dueOn: day(2026, 12, 20), remind: true, settledOn: day(2026, 12, 21), note: "nota", updatedAt: seen))

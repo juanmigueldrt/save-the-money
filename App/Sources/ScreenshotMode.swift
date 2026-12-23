@@ -19,13 +19,15 @@ enum ScreenshotMode {
     private enum PanelState: String {
         /// Un panel sin tarjetas, o sin nada apuntado.
         case vacio, sinDatos
-        /// Aún no llega nada, no llega nada, la última recarga falló o faltan las tablas de los paneles o la de los préstamos.
-        case cargando, error, sinConexion, sinTablas, sinPrestamos
+        /// Aún no llega nada, no llega nada, la última recarga falló o faltan las tablas de los paneles, la de los préstamos o las de las juntas.
+        case cargando, error, sinConexion, sinTablas, sinPrestamos, sinJuntas
         /// Presupuesto pasado; tres tarjetas de crédito, una cerca del límite y otra sin configurar; ninguna configurada.
         case pasado, varias, sinConfigurar
         case edicion
         /// Comparar: menos de un mes de datos, o empiezan tarde para comparar con el mes pasado.
         case unMes, tarde
+        /// Ahorro: ha llegado el turno propio de una junta.
+        case cobro
     }
 
     private static var panelState: PanelState? {
@@ -87,6 +89,7 @@ enum ScreenshotMode {
             }
             try await preparePayments(services.recurring, household: household.id, account: account.id, today: today)
             try await prepareLoans(services.loans, household: household.id, today: today)
+            try await prepareSavings(services, household: household.id, today: today)
             try await preparePanel(services, household: household.id, today: today)
         } catch {
             // Si algo falla, la app queda en la pantalla de entrar, como sin este modo.
@@ -163,6 +166,49 @@ enum ScreenshotMode {
         try await add(.iOwe, "Hilda", 6_000, lent: 200, due: 400)
     }
 
+    /// Dos metas de ahorro, una deuda y una junta de cada forma, con algún aporte.
+    private static func prepareSavings(_ services: AppServices, household: UUID, today: CalendarDay) async throws {
+        func goal(_ name: String, _ saved: Int, of target: Int, monthly: Int? = nil, kind: GoalKind = .savings) async throws {
+            _ = try await services.goals.createGoal(Goal(householdId: household, name: name, kind: kind, target: Money(minor: target),
+                                                         starting: Money(minor: saved), monthlyPlan: monthly.map { Money(minor: $0) }))
+        }
+        try await goal("Vacaciones", 68_400, of: 120_000, monthly: 10_000)
+        try await goal("Emergencias", 210_000, of: 300_000, monthly: 15_000)
+        try await goal("Préstamo del coche", 250_000, of: 600_000, monthly: 20_000, kind: .debt)
+
+        let start = MonthKey(today).adding(months: -2).firstDay
+        let pot = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Viaje de marzo", kind: .pot, startsOn: start, myTarget: Money(minor: 20_000), people: 4,
+            note: "Con Nora, Iván y Sara. Salimos el 13 de marzo."))
+        let mine = panelState == .cobro ? 3 : 4
+        var names = ["Iván", "Sara", "Nora", "Pablo"]
+        names.insert("Tú", at: mine - 1)
+        let turns = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Junta de la oficina", kind: .rotating, startsOn: start, contribution: Money(minor: 5_000), turns: names,
+            myTurn: mine, note: "Pablo recoge el dinero en la oficina."))
+        for (circle, month, amount) in [(pot, 0, 5_000), (pot, 1, 5_000), (pot, 2, 2_500), (turns, 0, 5_000), (turns, 1, 5_000)] {
+            _ = try await services.circles.createCircleContribution(CircleContribution(
+                householdId: household, circleId: circle.id, amount: Money(minor: amount), madeOn: start.adding(months: month)))
+        }
+        guard panelState == .varias else { return }
+        // Muchas personas y nombres largos; una sin empezar; una completa y otra archivada.
+        _ = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Junta de las familias del equipo de baloncesto", kind: .rotating, cadence: .fortnight,
+            startsOn: today.adding(days: -100), contribution: Money(minor: 123_456), turns: (1...12).map { "Maximiliano \($0)" }, myTurn: 10))
+        _ = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Amigos", kind: .rotating, cadence: .week, startsOn: today.adding(days: 5), contribution: Money(minor: 1_000),
+            turns: ["Tú", "Nora"], myTurn: 1))
+        let gift = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Regalo de Marta", kind: .pot, startsOn: today, myTarget: Money(minor: 3_000)))
+        _ = try await services.circles.createCircleContribution(CircleContribution(
+            householdId: household, circleId: gift.id, amount: Money(minor: 3_000), madeOn: today))
+        var old = try await services.circles.createSavingsCircle(SavingsCircle(
+            householdId: household, name: "Casa rural", kind: .pot, startsOn: start, myTarget: Money(minor: 9_000)))
+        old.archivedAt = Date()
+        _ = try await services.circles.updateSavingsCircle(old)
+        try await goal("Regalo de Navidad", 10_000, of: 10_000)
+    }
+
     private static func preparePanel(_ services: AppServices, household: UUID, today: CalendarDay) async throws {
         switch panelState {
         case .varias:
@@ -187,14 +233,17 @@ enum ScreenshotMode {
             await backend.failCalls("dashboards(in:)", with: CancellationError())
             await backend.failCalls("recurringSeries(in:)", with: CancellationError())
             await backend.failCalls("loans(in:)", with: CancellationError())
+            await backend.failCalls("savingsCircles(in:)", with: CancellationError())
             await backend.failCalls("movements(in:from:through:)", with: CancellationError())
         case .error:
             await backend.failCalls("accounts(in:)")
             await backend.failCalls("recurringCharges(in:)")
             await backend.failCalls("loans(in:)")
+            await backend.failCalls("savingsCircles(in:)")
             await backend.failCalls("movements(in:from:through:)")
         case .sinTablas: await backend.failCalls("dashboards(in:)", with: AppError.unknown("PGRST205"))
         case .sinPrestamos: await backend.failCalls("loans(in:)", with: AppError.unknown("PGRST205"))
+        case .sinJuntas: await backend.failCalls("savingsCircles(in:)", with: AppError.unknown("PGRST205"))
         default: break
         }
     }
@@ -210,6 +259,8 @@ enum ScreenshotMode {
             await (session.services.finance as? InMemoryBackend)?.failCalls()
             await session.models?.finance.load()
             await session.models?.loans.load()
+            await session.models?.planning.load()
+            await session.models?.circles.load()
         }
     }
 

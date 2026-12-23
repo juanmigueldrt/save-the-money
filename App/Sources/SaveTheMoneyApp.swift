@@ -99,7 +99,7 @@ struct AppRootView: View {
                     RootView(profile: profile, household: household,
                              finance: models.finance, budgets: models.budgets, planning: models.planning,
                              tracking: models.tracking, investments: models.investments, cards: models.cards,
-                             dashboards: models.dashboards, loans: models.loans)
+                             dashboards: models.dashboards, loans: models.loans, circles: models.circles)
                         .environment(models.household)
                         // Otro hogar u otro día de inicio del mes: modelos nuevos, así que todo se vuelve a cargar.
                         .id("\(household.id)-\(household.monthStartDay)")
@@ -132,6 +132,7 @@ struct HouseholdModels {
     let cards: CreditCardModel
     let dashboards: DashboardModel
     let loans: LoanModel
+    let circles: CircleModel
     let household: HouseholdModel
 
     init(household: Household, userId: UUID, services: AppServices) {
@@ -154,6 +155,7 @@ struct HouseholdModels {
                                     openKey: LocalAccountData.openPanelPrefix + "\(userId.uuidString).\(household.id.uuidString)")
         loans = LoanModel(household: household, service: services.loans,
                           reminders: services.isDemo ? NoReminders() : LocalReminders())
+        circles = CircleModel(household: household, service: services.circles)
         self.household = HouseholdModel(householdId: household.id, service: services.households)
     }
 }

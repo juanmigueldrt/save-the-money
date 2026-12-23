@@ -31,7 +31,7 @@ private struct RemovedHouseholdRow: View {
             Text("Ya no estás en \(removed.name)")
                 .font(Typography.headline)
                 .foregroundStyle(Palette.label)
-            Text("Lo que apuntaste allí se guarda hasta el \(untilText) y después se borra. Hasta entonces puedes exportar tus movimientos y tus préstamos.")
+            Text("Lo que apuntaste allí se guarda hasta el \(untilText) y después se borra. Hasta entonces puedes exportar tus movimientos, tus préstamos y tus juntas.")
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
             ForEach(csvFiles, id: \.self) { file in
@@ -64,6 +64,10 @@ private struct RemovedHouseholdRow: View {
             var files = [try ExportFiles.write(data, named: MovementsCSV.fileName())]
             if let loans = export.loans, !loans.isEmpty {
                 files.append(try ExportFiles.write(LoansCSV.data(loans), named: LoansCSV.fileName(), keeping: true))
+            }
+            if let circles = export.circles, !circles.isEmpty {
+                let data = SavingsCirclesCSV.data(circles, contributions: export.circleContributions ?? [])
+                files.append(try ExportFiles.write(data, named: SavingsCirclesCSV.fileName(), keeping: true))
             }
             csvFiles = files
         } catch let appError as AppError {

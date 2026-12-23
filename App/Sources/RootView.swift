@@ -21,7 +21,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .creditScore: String(localized: "Score crediticio")
         case .payments: String(localized: "Pagos")
         case .loans: String(localized: "Prestado")
-        case .goals: String(localized: "Metas")
+        case .goals: String(localized: "Ahorro")
         case .investments: String(localized: "Inversiones")
         case .household: String(localized: "Hogar")
         case .more: String(localized: "Más opciones")
@@ -79,6 +79,7 @@ struct RootView: View {
     @State private var cards: CreditCardModel
     @State private var dashboards: DashboardModel
     @State private var loans: LoanModel
+    @State private var circles: CircleModel
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
@@ -88,7 +89,8 @@ struct RootView: View {
     @State private var creatingPanel = false
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
-         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel) {
+         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel,
+         circles: CircleModel) {
         self.profile = profile
         self.household = household
         _finance = State(initialValue: finance)
@@ -99,6 +101,7 @@ struct RootView: View {
         _cards = State(initialValue: cards)
         _dashboards = State(initialValue: dashboards)
         _loans = State(initialValue: loans)
+        _circles = State(initialValue: circles)
     }
 
     var body: some View {
@@ -143,10 +146,12 @@ struct RootView: View {
         .environment(cards)
         .environment(dashboards)
         .environment(loans)
+        .environment(circles)
         .task { await finance.load() }
-        // Aparte: que falten los paneles o los préstamos no toca los datos, ni al revés.
+        // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
         .task { await dashboards.load() }
         .task { await loans.load() }
+        .task { await circles.load() }
         // También reprograma los avisos de pagos cada vez que se abre la app.
         .task { await planning.load() }
         // Reprograma también los avisos de las aportaciones automáticas.
@@ -179,7 +184,7 @@ struct RootView: View {
 
     private var householdReload: HouseholdReload {
         HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                        cards: cards, tracking: tracking, dashboards: dashboards, loans: loans)
+                        cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
     }
 
     private var actions: AppActions {
@@ -315,7 +320,7 @@ struct RootView: View {
         case .loans:
             LoansView()
         case .goals:
-            GoalsView()
+            SavingsView()
         case .investments:
             InvestmentsView()
         case .household:
@@ -336,6 +341,7 @@ struct HouseholdReload {
     let tracking: TrackingModel
     let dashboards: DashboardModel
     let loans: LoanModel
+    let circles: CircleModel
 
     /// Recarga todo lo del hogar: lo que usan ⌘R («Actualizar») y «Empezar de cero». Sigue el orden de la carga
     /// de arranque: primero las cuentas y los movimientos, y después lo que depende de ellos.
@@ -344,6 +350,7 @@ struct HouseholdReload {
     func reload() async {
         async let panels: Void = dashboards.load()
         async let lent: Void = loans.load()
+        async let shared: Void = circles.load()
         await finance.load()
         await budgets.load()
         await budgets.checkAlerts(categories: finance.categories)
@@ -358,6 +365,7 @@ struct HouseholdReload {
         await tracking.loadReport()
         await panels
         await lent
+        await shared
     }
 
     /// Borra la cuenta y recarga lo que la usaba (ver `reloadReferences`).
@@ -401,6 +409,7 @@ struct HouseholdReload {
                                                  households: services.households),
                     cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance),
                     dashboards: DashboardModel(household: household, service: services.dashboards),
-                    loans: LoanModel(household: household, service: services.loans))
+                    loans: LoanModel(household: household, service: services.loans),
+                    circles: CircleModel(household: household, service: services.circles))
         .environment(SessionModel(services: services))
 }

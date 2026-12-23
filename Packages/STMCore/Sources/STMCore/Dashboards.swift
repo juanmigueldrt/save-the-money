@@ -20,6 +20,9 @@ public enum WidgetKind: String, CaseIterable, Sendable {
     case cards
     case loans
     case compare
+    case savings
+    case savingsPot = "savings_pot"
+    case savingsTurns = "savings_turns"
 }
 
 /// Una tarjeta de un panel.

@@ -42,8 +42,8 @@ struct PanelView: View {
     @Environment(TrackingModel.self) private var tracking
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sheet: Sheet?
-    /// En iPhone, la sección que se abre encima: «Atrás» vuelve al panel, donde estaba.
-    @State private var opened: AppSection?
+    /// En iPhone, la tarjeta cuya sección se abre encima: «Atrás» vuelve al panel, donde estaba.
+    @State private var opened: WidgetKind?
     @State private var isDragging = false
     @State private var isWorking = false
     @State private var addingMovement = false
@@ -62,14 +62,16 @@ struct PanelView: View {
 
     var body: some View {
         content
-            .navigationDestination(item: $opened) { section in
-                switch section {
+            .navigationDestination(item: $opened) { kind in
+                switch kind {
                 case .payments: PaymentsView()
                 case .loans: LoansView()
                 case .compare: CompareView()
                 case .budget: BudgetView()
-                case .creditCards: CreditCardsView()
-                default: NetWorthView()
+                case .cards: CreditCardsView()
+                case .savings: SavingsView(tab: .goals)
+                case .savingsPot, .savingsTurns: SavingsView(tab: .circles)
+                case .totalBalance: NetWorthView()
                 }
             }
             .sheet(item: $sheet) { sheetContent($0) }
@@ -226,7 +228,7 @@ struct PanelView: View {
         #if os(macOS)
         show(kind.section)
         #else
-        opened = kind.section
+        opened = kind
         #endif
     }
 
