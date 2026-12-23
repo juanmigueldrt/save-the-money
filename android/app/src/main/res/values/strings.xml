@@ -1276,6 +1276,7 @@
     <string name="panel_mover_despues">Mover después</string>
     <string name="panel_queda_la">queda la %1$d.ª</string>
     <string name="panel_pasar_a_otro_panel">Pasar a otro panel</string>
+    <string name="panel_esta_ahora_en">%1$s está ahora en %2$s</string>
     <string name="panel_solo_tienes_un_panel">Solo tienes un panel</string>
     <string name="panel_quitar_del_panel">Quitar del panel</string>
     <string name="panel_mis_paneles">Mis paneles</string>

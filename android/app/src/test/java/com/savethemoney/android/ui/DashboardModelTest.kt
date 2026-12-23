@@ -333,6 +333,96 @@ class DashboardModelTest {
         assertEquals(1, guardados().first().widgets.size)
     }
 
+    /** «Diario» con tres tarjetas, editándose, y la segunda recién pasada a «Casa». */
+    private suspend fun pasada(): Pair<DashboardModel, DashboardWidget> {
+        val m = modelo()
+        m.load()
+        m.create("n1", "Casa", listOf(DashboardWidget(WidgetKind.Cards, WidgetSize.Small)))
+        m.open(m.all.first().id)
+        m.startEditing()
+        val tarjeta = m.current.widgets[1]
+        m.moveToPanel(tarjeta.id, "n1")
+        assertEquals("n1", m.moved?.targetId)
+        return m to tarjeta
+    }
+
+    @Test
+    fun deshacerElPasoLaDevuelveASuSitio() = runBlocking {
+        val (m, tarjeta) = pasada()
+        m.undoMove()
+        assertNull(m.moved)
+        assertTrue("sigue editando", m.isEditing)
+        assertEquals(tarjeta, m.current.widgets[1])
+        val (diario, casa) = guardados()
+        assertEquals(m.current.widgets, diario.widgets)
+        assertEquals(listOf("cards"), casa.widgets.map { it.kind })
+        // Las versiones son las nuevas: lo siguiente se guarda.
+        m.remove(m.ids()[0])
+        m.finishEditing()
+        assertNull(m.notice)
+        assertNull(m.unsaved)
+        assertEquals(tarjeta, guardados().first().widgets[0])
+    }
+
+    @Test
+    fun deshacerElPasoConservaLoEditadoDespues() = runBlocking {
+        val (m, tarjeta) = pasada()
+        val ultima = m.ids()[1]
+        m.resize(ultima, WidgetSize.Large)
+        m.undoMove()
+        assertEquals(tarjeta.id, m.ids()[1])
+        assertEquals(WidgetSize.Large, m.current.widgets[2].size)
+        assertEquals("lo editado aún no se ha guardado", WidgetSize.Wide, guardados().first().widgets[2].size)
+        m.undo()
+        assertEquals("«Deshacer» de la edición no se lleva la tarjeta", tarjeta.id, m.ids()[1])
+        assertEquals(WidgetSize.Wide, m.current.widgets[2].size)
+    }
+
+    @Test
+    fun loQueGuardaEsteDispositivoNoImpideDeshacerElPaso() = runBlocking {
+        val (m, tarjeta) = pasada()
+        m.resize(m.ids()[0], WidgetSize.Large)
+        m.finishEditing()
+        m.undoMove()
+        val diario = guardados().first()
+        assertEquals(WidgetSize.Large, diario.widgets[0].size)
+        assertEquals(tarjeta, diario.widgets[1])
+    }
+
+    @Test
+    fun siOtroDispositivoCambiaElDeAntesNoSeDeshace() = noSeDeshaceSiCambia(0)
+
+    @Test
+    fun siOtroDispositivoCambiaElDeDestinoNoSeDeshace() = noSeDeshaceSiCambia(1)
+
+    private fun noSeDeshaceSiCambia(cual: Int) = runBlocking {
+        val (m, _) = pasada()
+        val otro = guardados()[cual]
+        servidor.real.saveDashboardWidgets(otro.copy(widgets = otro.widgets + DashboardWidget(WidgetKind.Budget, WidgetSize.Small)))
+        val antes = guardados()
+        assertEquals(DashboardModel.MOVE_NOT_UNDONE, fallo { m.undoMove() }.message)
+        assertNull("ya no se ofrece", m.moved)
+        assertEquals("no se toca nada", antes, guardados())
+    }
+
+    @Test
+    fun deshacerElPasoSinConexionSePuedeRepetir() = runBlocking {
+        val (m, tarjeta) = pasada()
+        servidor.falla = AppError.Network
+        assertEquals(AppError.Network, fallo { m.undoMove() })
+        assertNotNull(m.moved)
+        servidor.falla = null
+        servidor.pierdeRespuesta = true
+        assertEquals("llega, pero se pierde la respuesta", AppError.Network, fallo { m.undoMove() })
+        servidor.pierdeRespuesta = false
+        val escritas = servidor.escrituras
+        m.undoMove()
+        assertEquals("ya estaba hecho", escritas, servidor.escrituras)
+        assertNull(m.moved)
+        assertEquals(tarjeta, m.current.widgets[1])
+        assertEquals(1, guardados()[1].widgets.size)
+    }
+
     @Test
     fun siPasarDePanelFallaLaTarjetaSigueDondeEstaba() = runBlocking {
         val m = modelo()
