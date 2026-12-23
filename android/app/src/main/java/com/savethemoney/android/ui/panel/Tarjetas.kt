@@ -69,15 +69,15 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
     val nav = entorno.nav
     return when (this) {
         WidgetKind.TotalBalance -> cara(
-            marco, entorno, datosSaldo(finance), FormaEsqueleto.Cuentas, R.string.panel_no_llega_tu_saldo,
+            marco, entorno, datosSaldo(finance), R.string.panel_no_llega_tu_saldo,
             Vacia(R.string.panel_sin_cuentas, R.string.panel_anade_una_y_veras_tu_saldo, R.string.patrimonio_anadir_cuenta) { nav.go(Route.FormCuenta()) },
         ) { datos -> Cara(ficha.titulo) { Saldo(datos, marco, Fechas.mes(finance.today())) } }
         WidgetKind.Budget -> cara(
-            marco, entorno, datosPresupuesto(finance), FormaEsqueleto.Grupos, R.string.panel_no_llega_tu_presupuesto,
+            marco, entorno, datosPresupuesto(finance), R.string.panel_no_llega_tu_presupuesto,
             Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto) },
         ) { datos -> Cara(if (marco.corta) ficha.titulo else R.string.periodos_puedes_gastar_hoy) { Presupuesto(datos, marco) } }
         WidgetKind.Cards -> cara(
-            marco, entorno, datosTarjetas(finance), FormaEsqueleto.Tarjetas, R.string.panel_no_llegan_tus_cargos,
+            marco, entorno, datosTarjetas(finance), R.string.panel_no_llegan_tus_cargos,
             Vacia(R.string.panel_sin_tarjetas, R.string.panel_anade_una_y_veras_que_te_cobran, R.string.tarjetas_anadir_tarjeta) { nav.go(Route.FormCuenta(kind = AccountKind.CreditCard)) },
         ) { datos ->
             if (datos.isUnconfigured) {
@@ -100,8 +100,18 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
     }
 }
 
-private fun <T> WidgetKind.cara(marco: Marco, entorno: Entorno, estado: EstadoTarjeta<T>, forma: FormaEsqueleto, fallo: Int, vacia: Vacia, lista: (T) -> Cara): Cara = when {
-    entorno.cargandoPanel || estado == EstadoTarjeta.Cargando -> Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
+/** La tarjeta sin sus datos: solo su forma. */
+fun WidgetKind.cargando(marco: Marco): Cara {
+    val forma = when (this) {
+        WidgetKind.TotalBalance -> FormaEsqueleto.Cuentas
+        WidgetKind.Budget -> FormaEsqueleto.Grupos
+        WidgetKind.Cards -> FormaEsqueleto.Tarjetas
+    }
+    return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
+}
+
+private fun <T> WidgetKind.cara(marco: Marco, entorno: Entorno, estado: EstadoTarjeta<T>, fallo: Int, vacia: Vacia, lista: (T) -> Cara): Cara = when {
+    entorno.cargandoPanel || estado == EstadoTarjeta.Cargando -> cargando(marco)
     estado is EstadoTarjeta.Lista -> lista(estado.datos)
     estado == EstadoTarjeta.Vacia -> mensaje(marco, vacia)
     else -> Cara(ficha.titulo, TipoCara.Mensaje, Iconos.circleAlert) {
