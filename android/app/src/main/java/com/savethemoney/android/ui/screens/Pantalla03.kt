@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.InviteCode
@@ -27,6 +32,7 @@ import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.LargeTitle
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.OutlinedField
+import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
@@ -43,16 +49,22 @@ fun Pantalla03(nav: Nav) {
     val session = LocalSession.current
     val create = rememberAction()
     val join = rememberAction()
+    val borrar = rememberAction()
     var code by rememberSaveable { mutableStateOf(session.pendingInvite?.value ?: "") }
     val parsed = InviteCode.parse(code)
     var borraCuenta by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(session) { onDispose { session.forgetAccountResult() } }
     StmScreen(
+        // Si la hoja se ha cerrado a mitad, el error sale aquí.
+        snackbar = (borrar.error ?: session.accountError)?.takeIf { !borraCuenta }?.let { e ->
+            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } }
+        },
         topBar = {
             TopBar(null, navIcon = null)
             LargeTitle(stringResource(R.string.tu_hogar_tu_hogar), stringResource(R.string.tu_hogar_un_hogar_reune_las_cuentas_que))
         },
         overlay = if (borraCuenta) {
-            { HojaBorrarCuenta { borraCuenta = false } }
+            { HojaBorrarCuenta(borrar) { borraCuenta = false } }
         } else {
             null
         },
@@ -78,7 +90,10 @@ fun Pantalla03(nav: Nav) {
         HogaresAnteriores()
         Spacer(Modifier.height(16.dp))
         // Quien aún no tiene hogar también tiene que poder borrar su cuenta (ORC-74).
-        Btn(stringResource(R.string.mas_borrar_mi_cuenta), { borraCuenta = true }, Modifier.fillMaxWidth(), kind = BtnKind.Error)
+        Btn(stringResource(R.string.mas_borrar_mi_cuenta), {
+            borrar.error = null
+            borraCuenta = true
+        }, Modifier.fillMaxWidth(), kind = BtnKind.Error)
     }
 }
 

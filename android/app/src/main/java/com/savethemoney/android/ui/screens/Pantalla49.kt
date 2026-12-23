@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppTheme
@@ -28,6 +33,7 @@ import com.savethemoney.android.data.ChangePasswordForm
 import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.MovementsCsv
 import com.savethemoney.android.data.SignUpForm
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AjusteBloqueo
 import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalSession
@@ -54,6 +60,7 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.ficheroExportar
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -81,8 +88,9 @@ fun Pantalla49(nav: Nav) {
     var habitos by remember(finance) { mutableStateOf(finance?.planning?.habits ?: HabitSettings()) }
     var eligeHabito by remember { mutableStateOf(false) }
     var cambiaClave by remember { mutableStateOf(false) }
-    var claveCambiada by remember { mutableStateOf(false) }
     var borraCuenta by remember { mutableStateOf(false) }
+    // Lo que se dice de la contraseña o de la cuenta es de esta visita.
+    DisposableEffect(session) { onDispose { session.forgetAccountResult() } }
     val cambiaHabitos = { nuevos: HabitSettings ->
         habitos = nuevos
         finance?.planning?.habits = nuevos
@@ -90,7 +98,10 @@ fun Pantalla49(nav: Nav) {
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.mas_ajustes), nav::back) },
         destino = Destino(Tab.Mas, nav),
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        // El error de un diálogo sale en él; si se ha cerrado a mitad, aquí.
+        snackbar = (action.error ?: session.accountError)?.takeIf { !cambiaClave && !borraCuenta }?.let { e ->
+            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } }
+        },
         overlay = if (eligeTema) {
             {
                 SelectorSheet(
@@ -106,9 +117,9 @@ fun Pantalla49(nav: Nav) {
                 )
             }
         } else if (cambiaClave) {
-            { DialogoContrasena({ claveCambiada = true }) { cambiaClave = false } }
+            { DialogoContrasena(action) { cambiaClave = false } }
         } else if (borraCuenta) {
-            { HojaBorrarCuenta { borraCuenta = false } }
+            { HojaBorrarCuenta(action) { borraCuenta = false } }
         } else {
             null
         },
@@ -219,12 +230,15 @@ fun Pantalla49(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         // Cambiar la contraseña con la sesión abierta (ORC-57).
         ListCard {
-            MenuRow(StmIcons.lock, stringResource(R.string.mas_cambiar_la_contrasena)) { cambiaClave = true }
+            MenuRow(StmIcons.lock, stringResource(R.string.mas_cambiar_la_contrasena)) {
+                // Un error de antes no es de lo que se abre ahora.
+                action.error = null
+                cambiaClave = true
+            }
         }
+        val sobreLaClave = stringResource(if (session.passwordChanged) R.string.mas_contrasena_cambiada_esta_sesion else R.string.mas_pide_la_contrasena_actual_al)
         Text(
-            if (claveCambiada) stringResource(R.string.mas_contrasena_cambiada_esta_sesion)
-            else stringResource(R.string.mas_pide_la_contrasena_actual_al),
-            Modifier.padding(start = 16.dp, top = 8.dp), style = StmType.bodySmall, color = Stm.colors.onSurfaceVariant,
+            sobreLaClave, Modifier.padding(start = 16.dp, top = 8.dp).anuncia(sobreLaClave), style = StmType.bodySmall, color = Stm.colors.onSurfaceVariant,
         )
         HogaresAnteriores()
         Spacer(Modifier.height(16.dp))
@@ -234,7 +248,10 @@ fun Pantalla49(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         // Borrar la cuenta (ORC-74): en rojo, como las demás acciones que no se pueden deshacer.
         ListCard {
-            SheetItem(StmIcons.deleteForever, stringResource(R.string.mas_borrar_mi_cuenta), Stm.colors.error, Stm.colors.error) { borraCuenta = true }
+            SheetItem(StmIcons.deleteForever, stringResource(R.string.mas_borrar_mi_cuenta), Stm.colors.error, Stm.colors.error) {
+                action.error = null
+                borraCuenta = true
+            }
         }
         Text(
             stringResource(R.string.mas_borra_tu_usuario_y_todo_lo),
@@ -254,12 +271,11 @@ private fun InterruptorVista(icon: Icono, titulo: String, detalle: String, activ
     )
 }
 
-/** Cambiar la contraseña (ORC-57): la actual y la nueva dos veces, con la misma regla que al crear la cuenta. */
+/** Cambiar la contraseña (ORC-57): la actual y la nueva dos veces, con la misma regla que al crear la cuenta. [action] es de la pantalla: cerrar a mitad no la corta. */
 @Composable
-private fun BoxScope.DialogoContrasena(onChanged: () -> Unit, onDismiss: () -> Unit) {
+private fun BoxScope.DialogoContrasena(action: Action, onDismiss: () -> Unit) {
     val c = Stm.colors
     val session = LocalSession.current
-    val action = rememberAction()
     var actual by remember { mutableStateOf("") }
     var nueva by remember { mutableStateOf("") }
     var repite by remember { mutableStateOf("") }
@@ -275,7 +291,6 @@ private fun BoxScope.DialogoContrasena(onChanged: () -> Unit, onDismiss: () -> U
             Btn(stringResource(R.string.mas_cambiar), {
                 action.run {
                     session.changePassword(form)
-                    onChanged()
                     onDismiss()
                 }
             }, kind = BtnKind.Text, enabled = form.firstIssue == null && !action.busy)
@@ -297,12 +312,11 @@ private fun BoxScope.DialogoContrasena(onChanged: () -> Unit, onDismiss: () -> U
     }
 }
 
-/** Borrar la cuenta (ORC-74): el aviso de lo que se borra, la contraseña actual y un botón que dice lo que hace. */
+/** Borrar la cuenta (ORC-74): el aviso de lo que se borra, la contraseña actual y un botón que dice lo que hace. [action] es de la pantalla, como en [DialogoContrasena]. */
 @Composable
-internal fun BoxScope.HojaBorrarCuenta(onDismiss: () -> Unit) {
+internal fun BoxScope.HojaBorrarCuenta(action: Action, onDismiss: () -> Unit) {
     val c = Stm.colors
     val session = LocalSession.current
-    val action = rememberAction()
     var clave by remember { mutableStateOf("") }
     BottomSheet(stringResource(R.string.mas_borrar_mi_cuenta), onDismiss = onDismiss) {
         // Con letra grande o pantalla pequeña el aviso no cabe: se desplaza y los botones siguen al alcance.

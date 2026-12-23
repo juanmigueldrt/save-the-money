@@ -181,10 +181,33 @@ class Session(
         refresh()
     }
 
+    /** La contraseña se ha cambiado, para decirlo en Ajustes aunque su diálogo ya no esté. */
+    var passwordChanged by mutableStateOf(false)
+        private set
+
+    /** Por qué no se pudo cambiar la contraseña o borrar la cuenta, si la pantalla que lo pidió ya no está para decirlo. */
+    var accountError by mutableStateOf<String?>(null)
+        private set
+
+    /** Lo de antes ya se ha visto. */
+    fun forgetAccountResult() {
+        passwordChanged = false
+        accountError = null
+    }
+
+    /** Cambiar la contraseña y borrar la cuenta: terminan aunque se cierre el diálogo o se salga de la pantalla (ORC-450). */
+    private suspend fun cambioDeCuenta(block: suspend () -> Unit) {
+        forgetAccountResult()
+        escritura({ accountError = (it as? AppError)?.message ?: AppError.Unknown("app").message }, block)
+    }
+
     /** La sesión de este dispositivo sigue abierta; el servidor cierra las de los demás. */
     suspend fun changePassword(form: ChangePasswordForm) {
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
-        backend.changePassword(form.currentPassword, form.newPassword)
+        cambioDeCuenta {
+            backend.changePassword(form.currentPassword, form.newPassword)
+            passwordChanged = true
+        }
     }
 
     /** Se guarda en el perfil, así sigue a la persona en sus otros dispositivos. */
@@ -230,7 +253,7 @@ class Session(
      * Borra la cuenta en el servidor y, si ha ido bien, lo que queda de ella en este dispositivo (ORC-74).
      * Si falla (contraseña equivocada, sin red) no se borra nada y la sesión sigue como estaba.
      */
-    suspend fun deleteAccount(currentPassword: String) {
+    suspend fun deleteAccount(currentPassword: String) = cambioDeCuenta {
         backend.deleteAccount(currentPassword)
         salirEnEsteDispositivo()
         // Si [watchSession] vio antes la sesión borrada, que no quede su aviso de «sesión caducada».
@@ -244,6 +267,7 @@ class Session(
         finance = null
         households = emptyList()
         removedHouseholds = emptyList()
+        forgetAccountResult()
         state = State.SignedOut
     }
 

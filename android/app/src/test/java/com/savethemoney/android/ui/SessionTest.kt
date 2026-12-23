@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Backend
+import com.savethemoney.android.data.ChangePasswordForm
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
@@ -13,6 +14,7 @@ import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -485,6 +487,109 @@ class SessionTest {
 
         assertEquals(Session.State.SignedOut, session.state)
         assertNull(session.signOutNotice)
+    }
+
+    // ORC-450: cerrar el diálogo a mitad.
+
+    /** Contraseña y cuenta esperan a [sigue] antes de llegar al servidor; con [falla], no llegan. */
+    private class Lento(val memory: InMemoryBackend, val falla: Boolean = false) : Backend by memory {
+        val llega = CompletableDeferred<Unit>()
+        val sigue = CompletableDeferred<Unit>()
+
+        private suspend fun espera() {
+            llega.complete(Unit)
+            sigue.await()
+            if (falla) throw AppError.Network
+        }
+
+        override suspend fun changePassword(currentPassword: String, newPassword: String) {
+            espera()
+            memory.changePassword(currentPassword, newPassword)
+        }
+
+        override suspend fun deleteAccount(currentPassword: String) {
+            espera()
+            memory.deleteAccount(currentPassword)
+        }
+    }
+
+    private suspend fun lento(falla: Boolean = false): Lento {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        memory.createHousehold("Casa de prueba")
+        return Lento(memory, falla)
+    }
+
+    /** Lanza [pide], deja de esperarla con la petición ya enviada y aguarda a que termine. */
+    private suspend fun cierraAMitad(backend: Lento, pide: suspend () -> Unit) = coroutineScope {
+        val dialogo = launch { pide() }
+        backend.llega.await()
+        dialogo.cancelAndJoin()
+        val enMarcha = escrituras.children.toList()
+        backend.sigue.complete(Unit)
+        enMarcha.forEach { it.join() }
+    }
+
+    private val otraClave = ChangePasswordForm("secreto123", "otra-contrasena-1", "otra-contrasena-1")
+
+    @Test
+    fun cerrarAMitadCambiaLaContrasenaYLoDice() = runBlocking {
+        val backend = lento()
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true)
+        session.refresh()
+
+        cierraAMitad(backend) { session.changePassword(otraClave) }
+
+        assertTrue("se dice", session.passwordChanged)
+        assertNull(session.accountError)
+        session.signOut()
+        session.signIn("ana", "otra-contrasena-1")
+        assertTrue(session.state is Session.State.Ready)
+        assertFalse("no se queda para la siguiente sesión", session.passwordChanged)
+    }
+
+    @Test
+    fun cerrarAMitadDiceQueLaContrasenaNoSeHaCambiado() = runBlocking {
+        val backend = lento(falla = true)
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true)
+        session.refresh()
+
+        cierraAMitad(backend) { session.changePassword(otraClave) }
+
+        assertFalse(session.passwordChanged)
+        assertEquals(AppError.Network.message, session.accountError)
+        session.forgetAccountResult()
+        assertNull(session.accountError)
+    }
+
+    @Test
+    fun cerrarAMitadBorraLaCuentaYLoQueQuedaEnElMovil() = runBlocking {
+        val backend = lento()
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true, borrarLocal = { borrados++ })
+        session.refresh()
+
+        cierraAMitad(backend) { session.deleteAccount("secreto123") }
+
+        assertEquals(Session.State.SignedOut, session.state)
+        assertNull(session.finance)
+        assertTrue(session.households.isEmpty())
+        assertEquals("avisos y datos del móvil", 1, borrados)
+        assertNull(backend.currentUserId())
+    }
+
+    @Test
+    fun cerrarAMitadDiceQueLaCuentaNoSeHaBorrado() = runBlocking {
+        val backend = lento(falla = true)
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true, borrarLocal = { borrados++ })
+        session.refresh()
+
+        cierraAMitad(backend) { session.deleteAccount("secreto123") }
+
+        assertEquals(AppError.Network.message, session.accountError)
+        assertTrue(session.state is Session.State.Ready)
+        assertEquals("no se borra nada del móvil", 0, borrados)
     }
 
     /** Al abrir la app se enseña el panel en «Cargando», pero las demás pantallas no se ven hasta que está todo. */
