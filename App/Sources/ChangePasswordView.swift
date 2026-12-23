@@ -101,6 +101,7 @@ struct DeleteAccountSection: View {
         Section {
             Button(role: .destructive) { isDeleting = true } label: {
                 Label("Borrar mi cuenta", systemImage: "person.crop.circle.badge.xmark")
+                    .foregroundStyle(Palette.negativeText)
             }
         } footer: {
             Text("Borra tu usuario y todo lo que has apuntado. Pide la contraseña y no se puede deshacer.")

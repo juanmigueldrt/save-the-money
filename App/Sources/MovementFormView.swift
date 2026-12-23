@@ -108,8 +108,7 @@ struct MovementFormView: View {
                                         let current = MovementTags.normalize(tagsText)
                                         tagsText = MovementTags.text(current + [tag])
                                     }
-                                    .buttonStyle(.bordered)
-                                    .font(Typography.footnote)
+                                    .buttonStyle(ChipButtonStyle())
                                     .accessibilityLabel("Añadir etiqueta \(tag)")
                                 }
                             }
@@ -194,9 +193,9 @@ struct MovementFormView: View {
                 HStack(spacing: Spacing.s8) {
                     ForEach(CardInstallment.commonMonths, id: \.self) { option in
                         Button("\(option)") { months = option }
-                            .buttonStyle(.bordered)
-                            .tint(option == months ? Palette.accent : nil)
+                            .buttonStyle(ChipButtonStyle(isSelected: option == months))
                             .accessibilityLabel("\(option) plazos")
+                            .accessibilityAddTraits(option == months ? .isSelected : [])
                     }
                 }
                 if let parsed = Money(entered: amount), parsed.minor != 0 {
