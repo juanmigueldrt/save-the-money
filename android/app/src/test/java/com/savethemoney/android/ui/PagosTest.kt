@@ -9,6 +9,7 @@ import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
+import com.savethemoney.android.data.RecurringCharge
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ScheduledPayment
@@ -30,6 +31,10 @@ class PagosTest {
         var fallaBorrar = false
         var fallanCargos = false
         var pierdeConfirmacion = false
+        var fallaSaltar = false
+        override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
+            if (fallaSaltar && status == ChargeStatus.Skipped) throw AppError.Network else real.updateCharge(charge, status, transactionId)
+
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
         override suspend fun recurringCharges(householdId: String) = if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
 
@@ -61,7 +66,7 @@ class PagosTest {
         prepara(serie("Luz", "2026-12-23"))
         assertEquals(PaymentStatus.Due, delMes().single().status)
 
-        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         assertEquals("lleva la fecha de hoy, no la de un día que no ha llegado", hoy, servidor.deEsteMes().single { it.id == paid.movementId }.day)
         assertEquals(-6420L, finance.balance(cuenta))
         assertEquals(PaymentStatus.Paid, delMes().single().status)
@@ -103,10 +108,38 @@ class PagosTest {
         assertEquals(-6420L, servidor.real.balances("h")[cuenta.id])
     }
 
+    /** Otro dispositivo lo emparejó con un movimiento importado, igual en todo: está pagado, pero no se ofrece borrarlo. */
+    @Test
+    fun siYaLoEmparejoUnoImportadoNoSePuedeDeshacer() = runBlocking {
+        prepara(serie("Luz", "2026-12-18"))
+        val visto = delMes().single()
+        servidor.real.importMovements(listOf(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 18), -6420, "Luz", importHash = "huella")), "h")
+        FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).load()
+        assertEquals("lo empareja el otro dispositivo", ChargeStatus.Confirmed, cargos().single().status)
+
+        assertNull(finance.markPaid(visto, cuenta.id))
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+        assertEquals("huella", servidor.deEsteMes().single().importHash)
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** Lo mismo con uno apuntado a mano en otro día y con otro concepto. */
+    @Test
+    fun siYaLoEmparejoOtroMovimientoNoSePuedeDeshacer() = runBlocking {
+        prepara(serie("Luz", "2026-12-18"))
+        val visto = delMes().single()
+        servidor.real.addMovement(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 19), -6420, "Recibo"), "h")
+        FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).load()
+
+        assertNull(finance.markPaid(visto, cuenta.id))
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+        assertEquals("Recibo", servidor.deEsteMes().single().description)
+    }
+
     @Test
     fun siDeshacerNoBorraElMovimientoSigueComoPagado() = runBlocking {
         prepara(serie("Luz", "2026-12-21"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         servidor.fallaBorrar = true
         try {
             finance.undoPaid(paid)
@@ -122,7 +155,7 @@ class PagosTest {
     @Test
     fun deshacerAMediasYVolverAPagarNoDuplica() = runBlocking {
         prepara(serie("Luz", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         servidor.fallaBorrar = true
         val errores = mutableListOf<AppError>()
         suspend fun intenta(block: suspend () -> Unit) = try {
@@ -156,7 +189,7 @@ class PagosTest {
         }
         servidor.pierdeConfirmacion = false
         servidor.fallanCargos = false
-        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         assertEquals(PaymentStatus.Paid, delMes().single().status)
         assertEquals(paid.movementId, servidor.deEsteMes().single().id)
     }
@@ -164,8 +197,26 @@ class PagosTest {
     @Test
     fun unPagoDeUnaVezYaPagadoSigueEstandoloAlCambiarDeDia() = runBlocking {
         prepara(serie("Matrícula", "2026-12-22", "2026-12-22"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+        val pago = delMes().single()
+        assertEquals(LocalDate.of(2026, 12, 28), pago.due)
+        assertEquals(PaymentStatus.Paid, pago.status)
+        assertEquals(paid.movementId, pago.charge?.transactionId)
+        assertEquals(1, servidor.deEsteMes().size)
+    }
+
+    /** Se corta al cambiarlo de día, con el cargo nuevo ya pagado y el anterior sin saltar: al volver a cargar queda uno. */
+    @Test
+    fun siSeCortaAlCambiarDeDiaUnPagoYaPagadoSeReparaAlCargar() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-22", "2026-12-22"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaSaltar = true
+        finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+        assertEquals("los dos con el mismo movimiento", listOf(paid.movementId, paid.movementId), cargos().map { it.transactionId })
+
+        servidor.fallaSaltar = false
+        finance.load()
         val pago = delMes().single()
         assertEquals(LocalDate.of(2026, 12, 28), pago.due)
         assertEquals(PaymentStatus.Paid, pago.status)
