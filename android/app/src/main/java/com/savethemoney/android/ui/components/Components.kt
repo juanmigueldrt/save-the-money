@@ -8,6 +8,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -74,10 +74,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +88,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import com.savethemoney.android.R
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,6 +101,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.icons.Icono
@@ -789,11 +791,13 @@ fun Progress(
 
 // ───────────────────────── Capas ─────────────────────────
 
-/** «Velo» que cierra la capa al tocarlo. */
+/** «Velo» que cierra la capa al tocarlo o con Atrás. TalkBack lo lee «Cerrar». */
 @Composable
 fun BoxScope.Scrim(onDismiss: () -> Unit) {
+    BackHandler(onBack = onDismiss)
+    val cerrar = stringResource(R.string.panel_cerrar)
     Box(
-        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo)
+        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo).semantics { contentDescription = cerrar }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     )
 }
@@ -809,7 +813,7 @@ fun BoxScope.BottomSheet(title: String?, subtitle: String? = null, onDismiss: ()
     Column(
         Modifier.align(Alignment.BottomCenter).zIndex(2f).fillMaxWidth().shadow(8.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerLow)
-            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
@@ -870,7 +874,7 @@ fun BoxScope.StmDialog(
         // Con el teclado abierto, el diálogo se centra en lo que queda.
         Modifier.align(Alignment.Center).zIndex(2f).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
-            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .pointerInput(Unit) { detectTapGestures {} }
             .padding(24.dp),
         horizontalAlignment = if (icon != null) Alignment.CenterHorizontally else Alignment.Start,
     ) {

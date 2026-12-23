@@ -291,11 +291,16 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
                 val ya = kind in puestas
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconoGrande(kind.ficha.icono)
-                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                        Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
-                        Text(detalle, style = StmType.detalle, color = t.texto2)
+                    Row(
+                        Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
+                            Text(detalle, style = StmType.detalle, color = t.texto2)
+                        }
+                        if (ya) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
                     }
-                    if (ya) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
                     BotonIcono(Iconos.plus, stringResource(R.string.panel_anadir_la, titulo), { onAdd(kind) }, tipo = if (ya) TipoBoton.Secundario else TipoBoton.Primario)
                 }
             }

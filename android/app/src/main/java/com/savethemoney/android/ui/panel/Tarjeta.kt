@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -127,6 +128,8 @@ fun Tarjeta(
                 }
             }
             .let { if (abre == null) it else it.clickable(toque, null, onClickLabel = stringResource(R.string.panel_abrir), role = Role.Button, onClick = abre) }
+            // Al editar, TalkBack termina una tarjeta antes de pasar a la de al lado.
+            .semantics { isTraversalGroup = mandos != null }
             .padding(Dimens.rellenoTarjeta),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
