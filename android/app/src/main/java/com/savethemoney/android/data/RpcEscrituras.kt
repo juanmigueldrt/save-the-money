@@ -128,6 +128,16 @@ internal object RpcEscrituras {
 
     fun updateRecurring(series: RecurringSeries) = RpcCall("update_recurring_series", series.params().with("seen", series.updatedAt))
 
+    /** El icono va aparte de los demás datos del pago fijo (docs/decisiones/suscripciones.md). */
+    fun setRecurringIcon(series: RecurringSeries, icon: String?) = RpcCall(
+        "set_recurring_series_icon",
+        buildJsonObject {
+            put("series", series.id)
+            put("seen", series.updatedAt)
+            put("icon_name", icon)
+        },
+    )
+
     fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) = RpcCall(
         "update_recurring_charge",
         buildJsonObject {

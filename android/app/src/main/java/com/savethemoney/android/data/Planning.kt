@@ -83,6 +83,8 @@ data class RecurringSeries(
     @SerialName("creates_pending") val createsPending: Boolean = true,
     /** Desde qué día crea cargos pendientes (nulo: lo pone el servidor, hoy). */
     @SerialName("pending_from") val pendingFrom: String? = null,
+    /** El que ha elegido la persona, con el nombre de símbolo que usan metas y categorías. Se guarda aparte: [FinanceService.setRecurringIcon]. */
+    val icon: String? = null,
     /** Versión de la fila: el `updated_at` del servidor tal cual llegó (como [Movement.updatedAt]). Se devuelve igual al cambiarla. */
     @SerialName("updated_at") val updatedAt: String? = null,
 ) {

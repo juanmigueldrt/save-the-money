@@ -13,6 +13,7 @@ import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.ScheduledPayment
+import com.savethemoney.android.data.SubscriptionList
 import com.savethemoney.android.data.startOfWeek
 import com.savethemoney.android.ui.FinanceModel
 import java.time.LocalDate
@@ -102,6 +103,14 @@ fun datosPrestado(finance: FinanceModel): EstadoTarjeta<DatosPrestado> {
     return estado(loans.isLoaded, loans.isLoading || finance.isLoading, owedToMe.open.isEmpty() && iOwe.open.isEmpty()) {
         DatosPrestado(finance.today(), owedToMe, iOwe)
     }
+}
+
+/** Suscripciones: la lista y el día que es. Vacía si no hay ninguna que cuente este mes. */
+data class DatosSuscripciones(val today: LocalDate, val list: SubscriptionList)
+
+fun datosSuscripciones(finance: FinanceModel): EstadoTarjeta<DatosSuscripciones> {
+    val list = finance.planning.subscriptions
+    return estado(finance.planning.seriesLoaded, finance.isLoading, list.ranking.isEmpty()) { DatosSuscripciones(finance.today(), list) }
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */

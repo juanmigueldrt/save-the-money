@@ -295,6 +295,37 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun subscriptions() {
+        val file = Json.parseToJsonElement(File("../../testdata/vectors/subscriptions.json").readText()).jsonObject
+        val series = file.getValue("series").jsonArray.map { it.jsonObject }.map { s ->
+            fun text(key: String) = s[key]?.jsonPrimitive?.content
+            RecurringSeries(
+                s.str("id"), "home", s.str("name"), if (text("kind") == "essential") RecurringKind.Essential else RecurringKind.Subscription, s.long("amount"),
+                every = text("every")?.toInt() ?: 1,
+                unit = when (text("unit")) {
+                    "week" -> RecurrenceUnit.Week
+                    "year" -> RecurrenceUnit.Year
+                    else -> RecurrenceUnit.Month
+                },
+                startsOn = s.str("startsOn"), endsOn = text("endsOn"), archivedAt = "2026-06-01T00:00:00Z".takeIf { text("archived") == "true" },
+                introMinor = text("introAmount")?.toLong(), introCharges = text("introCharges")?.toInt(),
+            )
+        }
+        val list = SubscriptionList(series, file.date("today"))
+        for (v in load("subscriptions.json")) {
+            fun ids(key: String) = v[key]!!.jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(v["ranking"]!!.jsonArray.map { r -> r.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }, list.ranking.map { "${it.series.id} ${it.monthly}" })
+            assertEquals(ids("monthlyOnly"), list.ranking(SubscriptionCycle.Monthly).map { it.series.id })
+            assertEquals(ids("yearlyOnly"), list.ranking(SubscriptionCycle.Yearly).map { it.series.id })
+            assertEquals(ids("later"), list.later.map { it.series.id })
+            assertEquals(v.long("monthly"), list.monthly)
+            assertEquals("el mismo total que en Pagos fijos", series.monthlyTotal(RecurringKind.Subscription, file.date("today")), list.monthly)
+            assertEquals(v.long("yearly"), list.yearly)
+            assertEquals(v.str("next"), list.next?.series?.id)
+        }
+    }
+
+    @Test
     fun loans() {
         val file = Json.parseToJsonElement(File("../../testdata/vectors/loans.json").readText())
         val today = file.date("today")

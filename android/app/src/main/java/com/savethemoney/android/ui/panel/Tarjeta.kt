@@ -52,8 +52,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.WidgetSize
+import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
@@ -84,6 +86,8 @@ class Cara(
     val icono: Icono? = null,
     /** Un dato corto al lado de la flecha; al editar deja sitio a los mandos. */
     val extra: String? = null,
+    /** Lo mismo con un importe, con su signo. */
+    val importe: Long? = null,
     val contenido: @Composable ColumnScope.() -> Unit,
 )
 
@@ -161,17 +165,26 @@ private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
         if (mandos != null && !marco.corta) StmIcon(Iconos.gripVertical, tono.texto, size = 18.dp)
         // En 2x2, el icono del mensaje va grande y en el centro.
         if (mandos == null && !marco.corta && !(mensaje && marco.alta)) cara.icono?.let { StmIcon(it, tono.texto, size = if (mensaje) 20.dp else 18.dp) }
-        Text(
-            titulo, Modifier.weight(1f).semantics { heading() },
-            style = if (marco.corta) (if (mandos != null) StmType.detalleFuerte else StmType.cabeceraCorta) else StmType.cabecera,
-            color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-        )
+        if (mandos != null && marco.corta) {
+            // Al lado de «Más opciones» queda poco sitio: el título encoge antes que cortarse.
+            BasicText(
+                titulo, Modifier.weight(1f).semantics { heading() }, style = StmType.detalleFuerte.copy(color = tono.texto), maxLines = 1, softWrap = false,
+                overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = StmType.detalleFuerte.fontSize),
+            )
+        } else {
+            Text(
+                titulo, Modifier.weight(1f).semantics { heading() },
+                style = if (marco.corta) StmType.cabeceraCorta else StmType.cabecera,
+                color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (mandos != null) {
             if (!marco.corta) BotonTamano(mandos.nombre, marco.size, tono, mandos.onMenu)
             if (!marco.corta) Spacer(Modifier.width(4.dp))
             Redondo(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, mandos.nombre), tono, Modifier.tap(StmShapes.completo, onClick = mandos.onMenu))
         } else if (!marco.corta && abre && !mensaje) {
             cara.extra?.let { Text(it, style = StmType.detalle, color = tono.texto2, maxLines = 1) }
+            cara.importe?.let { Importe(it, style = StmType.detalleFuerte, contraste = tono == Tono.Contraste) }
             // Toda la tarjeta abre: la flecha solo lo enseña.
             Redondo(Iconos.arrowUpRight, null, tono)
         }
@@ -237,7 +250,7 @@ private fun colorEsqueleto(tono: Tono): Color = if (esqueletoVisible()) tono.esq
 private fun Barra(color: Color, modifier: Modifier, alto: Dp) = Box(modifier.height(alto).clip(StmShapes.grafico).background(color))
 
 /** Lo que va debajo de la cifra mientras carga: la forma de cada tarjeta, para que nada salte al llegar los datos. */
-enum class FormaEsqueleto { Cuentas, Grupos, Tarjetas, Calendario }
+enum class FormaEsqueleto { Cuentas, Grupos, Tarjetas, Calendario, Filas }
 
 @Composable
 fun ColumnScope.Esqueleto(marco: Marco, forma: FormaEsqueleto) {
@@ -255,6 +268,21 @@ fun ColumnScope.Esqueleto(marco: Marco, forma: FormaEsqueleto) {
         }
         Relleno()
         Barra(color, Modifier.fillMaxWidth(), 16.dp)
+        return
+    }
+    if (forma == FormaEsqueleto.Filas && !marco.corta && !marco.grande) {
+        val circulo = if (marco.alta) 36.dp else 24.dp
+        Relleno()
+        Column(Modifier.semantics { contentDescription = lee }) {
+            repeat(if (marco.alta) 5 else 3) {
+                Row(Modifier.fillMaxWidth().height(if (marco.alta) 48.dp else 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(circulo).clip(StmShapes.completo).background(color))
+                    Barra(color, Modifier.weight(1f), 14.dp)
+                    Barra(color, Modifier.width(56.dp), 14.dp)
+                }
+            }
+        }
+        Relleno()
         return
     }
     Box(Modifier.semantics { contentDescription = lee }) { Barra(color, Modifier.width(if (marco.corta) 110.dp else 180.dp), if (marco.corta) 24.dp else 32.dp) }

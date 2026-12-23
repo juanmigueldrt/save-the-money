@@ -73,6 +73,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         Route.Ajustes -> Pantalla49(nav)
         Route.Prestado -> Pantalla50(nav)
         is Route.FormPrestamo -> Pantalla51(nav, route.loanId, route.direction)
+        Route.Suscripciones -> Pantalla52(nav)
     }
 }
 

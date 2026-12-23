@@ -1,0 +1,31 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/suscripciones.md. Only series of kind subscription, not archived and not ended before today. ranking lists the ones that count in the monthly total (started this month or earlier, even later this month) by monthly amount, dearest first, then by name. later lists the ones starting after this month, by start date. monthly is the sum of the ranking's monthly amounts: weekly x 52 / 12, yearly / 12, half up, with the intro price while the next charge still has it. yearly adds the real charges of the ranking from today to one day before the same date next year. next is the id of the one charged first. isMonthly: every 1 month. isYearly: every 1 year or every 12 months. Integer cents.",
+  "today": "2026-12-21",
+  "series": [
+    {"id": "cloud", "name": "Nube", "amount": 299, "startsOn": "2026-01-05"},
+    {"id": "gym", "name": "Gimnasio", "amount": 2499, "startsOn": "2026-01-30"},
+    {"id": "paper", "name": "Periódico", "amount": 5988, "unit": "year", "startsOn": "2026-03-04"},
+    {"id": "tv", "name": "Televisión", "amount": 1299, "startsOn": "2026-02-10"},
+    {"id": "music", "name": "Música", "amount": 699, "startsOn": "2026-12-28"},
+    {"id": "games", "name": "Juegos", "amount": 299, "startsOn": "2026-06-22"},
+    {"id": "offer", "name": "Cine", "amount": 1000, "startsOn": "2026-12-01", "introAmount": 100, "introCharges": 3},
+    {"id": "domain", "name": "Dominio", "amount": 1200, "every": 12, "startsOn": "2026-07-01"},
+    {"id": "weekly", "name": "Verdura", "amount": 300, "unit": "week", "startsOn": "2026-12-23", "endsOn": "2027-01-06"},
+    {"id": "future", "name": "Idiomas", "amount": 9900, "startsOn": "2027-01-01"},
+    {"id": "ended", "name": "Revista", "amount": 9900, "startsOn": "2026-01-01", "endsOn": "2026-12-20"},
+    {"id": "archived", "name": "Radio", "amount": 9900, "startsOn": "2026-01-01", "archived": true},
+    {"id": "rent", "name": "Alquiler", "kind": "essential", "amount": 90000, "startsOn": "2026-01-01"}
+  ],
+  "vectors": [
+    {
+      "name": "all",
+      "ranking": [["gym", 2499], ["weekly", 1300], ["tv", 1299], ["music", 699], ["paper", 499], ["games", 299], ["cloud", 299], ["offer", 100], ["domain", 100]],
+      "monthlyOnly": ["gym", "tv", "music", "games", "cloud", "offer"],
+      "yearlyOnly": ["paper", "domain"],
+      "later": ["future"],
+      "monthly": 7094,
+      "yearly": 79428,
+      "next": "games"
+    }
+  ]
+}

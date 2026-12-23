@@ -872,6 +872,13 @@
         <item quantity="many">%1$d préstamos pendientes</item>
         <item quantity="other">%1$d préstamos pendientes</item>
     </plurals>
+    <plurals name="mas_suscripciones">
+        <item quantity="one">%1$d suscripción</item>
+        <item quantity="many">%1$d suscripciones</item>
+        <item quantity="other">%1$d suscripciones</item>
+    </plurals>
+    <string name="mas_suscripciones_hoy">%1$d, la próxima hoy</string>
+    <string name="mas_suscripciones_el">%1$d, la próxima el %2$s</string>
     <string name="mas_presupuesto_detalle">Por categorías</string>
     <string name="mas_tarjetas_detalle">Límites y próximos cargos</string>
     <string name="mas_patrimonio">Patrimonio</string>
@@ -1148,6 +1155,55 @@
     <string name="prestado_recordarmelo">Recordármelo</string>
     <string name="prestado_el_dia_antes">El día antes, a las 9:00</string>
 
+    <!-- suscripciones -->
+    <string name="suscripciones_suscripciones">Suscripciones</string>
+    <string name="suscripciones_anadir">Añadir suscripción</string>
+    <string name="suscripciones_no_llegan">No llegan tus suscripciones</string>
+    <string name="suscripciones_ninguna">Sin suscripciones</string>
+    <string name="suscripciones_anade_una">Añade una y verás cuánto suman al mes.</string>
+    <string name="suscripciones_total_al_mes">Total al mes</string>
+    <string name="suscripciones_todas">Todas</string>
+    <string name="suscripciones_mensuales">Mensuales</string>
+    <string name="suscripciones_anuales">Anuales</string>
+    <string name="suscripciones_de_mas_cara_a_mas_barata">De más cara a más barata</string>
+    <string name="suscripciones_ninguna_mensual">Ninguna se paga cada mes.</string>
+    <string name="suscripciones_ninguna_anual">Ninguna se paga una vez al año.</string>
+    <string name="suscripciones_empiezan_mas_adelante">Empiezan más adelante</string>
+    <string name="suscripciones_empieza_el">Empieza el %1$s</string>
+    <string name="suscripciones_mensual">Mensual</string>
+    <string name="suscripciones_anual">Anual</string>
+    <string name="suscripciones_dia">día %1$d</string>
+    <string name="suscripciones_sin_mas_cobros">Sin más cobros</string>
+    <string name="suscripciones_de_oferta">de oferta</string>
+    <string name="suscripciones_al_mes">al mes</string>
+    <plurals name="suscripciones_al_ano">
+        <item quantity="one">%1$s al año. Es %2$d.</item>
+        <item quantity="many">%1$s al año. Son %2$d.</item>
+        <item quantity="other">%1$s al año. Son %2$d.</item>
+    </plurals>
+
+    <!-- icono de un pago fijo -->
+    <string name="icono_icono">Icono</string>
+    <string name="icono_automatico">Automático</string>
+    <string name="icono_television">Televisión</string>
+    <string name="icono_musica">Música</string>
+    <string name="icono_gimnasio">Gimnasio</string>
+    <string name="icono_prensa">Prensa</string>
+    <string name="icono_nube">Nube</string>
+    <string name="icono_internet">Internet</string>
+    <string name="icono_casa">Casa</string>
+    <string name="icono_luz">Luz</string>
+    <string name="icono_agua">Agua</string>
+    <string name="icono_coche">Coche</string>
+    <string name="icono_transporte">Transporte</string>
+    <string name="icono_compra">Compra</string>
+    <string name="icono_comida">Comida</string>
+    <string name="icono_salud">Salud</string>
+    <string name="icono_seguro">Seguro</string>
+    <string name="icono_trabajo">Trabajo</string>
+    <string name="icono_regalo">Regalo</string>
+    <string name="icono_otro">Otro</string>
+
     <!-- calendario -->
     <string name="calendario_inversion">Inversión</string>
     <string name="calendario_mes_anterior">Mes anterior</string>
@@ -1396,6 +1452,14 @@
     <string name="panel_prestado_detalle">Me deben y debo</string>
     <string name="panel_apunta_lo_que_prestes">Apunta lo que prestes.</string>
     <string name="panel_apuntar">Apuntar</string>
+    <string name="panel_suscripciones_detalle">Por precio</string>
+    <string name="panel_anade_una_y_veras_el_total">Añade una y verás el total.</string>
+    <string name="panel_la_mas_cara">La más cara</string>
+    <plurals name="panel_al_mes_son">
+        <item quantity="one">al mes · es %1$d</item>
+        <item quantity="many">al mes · son %1$d</item>
+        <item quantity="other">al mes · son %1$d</item>
+    </plurals>
     <string name="panel_presupuesto_detalle">Lo que queda</string>
     <string name="panel_tarjetas_detalle">Gasto y próximo cargo</string>
     <string name="panel_abrir">Abrir</string>

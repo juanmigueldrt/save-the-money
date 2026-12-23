@@ -46,6 +46,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.theme.Stm
@@ -73,6 +74,7 @@ fun Pantalla20(nav: Nav) {
     val archivados = planning.series.filter { (it.isArchived || pasado(it)) && coincide(it) }
     val total = planning.series.monthlyTotal(RecurringKind.Subscription, hoy) + planning.series.monthlyTotal(RecurringKind.Essential, hoy)
     val anual = planning.series.yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential), hoy)
+    val icono = { s: RecurringSeries -> iconoPago(s, finance.category(s.categoryId)) }
     fun editar(s: RecurringSeries?) {
         nav.go(Route.FormPagoFijo(s?.id))
     }
@@ -126,21 +128,21 @@ fun Pantalla20(nav: Nav) {
                     ListHeader(stringResource(R.string.pagos_fijos_proximos))
                     gastos.forEachIndexed { i, s ->
                         if (i > 0) Divider()
-                        FilaPago(s, hoy) { editar(s) }
+                        FilaPago(s, icono(s), hoy) { editar(s) }
                     }
                 }
                 if (ingresos.isNotEmpty()) {
                     ListHeader(stringResource(R.string.pagos_fijos_ingresos))
                     ingresos.forEachIndexed { i, s ->
                         if (i > 0) Divider()
-                        FilaPago(s, hoy) { editar(s) }
+                        FilaPago(s, icono(s), hoy) { editar(s) }
                     }
                 }
                 if (archivados.isNotEmpty()) {
                     ListHeader(stringResource(R.string.pagos_fijos_archivados))
                     archivados.forEachIndexed { i, s ->
                         if (i > 0) Divider()
-                        FilaPago(s, hoy) { editar(s) }
+                        FilaPago(s, icono(s), hoy) { editar(s) }
                     }
                 }
             }
@@ -161,21 +163,9 @@ fun Pantalla20(nav: Nav) {
     return partes.joinToString(" · ")
 }
 
-// shortcut: el esquema no guarda icono en Android; se deduce del nombre. Si se añade elegir icono, usar goal.icon.
-internal fun iconoPago(s: RecurringSeries): Icono {
-    val n = s.trimmedName.lowercase()
-    return when {
-        s.kind == RecurringKind.Income -> StmIcons.work
-        "agua" in n -> StmIcons.waterDrop
-        "gimnasio" in n || "gym" in n -> StmIcons.fitnessCenter
-        s.kind == RecurringKind.Subscription -> StmIcons.liveTv
-        else -> StmIcons.home
-    }
-}
-
 /** Fila de un pago: el importe del próximo cargo y, si va con oferta, lo que costará luego. */
 @Composable
-private fun FilaPago(s: RecurringSeries, hoy: LocalDate, onClick: () -> Unit) {
+private fun FilaPago(s: RecurringSeries, icono: Icono, hoy: LocalDate, onClick: () -> Unit) {
     val c = Stm.colors
     val due = if (s.isArchived) null else s.nextDue(hoy)
     val ahora = due?.let(s::amountOn) ?: s.amountMinor
@@ -187,7 +177,7 @@ private fun FilaPago(s: RecurringSeries, hoy: LocalDate, onClick: () -> Unit) {
     }
     ListItem(
         s.trimmedName, detallePago(s, hoy),
-        leading = { LeadIcon(iconoPago(s), fondo, tinta) },
+        leading = { LeadIcon(icono, fondo, tinta) },
         trailing = if (ahora != s.amountMinor) {
             {
                 Column(horizontalAlignment = Alignment.End) {

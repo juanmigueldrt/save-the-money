@@ -23,6 +23,7 @@ import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ReminderPlanner
 import com.savethemoney.android.data.ScheduledPayment
+import com.savethemoney.android.data.SubscriptionList
 import com.savethemoney.android.data.UpcomingCharge
 import com.savethemoney.android.data.upcoming
 import kotlinx.coroutines.CancellationException
@@ -56,7 +57,10 @@ class PlanningModel(
 
     /** Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido. */
     val hasPayments: Boolean get() = seriesLoaded && chargesLoaded
-    private var seriesLoaded by mutableStateOf(false)
+
+    /** Los pagos fijos han llegado alguna vez. */
+    var seriesLoaded by mutableStateOf(false)
+        private set
     private var chargesLoaded by mutableStateOf(false)
 
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
@@ -70,6 +74,7 @@ class PlanningModel(
 
     /** Los pagos fijos con su estado, para el calendario. */
     val schedule: PaymentSchedule get() = PaymentSchedule(series, charges, today())
+    val subscriptions: SubscriptionList get() = SubscriptionList(series, today())
     fun goal(id: String): Goal? = goals.firstOrNull { it.id == id }
 
     val progress: List<GoalProgress> get() = goals.filter { !it.isArchived }.map(::progress)
@@ -273,7 +278,7 @@ class PlanningModel(
     suspend fun save(item: RecurringSeries): Unit = escritura(::sinPantalla) {
         item.issue?.let { throw AppError.InvalidInput(it) }
         val saved = try {
-            if (item.updatedAt == null) service.createRecurring(item) else service.updateRecurring(item)
+            withIcon(if (item.updatedAt == null) service.createRecurring(item) else service.updateRecurring(item), item.icon)
         } catch (e: AppError) {
             // Si otro dispositivo lo cambió antes, se recarga para que se vea lo nuevo detrás del aviso.
             quietly {
@@ -288,6 +293,20 @@ class PlanningModel(
         turns.changed(::series, (series.filter { it.id != saved.id } + saved).sortedWith(compareBy(collator) { it.trimmedName }))
         if (saved.isOneOff && before != null && before.startDay != saved.startDay) moveCharge(saved)
         reschedule()
+    }
+
+    /**
+     * Pone el icono, que se guarda aparte, si es otro. Si falla no se pierde lo demás, que ya está guardado: [error] lo dice y se
+     * puede volver a elegir.
+     */
+    private suspend fun withIcon(saved: RecurringSeries, icon: String?): RecurringSeries {
+        if (saved.icon == icon) return saved
+        return try {
+            service.setRecurringIcon(saved, icon)
+        } catch (_: AppError) {
+            turns.changed(::error, ICON_NOT_SAVED)
+            saved
+        }
     }
 
     /** Un pago de una vez cambia de día: el cargo que esperaba en el anterior se salta, para que no salga dos veces. Nunca lanza. */
@@ -376,5 +395,9 @@ class PlanningModel(
     suspend fun delete(contribution: GoalContribution): Unit = escritura(::sinPantalla) {
         service.deleteContribution(contribution.id)
         turns.changed(::contributions, contributions.filter { it.id != contribution.id })
+    }
+
+    companion object {
+        const val ICON_NOT_SAVED = "El pago se ha guardado, pero su icono no. Vuelve a elegirlo."
     }
 }

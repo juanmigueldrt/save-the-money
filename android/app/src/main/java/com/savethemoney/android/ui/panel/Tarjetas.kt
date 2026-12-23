@@ -36,6 +36,7 @@ import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.LoanStatus
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.RecurringKind
+import com.savethemoney.android.data.Subscription
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.data.startOfWeek
@@ -52,7 +53,10 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.Triangulo
 import com.savethemoney.android.ui.iconoCuenta
+import com.savethemoney.android.ui.iconoPago
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.screens.cicloYCobro
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -108,6 +112,14 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             marco, entorno, datosPrestado(finance), R.string.prestado_no_llegan,
             Vacia(R.string.prestado_nadie_debe_nada, R.string.panel_apunta_lo_que_prestes, R.string.panel_apuntar) { nav.go(Route.FormPrestamo()) },
         ) { datos -> Cara(ficha.titulo) { Prestado(datos, marco) { nav.go(Route.FormPrestamo()) } } }
+        WidgetKind.Subscriptions -> cara(
+            marco, entorno, datosSuscripciones(finance), R.string.suscripciones_no_llegan,
+            Vacia(R.string.suscripciones_ninguna, R.string.panel_anade_una_y_veras_el_total, R.string.comun_anadir) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Subscription)) },
+        ) { datos ->
+            Cara(ficha.titulo, importe = (-datos.list.monthly).takeIf { marco.size == WidgetSize.Wide && !marco.grande }) {
+                Suscripciones(datos, marco) { iconoPago(it.series, finance.category(it.series.categoryId)) }
+            }
+        }
     }
 }
 
@@ -118,7 +130,7 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.Budget -> FormaEsqueleto.Grupos
         WidgetKind.Cards -> FormaEsqueleto.Tarjetas
         WidgetKind.Payments -> FormaEsqueleto.Calendario
-        WidgetKind.Loans -> FormaEsqueleto.Cuentas
+        WidgetKind.Loans, WidgetKind.Subscriptions -> FormaEsqueleto.Filas
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }
@@ -607,3 +619,61 @@ internal fun llevaE(nombre: String): Boolean = Regex("^h?[ií](?![aeoáéó]).*"
 
 /** La primera letra del nombre, entera aunque ocupe dos unidades. */
 internal fun inicial(nombre: String): String = nombre.trim().let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
+
+/** Suscripciones: en 1x1, el total y la más cara; en 2x1, las tres primeras; en 2x2, cinco con su cobro y el total. */
+@Composable
+private fun ColumnScope.Suscripciones(datos: DatosSuscripciones, marco: Marco, icono: (Subscription) -> Icono) {
+    val tono = marco.tono
+    val lista = datos.list
+    val contraste = tono == Tono.Contraste
+    if (marco.corta || marco.grande) {
+        val primera = lista.ranking.first()
+        Importe(-lista.monthly, style = if (marco.grande) StmType.encabezado else StmType.cifra, contraste = contraste)
+        Text(pluralStringResource(R.plurals.panel_al_mes_son, lista.ranking.size, lista.ranking.size), style = StmType.detalle, color = tono.texto2)
+        Relleno()
+        Text(stringResource(R.string.panel_la_mas_cara), style = StmType.micro, color = tono.texto2)
+        val nombre = @Composable { m: Modifier ->
+            Text(primera.series.trimmedName, m, style = StmType.detalleFuerte, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (marco.grande) {
+            nombre(Modifier)
+            Importe(-primera.monthly, style = StmType.detalleFuerte, contraste = contraste)
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                nombre(Modifier.weight(1f))
+                Importe(-primera.monthly, style = StmType.detalleFuerte, contraste = contraste)
+            }
+        }
+        return
+    }
+    // Con la letra algo más grande cabe una fila menos.
+    val apretada = LocalDensity.current.fontScale > 1.1f
+    val caben = (if (marco.alta) 5 else 3) - if (apretada) 1 else 0
+    Relleno()
+    lista.ranking.take(caben).forEachIndexed { i, s ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = if (marco.alta) 44.dp else 28.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(24.dp).clip(StmShapes.completo).background(tono.relleno), contentAlignment = Alignment.Center) {
+                Text("${i + 1}", style = StmType.detalleFuerte, color = tono.texto)
+            }
+            if (marco.alta) StmIcon(icono(s), tono.texto, size = 18.dp)
+            Column(Modifier.weight(1f)) {
+                Text(s.series.trimmedName, style = if (marco.alta) StmType.cuerpoFuerte else StmType.cuerpo, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (marco.alta) Text(cicloYCobro(s, datos.today), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Importe(-s.monthly, contraste = contraste)
+        }
+    }
+    if (!marco.alta) return
+    Relleno()
+    Linea(marco)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val mas = lista.ranking.size - caben
+        val total = stringResource(R.string.suscripciones_total_al_mes)
+        // El total suma también las que no caben.
+        val texto = if (mas > 0) stringResource(R.string.prestado_quien_y_cuando, total, pluralStringResource(R.plurals.panel_y_mas, mas, mas)) else total
+        Text(texto, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Importe(-lista.monthly, style = StmType.cifra, contraste = contraste)
+    }
+}

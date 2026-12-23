@@ -55,6 +55,7 @@ class NavTest {
             Route.ConfirmarCargo("c1"),
             Route.Prestado,
             Route.FormPrestamo(direction = LoanDirection.IOwe),
+            Route.Suscripciones,
         )
         rutas.forEach(nav::go)
 

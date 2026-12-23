@@ -434,6 +434,10 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateRecurring(series), SERIES).decodeSingle()
     }
 
+    override suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries = backend.mapped {
+        client.saved(RpcEscrituras.setRecurringIcon(series, icon), SERIES).decodeSingle()
+    }
+
     override suspend fun deleteRecurring(seriesId: String) = backend.mapped {
         client.from("recurring_series").delete { filter { eq("id", seriesId) } }
         Unit
@@ -702,7 +706,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
     }
 
     private companion object {
-        const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,updated_at"
+        const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,icon,updated_at"
         const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
         const val GOAL = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"

@@ -1,12 +1,17 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,9 +22,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -31,10 +38,12 @@ import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.ICONOS_DE_PAGO
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.ListCard
@@ -43,12 +52,16 @@ import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmDialog
+import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
 /** 21 Nuevo o editar pago fijo: tipo, importe, periodicidad, precio de oferta con contador de cargos y avisos. */
@@ -78,6 +91,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     var remind by rememberSaveable(base) { mutableStateOf(base == null || base.remindDaysBefore != null) }
     var dias by rememberSaveable(base) { mutableIntStateOf(base?.remindDaysBefore ?: 1) }
     var pendiente by rememberSaveable(base) { mutableStateOf(base?.createsPending ?: true) }
+    var icono by rememberSaveable(base) { mutableStateOf(base?.icon) }
     // Identificador del pago fijo nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
     val idPago = rememberSaveable { java.util.UUID.randomUUID().toString() }
     var selector by remember { mutableStateOf<String?>(null) }
@@ -99,7 +113,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             // Una sola vez: termina el mismo día que empieza (docs/decisiones/pagos.md).
             endsOn = if (unaVez) fecha.toString() else if (conFin) fin.toString() else null,
             remindDaysBefore = if (remind) dias else null, introMinor = oferta, introCharges = if (conOferta) charges else null,
-            createsPending = pendiente,
+            createsPending = pendiente, icon = icono,
         ).let {
             // Con fecha pasada también se pide confirmarlo: si no, no habría forma de marcarlo.
             if (unaVez && it.pendingDay?.isAfter(fecha) != false) it.copy(pendingFrom = fecha.toString()) else it
@@ -157,6 +171,10 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                                 },
                             cerrar,
                         )
+                        "icono" -> HojaIcono(icono, {
+                            icono = it
+                            selector = null
+                        }, cerrar)
                         "cuenta" -> SelectorSheet(
                             stringResource(R.string.comun_cuenta),
                             listOf<Pair<String, () -> Unit>>(stringResource(R.string.form_pago_fijo_sin_cuenta) to { cuenta = null }) + finance.activeAccounts.map { a -> a.name to { cuenta = a.id } },
@@ -186,6 +204,10 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 },
             )
             FilledField(stringResource(R.string.comun_nombre), name, { name = it })
+            FilledField(
+                stringResource(R.string.icono_icono), stringResource(ICONOS_DE_PAGO.firstOrNull { it.simbolo == icono }?.nombre ?: R.string.icono_automatico),
+                trailing = StmIcons.arrowDropDown, onClick = { selector = "icono" },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledField(stringResource(R.string.comun_importe), amount, { amount = it }, Modifier.weight(1f), suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
                 FilledField(stringResource(R.string.comun_cada), if (unaVez) stringResource(R.string.pagos_una_vez) else periodo(cada), modifier = Modifier.weight(1f), trailing = StmIcons.arrowDropDown, onClick = { selector = "cada" })
@@ -260,4 +282,20 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     eligeFecha?.let { campo ->
         SelectorFecha(if (campo == "fin") fin else fecha, { if (campo == "fin") fin = it else fecha = it }) { eligeFecha = null }
     }
+}
+
+/** Elegir el icono de un pago fijo. «Automático» (nulo) deja que lo ponga la app. */
+@Composable
+private fun BoxScope.HojaIcono(elegido: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) = Hoja(stringResource(R.string.icono_icono), onDismiss) {
+    val t = Stm.tokens
+    ChipRow(Modifier.fillMaxWidth().selectableGroup()) {
+        ICONOS_DE_PAGO.forEach { opcion ->
+            val puesto = opcion.simbolo == elegido
+            Box(
+                Modifier.size(56.dp).clip(StmShapes.interior).background(if (puesto) t.contraste else t.relleno).tapSelect(puesto, Role.RadioButton) { onPick(opcion.simbolo) },
+                contentAlignment = Alignment.Center,
+            ) { StmIcon(opcion.icono, if (puesto) t.sobreContraste else t.texto, size = 24.dp, contentDescription = stringResource(opcion.nombre)) }
+        }
+    }
+    Btn(stringResource(R.string.icono_automatico), { onPick(null) }, kind = BtnKind.Text)
 }

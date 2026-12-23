@@ -398,6 +398,12 @@ interface FinanceService {
     suspend fun updateRecurring(series: RecurringSeries): RecurringSeries
     suspend fun deleteRecurring(seriesId: String)
 
+    /**
+     * Cambia solo el icono de un pago fijo, si sigue en la versión leída; si no, [AppError.MovementChanged]. [createRecurring] y
+     * [updateRecurring] no lo guardan ni lo quitan.
+     */
+    suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries
+
     /** Cargos propios de los pagos fijos (pendientes, confirmados y saltados). */
     suspend fun recurringCharges(householdId: String): List<RecurringCharge>
 
@@ -1051,7 +1057,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             it.householdId == series.householdId && it.name == series.trimmedName && it.kind == series.kind &&
                 it.amountMinor == series.amountMinor && it.startsOn == series.startsOn
         }?.let { return it }
-        return series.copy(id = series.id.ifEmpty(::id), name = series.trimmedName, updatedAt = nextVersion()).also {
+        return series.copy(id = series.id.ifEmpty(::id), name = series.trimmedName, icon = null, updatedAt = nextVersion()).also {
             this.series += it
             creators[it.id] = user
         }
@@ -1061,7 +1067,14 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         series.issue?.let(::fail)
         val stored = requireCurrent(this.series.firstOrNull { it.id == series.id }, series.id, { it.householdId }, { it.updatedAt }, series.updatedAt)
         checkReferences(mine(stored.householdId), series.accountId, series.categoryId)
-        val saved = series.copy(name = series.trimmedName, updatedAt = nextVersion())
+        val saved = series.copy(name = series.trimmedName, icon = stored.icon, updatedAt = nextVersion())
+        this.series.replaceAll { if (it.id == series.id) saved else it }
+        return saved
+    }
+
+    override suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries {
+        val stored = requireCurrent(this.series.firstOrNull { it.id == series.id }, series.id, { it.householdId }, { it.updatedAt }, series.updatedAt)
+        val saved = stored.copy(icon = icon, updatedAt = nextVersion())
         this.series.replaceAll { if (it.id == series.id) saved else it }
         return saved
     }

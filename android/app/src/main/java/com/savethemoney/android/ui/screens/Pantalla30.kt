@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
@@ -63,6 +65,7 @@ fun Pantalla30(nav: Nav) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             Secciones(
                 nav,
+                Seccion(Iconos.repeat, stringResource(R.string.suscripciones_suscripciones), finance?.let { suscripciones(it) } ?: stringResource(R.string.panel_suscripciones_detalle), Route.Suscripciones),
                 Seccion(
                     Iconos.handCoins, stringResource(R.string.prestado_prestado),
                     when {
@@ -86,6 +89,21 @@ fun Pantalla30(nav: Nav) {
                 Seccion(Iconos.users, stringResource(R.string.hogar_hogar), stringResource(R.string.mas_hogar_detalle), Route.Hogar),
             )
         }
+    }
+}
+
+/** «5, la próxima el lunes 28» o, si falta más de una semana, «5, la próxima el 4 de marzo». Nulo si no hay ninguna. */
+@Composable
+private fun suscripciones(finance: FinanceModel): String? {
+    val lista = finance.planning.subscriptions
+    val cuantas = lista.ranking.size
+    if (cuantas == 0) return null
+    val hoy = finance.today()
+    val dia = lista.next?.next ?: return pluralStringResource(R.plurals.mas_suscripciones, cuantas, cuantas)
+    return when {
+        dia == hoy -> stringResource(R.string.mas_suscripciones_hoy, cuantas)
+        dia.isBefore(hoy.plusDays(7)) -> stringResource(R.string.mas_suscripciones_el, cuantas, Fechas.diaSemana(dia).lowercase())
+        else -> stringResource(R.string.mas_suscripciones_el, cuantas, stringResource(R.string.comun_dia_de_mes, dia.dayOfMonth, Fechas.mes(dia)))
     }
 }
 

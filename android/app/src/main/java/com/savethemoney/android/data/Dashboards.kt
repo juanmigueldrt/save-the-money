@@ -24,7 +24,8 @@ enum class WidgetKind(val wire: String) {
     Payments("payments"),
     Budget("budget"),
     Cards("cards"),
-    Loans("loans");
+    Loans("loans"),
+    Subscriptions("subscriptions");
 
     companion object {
         fun of(wire: String): WidgetKind? = entries.firstOrNull { it.wire == wire }

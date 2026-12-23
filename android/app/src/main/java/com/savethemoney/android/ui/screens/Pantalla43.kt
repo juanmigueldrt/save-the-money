@@ -78,6 +78,7 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
+import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Dias
@@ -558,7 +559,7 @@ private fun TarjetaDePago(
     StmCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                LeadIcon(iconoPago(serie), Stm.tokens.relleno, Stm.tokens.texto, size = 48.dp)
+                LeadIcon(iconoPago(serie, finance.category(serie.categoryId)), Stm.tokens.relleno, Stm.tokens.texto, size = 48.dp)
                 Column(Modifier.weight(1f)) {
                     Text(serie.trimmedName, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
                     Text(listOfNotNull(cada, finance.account(serie.accountId)?.name).joinToString(" · "), style = StmType.detalle, color = Stm.tokens.texto2)

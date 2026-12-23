@@ -63,4 +63,5 @@ val WidgetKind.ficha: Ficha
         WidgetKind.Budget -> Ficha(R.string.presupuesto_presupuesto, R.string.panel_presupuesto_detalle, Iconos.chartPie, Tono.Contraste) { it.go(Route.Presupuesto) }
         WidgetKind.Cards -> Ficha(R.string.tarjetas_tarjetas, R.string.panel_tarjetas_detalle, Iconos.creditCard, Tono.Normal) { it.go(Route.Tarjetas) }
         WidgetKind.Loans -> Ficha(R.string.prestado_prestado, R.string.panel_prestado_detalle, Iconos.handCoins, Tono.Normal) { it.go(Route.Prestado) }
+        WidgetKind.Subscriptions -> Ficha(R.string.suscripciones_suscripciones, R.string.panel_suscripciones_detalle, Iconos.repeat, Tono.Normal) { it.go(Route.Suscripciones) }
     }
