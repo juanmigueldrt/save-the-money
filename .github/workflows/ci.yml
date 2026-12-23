@@ -80,6 +80,9 @@ jobs:
       # El paginador de las listas (ORC-65): las pruebas del paquete no entran en el esquema de la app.
       - name: Pruebas de STMData
         run: swift test --package-path Packages/STMData
+      # El contraste de los colores del diseño (ORC-419): tampoco entra en el esquema de la app.
+      - name: Pruebas de STMUI
+        run: swift test --package-path Packages/STMUI
       - name: Compilar para iPhone (simulador)
         run: |
           set -o pipefail

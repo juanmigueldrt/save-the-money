@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Control segmentado del manual v2: cápsula `fill` con el segmento elegido en
-/// `bg-grouped-2`. Cada segmento ocupa al menos 44 pt de alto para el dedo.
+/// Segmentos del diseño: cápsula `rellenoFuerte` con el elegido en una pastilla `superficie` con borde y en negrita.
+/// Cada segmento ocupa al menos 44 pt de alto para el dedo. Si los textos no caben enteros, los segmentos se deslizan.
 public struct CapsuleSegmented<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
@@ -16,6 +16,19 @@ public struct CapsuleSegmented<Value: Hashable>: View {
     }
 
     public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            segments
+            ScrollView(.horizontal) { segments }
+                .scrollIndicators(.hidden)
+        }
+        .padding(2)
+        .background(Palette.rellenoFuerte, in: Capsule())
+        .clipShape(Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private var segments: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selection
@@ -23,17 +36,17 @@ public struct CapsuleSegmented<Value: Hashable>: View {
                     withAnimation(.easeOut(duration: 0.18)) { selection = option }
                 } label: {
                     Text(label(option))
-                        .font(Typography.subheadlineEmphasis)
-                        .foregroundStyle(Palette.label)
+                        .font((isSelected ? TextStyle.detalleFuerte : TextStyle.detalle).font)
+                        .foregroundStyle(Palette.texto)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize()
                         .padding(.horizontal, Spacing.s8)
                         .frame(maxWidth: .infinity, minHeight: ControlSize.hitTarget - 4)
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(Palette.bgGrouped2)
-                                    .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+                                    .fill(Palette.superficie)
+                                    .strokeBorder(Palette.bordeControl, lineWidth: 1)
                             }
                         }
                         .contentShape(Capsule())
@@ -42,9 +55,5 @@ public struct CapsuleSegmented<Value: Hashable>: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(Palette.fill, in: Capsule())
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
     }
 }

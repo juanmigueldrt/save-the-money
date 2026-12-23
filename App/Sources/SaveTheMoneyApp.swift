@@ -7,7 +7,7 @@ struct SaveTheMoneyApp: App {
     @State private var session: SessionModel
 
     init() {
-        // Antes de pintar nada, para que todo salga con las fuentes del manual de marca.
+        // Antes de pintar nada, para que todo salga con la fuente del diseño.
         BrandFonts.register()
         // Lo exportado en una sesión anterior no debe seguir en la carpeta temporal.
         ExportFiles.clear()
@@ -26,7 +26,8 @@ struct SaveTheMoneyApp: App {
         WindowGroup {
             AppRootView()
                 .environment(session)
-                .tint(Palette.accent)
+                // El tinte pinta también el texto de los botones del sistema, y el naranja nunca es texto.
+                .tint(Palette.texto)
                 // La app está en español: fechas, meses de los gráficos y selectores, aunque el dispositivo no lo esté.
                 .environment(\.locale, AppRegion.locale)
                 .task {
@@ -80,6 +81,11 @@ struct AppRootView: View {
         }
         .animation(.default, value: session.state)
         .preferredColorScheme(session.theme.colorScheme)
+        // Aquí y no en la escena: un modificador más en el contenido de WindowGroup cambia la identidad de la ventana
+        // que macOS guarda, y tras un cierre forzado la app arrancaba sin ventana.
+        .toggleStyle(AccentToggleStyle())
+        // Inter también en lo que no pide un estilo: formularios, listas y barra lateral.
+        .font(TextStyle.cuerpo.font)
     }
 }
 
