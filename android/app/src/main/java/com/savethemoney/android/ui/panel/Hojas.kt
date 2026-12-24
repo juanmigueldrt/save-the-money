@@ -197,8 +197,9 @@ fun BoxScope.HojaPaneles(
     onDismiss: () -> Unit,
 ) =
     Hoja(stringResource(R.string.panel_mis_paneles), onDismiss) {
-        // Cada fila lleva dentro su botón de opciones: sin decir su puesto, TalkBack leería «1 de 5» en todas.
-        Column(Modifier.selectableGroup().semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
+        // Cada fila lleva dentro su botón de opciones, así que su puesto se dice a mano. Con `selectableGroup`, Compose lo
+        // calcularía otra vez dentro de cada fila y TalkBack leería «1 de 5» en todas.
+        Column(Modifier.semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
             paneles.forEachIndexed { i, panel ->
                 var menu by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
