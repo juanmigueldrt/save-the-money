@@ -5,7 +5,7 @@ import STMCore
 
 final class AppConfigTests: XCTestCase {
     func testNingunaSeccionSeQuedaSinEntrada() {
-        let phone = AppSection.phoneTabs + AppSection.moreGroups.joined() + AppSection.insideNetWorth + [.settings]
+        let phone = AppSection.phoneTabs + Array(AppSection.moreGroups.joined()) + AppSection.insideNetWorth + [.settings]
         let mac = AppSection.sidebar + AppSection.insideNetWorth + [.settings]
         XCTAssertEqual(phone.map(\.rawValue).sorted(), AppSection.allCases.map(\.rawValue).sorted())
         XCTAssertEqual(mac.map(\.rawValue).sorted(), AppSection.allCases.filter { $0 != .more }.map(\.rawValue).sorted())
