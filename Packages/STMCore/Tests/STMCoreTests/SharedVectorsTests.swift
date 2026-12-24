@@ -49,6 +49,50 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    func testSubscriptions() throws {
+        struct File: Decodable { var today: String; var series: [Serie]; var vectors: [Vector] }
+        struct Serie: Decodable {
+            var id: String, name: String, kind: String?, amount: Int, every: Int?, unit: String?, startsOn: String, endsOn: String?
+            var introAmount: Int?, introCharges: Int?, archived: Bool?
+        }
+        struct Row: Decodable, Equatable {
+            var id: String, monthly: Int
+
+            init(id: String, monthly: Int) { (self.id, self.monthly) = (id, monthly) }
+
+            init(from decoder: Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                id = try c.decode(String.self)
+                monthly = try c.decode(Int.self)
+            }
+        }
+        struct Vector: Decodable {
+            var name: String, ranking: [Row], monthlyOnly: [String], yearlyOnly: [String], later: [String], monthly: Int, yearly: Int, next: String
+        }
+        let file: File = try load("subscriptions.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        let ids = Dictionary(uniqueKeysWithValues: file.series.map { ($0.id, UUID()) }), names = Dictionary(uniqueKeysWithValues: ids.map { ($1, $0) })
+        let series = try file.series.map { s in
+            RecurringSeries(id: ids[s.id]!, householdId: UUID(), name: s.name, kind: try XCTUnwrap(RecurringKind(rawValue: s.kind ?? "subscription")),
+                            amount: Money(minor: s.amount),
+                            recurrence: Recurrence(every: s.every ?? 1, unit: try XCTUnwrap(RecurrenceUnit(rawValue: s.unit ?? "month"))),
+                            startsOn: day(s.startsOn), endsOn: s.endsOn.map(day), archivedAt: s.archived == true ? Date() : nil,
+                            introAmount: s.introAmount.map { Money(minor: $0) }, introCharges: s.introCharges)
+        }
+        let list = SubscriptionList(series, today: day(file.today))
+        func found(_ rows: [Subscription]) -> [String] { rows.compactMap { names[$0.id] } }
+        for v in file.vectors {
+            XCTAssertEqual(list.ranking.map { Row(id: names[$0.id]!, monthly: $0.monthly.minor) }, v.ranking, v.name)
+            XCTAssertEqual(found(list.ranking(.monthly)), v.monthlyOnly, v.name)
+            XCTAssertEqual(found(list.ranking(.yearly)), v.yearlyOnly, v.name)
+            XCTAssertEqual(found(list.later), v.later, v.name)
+            XCTAssertEqual(list.monthly.minor, v.monthly, v.name)
+            XCTAssertEqual(list.monthly, series.monthlyTotal(of: .subscription, on: day(file.today)), "el mismo total que en Pagos fijos")
+            XCTAssertEqual(list.yearly.minor, v.yearly, v.name)
+            XCTAssertEqual(list.next.flatMap { names[$0.id] }, v.next, v.name)
+        }
+    }
+
     func testMoneyParsing() throws {
         struct File: Decodable { var vectors: [V] }
         struct V: Decodable { var input: String; var minor: Int? }

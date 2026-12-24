@@ -68,6 +68,20 @@ struct MoreView: View {
                     Label(AppSection.payments.title, systemImage: AppSection.payments.systemImage)
                 }
                 NavigationLink {
+                    SubscriptionsView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AppSection.subscriptions.title)
+                            Text(planning.subscriptions.summary(on: planning.day))
+                                .font(Typography.footnote)
+                                .foregroundStyle(Palette.labelSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: AppSection.subscriptions.systemImage)
+                    }
+                }
+                NavigationLink {
                     LoansView()
                 } label: {
                     Label {

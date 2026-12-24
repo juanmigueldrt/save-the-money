@@ -250,6 +250,9 @@
         }
       }
     },
+    "%@ al año." : {
+
+    },
     "%@ al día de media · %lld movimientos" : {
       "localizations" : {
         "es" : {
@@ -722,6 +725,19 @@
         }
       }
     },
+    "%lld, la próxima el %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld, la próxima el %2$@"
+          }
+        }
+      }
+    },
+    "%lld, la próxima hoy" : {
+
+    },
     "%lld×%lld" : {
       "localizations" : {
         "es" : {
@@ -825,6 +841,9 @@
     "Abre el calendario" : {
 
     },
+    "Abre para editarla" : {
+
+    },
     "Abre Save the Money en la pantalla de nuevo gasto, vacía." : {
 
     },
@@ -856,6 +875,9 @@
 
     },
     "Además se crea un pago fijo con esta tarjeta. Los próximos cargos saldrán como pendientes de confirmar." : {
+
+    },
+    "Agua" : {
 
     },
     "Ahora cobras tú" : {
@@ -894,8 +916,45 @@
     "Al abrir la app y al volver tras más de un minuto fuera. " : {
 
     },
+    "Al año" : {
+
+    },
     "Al menos %lld caracteres" : {
 
+    },
+    "al mes" : {
+
+    },
+    "Al mes" : {
+
+    },
+    "al mes · son %lld" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · son %lld"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · es %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · son %lld"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "al mes en %@%@" : {
       "localizations" : {
@@ -940,6 +999,12 @@
     "Añade una tarjeta de crédito en Cuentas para marcar compras con tarjeta." : {
 
     },
+    "Añade una y verás cuánto suman al mes." : {
+
+    },
+    "Añade una y verás el total." : {
+
+    },
     "Añade una y verás qué te cobran." : {
 
     },
@@ -973,6 +1038,9 @@
     "Añadir pago" : {
 
     },
+    "Añadir suscripción" : {
+
+    },
     "Añadir tarjeta" : {
 
     },
@@ -983,6 +1051,12 @@
 
     },
     "Año" : {
+
+    },
+    "Anual" : {
+
+    },
+    "Anuales" : {
 
     },
     "Anular" : {
@@ -1087,6 +1161,9 @@
     "Apuntarlo como pendiente al llegar el día" : {
 
     },
+    "Archivada: %@" : {
+
+    },
     "Archivadas" : {
 
     },
@@ -1157,6 +1234,9 @@
 
     },
     "Aún no me ha llegado" : {
+
+    },
+    "Automático" : {
 
     },
     "Avisarme al %lld %% del límite" : {
@@ -1378,6 +1458,9 @@
     "Cartera y aportaciones automáticas" : {
 
     },
+    "Casa" : {
+
+    },
     "Casa de %@" : {
 
     },
@@ -1405,6 +1488,9 @@
     "Cerrar sesión" : {
 
     },
+    "Ciclo" : {
+
+    },
     "Cierra el calendario" : {
 
     },
@@ -1418,6 +1504,9 @@
 
     },
     "Cobro" : {
+
+    },
+    "Coche" : {
 
     },
     "Código copiado" : {
@@ -1439,6 +1528,9 @@
 
     },
     "Coma (,)" : {
+
+    },
+    "Comida" : {
 
     },
     "Comisión" : {
@@ -1729,6 +1821,12 @@
     "de ingresos" : {
 
     },
+    "De más cara a más barata" : {
+
+    },
+    "de oferta" : {
+
+    },
     "De quién es" : {
 
     },
@@ -1851,6 +1949,9 @@
 
     },
     "Día" : {
+
+    },
+    "día %lld" : {
 
     },
     "Día %lld" : {
@@ -2189,6 +2290,12 @@
     "El pago se apunta como transferencia de la cuenta a la tarjeta, así el gasto no cuenta dos veces." : {
 
     },
+    "El pago se ha guardado, pero su icono no. Vuelve a elegirlo." : {
+
+    },
+    "El pago se ha guardado, pero todavía no se puede elegir su icono. Vuelve a probar más adelante." : {
+
+    },
     "El precio de oferta no es válido." : {
 
     },
@@ -2268,6 +2375,12 @@
 
     },
     "Empezar de cero" : {
+
+    },
+    "Empieza el %@" : {
+
+    },
+    "Empiezan más adelante" : {
 
     },
     "en %@" : {
@@ -2560,6 +2673,9 @@
 
     },
     "Gastos: %@" : {
+
+    },
+    "Gimnasio" : {
 
     },
     "Gráfico de ingresos y gastos de los últimos 6 meses" : {
@@ -2936,6 +3052,9 @@
     "Intereses en estos cargos" : {
 
     },
+    "Internet" : {
+
+    },
     "Inversión" : {
 
     },
@@ -3024,6 +3143,9 @@
 
     },
     "La frecuencia no es válida." : {
+
+    },
+    "La más cara" : {
 
     },
     "La meta bajará en lo que sumaba esta aportación. No se puede deshacer." : {
@@ -3229,6 +3351,9 @@
     "luego %@" : {
 
     },
+    "Luz" : {
+
+    },
     "Mañana" : {
 
     },
@@ -3292,6 +3417,12 @@
     "Menos" : {
 
     },
+    "Mensual" : {
+
+    },
+    "Mensuales" : {
+
+    },
     "Mes" : {
 
     },
@@ -3352,6 +3483,12 @@
     "Muchos contratos sólo aplazan compras de 50 € o más. La cuota se suma a cada cargo de la tarjeta." : {
 
     },
+    "Música" : {
+
+    },
+    "N.º" : {
+
+    },
     "Nada coincide con la búsqueda." : {
 
     },
@@ -3386,6 +3523,12 @@
 
     },
     "Ninguna cuenta" : {
+
+    },
+    "Ninguna se paga cada mes." : {
+
+    },
+    "Ninguna se paga una vez al año." : {
 
     },
     "Ninguno" : {
@@ -3476,6 +3619,9 @@
 
     },
     "No llegan tus préstamos" : {
+
+    },
+    "No llegan tus suscripciones" : {
 
     },
     "No puede terminar antes de empezar." : {
@@ -3599,6 +3745,9 @@
     "Notas (opcional)" : {
 
     },
+    "Nube" : {
+
+    },
     "Nueva categoría" : {
 
     },
@@ -3677,6 +3826,9 @@
           }
         }
       }
+    },
+    "Otro" : {
+
     },
     "Otro miembro" : {
 
@@ -3923,6 +4075,9 @@
     "Por pagar" : {
 
     },
+    "Por precio" : {
+
+    },
     "Por turnos" : {
 
     },
@@ -3948,6 +4103,9 @@
 
     },
     "Predicción del patrimonio hasta diciembre" : {
+
+    },
+    "Prensa" : {
 
     },
     "Prestado" : {
@@ -4033,6 +4191,9 @@
 
     },
     "Próximo cargo, límite y compras a plazos" : {
+
+    },
+    "Próximo cobro" : {
 
     },
     "Próximo pago" : {
@@ -4134,6 +4295,9 @@
     "Recurrente" : {
 
     },
+    "Regalo" : {
+
+    },
     "Reintentar" : {
 
     },
@@ -4216,6 +4380,9 @@
 
     },
     "Salir del hogar" : {
+
+    },
+    "Salud" : {
 
     },
     "Save the Money" : {
@@ -4306,9 +4473,6 @@
     "se cobra el %@" : {
 
     },
-    "Se comparte con todo el hogar." : {
-
-    },
     "Se guarda en tu perfil. «Automático» sigue el modo claro u oscuro del dispositivo." : {
 
     },
@@ -4363,6 +4527,9 @@
     "Seguridad" : {
 
     },
+    "Seguro" : {
+
+    },
     "Seleccionar" : {
 
     },
@@ -4415,7 +4582,7 @@
     "Si ya habías apuntado un precio ese día, se sustituye." : {
 
     },
-    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta se comparte con todo el hogar." : {
+    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta solo la ves tú." : {
 
     },
     "Sin aviso" : {
@@ -4503,6 +4670,9 @@
     "Sin marcar" : {
 
     },
+    "Sin más cobros" : {
+
+    },
     "Sin metas" : {
 
     },
@@ -4519,6 +4689,9 @@
 
     },
     "Sin revisar" : {
+
+    },
+    "Sin suscripciones" : {
 
     },
     "Sin tarjetas" : {
@@ -4556,6 +4729,34 @@
     },
     "Solo tienes un panel" : {
 
+    },
+    "Son %lld." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Son %lld."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Es %lld."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Son %lld."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Subir: %@" : {
 
@@ -4685,6 +4886,9 @@
     "Te tocaba cobrar el %@" : {
 
     },
+    "Televisión" : {
+
+    },
     "Tema" : {
 
     },
@@ -4763,13 +4967,25 @@
     "Total" : {
 
     },
+    "Total al año" : {
+
+    },
+    "Total al mes" : {
+
+    },
     "Total: %@" : {
+
+    },
+    "Trabajo" : {
 
     },
     "Tramo" : {
 
     },
     "Transferencia" : {
+
+    },
+    "Transporte" : {
 
     },
     "Trimestre" : {

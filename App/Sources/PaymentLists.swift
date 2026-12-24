@@ -186,7 +186,7 @@ private struct PaymentRow: View {
         let isLarge = typeSize >= .xxxLarge
         return HStack(spacing: Spacing.s8) {
             #if os(macOS)
-            PaymentIcon(kind: payment.series.kind, side: 36)
+            PaymentIcon(series: payment.series, side: 36)
             #endif
             VStack(alignment: .leading, spacing: 2) {
                 Text(payment.series.trimmedName).textStyle(.cuerpoFuerte).lineLimit(isLarge ? nil : 1)
@@ -380,11 +380,12 @@ struct StatusTag: View {
 
 /// El icono de un pago fijo en su círculo.
 struct PaymentIcon: View {
-    let kind: RecurringKind
+    let series: RecurringSeries
     let side: CGFloat
+    @Environment(FinanceModel.self) private var finance
 
     var body: some View {
-        Image(systemName: kind.systemImage)
+        Image(systemName: finance.systemImage(series))
             .font(.system(size: side * 0.42))
             .foregroundStyle(Palette.texto)
             .frame(width: side, height: side)

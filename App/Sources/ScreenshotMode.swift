@@ -28,6 +28,8 @@ enum ScreenshotMode {
         case unMes, tarde
         /// Ahorro: ha llegado el turno propio de una junta.
         case cobro
+        /// Suscripciones: solo una, que aún no ha empezado.
+        case soloFuturas
     }
 
     private static var panelState: PanelState? {
@@ -125,24 +127,35 @@ enum ScreenshotMode {
     private static func preparePayments(_ service: any RecurringService, household: UUID, account: UUID, today: CalendarDay) async throws {
         let month = MonthKey(today).firstDay
         func add(_ name: String, _ kind: RecurringKind, _ amount: Int, _ start: CalendarDay, once: Bool = false, account: UUID? = account,
-                 asks: Bool = true) async throws {
-            _ = try await service.createRecurring(RecurringSeries(
-                householdId: household, name: name, kind: kind, amount: Money(minor: amount), accountId: account, startsOn: start,
-                endsOn: once ? start : nil, createsPending: asks, pendingFrom: min(start, today)))
+                 asks: Bool = true, icon: PaymentSymbol? = nil, every: Recurrence = .monthly, intro: Int? = nil) async throws {
+            let series = try await service.createRecurring(RecurringSeries(
+                householdId: household, name: name, kind: kind, amount: Money(minor: amount), accountId: account, recurrence: every, startsOn: start,
+                endsOn: once ? start : nil, introAmount: intro.map { Money(minor: $0) }, introCharges: intro.map { _ in 3 }, createsPending: asks,
+                pendingFrom: min(start, today)))
+            if let icon { _ = try await service.setRecurringIcon(series, icon.rawValue) }
+        }
+        // Suscripciones: solo una, que empieza el mes que viene.
+        if panelState == .soloFuturas {
+            return try await add("Idiomas", .subscription, 990, month.adding(months: 1), icon: .other)
         }
         try await add("Nómina", .income, 210_000, month)
         try await add("Alquiler", .essential, 75_000, min(month.adding(days: 1), today))
-        try await add("Suscripción de música", .subscription, 1_299, min(month.adding(days: 7), today))
+        try await add("Suscripción de música", .subscription, 1_299, min(month.adding(days: 7), today), icon: .music)
         // Vencidos: uno del mes pasado y otro de hace unos días. De este último no se sabe: no pide confirmación.
         try await add("Seguro del coche", .essential, 18_000, month.adding(days: -6), once: true)
         try await add("Comunidad", .essential, 5_500, today.adding(days: -3))
-        try await add("Nube", .subscription, 299, today.adding(days: -5), asks: false)
-        try await add("Gimnasio", .subscription, 2_499, today)
+        try await add("Nube", .subscription, 299, today.adding(days: -5), asks: false, icon: .cloud)
+        try await add("Gimnasio", .subscription, 2_499, today, icon: .dumbbell)
         // Sin cuenta: al marcarlo se elige.
-        try await add("Luz", .essential, 6_420, today.adding(days: 2), account: nil)
+        try await add("Luz", .essential, 6_420, today.adding(days: 2), account: nil, icon: .bolt)
         try await add("Matrícula", .essential, 25_000, today.adding(days: 5), once: true)
         try await add("Clases particulares", .income, 12_000, today.adding(days: 6))
-        try await add("Periódico", .subscription, 499, today.adding(days: 8))
+        try await add("Periódico", .subscription, 499, today.adding(days: 8), icon: .newspaper)
+        guard panelState == .varias else { return }
+        try await add("Dominio de la web", .subscription, 1_200, today.adding(days: -200), every: Recurrence(unit: .year))
+        try await add("Cine", .subscription, 1_199, today.adding(days: -10), icon: .tv, intro: 699)
+        try await add("Plataforma de cursos para toda la familia", .subscription, 123_456, today.adding(days: -40), every: Recurrence(every: 3))
+        try await add("Idiomas", .subscription, 990, month.adding(months: 1))
     }
 
     /// Un préstamo en cada estado, por los dos lados.

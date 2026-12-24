@@ -4,7 +4,7 @@ import STMUI
 
 /// Secciones de la app. En iPhone son pestañas; en Mac, la barra lateral.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, loans, goals, investments, creditScore, household, more
+    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, subscriptions, loans, goals, investments, creditScore, household, more
 
     var id: String { rawValue }
 
@@ -20,6 +20,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .reports: String(localized: "Informes")
         case .creditScore: String(localized: "Score crediticio")
         case .payments: String(localized: "Pagos")
+        case .subscriptions: String(localized: "Suscripciones")
         case .loans: String(localized: "Prestado")
         case .goals: String(localized: "Ahorro")
         case .investments: String(localized: "Inversiones")
@@ -40,6 +41,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .reports: "chart.bar.doc.horizontal"
         case .creditScore: "gauge.with.dots.needle.67percent"
         case .payments: "calendar.badge.checkmark"
+        case .subscriptions: "repeat"
         case .loans: "eurosign.arrow.circlepath"
         case .goals: "flag"
         case .investments: "chart.line.uptrend.xyaxis.circle"
@@ -55,7 +57,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     static let sidebarGroups: [(title: String, sections: [AppSection])] = [
         (String(localized: "Dinero"), [.summary, .movements, .creditCards, .budget, .cashFlow]),
         (String(localized: "Seguimiento"), [.netWorth, .compare, .reports, .creditScore]),
-        (String(localized: "Planificación"), [.payments, .loans, .goals, .investments]),
+        (String(localized: "Planificación"), [.payments, .subscriptions, .loans, .goals, .investments]),
         (String(localized: "Hogar"), [.household, .more])
     ]
 }
@@ -317,6 +319,8 @@ struct RootView: View {
             CreditScoreView()
         case .payments:
             PaymentsView()
+        case .subscriptions:
+            SubscriptionsView()
         case .loans:
             LoansView()
         case .goals:

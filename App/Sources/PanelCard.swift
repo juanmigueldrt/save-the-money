@@ -28,6 +28,8 @@ struct CardFrame<Content: View>: View {
     var systemImage: String?
     /// Un dato corto al lado de la flecha; al editar deja sitio a los mandos.
     var detail: String?
+    /// Un importe corto en el mismo sitio.
+    var amount: Money?
     /// Vacía o con error, la tarjeta solo tiene su botón.
     var opens = true
     @ViewBuilder var content: Content
@@ -45,7 +47,7 @@ struct CardFrame<Content: View>: View {
 
     private func face(opens: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            CardHeader(context: context, title: title, systemImage: systemImage, detail: detail, opens: opens)
+            CardHeader(context: context, title: title, systemImage: systemImage, detail: detail, amount: amount, opens: opens)
             content
         }
         .foregroundStyle(context.tone.text)
@@ -104,6 +106,7 @@ private struct CardHeader: View {
     let title: String
     let systemImage: String?
     let detail: String?
+    let amount: Money?
     let opens: Bool
     @Environment(\.isCardHovered) private var isHovered
 
@@ -126,6 +129,7 @@ private struct CardHeader: View {
                 context.controls
             } else if opens, !context.isShort {
                 if let detail { Text(detail).textStyle(.detalle).foregroundStyle(context.tone.text2) }
+                if let amount { SignedAmount(amount: amount, tone: context.tone, style: .detalleFuerte, glyph: 8) }
                 // Toda la tarjeta abre: la flecha solo lo enseña.
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 13, weight: .semibold))

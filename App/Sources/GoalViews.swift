@@ -205,7 +205,7 @@ struct GoalFormView: View {
                         ForEach(finance.activeAccounts) { Text($0.name).tag(Optional($0.id)) }
                     }
                 } footer: {
-                    Text("Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta se comparte con todo el hogar.")
+                    Text("Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta solo la ves tú.")
                 }
                 if let goal {
                     Section {
