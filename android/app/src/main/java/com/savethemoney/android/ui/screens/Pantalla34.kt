@@ -17,7 +17,9 @@ import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmCard
@@ -51,7 +53,11 @@ fun Pantalla34(nav: Nav, movementId: String) {
                 finance.account(m.accountId)?.name?.let { { FilaDato(stringResource(R.string.comun_cuenta), it) } },
                 m.payee?.let { { FilaDato(stringResource(R.string.movimientos_beneficiario), it) } },
                 if (m.tags.isEmpty()) null else ({ FilaDato(stringResource(R.string.movimientos_etiquetas), m.tags.joinToString(" ") { "#$it" }) }),
-                m.notes?.takeIf { it.isNotEmpty() }?.let { { FilaDato(stringResource(R.string.form_movimiento_nota), it) } },
+                if (m.notes.isNullOrEmpty()) {
+                    { FilaElegir(stringResource(R.string.movimientos_anadir_nota)) { nav.go(Route.FormMovimiento(movementId = m.id)) } }
+                } else {
+                    { FilaDato(stringResource(R.string.form_movimiento_nota), m.notes) }
+                },
                 if (!m.isReviewed && !m.excluded) null else ({
                     val estado = listOfNotNull(
                         if (m.isReviewed) stringResource(R.string.movimientos_revisado) else null,

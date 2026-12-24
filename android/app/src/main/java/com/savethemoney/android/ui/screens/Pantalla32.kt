@@ -5,8 +5,10 @@ import android.content.res.Resources
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,13 +53,13 @@ import com.savethemoney.android.data.CsvSavedFormat
 import com.savethemoney.android.data.CsvTable
 import com.savethemoney.android.data.DateOrder
 import com.savethemoney.android.data.ImportMark
-import com.savethemoney.android.data.ImportMarks
-import com.savethemoney.android.data.ImportResult
 import com.savethemoney.android.data.MerchantDirectory
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.ImportacionCsv
+import com.savethemoney.android.ui.Importado
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
@@ -68,6 +71,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia
+import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Filas
 import com.savethemoney.android.ui.components.Grupo
@@ -86,7 +90,6 @@ import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.anuncia
-import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
@@ -103,126 +106,91 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val finance = session.finance ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var nombre by remember { mutableStateOf<String?>(null) }
-    var tabla by remember { mutableStateOf<CsvTable?>(null) }
-    // Texto del archivo, para volver a leerlo si el usuario cambia el separador.
-    var textoCsv by remember { mutableStateOf<String?>(null) }
-    var mapeo by remember { mutableStateOf<CsvMapping?>(null) }
-    var cuenta by remember { mutableStateOf(accountId ?: finance.defaultAccount?.id) }
-    // Revisión fila a fila (por número de línea): no importar, categoría elegida a mano, excluir.
-    var revision by remember { mutableStateOf(CsvRowReview()) }
-    // Las columnas salen de un formato de banco ya usado.
-    var formatoGuardado by remember { mutableStateOf(false) }
-    var aviso by remember { mutableStateOf<String?>(null) }
+    val tarjetas = finance.cards.cardAccounts
+    // En el modelo y no aquí: girar el móvil no borra el archivo, lo ya guardado ni los ids de los pagos fijos.
+    val e = remember(finance) {
+        finance.importacion ?: ImportacionCsv(accountId ?: finance.defaultAccount?.id, tarjetas.firstOrNull()?.id).also { finance.importacion = it }
+    }
+    val actividad = LocalActivity.current
+    DisposableEffect(e) { onDispose { if (actividad?.isChangingConfigurations != true && finance.importacion === e) finance.importacion = null } }
     var selector by remember { mutableStateOf<String?>(null) }
-    // Marcas por número de línea del CSV: siguen valiendo si cambia la cuenta de destino.
-    var marcas by remember { mutableStateOf(emptyMap<Int, ImportMark>()) }
     // La fila con las opciones abiertas.
     var tocada by remember { mutableStateOf<CsvImportRow?>(null) }
-    var revisando by remember { mutableStateOf(false) }
-    // Lo ya guardado de este archivo. Si falla un pago fijo después, el reintento lo suma en vez de decir que no entró nada.
-    var guardado by remember { mutableStateOf<ImportResult?>(null) }
-    var hecho by remember { mutableStateOf<Importado?>(null) }
-    // Id de cada pago fijo que crea la importación, por su nombre: el mismo en cada reintento (ImportMarks.pinned).
-    val idsSeries = remember { mutableMapOf<String, String>() }
-    val tarjetas = finance.cards.cardAccounts
-    var tarjeta by remember { mutableStateOf(tarjetas.firstOrNull()?.id) }
-    val action = rememberAction()
 
-    fun deCero() {
-        revision = CsvRowReview()
-        marcas = emptyMap()
-        guardado = null
-        hecho = null
-        revisando = false
-        aviso = null
-        action.error = null
-    }
     fun quitar() {
-        nombre = null
-        textoCsv = null
-        tabla = null
-        mapeo = null
-        formatoGuardado = false
-        idsSeries.clear()
-        deCero()
+        if (!e.enCurso) e.quitar()
     }
     fun cargar(texto: String, archivo: String) {
-        quitar()
+        if (e.enCurso) return
+        e.quitar()
         val conocido = CsvSavedFormat.match(texto, FormatosCsv.load(context))
         val leida = conocido?.second ?: CsvTable.parse(texto)
         val columnas = conocido?.first?.mapping
-        textoCsv = texto
-        nombre = archivo
-        tabla = leida
-        mapeo = columnas ?: CsvMapping.detect(leida)
-        formatoGuardado = columnas != null
-        conocido?.first?.accountId?.takeIf { id -> finance.activeAccounts.any { it.id == id } }?.let { cuenta = it }
+        e.textoCsv = texto
+        e.nombre = archivo
+        e.tabla = leida
+        e.mapeo = columnas ?: CsvMapping.detect(leida)
+        e.formatoGuardado = columnas != null
+        conocido?.first?.accountId?.takeIf { id -> finance.activeAccounts.any { it.id == id } }?.let(e::eligeCuenta)
     }
     // Vuelve a leer el archivo con el separador elegido y detecta las columnas, como en iOS.
     fun cambiarSeparador(separador: Char) {
-        val texto = textoCsv ?: return
-        if (separador == tabla?.delimiter) return
+        val texto = e.textoCsv ?: return
+        if (separador == e.tabla?.delimiter) return
         val leida = CsvTable.parse(texto, separador)
-        tabla = leida
-        mapeo = CsvMapping.detect(leida)
-        formatoGuardado = false
-        deCero()
+        e.tabla = leida
+        e.mapeo = CsvMapping.detect(leida)
+        e.formatoGuardado = false
+        e.otrasFilas()
     }
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val leido = withContext(Dispatchers.IO) { leerCsv(context, uri) }
-            leido.onSuccess { (texto, archivo) -> cargar(texto, archivo) }.onFailure { aviso = it.message }
+            leido.onSuccess { (texto, archivo) -> cargar(texto, archivo) }.onFailure { e.aviso = it.message }
         }
     }
     val abrir = { elegir.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }
 
-    val t = tabla
-    val m = mapeo
+    val t = e.tabla
+    val m = e.mapeo
+    val cuenta = e.cuenta
+    val revision = e.revision
+    val marcas = e.marcas
+    val revisando = e.revisando
     val filas = remember(t, m, cuenta) {
-        val id = cuenta
-        if (t != null && m != null && id != null) {
-            MerchantDirectory.categorize(CsvImporter.rows(t, m, id), finance.categories, CategoryLearner(finance.recent))
+        if (t != null && m != null && cuenta != null) {
+            MerchantDirectory.categorize(CsvImporter.rows(t, m, cuenta), finance.categories, CategoryLearner(finance.recent))
         } else emptyList()
     }
-    LaunchedEffect(filas) { revision = revision.keep(filas.map { it.line }.toSet()) }
+    LaunchedEffect(filas) { e.revision = e.revision.keep(filas.map { it.line }.toSet()) }
     // Las filas con lo decidido al revisarlas: sin las descartadas y con su categoría o «excluido».
     val revisadas = revision.apply(filas)
     val validas = revisadas.mapNotNull { it.draft }
 
-    fun importar() = action.run {
-        val r = finance.importMovements(ImportMarks.drafts(revisadas, marcas, tarjeta))
-        val antes = guardado?.inserted ?: 0
-        val total = ImportResult(antes + r.inserted, (r.duplicates - antes).coerceAtLeast(0))
-        guardado = total
-        if (t != null && m != null) FormatosCsv.remember(context, CsvSavedFormat.of(t, m, cuenta))
-        var fijos = 0
-        if (ImportMark.Recurring in marcas.values || ImportMark.Subscription in marcas.values) {
-            val nuevos = ImportMarks.series(revisadas, marcas, finance.planning.series, finance.planning.household.id)
-            finance.planning.save(ImportMarks.pinned(nuevos, idsSeries))
-            fijos = nuevos.size
+    val importar: () -> Unit = {
+        scope.launch {
+            e.importar(finance, revisadas) { if (t != null && m != null) FormatosCsv.remember(context, CsvSavedFormat.of(t, m, cuenta)) }
         }
-        hecho = Importado(total, fijos)
     }
 
-    hecho?.let { return CsvImportado(nav, it, ::quitar) }
+    e.hecho?.let { return CsvImportado(nav, it, ::quitar) }
 
-    BackHandler(enabled = revisando) { revisando = false }
+    BackHandler(enabled = revisando) { e.revisando = false }
     // Cada paso empieza arriba.
     val scroll = remember(revisando) { ScrollState(0) }
     StmScreen(
         scrollState = scroll,
         topBar = {
             CabeceraInterna(
-                stringResource(if (revisando) R.string.importar_csv_revisar_filas else R.string.importar_csv_importar_del_banco), { if (revisando) revisando = false else nav.back() },
+                stringResource(if (revisando) R.string.importar_csv_revisar_filas else R.string.importar_csv_importar_del_banco), { if (revisando) e.revisando = false else nav.back() },
             )
         },
         bottomBar = when {
             revisando -> {
                 {
                     PieAccion(
-                        if (action.busy) stringResource(R.string.importar_csv_importando) else if (validas.isEmpty()) stringResource(R.string.importar_csv_importar) else tituloImportar(validas.size),
-                        enabled = validas.isNotEmpty() && !action.busy, onClick = ::importar,
+                        if (e.enCurso) stringResource(R.string.importar_csv_importando) else if (validas.isEmpty()) stringResource(R.string.importar_csv_importar) else tituloImportar(validas.size),
+                        enabled = validas.isNotEmpty() && !e.enCurso, onClick = importar,
                     )
                 }
             }
@@ -231,62 +199,63 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                     PieAccion(
                         if (filas.isEmpty()) stringResource(R.string.importar_csv_revisar_filas) else pluralStringResource(R.plurals.importar_csv_revisar_n_filas, filas.size, filas.size),
                         enabled = filas.isNotEmpty(),
-                    ) { revisando = true }
+                    ) { e.revisando = true }
                 }
             }
             else -> null
         },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        snackbar = e.error?.let { fallo -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(fallo) } } },
         overlay = tocada?.let { fila ->
             {
-                HojaFila(fila, revision, { revision = it }, marcas[fila.line] ?: ImportMark.None, { marcas = marcas + (fila.line to it) }, tarjetas.isNotEmpty(), finance) { tocada = null }
+                HojaFila(fila, revision, { e.revision = it }, marcas[fila.line] ?: ImportMark.None, { e.marca(fila.line, it) }, tarjetas.isNotEmpty(), e.empezada, finance) { tocada = null }
             }
         } ?: selector?.let { campo ->
             {
                 val cerrar = { selector = null }
                 if (campo == "tarjeta") {
-                    HojaElegir(stringResource(R.string.importar_csv_tarjeta_de_las_compras), tarjetas.map { a -> Eleccion(a.name, tarjeta == a.id) { tarjeta = a.id } }, cerrar)
+                    HojaElegir(stringResource(R.string.importar_csv_tarjeta_de_las_compras), tarjetas.map { a -> Eleccion(a.name, e.tarjeta == a.id) { e.eligeTarjeta(a.id) } }, cerrar)
                 } else if (campo == "cuenta") {
-                    HojaElegir(stringResource(R.string.comun_cuenta), finance.activeAccounts.map { a -> Eleccion(a.name, cuenta == a.id) { cuenta = a.id } }, cerrar)
+                    HojaElegir(stringResource(R.string.comun_cuenta), finance.activeAccounts.map { a -> Eleccion(a.name, cuenta == a.id) { e.eligeCuenta(a.id) } }, cerrar)
                 } else if (campo == "separador") {
                     HojaElegir(stringResource(R.string.importar_csv_separador), SEPARADORES.map { s -> Eleccion(etiquetaSeparador(s), t?.delimiter == s) { cambiarSeparador(s) } }, cerrar)
                 } else if (t != null && m != null) {
-                    HojaColumna(campo, t, m, { mapeo = it }, cerrar)
+                    HojaColumna(campo, t, m, { e.mapeo = it }, cerrar)
                 }
             }
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (revisando) {
-                FilasCsv(filas, revision, { revision = it }, marcas, finance) { tocada = it }
+                FilasCsv(filas, revision, { e.revision = it }, marcas, finance) { tocada = it }
                 if (tarjetas.size > 1 && ImportMark.Card in marcas.values) {
                     Grupo(null, {
-                        FilaElegir(stringResource(R.string.importar_csv_tarjeta_de_las_compras), finance.account(tarjeta)?.name ?: stringResource(R.string.importar_csv_elige_una_tarjeta)) { selector = "tarjeta" }
+                        FilaDestino(R.string.importar_csv_tarjeta_de_las_compras, finance.account(e.tarjeta)?.name ?: stringResource(R.string.importar_csv_elige_una_tarjeta), e.empezada) { selector = "tarjeta" }
                     })
                 }
             } else {
                 Grupo(
                     null,
                     {
-                        val archivo = nombre
+                        val archivo = e.nombre
                         if (archivo == null) {
                             FilaElegir(stringResource(R.string.importar_csv_elegir_archivo_csv), icono = Iconos.fileText, onClick = abrir)
                         } else {
-                            FilaArchivo(archivo, if (formatoGuardado) stringResource(R.string.importar_csv_columnas_como_la_ultima_vez_con) else null, abrir, ::quitar)
+                            FilaArchivo(archivo, if (e.formatoGuardado) stringResource(R.string.importar_csv_columnas_como_la_ultima_vez_con) else null, abrir, ::quitar)
                         }
                     },
                     {
                         if (finance.activeAccounts.isEmpty()) {
                             FilaElegir(stringResource(R.string.importar_csv_crear_una_cuenta), icono = Iconos.plus) { nav.go(Route.FormCuenta()) }
                         } else {
-                            FilaElegir(stringResource(R.string.comun_cuenta), finance.account(cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta)) { selector = "cuenta" }
+                            FilaDestino(R.string.comun_cuenta, finance.account(cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta), e.empezada) { selector = "cuenta" }
                         }
                     },
                 )
-                aviso?.let { Alerta(it, error = true) }
-                if (t != null) {
+                e.aviso?.let { Alerta(it, error = true) }
+                // Con otras columnas las filas ya guardadas no se reconocerían y entrarían otra vez.
+                if (t != null && !e.empezada) {
                     if (m == null) Alerta(stringResource(R.string.importar_csv_no_he_reconocido_las_columnas_de), stringResource(R.string.importar_csv_si_las_columnas_salen_mal_prueba), error = true)
-                    ColumnasCsv(t, m, { mapeo = it }) { selector = it }
+                    ColumnasCsv(t, m, { e.mapeo = it }) { selector = it }
                 }
                 Ayuda(stringResource(R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
             }
@@ -294,8 +263,10 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     }
 }
 
-/** Lo que ha entrado de un archivo y cuántos pagos fijos se han creado con él. */
-private class Importado(val filas: ImportResult, val fijos: Int)
+/** La cuenta o la tarjeta a la que van las filas. [fija]: ya se ha empezado a importar y no se cambia; dice por qué. */
+@Composable
+private fun FilaDestino(@StringRes nombre: Int, valor: String, fija: Boolean, onClick: () -> Unit) =
+    if (fija) FilaDato(stringResource(nombre), valor, stringResource(R.string.importar_csv_ya_empezada)) else FilaElegir(stringResource(nombre), valor, onClick = onClick)
 
 @Composable
 private fun CsvImportado(nav: Nav, hecho: Importado, onOtro: () -> Unit) = StmScreen(
@@ -480,6 +451,7 @@ private fun BoxScope.HojaFila(
     marca: ImportMark,
     onMarca: (ImportMark) -> Unit,
     hayTarjetas: Boolean,
+    empezada: Boolean,
     finance: FinanceModel,
     onDismiss: () -> Unit,
 ) {
@@ -498,7 +470,7 @@ private fun BoxScope.HojaFila(
         }
         "marca" -> HojaElegir(
             stringResource(R.string.importar_csv_marcar_como),
-            ImportMark.entries.filter { hayTarjetas || it != ImportMark.Card }.map { x -> Eleccion(stringResource(x.titulo), marca == x) { onMarca(x) } },
+            ImportMark.entries.filter { (hayTarjetas && !empezada) || it != ImportMark.Card }.map { x -> Eleccion(stringResource(x.titulo), marca == x) { onMarca(x) } },
         ) { selector = null }
         else -> Hoja(MovementText.display(d.description), onDismiss, "${Fechas.numerica(d.bookedOn)} · ${Money.format(d.amountMinor, signed = true)}") {
             Column {
@@ -511,7 +483,16 @@ private fun BoxScope.HojaFila(
                         }
                     },
                     { FilaElegir(stringResource(R.string.comun_categoria), finance.category(d.categoryId)?.name ?: sinCategoria, lado = 0.dp) { selector = "categoria" } },
-                    if (d.amountMinor >= 0) null else ({ FilaElegir(stringResource(R.string.importar_csv_marcar_como), stringResource(marca.titulo), lado = 0.dp) { selector = "marca" } }),
+                    when {
+                        d.amountMinor >= 0 -> null
+                        // Es la marca que cambia la fila de cuenta.
+                        empezada && marca == ImportMark.Card -> {
+                            { FilaDato(stringResource(R.string.importar_csv_marcar_como), stringResource(R.string.importar_csv_ya_empezada), 0.dp) { Text(stringResource(marca.titulo), style = StmType.cuerpoFuerte, color = Stm.tokens.texto) } }
+                        }
+                        else -> {
+                            { FilaElegir(stringResource(R.string.importar_csv_marcar_como), stringResource(marca.titulo), lado = 0.dp) { selector = "marca" } }
+                        }
+                    },
                 )
             }
             if (d.amountMinor < 0) Ayuda(stringResource(R.string.importar_csv_que_hace_marcar))
