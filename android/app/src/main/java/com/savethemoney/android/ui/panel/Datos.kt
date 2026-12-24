@@ -15,6 +15,7 @@ import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.GroupProgress
 import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.MonthlyBills
 import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.data.RecurringKind
@@ -99,6 +100,10 @@ fun datosPagos(finance: FinanceModel): EstadoTarjeta<DatosPagos> {
         DatosPagos(today, month, schedule.week(today.startOfWeek), schedule.next, schedule.overdue.size)
     }
 }
+
+/** El PDF de pagos de [month]. Sin los cargos no hay PDF: lo ya pagado saldría como vencido. */
+fun datosPdfPagos(finance: FinanceModel, month: YearMonth): EstadoTarjeta<MonthlyBills> =
+    estado(finance.planning.hasPayments, finance.isLoading, empty = false) { MonthlyBills(finance.planning.schedule, month, finance.accounts) }
 
 /** Dinero prestado: los dos lados, con lo pendiente de cada uno. */
 data class DatosPrestado(val today: LocalDate, val owedToMe: LoanBook, val iOwe: LoanBook)

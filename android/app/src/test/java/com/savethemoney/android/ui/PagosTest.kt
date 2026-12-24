@@ -7,6 +7,7 @@ import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.MonthlyBills
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringCharge
@@ -15,6 +16,7 @@ import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosPagos
+import com.savethemoney.android.ui.panel.datosPdfPagos
 import com.savethemoney.android.ui.panel.semanasDe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -610,6 +612,24 @@ class PagosTest {
         servidor.fallanCargos = true
         prepara(serie("Luz", "2026-12-18"))
         assertEquals(EstadoTarjeta.Error, datosPagos(finance))
+    }
+
+    /** Sin haber leído los cargos no hay PDF; si ya habían llegado y falla una recarga, vale lo último leído. */
+    @Test
+    fun elPdfDePagosEsperaALosCargos() = runBlocking {
+        val mes = YearMonth.of(2026, 12)
+        fun estados() = (datosPdfPagos(finance, mes) as? EstadoTarjeta.Lista<MonthlyBills>)?.datos?.lines?.map { it.status }
+        servidor.fallanCargos = true
+        prepara(serie("Luz", "2026-12-18"))
+        assertEquals(EstadoTarjeta.Error, datosPdfPagos(finance, mes))
+
+        servidor.fallanCargos = false
+        finance.load()
+        assertEquals(listOf(PaymentStatus.Overdue), estados())
+        finance.markPaid(delMes().single(), cuenta.id)
+        servidor.fallanCargos = true
+        finance.load()
+        assertEquals(listOf(PaymentStatus.Paid), estados())
     }
 
     @Test

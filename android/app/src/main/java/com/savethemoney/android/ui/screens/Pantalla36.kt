@@ -28,12 +28,16 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.compartir
 import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.escribirPdfPagos
 import com.savethemoney.android.ui.ficheroExportar
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.EstadoTarjeta
+import com.savethemoney.android.ui.panel.datosPdfPagos
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -50,13 +54,15 @@ fun Pantalla36(nav: Nav) {
     val hoy = finance.today()
     var siguiente by rememberSaveable { mutableStateOf(false) }
     val mes = YearMonth.from(hoy).plusMonths(if (siguiente) 1 else 0)
-    val bills = MonthlyBills(finance.planning.schedule, mes, finance.accounts)
+    val estado = datosPdfPagos(finance, mes)
+    val bills = (estado as? EstadoTarjeta.Lista)?.datos
     val action = rememberAction()
+    val recarga = rememberAction()
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.pagos_del_mes_pdf_de_pagos), nav::back) },
         bottomBar = {
-            PieAccion(stringResource(R.string.pagos_del_mes_crear_pdf), enabled = bills.lines.isNotEmpty() && !action.busy) {
-                action.run {
+            PieAccion(stringResource(R.string.pagos_del_mes_crear_pdf), enabled = bills?.lines.orEmpty().isNotEmpty() && !action.busy) {
+                if (bills != null) action.run {
                     val fichero = ficheroExportar(context, bills.fileName)
                     withContext(Dispatchers.IO) { escribirPdfPagos(bills, finance.household.name, hoy, fichero, resources) }
                     compartir(context, fichero, "application/pdf")
@@ -67,6 +73,16 @@ fun Pantalla36(nav: Nav) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmentos(listOf(stringResource(R.string.pagos_del_mes_este_mes), stringResource(R.string.pagos_del_mes_el_mes_que_viene)), if (siguiente) 1 else 0) { siguiente = it == 1 }
+            if (bills == null) {
+                if (estado == EstadoTarjeta.Cargando || recarga.busy) {
+                    CargandoLista()
+                } else {
+                    Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+                        recarga.run { finance.load() }
+                    }
+                }
+                return@Column
+            }
             StmCard {
                 Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.pagos_del_mes_total_de, Fechas.mes(mes.atDay(1))), style = StmType.detalle, color = Stm.tokens.texto2)
