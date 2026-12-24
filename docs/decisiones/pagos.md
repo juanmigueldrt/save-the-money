@@ -28,14 +28,21 @@ Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se r
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
+## PDF de pagos
+
+Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.
+
+Un pago «Sin confirmar» (ya pasó su día y no pide confirmación) sale con la casilla vacía: suma en el total y no en «Quedan por pagar», porque no se sabe si se pagó. No pasa al mes siguiente. Por eso el total puede ser mayor que lo pagado más lo que queda.
+
 ## Diferencias en Android
 
-La regla es la de arriba en las dos. Pendiente allí (ORC-450):
+La regla es la de arriba en las dos. Pendiente allí (ORC-450, si no dice otra cosa):
 
+- El PDF de pagos sale aún de lo previsto, no de los cargos (ORC-453).
 - Antes de cambiar de día un pago no se vuelven a leer los cargos: si lo pagó otro dispositivo, en el día nuevo sale por pagar.
 - «Deshacer» no encuentra el pago si ha cambiado de día.
 - Si «Deshacer» se quedó a medias y el pago cambia de día, el movimiento que quedaba no se borra al volver a pagarlo.
 
 ## Pruebas
 
-`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en iPhone y Mac.
+`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en iPhone y Mac. `testdata/vectors/monthly_bills.json`: el PDF de pagos, de momento sólo en iPhone y Mac.
