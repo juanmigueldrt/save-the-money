@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val PANEL_ABIERTO = "panel_abierto_"
+private const val HOGAR_ABIERTO = "hogar_abierto_"
 
 /** Una sola sesión por proceso, para que sobreviva a girar la pantalla o recrear la actividad. */
 class StmApp : android.app.Application() {
@@ -237,8 +238,9 @@ class StmApp : android.app.Application() {
                 // La clave lleva los ids de la persona y de sus hogares.
                 ajustes.edit { ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) } }
             },
-            hogarElegido = { usuario -> ajustes.getString("hogar_abierto_$usuario", null) },
-            eligeHogar = { usuario, hogar -> ajustes.edit { putString("hogar_abierto_$usuario", hogar) } },
+            hogarElegido = { usuario -> ajustes.getString("$HOGAR_ABIERTO$usuario", null) },
+            eligeHogar = { usuario, hogar -> ajustes.edit { putString("$HOGAR_ABIERTO$usuario", hogar) } },
+            olvidaHogar = { usuario -> ajustes.edit { remove("$HOGAR_ABIERTO$usuario") } },
             panelAbierto = { usuario, hogar ->
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
