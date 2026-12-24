@@ -1,6 +1,6 @@
 # Dinero prestado: «Me deben» y «Debo» (ORC-422)
 
-Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). Android lo usa: sección Prestado, tarjeta del panel y «Añadir». iPhone y Mac, pendiente.
+Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). iPhone y Mac (ORC-427) y Android (ORC-428) lo usan: sección Prestado y tarjeta `loans` del panel.
 
 ## Qué se guarda
 
@@ -18,7 +18,7 @@ Una fila de `loans` por préstamo:
 
 No hay devoluciones parciales: el diseño solo tiene «Ya lo devolví». Si hicieran falta, irían en una tabla hija.
 
-El estado se calcula en la app: devuelto si tiene `settled_on`, vencido si la fecha acordada ya pasó, pendiente si no. De lo pendiente, lo que vence entre hoy y dentro de 14 días se enseña con su plazo («Mañana», «En 5 días»); ese margen lo eligió Android y es provisional. Esa regla, el orden de las listas y los totales («Te tienen que devolver», «la próxima») están en `testdata/vectors/loans.json`, para que den lo mismo en iOS y Android.
+El estado se calcula en la app: devuelto si tiene `settled_on`, vencido si la fecha acordada ya pasó, pendiente si no. De lo pendiente, lo que vence entre hoy y dentro de 14 días se enseña con su plazo («Mañana», «En 5 días»); ese margen es provisional, no lo fija el diseño. Esa regla, el orden de las listas y los totales («Te tienen que devolver», «la próxima») están en `testdata/vectors/loans.json`, para que den lo mismo en iOS y Android.
 
 ## Quién lo ve
 
@@ -32,10 +32,16 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 - `update_loan(loan, seen, loan_direction, person_name, amount, lent, due, remind_me, settled, remark)`: también para «Ya lo devolví» (`settled` = hoy), deshacerlo (`null`) y «Cambiar fecha». `STM05` si cambió.
 - Borrar: `delete` directo.
 
-Sus parámetros están en `testdata/vectors/rpc_prestamos.json`, que hoy solo lee Android. Pasan a `rpc_escrituras.json` cuando iPhone y Mac las llamen: sus pruebas exigen entera esa lista.
+Sus parámetros están en `testdata/vectors/rpc_prestamos.json`, aparte de `rpc_escrituras.json`. Repetir un alta no cambia lo guardado: si entre un intento y otro cambió la fecha acordada, el aviso o la nota, la app lo guarda después con `update_loan`.
+
+**Sin la migración aplicada** (los mismos códigos que en [paneles.md](paneles.md#en-las-apps)), Prestado y su tarjeta dicen en iPhone y Mac que aún no está disponible; en Android enseñan el error de carga. El resto de la app sigue igual.
+
+## Avisos
+
+Los programa cada dispositivo, con identificador `stm.loan.`, el día antes de la fecha acordada a las 9:00 y sólo de lo pendiente. Dependen del interruptor «Avisos de pagos fijos» y se borran al cerrar sesión. iOS guarda como mucho 64 avisos por app: los 5 de préstamos salen de los pagos fijos, que pasan de 20 a 15. Android programa como mucho 10, de los próximos 45 días.
 
 ## Al salir del hogar o empezar de cero
 
 Se borran con el resto de datos de la persona. Desde esta migración, `reset_household` borra además lo propio (`created_by` = quien lo pide) de cualquier otra tabla de `public` con `household_id` y `created_by`, salvo los paneles ([paneles.md](paneles.md)). Que «Empezar de cero» borre préstamos y juntas, pero no los paneles, lo confirmó el coordinador del rediseño el 2026-12-21. La prueba `30_orc422_prestamos.test.sql` falla si una de esas tablas no deja borrar a `authenticated`.
 
-Si el propietario quita a alguien del hogar, en los 30 días esa persona puede exportar también sus préstamos (`removed_household_export` devuelve `loans`); después se borran.
+Si el propietario quita a alguien del hogar, en los 30 días esa persona puede exportar también sus préstamos (`removed_household_export` devuelve `loans`; iPhone y Mac los dan en un segundo CSV); después se borran.

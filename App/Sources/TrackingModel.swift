@@ -86,6 +86,81 @@ final class TrackingModel: ServerModel {
         }
     }
 
+    // MARK: Comparar
+
+    /// De qué sale lo que lee Comparar: si no cambia, no se vuelve a leer.
+    struct ComparisonSource: Equatable {
+        var recent: [Movement]
+        var loadedAt: Date?
+        var transferCategoryIds: Set<UUID>
+        var today: CalendarDay
+    }
+
+    /// De qué sale una comparación ya calculada.
+    private struct ComparisonKey: Equatable {
+        var movements: [Movement]
+        var categories: [BudgetCategory]
+        var today: CalendarDay
+        var hasOlder: Bool
+    }
+
+    /// Movimientos desde que empieza el año pasado, que es lo más atrás que mira Comparar.
+    private(set) var comparisonMovements: [Movement] = []
+    /// Hay movimientos anteriores: los datos no empiezan en el primero de `comparisonMovements`.
+    private(set) var hasOlderMovements = false
+    /// Cuándo llegó lo que se compara; nil si aún no ha llegado nunca.
+    private(set) var comparisonLoadedAt: Date?
+    /// Por qué falló la última lectura. Aparte de `error`, que también cambian el patrimonio, el score y los informes.
+    private(set) var comparisonError: String?
+    private var comparisonReads = 0
+    var isLoadingComparison: Bool { comparisonReads > 0 }
+    /// El filtro de la tarjeta de 2x2.
+    var compareFilter = ComparisonFilter.expense
+    /// El filtro con el que se abre la pantalla desde una tarjeta.
+    var compareOpening: ComparisonFilter?
+    @ObservationIgnored private var comparisonSource: ComparisonSource?
+    @ObservationIgnored private var comparisons: [ComparisonSpan: (key: ComparisonKey, value: Comparison)] = [:]
+
+    func comparisonSource(_ finance: FinanceModel) -> ComparisonSource {
+        ComparisonSource(recent: finance.recent, loadedAt: finance.loadedAt, transferCategoryIds: Set(finance.categories(for: .transfer).map(\.id)),
+                         today: today())
+    }
+
+    /// El panel y «Más» lo piden cada vez que se abren: solo lee si ha cambiado `source`. La pantalla, siempre (`force`), porque un
+    /// cambio en un movimiento antiguo no se nota en `source`.
+    func loadComparison(_ source: ComparisonSource, force: Bool = false) async {
+        guard source.loadedAt != nil, force || source != comparisonSource else { return }
+        let budgets = budgets, finance = finance, id = household.id, turn = nextTurn()
+        let from = ReportPeriod.thisYear.previousRange(today: source.today, monthStartDay: household.monthStartDay).lowerBound
+        comparisonReads += 1
+        defer { comparisonReads -= 1 }
+        do {
+            async let movements = budgets.movements(in: id, from: from, through: source.today)
+            async let hasOlder = finance.hasMovements(in: id, before: from, transferCategoryIds: source.transferCategoryIds)
+            let loaded = try await (movements, hasOlder)
+            store(nil, in: \.comparisonError, turn: turn)
+            guard mayStore(\.comparisonMovements, turn: turn) else { return }
+            comparisonMovements = loaded.0
+            hasOlderMovements = loaded.1
+            comparisonLoadedAt = Date()
+            comparisonSource = source
+        } catch {
+            guard let message = Self.message(for: error) else { return }
+            Self.record(error, in: #function)
+            store(message, in: \.comparisonError, turn: turn)
+        }
+    }
+
+    /// La comparación de ese tramo. Recorre todos los movimientos: solo se rehace si cambia algo de lo que depende.
+    func comparison(_ span: ComparisonSpan, categories: [BudgetCategory]) -> Comparison {
+        let key = ComparisonKey(movements: comparisonMovements, categories: categories, today: today(), hasOlder: hasOlderMovements)
+        if let saved = comparisons[span], saved.key == key { return saved.value }
+        let value = Comparison(movements: key.movements, categories: categories, today: key.today, span: span, monthStartDay: household.monthStartDay,
+                               hasOlderData: key.hasOlder)
+        comparisons[span] = (key, value)
+        return value
+    }
+
     // MARK: Score
 
     var latestScore: CreditScore? { creditScores.first }

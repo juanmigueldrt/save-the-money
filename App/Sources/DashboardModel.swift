@@ -67,6 +67,8 @@ final class DashboardModel: ServerModel {
     }
     /// Las tablas aún no están en el servidor.
     static let notAvailable = String(localized: "Todavía no se pueden guardar los cambios de los paneles. Vuelve a probar más adelante.")
+    static let lostChanges = String(localized: "Los paneles han cambiado en otro dispositivo. Lo que no se había guardado en este se ha descartado.")
+    static let onlyOne = String(localized: "Es el único que tienes")
     /// El tope de `position` en el servidor.
     private static let maxPosition = 999
 
@@ -84,19 +86,28 @@ final class DashboardModel: ServerModel {
         beginLoad()
         defer { endLoad() }
         do {
-            let rows = try await service.dashboards(in: household.id)
-            if mayStore(\.saved, turn: turn) {
-                saved = rows
-                status = .ready
-            }
+            try await read(turn)
             store(nil, in: \.loadError, turn: turn)
         } catch {
             guard let message = Self.message(for: error), mayStore(\.loadError, turn: turn) else { return }
             Self.record(error, in: #function)
             loadError = message
             // Leídos una vez, sirven: la versión de cada uno evita pisar lo de otro dispositivo.
-            if status != .ready { status = (error as? AppError)?.isMissingDashboards == true ? .missing : .failed }
+            if status != .ready { status = (error as? AppError)?.isMissingOnServer == true ? .missing : .failed }
         }
+    }
+
+    /// Los cambios sin guardar de un panel que ya no está (otro dispositivo lo borró, o creó los suyos y el de partida sobra) no
+    /// se verían en ningún sitio: se quitan y se dice.
+    private func read(_ turn: Int) async throws {
+        let rows = try await service.dashboards(in: household.id)
+        guard mayStore(\.saved, turn: turn) else { return }
+        saved = rows
+        status = .ready
+        let shown = Set(all.map(\.id))
+        guard !shown.isSuperset(of: unsavedById.keys) else { return }
+        unsavedById = unsavedById.filter { shown.contains($0.key) }
+        notice = Self.lostChanges
     }
 
     func open(_ id: UUID) {
@@ -134,6 +145,16 @@ final class DashboardModel: ServerModel {
         return true
     }
 
+    /// «Deshacer» de «Quitar del panel»: la misma tarjeta, con sus ajustes, en el sitio de la lista que tenía.
+    func restore(_ widget: DashboardWidget, at index: Int) {
+        edit { widgets in
+            guard widgets.count < Dashboard.maxWidgets, !widgets.contains(where: { $0.id == widget.id }) else { return widgets }
+            var widgets = widgets
+            widgets.insert(widget, at: min(index, widgets.count))
+            return widgets
+        }
+    }
+
     /// «Usar una plantilla» en un panel vacío: sus tarjetas, de una vez.
     func fill(_ widgets: [DashboardWidget]) { edit { $0 + widgets } }
 
@@ -147,6 +168,13 @@ final class DashboardModel: ServerModel {
     /// «Listo»: sale de la edición y guarda. Si no se guarda queda en `unsaved` o, si cambió en otro sitio, en `notice`.
     func finishEditing() async {
         if let id = closeDraft() { await retry(id) }
+    }
+
+    /// La app pasa a segundo plano, donde el sistema puede cerrarla, o se cierra: guarda como «Listo» y espera a lo que ya se
+    /// estuviera guardando.
+    func saveOnLeave() async {
+        await finishEditing()
+        await lastWrite?.value
     }
 
     /// Sale de la edición y deja los cambios por guardar. Devuelve el panel que hay que guardar, o nil si no ha cambiado.
@@ -200,6 +228,8 @@ final class DashboardModel: ServerModel {
                     if panel.id == origin.id { panel.widgets = DashboardGrid.remove(panel.widgets, widgetId) }
                     return panel
                 }
+                // También en lo que se edita: si la app sale de aquí antes de leerlo, no hay nada más que guardar.
+                if let editing = draft, editing.id == origin.id { draft?.widgets = DashboardGrid.remove(editing.widgets, widgetId) }
                 await load()
                 history = []
                 if draft?.id == origin.id { draft = stored(origin.id) }
@@ -237,6 +267,7 @@ final class DashboardModel: ServerModel {
             await perform {
                 if let issue = Dashboard.nameIssue(name) { throw AppError.validation(.dashboard(issue)) }
                 try await requireTables()
+                if saved.isEmpty { try await read(nextTurn()) }
                 if saved.isEmpty { try await persist(all[0]) }
                 let position = min(Self.maxPosition, (saved.map(\.position).max() ?? 0) + 1)
                 // Cada tarjeta copiada es otra: con el mismo id, el servidor la quitaría del panel de donde sale.
@@ -246,6 +277,25 @@ final class DashboardModel: ServerModel {
         }
         if created { open(id) }
         return created
+    }
+
+    /// Borra el panel, nunca los datos que enseña. Siempre queda uno. Si era el abierto, se abre el primero de la lista. Si falla
+    /// no cambia nada, y repetirlo sirve aunque el primer intento llegara.
+    @discardableResult
+    func delete(_ id: UUID) async -> Bool {
+        await afterLastWrite { [self] in
+            await perform {
+                guard all.contains(where: { $0.id == id }) else { return }
+                guard all.count > 1 else { throw AppError.invalidInput(Self.onlyOne + ".") }
+                try await requireTables()
+                try await service.deleteDashboard(id)
+                let wasOpen = current.id == id
+                markChanged(\.saved)
+                saved.removeAll { $0.id == id }
+                unsavedById[id] = nil
+                if wasOpen { open(all[0].id) }
+            }
+        }
     }
 
     private func stored(_ id: UUID) -> Dashboard? { saved.first { $0.id == id } }
@@ -274,8 +324,11 @@ final class DashboardModel: ServerModel {
     /// Guarda el panel entero: lo crea si no tiene versión; si no, sustituye sus tarjetas sobre la versión que se leyó.
     private func persist(_ panel: Dashboard) async throws {
         try await requireTables()
+        let isFirst = panel.id == starter.id && panel.updatedAt == nil
+        // Se mira otra vez justo antes de crearlo: si no, cada dispositivo crearía su «Diario».
+        if isFirst, saved.isEmpty { try await read(nextTurn()) }
         // Otro dispositivo creó los suyos mientras tanto: el de partida ya no pinta nada.
-        if panel.id == starter.id, panel.updatedAt == nil, !saved.isEmpty, stored(panel.id) == nil {
+        if isFirst, !saved.isEmpty, stored(panel.id) == nil {
             discard(panel.id)
             throw AppError.movementChanged
         }

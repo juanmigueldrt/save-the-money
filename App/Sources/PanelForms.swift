@@ -19,7 +19,7 @@ struct NewPanelView: View {
     var body: some View {
         PanelSheet(title: String(localized: "Nuevo panel")) {
             VStack(alignment: .leading, spacing: Spacing.s12) {
-                PanelNameField(label: String(localized: "Nombre"), name: $name, help: String(localized: "Hasta \(Dashboard.maxNameLength) letras."),
+                NameField(label: String(localized: "Nombre"), name: $name, help: String(localized: "Hasta \(Dashboard.maxNameLength) letras."),
                                error: isTouched ? Dashboard.nameIssue(name)?.text : nil, submit: create)
                     .onChange(of: name) { isTouched = true }
                 Text("Empezar con").textStyle(.cuerpoFuerte).accessibilityAddTraits(.isHeader)
@@ -100,7 +100,7 @@ struct RenamePanelSheet: View {
     var body: some View {
         let issue = Dashboard.nameIssue(name)
         PanelSheet(title: String(localized: "Cambiar nombre"), detail: String(localized: "Solo lo ves tú.")) {
-            PanelNameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
+            NameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
         } footer: {
             HStack(spacing: Spacing.s8) {
                 Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
@@ -120,11 +120,77 @@ struct RenamePanelSheet: View {
     }
 }
 
-/// El nombre de un panel, con su etiqueta encima y la ayuda o el error debajo.
-private struct PanelNameField: View {
+/// «Borrar panel»: siempre pregunta. Si falla sigue abierta, dice por qué y deja reintentar.
+struct DeletePanelSheet: View {
+    let panel: Dashboard
+    /// Con lo que hay que decir cuando ya está borrado.
+    let onDeleted: (String) -> Void
+
+    @Environment(DashboardModel.self) private var dashboards
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var error: String?
+    @State private var isWorking = false
+
+    var body: some View {
+        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
+        PanelSheet(title: String(localized: "¿Borrar «\(panel.name)»?")) {
+            VStack(alignment: .leading, spacing: Spacing.s12) {
+                Text(Self.warning(widgets: panel.visible.count)).textStyle(.cuerpo).foregroundStyle(Palette.texto2)
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .textStyle(.detalleFuerte)
+                        .foregroundStyle(Palette.error)
+                        .padding(Spacing.s12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Palette.errorSuave, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+                }
+            }
+        } footer: {
+            buttons {
+                Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
+                Button(error == nil ? "Borrar" : "Reintentar", action: delete)
+                    .buttonStyle(SecondaryButtonStyle(isDestructive: true))
+                    .disabled(isWorking)
+            }
+        }
+    }
+
+    static func warning(widgets: Int) -> String {
+        widgets == 0 ? String(localized: "Se borra el panel. Tus datos no se borran. No se puede deshacer.")
+                     : String(localized: "Se borra el panel, con sus \(widgets) widgets. Tus datos no se borran. No se puede deshacer.")
+    }
+
+    private func delete() {
+        guard !isWorking else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            let wasOpen = dashboards.current.id == panel.id
+            guard await dashboards.delete(panel.id) else {
+                let reason = dashboards.error == AppError.network.text ? String(localized: "Revisa la conexión.") : dashboards.error ?? ""
+                let text = String(localized: "No se ha borrado. \(reason)")
+                error = text
+                AccessibilityNotification.Announcement(text).post()
+                return
+            }
+            dismiss()
+            onDeleted(wasOpen ? String(localized: "Panel «\(panel.name)» borrado. Ahora ves «\(dashboards.current.name)».")
+                              : String(localized: "Panel «\(panel.name)» borrado"))
+        }
+    }
+}
+
+/// Un nombre o una nota, con su etiqueta encima y la ayuda o el error debajo.
+struct NameField: View {
     let label: String
     @Binding var name: String
     var help: String?
+    var systemImage: String?
+    /// Se escribe nada más abrir la hoja.
+    var startsFocused = true
+    /// Más de una: crece con lo que se escribe, hasta estas líneas.
+    var maxLines = 1
     let error: String?
     let submit: () -> Void
     @FocusState private var isFocused: Bool
@@ -134,8 +200,11 @@ private struct PanelNameField: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
             HStack(spacing: Spacing.s8) {
-                TextField(label, text: $name, prompt: Text(verbatim: ""))
+                if let systemImage { Image(systemName: systemImage).frame(width: 20).accessibilityHidden(true) }
+                TextField(label, text: $name, prompt: Text(verbatim: ""), axis: maxLines > 1 ? .vertical : .horizontal)
                     .textFieldStyle(.plain)
+                    .lineLimit(maxLines)
+                    .padding(.vertical, maxLines > 1 ? Spacing.s12 : 0)
                     .font(TextStyle.cuerpo.font)
                     .submitLabel(.done)
                     .accessibilityLabel(label)
@@ -151,6 +220,6 @@ private struct PanelNameField: View {
                 Text(text).textStyle(.detalle).foregroundStyle(error == nil ? Palette.texto2 : Palette.error)
             }
         }
-        .onAppear { isFocused = true }
+        .onAppear { if startsFocused { isFocused = true } }
     }
 }

@@ -1,5 +1,5 @@
 {
-  "description": "ORC-426. Las funciones de 20261221090000_orc421_paneles.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandan las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde la migración. Aparte de rpc_escrituras.json porque esa lista la exigen entera las pruebas de iPhone y Mac, que aún no llaman a estas funciones. Lo lee RpcPanelesTest (Android).",
+  "description": "ORC-426. Las funciones de 20261221090000_orc421_paneles.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandan las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde la migración. Aparte de rpc_escrituras.json porque esa lista la exigen entera otras pruebas de iPhone y Mac. Lo lee RpcPanelesTest, en las dos plataformas.",
   "functions": [
     { "name": "create_dashboard", "keys": ["dashboard", "household", "label", "place", "widgets"] },
     { "name": "update_dashboard", "keys": ["dashboard", "seen", "label", "place"] },

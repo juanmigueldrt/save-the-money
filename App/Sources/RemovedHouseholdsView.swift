@@ -18,7 +18,7 @@ private struct RemovedHouseholdRow: View {
     let removed: RemovedHousehold
 
     @Environment(SessionModel.self) private var session
-    @State private var csvFile: URL?
+    @State private var csvFiles: [URL] = []
     @State private var isExporting = false
     @State private var error: String?
 
@@ -31,19 +31,20 @@ private struct RemovedHouseholdRow: View {
             Text("Ya no estás en \(removed.name)")
                 .font(Typography.headline)
                 .foregroundStyle(Palette.label)
-            Text("Lo que apuntaste allí se guarda hasta el \(untilText) y después se borra. Hasta entonces puedes exportar tus movimientos.")
+            Text("Lo que apuntaste allí se guarda hasta el \(untilText) y después se borra. Hasta entonces puedes exportar tus movimientos, tus préstamos y tus juntas.")
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
-            if let csvFile {
-                ShareLink(item: csvFile) {
-                    Label("Compartir \(csvFile.lastPathComponent)", systemImage: "square.and.arrow.up")
+            ForEach(csvFiles, id: \.self) { file in
+                ShareLink(item: file) {
+                    Label("Compartir \(file.lastPathComponent)", systemImage: "square.and.arrow.up")
                 }
-            } else {
+            }
+            if csvFiles.isEmpty {
                 Button {
                     Task { await export() }
                 } label: {
                     HStack {
-                        Label("Exportar mis movimientos (CSV)", systemImage: "tablecells")
+                        Label("Exportar mis datos (CSV)", systemImage: "tablecells")
                         if isExporting { ProgressView() }
                     }
                 }
@@ -60,9 +61,17 @@ private struct RemovedHouseholdRow: View {
         do {
             let export = try await session.services.households.removedHouseholdExport(removed.householdId)
             let data = MovementsCSV.data(export.movements, accounts: export.accounts, categories: export.categories)
-            csvFile = try ExportFiles.write(data, named: MovementsCSV.fileName())
+            var files = [try ExportFiles.write(data, named: MovementsCSV.fileName())]
+            if let loans = export.loans, !loans.isEmpty {
+                files.append(try ExportFiles.write(LoansCSV.data(loans), named: LoansCSV.fileName(), keeping: true))
+            }
+            if let circles = export.circles, !circles.isEmpty {
+                let data = SavingsCirclesCSV.data(circles, contributions: export.circleContributions ?? [])
+                files.append(try ExportFiles.write(data, named: SavingsCirclesCSV.fileName(), keeping: true))
+            }
+            csvFiles = files
         } catch let appError as AppError {
-            error = appError.text ?? String(localized: "No se han podido exportar los movimientos.")
+            error = appError.text ?? String(localized: "No se han podido exportar los datos.")
         } catch {
             self.error = String(localized: "No se ha podido crear el fichero.")
         }
