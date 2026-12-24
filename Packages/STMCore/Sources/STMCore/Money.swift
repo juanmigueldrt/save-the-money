@@ -155,7 +155,7 @@ extension Money {
     }
 }
 
-/// Cómo se enseñan los importes en la app (Más opciones > Vista).
+/// Cómo se enseñan los importes en la app (Ajustes > Vista).
 public struct MoneyDisplayOptions: Hashable, Sendable {
     /// Modo incógnito: todos los importes salen como "•••• €".
     public var hidesAmounts: Bool
@@ -175,7 +175,7 @@ extension Money {
     private static let displayLock = NSLock()
     nonisolated(unsafe) private static var storedDisplay = MoneyDisplayOptions.standard
 
-    /// Opciones de vista activas. La app las cambia desde Más opciones; por defecto, `.standard`.
+    /// Opciones de vista activas. La app las cambia desde Ajustes; por defecto, `.standard`.
     public static var display: MoneyDisplayOptions {
         get { displayLock.lock(); defer { displayLock.unlock() }; return storedDisplay }
         set { displayLock.lock(); storedDisplay = newValue; displayLock.unlock() }

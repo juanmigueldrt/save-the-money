@@ -2,7 +2,7 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Opciones de vista que se guardan en este dispositivo (Más opciones > Vista).
+/// Opciones de vista que se guardan en este dispositivo (Ajustes > Vista).
 enum DisplayPreferences {
     static let incognitoKey = "stm.display.incognito"
     static let roundKey = "stm.display.roundUnits"
@@ -50,7 +50,7 @@ struct IncognitoButton: View {
     }
 }
 
-/// Sección «Vista» de Más opciones.
+/// Sección «Vista» de Ajustes.
 struct DisplayOptionsSection: View {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
     @AppStorage(DisplayPreferences.roundKey) private var round = false

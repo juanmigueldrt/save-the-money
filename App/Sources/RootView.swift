@@ -2,9 +2,11 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Secciones de la app. En iPhone son pestañas; en Mac, la barra lateral.
+/// Secciones de la app. En iPhone, cuatro son pestañas y el resto se abre desde Más; en Mac, la barra lateral.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, subscriptions, loans, goals, investments, creditScore, household, more
+    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, subscriptions, loans, goals, investments, creditScore, household, settings
+    /// Solo en iPhone: da paso a lo que no es pestaña.
+    case more
 
     var id: String { rawValue }
 
@@ -14,7 +16,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .movements: String(localized: "Movimientos")
         case .creditCards: String(localized: "Tarjetas")
         case .budget: String(localized: "Presupuesto")
-        case .cashFlow: String(localized: "Flujo")
+        case .cashFlow: String(localized: "Flujo de caja")
         case .netWorth: String(localized: "Patrimonio")
         case .compare: String(localized: "Comparar")
         case .reports: String(localized: "Informes")
@@ -25,17 +27,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .goals: String(localized: "Ahorro")
         case .investments: String(localized: "Inversiones")
         case .household: String(localized: "Hogar")
-        case .more: String(localized: "Más opciones")
+        case .settings: String(localized: "Ajustes")
+        case .more: String(localized: "Más")
         }
     }
 
     var systemImage: String {
         switch self {
-        case .summary: "rectangle.3.group"
-        case .movements: "list.bullet.rectangle"
+        case .summary: "square.grid.2x2"
+        case .movements: "arrow.left.arrow.right"
         case .creditCards: "creditcard"
         case .budget: "chart.pie"
-        case .cashFlow: "arrow.left.arrow.right"
+        case .cashFlow: "arrow.up.arrow.down"
         case .netWorth: "chart.line.uptrend.xyaxis"
         case .compare: "chart.bar.xaxis"
         case .reports: "chart.bar.doc.horizontal"
@@ -46,20 +49,22 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .goals: "flag"
         case .investments: "chart.line.uptrend.xyaxis.circle"
         case .household: "person.2"
-        case .more: "ellipsis.circle"
+        case .settings: "slider.horizontal.3"
+        case .more: "ellipsis"
         }
     }
 
-    /// Pestañas del iPhone: el resto se abre desde Más opciones; patrimonio y tarjetas, también desde el panel.
-    static let phoneTabs: [AppSection] = [.summary, .budget, .cashFlow, .goals, .more]
+    /// Pestañas del iPhone.
+    static let phoneTabs: [AppSection] = [.summary, .movements, .payments, .more]
 
-    /// Barra lateral de Mac, agrupada como en el diseño.
-    static let sidebarGroups: [(title: String, sections: [AppSection])] = [
-        (String(localized: "Dinero"), [.summary, .movements, .creditCards, .budget, .cashFlow]),
-        (String(localized: "Seguimiento"), [.netWorth, .compare, .reports, .creditScore]),
-        (String(localized: "Planificación"), [.payments, .subscriptions, .loans, .goals, .investments]),
-        (String(localized: "Hogar"), [.household, .more])
-    ]
+    /// «Más» en iPhone, en sus dos tarjetas. Ajustes va en la cabecera.
+    static let moreGroups: [[AppSection]] = [[.subscriptions, .loans, .goals, .compare, .cashFlow], [.budget, .creditCards, .netWorth, .household]]
+
+    /// Se abren desde Patrimonio.
+    static let insideNetWorth: [AppSection] = [.investments, .reports, .creditScore]
+
+    /// Barra lateral de Mac. Ajustes va aparte, abajo.
+    static let sidebar: [AppSection] = [.summary, .movements, .payments] + moreGroups.joined()
 }
 
 struct RootView: View {
@@ -67,7 +72,7 @@ struct RootView: View {
     let household: Household
 
     @Environment(SessionModel.self) private var session
-    @State private var selection: AppSection? = {
+    @State private var selection: AppSection = {
         #if DEBUG
         if let section = ScreenshotMode.section { return section }
         #endif
@@ -89,6 +94,11 @@ struct RootView: View {
     @State private var addingAccount = false
     @State private var importingCSV = false
     @State private var creatingPanel = false
+    #if os(iOS)
+    /// «Añadir», desde «+», y el formulario de lo elegido.
+    @State private var adding: Adding?
+    @State private var stacks = Dictionary(uniqueKeysWithValues: AppSection.phoneTabs.map { ($0, TabStack()) })
+    #endif
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
          tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel,
@@ -179,6 +189,9 @@ struct RootView: View {
             // Cierra las otras hojas de esta pantalla y abre el formulario vacío, como gasto.
             addingAccount = false
             importingCSV = false
+            #if os(iOS)
+            adding = nil
+            #endif
             newMovementForm = UUID()
             addingMovement = true
         }
@@ -200,7 +213,7 @@ struct RootView: View {
             show: { section in
                 #if os(iOS)
                 // En iPhone solo se puede saltar a las pestañas; lo demás está dentro de Más.
-                if AppSection.phoneTabs.contains(section) { selection = section }
+                selection = AppSection.phoneTabs.contains(section) ? section : .more
                 #else
                 selection = section
                 #endif
@@ -223,76 +236,41 @@ struct RootView: View {
         #endif
         #else
         NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(AppSection.sidebarGroups, id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.sections) { section in
-                            Label(section.title, systemImage: section.systemImage)
-                                .tag(section)
-                                // Sin esto los iconos salen del color de énfasis del sistema, que no es del diseño.
-                                .listItemTint(.fixed(Palette.texto))
-                            if section == .summary { panelRows }
-                        }
-                    }
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            Sidebar(selection: $selection) { creatingPanel = true }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
             NavigationStack {
-                screen(for: selection ?? .summary)
+                screen(for: selection)
             }
             .id(selection)
         }
         #endif
     }
 
-    #if os(macOS)
-    /// Los paneles de la persona, debajo de «Panel».
-    @ViewBuilder private var panelRows: some View {
-        ForEach(dashboards.all) { panel in
-            let isOpen = panel.id == dashboards.current.id
-            Button {
-                dashboards.open(panel.id)
-                selection = .summary
-            } label: {
-                Label(panel.name, systemImage: isOpen ? "circle.fill" : "circle").imageScale(.small)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .fontWeight(isOpen ? .semibold : .regular)
-            .accessibilityAddTraits(isOpen ? .isSelected : [])
-        }
-        .modifier(PanelRowStyle())
-        .disabled(dashboards.isEditing)
-        Button { creatingPanel = true } label: {
-            Label("Nuevo panel", systemImage: "plus").imageScale(.small)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .modifier(PanelRowStyle())
-        .disabled(dashboards.isEditing)
-    }
-
-    private struct PanelRowStyle: ViewModifier {
-        func body(content: Content) -> some View {
-            content.buttonStyle(.plain).listItemTint(.fixed(Palette.texto)).padding(.leading, Spacing.s16)
-        }
-    }
-    #endif
-
     #if os(iOS)
+    /// La barra del sistema se esconde: la del diseño flota encima y está también en lo que se abre desde cada pestaña.
     private var tabs: some View {
         TabView(selection: $selection) {
             ForEach(AppSection.phoneTabs) { section in
                 NavigationStack {
-                    screen(for: section)
+                    screen(for: section).background(TabStackReader(stack: stacks[section], bottomInset: dashboards.isEditing ? 0 : TabBar.height))
                 }
-                .tabItem { Label(section == .more ? String(localized: "Más") : section.title, systemImage: section.systemImage) }
-                // Los pagos por confirmar están en Movimientos, dentro de Más.
-                .badge(section == .more ? planning.pending.count : 0)
-                .tag(Optional(section))
+                .toolbar(.hidden, for: .tabBar)
+                .tag(section)
             }
         }
+        .overlay(alignment: .bottom) {
+            if !dashboards.isEditing {
+                TabBar(selection: selection, hasPending: !planning.pending.isEmpty, select: select, add: { adding = .menu })
+                    // Al escribir se queda detrás del teclado, como la del sistema.
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+            }
+        }
+        .sheet(item: $adding) { AddingSheet(adding: $adding, step: $0) }
+    }
+
+    private func select(_ section: AppSection) {
+        if section == selection { stacks[section]?.popToRoot() } else { selection = section }
     }
     #endif
 
@@ -329,8 +307,14 @@ struct RootView: View {
             InvestmentsView()
         case .household:
             HouseholdView(profile: profile, household: household)
+        case .settings:
+            SettingsView(profile: profile, household: household)
         case .more:
+            #if os(iOS)
             MoreView(profile: profile, household: household)
+            #else
+            SettingsView(profile: profile, household: household)
+            #endif
         }
     }
 }

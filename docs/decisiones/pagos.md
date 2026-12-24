@@ -43,14 +43,21 @@ Queda un caso: el pago aún no tiene cargo, cambia de día, y otro dispositivo q
 
 **Orden de despliegue.** Con la migración aplicada, una app que no vuelva a leer los cargos después de guardar enseña el pago en el día anterior hasta la siguiente carga. iPhone y Mac ya los leen antes de mover nada, así que valen con el servidor de antes y con el nuevo. Android tiene que hacer lo mismo antes de aplicarla.
 
+## PDF de pagos
+
+Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.
+
+Un pago «Sin confirmar» (ya pasó su día y no pide confirmación) sale con la casilla vacía: suma en el total y no en «Quedan por pagar», porque no se sabe si se pagó. No pasa al mes siguiente. Por eso el total puede ser mayor que lo pagado más lo que queda.
+
 ## Diferencias en Android
 
-La regla es la de arriba en las dos. Pendiente allí (ORC-450):
+La regla es la de arriba en las dos. Pendiente allí (ORC-450, si no dice otra cosa):
 
+- El PDF de pagos sale aún de lo previsto, no de los cargos (ORC-453).
 - Antes de cambiar de día un pago no se vuelven a leer los cargos: si lo pagó otro dispositivo, en el día nuevo sale por pagar.
 - «Deshacer» no encuentra el pago si ha cambiado de día.
 - Si «Deshacer» se quedó a medias y el pago cambia de día, el movimiento que quedaba no se borra al volver a pagarlo.
 
 ## Pruebas
 
-`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo de «Diferencias en Android», sólo en iPhone y Mac. Lo del servidor, en `33_orc447_un_solo_paso.test.sql` y, con varias peticiones a la vez, en `supabase/tests/api/escrituras_idempotentes.py`.
+`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo de «Diferencias en Android», sólo en iPhone y Mac. Lo del servidor, en `33_orc447_un_solo_paso.test.sql` y, con varias peticiones a la vez, en `supabase/tests/api/escrituras_idempotentes.py`. `testdata/vectors/monthly_bills.json`: el PDF de pagos, de momento sólo en iPhone y Mac.

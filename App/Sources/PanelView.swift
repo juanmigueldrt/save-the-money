@@ -46,11 +46,11 @@ struct PanelView: View {
     @State private var opened: WidgetKind?
     @State private var isDragging = false
     @State private var isWorking = false
-    @State private var addingMovement = false
     /// La tarjeta que se acaba de añadir, para bajar a verla.
     @State private var added: UUID?
     @State private var done: Done?
     #if os(macOS)
+    @State private var addingMovement = false
     @Environment(\.undoManager) private var undoManager
     /// Las que se pueden devolver al panel que se ve.
     @State private var removed: [Removed] = []
@@ -76,7 +76,6 @@ struct PanelView: View {
                 }
             }
             .sheet(item: $sheet) { sheetContent($0) }
-            .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
             .overlay(alignment: .bottom) {
                 if let notice = dashboards.notice {
                     Snackbar(text: notice) { dashboards.notice = nil }
@@ -89,6 +88,7 @@ struct PanelView: View {
             // Salir del panel sin pulsar «Listo» guarda igual.
             .onDisappear { if dashboards.isEditing { Task { await dashboards.finishEditing() } } }
             #if os(macOS)
+            .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
             // Lo quitado vuelve a su panel: en otro no hay nada que deshacer.
             .onChange(of: dashboards.current.id) { forgetRemoved() }
             // Si no, «Deshacer» seguiría en el menú Edición sin nada que hacer.
@@ -136,7 +136,7 @@ struct PanelView: View {
         scroll
             .refreshable { await reload() }
             .safeAreaInset(edge: .top, spacing: 0) {
-                PanelHeader(sheet: $sheet, addingMovement: $addingMovement).background(Palette.fondo)
+                PanelHeader(sheet: $sheet).background(Palette.fondo)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if dashboards.isEditing { PanelEditBar { sheet = .add }.background(Palette.fondo) }
@@ -144,7 +144,6 @@ struct PanelView: View {
             // Solo sale en el botón «Atrás» de lo que se abre.
             .navigationTitle(dashboards.current.name)
             .toolbar(.hidden, for: .navigationBar)
-            .toolbar(dashboards.isEditing ? .hidden : .automatic, for: .tabBar)
     }
     #endif
 

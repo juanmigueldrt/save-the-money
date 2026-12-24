@@ -29,9 +29,7 @@ struct AppCommands: Commands {
     @FocusedValue(\.appActions) private var actions
 
     /// Atajos ⌘1…⌘9 en el orden de la barra lateral.
-    static let shortcutSections: [AppSection] = [
-        .summary, .movements, .budget, .cashFlow, .netWorth, .reports, .payments, .goals, .creditScore
-    ]
+    static let shortcutSections = AppSection.sidebar.prefix(9)
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -53,16 +51,16 @@ struct AppCommands: Commands {
                     Button(section.title) { actions?.show(section) }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                 }
-                Button(AppSection.investments.title) { actions?.show(.investments) }
-                    .keyboardShortcut("0")
                 Button(AppSection.creditCards.title) { actions?.show(.creditCards) }
                     .keyboardShortcut("0", modifiers: [.command, .option])
-                Button(AppSection.subscriptions.title) { actions?.show(.subscriptions) }
-                Button(AppSection.loans.title) { actions?.show(.loans) }
-                Button(AppSection.compare.title) { actions?.show(.compare) }
+                Button(AppSection.netWorth.title) { actions?.show(.netWorth) }
+                Button(AppSection.investments.title) { actions?.show(.investments) }
+                    .keyboardShortcut("0")
+                Button(AppSection.reports.title) { actions?.show(.reports) }
+                Button(AppSection.creditScore.title) { actions?.show(.creditScore) }
                 Divider()
                 Button(AppSection.household.title) { actions?.show(.household) }
-                Button(AppSection.more.title) { actions?.show(.more) }
+                Button(AppSection.settings.title) { actions?.show(.settings) }
                     .keyboardShortcut(",", modifiers: [.command, .option])
                 Divider()
                 Button("Actualizar") { actions?.refresh() }
