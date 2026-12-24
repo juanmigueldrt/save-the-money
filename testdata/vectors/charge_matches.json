@@ -1,5 +1,5 @@
 {
-  "_source": "Worked out by hand from ORC-457. Same account (unless the payment has none), same sign and at most 5 days apart. For each movement, look at which payments its text (description and payee) names: the ones with most of their words in it and, on a tie, those with a similar amount (same sign, up to 25 % off). The same amount matches unless the movement names another payment of a similar amount and not this one. A similar amount only matches if it names this payment and no other. If several movements fit: the one naming the payment, then the closest day, then the earlier one. Exact amounts are handed out first for every payment and similar ones afterwards, by due date and then by name. When in doubt there is no match and the payment stays unconfirmed. Payments looked at: not archived and not ended more than 5 days before the movement, with or without a pending charge, plus always the one being matched; counted per payment, not per charge. Words: both texts are folded (no accents, lower case) and split on anything that is not a letter or digit; under 3 letters do not count, and neither do payment words made only of digits or in ignoredWords. Two words are the same if equal, with the plural «s» or «es» on either side, or if the payment word has 6 letters or more and the movement word starts with it. In «vectors» the movement is one day after the charge. In «several», matches lists [payment, movement] by position and the rest stay unconfirmed. Optional fields of a payment: account («a» by default, null for none), pending (false: no charge yet), ends, archived, series (same label: two charges of one payment). Of a movement: account. reserved lists [movement, payment]: that movement can only go back to that payment. Integer cents. Invented data.",
+  "_source": "Worked out by hand from ORC-457. Same account (unless the payment has none), same sign and at most 5 days apart. For each movement, look at which payments its text (description and payee) names: the ones with most of their words in it and, on a tie, those with a similar amount (same sign, up to 25 % off). The same amount matches unless the movement names another payment of a similar amount and not this one. A similar amount only matches if it names this payment and no other. If several movements fit: the one naming the payment, then the closest day, then the earlier one. Exact amounts are handed out first for every payment and similar ones afterwards, by due date and then by name. When in doubt there is no match and the payment stays unconfirmed. Payments looked at: not archived and not ended more than 5 days before the movement, with or without a pending charge; also archived ones with a pending charge at most 5 days from the movement; plus always the one being matched; counted per payment, not per charge. Words: both texts are folded (no accents, lower case) and split on anything that is not a letter or digit; under 3 letters do not count, and neither do payment words made only of digits or in ignoredWords. Two words are the same if equal, with the plural «s» or «es» on either side, or if the payment word has 6 letters or more and the movement word starts with it. In «vectors» the movement is one day after the charge. In «several», matches lists [payment, movement] by position and the rest stay unconfirmed. Optional fields of a payment: account («a» by default, null for none), pending (false: no charge yet), ends, archived, series (same label: two charges of one payment). Of a movement: account. reserved lists [movement, payment]: that movement can only go back to that payment. Integer cents. Invented data.",
   "ignoredWords": [
     "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde",
     "hasta", "entre", "sobre", "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura",
@@ -391,6 +391,28 @@
       ],
       "movements": [
         {"text": "SEGURO NORTE", "amount": -4600, "on": "2026-12-08"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Uno archivado con un cargo pendiente cercano cuenta",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03", "archived": true}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-03"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Y con un cargo pendiente lejano, no",
+      "payments": [
+        {"name": "Gimnasio nuevo", "amount": -3000, "due": "2026-12-05"},
+        {"name": "Gimnasio viejo", "amount": -3000, "due": "2026-10-05", "archived": true}
+      ],
+      "movements": [
+        {"text": "GIMNASIO NORTE", "amount": -3200, "on": "2026-12-05"}
       ],
       "matches": [[0, 0]]
     }

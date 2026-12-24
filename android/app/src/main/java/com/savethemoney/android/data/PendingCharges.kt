@@ -114,7 +114,7 @@ object PendingCharges {
                     if ((m.amountMinor < 0) != (charge.amountMinor < 0)) return@mapNotNull null
                     if (item.accountId != null && m.accountId != item.accountId) return@mapNotNull null
                     if ((reserved[m.id] ?: charge.id) != charge.id) return@mapNotNull null
-                    val named = namedBy(m, charge, series, names)
+                    val named = namedBy(m, charge, series, open, names)
                     val isNamed = item.id in named.series
                     val fits = if (exact) isNamed || !named.similarAmount else isNamed && named.series.size == 1
                     if (fits) m to isNamed else null
@@ -131,15 +131,22 @@ object PendingCharges {
 
     /**
      * Los pagos de los que [movement] lleva más palabras y, a igualdad, los de importe parecido. Se miran los no archivados
-     * que no hayan terminado más de [MATCH_WINDOW_DAYS] días antes, tengan o no cargo pendiente, y siempre el de [charge],
-     * con el importe de ese cargo.
+     * que no hayan terminado más de [MATCH_WINDOW_DAYS] días antes, tengan o no cargo pendiente; los archivados con un
+     * cargo de [open] a esos días o menos, que el movimiento aún podría pagar, y siempre el de [charge], con el importe de ese cargo.
      */
-    private fun namedBy(movement: Movement, charge: RecurringCharge, series: List<RecurringSeries>, names: Map<String, List<String>>): Named {
+    private fun namedBy(
+        movement: Movement,
+        charge: RecurringCharge,
+        series: List<RecurringSeries>,
+        open: List<PendingCharge>,
+        names: Map<String, List<String>>,
+    ): Named {
         val text = splitWords(movement.description + " " + (movement.payee ?: "")).filter { it.length >= 3 }
         val oldestEnd = movement.day.minusDays(MATCH_WINDOW_DAYS)
+        val near = open.filter { abs(ChronoUnit.DAYS.between(it.charge.due, movement.day)) <= MATCH_WINDOW_DAYS }.mapTo(mutableSetOf()) { it.series.id }
         val found = series.mapNotNull { item ->
             val own = item.id == charge.seriesId
-            if (!own && (item.isArchived || item.endDay?.isBefore(oldestEnd) == true)) return@mapNotNull null
+            if (!own && item.id !in near && (item.isArchived || item.endDay?.isBefore(oldestEnd) == true)) return@mapNotNull null
             val count = names.getValue(item.id).count { word -> text.any { sameWord(word, it) } }
             if (count == 0) return@mapNotNull null
             val expected = when {
