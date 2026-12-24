@@ -158,6 +158,8 @@ class PhaseDTest {
         val movements = listOf(
             movement(-30_000, day(2026, 11, 11), "AL AHORRO").copy(transferId = "t"),
             movement(-5000, day(2026, 11, 10), "SUPER"),
+            // Excluido, del mismo día e importe y en otra cuenta: no hace pareja con el gasto de verdad.
+            movement(5000, day(2026, 11, 10), "DEVOLUCIÓN", accountId = "otra").copy(excluded = true),
         )
         val summary = WeeklySummary(movements, emptyList(), day(2026, 11, 18), heatmapWeeks = 1)
         assertEquals(5000L, summary.week.spent)
