@@ -52,6 +52,21 @@ final class TextosDeValidacionTests: XCTestCase {
         pin(panel("Casa", widgets: 51).issue?.text, "Un panel tiene como mucho 50 tarjetas.")
     }
 
+    func testPrestamo() {
+        func loan(_ person: String = "Marta", amount: Int = 100, due: CalendarDay? = nil, remind: Bool = false, settled: CalendarDay? = nil,
+                  note: String? = nil) -> Loan {
+            Loan(householdId: home, direction: .iOwe, person: person, amount: Money(minor: amount), lentOn: day, dueOn: due, remind: remind,
+                 settledOn: settled, note: note)
+        }
+        pin(loan(amount: 0).issue?.text, "Escribe un importe mayor que cero.")
+        pin(loan(" ").issue?.text, "Escribe el nombre de la persona.")
+        pin(loan(long60).issue?.text, "El nombre puede tener como mucho 60 letras.")
+        pin(loan(due: before).issue?.text, "La fecha acordada no puede ser anterior a la del préstamo.")
+        pin(loan(settled: before).issue?.text, "La fecha del préstamo no puede ser posterior al día en que se devolvió.")
+        pin(loan(remind: true).issue?.text, "Para recordártelo hace falta una fecha acordada.")
+        pin(loan(note: long200).issue?.text, "La nota es demasiado larga.")
+    }
+
     func testFilasDelCSV() {
         let table = CSVTable(rows: [["32/13/2026", "x", "1,00", ""], ["01/06/2026", "x", "1,00", "2,00"], ["01/06/2026", "x", "", ""]],
                              delimiter: ";")

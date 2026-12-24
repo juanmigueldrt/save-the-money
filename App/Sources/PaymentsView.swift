@@ -117,7 +117,7 @@ struct PaymentsView: View {
     @ViewBuilder private var content: some View {
         switch PaymentsCardData.state(planning) {
         case .loading:
-            CardSkeleton(context: CardContext(size: .large, tone: .contrast, isFree: false), title: AppSection.payments.title, isCalendar: true)
+            CardSkeleton(context: CardContext(size: .large, tone: .contrast, isFree: false), title: AppSection.payments.title, shape: .days)
                 .frame(maxWidth: 560, minHeight: 340)
         case .failed:
             message(String(localized: "No llegan tus pagos"), detail: String(localized: "Revisa la conexión."),

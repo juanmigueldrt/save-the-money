@@ -55,7 +55,7 @@ Hoy la mezcla solo puede aparecer si alguien crea una cuenta o un activo con otr
 | --- | --- | --- |
 | Valor, coste y ganancia de la cartera | «Varias monedas»; sin ganancia ni reparto por clase | «Varias monedas»; sin ganancia ni reparto |
 | Cartera con una sola moneda que no es el euro | Total correcto en esa moneda | Cifra correcta, pero con «€» (Android no da formato por moneda) |
-| Saldo total de las cuentas (`FinanceModel.totalBalance`) | «Varias monedas» | Suma los céntimos como si fueran euros |
+| Saldo total de las cuentas (`BalanceCardData`) | «Varias monedas» | Suma los céntimos como si fueran euros |
 | Totales del calendario de pagos, de una exportación, de los pagos fijos del mes, de las tarjetas | «Varias monedas» (usan `Money.+`) | Suman céntimos como euros |
 | Patrimonio neto, presupuesto, informes, evolución de la cartera, reparto por clase | Suman `minor` directamente: céntimos como euros | Igual |
 

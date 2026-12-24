@@ -19,7 +19,7 @@ struct PaymentsPanelCard: View {
     @ViewBuilder private var card: some View {
         switch PaymentsCardData.state(planning) {
         case .loading:
-            CardSkeleton(context: context, title: WidgetKind.payments.title, isCalendar: true)
+            CardSkeleton(context: context, title: WidgetKind.payments.title, shape: .days)
         case .failed:
             CardMessage(context: context, kind: .payments, text: String(localized: "No llegan tus pagos"),
                         detail: String(localized: "Revisa la conexión."), action: String(localized: "Reintentar"), isError: true, perform: retry)

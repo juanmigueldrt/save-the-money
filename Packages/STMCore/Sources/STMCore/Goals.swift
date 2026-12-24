@@ -194,6 +194,9 @@ public struct GoalProgress: Hashable, Sendable, Identifiable {
         return min(1, max(0, Double(saved.minor) / Double(goal.target.minor)))
     }
 
+    /// Hacia abajo: 100 solo cuando está todo. Casos compartidos con Android: `testdata/vectors/goal_progress.json`.
+    public var percent: Int { goal.target.minor > 0 ? min(100, max(0, saved.minor * 100 / goal.target.minor)) : 0 }
+
     public var isReached: Bool { remaining.minor == 0 }
 
     /// Si hay fecha objetivo y ritmo: si se llega a tiempo.
