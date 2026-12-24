@@ -5,7 +5,8 @@ import Supabase
 /// Pagos recurrentes y metas sobre Supabase. El RLS decide qué se ve; las
 /// claves foráneas compuestas impiden mezclar filas de hogares distintos.
 extension SupabaseBackend: RecurringService, GoalService {
-    private static let seriesColumns = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,updated_at"
+    /// Todas: pedir `icon` por su nombre dejaría sin pagos fijos mientras el servidor no tenga esa columna (ORC-423).
+    private static let seriesColumns = "*"
     private static let chargeColumns = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
     private static let goalColumns = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
     private static let contributionColumns = "id,household_id,goal_id,amount_minor,made_on,note"
@@ -30,6 +31,15 @@ extension SupabaseBackend: RecurringService, GoalService {
     public func updateRecurring(_ series: RecurringSeries) async throws -> RecurringSeries {
         if let issue = series.issue { throw AppError.validation(.recurring(issue)) }
         return try await saved(Self.updateRecurringCall(series), columns: Self.seriesColumns)
+    }
+
+    public func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries {
+        try await saved(Self.setRecurringIconCall(series, icon), columns: Self.seriesColumns)
+    }
+
+    static func setRecurringIconCall(_ series: RecurringSeries, _ icon: String?) -> RpcCall {
+        RpcCall(function: "set_recurring_series_icon",
+                params: ["series": .uuid(series.id), "seen": .text(series.updatedAt), "icon_name": .text(icon)])
     }
 
     static func createRecurringCall(_ series: RecurringSeries) -> RpcCall {

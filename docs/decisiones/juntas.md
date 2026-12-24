@@ -1,6 +1,6 @@
 # Juntas (ORC-424)
 
-Estado: servidor hecho (`20261221130000_orc424_juntas.sql`, pruebas en `32_orc424_juntas.test.sql`). Android tiene las pantallas y las tarjetas del panel. iPhone y Mac, pendiente.
+Estado: servidor hecho (`20261221130000_orc424_juntas.sql`, pruebas en `32_orc424_juntas.test.sql`). iPhone, Mac (ORC-427) y Android (ORC-424) tienen las pantallas y las tarjetas del panel.
 
 ## Decisión del dueño (2026-12-21)
 
@@ -30,9 +30,9 @@ Los importes van en la moneda del hogar ([varias-monedas.md](varias-monedas.md))
 
 Lo demás se calcula en la app: progreso (aportes frente a «Tu parte»), lo que cobra en su turno (`contribution_minor` × número de turnos), cuándo le toca, cuánto lleva puesto y cuánto le falta. Esas reglas están en `testdata/vectors/savings_circles.json`, para que iOS y Android den lo mismo.
 
-El porcentaje, en las metas y en las juntas, va hacia abajo: «100 %» solo sale cuando está todo. El de las metas está en `testdata/vectors/goal_progress.json`. **Pendiente en iPhone y Mac (ORC-427):** allí el de las metas redondea al más cercano, así que con 996 € de 1.000 € dice 100 % y Android, 99 %.
+El porcentaje, en las metas y en las juntas, va hacia abajo: «100 %» solo sale cuando está todo. El de las metas está en `testdata/vectors/goal_progress.json`.
 
-Reglas que eligió Android y son provisionales hasta que el dueño vea las capturas:
+Reglas que eligió Android, iguales en iPhone y Mac, y provisionales hasta que el dueño vea las capturas:
 
 - «15 días» son dos semanas exactas, para que caiga siempre el mismo día de la semana.
 - Un turno dura hasta el día antes del siguiente, y ese es el límite de «Tu aporte». No se guarda a qué turno va cada aporte: está al día quien lleva puesto lo de los turnos empezados.
@@ -49,7 +49,7 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 - `create_savings_circle_contribution(contribution, household, circle, amount, made)`: un aporte repetido vale con la misma junta, importe y día.
 - Borrar una junta o un aporte: `delete` directo. Borrar una junta se lleva sus aportes.
 
-Sus parámetros están en `testdata/vectors/rpc_juntas.json`, que hoy solo lee Android. Pasan a `rpc_escrituras.json` cuando iPhone y Mac las llamen: sus pruebas exigen entera esa lista.
+Sus parámetros están en `testdata/vectors/rpc_juntas.json`, que leen las pruebas de las dos plataformas.
 
 ## Al salir del hogar o empezar de cero
 

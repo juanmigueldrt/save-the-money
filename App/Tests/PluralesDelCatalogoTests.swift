@@ -15,7 +15,16 @@ final class PluralesDelCatalogoTests: XCTestCase {
         pin({ String(localized: "\($0) planes activos") }, "1 plan activo", "2 planes activos")
         pin({ String(localized: "\($0) seleccionados") }, "1 seleccionado", "2 seleccionados")
         pin({ String(localized: "\($0) vencidos") }, "1 vencido", "2 vencidos")
+        pin({ String(localized: "\($0) préstamos vencidos") }, "1 préstamo vencido", "2 préstamos vencidos")
+        pin({ String(localized: "\($0) préstamos pendientes") }, "1 préstamo pendiente", "2 préstamos pendientes")
+        pin({ String(localized: "De \($0) personas.") }, "De una persona.", "De 2 personas.")
+        pin({ String(localized: "A \($0) personas.") }, "A una persona.", "A 2 personas.")
+        pin({ String(localized: "Otras \($0) categorías") }, "Otra categoría", "Otras 2 categorías")
+        pin({ String(localized: "Hace falta un mes completo de gastos. Llevas \($0) días.") },
+            "Hace falta un mes completo de gastos. Llevas 1 día.", "Hace falta un mes completo de gastos. Llevas 2 días.")
         pin({ String(localized: "\($0) widgets") }, "1 widget", "2 widgets")
+        pin(DeletePanelSheet.warning, "Se borra el panel, con su widget. Tus datos no se borran. No se puede deshacer.",
+            "Se borra el panel, con sus 2 widgets. Tus datos no se borran. No se puede deshacer.")
         pin({ String(localized: "Durante \($0) cargos") }, "Durante 1 cargo", "Durante 2 cargos")
         pin({ String(localized: "Editar \($0) movimientos") }, "Editar 1 movimiento", "Editar 2 movimientos")
         pin({ String(localized: "Hay \($0) movimientos con el mismo concepto") },
