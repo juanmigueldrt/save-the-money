@@ -205,7 +205,7 @@ struct GoalFormView: View {
                         ForEach(finance.activeAccounts) { Text($0.name).tag(Optional($0.id)) }
                     }
                 } footer: {
-                    Text("Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta solo la ves tú.")
+                    Text("Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. Solo tú ves esta meta.")
                 }
                 if let goal {
                     Section {
@@ -224,7 +224,7 @@ struct GoalFormView: View {
             .confirmationDialog("¿Borrar esta meta?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar meta", role: .destructive) { Task { await delete() } }
             } message: {
-                Text("Se borran también sus aportaciones, para todo el hogar. No se puede deshacer.")
+                Text("Se borran también sus aportaciones. No se puede deshacer.")
             }
         }
         .frame(minWidth: 360, minHeight: 460)

@@ -77,7 +77,7 @@ struct AccountFormView: View {
             .confirmationDialog("¿Borrar esta cuenta?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar cuenta y movimientos", role: .destructive) { Task { await delete() } }
             } message: {
-                Text("Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer.")
+                Text("Se borran también todos sus movimientos. No se puede deshacer.")
             }
         }
         .frame(minWidth: 360, minHeight: 360)
