@@ -86,8 +86,16 @@ object PendingCharges {
      * entera, admitiendo el plural, y que distinga a ese pago ([significantWords]). Con la duda no se
      * empareja y sigue en «Por confirmar» (ORC-457, `testdata/vectors/charge_matches.json`). Cada movimiento
      * sirve para un solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
+     *
+     * [reserved]: movimiento a su cargo, los que un «Deshacer» a medias no ha podido borrar. Solo pueden volver a ese cargo:
+     * con el de otro pago del mismo importe, ese saldría pagado sin haberlo pagado nadie.
      */
-    fun matches(charges: List<RecurringCharge>, series: List<RecurringSeries>, movements: List<Movement>): List<Pair<String, String>> {
+    fun matches(
+        charges: List<RecurringCharge>,
+        series: List<RecurringSeries>,
+        movements: List<Movement>,
+        reserved: Map<String, String> = emptyMap(),
+    ): List<Pair<String, String>> {
         val byId = series.associateBy { it.id }
         val used = charges.mapNotNull { it.transactionId }.toMutableSet()
         val result = mutableListOf<Pair<String, String>>()
@@ -98,6 +106,7 @@ object PendingCharges {
             val candidates = movements.filter { m ->
                 if (m.id in used || (m.amountMinor < 0) != (charge.amountMinor < 0) || distance(m) > MATCH_WINDOW_DAYS) return@filter false
                 if (item.accountId != null && m.accountId != item.accountId) return@filter false
+                if (reserved[m.id].let { it != null && it != charge.id }) return@filter false
                 if (m.amountMinor == charge.amountMinor) return@filter true
                 val expected = abs(charge.amountMinor).toDouble()
                 val actual = abs(m.amountMinor).toDouble()
