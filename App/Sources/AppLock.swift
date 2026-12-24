@@ -2,7 +2,7 @@ import SwiftUI
 import LocalAuthentication
 import STMUI
 
-/// Bloqueo de la app con Face ID, Touch ID o el código del dispositivo (Más opciones > Seguridad).
+/// Bloqueo de la app con Face ID, Touch ID o el código del dispositivo (Ajustes > Seguridad).
 /// Protege la pantalla de este dispositivo, no los datos.
 enum AppLock {
     static let enabledKey = "stm.lock.enabled"
@@ -280,7 +280,7 @@ private struct AppLockCover: View {
     }
 }
 
-/// Sección «Seguridad» de Más opciones.
+/// Sección «Seguridad» de Ajustes.
 struct AppLockSection: View {
     @AppStorage(AppLock.enabledKey) private var enabled = false
     @State private var unavailableReason = AppLock.unavailableReason()

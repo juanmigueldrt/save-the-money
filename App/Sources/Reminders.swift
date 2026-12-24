@@ -15,7 +15,7 @@ struct NoReminders: ReminderScheduling {
 
 /// Avisos locales con UserNotifications. No hace falta cuenta de pago de Apple ni
 /// servidor: el propio iPhone o Mac los lanza. Si el usuario los apaga en
-/// Más opciones, o no da permiso, sólo se borran los pendientes.
+/// Ajustes, o no da permiso, sólo se borran los pendientes.
 struct LocalReminders: ReminderScheduling {
     static let enabledKey = "remindersEnabled"
 
@@ -71,7 +71,7 @@ extension UNNotificationContent {
     }
 }
 
-/// Recordatorio para apuntar gastos y resumen semanal: se eligen en Más opciones y se guardan
+/// Recordatorio para apuntar gastos y resumen semanal: se eligen en Ajustes y se guardan
 /// sólo en este dispositivo.
 struct HabitSettings {
     enum LogReminder: String, CaseIterable, Identifiable {

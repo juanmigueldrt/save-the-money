@@ -84,7 +84,7 @@ struct LoanFormView: View {
         .frame(minHeight: ControlSize.large)
         // Todos los avisos con fecha dependen del mismo ajuste: sin decirlo, este no llegaría y no se sabría por qué.
         if remind, !remindersEnabled {
-            Text("Ahora no te llegará: enciende «Avisos de pagos fijos» en Más opciones.").textStyle(.detalle).foregroundStyle(Palette.texto2)
+            Text("Ahora no te llegará: enciende «Avisos de pagos fijos» en Ajustes.").textStyle(.detalle).foregroundStyle(Palette.texto2)
         }
     }
 

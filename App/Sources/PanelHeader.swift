@@ -115,10 +115,8 @@ struct PanelMenu: View {
 /// Cabecera del panel: su nombre abre «Mis paneles». Al editar, «Listo» guarda.
 struct PanelHeader: View {
     @Binding var sheet: PanelView.Sheet?
-    @Binding var addingMovement: Bool
 
     @Environment(DashboardModel.self) private var dashboards
-    @Environment(FinanceModel.self) private var finance
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
 
     var body: some View {
@@ -145,9 +143,6 @@ struct PanelHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint("Elegir panel")
                 Spacer(minLength: Spacing.s8)
-                Button("Nuevo movimiento", systemImage: "plus") { addingMovement = true }
-                    .buttonStyle(CircleButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento))
-                    .disabled(finance.activeAccounts.isEmpty)
                 moreMenu
             }
         }
@@ -173,7 +168,7 @@ struct PanelHeader: View {
     }
 }
 
-/// Abajo mientras se edita, en lugar de las pestañas.
+/// Abajo mientras se edita, en lugar de la barra de navegación.
 struct PanelEditBar: View {
     let add: () -> Void
     @Environment(DashboardModel.self) private var dashboards
