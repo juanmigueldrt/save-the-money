@@ -171,7 +171,7 @@
     <!-- cuenta -->
     <string name="cuenta_no_se_han_podido_cargar_los">No se han podido cargar los movimientos del gráfico. %1$s</string>
     <string name="cuenta_borrar_esta_cuenta">¿Borrar esta cuenta?</string>
-    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer.</string>
+    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos. No se puede deshacer.</string>
     <string name="cuenta_actualizar_saldo">Actualizar saldo</string>
     <string name="cuenta_borrar_cuenta_y_movimientos">Borrar cuenta y movimientos</string>
     <string name="cuenta_saldo">Saldo</string>
@@ -331,6 +331,7 @@
     <string name="tarjeta_es_el_proximo_cargo">Es el próximo cargo. Puedes cambiarlo.</string>
     <string name="tarjeta_dia">Día</string>
     <string name="tarjeta_se_apuntan_dos">Se apuntan dos movimientos: sale de la cuenta y entra en la tarjeta.</string>
+    <string name="tarjeta_el_pago_anterior_si_se_guardo">El pago anterior sí se guardó. Este aún no: apúntalo solo si es otro pago.</string>
     <string name="tarjeta_apuntar">Apuntar</string>
     <string name="tarjeta_elige_la_cuenta">Elige la cuenta desde la que pagas.</string>
 
