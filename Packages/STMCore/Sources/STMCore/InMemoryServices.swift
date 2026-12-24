@@ -114,6 +114,8 @@ public actor InMemoryBackend: AuthService, HouseholdService {
         currentUser = nil
     }
 
+    public func accountExists() async throws -> Bool { users[try requireUser()] != nil }
+
     public func signOut() async throws {
         try throwIfInjected(#function)
         currentUser = nil

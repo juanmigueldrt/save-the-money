@@ -158,6 +158,14 @@ struct HouseholdModels {
         circles = CircleModel(household: household, service: services.circles)
         self.household = HouseholdModel(householdId: household.id, service: services.households)
     }
+
+    /// Vuelve a escribir los avisos con lo ya cargado. Lo que no ha llegado no se toca: sus avisos se perderían.
+    func rescheduleLoaded() async {
+        if planning.isLoaded { await planning.reschedule() }
+        if investments.isLoaded { await investments.reschedule() }
+        if cards.isLoaded { await cards.reschedule() }
+        if loans.isLoaded { await loans.reschedule() }
+    }
 }
 
 /// Hay sesión guardada pero no se ha podido cargar: aviso y «Reintentar», sin pedir entrar otra vez.

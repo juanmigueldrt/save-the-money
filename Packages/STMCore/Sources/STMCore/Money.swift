@@ -42,6 +42,11 @@ public struct Money: Hashable, Codable, Sendable {
         }
     }
 
+    /// Un texto ya escrito, con sus importes ocultos como los pone `formatted` en modo incógnito.
+    public static func hidingAmounts(in text: String) -> String {
+        text.replacingOccurrences(of: #"[+\x{2212}-]?\d[\d.]*(?:,\d+)?\s?((?:[A-Z]{2,3})?\p{Sc}|[A-Z]{3}\b)"#, with: "•••• $1", options: .regularExpression)
+    }
+
     private struct FormatterKey: Hashable {
         var locale: Locale
         var currency: String

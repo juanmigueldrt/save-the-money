@@ -20,7 +20,8 @@ struct PaymentsView: View {
 
     private enum Notice {
         case marked(PaidMark)
-        case failed(String)
+        /// Con el pago que no se ha podido deshacer, si era eso.
+        case failed(String, PaidMark? = nil)
     }
 
     @Environment(PlanningModel.self) private var planning
@@ -235,7 +236,8 @@ struct PaymentsView: View {
             Snackbar(text: mark.isIncome ? String(localized: "Marcado como cobrado: \(mark.name)") : String(localized: "Marcado como pagado: \(mark.name)"),
                      undo: { undo(mark) }, close: { setNotice(nil) })
                 .id(mark.id)
-        case .failed(let text): Snackbar(text: text) { setNotice(nil) }
+        case .failed(let text, let mark):
+            Snackbar(text: text, isError: true, undo: mark.map { mark in { undo(mark) } }, close: { setNotice(nil) })
         case nil: EmptyView()
         }
     }
@@ -296,20 +298,30 @@ struct PaymentsView: View {
             let mark = PaidMark(payment, paid)
             marked.append(mark)
             setNotice(.marked(mark))
-            #if os(macOS)
-            undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark) } }
-            undoManager?.setActionName(mark.isIncome ? String(localized: "Marcar como cobrado") : String(localized: "Marcar como pagado"))
-            #endif
+            registerUndo(mark)
         }
+    }
+
+    /// ⌘Z. Solo vale una vez: si falla, hay que volver a apuntarlo.
+    private func registerUndo(_ mark: PaidMark) {
+        #if os(macOS)
+        undoManager?.removeAllActions(withTarget: mark)
+        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark) } }
+        undoManager?.setActionName(mark.isIncome ? String(localized: "Marcar como cobrado") : String(localized: "Marcar como pagado"))
+        #endif
     }
 
     private func undo(_ mark: PaidMark) {
         guard working == nil else { return }
         work(on: mark.id) {
-            guard await planning.undoPaid(mark.paid, finance: finance) else { return fail() }
+            // Si vuelve a fallar, el aviso sale otra vez entero.
+            setNotice(nil)
+            guard await planning.undoPaid(mark.paid, finance: finance) else {
+                registerUndo(mark)
+                return fail(undoing: mark)
+            }
             undoManager?.removeAllActions(withTarget: mark)
             marked.removeAll { $0 === mark }
-            setNotice(nil)
         }
     }
 
@@ -328,7 +340,7 @@ struct PaymentsView: View {
         }
     }
 
-    private func fail() { setNotice(planning.error.map(Notice.failed)) }
+    private func fail(undoing mark: PaidMark? = nil) { setNotice(planning.error.map { .failed($0, mark) }) }
 
     private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
 
