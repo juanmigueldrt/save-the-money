@@ -101,7 +101,7 @@ class NavTest {
     }
 
     private fun conArgumentos(n: Int): String = when (n) {
-        7 -> "7|m1|a1|false|t1|false|true"
+        7 -> "7|m1|a1|false|t1|true"
         9 -> "9|a1|Savings"
         13 -> "13|t1|m1"
         15 -> "15|true"
