@@ -8,7 +8,7 @@ struct PaidCharge: Hashable {
     let movement: Movement
 }
 
-/// Un cambio de día a medias: el cargo que tiene el movimiento y si su guardado sigue en marcha. Cada guardado apunta uno nuevo.
+/// Un cambio de día a medias: el cargo del día viejo y si su guardado sigue en marcha. Cada guardado apunta uno nuevo.
 private final class DayMove {
     let chargeId: UUID
     var isSaving = true
@@ -38,7 +38,7 @@ final class PlanningModel: ServerModel {
     @ObservationIgnored private var undone: [UUID: Movement] = [:]
     /// Movimientos que se están deshaciendo ahora mismo.
     @ObservationIgnored private var undoing: Set<UUID> = []
-    /// Pagos de una vez ya pagados que cambian de día, por serie, hasta que `finishMove` acabe.
+    /// Pagos de una vez, con su cargo, que cambian de día, por serie, hasta que `finishMove` acabe.
     @ObservationIgnored private var moving: [UUID: DayMove] = [:]
     var isLoading = false
     /// Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido.
@@ -176,12 +176,13 @@ final class PlanningModel: ServerModel {
         }
     }
 
-    /// Nunca falla: si no se pueden leer, se quedan los que había.
-    private func reloadCharges() async {
+    private func readCharges() async throws {
         let turn = nextTurn()
-        guard let all = try? await recurringService.recurringCharges(in: household.id) else { return }
-        store(all, in: \.charges, turn: turn)
+        store(try await recurringService.recurringCharges(in: household.id), in: \.charges, turn: turn)
     }
+
+    /// Nunca falla: si no se pueden leer, se quedan los que había.
+    private func reloadCharges() async { try? await readCharges() }
 
     private func change(_ charge: RecurringCharge, to status: ChargeStatus, movement: UUID? = nil) async throws {
         let saved = try await recurringService.updateCharge(charge, status: status, transactionId: movement)
@@ -201,13 +202,16 @@ final class PlanningModel: ServerModel {
     }
 
     private func confirm(_ chargeId: UUID, with draft: MovementDraft, finance: FinanceModel) async throws -> Movement {
-        // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces. Se mira en toda la
-        // serie, porque después puede haber cambiado de día.
-        let seriesId = charges.first { $0.id == chargeId }?.seriesId
-        for charge in charges where charge.seriesId == seriesId {
-            guard let old = undone[charge.id], !charges.contains(where: { $0.transactionId == old.id }) else { continue }
+        // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces. En uno de una vez
+        // se mira en toda la serie, porque después puede haber cambiado de día.
+        let seriesId = charges.first { $0.id == chargeId }?.seriesId, isOneOff = series.contains { $0.id == seriesId && $0.isOneOff }
+        let left = charges.filter { undone[$0.id] != nil && ($0.id == chargeId || (isOneOff && $0.seriesId == seriesId)) }.map(\.id)
+        // Otro dispositivo puede haberlo vuelto a enlazar, y entonces no sobra.
+        if !left.isEmpty { try await readCharges() }
+        for id in left {
+            guard let old = undone[id], !charges.contains(where: { $0.transactionId == old.id }) else { continue }
             guard await finance.delete([old]) else { throw finance.error.map(AppError.invalidInput) ?? .network }
-            undone[charge.id] = nil
+            undone[id] = nil
         }
         let movement: Movement
         do {
@@ -323,9 +327,10 @@ final class PlanningModel: ServerModel {
     func canUndo(_ paid: PaidCharge) -> Bool { charge(undoing: paid) != nil }
 
     /// El cargo que tiene ese movimiento, o el que lo tenía si «Deshacer» se quedó a medias. No siempre es el que se marcó: el pago
-    /// puede haber cambiado de día.
+    /// puede haber cambiado de día. Si ya está pagado con otro movimiento, no es de este.
     private func charge(undoing paid: PaidCharge) -> RecurringCharge? {
-        charges.first { $0.transactionId == paid.movement.id } ?? charges.first { undone[$0.id]?.id == paid.movement.id }
+        charges.first { $0.transactionId == paid.movement.id }
+            ?? charges.first { undone[$0.id]?.id == paid.movement.id && $0.status != .confirmed && $0.transactionId == nil }
     }
 
     /// Ese cargo no se ha cobrado (o no se va a cobrar).
@@ -354,11 +359,7 @@ final class PlanningModel: ServerModel {
         // Puede estar pagado sin que se sepa aquí (otro dispositivo, o una respuesta perdida): sin mirarlo, en el día nuevo se
         // pagaría otra vez.
         if let before, before.isOneOff, before.startsOn != item.startsOn {
-            let isRead = await perform {
-                let turn = nextTurn()
-                store(try await recurringService.recurringCharges(in: household.id), in: \.charges, turn: turn)
-            }
-            guard isRead else { return false }
+            guard await perform({ try await readCharges() }) else { return false }
         }
         let move = rememberMove(from: before, to: item)
         let ok = await perform {
@@ -416,39 +417,48 @@ final class PlanningModel: ServerModel {
         }
     }
 
-    /// Si `item` va a cambiar de día un pago de una vez ya pagado, lo apunta en `moving`. Antes de guardar: puede llegar y
-    /// perderse la respuesta. Lo que se pagó cuando se repetía no cuenta.
+    /// Si `item` va a cambiar de día un pago de una vez que ya tiene su cargo, pagado o esperando, lo apunta en `moving`. Antes de
+    /// guardar: puede llegar y perderse la respuesta. Lo que se pagó cuando se repetía no cuenta.
     private func rememberMove(from before: RecurringSeries?, to item: RecurringSeries) -> DayMove? {
         guard let before else { return nil }
         var chargeId = moving[before.id]?.chargeId
         if chargeId == nil, before.isOneOff, before.startsOn != item.startsOn {
-            chargeId = charges.first { $0.seriesId == before.id && $0.dueOn == before.startsOn && $0.status == .confirmed }?.id
+            chargeId = charges.first { $0.seriesId == before.id && $0.dueOn == before.startsOn && $0.status != .skipped }?.id
         }
         let move = chargeId.map(DayMove.init)
         moving[before.id] = move
         return move
     }
 
-    /// Si el pago de una vez que cambia de día ya estaba pagado, lo sigue estando en el nuevo, con su mismo movimiento. Si falla
-    /// a mitad, lanza y sigue en `moving`: cada paso se puede repetir.
+    /// Si el pago de una vez que cambia de día ya estaba pagado, lo sigue estando en el nuevo, con su mismo movimiento; si no, su
+    /// cargo del día viejo se salta. Si falla a mitad, lanza y sigue en `moving`: cada paso se puede repetir.
     private func finishMove(_ seriesId: UUID) async throws {
         guard let move = moving[seriesId] else { return }
         guard let item = series.first(where: { $0.id == seriesId }), item.isOneOff,
-              let paid = charges.first(where: { $0.id == move.chargeId }), paid.status == .confirmed else {
+              let paid = charges.first(where: { $0.id == move.chargeId }), paid.status != .skipped else {
             moving[seriesId] = nil
             return
         }
         // Ya está en su día, o el cambio llegó y aún no se ha leído: lo quita `forgetSettled`.
         guard paid.dueOn != item.startsOn else { return }
+        if paid.isPending {
+            await moveCharges(of: item)
+            if charges.contains(where: { $0.id == paid.id && $0.isPending }) { throw AppError.network }
+            moving[seriesId] = nil
+            return
+        }
         guard let moved = try await charge(of: item, on: item.startsOn, amount: paid.amount) else { throw AppError.network }
         if moved.status != .confirmed { try await change(moved, to: .confirmed, movement: paid.transactionId) }
         try await change(paid, to: .skipped)
         moving[seriesId] = nil
     }
 
-    /// Acaba el cambio de día que esa serie tuviera a medias, con los cargos recién leídos. Lanza si no puede. False si no había.
+    /// Acaba el cambio de día que esa serie tuviera a medias. Lanza si no puede. False si no había. Se vuelve a leer todo: si se
+    /// perdió la respuesta, aquí la serie sigue en el día viejo.
     private func finishPendingMove(_ seriesId: UUID) async throws -> Bool {
         guard moving[seriesId] != nil else { return false }
+        let turn = nextTurn()
+        store(try await recurringService.recurringSeries(in: household.id), in: \.series, turn: turn)
         await reloadCharges()
         try await finishMove(seriesId)
         return true

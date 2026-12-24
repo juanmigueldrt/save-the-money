@@ -47,6 +47,7 @@ actor ServidorCortado: RecurringService {
     init(_ real: InMemoryBackend) { self.real = real }
 
     func corta(_ paso: Paso, _ corte: Corte?) { cortes[paso] = corte }
+    /// Solo se para la primera vez: las siguientes pasan.
     func para(_ paso: Paso, en parada: Parada) { paradas[paso] = parada }
     func olvidaVeces() { veces = [:] }
 
@@ -54,9 +55,10 @@ actor ServidorCortado: RecurringService {
     private func pasa<Output: Sendable>(_ paso: Paso, _ llamada: @Sendable () async throws -> Output) async throws -> Output {
         veces[paso, default: 0] += 1
         if case .antes(let error) = cortes[paso] { throw error }
-        if paso != .leer { await paradas[paso]?.pasa() }
+        let parada = paradas.removeValue(forKey: paso)
+        if paso != .leer { await parada?.pasa() }
         let hecho = try await llamada()
-        if paso == .leer { await paradas[paso]?.pasa() }
+        if paso == .leer { await parada?.pasa() }
         if case .despues = cortes[paso] { throw AppError.network }
         return hecho
     }
