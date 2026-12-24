@@ -2,6 +2,7 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.components.Tab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,9 +27,9 @@ class NavTest {
     fun tabAndResetStartANewStack() {
         val nav = Nav(Route.IniciarSesion)
         nav.go(Route.CrearCuenta)
-        nav.tab(Tab.Metas)
-        assertEquals(listOf<Route>(Route.Metas), nav.stack)
-        nav.go(Route.Meta("g1"))
+        nav.tab(Tab.Pagos)
+        assertEquals(listOf<Route>(Route.Pagos), nav.stack)
+        nav.go(Route.FormPagoFijo("s1"))
         nav.reset(Route.IniciarSesion)
         assertEquals(listOf<Route>(Route.IniciarSesion), nav.stack)
     }
@@ -42,6 +43,8 @@ class NavTest {
             Route.FormMovimiento(accountId = "a1", transfer = true, toAccountId = "t1", cardPayment = true),
             Route.FormMovimiento(movementId = "m1"),
             Route.FormMovimiento(),
+            Route.FormMovimiento(income = true),
+            Route.FormPagoFijo(kind = RecurringKind.Essential),
             Route.FormCuenta(kind = AccountKind.CreditCard),
             Route.FormCuenta("a1"),
             Route.Tarjeta(null),
@@ -78,7 +81,7 @@ class NavTest {
         assertNull("le falta el id", Route.decode("6"))
         assertNull("le sobra un argumento", Route.decode("4|a"))
         assertNull(Route.decode("9|a1|NoExiste"))
-        assertNull(Route.decode("7||||"))
+        assertNull(Route.decode("7|||||"))
 
         val restaurada = Nav.Saver.restore(arrayListOf("4", "99", "6|a1"))!!
         assertEquals(listOf(Route.Inicio, Route.Cuenta("a1")), restaurada.stack)
@@ -86,9 +89,10 @@ class NavTest {
     }
 
     private fun conArgumentos(n: Int): String = when (n) {
-        7 -> "7|m1|a1|false|t1|false"
+        7 -> "7|m1|a1|false|t1|false|true"
         9 -> "9|a1|Savings"
         13 -> "13|t1|m1"
+        21 -> "21|s1|Income"
         else -> "$n|x1"
     }
 }

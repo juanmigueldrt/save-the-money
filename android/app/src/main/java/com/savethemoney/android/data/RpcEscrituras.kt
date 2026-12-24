@@ -1,6 +1,7 @@
 package com.savethemoney.android.data
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -253,4 +254,46 @@ internal object RpcEscrituras {
     )
 
     fun updatePlan(plan: InvestmentPlan) = RpcCall("update_investment_plan", plan.params().with("seen", plan.updatedAt))
+
+    private fun Dashboard.widgetList() = JsonArray(
+        widgets.map {
+            buildJsonObject {
+                put("id", it.id)
+                put("kind", it.kind)
+                put("size", Json.encodeToJsonElement(it.size))
+                put("settings", it.settings)
+            }
+        },
+    )
+
+    fun createDashboard(dashboard: Dashboard) = RpcCall(
+        "create_dashboard",
+        buildJsonObject {
+            put("dashboard", dashboard.id)
+            put("household", dashboard.householdId)
+            put("label", dashboard.trimmedName)
+            put("place", dashboard.position)
+            put("widgets", dashboard.widgetList())
+        },
+    )
+
+    /** Solo el nombre: con `place` nulo, el servidor deja la posición que había. */
+    fun renameDashboard(dashboard: Dashboard) = RpcCall(
+        "update_dashboard",
+        buildJsonObject {
+            put("dashboard", dashboard.id)
+            put("seen", dashboard.updatedAt)
+            put("label", dashboard.trimmedName)
+            put("place", null as String?)
+        },
+    )
+
+    fun saveDashboardWidgets(dashboard: Dashboard) = RpcCall(
+        "save_dashboard_widgets",
+        buildJsonObject {
+            put("dashboard", dashboard.id)
+            put("seen", dashboard.updatedAt)
+            put("widgets", dashboard.widgetList())
+        },
+    )
 }

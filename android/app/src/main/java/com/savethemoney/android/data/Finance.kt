@@ -467,6 +467,27 @@ interface FinanceService {
     suspend fun creditScores(): List<CreditScore>
     suspend fun addCreditScore(score: CreditScore): CreditScore
     suspend fun deleteCreditScore(scoreId: String)
+
+    /** Los paneles propios del hogar, en el orden de «Mis paneles», con sus tarjetas en orden. */
+    suspend fun dashboards(householdId: String): List<Dashboard>
+
+    /**
+     * Crea un panel con sus tarjetas (RPC `create_dashboard`). Repetirlo devuelve el guardado **sin tocar sus tarjetas**; con otro
+     * nombre falla con [TransferDraft.STORED_WITH_OTHER_DATA]. Como los otros cambios, devuelve el panel con su versión nueva.
+     */
+    suspend fun createDashboard(dashboard: Dashboard): Dashboard
+
+    /** Cambia el nombre si el panel sigue en la versión leída; si no, [AppError.MovementChanged]. */
+    suspend fun renameDashboard(dashboard: Dashboard): Dashboard
+
+    /**
+     * Sustituye todas las tarjetas del panel, con la misma regla de versión. Una que estuviera en otro panel propio se mueve a
+     * este, y aquel cambia de versión.
+     */
+    suspend fun saveDashboardWidgets(dashboard: Dashboard): Dashboard
+
+    /** Borra el panel con sus tarjetas, nunca los datos que enseñan. Repetirlo no falla. */
+    suspend fun deleteDashboard(id: String)
 }
 
 /**
@@ -557,10 +578,13 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     }
 
     /** Como el servidor: borra solo lo tuyo de ese hogar y te repone tus categorías de partida. */
-    override suspend fun resetHousehold(householdId: String) = purgeData(creator(householdId), householdId)
+    override suspend fun resetHousehold(householdId: String) = purgeData(creator(householdId), householdId, withDashboards = false)
 
-    /** Borra todo lo que [user] creó en ese hogar, como `private.purge_member_data` en el servidor. */
-    internal fun purgeData(user: String?, householdId: String) {
+    /**
+     * Borra todo lo que [user] creó en ese hogar, como `private.purge_member_data` en el servidor. «Empezar de cero» deja los
+     * paneles: son cómo quiere ver la app, no datos.
+     */
+    internal fun purgeData(user: String?, householdId: String, withDashboards: Boolean = true) {
         val mine = { id: String -> creators[id] == user }
         fun <T> MutableList<T>.dropMine(household: (T) -> String, id: (T) -> String) = removeAll { household(it) == householdId && mine(id(it)) }
         accounts.dropMine({ it.householdId }, { it.id })
@@ -580,6 +604,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         prices.dropMine({ it.householdId }, { it.id })
         trades.dropMine({ it.householdId }, { it.id })
         plans.dropMine({ it.householdId }, { it.id })
+        if (withDashboards) dashboards.dropMine({ it.householdId }, { it.id })
     }
 
     /** Las cuentas, categorías y movimientos que [user] creó en ese hogar: lo que exporta quien ha sido quitado. */
@@ -898,6 +923,51 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     override suspend fun deleteExtraBudget(id: String) {
         val budget = extras.firstOrNull { it.id == id } ?: return
         if (mine(budget.householdId)(id)) extras.removeAll { it.id == id }
+    }
+
+    private val dashboards = mutableListOf<Dashboard>()
+
+    override suspend fun dashboards(householdId: String): List<Dashboard> {
+        val mine = mine(householdId)
+        return dashboards.filter { it.householdId == householdId && mine(it.id) }.sortedBy { it.position }
+    }
+
+    override suspend fun createDashboard(dashboard: Dashboard): Dashboard {
+        val user = creator(dashboard.householdId)
+        dashboard.issue?.let(::fail)
+        replayed(dashboards.firstOrNull { it.id == dashboard.id }, dashboard.id, mine(dashboard.householdId)) {
+            it.householdId == dashboard.householdId && it.name == dashboard.trimmedName
+        }?.let { return it }
+        return dashboard.copy(name = dashboard.trimmedName, updatedAt = nextVersion()).also {
+            dashboards += it
+            creators[it.id] = user
+        }
+    }
+
+    private suspend fun changeDashboard(dashboard: Dashboard, change: (Dashboard) -> Dashboard): Dashboard {
+        dashboard.issue?.let(::fail)
+        val stored = requireCurrent(dashboards.firstOrNull { it.id == dashboard.id }, dashboard.id, { it.householdId }, { it.updatedAt }, dashboard.updatedAt)
+        val saved = change(stored).copy(updatedAt = nextVersion())
+        dashboards.replaceAll { if (it.id == saved.id) saved else it }
+        return saved
+    }
+
+    override suspend fun renameDashboard(dashboard: Dashboard) = changeDashboard(dashboard) { it.copy(name = dashboard.trimmedName) }
+
+    override suspend fun saveDashboardWidgets(dashboard: Dashboard): Dashboard {
+        val saved = changeDashboard(dashboard) { it.copy(widgets = dashboard.widgets) }
+        // «Pasar a otro panel»: la tarjeta sale del que la tenía, que cambia de versión.
+        val moved = saved.widgets.map { it.id }.toSet()
+        dashboards.replaceAll { d ->
+            if (d.id != saved.id && d.widgets.any { it.id in moved }) d.copy(widgets = d.widgets.filter { it.id !in moved }, updatedAt = nextVersion()) else d
+        }
+        return saved
+    }
+
+    override suspend fun deleteDashboard(id: String) {
+        val householdId = dashboards.firstOrNull { it.id == id }?.householdId ?: return
+        val mine = mine(householdId)
+        dashboards.removeAll { it.id == id && mine(it.id) }
     }
 
     override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {
