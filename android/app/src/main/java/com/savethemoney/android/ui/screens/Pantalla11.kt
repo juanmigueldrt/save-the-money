@@ -333,7 +333,7 @@ private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCar
                 action.run {
                     val valor = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
                     val origen = desde ?: throw AppError.InvalidInput(resources.getString(R.string.tarjeta_elige_la_cuenta))
-                    pago.apunta(finance, origen, cuenta, dia, valor)
+                    pago.apunta(finance, origen, cuenta, dia, valor, resources.getString(R.string.tarjeta_el_pago_anterior_si_se_guardo))
                     onDismiss()
                 }
             },
@@ -343,13 +343,24 @@ private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCar
     if (eligeDia) SelectorFecha(dia, { dia = it }) { eligeDia = false }
 }
 
-/** El pago que se está apuntando. Su id solo cambia cuando ya está guardado: repetirlo tras un fallo de red no lo apunta dos veces. */
+/**
+ * El pago que se está apuntando. Su id solo cambia cuando ya está guardado: repetirlo tras un fallo de red no lo apunta dos
+ * veces. Si se perdió la respuesta y ahora se manda otro importe o día, el servidor contesta que ese id ya está guardado con
+ * otros datos: el pago anterior sí entró. Se dice con [yaGuardado] y el que se está escribiendo pasa a ser otro pago.
+ */
 internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString()) {
     var id = id
         private set
 
-    suspend fun apunta(finance: FinanceModel, desde: String, tarjeta: Account, dia: LocalDate, importe: Long) {
-        finance.transfer(pagoDeTarjeta(id, desde, tarjeta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, importe))
+    suspend fun apunta(finance: FinanceModel, desde: String, tarjeta: Account, dia: LocalDate, importe: Long, yaGuardado: String) {
+        try {
+            // Si falla también recarga: el pago anterior se ve detrás del aviso.
+            finance.transfer(pagoDeTarjeta(id, desde, tarjeta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, importe))
+        } catch (e: AppError) {
+            if (e.message != TransferDraft.STORED_WITH_OTHER_DATA) throw e
+            id = UUID.randomUUID().toString()
+            throw AppError.InvalidInput(yaGuardado)
+        }
         id = UUID.randomUUID().toString()
     }
 
