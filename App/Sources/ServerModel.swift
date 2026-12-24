@@ -1,6 +1,9 @@
 import Foundation
 import STMCore
 import STMData
+#if os(iOS)
+import UIKit
+#endif
 
 /// Lo que comparten los modelos de la app al hablar con el servidor: el error en español para la pantalla,
 /// qué pasa si la tarea se cancela y qué respuesta gana cuando dos lecturas se cruzan.
@@ -129,5 +132,23 @@ extension ServerModel {
     static func message(for error: any Error) -> String? {
         if Task.isCancelled || error is CancellationError { return nil }
         return (error as? AppError)?.text ?? AppError.unknown("").errorDescription
+    }
+}
+
+/// Una escritura de varios pasos: si la app pasa a segundo plano a mitad, el sistema le da tiempo para acabarla. En Mac no se para.
+@MainActor
+final class BackgroundTime {
+    #if os(iOS)
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() { id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.end() } }
+    #endif
+
+    func end() {
+        #if os(iOS)
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+        #endif
     }
 }
