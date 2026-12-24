@@ -592,6 +592,177 @@ class SessionTest {
         assertEquals("no se borra nada del móvil", 0, borrados)
     }
 
+    // ORC-450: otra cuenta en medio, y lo que queda de una cuenta borrada.
+
+    private suspend fun lentoConBea(falla: Boolean = false): Lento = lento(falla).also {
+        it.memory.signOut()
+        it.memory.signUp(Username.parse("bea").getOrThrow(), "secreto456", null)
+        it.memory.signIn(Username.parse("ana").getOrThrow(), "secreto123")
+    }
+
+    /** Con [pide] ya enviada se sale de la pantalla, se cierra la sesión y entra Bea; después contesta el servidor. */
+    private suspend fun entraBea(backend: Lento, session: Session, alSalir: () -> Unit = {}, pide: suspend () -> Unit) = coroutineScope {
+        val dialogo = launch { pide() }
+        backend.llega.await()
+        dialogo.cancelAndJoin()
+        val cambio = launch {
+            session.signOut()
+            alSalir()
+            session.signIn("bea", "secreto456")
+        }
+        repeat(5) { yield() }
+        assertEquals("espera su turno", "ana", session.profile?.username)
+        backend.sigue.complete(Unit)
+        cambio.join()
+        escrituras.children.toList().forEach { it.join() }
+    }
+
+    private suspend fun puedeEntrar(memory: InMemoryBackend, usuario: String, clave: String) =
+        runCatching { memory.signIn(Username.parse(usuario).getOrThrow(), clave) }.isSuccess
+
+    @Test
+    fun elBorradoDeUnaCuentaNoCaeSobreLaSiguiente() = runBlocking {
+        val backend = lentoConBea()
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true, borrarLocal = { borrados++ })
+        session.refresh()
+
+        entraBea(backend, session) { session.deleteAccount("secreto123") }
+
+        assertEquals("bea", session.profile?.username)
+        assertEquals(session.profile?.id, backend.currentUserId())
+        assertEquals("solo lo de Ana, antes de entrar Bea", 1, borrados)
+        assertNull(session.accountError)
+        assertFalse(puedeEntrar(backend.memory, "ana", "secreto123"))
+        assertTrue(puedeEntrar(backend.memory, "bea", "secreto456"))
+    }
+
+    @Test
+    fun siElBorradoFallaSeCierraLaSesionYSeDiceAlSalir() = runBlocking {
+        val backend = lentoConBea(falla = true)
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true)
+        session.refresh()
+        var aviso: String? = null
+
+        entraBea(backend, session, { aviso = session.signOutNotice }) { session.deleteAccount("secreto123") }
+
+        assertTrue("se dice al salir: $aviso", aviso.orEmpty().contains(AppError.Network.message))
+        assertEquals("bea", session.profile?.username)
+        assertNull("no es de Bea", session.accountError)
+        assertNull(session.signOutNotice)
+        assertTrue(puedeEntrar(backend.memory, "ana", "secreto123"))
+    }
+
+    @Test
+    fun elCambioDeContrasenaNoCaeSobreLaSiguiente() = runBlocking {
+        val backend = lentoConBea()
+        val session = Session(backend, InMemoryFinance(backend.memory), isDemo = true)
+        session.refresh()
+
+        entraBea(backend, session) { session.changePassword(otraClave) }
+
+        assertEquals("bea", session.profile?.username)
+        assertFalse("no es de Bea", session.passwordChanged)
+        assertTrue(puedeEntrar(backend.memory, "ana", "otra-contrasena-1"))
+        assertTrue(puedeEntrar(backend.memory, "bea", "secreto456"))
+    }
+
+    @Test
+    fun pedirElBorradoDosVecesLoHaceUna() = runBlocking {
+        val lento = lento()
+        var pedidos = 0
+        val backend = object : Backend by lento {
+            override suspend fun deleteAccount(currentPassword: String) {
+                pedidos++
+                lento.deleteAccount(currentPassword)
+            }
+        }
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(lento.memory), isDemo = true, borrarLocal = { borrados++ })
+        session.refresh()
+
+        val primera = launch { session.deleteAccount("secreto123") }
+        lento.llega.await()
+        primera.cancelAndJoin()
+        val segunda = launch { session.deleteAccount("secreto123") }
+        repeat(5) { yield() }
+        lento.sigue.complete(Unit)
+        segunda.join()
+
+        assertEquals(1, pedidos)
+        assertEquals(1, borrados)
+        assertEquals(Session.State.SignedOut, session.state)
+        assertNull(session.accountError)
+    }
+
+    /** El servidor la borra, pero la respuesta no llega: ni es un fallo ni, al reintentar, otra contraseña. */
+    @Test
+    fun siSePierdeLaRespuestaSeCompruebaQueLaCuentaYaNoExiste() = runBlocking {
+        for (error in listOf(AppError.Network, AppError.WrongCurrentPassword)) {
+            val memory = InMemoryBackend()
+            memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+            memory.createHousehold("Casa de prueba")
+            val backend = object : Backend by memory {
+                override suspend fun deleteAccount(currentPassword: String) = throw error
+                override suspend fun accountExists() = false
+            }
+            val olvidados = mutableListOf<String>()
+            var borrados = 0
+            val session = Session(backend, InMemoryFinance(memory), isDemo = true, borrarLocal = { borrados++ }, olvidaHogar = { olvidados += it })
+            session.refresh()
+            val ana = session.profile!!.id
+
+            session.deleteAccount("secreto123")
+
+            assertEquals(Session.State.SignedOut, session.state)
+            assertEquals(1, borrados)
+            assertEquals("el hogar que eligió", listOf(ana), olvidados)
+            assertNull("tampoco queda la sesión", memory.currentUserId())
+            assertNull(session.signOutNotice)
+        }
+    }
+
+    @Test
+    fun siNoSePuedeComprobarElBorradoSigueSiendoUnFallo() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        val backend = object : Backend by memory {
+            override suspend fun deleteAccount(currentPassword: String) = throw AppError.Network
+            override suspend fun accountExists() = throw AppError.Network
+        }
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(memory), isDemo = true, borrarLocal = { borrados++ })
+        session.refresh()
+
+        assertEquals(AppError.Network, runCatching { session.deleteAccount("secreto123") }.exceptionOrNull())
+        assertEquals("ana", session.profile?.username)
+        assertEquals(0, borrados)
+    }
+
+    /** La app se cerró tras borrar el servidor la cuenta: al abrirla no quedan sus avisos, con la sesión guardada o sin ella. */
+    @Test
+    fun alArrancarSinCuentaSeBorraLoQueQuedaba() = runBlocking {
+        var borrados = 0
+        val sinSesion = Session(InMemoryBackend(), InMemoryFinance(), isDemo = true, borrarLocal = { borrados++ })
+        sinSesion.start()
+        assertEquals(Session.State.SignedOut, sinSesion.state)
+        assertEquals(1, borrados)
+
+        val memory = InMemoryBackend()
+        val ana = memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        val borrada = object : Backend by memory {
+            override suspend fun myProfile() = throw AppError.Unknown("app")
+            override suspend fun accountExists() = false
+        }
+        val olvidados = mutableListOf<String>()
+        val conSesion = Session(borrada, InMemoryFinance(), isDemo = true, borrarLocal = { borrados++ }, olvidaHogar = { olvidados += it })
+        conSesion.start()
+        assertEquals(Session.State.SignedOut, conSesion.state)
+        assertEquals(2, borrados)
+        assertEquals(listOf(ana), olvidados)
+        assertNull(memory.currentUserId())
+    }
+
     /** Al abrir la app se enseña el panel en «Cargando», pero las demás pantallas no se ven hasta que está todo. */
     @Test
     fun alAbrirSeVeQueCargaYLasFinanzasLleganEnteras() = runBlocking {

@@ -26,6 +26,9 @@ interface Backend {
      * No se puede deshacer. Comprueba antes la contraseña: si no es, lanza [AppError.WrongCurrentPassword] y no borra nada.
      */
     suspend fun deleteAccount(currentPassword: String)
+
+    /** Si la cuenta de la sesión abierta sigue existiendo en el servidor. Lanza si no se puede saber. */
+    suspend fun accountExists(): Boolean
     suspend fun signOut()
 
     suspend fun myProfile(): Profile
@@ -151,6 +154,8 @@ class InMemoryBackend(private val now: () -> Instant = Instant::now) : Backend {
         users -= user
         currentUser = null
     }
+
+    override suspend fun accountExists(): Boolean = requireUser() in users
 
     override suspend fun signOut() { currentUser = null }
 

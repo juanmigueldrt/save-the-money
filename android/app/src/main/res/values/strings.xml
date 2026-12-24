@@ -443,7 +443,7 @@
     <string name="presupuesto_no_llega">No llega tu presupuesto</string>
     <string name="presupuesto_reparto">Reparto %1$s</string>
     <string name="presupuesto_aun_no_hay">Aún no hay presupuesto</string>
-    <string name="presupuesto_mientras_tanto">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
+    <string name="presupuesto_mientras_tanto" formatted="false">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
     <string name="presupuesto_partir_del_de">Partir del de %1$s</string>
     <string name="presupuesto_tus_cifras">Tus cifras</string>
     <string name="presupuesto_ingresos_del_periodo">Ingresos del periodo</string>

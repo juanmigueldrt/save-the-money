@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -113,6 +114,11 @@ class SupabaseBackend(url: String, anonKey: String) : Backend {
             runCatching { client.auth.clearSession() }
         }
         Unit
+    }
+
+    // El token sigue valiendo un rato aunque se borre el usuario; su fila de `profiles` se borra con él y la propia siempre se puede leer.
+    override suspend fun accountExists(): Boolean = mapped {
+        client.from("profiles").select(Columns.raw("id")) { filter { eq("id", userId()) } }.decodeList<JsonObject>().isNotEmpty()
     }
 
     // supabase-kt 3.2.6 solo borra la sesión local si la llamada al servidor sale bien:
