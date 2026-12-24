@@ -33,6 +33,12 @@ extension WidgetKind {
         case .payments: String(localized: "Pagos")
         case .budget: String(localized: "Presupuesto")
         case .cards: String(localized: "Tarjetas")
+        case .loans: AppSection.loans.title
+        case .compare: AppSection.compare.title
+        case .savings: AppSection.goals.title
+        case .savingsPot: String(localized: "Junta, bote común")
+        case .savingsTurns: String(localized: "Junta por turnos")
+        case .subscriptions: AppSection.subscriptions.title
         }
     }
 
@@ -42,6 +48,12 @@ extension WidgetKind {
         case .payments: String(localized: "Mes, semana o próximo pago")
         case .budget: String(localized: "Lo que queda")
         case .cards: String(localized: "Gasto y próximo cargo")
+        case .loans: String(localized: "Me deben y debo")
+        case .compare: String(localized: "Este mes y el anterior")
+        case .savings: String(localized: "Metas y juntas")
+        case .savingsPot: String(localized: "Tu parte y lo que queda")
+        case .savingsTurns: String(localized: "A quién le toca y cuándo cobras")
+        case .subscriptions: String(localized: "Por precio")
         }
     }
 
@@ -51,6 +63,11 @@ extension WidgetKind {
         case .payments: AppSection.payments.systemImage
         case .budget: AppSection.budget.systemImage
         case .cards: AppSection.creditCards.systemImage
+        case .loans: AppSection.loans.systemImage
+        case .compare: AppSection.compare.systemImage
+        case .savings: AppSection.goals.systemImage
+        case .savingsPot, .savingsTurns: "person.2"
+        case .subscriptions: AppSection.subscriptions.systemImage
         }
     }
 
@@ -60,6 +77,18 @@ extension WidgetKind {
         case .payments: .payments
         case .budget: .budget
         case .cards: .creditCards
+        case .loans: .loans
+        case .compare: .compare
+        case .savings, .savingsPot, .savingsTurns: .goals
+        case .subscriptions: .subscriptions
+        }
+    }
+
+    var skeleton: SkeletonShape {
+        switch self {
+        case .payments: .days
+        case .compare: .bars
+        case .totalBalance, .budget, .cards, .loans, .savings, .savingsPot, .savingsTurns, .subscriptions: .figures
         }
     }
 

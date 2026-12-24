@@ -99,6 +99,9 @@
         }
       }
     },
+    "¿Borrar el préstamo de %@?" : {
+
+    },
     "¿Borrar esta aportación?" : {
 
     },
@@ -126,13 +129,22 @@
     "¿Borrar la transferencia?" : {
 
     },
+    "¿Cómo será?" : {
+
+    },
     "¿Hacer propietario a %@?" : {
 
     },
     "¿No tienes cuenta? Crear una" : {
 
     },
+    "¿Qué pones tú?" : {
+
+    },
     "¿Qué quieres hacer con este pago fijo?" : {
+
+    },
+    "¿Quién cobra cuándo?" : {
 
     },
     "¿Quieres cambiar también su categoría a «%@»?" : {
@@ -218,6 +230,16 @@
         }
       }
     },
+    "%@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ %@: %@" : {
       "localizations" : {
         "es" : {
@@ -227,6 +249,9 @@
           }
         }
       }
+    },
+    "%@ al año." : {
+
     },
     "%@ al día de media · %lld movimientos" : {
       "localizations" : {
@@ -248,8 +273,21 @@
         }
       }
     },
+    "%@ de cada año" : {
+
+    },
     "%@ de más" : {
 
+    },
+    "%@ e %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ e %2$@"
+          }
+        }
+      }
     },
     "%@ en %lld meses · %@" : {
       "localizations" : {
@@ -264,6 +302,18 @@
     "%@ en los próximos 12 meses" : {
 
     },
+    "%@ entra lo mismo que sale" : {
+
+    },
+    "%@ entra más de lo que sale" : {
+
+    },
+    "%@ más" : {
+
+    },
+    "%@ menos" : {
+
+    },
     "%@ participaciones · %@" : {
       "localizations" : {
         "es" : {
@@ -274,12 +324,98 @@
         }
       }
     },
+    "%@ sale más de lo que entra" : {
+
+    },
+    "%@ va por el día %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ va por el día %2$lld."
+          }
+        }
+      }
+    },
+    "%@ y %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ y %2$@"
+          }
+        }
+      }
+    },
+    "%@ y %lld más" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ y %2$lld más"
+          }
+        }
+      }
+    },
     "%@, %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, hasta el día %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, hasta el día %2$lld"
+          }
+        }
+      }
+    },
+    "%@: %@ las dos veces." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@ las dos veces."
+          }
+        }
+      }
+    },
+    "%@: %@ y %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@ y %3$@."
+          }
+        }
+      }
+    },
+    "%@: aún no ha llegado" : {
+
+    },
+    "%@: ingresos %@, gastos %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: ingresos %2$@, gastos %3$@"
+          }
+        }
+      }
+    },
+    "%@. Es el turno %lld de %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. Es el turno %2$lld de %3$lld."
           }
         }
       }
@@ -409,6 +545,9 @@
     "%lld movimientos importados." : {
 
     },
+    "%lld personas" : {
+
+    },
     "%lld planes activos" : {
       "localizations" : {
         "es" : {
@@ -442,6 +581,62 @@
     },
     "%lld por confirmar" : {
 
+    },
+    "%lld préstamos pendientes" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos pendientes"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamo pendiente"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos pendientes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld préstamos vencidos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos vencidos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamo vencido"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld préstamos vencidos"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld seleccionados" : {
       "localizations" : {
@@ -530,6 +725,19 @@
         }
       }
     },
+    "%lld, la próxima el %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld, la próxima el %2$@"
+          }
+        }
+      }
+    },
+    "%lld, la próxima hoy" : {
+
+    },
     "%lld×%lld" : {
       "localizations" : {
         "es" : {
@@ -555,7 +763,13 @@
     "4K9 Q2X" : {
 
     },
+    "5 personas ponen 50,00 € al mes. Cada mes una cobra 250,00 €. En 5 meses han cobrado todas." : {
+
+    },
     "10" : {
+
+    },
+    "15 días" : {
 
     },
     "500,00" : {
@@ -571,22 +785,84 @@
         }
       }
     },
+    "A %lld personas." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A %lld personas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A una persona."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A %lld personas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "A este ritmo, en %@" : {
+
+    },
+    "A este ritmo, en %@ de %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A este ritmo, en %1$@ de %2$@"
+          }
+        }
+      }
+    },
     "A final de año" : {
 
     },
     "A las %lld:00" : {
 
     },
+    "A quién le toca y cuándo cobras" : {
+
+    },
     "Abonos (ingresos)" : {
 
     },
+    "Abre el calendario" : {
+
+    },
+    "Abre para editarla" : {
+
+    },
     "Abre Save the Money en la pantalla de nuevo gasto, vacía." : {
+
+    },
+    "Abre sus opciones" : {
 
     },
     "Abrir %@\nCon el teclado: Intro abre, ⌥ y flechas mueven, ⌥ 1, 2 y 3 cambian el tamaño." : {
 
     },
     "Aceptar" : {
+
+    },
+    "Acordado: %@" : {
+
+    },
+    "Acordasteis el %@." : {
+
+    },
+    "Acordasteis hoy." : {
 
     },
     "Activo" : {
@@ -601,10 +877,19 @@
     "Además se crea un pago fijo con esta tarjeta. Los próximos cargos saldrán como pendientes de confirmar." : {
 
     },
+    "Agua" : {
+
+    },
+    "Ahora cobras tú" : {
+
+    },
     "Ahora llevan: " : {
 
     },
     "Ahora no" : {
+
+    },
+    "Ahora no te llegará: enciende «Avisos de pagos fijos» en Más opciones." : {
 
     },
     "Ahora suma %lld %%. Tiene que sumar 100 %%." : {
@@ -631,8 +916,45 @@
     "Al abrir la app y al volver tras más de un minuto fuera. " : {
 
     },
+    "Al año" : {
+
+    },
     "Al menos %lld caracteres" : {
 
+    },
+    "al mes" : {
+
+    },
+    "Al mes" : {
+
+    },
+    "al mes · son %lld" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · son %lld"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · es %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "al mes · son %lld"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "al mes en %@%@" : {
       "localizations" : {
@@ -677,6 +999,12 @@
     "Añade una tarjeta de crédito en Cuentas para marcar compras con tarjeta." : {
 
     },
+    "Añade una y verás cuánto suman al mes." : {
+
+    },
+    "Añade una y verás el total." : {
+
+    },
     "Añade una y verás qué te cobran." : {
 
     },
@@ -701,10 +1029,16 @@
     "Añadir etiquetas, p. ej. viaje" : {
 
     },
+    "Añadir gasto" : {
+
+    },
     "Añadir otro activo" : {
 
     },
     "Añadir pago" : {
+
+    },
+    "Añadir suscripción" : {
 
     },
     "Añadir tarjeta" : {
@@ -714,6 +1048,15 @@
 
     },
     "Añadir widget" : {
+
+    },
+    "Año" : {
+
+    },
+    "Anual" : {
+
+    },
+    "Anuales" : {
 
     },
     "Anular" : {
@@ -746,6 +1089,27 @@
     "Aportaciones automáticas" : {
 
     },
+    "Aportado" : {
+
+    },
+    "Aportar" : {
+
+    },
+    "Aportar %@" : {
+
+    },
+    "Aportar a %@" : {
+
+    },
+    "Aportas %@ al mes" : {
+
+    },
+    "Aporte de %@ borrado" : {
+
+    },
+    "Aporte de cada persona" : {
+
+    },
     "Apunta al QR de tu pareja." : {
 
     },
@@ -753,6 +1117,18 @@
 
     },
     "Apunta el score que te da tu banco o tu proveedor para ver cómo evoluciona." : {
+
+    },
+    "Apunta lo que pones en un bote común o por turnos." : {
+
+    },
+    "Apunta lo que pones." : {
+
+    },
+    "Apunta lo que prestes o te presten para no perder la fecha." : {
+
+    },
+    "Apunta lo que prestes." : {
 
     },
     "Apunta primero el precio de hoy para calcular la compra." : {
@@ -773,6 +1149,9 @@
     "Apuntar precio" : {
 
     },
+    "Apuntar préstamo" : {
+
+    },
     "Apuntar score" : {
 
     },
@@ -780,6 +1159,12 @@
 
     },
     "Apuntarlo como pendiente al llegar el día" : {
+
+    },
+    "Archivada: %@" : {
+
+    },
+    "Archivadas" : {
 
     },
     "Archivadas (%lld)" : {
@@ -806,13 +1191,34 @@
     "Arrastre y avisos" : {
 
     },
+    "Atrás" : {
+
+    },
+    "Atrasado" : {
+
+    },
     "Aún no cuentan en tus saldos ni en el presupuesto." : {
+
+    },
+    "Aún no está devuelto" : {
+
+    },
+    "Aún no ha llegado" : {
 
     },
     "Aún no has apuntado ningún precio" : {
 
     },
+    "Aún no hay gastos" : {
+
+    },
     "Aún no hay gastos en los periodos anteriores para proponer límites." : {
+
+    },
+    "Aún no hay ingresos" : {
+
+    },
+    "Aún no hay movimientos" : {
 
     },
     "Aún no hay presupuesto para este periodo. Mientras tanto, se reparten los ingresos reales con 50/30/20." : {
@@ -821,7 +1227,16 @@
     "Aún no hay presupuesto para este periodo. Puedes partir del de %@." : {
 
     },
+    "Aún no hay qué comparar" : {
+
+    },
     "Aún no hay tarjetas" : {
+
+    },
+    "Aún no me ha llegado" : {
+
+    },
+    "Automático" : {
 
     },
     "Avisarme al %lld %% del límite" : {
@@ -848,6 +1263,9 @@
     "Ayer" : {
 
     },
+    "Bajar: %@" : {
+
+    },
     "Base del reparto (ingresos reales)" : {
 
     },
@@ -860,7 +1278,7 @@
     "Bloqueada, esconde todas sus ventanas. " : {
 
     },
-    "Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo." : {
+    "Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo." : {
 
     },
     "Borra tu usuario y todo lo que has apuntado. Pide la contraseña y no se puede deshacer." : {
@@ -893,6 +1311,9 @@
     "Borrar datos y empezar de cero" : {
 
     },
+    "Borrar este aporte" : {
+
+    },
     "Borrar los dos movimientos" : {
 
     },
@@ -911,6 +1332,9 @@
     "Borrar movimiento" : {
 
     },
+    "Borrar panel" : {
+
+    },
     "Borrar plan" : {
 
     },
@@ -926,6 +1350,9 @@
     "Borrarlo con sus pendientes" : {
 
     },
+    "Bote común" : {
+
+    },
     "Buscar" : {
 
     },
@@ -935,6 +1362,12 @@
     "Cada" : {
 
     },
+    "Cada cuánto" : {
+
+    },
+    "Cada cuánto aportas" : {
+
+    },
     "Cada día" : {
 
     },
@@ -942,6 +1375,21 @@
 
     },
     "Cada hogar tiene sus propias cuentas y presupuestos. Este dispositivo recuerda cuál abriste." : {
+
+    },
+    "Cada mes cobra una persona." : {
+
+    },
+    "Cada mes entra más de lo que sale" : {
+
+    },
+    "Cada mes sale más de lo que entra" : {
+
+    },
+    "Cada nombre puede tener como mucho %lld letras." : {
+
+    },
+    "Cada uno pone lo mismo y cada vez cobra una persona." : {
 
     },
     "Caduca %@" : {
@@ -963,6 +1411,12 @@
 
     },
     "Cambiar el nombre del hogar" : {
+
+    },
+    "Cambiar el orden" : {
+
+    },
+    "Cambiar fecha" : {
 
     },
     "Cambiar la categoría" : {
@@ -1004,7 +1458,16 @@
     "Cartera y aportaciones automáticas" : {
 
     },
+    "Casa" : {
+
+    },
     "Casa de %@" : {
+
+    },
+    "Casi igual" : {
+
+    },
+    "Casi lo mismo" : {
 
     },
     "Categoría" : {
@@ -1025,13 +1488,25 @@
     "Cerrar sesión" : {
 
     },
+    "Ciclo" : {
+
+    },
+    "Cierra el calendario" : {
+
+    },
     "Clase" : {
+
+    },
+    "Cobra cada persona" : {
 
     },
     "Cobras en" : {
 
     },
     "Cobro" : {
+
+    },
+    "Coche" : {
 
     },
     "Código copiado" : {
@@ -1053,6 +1528,9 @@
 
     },
     "Coma (,)" : {
+
+    },
+    "Comida" : {
 
     },
     "Comisión" : {
@@ -1079,6 +1557,12 @@
     "Cómo te verá tu pareja" : {
 
     },
+    "Comparar" : {
+
+    },
+    "Comparar · %@" : {
+
+    },
     "Compartida con el hogar" : {
 
     },
@@ -1089,6 +1573,9 @@
 
     },
     "Compartir enlace" : {
+
+    },
+    "Compartir la comparación" : {
 
     },
     "Compartir o imprimir el PDF" : {
@@ -1136,6 +1623,9 @@
     "Con fecha de fin" : {
 
     },
+    "Con quién es, fechas o lo que quieras recordar." : {
+
+    },
     "Concepto" : {
 
     },
@@ -1154,10 +1644,19 @@
     "Configurar tarjeta" : {
 
     },
+    "Confirma cuando tengas el dinero." : {
+
+    },
     "Confirmar" : {
 
     },
     "Contar en el patrimonio" : {
+
+    },
+    "Contigo incluido" : {
+
+    },
+    "Contigo incluido. Es opcional." : {
 
     },
     "Contraseña" : {
@@ -1179,9 +1678,6 @@
 
     },
     "Crea tu hogar o únete al de tu pareja con su código." : {
-
-    },
-    "Crea una meta para ahorrar (un viaje, un fondo de emergencia) o para terminar de pagar una deuda. Verás cuánto falta y cuándo llegarás." : {
 
     },
     "Crea uno y verás qué puedes gastar." : {
@@ -1209,6 +1705,12 @@
     "Crear hogar" : {
 
     },
+    "Crear junta" : {
+
+    },
+    "Crear meta" : {
+
+    },
     "Crear panel" : {
 
     },
@@ -1224,10 +1726,10 @@
     "Crear una cuenta" : {
 
     },
-    "Crear una meta" : {
+    "Cuanto más oscuro, más gastaste ese día. Las últimas 6 semanas." : {
 
     },
-    "Cuanto más oscuro, más gastaste ese día. Las últimas 6 semanas." : {
+    "Cuánto pones cada vez lo eliges al aportar." : {
 
     },
     "Cuánto quieres juntar" : {
@@ -1251,7 +1753,7 @@
     "Cuentas" : {
 
     },
-    "Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas e inversiones que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan." : {
+    "Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan." : {
 
     },
     "cuota %@" : {
@@ -1272,10 +1774,63 @@
     "de %@" : {
 
     },
+    "De %@ a %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "De %1$@ a %2$@"
+          }
+        }
+      }
+    },
     "de %lld" : {
 
     },
+    "De %lld personas." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De %lld personas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De una persona."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "De %lld personas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "de gastos" : {
+
+    },
+    "de ingresos" : {
+
+    },
+    "De más cara a más barata" : {
+
+    },
+    "de oferta" : {
+
+    },
     "De quién es" : {
+
+    },
+    "Debo" : {
 
     },
     "Dejar de pagarlo desde hoy" : {
@@ -1293,6 +1848,29 @@
           }
         }
       }
+    },
+    "Del %lld al %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Del %1$lld al %2$@"
+          }
+        }
+      }
+    },
+    "Del %lld al %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Del %1$lld al %2$lld"
+          }
+        }
+      }
+    },
+    "Del 1 al %lld de cada mes" : {
+
     },
     "Demasiadas categorías o cuentas." : {
 
@@ -1327,13 +1905,53 @@
     "Desmarcar %@" : {
 
     },
+    "Deuda · %lld cuotas" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deuda · %lld cuotas"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deuda · %lld cuota"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deuda · %lld cuotas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Deuda con intereses" : {
 
     },
     "Deudas" : {
 
     },
+    "Devuelto" : {
+
+    },
+    "Devuelto el %@" : {
+
+    },
+    "Devuélvelo el %@" : {
+
+    },
     "Día" : {
+
+    },
+    "día %lld" : {
 
     },
     "Día %lld" : {
@@ -1348,6 +1966,12 @@
     "Día de inicio del mes" : {
 
     },
+    "Diferencia" : {
+
+    },
+    "Diferencia: %@" : {
+
+    },
     "Dinero" : {
 
     },
@@ -1358,6 +1982,9 @@
 
     },
     "Distribución" : {
+
+    },
+    "Dónde cambia" : {
 
     },
     "Dónde está" : {
@@ -1446,6 +2073,9 @@
     "Editar cuenta" : {
 
     },
+    "Editar junta" : {
+
+    },
     "Editar meta" : {
 
     },
@@ -1461,13 +2091,31 @@
     "Editar plan" : {
 
     },
+    "Editar préstamo" : {
+
+    },
     "Editar presupuesto" : {
+
+    },
+    "Editar tu nota" : {
 
     },
     "Efectivo" : {
 
     },
+    "Ejemplo de bote común" : {
+
+    },
+    "Ejemplo por turnos" : {
+
+    },
     "El % del pago mínimo va de 0 a 100." : {
+
+    },
+    "el %@" : {
+
+    },
+    "El %@" : {
 
     },
     "el %@ a las %@" : {
@@ -1520,6 +2168,16 @@
     "El concepto es demasiado largo (máximo 200 caracteres)." : {
 
     },
+    "El de %@ %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "El de %1$@ %2$@."
+          }
+        }
+      }
+    },
     "El día %lld" : {
 
     },
@@ -1538,6 +2196,12 @@
           }
         }
       }
+    },
+    "El día 1 de cada mes" : {
+
+    },
+    "El día antes, a las 9:00" : {
+
     },
     "El día de cobro tiene que estar entre 1 y 31." : {
 
@@ -1579,6 +2243,9 @@
 
     },
     "El mes acaba en" : {
+
+    },
+    "el mes anterior" : {
 
     },
     "El mes del hogar empieza el día %lld." : {
@@ -1623,6 +2290,12 @@
     "El pago se apunta como transferencia de la cuenta a la tarjeta, así el gasto no cuenta dos veces." : {
 
     },
+    "El pago se ha guardado, pero su icono no. Vuelve a elegirlo." : {
+
+    },
+    "El pago se ha guardado, pero todavía no se puede elegir su icono. Vuelve a probar más adelante." : {
+
+    },
     "El precio de oferta no es válido." : {
 
     },
@@ -1636,6 +2309,9 @@
 
     },
     "El presupuesto va de un cobro al día antes del siguiente. Si cobras un día 31 y el mes es más corto, cuenta el último día. Sólo lo ves tú." : {
+
+    },
+    "El primer turno es el %@." : {
 
     },
     "El reparto tiene que sumar 100 %." : {
@@ -1701,7 +2377,19 @@
     "Empezar de cero" : {
 
     },
+    "Empieza el %@" : {
+
+    },
+    "Empiezan más adelante" : {
+
+    },
+    "en %@" : {
+
+    },
     "En %lld días" : {
+
+    },
+    "en estos 3 meses" : {
 
     },
     "En pausa" : {
@@ -1719,6 +2407,12 @@
     "Es como te ven los demás miembros. Vacío, se usa tu usuario (%@); como mucho 60 caracteres." : {
 
     },
+    "Es el único que tienes" : {
+
+    },
+    "Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después." : {
+
+    },
     "Escala" : {
 
     },
@@ -1732,6 +2426,9 @@
 
     },
     "Escribe el importe, por ejemplo 12,99." : {
+
+    },
+    "Escribe el nombre de la persona." : {
 
     },
     "Escribe el precio con coma para los decimales, p. ej. 12,50." : {
@@ -1767,7 +2464,13 @@
     "Escribe un límite, por ejemplo 800,00." : {
 
     },
+    "Espacio marca el elegido como devuelto o pendiente, Intro lo edita y ⌘Z deshace." : {
+
+    },
     "Espacio marca o desmarca el pago elegido. ⌘Z lo deshace." : {
+
+    },
+    "Esta junta ya no existe." : {
 
     },
     "Esta meta ya no existe." : {
@@ -1782,10 +2485,19 @@
     "Este activo ya no existe." : {
 
     },
+    "este mes" : {
+
+    },
     "Este mes" : {
 
     },
+    "Este mes cobras tú" : {
+
+    },
     "Este mes no hay aportaciones." : {
+
+    },
+    "Este mes y el anterior" : {
 
     },
     "Este panel está vacío" : {
@@ -1827,13 +2539,19 @@
     "Exportar CSV para Excel" : {
 
     },
-    "Exportar mis movimientos (CSV)" : {
+    "Exportar mis datos (CSV)" : {
 
     },
     "Extracto el día %lld" : {
 
     },
+    "Falta el nombre de alguna persona." : {
+
+    },
     "Falta poner el límite y cómo la pagas" : {
+
+    },
+    "Faltan %@" : {
 
     },
     "Faltan %@. Añade una aportación o un plan mensual para ver cuándo llegarás" : {
@@ -1846,6 +2564,12 @@
 
     },
     "Fecha" : {
+
+    },
+    "Fecha acordada" : {
+
+    },
+    "Fecha del préstamo" : {
 
     },
     "Fecha no reconocida: «%@»" : {
@@ -1921,6 +2645,9 @@
     "Gasto esencial" : {
 
     },
+    "Gasto por semana" : {
+
+    },
     "Gasto y próximo cargo" : {
 
     },
@@ -1946,6 +2673,9 @@
 
     },
     "Gastos: %@" : {
+
+    },
+    "Gimnasio" : {
 
     },
     "Gráfico de ingresos y gastos de los últimos 6 meses" : {
@@ -1978,6 +2708,37 @@
     "Guardar nombre" : {
 
     },
+    "Hace falta un mes completo de gastos." : {
+
+    },
+    "Hace falta un mes completo de gastos. Llevas %lld días." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hace falta un mes completo de gastos. Llevas %lld días."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hace falta un mes completo de gastos. Llevas %lld día."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hace falta un mes completo de gastos. Llevas %lld días."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Hacer propietario" : {
 
     },
@@ -2000,10 +2761,19 @@
         }
       }
     },
+    "Has puesto %@" : {
+
+    },
+    "Has puesto hasta hoy" : {
+
+    },
     "Hasta" : {
 
     },
     "Hasta %lld letras." : {
+
+    },
+    "Hasta el %@" : {
 
     },
     "Hay %lld abonos sin categoría" : {
@@ -2062,6 +2832,9 @@
         }
       }
     },
+    "Hay %lld vencidos." : {
+
+    },
     "hay algo previsto" : {
 
     },
@@ -2093,6 +2866,9 @@
 
     },
     "Icono" : {
+
+    },
+    "Igual" : {
 
     },
     "Igual que %@" : {
@@ -2171,13 +2947,25 @@
     "Importes ocultos" : {
 
     },
+    "Incluye %@ de antes" : {
+
+    },
     "Incluye %@ de menos del periodo anterior" : {
 
     },
     "Incluye %@ que sobró del periodo anterior" : {
 
     },
+    "Indica cuál es tu turno." : {
+
+    },
     "Indica cuántas participaciones." : {
+
+    },
+    "Indica cuánto pone cada persona." : {
+
+    },
+    "Indica cuánto pones tú en total." : {
 
     },
     "Indica cuánto quieres juntar." : {
@@ -2264,6 +3052,9 @@
     "Intereses en estos cargos" : {
 
     },
+    "Internet" : {
+
+    },
     "Inversión" : {
 
     },
@@ -2286,6 +3077,24 @@
 
     },
     "Ir" : {
+
+    },
+    "Junta · %@" : {
+
+    },
+    "Junta por turnos" : {
+
+    },
+    "Junta, bote común" : {
+
+    },
+    "Juntas" : {
+
+    },
+    "Juntas de bote común" : {
+
+    },
+    "Juntas por turnos" : {
 
     },
     "La aportación mensual no puede ser negativa." : {
@@ -2324,10 +3133,19 @@
     "La escala tiene que estar entre 100 y 1000." : {
 
     },
+    "La fecha acordada no puede ser anterior a la del préstamo." : {
+
+    },
     "La fecha de fin no puede ser anterior a la de inicio." : {
 
     },
+    "La fecha del préstamo no puede ser posterior al día en que se devolvió." : {
+
+    },
     "La frecuencia no es válida." : {
+
+    },
+    "La más cara" : {
 
     },
     "La meta bajará en lo que sumaba esta aportación. No se puede deshacer." : {
@@ -2339,16 +3157,32 @@
     "La nota es demasiado larga." : {
 
     },
+    "La nota puede tener como mucho %lld letras." : {
+
+    },
     "La oferta puede durar de 1 a 36 cargos." : {
 
     },
     "La pasada" : {
 
     },
-    "La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en el patrimonio neto." : {
+    "La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto." : {
 
     },
     "La propuesta usa lo que gastaste de media en cada categoría en los 3 periodos anteriores. Puedes cambiarla antes de guardar." : {
+
+    },
+    "La próxima, %@, el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "La próxima, %1$@, el %2$@."
+          }
+        }
+      }
+    },
+    "La próxima, %@, hoy." : {
 
     },
     "La rentabilidad supuesta sólo sirve para la proyección." : {
@@ -2384,6 +3218,9 @@
     "Las etiquetas sólo pueden tener letras, números, «-» y «_»." : {
 
     },
+    "Las juntas aún no están disponibles" : {
+
+    },
     "Las notas son demasiado largas (máximo 500 caracteres)." : {
 
     },
@@ -2414,13 +3251,19 @@
     "Listo" : {
 
     },
+    "Llevas ahorrado" : {
+
+    },
     "Lo flexible es todo lo que no son pagos fijos ni ahorro: compra, ocio, restaurantes… Los gastos cuyas categorías usan tus pagos fijos cuentan como fijos." : {
+
+    },
+    "Lo mismo" : {
 
     },
     "Lo mismo que la semana anterior." : {
 
     },
-    "Lo que apuntaste allí se guarda hasta el %@ y después se borra. Hasta entonces puedes exportar tus movimientos." : {
+    "Lo que apuntaste allí se guarda hasta el %@ y después se borra. Hasta entonces puedes exportar tus movimientos, tus préstamos y tus juntas." : {
 
     },
     "Lo que cuesta aplazar" : {
@@ -2440,6 +3283,9 @@
       }
     },
     "Lo que pagarás" : {
+
+    },
+    "Lo que pones tú en total. No hace falta saber el resto." : {
 
     },
     "Lo que queda" : {
@@ -2472,6 +3318,9 @@
     "Los domingos" : {
 
     },
+    "Los dos" : {
+
+    },
     "Los extractos sin cobrar tienen %@ movimientos o más y puede que no se hayan cargado todos: los cargos y lo gastado pueden salir más bajos de lo que son." : {
 
     },
@@ -2484,7 +3333,7 @@
     "Los ingresos previstos no son un importe válido." : {
 
     },
-    "Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta o aportación, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa." : {
+    "Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta, aportación o devolución de un préstamo, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa." : {
 
     },
     "Los límites no pueden ser negativos." : {
@@ -2493,10 +3342,16 @@
     "Los movimientos no se borran." : {
 
     },
+    "Los paneles han cambiado en otro dispositivo. Lo que no se había guardado en este se ha descartado." : {
+
+    },
     "Los primeros cargos desde el primer cargo van con el precio de oferta; después, el importe de arriba." : {
 
     },
     "luego %@" : {
+
+    },
+    "Luz" : {
 
     },
     "Mañana" : {
@@ -2506,6 +3361,9 @@
 
     },
     "Marcado como cobrado: %@" : {
+
+    },
+    "Marcado como devuelto: %@" : {
 
     },
     "Marcado como pagado: %@" : {
@@ -2518,6 +3376,9 @@
 
     },
     "Marcar como cobrado" : {
+
+    },
+    "Marcar como devuelto" : {
 
     },
     "Marcar como pagado" : {
@@ -2544,10 +3405,22 @@
     "Máx. 1 año" : {
 
     },
+    "Me deben" : {
+
+    },
+    "Me deben y debo" : {
+
+    },
     "Media de %@ al mes" : {
 
     },
     "Menos" : {
+
+    },
+    "Mensual" : {
+
+    },
+    "Mensuales" : {
 
     },
     "Mes" : {
@@ -2563,6 +3436,9 @@
 
     },
     "Metas" : {
+
+    },
+    "Metas y juntas" : {
 
     },
     "Miembros" : {
@@ -2607,13 +3483,28 @@
     "Muchos contratos sólo aplazan compras de 50 € o más. La cuota se suma a cada cargo de la tarjeta." : {
 
     },
+    "Música" : {
+
+    },
+    "N.º" : {
+
+    },
     "Nada coincide con la búsqueda." : {
+
+    },
+    "Nada pendiente." : {
 
     },
     "Nada por pagar" : {
 
     },
     "Nada por pagar esta semana" : {
+
+    },
+    "Nadie debe nada" : {
+
+    },
+    "Nadie te debe nada" : {
 
     },
     "Necesidades: %lld %%" : {
@@ -2634,6 +3525,12 @@
     "Ninguna cuenta" : {
 
     },
+    "Ninguna se paga cada mes." : {
+
+    },
+    "Ninguna se paga una vez al año." : {
+
+    },
     "Ninguno" : {
 
     },
@@ -2652,6 +3549,9 @@
     "No cambiar" : {
 
     },
+    "No debes nada" : {
+
+    },
     "No disponible: configura un código en el dispositivo para poder usarlo." : {
 
     },
@@ -2662,9 +3562,6 @@
 
     },
     "No hay gastos esta semana." : {
-
-    },
-    "No hay metas en esta sección." : {
 
     },
     "No hay movimientos con beneficiario en este periodo. Añádelo al editar un movimiento." : {
@@ -2694,6 +3591,9 @@
     "No he reconocido las columnas de fecha, concepto e importe de este archivo." : {
 
     },
+    "No llega la comparación" : {
+
+    },
     "No llega para el próximo cargo de %@." : {
 
     },
@@ -2706,16 +3606,31 @@
     "No llegan tus cargos" : {
 
     },
+    "No llegan tus juntas" : {
+
+    },
+    "No llegan tus metas" : {
+
+    },
     "No llegan tus pagos" : {
 
     },
     "No llegan tus paneles. %@" : {
 
     },
+    "No llegan tus préstamos" : {
+
+    },
+    "No llegan tus suscripciones" : {
+
+    },
     "No puede terminar antes de empezar." : {
 
     },
     "No se encontró un QR de invitación en esa imagen." : {
+
+    },
+    "No se ha borrado. %@" : {
 
     },
     "No se ha cobrado" : {
@@ -2770,7 +3685,7 @@
     "No se han podido cargar los movimientos. " : {
 
     },
-    "No se han podido exportar los movimientos." : {
+    "No se han podido exportar los datos." : {
 
     },
     "No se puede borrar esta compra: una venta posterior se quedaría sin participaciones." : {
@@ -2830,6 +3745,9 @@
     "Notas (opcional)" : {
 
     },
+    "Nube" : {
+
+    },
     "Nueva categoría" : {
 
     },
@@ -2837,6 +3755,9 @@
 
     },
     "Nueva cuenta" : {
+
+    },
+    "Nueva junta" : {
 
     },
     "Nueva meta" : {
@@ -2876,6 +3797,37 @@
 
     },
     "Otra" : {
+
+    },
+    "Otras %lld categorías" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Otras %lld categorías"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Otra categoría"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Otras %lld categorías"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Otro" : {
 
     },
     "Otro miembro" : {
@@ -2933,8 +3885,31 @@
     "Panel" : {
 
     },
+    "Panel «%@» borrado" : {
+
+    },
+    "Panel «%@» borrado. Ahora ves «%@»." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Panel «%1$@» borrado. Ahora ves «%2$@»."
+          }
+        }
+      }
+    },
     "para %@" : {
 
+    },
+    "Para %@ de %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Para %1$@ de %2$@"
+          }
+        }
+      }
     },
     "Para aplazar otra compra tiene que ser de 50 € o más y del extracto abierto." : {
 
@@ -2958,6 +3933,9 @@
     "Para lo flexible" : {
 
     },
+    "Para recordártelo hace falta una fecha acordada." : {
+
+    },
     "Participaciones" : {
 
     },
@@ -2976,6 +3954,16 @@
     "Pasar lo que sobre al siguiente periodo" : {
 
     },
+    "Paso %lld de %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paso %1$lld de %2$lld"
+          }
+        }
+      }
+    },
     "Patrimonio" : {
 
     },
@@ -2986,6 +3974,12 @@
 
     },
     "Pedir Face ID, Touch ID o código" : {
+
+    },
+    "Pendiente" : {
+
+    },
+    "Pendientes" : {
 
     },
     "Pendientes de confirmar" : {
@@ -3003,6 +3997,15 @@
     "Periodo siguiente" : {
 
     },
+    "Persona" : {
+
+    },
+    "Persona %lld" : {
+
+    },
+    "Personas" : {
+
+    },
     "Pide la contraseña actual. Al cambiarla se cierra la sesión en tus otros dispositivos." : {
 
     },
@@ -3018,13 +4021,28 @@
     "Pon el límite, el día del extracto y cómo la pagas para calcular tus cargos." : {
 
     },
+    "Pon un objetivo y ve llenándolo poco a poco." : {
+
+    },
+    "Pon un objetivo." : {
+
+    },
+    "Poner fecha" : {
+
+    },
     "Ponerles la misma categoría" : {
+
+    },
+    "Pones en total" : {
 
     },
     "Ponle un nombre a la categoría." : {
 
     },
     "Ponle un nombre a la cuenta." : {
+
+    },
+    "Ponle un nombre a la junta." : {
 
     },
     "Ponle un nombre a la meta." : {
@@ -3057,6 +4075,12 @@
     "Por pagar" : {
 
     },
+    "Por precio" : {
+
+    },
+    "Por turnos" : {
+
+    },
     "Precio" : {
 
     },
@@ -3081,6 +4105,18 @@
     "Predicción del patrimonio hasta diciembre" : {
 
     },
+    "Prensa" : {
+
+    },
+    "Prestado" : {
+
+    },
+    "Prestado aún no está disponible" : {
+
+    },
+    "Prestado el %@" : {
+
+    },
     "Préstamo" : {
 
     },
@@ -3096,10 +4132,19 @@
     "Presupuestos, informes y «este mes» cuentan desde este día. No se cambia ni se borra ningún movimiento." : {
 
     },
+    "Primer aporte" : {
+
+    },
     "Primer cargo" : {
 
     },
     "Primer día: %lld" : {
+
+    },
+    "Primer mes" : {
+
+    },
+    "Primer turno" : {
 
     },
     "Primera aportación" : {
@@ -3123,6 +4168,19 @@
     "Próxima" : {
 
     },
+    "Próximo aporte: %@" : {
+
+    },
+    "Próximo aporte: %@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Próximo aporte: %1$@ %2$@"
+          }
+        }
+      }
+    },
     "próximo cargo" : {
 
     },
@@ -3133,6 +4191,9 @@
 
     },
     "Próximo cargo, límite y compras a plazos" : {
+
+    },
+    "Próximo cobro" : {
 
     },
     "Próximo pago" : {
@@ -3165,6 +4226,12 @@
     "Qué" : {
 
     },
+    "que en %@" : {
+
+    },
+    "que en los 3 meses anteriores" : {
+
+    },
     "Que escanee el QR con su móvil o escriba el código al unirse." : {
 
     },
@@ -3178,6 +4245,9 @@
 
     },
     "Quedan %@ por pagar" : {
+
+    },
+    "Quitado del panel: %@" : {
 
     },
     "Quitar" : {
@@ -3201,7 +4271,13 @@
     "Quitar filtros" : {
 
     },
+    "Quitar la fecha acordada" : {
+
+    },
     "Reactivar" : {
+
+    },
+    "Recibido: %@" : {
 
     },
     "Recordarme" : {
@@ -3210,10 +4286,16 @@
     "Recordarme apuntar gastos" : {
 
     },
+    "Recordármelo" : {
+
+    },
     "Recordatorios" : {
 
     },
     "Recurrente" : {
+
+    },
+    "Regalo" : {
 
     },
     "Reintentar" : {
@@ -3300,10 +4382,16 @@
     "Salir del hogar" : {
 
     },
+    "Salud" : {
+
+    },
     "Save the Money" : {
 
     },
     "Save the Money está bloqueada" : {
+
+    },
+    "Save the Money no mueve el dinero: solo lo apunta." : {
 
     },
     "Score" : {
@@ -3327,10 +4415,44 @@
     "Se apuntan dos movimientos de transferencia: la salida de la cuenta y la entrada en la tarjeta." : {
 
     },
+    "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con su widget. Tus datos no se borran. No se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se borra el panel. Tus datos no se borran. No se puede deshacer." : {
+
+    },
     "Se borra para todo el hogar. Los movimientos se quedan sin categoría y su límite del presupuesto desaparece." : {
 
     },
     "Se borran también sus aportaciones, para todo el hogar. No se puede deshacer." : {
+
+    },
+    "Se borran también sus aportes. No se puede deshacer." : {
 
     },
     "Se borran también sus precios, operaciones y aportaciones automáticas, para todo el hogar. No se puede deshacer." : {
@@ -3351,9 +4473,6 @@
     "se cobra el %@" : {
 
     },
-    "Se comparte con todo el hogar." : {
-
-    },
     "Se guarda en tu perfil. «Automático» sigue el modo claro u oscuro del dispositivo." : {
 
     },
@@ -3369,6 +4488,9 @@
     "Se puede aplazar de 2 a 48 meses." : {
 
     },
+    "Se quita de la lista y no se puede deshacer." : {
+
+    },
     "Se repite" : {
 
     },
@@ -3378,13 +4500,34 @@
     "Seguimiento" : {
 
     },
+    "Seguir" : {
+
+    },
     "Seguirás en %@: pertenecerás a los dos hogares y podrás cambiar de uno a otro en Hogar." : {
+
+    },
+    "Según tu orden, ahora cobra %@." : {
+
+    },
+    "Según tu orden, ahora cobras tú." : {
+
+    },
+    "Según tu orden, este mes cobra %@." : {
+
+    },
+    "Según tu orden, este mes cobras tú." : {
 
     },
     "Segundo día: %lld" : {
 
     },
+    "Segundo mes" : {
+
+    },
     "Seguridad" : {
+
+    },
+    "Seguro" : {
 
     },
     "Seleccionar" : {
@@ -3439,7 +4582,7 @@
     "Si ya habías apuntado un precio ese día, se sustituye." : {
 
     },
-    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta se comparte con todo el hogar." : {
+    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta solo la ves tú." : {
 
     },
     "Sin aviso" : {
@@ -3497,7 +4640,16 @@
     "Sin cuentas" : {
 
     },
+    "Sin decir" : {
+
+    },
     "Sin elegir" : {
+
+    },
+    "Sin fecha" : {
+
+    },
+    "Sin fecha acordada" : {
 
     },
     "Sin grupo" : {
@@ -3506,10 +4658,22 @@
     "Sin inversiones todavía" : {
 
     },
+    "Sin juntas" : {
+
+    },
+    "Sin juntas todavía" : {
+
+    },
     "Sin límite" : {
 
     },
     "Sin marcar" : {
+
+    },
+    "Sin más cobros" : {
+
+    },
+    "Sin metas" : {
 
     },
     "Sin metas todavía" : {
@@ -3527,6 +4691,9 @@
     "Sin revisar" : {
 
     },
+    "Sin suscripciones" : {
+
+    },
     "Sin tarjetas" : {
 
     },
@@ -3542,6 +4709,12 @@
     "Sólo este" : {
 
     },
+    "Solo la ves tú." : {
+
+    },
+    "Solo la ves tú. No se le avisa." : {
+
+    },
     "Sólo lo ves tú: no se comparte con el resto del hogar. Los tramos son orientativos." : {
 
     },
@@ -3555,6 +4728,37 @@
 
     },
     "Solo tienes un panel" : {
+
+    },
+    "Son %lld." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Son %lld."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Es %lld."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Son %lld."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Subir: %@" : {
 
     },
     "Suelta aquí" : {
@@ -3616,6 +4820,9 @@
     "Tarjetas" : {
 
     },
+    "Te falta por poner" : {
+
+    },
     "Te has pasado" : {
 
     },
@@ -3634,6 +4841,9 @@
           }
         }
       }
+    },
+    "Te lo dejó el %@" : {
+
     },
     "Te queda" : {
 
@@ -3660,7 +4870,29 @@
         }
       }
     },
+    "Te quedan %@ de %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Te quedan %1$@ de %2$@"
+          }
+        }
+      }
+    },
+    "Te tienen que devolver" : {
+
+    },
+    "Te tocaba cobrar el %@" : {
+
+    },
+    "Televisión" : {
+
+    },
     "Tema" : {
+
+    },
+    "Tercer mes" : {
 
     },
     "terminado" : {
@@ -3682,6 +4914,9 @@
 
     },
     "Tiene fecha objetivo" : {
+
+    },
+    "Tienes que devolver" : {
 
     },
     "TIN %@" : {
@@ -3732,7 +4967,16 @@
     "Total" : {
 
     },
+    "Total al año" : {
+
+    },
+    "Total al mes" : {
+
+    },
     "Total: %@" : {
+
+    },
+    "Trabajo" : {
 
     },
     "Tramo" : {
@@ -3741,13 +4985,49 @@
     "Transferencia" : {
 
     },
+    "Transporte" : {
+
+    },
+    "Trimestre" : {
+
+    },
+    "Tú" : {
+
+    },
+    "Tu aporte de %@" : {
+
+    },
+    "Tu aporte de este turno" : {
+
+    },
     "Tu cartera" : {
+
+    },
+    "Tú cobras el %@" : {
+
+    },
+    "Tú cobras en %@" : {
 
     },
     "Tu nombre" : {
 
     },
     "Tu nombre (opcional)" : {
+
+    },
+    "Tu nota" : {
+
+    },
+    "Tu parte" : {
+
+    },
+    "Tu parte y lo que queda" : {
+
+    },
+    "tu parte, de %@" : {
+
+    },
+    "Tu parte: %@" : {
 
     },
     "Tu posición" : {
@@ -3759,19 +5039,80 @@
     "Tu score crediticio" : {
 
     },
+    "Tu último aporte: %@ el %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tu último aporte: %1$@ el %2$@"
+          }
+        }
+      }
+    },
     "tu-usuario" : {
+
+    },
+    "Turno %lld de %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turno %1$lld de %2$lld."
+          }
+        }
+      }
+    },
+    "Turno %lld, %@, %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turno %1$lld, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Turno %lld, %@, %@, ahora" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turno %1$lld, %2$@, %3$@, ahora"
+          }
+        }
+      }
+    },
+    "Turnos" : {
 
     },
     "Tus activos" : {
 
     },
+    "Tus aportes" : {
+
+    },
+    "Tus cuentas" : {
+
+    },
     "Tus cuentas y lo del mes" : {
+
+    },
+    "Tus datos empiezan el %@: aún no se puede comparar." : {
+
+    },
+    "Tus datos empiezan el %@." : {
 
     },
     "Tus hogares" : {
 
     },
+    "Último aporte: %@" : {
+
+    },
     "Último cargo" : {
+
+    },
+    "Último turno" : {
 
     },
     "Últimos 6 meses" : {
@@ -3795,7 +5136,19 @@
     "Un plan no compra nada solo: te avisa el día que toca y tú confirmas la compra en la app." : {
 
     },
+    "Un viaje entre 4 personas. Apuntas solo tu parte: 200,00 €. Vas sumando lo que pones hasta llegar." : {
+
+    },
     "una categoría" : {
+
+    },
+    "Una junta es de 2 a 50 personas." : {
+
+    },
+    "Una persona más" : {
+
+    },
+    "Una persona menos" : {
 
     },
     "Una tarjeta de crédito no puede cambiar de tipo." : {
@@ -3836,6 +5189,9 @@
         }
       }
     },
+    "Usa las flechas para cambiar el orden. Toca un nombre para cambiarlo. Son notas tuyas: no se avisa a nadie." : {
+
+    },
     "Usado %@" : {
 
     },
@@ -3862,6 +5218,9 @@
 
     },
     "Valor" : {
+
+    },
+    "Varias personas ahorran para un mismo objetivo." : {
 
     },
     "vas bien" : {
@@ -3900,7 +5259,13 @@
     "Volver a contar en el presupuesto" : {
 
     },
+    "Vuelve a probar más adelante." : {
+
+    },
     "Vuelve al periodo de hoy" : {
+
+    },
+    "Vuelve el %@" : {
 
     },
     "Widgets" : {
@@ -3912,10 +5277,31 @@
     "Y %lld más." : {
 
     },
+    "Ya devueltos" : {
+
+    },
     "Ya está" : {
 
     },
+    "Ya han pasado todos los turnos." : {
+
+    },
+    "Ya has cobrado" : {
+
+    },
+    "Ya has puesto tu parte" : {
+
+    },
     "Ya hay una categoría de %@ con ese nombre." : {
+
+    },
+    "Ya lo devolví" : {
+
+    },
+    "Ya lo he recibido" : {
+
+    },
+    "Ya me lo devolvió" : {
 
     },
     "Ya no estás en %@" : {

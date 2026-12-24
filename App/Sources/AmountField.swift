@@ -3,17 +3,22 @@ import STMCore
 import STMUI
 
 /// Campo de importe que también hace cuentas: "12,50+3×2".
-/// En iPhone añade + − × ÷ encima del teclado numérico (que no los trae) y,
+/// En iPhone añade + − × ÷ encima del teclado numérico (que no los trae; con `showsKeysBelow`, debajo del campo) y,
 /// si hay una operación, enseña el resultado debajo.
 struct AmountField: View {
     let title: String
     @Binding var text: String
+    let prompt: Text?
+    /// En una hoja con el botón de guardar al pie, la barra del teclado lo taparía al salir por primera vez.
+    let showsKeysBelow: Bool
 
     @FocusState private var focused: Bool
 
-    init(_ title: String, text: Binding<String>) {
+    init(_ title: String, text: Binding<String>, prompt: Text? = nil, showsKeysBelow: Bool = false) {
         self.title = title
         _text = text
+        self.prompt = prompt
+        self.showsKeysBelow = showsKeysBelow
     }
 
     private var result: Money? {
@@ -22,8 +27,9 @@ struct AmountField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            TextField(title, text: $text)
+            TextField(title, text: $text, prompt: prompt)
                 .decimalInput()
+                .accessibilityLabel(title)
                 .focused($focused)
             if AmountExpression.hasOperation(text) {
                 Text(result.map { "= " + $0.formatted(options: .standard) } ?? String(localized: "La cuenta no está completa"))
@@ -31,27 +37,32 @@ struct AmountField: View {
                     .foregroundStyle(result == nil ? Palette.negativeText : Palette.labelSecondary)
                     .accessibilityLabel(result.map { String(localized: "Resultado: ") + $0.formatted(options: .standard) } ?? String(localized: "La cuenta no está completa"))
             }
+            #if os(iOS)
+            if focused, showsKeysBelow { HStack(spacing: Spacing.s8) { keys }.buttonStyle(PillButtonStyle.secondary) }
+            #endif
         }
         #if os(iOS)
         .toolbar {
-            if focused {
-                ToolbarItemGroup(placement: .keyboard) {
-                    ForEach(["+", "−", "×", "÷"], id: \.self) { symbol in
-                        Button(symbol) { text += symbol }
-                            .font(Typography.headline)
-                            .accessibilityLabel(Self.spoken(symbol))
-                    }
-                    Spacer()
-                    if let result {
-                        Button("=") { text = result.plainText }
-                            .font(Typography.headline)
-                            .accessibilityLabel("Calcular")
-                    }
-                }
-            }
+            if focused, !showsKeysBelow { ToolbarItemGroup(placement: .keyboard) { keys } }
         }
         #endif
     }
+
+    #if os(iOS)
+    @ViewBuilder private var keys: some View {
+        ForEach(["+", "−", "×", "÷"], id: \.self) { symbol in
+            Button(symbol) { text += symbol }
+                .font(Typography.headline)
+                .accessibilityLabel(Self.spoken(symbol))
+        }
+        Spacer()
+        if let result {
+            Button("=") { text = result.plainText }
+                .font(Typography.headline)
+                .accessibilityLabel("Calcular")
+        }
+    }
+    #endif
 
     private static func spoken(_ symbol: String) -> String {
         switch symbol {

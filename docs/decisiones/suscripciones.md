@@ -1,6 +1,6 @@
 # Suscripciones (ORC-423)
 
-Estado: decidido y servidor hecho (`20261221120000_orc423_suscripciones.sql`, pruebas en `31_orc423_suscripciones.test.sql`). Android tiene la pantalla y la tarjeta del panel. iPhone y Mac, pendiente.
+Estado: decidido y servidor hecho (`20261221120000_orc423_suscripciones.sql`, pruebas en `31_orc423_suscripciones.test.sql`). iPhone y Mac (ORC-427) y Android tienen la pantalla y la tarjeta `subscriptions` del panel.
 
 ## Decisión: salen de los pagos fijos
 
@@ -24,11 +24,12 @@ Las archivadas y las terminadas no salen, igual que en el total de Pagos fijos. 
 
 ## El icono
 
-- Columna `icon` en `recurring_series` (hasta 40 letras, como en metas y categorías). Vale para cualquier pago fijo, no solo suscripciones. Empieza vacío. Sin icono, la app enseña el de su categoría o uno genérico; Android, antes, el que dice el nombre si es «agua» o «gimnasio».
-- Se guarda el nombre de símbolo, como en metas y categorías. Los que se pueden elegir: `tv`, `music.note`, `dumbbell`, `newspaper`, `cloud`, `wifi`, `house`, `bolt`, `drop`, `car`, `bus`, `cart`, `fork.knife`, `heart`, `shield`, `briefcase`, `gift` y `repeat`. Uno que la app no conozca se trata como si no hubiera.
+- Columna `icon` en `recurring_series` (hasta 40 letras, como en metas y categorías). Vale para cualquier pago fijo, no solo suscripciones. Empieza vacío. Sin icono, la app enseña el de su categoría o el de su tipo; Android, antes, el que dice el nombre si es «agua» o «gimnasio». Se elige en el formulario del pago fijo: «Automático» lo quita.
+- Se guarda el nombre de símbolo, como en metas y categorías. Los que se pueden elegir: `tv`, `music.note`, `dumbbell`, `newspaper`, `cloud`, `wifi`, `house`, `bolt`, `drop`, `car`, `bus`, `cart`, `fork.knife`, `heart`, `shield`, `briefcase`, `gift` y `repeat`. Uno que la app no conozca se trata como si no hubiera, y se conserva mientras no se elija otro.
 - Se guarda con `set_recurring_series_icon(series, seen, icon_name)`, con la versión leída (`STM05`). No se ha añadido a `create_recurring_series` ni a `update_recurring_series` para no cambiar las claves que mandan las apps (`rpc_escrituras.json`); cambiar el pago fijo no le quita el icono.
-- Sus parámetros están en `testdata/vectors/rpc_suscripciones.json`, que hoy solo lee Android. Pasan a `rpc_escrituras.json` cuando iPhone y Mac la llamen: sus pruebas exigen entera esa lista.
-- Las apps leen `icon` con el resto del pago fijo: la migración tiene que estar aplicada en producción **antes** de publicar una versión que lo pida; si no, no cargan los pagos fijos.
+- El pago se guarda primero y el icono después. Si solo falla el icono, el pago queda guardado y la app lo dice, para volver a elegirlo.
+- Sus parámetros están en `testdata/vectors/rpc_suscripciones.json`, que leen las pruebas de las dos plataformas.
+- **Sin la migración aplicada**, iPhone y Mac siguen cargando los pagos fijos, porque piden todas las columnas en vez de nombrar `icon`; solo falla elegir el icono, y lo dicen. Android pide `icon` por su nombre: allí la migración tiene que estar aplicada en producción **antes** de publicar la versión que lo pide; si no, no cargan los pagos fijos.
 
 ## Quién lo ve
 
