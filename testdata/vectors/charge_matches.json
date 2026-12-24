@@ -1,9 +1,10 @@
 {
-  "_source": "Worked out by hand from ORC-457. Same account, same sign and at most 5 days apart in every case. The same amount matches whatever the text says. An amount up to 25 % off only matches if a word of the payment name is a whole word of the movement text (description and payee), equal or with the plural «s» or «es» on either side. Both texts are folded first: no accents, lower case. Words under 3 letters and those in ignoredWords do not count. When in doubt there is no match and the payment stays unconfirmed. Integer cents. Invented data.",
+  "_source": "Worked out by hand from ORC-457. Same account, same sign and at most 5 days apart in every case. The same amount matches whatever the text says. An amount up to 25 % off only matches if a word of the payment name is a whole word of the movement text (description and payee), equal or with the plural «s» or «es» on either side. Both texts are folded first: no accents, lower case. Words under 3 letters, words made only of digits and those in ignoredWords do not count. When in doubt there is no match and the payment stays unconfirmed. In «several», exact amounts are handed out first for every payment and similar ones afterwards; matches lists [payment, movement] by position and the rest stay unconfirmed. Integer cents. Invented data.",
   "ignoredWords": [
     "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde", "hasta", "entre", "sobre",
     "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura", "facturas", "adeudo", "adeudos",
-    "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales"
+    "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales",
+    "compra", "compras", "tarjeta", "tarjetas", "transferencia", "transferencias", "bizum"
   ],
   "vectors": [
     {"payment": "Comunidad de propietarios del portal", "amount": -98765, "movement": "Reparación de la caldera del edificio", "movementAmount": -123456, "matches": false},
@@ -17,6 +18,28 @@
     {"payment": "Recibo de la luz", "amount": -6000, "movement": "RECIBO LUZ-DICIEMBRE", "movementAmount": -5500, "matches": true},
     {"payment": "Gas", "amount": -6000, "movement": "ADEUDO", "payee": "Gas Norte", "movementAmount": -5500, "matches": true},
     {"payment": "Cuota mensual", "amount": -3000, "movement": "CUOTA MENSUAL", "movementAmount": -3200, "matches": false},
-    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -3751, "matches": false}
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -3751, "matches": false},
+    {"payment": "Matrícula 2026", "amount": -30000, "movement": "RECIBO SEGURO 2026", "movementAmount": -28000, "matches": false},
+    {"payment": "Tarjeta de transporte", "amount": -2000, "movement": "COMPRA TARJETA 1234 SUPERMERCADO", "movementAmount": -2200, "matches": false}
+  ],
+  "several": [
+    {
+      "name": "El importe exacto de un pago no se lo lleva otro anterior parecido",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [{"text": "SEGURO HOGAR", "amount": -4500, "on": "2026-12-03"}],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Con los dos movimientos, cada pago con el suyo",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [{"text": "SEGURO HOGAR", "amount": -4500, "on": "2026-12-03"}, {"text": "SEGURO COCHE", "amount": -5200, "on": "2026-12-04"}],
+      "matches": [[0, 1], [1, 0]]
+    }
   ]
 }

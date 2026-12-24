@@ -93,6 +93,21 @@ class PhaseDTest {
             val found = PendingCharges.matches(listOf(pending), listOf(item), listOf(movement)).map { it.second }
             assertEquals("${text("payment")} con ${text("movement")}", if (text("matches").toBoolean()) listOf(movement.id) else emptyList<String>(), found)
         }
+        for (case in file.getValue("several").jsonArray.map { it.jsonObject }) {
+            fun rows(key: String) = case.getValue(key).jsonArray.map { row -> row.jsonObject.mapValues { it.value.jsonPrimitive.content } }
+            val pays = rows("payments").map { p ->
+                val due = LocalDate.parse(p.getValue("due"))
+                val item = series(p.getValue("name"), -p.getValue("amount").toLong(), due)
+                item to charge(item, due, p.getValue("amount").toLong())
+            }
+            val moves = rows("movements").map { movement(it.getValue("amount").toLong(), LocalDate.parse(it.getValue("on")), it.getValue("text")) }
+            val expected = case.getValue("matches").jsonArray.map { pair ->
+                val (payment, movement) = pair.jsonArray.map { it.jsonPrimitive.content.toInt() }
+                pays[payment].second.id to moves[movement].id
+            }
+            val found = PendingCharges.matches(pays.map { it.second }, pays.map { it.first }, moves)
+            assertEquals(case.getValue("name").jsonPrimitive.content, expected.toSet(), found.toSet())
+        }
     }
 
     @Test
