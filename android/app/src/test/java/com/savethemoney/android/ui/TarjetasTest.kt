@@ -55,19 +55,46 @@ class TarjetasTest {
         suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }
 
         val pago = PagoDeTarjeta()
-        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }.exceptionOrNull()
+        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya") }.exceptionOrNull()
         assertEquals(AppError.Network, falla)
         pierde = false
 
-        // Con otro importe tampoco entra otro: se dice que ya se guardó.
-        val otro = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 5_000) }.exceptionOrNull()
-        assertEquals(TransferDraft.STORED_WITH_OTHER_DATA, otro?.message)
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya")
         assertEquals(listOf(28_016L), pagos())
 
         // Guardado, el siguiente es otro pago.
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya")
         assertEquals(listOf(28_016L, 28_016L), pagos())
+    }
+
+    /** Se guardó sin que llegara la respuesta y se escribe otro importe: se dice que el anterior entró, y el nuevo ya se puede apuntar. */
+    @Test
+    fun conOtroImporteTrasPerderLaRespuestaSeDiceQueElAnteriorEntro() = runBlocking {
+        val memoria = InMemoryFinance()
+        var pierde = true
+        val service = object : FinanceService by memoria {
+            override suspend fun addTransfer(draft: TransferDraft, householdId: String): List<Movement> {
+                val patas = memoria.addTransfer(draft, householdId)
+                return if (pierde) throw AppError.Network else patas
+            }
+        }
+        val model = FinanceModel(Household("h", "Casa"), service, { hoy })
+        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+        val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
+        model.load()
+        suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }.sorted()
+
+        val pago = PagoDeTarjeta()
+        runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya") }
+        pierde = false
+
+        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 5_000, "ya") }.exceptionOrNull()
+        assertEquals("ya", falla?.message)
+        assertEquals("el segundo no entra sin confirmarlo", listOf(28_016L), pagos())
+        assertEquals("el primero ya se ve", 28_016L, model.balance(tarjeta))
+
+        pago.apunta(model, nomina.id, tarjeta, hoy, 5_000, "ya")
+        assertEquals(listOf(5_000L, 28_016L), pagos())
     }
 
     /** Mientras se edita llega lo que se cambió en otro dispositivo: se guarda sobre lo que se abrió y sale el aviso. */

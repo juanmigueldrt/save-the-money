@@ -170,7 +170,7 @@
     <!-- cuenta -->
     <string name="cuenta_no_se_han_podido_cargar_los">No se han podido cargar los movimientos del gráfico. %1$s</string>
     <string name="cuenta_borrar_esta_cuenta">¿Borrar esta cuenta?</string>
-    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer.</string>
+    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos. No se puede deshacer.</string>
     <string name="cuenta_actualizar_saldo">Actualizar saldo</string>
     <string name="cuenta_borrar_cuenta_y_movimientos">Borrar cuenta y movimientos</string>
     <string name="cuenta_saldo">Saldo</string>
@@ -345,6 +345,7 @@
     <string name="tarjeta_es_el_proximo_cargo">Es el próximo cargo. Puedes cambiarlo.</string>
     <string name="tarjeta_dia">Día</string>
     <string name="tarjeta_se_apuntan_dos">Se apuntan dos movimientos: sale de la cuenta y entra en la tarjeta.</string>
+    <string name="tarjeta_el_pago_anterior_si_se_guardo">El pago anterior sí se guardó. Este aún no: apúntalo solo si es otro pago.</string>
     <string name="tarjeta_apuntar">Apuntar</string>
     <string name="tarjeta_elige_la_cuenta">Elige la cuenta desde la que pagas.</string>
 
@@ -714,7 +715,7 @@
     <string name="metas_apuntar_pago">Apuntar pago</string>
     <string name="metas_borrar_esta_aportacion">Borrar esta aportación</string>
     <string name="metas_borrar_esta_meta">¿Borrar esta meta?</string>
-    <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones, para todo el hogar. No se puede deshacer.</string>
+    <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones. No se puede deshacer.</string>
     <string name="metas_borrar_meta_y_aportaciones">Borrar meta y aportaciones</string>
     <string name="metas_ahorrado">Ahorrado</string>
     <string name="metas_pagado">Pagado</string>
@@ -750,8 +751,7 @@
     <string name="form_meta_sin_fecha">Sin fecha</string>
     <string name="form_meta_aporte_mensual_necesario">Aporte mensual necesario</string>
     <string name="form_meta_mes">%1$s/mes</string>
-    <string name="form_meta_se_comparte_con_el_hogar">Se comparte con el hogar</string>
-    <string name="form_meta_todos_podran_ver_y_aportar">Todos podrán ver y aportar</string>
+    <string name="form_meta_solo_tu_ves_esta_meta">Solo tú ves esta meta</string>
     <string name="form_meta_quitar_la_fecha">Quitar la fecha</string>
     <string name="form_meta_lo_que_ya_has_pagado_opcional">Lo que ya has pagado (opcional)</string>
     <string name="form_meta_lo_que_ya_tienes_opcional">Lo que ya tienes (opcional)</string>
@@ -1556,7 +1556,7 @@
 
     <!-- bloqueo -->
     <string name="bloqueo_desbloquea_save_the_money">Desbloquea Save the Money</string>
-    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege la pantalla, no los datos: tu hogar los sigue viendo en los suyos.</string>
+    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege esta pantalla. Tus datos siguen en tus otros dispositivos.</string>
     <string name="bloqueo_save_the_money_esta_bloqueada">Save the Money está bloqueada</string>
     <string name="bloqueo_desbloquear">Desbloquear</string>
     <string name="bloqueo_seguridad">Seguridad</string>

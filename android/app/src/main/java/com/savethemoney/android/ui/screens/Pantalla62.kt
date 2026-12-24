@@ -89,10 +89,13 @@ fun Pantalla65(nav: Nav) {
     val session = LocalSession.current
     var clave by remember { mutableStateOf("") }
     val action = rememberAction()
+    // Solo el fallo de la contraseña va en su campo; los demás (sin conexión…) no son culpa de ella.
+    val claveMal = action.error?.takeIf { it == AppError.WrongCurrentPassword.message }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.mas_borrar_mi_cuenta), nav::back) },
         // Al terminar, la sesión pasa a «sin sesión» y la app vuelve a la entrada.
         bottomBar = { PieAccion(stringResource(R.string.mas_borrar_mi_cuenta_para_siempre), enabled = clave.isNotEmpty() && !action.busy, tipo = TipoBoton.Destructivo) { action.run { session.deleteAccount(clave) } } },
+        snackbar = action.error?.takeIf { claveMal == null }?.let { e -> { AvisoAbajo(e) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.mas_se_borran_tu_usuario), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
@@ -104,7 +107,7 @@ fun Pantalla65(nav: Nav) {
                     clave = it
                     action.error = null
                 },
-                null, action.error, clave = true,
+                null, claveMal, clave = true,
             )
         }
     }
