@@ -1,74 +1,89 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.monthEndBalances
-import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LineChart
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
-import com.savethemoney.android.ui.components.SheetItem
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Alerta
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.GraficoLinea
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.panel.Menu
+import com.savethemoney.android.ui.panel.OpcionMenu
+import com.savethemoney.android.ui.panel.menuAbierto
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
-import com.savethemoney.android.ui.titulo
 import java.time.Instant
+import java.util.UUID
 
-/** 06 Cuenta: saldo, acciones, evolución en 6 meses y sus movimientos por mes. */
+/** Lo que se abre encima de una cuenta. */
+private enum class EnCuenta { Ajuste, Incluye, Borrar }
+
+/** 06 Una cuenta: saldo y su evolución, actualizarlo, transferir, lo que tiene invertido y sus movimientos por días. */
 @Composable
 fun Pantalla06(nav: Nav, accountId: String) {
     val session = LocalSession.current
     val finance = session.finance ?: return
-    val account = finance.account(accountId) ?: return NoEncontrado(nav)
-    val c = Stm.colors
-    val resources = LocalResources.current
-    var lista by remember(account.id) { mutableStateOf(emptyList<Movement>()) }
-    var opciones by remember { mutableStateOf(false) }
-    var confirmar by remember { mutableStateOf(false) }
-    var ajustando by remember { mutableStateOf(false) }
     val action = rememberAction()
+    val account = rememberMientras(accountId, action.busy, finance::account) ?: return NoEncontrado(nav)
+    val resources = LocalResources.current
+    val contestada = rememberContestada()
+    var lista by remember(account.id) { mutableStateOf<List<Movement>?>(null) }
     var fallo by remember(account.id) { mutableStateOf<String?>(null) }
+    var encima by rememberSaveable { mutableStateOf<EnCuenta?>(null) }
     LaunchedEffect(account.id) { finance.showList(account.id, "") }
     LaunchedEffect(account.id, finance.recent) {
         try {
@@ -79,138 +94,200 @@ fun Pantalla06(nav: Nav, accountId: String) {
             fallo = resources.getString(R.string.cuenta_no_se_han_podido_cargar_los, e.message)
         }
     }
-    val hoy = finance.today()
-    val serie = monthEndBalances(finance.balance(account), lista, hoy)
-    val alto = serie.max()
-    val bajo = serie.min()
+    val pregunta = finance.unansweredAccounts.any { it.id == account.id }
     StmScreen(
         topBar = {
-            TopBar(account.name, onNav = nav::back) {
-                IconBtn(StmIcons.edit, {
-                    nav.go(Route.FormCuenta(account.id))
-                }, contentDescription = stringResource(R.string.comun_editar))
-                IconBtn(StmIcons.moreVert, { opciones = true }, contentDescription = stringResource(R.string.comun_mas_opciones))
+            CabeceraInterna(account.name, nav::back) {
+                BotonIcono(Iconos.pencil, stringResource(R.string.comun_editar), { nav.go(Route.FormCuenta(account.id)) }, tipo = TipoBoton.Tarjeta)
+                MenuCuenta(
+                    account, enabled = !action.busy, onImportar = { nav.go(Route.ImportarCsv(account.id)) },
+                    onArchivar = {
+                        action.run {
+                            finance.updateAccount(account.copy(archivedAt = if (account.isArchived) null else Instant.now().toString()))
+                            if (!account.isArchived) nav.back()
+                        }
+                    },
+                    onBorrar = { encima = EnCuenta.Borrar },
+                )
             }
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = when {
-            ajustando -> { { HojaAjusteSaldo(finance, account) { ajustando = false } } }
-            confirmar -> {
-                {
-                    StmDialog(
-                        stringResource(R.string.cuenta_borrar_esta_cuenta),
-                        stringResource(R.string.cuenta_se_borran_tambien_todos_sus),
-                        icon = StmIcons.deleteForever,
-                        onDismiss = { confirmar = false },
-                        actions = {
-                            Btn(stringResource(R.string.comun_cancelar), { confirmar = false }, kind = BtnKind.Text)
-                            Btn(stringResource(R.string.comun_borrar), {
-                                action.run {
-                                    finance.deleteAccount(account)
-                                    nav.back()
-                                }
-                            }, kind = BtnKind.Error)
-                        },
-                    )
-                }
+        destino = Destino(Tab.Mas, nav),
+        // Con una hoja abierta, el fallo sale en ella.
+        snackbar = when {
+            encima != null -> null
+            action.error != null -> {
+                { AvisoAbajo(action.error.orEmpty()) }
             }
-            opciones -> {
-                {
-                    BottomSheet(account.name, onDismiss = { opciones = false }) {
-                        SheetItem(StmIcons.syncAlt, stringResource(R.string.cuenta_actualizar_saldo)) {
-                            opciones = false
-                            ajustando = true
-                        }
-                        SheetItem(StmIcons.visibilityOff, if (account.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar)) {
-                            opciones = false
-                            action.run {
-                                finance.updateAccount(account.copy(archivedAt = if (account.isArchived) null else Instant.now().toString()))
-                                if (!account.isArchived) nav.back()
-                            }
-                        }
-                        SheetItem(StmIcons.delete, stringResource(R.string.cuenta_borrar_cuenta_y_movimientos)) {
-                            opciones = false
-                            confirmar = true
-                        }
-                    }
-                }
+            contestada.value != null -> {
+                { AvisoContestada(contestada, finance, action) }
             }
             else -> null
         },
-    ) {
-        CifraCuenta(stringResource(R.string.cuenta_saldo), Money.format(finance.balance(account)), if (account.isShared) stringResource(R.string.comun_tipo_cuenta_compartida, stringResource(account.kind.titulo)) else stringResource(account.kind.titulo))
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(stringResource(R.string.importar_csv_importar_csv), {
-                nav.go(Route.ImportarCsv(account.id))
-            }, kind = BtnKind.Tonal, icon = StmIcons.uploadFile)
-            Btn(stringResource(R.string.cuenta_transferir), {
-                nav.go(Route.FormMovimiento(accountId = account.id, transfer = true))
-            }, kind = BtnKind.Outlined, icon = StmIcons.syncAlt)
-        }
-        Spacer(Modifier.height(16.dp))
-        StmCard {
-            Text(stringResource(R.string.cuenta_saldo_en_6_meses), style = StmType.labelMedium, color = c.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            LineChart(serie.map { if (alto == bajo) 0.5f else (it - bajo).toFloat() / (alto - bajo) })
-        }
-        Spacer(Modifier.height(16.dp))
-        fallo?.let { Text(it, Modifier.padding(vertical = 8.dp), style = StmType.bodyMedium, color = Stm.colors.error) }
-        // La lista de la cuenta va por páginas (ORC-85); [lista] solo alimenta el gráfico.
-        val filas = if (finance.list.accountId == account.id) finance.list.rows else emptyList()
-        if (filas.isEmpty() && finance.listError == null) {
-            Vacio(if (finance.isLoadingList || finance.list.accountId != account.id) stringResource(R.string.comun_cargando) else stringResource(R.string.cuenta_todavia_no_hay_movimientos_en_esta))
-        }
-        filas.groupBy { it.day.withDayOfMonth(1) }.forEach { (mes, items) ->
-            ListCard {
-                ListHeader(Fechas.mesTitulo(mes) + if (mes.year != hoy.year) " ${mes.year}" else "")
-                items.forEachIndexed { i, m ->
-                    if (i > 0) Divider()
-                    FilaMovimiento(m, finance, Fechas.corto(m.day)) {
-                        finance.tappedMovement = m
-                        nav.go(Route.DetalleMovimiento(m.id))
+        overlay = when (encima) {
+            null -> null
+            EnCuenta.Ajuste -> {
+                { HojaAjusteSaldo(finance, account, action) { encima = null } }
+            }
+            EnCuenta.Incluye -> {
+                { HojaIncluye(finance, account, action, contestada) { encima = null } }
+            }
+            EnCuenta.Borrar -> {
+                {
+                    DialogoConfirmar(stringResource(R.string.cuenta_borrar_esta_cuenta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null }) {
+                        encima = null
+                        action.run {
+                            finance.deleteAccount(account)
+                            nav.back()
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (pregunta) PreguntaBroker(account, !action.busy) { action.contesta(finance, account, it, contestada) }
+            Saldo(account, lista, finance)
+            fallo?.let { Alerta(it, error = true) }
+            if (account.kind == AccountKind.Investment && (pregunta || account.investmentBalance != null)) {
+                Grupo(null, {
+                    val (valor, detalle) = when (account.investmentBalance) {
+                        InvestmentBalance.Everything -> R.string.cuenta_todo to R.string.cuenta_efectivo_e_inversiones
+                        InvestmentBalance.Cash -> R.string.cuenta_solo_efectivo to R.string.cuenta_suman_el_saldo_y_la_cartera
+                        null -> R.string.cuenta_sin_contestar to null
+                    }
+                    FilaElegir(stringResource(R.string.cuenta_que_incluye_el_saldo), stringResource(valor), detalle?.let { stringResource(it) }) {
+                        action.error = null
+                        encima = EnCuenta.Incluye
+                    }
+                })
+            }
+            DosBotones(
+                Modifier.fillMaxWidth(),
+                { m ->
+                    Boton(stringResource(R.string.cuenta_actualizar_saldo), {
+                        action.error = null
+                        encima = EnCuenta.Ajuste
+                    }, m, TipoBoton.Tarjeta, enabled = !action.busy)
+                },
+                { m -> Boton(stringResource(R.string.cuenta_transferir), { nav.go(Route.FormMovimiento(accountId = account.id, transfer = true)) }, m, TipoBoton.Tarjeta) },
+            )
+            val activos = finance.investments.portfolio.positions.filter { it.holding.accountId == account.id }
+            if (activos.isNotEmpty()) {
+                Grupo(
+                    stringResource(R.string.cuenta_activos_en_esta_cuenta),
+                    *activos.map { p -> @Composable { FilaActivo(p, finance.investments) { nav.go(Route.Activo(p.holding.id)) } } }.toTypedArray(),
+                )
+            }
+            Movimientos(account, finance, nav)
         }
-        if (finance.list.accountId == account.id) PieLista(finance)
+    }
+}
+
+/** El saldo, cómo ha ido en seis meses y, si no suma en el patrimonio, por qué. */
+@Composable
+private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceModel) = StmCard {
+    val saldo = finance.balance(account)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Etiqueta(stringResource(R.string.cuenta_saldo))
+            Text(Money.format(saldo), style = StmType.cifraGrande, color = Stm.tokens.texto)
+        }
+        if (lista != null) {
+            val serie = monthEndBalances(saldo, lista, finance.today())
+            GraficoLinea(serie, deCifraACifra(Money.format(serie.first()), Money.format(serie.last())), 90.dp)
+            Text(stringResource(R.string.cuenta_ultimos_6_meses), style = StmType.micro, color = Stm.tokens.texto2)
+        }
+        when {
+            account.isArchived -> Etiqueta(stringResource(R.string.cuenta_archivada_no_cuenta))
+            !account.includeInNetWorth -> Etiqueta(stringResource(R.string.patrimonio_fuera_no_suma))
+            porQueNoSuma(account, finance) != null -> Etiqueta(stringResource(R.string.cuenta_no_suma_ya_cuentan))
+        }
+    }
+}
+
+@Composable
+private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
+    // La lista de la cuenta va por páginas (ORC-85); la del gráfico es aparte.
+    val suya = finance.list.accountId == account.id
+    val filas = if (suya) finance.list.rows else emptyList()
+    when {
+        filas.isNotEmpty() -> ListaMovimientos(filas, finance) { m ->
+            finance.tappedMovement = m
+            nav.go(Route.DetalleMovimiento(m.id))
+        }
+        !suya || finance.isLoadingList -> CargandoLista()
+        finance.listError == null -> Ayuda(stringResource(R.string.cuenta_todavia_no_hay_movimientos_en_esta))
+    }
+    if (suya) PieLista(finance)
+}
+
+@Composable
+private fun MenuCuenta(account: Account, enabled: Boolean, onImportar: () -> Unit, onArchivar: () -> Unit, onBorrar: () -> Unit) = Box {
+    var menu by remember { mutableStateOf(false) }
+    val elige = { hace: () -> Unit ->
+        menu = false
+        hace()
+    }
+    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta, enabled)
+    Menu(menu, { menu = false }) {
+        OpcionMenu(Iconos.download, stringResource(R.string.importar_csv_importar_csv)) { elige(onImportar) }
+        OpcionMenu(if (account.isArchived) Iconos.eye else Iconos.eyeOff, stringResource(if (account.isArchived) R.string.comun_desarchivar else R.string.comun_archivar)) { elige(onArchivar) }
+        OpcionMenu(Iconos.trash2, stringResource(R.string.cuenta_borrar_cuenta_y_movimientos), color = Stm.tokens.error) { elige(onBorrar) }
     }
 }
 
 /** «Actualizar saldo»: escribes lo que marca el banco y se apunta hoy un «AJUSTE DE SALDO» por la diferencia. */
 @Composable
-private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, cerrar: () -> Unit) {
-    val c = Stm.colors
-    var real by remember { mutableStateOf("") }
-    val action = rememberAction()
+private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, action: Action, cerrar: () -> Unit) {
     val resources = LocalResources.current
     val actual = finance.balance(account)
+    var real by rememberSaveable { mutableStateOf("") }
+    // Uno por saldo de partida: si se pierde la respuesta, repetirlo sigue siendo el mismo ajuste.
+    val id = rememberSaveable(actual) { UUID.randomUUID().toString() }
     val diferencia = Money.entered(real)?.let { it - actual }
-    BottomSheet(stringResource(R.string.cuenta_actualizar_saldo), stringResource(R.string.cuenta_saldo_en_la_app, Money.format(actual)), onDismiss = cerrar) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            FilledField(stringResource(R.string.cuenta_saldo_real), real, { real = it }, suffix = "€", keyboard = KeyboardType.Decimal, autoFocus = true, calculator = true)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (diferencia != null && diferencia != 0L) stringResource(R.string.cuenta_ajuste, Money.format(diferencia, signed = true, options = Money.display.copy(plusSign = true)))
-                else stringResource(R.string.cuenta_se_apunta_un_movimiento_ajuste_de),
-                style = StmType.bodySmall, color = c.onSurfaceVariant,
-            )
-            action.error?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, style = StmType.bodySmall, color = c.error)
+    Hoja(stringResource(R.string.cuenta_actualizar_saldo), cerrar) {
+        FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.format(actual)) }
+        CampoNombre(stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, null, foco = true, dinero = true, cuentas = true)
+        if (diferencia != null) FilaDato(stringResource(R.string.cuenta_ajuste), lado = 0.dp) { Importe(diferencia) }
+        Ayuda(stringResource(R.string.cuenta_se_apunta_un_movimiento_ajuste_de))
+        action.error?.let { Alerta(it, error = true) }
+        Boton(stringResource(R.string.comun_guardar), {
+            action.run {
+                val valor = Money.entered(real) ?: throw AppError.InvalidInput(resources.getString(R.string.cuenta_escribe_el_saldo_por_ejemplo_1))
+                finance.adjustBalance(account, valor, id)
+                cerrar()
             }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                Btn(stringResource(R.string.comun_cancelar), cerrar, kind = BtnKind.Text)
-                Btn(stringResource(R.string.comun_guardar), {
-                    action.run {
-                        val valor = Money.entered(real) ?: throw AppError.InvalidInput(resources.getString(R.string.cuenta_escribe_el_saldo_por_ejemplo_1))
-                        finance.adjustBalance(account, valor)
-                        cerrar()
-                    }
-                })
-            }
-        }
+        }, Modifier.fillMaxWidth(), enabled = !action.busy)
     }
+}
+
+/** «Qué incluye el saldo»: todo o solo el efectivo. Sin contestar, no sale ninguna marcada. */
+@Composable
+private fun BoxScope.HojaIncluye(finance: FinanceModel, account: Account, action: Action, contestada: MutableState<Contestada?>, cerrar: () -> Unit) {
+    var elegido by rememberSaveable { mutableStateOf(account.investmentBalance) }
+    Hoja(stringResource(R.string.cuenta_que_incluye_el_saldo), cerrar, "${account.name} · ${Money.format(finance.balance(account))}") {
+        Column(Modifier.selectableGroup()) {
+            OpcionIncluye(R.string.patrimonio_si_todo, R.string.cuenta_todo_detalle, elegido == InvestmentBalance.Everything) { elegido = InvestmentBalance.Everything }
+            LineaFila(0.dp)
+            OpcionIncluye(R.string.patrimonio_no_solo_efectivo, R.string.cuenta_solo_efectivo_detalle, elegido == InvestmentBalance.Cash) { elegido = InvestmentBalance.Cash }
+        }
+        Ayuda(stringResource(R.string.cuenta_se_guarda_en_tu_cuenta))
+        action.error?.let { Alerta(it, error = true) }
+        Boton(stringResource(R.string.comun_guardar), {
+            elegido?.let { if (it == account.investmentBalance) cerrar() else action.contesta(finance, account, it, contestada, cerrar) }
+        }, Modifier.fillMaxWidth(), enabled = elegido != null && !action.busy)
+    }
+}
+
+@Composable
+private fun OpcionIncluye(@StringRes nombre: Int, @StringRes detalle: Int, elegida: Boolean, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).tapSelect(elegida, Role.RadioButton, onClick).padding(vertical = 8.dp),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(nombre), style = if (elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
+        Text(stringResource(detalle), style = StmType.detalle, color = t.texto2)
+    }
+    MarcaElegido(elegida)
 }

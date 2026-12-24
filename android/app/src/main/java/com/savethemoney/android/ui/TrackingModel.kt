@@ -25,8 +25,20 @@ class TrackingModel(private val household: Household, private val service: Finan
     var amounts by mutableStateOf(emptyList<MovementAmount>())
         private set
 
+    /** [amounts] ha llegado alguna vez: sin ellos, la evolución sería otra. */
+    var amountsLoaded by mutableStateOf(false)
+        private set
+
+    /** [scores] ha llegado alguna vez. */
+    var scoresLoaded by mutableStateOf(false)
+        private set
+
     /** Movimientos desde [reportWindowStart]: lo que pintan los informes (ORC-149). */
     var reportMovements by mutableStateOf(emptyList<Movement>())
+        private set
+
+    /** [reportMovements] ha llegado alguna vez: sin ellos, un informe a cero sería falso. */
+    var reportsLoaded by mutableStateOf(false)
         private set
 
     /** Lo que necesita Comparar ha llegado alguna vez. */
@@ -83,11 +95,13 @@ class TrackingModel(private val household: Household, private val service: Finan
 
     suspend fun loadMovements() = guarded { turn ->
         turns.store(::amounts, service.movementAmounts(household.id), turn)
+        amountsLoaded = true
     }
 
     suspend fun loadReports() = guarded { turn ->
         val from = reportWindowStart(today(), household.monthStartDay)
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
+        reportsLoaded = true
     }
 
     /** [loadReports], y si había algo antes que no sea de [transferCategoryIds]. false si falla: [comparisonError] dice por qué. */
@@ -117,7 +131,10 @@ class TrackingModel(private val household: Household, private val service: Finan
         if (readComparison(transferCategoryIds)) reportsFor = origen
     }
 
-    suspend fun loadScores() = guarded { turn -> turns.store(::scores, service.creditScores(), turn) }
+    suspend fun loadScores() = guarded { turn ->
+        turns.store(::scores, service.creditScores(), turn)
+        scoresLoaded = true
+    }
 
     // Escrituras: cada una corre como [escritura], así que termina (y recarga) aunque se salga de la pantalla.
 

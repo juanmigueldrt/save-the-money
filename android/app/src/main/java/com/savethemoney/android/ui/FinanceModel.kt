@@ -23,6 +23,7 @@ import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.MovementSearch
 import com.savethemoney.android.data.MovementTags
+import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.Payee
@@ -141,6 +142,13 @@ class FinanceModel(
 
     /** Las cuentas que suman en [totalBalance], con su saldo. */
     val countedAccounts: List<Pair<Account, Long>> get() = NetWorth.inAccounts(accounts, balances, investments.holdings, investments.trades)
+
+    /** Las cuentas de inversión de las que falta saber si su saldo ya incluye la cartera. Ninguna hasta que llegan los activos. */
+    val unansweredAccounts: List<Account> get() =
+        if (loadedAt == null || !investments.isLoaded) emptyList() else NetWorth.unanswered(accounts, investments.holdings, investments.trades)
+
+    /** Si el saldo de [account] suma en el patrimonio ([NetWorth.counts]). */
+    fun counts(account: Account): Boolean = NetWorth.counts(account, accounts, investments.holdings, investments.trades)
 
     /** El movimiento [id], con lo último de [recent] o de la lista si está ahí; nunca otro. Nulo si no está cargado o se borró. */
     fun movement(id: String): Movement? =
@@ -333,15 +341,32 @@ class FinanceModel(
 
     suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id) } }
     suspend fun updateAccount(account: Account): Unit = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.updateAccount(account) } }
+
+    /**
+     * Guarda qué incluye el saldo de [account] (nulo: sin contestar) y da la cuenta guardada. Si falla pero al recargar ya
+     * está como se pedía, no es un fallo: se guardó y se perdió la respuesta.
+     */
+    suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account = escritura(::sinPantalla) {
+        try {
+            guardarYRecargar(::reloadAccounts) { service.setBalanceIncludes(account, includes) }
+        } catch (e: AppError) {
+            account(account.id)?.takeIf { it.updatedAt != account.updatedAt && it.investmentBalance == includes } ?: throw e
+        }
+    }
+
     suspend fun deleteAccount(account: Account): Unit = escritura(::sinPantalla) {
         service.deleteAccount(account.id)
         reloadAll()
         reloadReferences()
     }
 
-    /** «Actualizar saldo»: apunta hoy un ajuste para que el saldo de la cuenta sea [actual]. */
-    suspend fun adjustBalance(account: Account, actual: Long) {
-        BalanceAdjustment.draft(account, balance(account), actual, today(), categories)?.let { add(it) }
+    /**
+     * «Actualizar saldo»: apunta hoy un ajuste para que el saldo de la cuenta sea [actual]. Con el mismo [id], repetirlo no lo
+     * apunta dos veces. Si falla se recarga igual: si se guardó y se perdió la respuesta, el saldo nuevo ya se ve.
+     */
+    suspend fun adjustBalance(account: Account, actual: Long, id: String): Unit = escritura(::sinPantalla) {
+        val ajuste = BalanceAdjustment.draft(account, balance(account), actual, today(), categories) ?: return@escritura
+        guardarYRecargar(::reloadAll) { service.addMovement(ajuste.copy(id = id), household.id) }
     }
 
     suspend fun add(draft: MovementDraft): Unit = escritura(::sinPantalla) { service.addMovement(draft, household.id); reloadAll() }
@@ -652,7 +677,7 @@ fun iconoCuenta(kind: AccountKind): Icono = when (kind) {
     AccountKind.Checking -> Iconos.wallet
     AccountKind.Savings -> StmIcons.savings
     AccountKind.CreditCard -> StmIcons.creditCard
-    AccountKind.Investment -> StmIcons.trendingUp
+    AccountKind.Investment -> Iconos.briefcase
     AccountKind.Loan -> Iconos.landmark
     AccountKind.Cash -> Iconos.banknote
     AccountKind.Other -> Iconos.wallet

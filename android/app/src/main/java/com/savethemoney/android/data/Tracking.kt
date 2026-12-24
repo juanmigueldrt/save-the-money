@@ -73,6 +73,14 @@ object NetWorth {
         }
     }
 
+    /** Si el saldo de [account] suma hoy: ni archivada, ni fuera del patrimonio, ni ya contado con la cartera. */
+    fun counts(account: Account, accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>): Boolean =
+        Valuation(accounts, holdings, trades, null).countsToday(account)
+
+    /** Los activos cuyo valor suma en [NetWorthPoint.investments]. */
+    fun countedHoldings(accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>): List<Holding> =
+        Valuation(accounts, holdings, trades, null).holdings
+
     /**
      * Patrimonio al final de cada uno de los últimos [months] meses, rehecho con el saldo inicial y los movimientos.
      *
@@ -131,6 +139,8 @@ object NetWorth {
          * moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera.
          */
         private val counted = held.filter { (h, _) -> h.currency == Region.CURRENCY && (h.accountId?.let(byId::get)?.includeInNetWorth ?: true) }
+
+        val holdings: List<Holding> get() = counted.map { it.first }
 
         /** Dónde están los activos con participaciones; nulo = en «Ninguna cuenta» (o en una cuenta que no se conoce). */
         private val locations: Set<String?> = held.map { (h, _) -> h.accountId?.let(byId::get)?.id }.toSet()

@@ -2,21 +2,18 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
@@ -24,33 +21,44 @@ import com.savethemoney.android.data.AssetClass
 import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.InvestmentKind
 import com.savethemoney.android.data.InvestmentText
+import com.savethemoney.android.data.Region
 import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.Chip
+import com.savethemoney.android.ui.components.ChipRow
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.FilaEscribir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 import java.math.BigDecimal
 import java.time.Instant
+import java.util.UUID
 
-/** Crear o editar un activo. No está en el diseño: sigue el molde de los otros formularios y el de iOS. */
+/** Lo que se abre encima del formulario de un activo. */
+private enum class EnActivo { Clase, Dueno, Cuenta, Borrar }
+
+/** 39 Nuevo activo o editar [holdingId]. */
 @Composable
 fun Pantalla39(nav: Nav, holdingId: String?) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val inv = finance.investments
-    val c = Stm.colors
-    val editando = rememberRow(holdingId, inv::holding)
+    val action = rememberAction()
+    val editando = rememberFila(holdingId, action.busy, inv::holding)
     if (holdingId != null && editando == null) return NoEncontrado(nav)
     var nombre by rememberSaveable { mutableStateOf(editando?.name.orEmpty()) }
     var simbolo by rememberSaveable { mutableStateOf(editando?.symbol.orEmpty()) }
@@ -61,11 +69,9 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     var precio by rememberSaveable { mutableStateOf(editando?.price?.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var comision by rememberSaveable { mutableStateOf(editando?.feeRate?.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var nota by rememberSaveable { mutableStateOf(editando?.note.orEmpty()) }
-    var selector by remember { mutableStateOf<String?>(null) }
-    var borrando by remember { mutableStateOf(false) }
+    var encima by rememberSaveable { mutableStateOf<EnActivo?>(null) }
     // Identificador del activo nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
-    val idActivo = rememberSaveable { java.util.UUID.randomUUID().toString() }
-    val action = rememberAction()
+    val idActivo = rememberSaveable { UUID.randomUUID().toString() }
     val resources = LocalResources.current
 
     fun guardar() = action.run {
@@ -87,71 +93,66 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     }
 
     StmScreen(
-        topBar = {
-            TopBar(if (editando == null) stringResource(R.string.form_activo_nuevo_activo) else stringResource(R.string.form_activo_editar_activo), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
-            }
-        },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = when {
-            borrando -> {
-                {
-                    BottomSheet(
-                        stringResource(R.string.form_activo_borrar_este_activo), stringResource(R.string.form_activo_se_borran_tambien_sus_precios),
-                        onDismiss = { borrando = false },
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                            Btn(stringResource(R.string.comun_cancelar), { borrando = false }, kind = BtnKind.Text)
-                            Btn(stringResource(R.string.form_activo_borrar_activo), {
-                                action.run {
-                                    inv.delete(editando!!)
-                                    nav.back()
-                                    nav.back()
-                                }
-                            }, kind = BtnKind.Error)
+        topBar = { CabeceraInterna(stringResource(if (editando == null) R.string.form_activo_nuevo_activo else R.string.form_activo_editar_activo), nav::back) },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
+        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        overlay = encima?.let { que ->
+            {
+                val cerrar = { encima = null }
+                when (que) {
+                    EnActivo.Clase -> HojaElegir(stringResource(R.string.form_activo_clase), AssetClass.entries.map { a -> Eleccion(stringResource(a.titulo), a == clase) { clase = a } }, cerrar)
+                    EnActivo.Dueno -> HojaElegir(
+                        stringResource(R.string.form_activo_de_quien_es),
+                        listOf(Eleccion(stringResource(R.string.inversiones_compartido), dueno == null) { dueno = null }) +
+                            inv.members.map { m -> Eleccion(m.profile.name, dueno == m.profile.id) { dueno = m.profile.id } },
+                        cerrar,
+                    )
+                    EnActivo.Cuenta -> HojaCuentas(stringResource(R.string.form_activo_donde_esta), stringResource(R.string.form_activo_ninguna_cuenta), finance, cuenta, { cuenta = it }, cerrar)
+                    EnActivo.Borrar -> DialogoConfirmar(stringResource(R.string.form_activo_borrar_este_activo), stringResource(R.string.form_activo_se_borran_tambien_sus_precios), stringResource(R.string.comun_borrar), cerrar) {
+                        encima = null
+                        if (editando != null) {
+                            action.run {
+                                inv.delete(editando)
+                                nav.back()
+                                // Su ficha ya no tiene nada que enseñar.
+                                if ((nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
+                            }
                         }
                     }
                 }
             }
-            selector != null -> {
-                {
-                    val cerrar = { selector = null }
-                    when (selector) {
-                        "tipo" -> SelectorSheet(stringResource(R.string.form_activo_tipo), InvestmentKind.entries.map { k ->
-                            stringResource(k.titulo) to {
-                                tipo = k
-                                if (editando == null) clase = k.defaultAssetClass
-                            }
-                        }, cerrar)
-                        "clase" -> SelectorSheet(stringResource(R.string.form_activo_clase), AssetClass.entries.map { a -> stringResource(a.titulo) to { clase = a } }, cerrar)
-                        "dueno" -> SelectorSheet(stringResource(R.string.form_activo_de_quien_es), listOf<Pair<String, () -> Unit>>(stringResource(R.string.inversiones_compartido) to { dueno = null }) + inv.members.map { m -> m.profile.name to { dueno = m.profile.id } }, cerrar)
-                        else -> SelectorSheet(stringResource(R.string.form_activo_donde_esta), listOf<Pair<String, () -> Unit>>(stringResource(R.string.form_activo_ninguna_cuenta) to { cuenta = null }) + finance.activeAccounts.map { a -> a.name to { cuenta = a.id } }, cerrar)
-                    }
-                }
-            }
-            else -> null
         },
     ) {
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FilledField(stringResource(R.string.comun_nombre), nombre, { nombre = it }, autoFocus = editando == null)
-            FilledField(stringResource(R.string.form_activo_ticker_o_isin_opcional), simbolo, { simbolo = it })
-            FilledField(stringResource(R.string.form_activo_tipo), stringResource(tipo.titulo), trailing = StmIcons.arrowDropDown, onClick = { selector = "tipo" })
-            FilledField(stringResource(R.string.form_activo_clase), stringResource(clase.titulo), trailing = StmIcons.arrowDropDown, onClick = { selector = "clase" })
-            FilledField(stringResource(R.string.form_activo_precio_actual_por_participacion), precio, { precio = it }, keyboard = KeyboardType.Decimal)
-            FilledField(stringResource(R.string.form_activo_comision_de_compra_en), comision, { comision = it }, keyboard = KeyboardType.Decimal)
-            Text(stringResource(R.string.form_activo_el_precio_lo_apuntas_tu_buscalo), style = StmType.bodySmall, color = c.onSurfaceVariant)
-            FilledField(stringResource(R.string.form_activo_de_quien_es), nombreDueno(inv, dueno), trailing = StmIcons.arrowDropDown, onClick = { selector = "dueno" })
-            FilledField(stringResource(R.string.form_activo_donde_esta), finance.account(cuenta)?.name ?: stringResource(R.string.form_activo_ninguna_cuenta), trailing = StmIcons.arrowDropDown, onClick = { selector = "cuenta" })
-            FilledField(stringResource(R.string.comun_nota_opcional), nota, { nota = it })
-            Text(stringResource(R.string.form_activo_todo_el_hogar_ve_las_inversiones), style = StmType.bodySmall, color = c.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, null, foco = editando == null)
+            CampoNombre(stringResource(R.string.form_activo_ticker_o_isin_opcional), simbolo, { simbolo = it }, null, null)
+            Text(stringResource(R.string.form_activo_tipo), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
+            ChipRow(Modifier.fillMaxWidth()) {
+                InvestmentKind.entries.forEach { k ->
+                    Chip(stringResource(k.titulo), selected = k == tipo, onClick = {
+                        tipo = k
+                        if (editando == null) clase = k.defaultAssetClass
+                    })
+                }
+            }
+            CampoNumero(stringResource(R.string.form_activo_precio_actual_por_participacion), precio, { precio = it }, stringResource(R.string.form_activo_el_precio_lo_apuntas_tu_buscalo), editando?.currency ?: Region.CURRENCY)
+            CampoNumero(stringResource(R.string.form_activo_comision_de_compra), comision, { comision = it }, null, porcentaje = true)
+            Grupo(
+                null,
+                { FilaElegir(stringResource(R.string.form_activo_clase), stringResource(clase.titulo)) { encima = EnActivo.Clase } },
+                { FilaElegir(stringResource(R.string.form_activo_de_quien_es), nombreDueno(inv, dueno)) { encima = EnActivo.Dueno } },
+                { FilaElegir(stringResource(R.string.form_activo_donde_esta), finance.account(cuenta)?.name ?: stringResource(R.string.form_activo_ninguna_cuenta)) { encima = EnActivo.Cuenta } },
+                { FilaEscribir(stringResource(R.string.form_movimiento_nota), nota, { nota = it }, stringResource(R.string.inversiones_opcional), lineas = 6) },
+            )
+            Ayuda(stringResource(R.string.form_activo_solo_tu_ves_tus_inversiones), Iconos.lock)
             if (editando != null) {
-                Btn(if (editando.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar), {
+                Boton(stringResource(if (editando.isArchived) R.string.comun_desarchivar else R.string.comun_archivar), {
                     action.run {
                         inv.save(editando.copy(archivedAt = if (editando.isArchived) null else Instant.now().toString()))
                         nav.back()
                     }
-                }, Modifier.fillMaxWidth(), kind = BtnKind.Outlined)
-                Btn(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { borrando = true }, Modifier.fillMaxWidth(), kind = BtnKind.Error)
+                }, Modifier.fillMaxWidth(), TipoBoton.Tarjeta, enabled = !action.busy)
+                Boton(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { encima = EnActivo.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
             }
         }
     }

@@ -74,6 +74,7 @@ import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
+import com.savethemoney.android.ui.components.Calculadora
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
@@ -404,7 +405,11 @@ fun CampoNombre(
     lineas: Int = 1,
     dinero: Boolean = false,
     porcentaje: Boolean = false,
+    /** Un número con decimales, sin nada detrás. */
+    numero: Boolean = false,
     clave: Boolean = false,
+    /** Con [dinero], también las teclas que el teclado numérico no trae: hacen cuentas y ponen el menos. */
+    cuentas: Boolean = false,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
@@ -434,7 +439,7 @@ fun CampoNombre(
                 // En una nota, la tecla de acción cambia de línea.
                 keyboardOptions = if (clave) {
                     KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
-                } else if (dinero || porcentaje) {
+                } else if (dinero || porcentaje || numero) {
                     KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
                 } else {
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default)
@@ -445,5 +450,6 @@ fun CampoNombre(
             if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)
         }
         (error ?: ayuda)?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalle, color = if (error != null) t.error else t.texto2) }
+        if (cuentas) Calculadora(valor, onValueChange, enfocado)
     }
 }

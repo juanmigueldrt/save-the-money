@@ -321,6 +321,9 @@ interface FinanceService {
     suspend fun balances(householdId: String): Map<String, Long>
     suspend fun createAccount(draft: AccountDraft, householdId: String): Account
     suspend fun updateAccount(account: Account): Account
+
+    /** Qué incluye el saldo de una cuenta de inversión, sobre la versión de [account]; nulo la deja sin contestar. */
+    suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account
     suspend fun deleteAccount(accountId: String)
 
     suspend fun categories(householdId: String): List<BudgetCategory>
@@ -708,7 +711,17 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
                 if (it.id != account.id && mine(it.id) && it.isDefault) it.copy(isDefault = false, updatedAt = nextVersion()) else it
             }
         }
-        val saved = account.copy(name = account.name.trim(), updatedAt = nextVersion())
+        // Como en el servidor: aquí no se cambia qué incluye el saldo, y al dejar de ser de inversión se borra.
+        val includes = stored.balanceIncludes.takeIf { account.kind == AccountKind.Investment }
+        val saved = account.copy(name = account.name.trim(), balanceIncludes = includes, updatedAt = nextVersion())
+        accounts[accounts.indexOfFirst { it.id == account.id }] = saved
+        return saved
+    }
+
+    override suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account {
+        val stored = requireCurrent(accounts.firstOrNull { it.id == account.id }, account.id, { it.householdId }, { it.updatedAt }, account.updatedAt)
+        if (stored.kind != AccountKind.Investment) fail("Solo las cuentas de tipo inversión dicen qué incluye su saldo.")
+        val saved = stored.copy(balanceIncludes = includes?.wire, updatedAt = nextVersion())
         accounts[accounts.indexOfFirst { it.id == account.id }] = saved
         return saved
     }

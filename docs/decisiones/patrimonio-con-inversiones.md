@@ -1,6 +1,6 @@
 # Patrimonio con inversiones
 
-Estado: decidido por el dueño el 2026-12-21. Servidor y cálculo compartido hechos; las pantallas, pendientes.
+Estado: decidido por el dueño el 2026-12-21. Servidor y cálculo compartido hechos; las pantallas, hechas en Android y pendientes en iPhone y Mac.
 
 ## El problema
 
@@ -35,13 +35,14 @@ El módulo «Saldo total» del panel sigue siendo lo que hay en las cuentas, sin
 | --- | --- |
 | Servidor | `20261221100000_patrimonio_con_inversiones.sql`: columna `balance_includes` y `set_account_balance_includes(account, seen, includes)`, con la versión leída (`STM05`) y solo para cuentas de tipo inversión. Pruebas en `29_patrimonio_con_inversiones.test.sql`. |
 | iOS y macOS | `NetWorth.current`, `NetWorth.history`, `NetWorth.unanswered` y `MonthSummary.netWorthChange` en `Packages/STMCore/Sources/STMCore/Tracking.swift`; `Account.balanceIncludes` en `Finance.swift`. |
-| Android | Lo mismo en `data/Tracking.kt` (`MonthSummary` es nuevo en Android) y `Account.balanceIncludes` en `data/Finance.kt`. |
-| Vectores | `testdata/vectors/net_worth.json`: `cases` (evolución), `current` (hoy y qué cuentas se preguntan) y `monthChange`. |
+| Android | Lo mismo en `data/Tracking.kt` (`MonthSummary` es nuevo en Android) y `Account.balanceIncludes` en `data/Finance.kt`. Lee la columna y guarda con `FinanceModel.setBalanceIncludes`. La pregunta está en Patrimonio (`Pantalla17.kt`) y en la cuenta (`Pantalla06.kt`), que además tiene «Qué incluye el saldo». |
+| Vectores | `testdata/vectors/net_worth.json`: `cases` (evolución), `current` (hoy y qué cuentas se preguntan) y `monthChange`. `rpc_patrimonio.json`: la llamada a `set_account_balance_includes`. |
 
 Sin activos, las funciones dan exactamente lo mismo que antes: los parámetros nuevos son opcionales.
 
 ## Pendiente (tareas de pantallas)
 
-- Leer la columna: añadir `balance_includes` a las columnas que piden `SupabaseFinance.swift` y `SupabaseFinance.kt`. No se ha hecho aquí para que una app compilada desde `main` no pida una columna que producción aún no tiene. Hasta entonces las apps la ven siempre sin contestar.
-- Pasar activos, operaciones y precios a `NetWorth.current`, `NetWorth.history` y al cambio del mes en Patrimonio y Resumen. En Android, Patrimonio ya lo hace (`FinanceModel.netWorth`); faltan el Resumen y iOS. `FinanceModel.netThisMonth` puede pasar a usar `MonthSummary.netWorthChange`.
-- La pregunta «¿El saldo de «Bróker» ya incluye tus inversiones?», con «Sí, todo» y «No, solo efectivo», y la fila «Qué incluye el saldo» en la cuenta. Guardan con `set_account_balance_includes`; «Deshacer» manda `null`. Cuando una app la llame, se añade a `testdata/vectors/rpc_escrituras.json`.
+- **Orden:** Android ya pide `balance_includes`. Una app con este cambio no puede salir antes de que producción tenga `20261221100000_patrimonio_con_inversiones.sql`: sin la columna no cargan las cuentas.
+- iPhone y Mac: leer la columna en `SupabaseFinance.swift`, la pregunta «¿El saldo de «Bróker» ya incluye tus inversiones?» y la fila «Qué incluye el saldo». Guardan con `set_account_balance_includes`; «Deshacer» manda `null`. Al hacerlo, `rpc_patrimonio.json` se junta con `rpc_escrituras.json`: está aparte porque las pruebas de Swift exigen que la app llame a todo lo de esa lista.
+- iPhone y Mac: pasar activos, operaciones y precios a `NetWorth.current`, `NetWorth.history` y al cambio del mes en Patrimonio y Resumen.
+- Android: `FinanceModel.netThisMonth` puede pasar a usar `MonthSummary.netWorthChange`.

@@ -3,9 +3,7 @@ package com.savethemoney.android.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,146 +11,135 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AllocationSlice
 import com.savethemoney.android.data.ChartRange
-import com.savethemoney.android.data.InvestmentText
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Portfolio
+import com.savethemoney.android.ui.InvestmentModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.Donut
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.LineChart
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.Pill
-import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Slice
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.GraficoLinea
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.fraction
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 
-/** 25 Cartera: total, rentabilidad, evolución, reparto y activos. */
+/** 25 Inversiones: lo que vale la cartera y cómo ha ido, los activos, comprar y el reparto. */
 @Composable
 fun Pantalla25(nav: Nav) {
     val session = LocalSession.current
     val finance = session.finance ?: return
     val inv = finance.investments
-    val c = Stm.colors
-    var range by remember { mutableIntStateOf(1) }
-    var eligiendo by remember { mutableStateOf(false) }
+    val action = rememberAction()
+    var rango by rememberSaveable { mutableIntStateOf(4) }
+    var eligiendo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         inv.load()
         inv.loadMembers(session.backend)
     }
-    val rangos = listOf(ChartRange.Week, ChartRange.Month, ChartRange.Year, ChartRange.All)
+    val rangos = listOf(ChartRange.Week, ChartRange.Month, ChartRange.HalfYear, ChartRange.Year, ChartRange.All)
+    val activos = inv.activeHoldings
     val cartera = inv.portfolio
-    val nuevo = {
-        nav.go(Route.FormActivo())
-    }
+    val nuevo = { nav.go(Route.FormActivo()) }
     StmScreen(
         topBar = {
-            MediumTopBar(stringResource(R.string.cartera_cartera), onBack = nav::back) {
-                IconBtn(StmIcons.eventRepeat, { nav.go(Route.InversionesRecurrentes) }, contentDescription = stringResource(R.string.inversiones_recurrentes_inversiones_recurrentes))
-                IconBtn(StmIcons.add, { if (inv.activeHoldings.isEmpty()) nuevo() else eligiendo = true }, contentDescription = stringResource(R.string.cartera_comprar))
+            CabeceraInterna(stringResource(R.string.patrimonio_inversiones), nav::back) {
+                BotonIcono(Iconos.plus, stringResource(R.string.cartera_anadir_un_activo), nuevo, tipo = TipoBoton.Tarjeta)
             }
         },
         destino = Destino(Tab.Mas, nav),
-        snackbar = inv.error?.let { e -> { Snackbar(e) } },
-        overlay = if (eligiendo) {
-            {
-                SelectorSheet(
-                    stringResource(R.string.cartera_comprar_activo),
-                    inv.activeHoldings.map { h ->
-                        h.trimmedName to {
-                            nav.go(Route.Activo(h.id))
-                        }
-                    } + (stringResource(R.string.cartera_anadir_otro_activo) to nuevo),
-                ) { eligiendo = false }
-            }
-        } else {
-            null
-        },
+        snackbar = inv.error?.takeIf { inv.isLoaded }?.let { e -> { AvisoAbajo(e) } },
+        overlay = if (!eligiendo) null else ({
+            HojaElegir(stringResource(R.string.cartera_comprar_activo), activos.map { h -> Eleccion(h.trimmedName, false) { nav.go(Route.Comprar(h.id)) } }) { eligiendo = false }
+        }),
     ) {
-        Spacer(Modifier.height(7.5.dp))
-        Text(if (cartera.mixedCurrencies) Money.MIXED else euros(cartera.value), style = StmType.displaySmall, color = c.onSurface)
-        if (cartera.cost > 0) {
-            Spacer(Modifier.height(4.5.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val texto = euros(cartera.gain, signed = true) + (cartera.gainFraction?.let { " (${InvestmentText.percent(it)})" } ?: "")
-                Pill(texto, positive = cartera.gain >= 0, icon = if (cartera.gain >= 0) StmIcons.arrowUpward else null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.cartera_desde_el_inicio), style = StmType.bodySmall, color = c.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        if (inv.activeHoldings.isEmpty()) {
-            StmCard {
-                Text(stringResource(R.string.cartera_sin_inversiones_todavia), style = StmType.titleMedium, color = c.onSurface)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.cartera_anade_un_fondo_un_etf_o),
-                    style = StmType.bodyMedium, color = c.onSurfaceVariant,
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                !inv.isLoaded && inv.error != null && !action.busy -> EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.cartera_no_llegan), stringResource(R.string.patrimonio_revisa_la_conexion),
+                    stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+                ) { action.run { inv.load() } }
+                !inv.isLoaded -> CargandoLista()
+                activos.isEmpty() -> EstadoPantalla(
+                    Iconos.chartColumn, stringResource(R.string.cartera_sin_inversiones_todavia), stringResource(R.string.cartera_anade_un_fondo_un_etf_o),
+                    stringResource(R.string.cartera_anadir_un_activo), Iconos.plus, onClick = nuevo,
                 )
-                Spacer(Modifier.height(16.dp))
-                Btn(stringResource(R.string.cartera_anadir_un_activo), nuevo)
-            }
-        } else {
-            Segmented(rangos.map { stringResource(it.titulo) }, range, { range = it }, Modifier, hug = true)
-            Spacer(Modifier.height(16.dp))
-            StmCard { LineChart(normalizar(inv.evolution(rangos[range]).map { it.value })) }
-            if (cartera.allocation.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                val colores = cartera.allocation.map { it.assetClass.color() }
-                StmCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Donut(cartera.allocation.mapIndexed { i, s -> Slice(s.fraction.toFloat(), colores[i]) }, 112.dp, 16.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            cartera.allocation.forEachIndexed { i, s -> Legend(colores[i], "${stringResource(s.assetClass.titulo)} ${Math.round(s.fraction * 100)} %") }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            ListCard {
-                inv.activeHoldings.forEachIndexed { i, h ->
-                    if (i > 0) Divider()
-                    val p = inv.position(h)
-                    val base = if (p.quantity.signum() > 0) stringResource(R.string.cartera_participaciones, InvestmentText.quantity(p.quantity)) else stringResource(h.kind.titulo)
-                    ListItem(
-                        h.trimmedName, if (h.ownerId != null) "$base · ${nombreDueno(inv, h.ownerId)}" else base,
-                        leading = { LeadIcon(iconoActivo(h.kind), c.tertiaryContainer, c.onTertiaryContainer) },
-                        trailing = {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(euros(p.value), style = StmType.labelLarge, color = c.onSurface)
-                                p.gainFraction?.let { Text(InvestmentText.percent(it), style = StmType.bodySmall, color = c.onSurfaceVariant) }
-                            }
-                        },
-                        onClick = {
-                            nav.go(Route.Activo(h.id))
-                        },
+                else -> {
+                    // Sin nada comprado no hay cartera que enseñar.
+                    if (cartera.positions.isNotEmpty()) Cartera(cartera, inv, rangos, rango) { rango = it }
+                    Grupo(
+                        stringResource(R.string.cartera_tus_activos),
+                        *activos.map { h -> @Composable { FilaActivo(inv.position(h), inv) { nav.go(Route.Activo(h.id)) } } }.toTypedArray(),
                     )
+                    DosBotones(
+                        Modifier.fillMaxWidth(),
+                        { m -> Boton(stringResource(R.string.cartera_comprar), { activos.singleOrNull()?.let { nav.go(Route.Comprar(it.id)) } ?: run { eligiendo = true } }, m) },
+                        { m -> Boton(stringResource(R.string.cartera_aportaciones), { nav.go(Route.InversionesRecurrentes) }, m, TipoBoton.Tarjeta) },
+                    )
+                    if (cartera.allocation.isNotEmpty()) Distribucion(cartera.allocation)
+                    Ayuda(stringResource(R.string.cartera_esto_no_es_asesoramiento_de))
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Aviso(stringResource(R.string.cartera_esto_no_es_asesoramiento_de))
+    }
+}
+
+@Composable
+private fun Cartera(cartera: Portfolio, inv: InvestmentModel, rangos: List<ChartRange>, rango: Int, onRango: (Int) -> Unit) = StmCard {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Etiqueta(stringResource(R.string.cartera_tu_cartera))
+            Text(if (cartera.mixedCurrencies) Money.MIXED else Money.format(cartera.value), style = StmType.cifraGrande, color = Stm.tokens.texto)
+        }
+        // Con varias monedas no hay total: ni ganancia ni línea, que las sumarían sin convertir.
+        if (cartera.mixedCurrencies) return@Column
+        cartera.gainFraction?.let { Cambio(cartera.gain, stringResource(R.string.cartera_desde_el_inicio, porcentaje(it))) }
+        val puntos = remember(inv.holdings, inv.prices, inv.trades, rango, inv.today()) { inv.evolution(rangos[rango]).map { it.value } }
+        if (puntos.size > 1) GraficoLinea(puntos, deCifraACifra(Money.format(puntos.first()), Money.format(puntos.last())), 90.dp)
+        Periodos(rangos.map { stringResource(it.titulo) }, rango, onRango)
+        Etiqueta(stringResource(R.string.cartera_invertido, Money.format(cartera.cost)))
+    }
+}
+
+/** Qué parte de la cartera hay en cada clase de activo. */
+@Composable
+private fun Distribucion(partes: List<AllocationSlice>) = StmCard {
+    val t = Stm.tokens
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.cartera_distribucion), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
+        partes.forEach { parte ->
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(parte.assetClass.titulo), Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
+                    Text(stringResource(R.string.comparar_porcentaje, Math.round(parte.fraction * 100).toInt()), style = StmType.cuerpoFuerte, color = t.texto)
+                }
+                Progress(parte.fraction.toFloat())
+            }
+        }
     }
 }

@@ -67,6 +67,7 @@ class NavTest {
             Route.BorrarCuenta,
             Route.FormCategoria(ingreso = true),
             Route.FormCategoria("c1"),
+            Route.Comprar("a1"),
         )
         rutas.forEach(nav::go)
 

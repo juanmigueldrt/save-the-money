@@ -57,6 +57,16 @@ internal object RpcEscrituras {
         },
     )
 
+    /** Qué incluye el saldo de una cuenta de inversión; nulo vuelve a dejarla sin contestar. */
+    fun setBalanceIncludes(account: Account, includes: InvestmentBalance?) = RpcCall(
+        "set_account_balance_includes",
+        buildJsonObject {
+            put("account", account.id)
+            put("seen", account.updatedAt)
+            put("includes", includes?.wire)
+        },
+    )
+
     /** El grupo del 50/30/20 solo va en los gastos. */
     private fun BudgetCategory.group() = if (kind == CategoryKind.Expense) budgetGroup else null
 

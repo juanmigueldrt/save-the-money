@@ -64,6 +64,10 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateAccount(account), ACCOUNT).decodeSingle()
     }
 
+    override suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account = backend.mapped {
+        client.saved(RpcEscrituras.setBalanceIncludes(account, includes), ACCOUNT).decodeSingle()
+    }
+
     override suspend fun deleteAccount(accountId: String) = backend.mapped {
         client.from("accounts").delete { filter { eq("id", accountId) } }
         Unit
@@ -757,7 +761,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         const val CIRCLE = "id,household_id,name,kind,cadence,starts_on,my_target_minor,people,contribution_minor,turns,my_turn,payout_received_on,note,archived_at,updated_at"
         const val CIRCLE_CONTRIBUTION = "id,household_id,circle_id,amount_minor,made_on"
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
-        const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
+        const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,balance_includes,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"
         const val MOVEMENT = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id"
 

@@ -1,148 +1,249 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.NetWorth
+import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.NetWorthProjection
-import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.LineChart
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.Pill
-import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.Alerta
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.FilaGrande
+import com.savethemoney.android.ui.components.Filas
+import com.savethemoney.android.ui.components.GraficoLinea
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.iconoCuenta
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.titulo
+import kotlin.math.abs
 
-/** 17 Patrimonio neto: cifra, variación, evolución por periodo y lista de activos y deudas. */
+/** 17 Patrimonio: cuánto hay de verdad, cómo ha cambiado, lo que tienes, lo que debes y la previsión de fin de año. */
 @Composable
 fun Pantalla17(nav: Nav) {
     val session = LocalSession.current
     val finance = session.finance ?: return
     val tracking = finance.tracking
-    val c = Stm.colors
-    var range by remember { mutableIntStateOf(1) }
+    val action = rememberAction()
+    val contestada = rememberContestada()
+    var rango by rememberSaveable { mutableIntStateOf(1) }
+    var archivadas by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(finance.recent) { tracking.loadMovements() }
-    val inversion = finance.investments
-    // Nulo hasta que llegan los activos: sin ellos la cifra sería otra.
-    val hoy = finance.netWorth
-    val meses = listOf(2, 7, 13, tracking.monthsWithData)[range]
-    // Rehacer el patrimonio recorre todos los movimientos: sólo cuando cambian sus datos, no en cada recomposición.
-    val dia = tracking.today()
-    val datos = listOf(tracking.amounts, finance.accounts, inversion.holdings, inversion.trades, inversion.prices, hoy == null, dia)
-    val historia = remember(datos, meses) { if (hoy == null) emptyList() else tracking.history(finance.accounts, meses, inversion) }
-    val cambio = (historia.lastOrNull()?.net ?: 0) - (historia.firstOrNull()?.net ?: 0)
-    val tramo = listOf(R.string.patrimonio_cambio_en_1_mes, R.string.patrimonio_cambio_en_6_meses, R.string.patrimonio_cambio_en_1_ano, R.string.patrimonio_cambio_desde_el_principio)[range]
-    val tarjetas = finance.activeAccounts.filter { it.kind == AccountKind.CreditCard && it.includeInNetWorth }.sumOf { minOf(0, finance.balance(it)) }
-    val otrasDeudas = -(hoy?.liabilities ?: 0) - tarjetas
+    LaunchedEffect(Unit) { tracking.loadScores() }
+    val cargando = finance.isLoading || action.busy
+    val reintentar = { action.run { finance.load() } }
+    val vacio = finance.loadedAt != null && finance.accounts.isEmpty() && finance.investments.activeHoldings.isEmpty()
     StmScreen(
         topBar = {
-            TopBar(stringResource(R.string.patrimonio_patrimonio_neto), onNav = nav::back) {
-                IconBtn(StmIcons.add, {
-                    nav.go(Route.FormCuenta())
-                }, contentDescription = stringResource(R.string.patrimonio_anadir_cuenta))
+            CabeceraInterna(stringResource(R.string.patrimonio_patrimonio), nav::back) {
+                BotonIcono(
+                    if (Vista.incognito) Iconos.eyeOff else Iconos.eye, stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
+                    { session.setIncognito(!Vista.incognito) }, tipo = TipoBoton.Tarjeta,
+                )
+                BotonIcono(Iconos.plus, stringResource(R.string.patrimonio_anadir_cuenta), { nav.go(Route.FormCuenta()) }, tipo = TipoBoton.Tarjeta)
             }
         },
-        snackbar = (tracking.error ?: inversion.error.takeIf { hoy == null })?.let { e -> { Snackbar(e) } },
+        destino = Destino(Tab.Mas, nav),
+        snackbar = when {
+            action.error != null -> {
+                { AvisoAbajo(action.error.orEmpty()) }
+            }
+            contestada.value != null -> {
+                { AvisoContestada(contestada, finance, action) }
+            }
+            finance.loadedAt != null && tracking.error != null -> {
+                { AvisoAbajo(tracking.error.orEmpty()) }
+            }
+            else -> null
+        },
+        overlay = if (!archivadas) null else ({ HojaArchivadas(finance, nav) { archivadas = false } }),
     ) {
-        Spacer(Modifier.height(8.dp))
-        Text(hoy?.let { euros(it.net) } ?: "—", style = StmType.displayMedium, color = if ((hoy?.net ?: 0) < 0) c.error else c.onSurface)
-        if (hoy != null) {
-            Spacer(Modifier.height(4.dp))
-            Pill(stringResource(tramo, euros(cambio, signed = true)), positive = cambio >= 0, icon = if (cambio >= 0) StmIcons.arrowUpward else null)
-        }
-        Spacer(Modifier.height(20.dp))
-        Segmented(listOf(stringResource(R.string.patrimonio_1m), stringResource(R.string.patrimonio_6m), stringResource(R.string.patrimonio_1a), stringResource(R.string.patrimonio_todo)), range, { range = it }, Modifier, hug = true)
-        Spacer(Modifier.height(16.dp))
-        StmCard {
-            LineChart(normalizar(historia.map { it.net }), plotHeight = 160.dp)
-        }
-        val prevision = remember(datos) {
-            if (hoy == null || finance.accounts.isEmpty()) null else NetWorthProjection.of(tracking.history(finance.accounts, 7, inversion))
-        }
-        if (prevision != null) {
-            Spacer(Modifier.height(16.dp))
-            StmCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.patrimonio_a_final_de_ano), Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
-                    Text(euros(prevision.endOfYear), style = StmType.labelLarge, color = if (prevision.endOfYear < 0) c.error else c.onSurface)
-                }
-                Spacer(Modifier.height(8.dp))
-                LineChart(normalizar(prevision.points.map { it.second }), plotHeight = 80.dp, dashed = true)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    prevision.points.forEach { (mes, _) -> Text(Fechas.mes(mes.atDay(1)).take(3), style = StmType.labelSmall, color = c.onSurfaceVariant) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.patrimonio_si_sigue_como_los_ultimos_meses, euros(prevision.monthlyChange, signed = true)),
-                    style = StmType.bodySmall, color = c.onSurfaceVariant,
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                finance.loadedAt == null && cargando -> CargandoLista()
+                finance.loadedAt == null -> EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.patrimonio_no_llega), stringResource(R.string.patrimonio_revisa_la_conexion),
+                    stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true, onClick = reintentar,
                 )
+                vacio -> EstadoPantalla(
+                    Iconos.trendingUp, stringResource(R.string.patrimonio_aun_no_hay_cuentas), stringResource(R.string.patrimonio_anade_la_primera),
+                    stringResource(R.string.patrimonio_anadir_cuenta), Iconos.plus,
+                ) { nav.go(Route.FormCuenta()) }
+                else -> {
+                    finance.unansweredAccounts.forEach { cuenta ->
+                        PreguntaBroker(cuenta, !action.busy) { action.contesta(finance, cuenta, it, contestada) }
+                    }
+                    if (!finance.investments.isLoaded && !cargando) {
+                        Alerta(stringResource(R.string.patrimonio_faltan_tus_inversiones), stringResource(R.string.patrimonio_sin_ellas_no_sabemos), error = true)
+                        Boton(stringResource(R.string.comun_reintentar), reintentar, Modifier.fillMaxWidth(), TipoBoton.Contraste, Iconos.rotateCw)
+                    }
+                    Neto(finance, rango) { rango = it }
+                    LoQueTienesYDebes(finance, nav)
+                    Prevision(finance)
+                    Tambien(finance, nav)
+                    val cuantas = finance.archivedAccounts.size
+                    if (cuantas > 0) Grupo(null, { FilaElegir(stringResource(R.string.patrimonio_cuentas_archivadas), "$cuantas") { archivadas = true } })
+                    Ayuda(stringResource(R.string.patrimonio_suma_tus_cuentas))
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListHeader(stringResource(R.string.patrimonio_activos))
-            ListItem(
-                stringResource(R.string.patrimonio_cuentas), leading = { LeadIcon(StmIcons.accountBalance) },
-                trailingText = hoy?.let { euros(it.inAccounts) } ?: "—", onClick = { nav.go(Route.Movimientos) },
-            )
-            Divider()
-            ListItem(
-                stringResource(R.string.patrimonio_inversiones), leading = { LeadIcon(StmIcons.candlestickChart, c.tertiaryContainer, c.onTertiaryContainer) },
-                trailingText = hoy?.let { euros(it.investments) } ?: "—", onClick = { nav.go(Route.Cartera) },
-            )
-            ListHeader(stringResource(R.string.patrimonio_deudas))
-            ListItem(
-                stringResource(R.string.tarjetas_tarjetas), leading = { LeadIcon(StmIcons.creditCard, c.errorContainer, c.onErrorContainer) },
-                trailingText = euros(tarjetas), onClick = { nav.go(Route.Tarjetas) },
-            )
-            if (hoy != null && otrasDeudas != 0L) {
-                Divider()
-                ListItem(stringResource(R.string.patrimonio_otras_deudas), leading = { LeadIcon(StmIcons.description, c.errorContainer, c.onErrorContainer) }, trailingText = euros(otrasDeudas))
-            }
+    }
+}
+
+/** El patrimonio al final de los últimos [meses]. Vacío mientras falten los movimientos o los activos: la línea sería otra. */
+@Composable
+private fun rememberHistoria(finance: FinanceModel, meses: Int): List<NetWorthPoint> {
+    val tracking = finance.tracking
+    val inversion = finance.investments
+    val listo = finance.netWorth != null && tracking.amountsLoaded
+    // Rehacer el patrimonio recorre todos los movimientos: solo cuando cambian sus datos, no en cada recomposición.
+    val datos = listOf(tracking.amounts, finance.accounts, inversion.holdings, inversion.trades, inversion.prices, listo, tracking.today())
+    return remember(datos, meses) { if (listo) tracking.history(finance.accounts, meses, inversion) else emptyList() }
+}
+
+@Composable
+private fun Neto(finance: FinanceModel, rango: Int, onRango: (Int) -> Unit) = StmCard {
+    val t = Stm.tokens
+    val hoy = finance.netWorth
+    val historia = rememberHistoria(finance, listOf(2, 7, 13, finance.tracking.monthsWithData)[rango])
+    val tramo = listOf(R.string.patrimonio_en_1_mes, R.string.patrimonio_en_6_meses, R.string.patrimonio_en_1_ano, R.string.patrimonio_desde_el_principio)[rango]
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Etiqueta(stringResource(R.string.patrimonio_patrimonio_neto))
+            Text(hoy?.let { Money.format(it.net) } ?: "—", style = StmType.cifraEnorme, color = t.texto)
         }
-        Spacer(Modifier.height(16.dp))
-        CuentasSection(finance, nav)
-        // El diseño no dibuja cómo se llega a estas dos; en iOS están en el mismo apartado.
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListItem(stringResource(R.string.informes_informes), leading = { LeadIcon(StmIcons.description) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Informes) })
-            Divider()
-            ListItem(stringResource(R.string.score_score_crediticio), leading = { LeadIcon(StmIcons.creditScore) }, trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Score) })
+        if (historia.isNotEmpty()) {
+            Cambio(historia.last().net - historia.first().net, stringResource(tramo))
+            GraficoLinea(historia.map { it.net }, deCifraACifra(Money.format(historia.first().net), Money.format(historia.last().net)), 120.dp)
         }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            stringResource(R.string.patrimonio_se_calcula_con_el_saldo_inicial),
-            style = StmType.bodySmall, color = c.onSurfaceVariant,
+        Periodos(
+            listOf(stringResource(R.string.patrimonio_1_mes), stringResource(R.string.patrimonio_6_meses), stringResource(R.string.patrimonio_1_ano), stringResource(R.string.patrimonio_todo)),
+            rango, onRango,
         )
     }
 }
+
+/** Cada cuenta en su lado, según el signo de su saldo. Las que no suman lo dicen, para que los totales cuadren con lo que se ve. */
+@Composable
+private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
+    val hoy = finance.netWorth
+    val (debes, tienes) = finance.activeAccounts.partition { a -> finance.balance(a).let { it < 0 || (it == 0L && a.kind.isLiability) } }
+    val fila = { a: Account ->
+        @Composable {
+            val noSuma = porQueNoSuma(a, finance)
+            FilaConIcono(
+                iconoCuenta(a.kind), a.name, noSuma ?: if (a.isDefault) stringResource(R.string.patrimonio_predeterminada) else null,
+                onClick = { nav.go(if (a.kind == AccountKind.CreditCard) Route.Tarjeta(a.id) else Route.Cuenta(a.id)) },
+            ) { CifraFila(Money.format(abs(finance.balance(a))), apagada = noSuma != null) }
+        }
+    }
+    val activos = if (hoy == null) emptyList() else NetWorth.countedHoldings(finance.accounts, finance.investments.holdings, finance.investments.trades)
+    GrupoConTotal(
+        stringResource(R.string.patrimonio_lo_que_tienes), hoy?.let { Money.format(it.assets) } ?: "—",
+        // La misma cifra que la tarjeta «Saldo total» del panel, que abre esta pantalla. Sin inversiones repetiría la del título.
+        if (hoy == null || hoy.investments <= 0) null else ({ FilaDato(stringResource(R.string.patrimonio_en_tus_cuentas), Money.format(hoy.inAccounts)) }),
+        *tienes.map(fila).toTypedArray(),
+        if (activos.isEmpty()) null else ({
+            val cuantos = pluralStringResource(R.plurals.patrimonio_activos, activos.size, activos.size)
+            val donde = activos.map { finance.account(it.accountId) }.distinct().singleOrNull()
+            FilaConIcono(
+                Iconos.chartColumn, stringResource(R.string.patrimonio_inversiones), if (donde == null) cuantos else stringResource(R.string.patrimonio_activos_en, cuantos, donde.name),
+                onClick = { nav.go(Route.Cartera) },
+            ) { CifraFila(Money.format(hoy?.investments ?: 0)) }
+        }),
+    )
+    if (debes.isNotEmpty()) GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", *debes.map(fila).toTypedArray())
+}
+
+/** «A final de año». En diciembre o sin historia no hay nada que predecir. */
+@Composable
+private fun Prevision(finance: FinanceModel) {
+    val historia = rememberHistoria(finance, 7)
+    val prevision = remember(historia) { if (historia.isEmpty()) null else NetWorthProjection.of(historia) } ?: return
+    // El primer punto de la previsión es el mes en curso, que ya está en la historia.
+    val previstos = prevision.points.drop(1).map { it.second }
+    StmCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Etiqueta(stringResource(R.string.patrimonio_a_final_de_ano))
+                Text(Money.format(prevision.endOfYear), style = StmType.cifraGrande, color = Stm.tokens.texto)
+            }
+            GraficoLinea(historia.map { it.net } + previstos, deCifraACifra(Money.format(historia.first().net), Money.format(prevision.endOfYear)), 96.dp, previstos.size)
+            Etiqueta(stringResource(R.string.patrimonio_si_sigue_como_los_ultimos_meses, Money.format(prevision.monthlyChange)))
+        }
+    }
+}
+
+/** Lo que cuelga de aquí y no es una cuenta. */
+@Composable
+private fun Tambien(finance: FinanceModel, nav: Nav) = StmCard(padding = 0.dp) {
+    val score = finance.tracking.latestScore
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        FilaGrande(Iconos.chartColumn, stringResource(R.string.patrimonio_inversiones), stringResource(R.string.patrimonio_inversiones_detalle), flecha = true) { nav.go(Route.Cartera) }
+        LineaFila(0.dp)
+        FilaGrande(Iconos.fileText, stringResource(R.string.informes_informes), stringResource(R.string.patrimonio_informes_detalle), flecha = true) { nav.go(Route.Informes) }
+        LineaFila(0.dp)
+        FilaGrande(
+            Iconos.shieldCheck, stringResource(R.string.score_score_crediticio),
+            if (score == null) stringResource(R.string.score_apunta_el_que_te_da) else stringResource(R.string.score_de_2, score.score, score.maxScore, stringResource(score.rating.titulo)), flecha = true,
+        ) { nav.go(Route.Score) }
+    }
+}
+
+@Composable
+private fun BoxScope.HojaArchivadas(finance: FinanceModel, nav: Nav, onDismiss: () -> Unit) =
+    Hoja(stringResource(R.string.patrimonio_cuentas_archivadas), onDismiss, stringResource(R.string.patrimonio_abrelas_para_verlas)) {
+        Column {
+            Filas(
+                0.dp,
+                *finance.archivedAccounts.map { a ->
+                    @Composable {
+                        FilaElegir(a.name, Money.format(finance.balance(a)), stringResource(a.kind.titulo), lado = 0.dp) {
+                            onDismiss()
+                            nav.go(Route.Cuenta(a.id))
+                        }
+                    }
+                }.toTypedArray(),
+            )
+        }
+    }
