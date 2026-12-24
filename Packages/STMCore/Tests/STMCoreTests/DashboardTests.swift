@@ -74,9 +74,9 @@ final class DashboardTests: XCTestCase {
     }
 
     func testFaltanLasTablasSoloConSusCodigos() {
-        for code in ["PGRST205", "PGRST202", "42P01", "42883"] { XCTAssertTrue(AppError.unknown(code).isMissingDashboards, code) }
-        XCTAssertFalse(AppError.unknown("42501").isMissingDashboards)
-        XCTAssertFalse(AppError.network.isMissingDashboards)
+        for code in ["PGRST205", "PGRST202", "42P01", "42883"] { XCTAssertTrue(AppError.unknown(code).isMissingOnServer, code) }
+        XCTAssertFalse(AppError.unknown("42501").isMissingOnServer)
+        XCTAssertFalse(AppError.network.isMissingOnServer)
     }
 
     // MARK: Servicio en memoria
@@ -134,6 +134,25 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(list.map(\.name), ["Casa", "Diario"], "por posición")
         XCTAssertEqual(list.map(\.widgets.count), [1, 0])
         XCTAssertNotEqual(list[1].updatedAt, from.updatedAt)
+    }
+
+    func testBorrarSoloQuitaElPropioYRepetirloNoFalla() async throws {
+        let (backend, home) = try await home()
+        let invite = try await backend.createInvite(for: home)
+        let mine = try await backend.createDashboard(Dashboard(householdId: home, name: "Diario"))
+        let other = try await backend.createDashboard(Dashboard(householdId: home, name: "Casa", position: 1))
+        try await backend.signOut()
+        _ = try await backend.signUp(username: Username("bruno"), password: "contrasena-de-prueba", displayName: nil)
+        _ = try await backend.acceptInvite(XCTUnwrap(invite.inviteCode))
+        try await backend.deleteDashboard(mine.id)
+        try await backend.signOut()
+        _ = try await backend.signIn(username: Username("ana"), password: "contrasena-de-prueba")
+        var list = try await backend.dashboards(in: home)
+        XCTAssertEqual(list, [mine, other], "el de otra persona no se borra")
+        try await backend.deleteDashboard(mine.id)
+        try await backend.deleteDashboard(mine.id)
+        list = try await backend.dashboards(in: home)
+        XCTAssertEqual(list, [other])
     }
 
     /// Nadie ve los paneles de otro miembro; «Empezar de cero» los deja y salir del hogar se los lleva.

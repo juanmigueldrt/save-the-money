@@ -47,6 +47,8 @@ final class PlanningModel: ServerModel {
     /// Los archivados y los pagos de una vez que ya pasaron.
     var finishedSeries: [RecurringSeries] { series.filter(isFinished) }
 
+    var subscriptions: SubscriptionList { SubscriptionList(series, today: day) }
+
     func series(of kind: RecurringKind) -> [RecurringSeries] { series.filter { $0.kind == kind && !isFinished($0) } }
 
     private func isFinished(_ item: RecurringSeries) -> Bool {
@@ -240,13 +242,15 @@ final class PlanningModel: ServerModel {
 
     /// Un pago fijo sin versión (`updatedAt`) aún no se ha leído del servidor: es un alta, con el id que le dio el
     /// formulario, y guardarlo otra vez con el mismo no crea otro. Con versión es un cambio sobre esa versión.
+    /// Si solo falla el icono, devuelve true y `error` lo dice.
     @discardableResult
     func save(_ item: RecurringSeries) async -> Bool {
         if let issue = item.issue { error = issue.text; return false }
         let isNew = item.updatedAt == nil
         let before = series.first { $0.id == item.id }
         let ok = await perform {
-            let saved = isNew ? try await recurringService.createRecurring(item) : try await recurringService.updateRecurring(item)
+            let stored = isNew ? try await recurringService.createRecurring(item) : try await recurringService.updateRecurring(item)
+            let saved = await withIcon(stored, item.icon)
             markChanged(\.series)
             series.removeAll { $0.id == item.id || $0.id == saved.id }
             series.append(saved)
@@ -262,6 +266,20 @@ final class PlanningModel: ServerModel {
         }
         await reschedule()
         return ok
+    }
+
+    /// Pone el icono, que se guarda aparte, si es otro. Si falla no se pierde lo demás, que ya está guardado.
+    private func withIcon(_ saved: RecurringSeries, _ icon: String?) async -> RecurringSeries {
+        guard saved.icon != icon else { return saved }
+        do {
+            return try await recurringService.setRecurringIcon(saved, icon)
+        } catch {
+            Self.record(error, in: #function)
+            self.error = (error as? AppError)?.isMissingOnServer == true
+                ? String(localized: "El pago se ha guardado, pero todavía no se puede elegir su icono. Vuelve a probar más adelante.")
+                : String(localized: "El pago se ha guardado, pero su icono no. Vuelve a elegirlo.")
+            return saved
+        }
     }
 
     /// Un pago de una vez cambia de día: el cargo que esperaba en el anterior se salta, para que no salga dos veces. Nunca falla.

@@ -39,6 +39,7 @@ extension InMemoryBackend: RecurringService, GoalService {
         }) { return stored }
         var saved = series
         saved.name = series.trimmedName
+        saved.icon = nil
         saved.updatedAt = nextVersion()
         recurring.append(saved)
         creators[saved.id] = user
@@ -54,9 +55,18 @@ extension InMemoryBackend: RecurringService, GoalService {
         var saved = series
         saved.householdId = householdId
         saved.name = series.trimmedName
+        saved.icon = recurring[index].icon
         saved.updatedAt = nextVersion()
         recurring[index] = saved
         return saved
+    }
+
+    public func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries {
+        guard let index = recurring.firstIndex(where: { $0.id == series.id }) else { throw AppError.movementChanged }
+        _ = try requireCurrent(series.id, seen: series.updatedAt, stored: recurring[index].updatedAt, in: recurring[index].householdId)
+        recurring[index].icon = icon
+        recurring[index].updatedAt = nextVersion()
+        return recurring[index]
     }
 
     public func deleteRecurring(_ seriesId: UUID) async throws {

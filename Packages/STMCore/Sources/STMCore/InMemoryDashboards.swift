@@ -39,6 +39,11 @@ extension InMemoryBackend: DashboardService {
         return saved
     }
 
+    public func deleteDashboard(_ dashboardId: UUID) async throws {
+        let user = try requireUser()
+        dashboardList.removeAll { $0.id == dashboardId && isMine($0.id, in: $0.householdId, user: user) }
+    }
+
     private func change(_ dashboard: Dashboard, operation: String = #function, _ edit: (inout Dashboard) -> Void) throws -> Dashboard {
         if let issue = dashboard.issue { throw AppError.validation(.dashboard(issue)) }
         guard let index = dashboardList.firstIndex(where: { $0.id == dashboard.id }) else { throw AppError.movementChanged }

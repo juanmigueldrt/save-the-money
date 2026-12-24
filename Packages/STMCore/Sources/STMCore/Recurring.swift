@@ -134,6 +134,9 @@ public struct RecurringSeries: Identifiable, Hashable, Codable, Sendable, Named,
     public var createsPending: Bool
     /// Desde qué día crea cargos pendientes (nil: lo pone el servidor, hoy).
     public var pendingFrom: CalendarDay?
+    /// Nombre del símbolo elegido, como en metas y categorías; nil, el de su categoría o el de su tipo. Se guarda aparte: ver
+    /// `RecurringService.setRecurringIcon`.
+    public var icon: String?
     /// Versión de la fila: el `updated_at` del servidor tal cual llegó (como `Movement.updatedAt`). Se devuelve igual al cambiarla.
     public var updatedAt: String?
 
@@ -141,7 +144,8 @@ public struct RecurringSeries: Identifiable, Hashable, Codable, Sendable, Named,
                 amount: Money, accountId: UUID? = nil, categoryId: UUID? = nil,
                 recurrence: Recurrence = .monthly, startsOn: CalendarDay, endsOn: CalendarDay? = nil,
                 remindDaysBefore: Int? = 1, archivedAt: Date? = nil, introAmount: Money? = nil, introCharges: Int? = nil,
-                createsPending: Bool = true, pendingFrom: CalendarDay? = nil, updatedAt: String? = nil) {
+                createsPending: Bool = true, pendingFrom: CalendarDay? = nil, icon: String? = nil, updatedAt: String? = nil) {
+        self.icon = icon
         self.updatedAt = updatedAt
         self.id = id
         self.householdId = householdId
@@ -332,7 +336,7 @@ extension Array where Element == RecurringSeries {
 
 extension RecurringSeries {
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, every, unit
+        case id, name, kind, every, unit, icon
         case householdId = "household_id"
         case amountMinor = "amount_minor"
         case accountId = "account_id"
@@ -366,6 +370,7 @@ extension RecurringSeries {
         introCharges = try c.decodeIfPresent(Int.self, forKey: .introCharges)
         createsPending = try c.decodeIfPresent(Bool.self, forKey: .createsPending) ?? true
         pendingFrom = try c.decodeIfPresent(CalendarDay.self, forKey: .pendingFrom)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
     }
 
@@ -389,6 +394,7 @@ extension RecurringSeries {
         try c.encode(introCharges, forKey: .introCharges)
         try c.encode(createsPending, forKey: .createsPending)
         try c.encodeIfPresent(pendingFrom, forKey: .pendingFrom)
+        try c.encodeIfPresent(icon, forKey: .icon)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
     }
 }

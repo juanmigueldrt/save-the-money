@@ -47,11 +47,6 @@ final class FinanceModel: ServerModel {
 
     var activeAccounts: [Account] { accounts.filter { !$0.isArchived } }
 
-    /// Suma de los saldos de las cuentas activas que cuentan en el patrimonio, como en Android.
-    var totalBalance: Money {
-        activeAccounts.filter(\.includeInNetWorth).reduce(Money.zero) { $0 + balance(of: $1) }
-    }
-
     func balance(of account: Account) -> Money {
         balances[account.id] ?? account.openingBalance
     }

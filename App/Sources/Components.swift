@@ -19,17 +19,18 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Botón secundario del diseño: píldora `relleno` con texto `texto`.
+/// Botón secundario del diseño: píldora `relleno` con texto `texto`. El que borra, en `errorSuave` y `error`.
 struct SecondaryButtonStyle: ButtonStyle {
+    var isDestructive = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(TextStyle.cuerpoFuerte.font)
-            .foregroundStyle(Palette.texto)
+            .foregroundStyle(isDestructive ? Palette.error : Palette.texto)
             .frame(maxWidth: .infinity, minHeight: ControlSize.large)
-            .background(configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
-            .opacity(isEnabled ? 1 : 0.4)
+            .background(isDestructive ? Palette.errorSuave : configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
+            .opacity(isEnabled ? (isDestructive && configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
             .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
@@ -110,11 +111,14 @@ struct ChipButtonStyle: ButtonStyle {
         .font(TextStyle.detalleFuerte.font)
         .foregroundStyle(isSelected ? Palette.sobreContraste : Palette.texto)
         .padding(.horizontal, Spacing.s12)
+        // Con letra grande, el texto no toca el borde.
+        .padding(.vertical, Spacing.s4)
         .frame(minHeight: ControlSize.small)
         .background(isSelected ? Palette.contraste : Palette.superficie, in: Capsule())
         .overlay { if !isSelected { Capsule().strokeBorder(Palette.bordeControl, lineWidth: 1) } }
         .opacity(configuration.isPressed ? 0.6 : 1)
-        .contentShape(Capsule())
+        // Se ve de 32 y su zona táctil es de 44.
+        .contentShape(Rectangle().inset(by: -6))
     }
 }
 
