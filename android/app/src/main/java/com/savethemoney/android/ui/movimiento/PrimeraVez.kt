@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.savethemoney.android.ui.Bloqueo
+import com.savethemoney.android.ui.LocalSession
 import java.time.LocalDate
 
 /**
@@ -42,7 +43,7 @@ class PrimeraVez(private val lee: () -> String?, private val guarda: (String) ->
 internal fun avanceDePieza(i: Int, ms: Float, dura: Int, curva: Easing): Float = curva.transform(((ms - i * Movimiento.ESCALON_MS) / dura).coerceIn(0f, 1f))
 
 /** La entrada de un gráfico de varias piezas. Se lee al pintar. */
-class Entrada internal constructor(internal val falta: Boolean, private val dura: Int, private val curva: Easing) {
+class Entrada internal constructor(internal val falta: Boolean, private val dura: Int, private val curva: Easing, private val cola: Boolean = false) {
     internal val reloj = Animatable(if (falta) 0f else FIN)
     internal val opacidad = Animatable(1f)
     private var pendiente by mutableStateOf(falta)
@@ -50,6 +51,9 @@ class Entrada internal constructor(internal val falta: Boolean, private val dura
 
     /** De 0 a 1, cuánto ha crecido la pieza [i]. */
     fun crece(i: Int = 0): Float = avanceDePieza(i, reloj.value, dura, curva)
+
+    /** De 0 a 1, lo que sale cuando ha terminado lo demás: la previsión de una línea. */
+    fun creceLaCola(): Float = Movimiento.curvaNormal.transform(((reloj.value - dura) / Movimiento.NORMAL_MS).coerceIn(0f, 1f))
 
     /** Sin movimiento, la pieza sale entera y solo se funde. */
     val tinta: Float get() = if (pendiente) 0f else opacidad.value
@@ -61,7 +65,7 @@ class Entrada internal constructor(internal val falta: Boolean, private val dura
         if (quieta) opacidad.snapTo(0f)
         pendiente = false
         if (!quieta) {
-            val total = dura + (piezas - 1).coerceAtLeast(0) * Movimiento.ESCALON_MS
+            val total = dura + (piezas - 1).coerceAtLeast(0) * Movimiento.ESCALON_MS + if (cola) Movimiento.NORMAL_MS else 0
             reloj.animateTo(total.toFloat(), tween((total - reloj.value).toInt().coerceAtLeast(0), easing = LinearEasing))
         }
         reloj.snapTo(FIN)
@@ -76,11 +80,13 @@ class Entrada internal constructor(internal val falta: Boolean, private val dura
 
 /**
  * La entrada del gráfico [clave], de [piezas] que salen una detrás de otra. Solo se mueve la primera vez del día; hay que poner
- * [seVe] en lo que se dibuja, porque espera a estar en pantalla. [clave], sin nombres ni datos: se guarda.
+ * [seVe] en lo que se dibuja, porque espera a estar en pantalla. [clave], sin nombres ni datos: se guarda. [cola], si al final sale
+ * algo más.
  */
 @Composable
-fun recuerdaEntrada(clave: String, hoy: LocalDate, piezas: Int = 1, dura: Int = Movimiento.GRAFICO_MS, curva: Easing = Movimiento.curvaGrafico): Entrada {
-    val entrada = remember(clave) { Entrada(PrimeraVez.app?.falta(clave, hoy) == true, dura, curva) }
+fun recuerdaEntrada(clave: String, piezas: Int = 1, dura: Int = Movimiento.GRAFICO_MS, curva: Easing = Movimiento.curvaGrafico, cola: Boolean = false): Entrada {
+    val hoy = LocalSession.current.finance?.today() ?: LocalDate.now()
+    val entrada = remember(clave) { Entrada(PrimeraVez.app?.falta(clave, hoy) == true, dura, curva, cola) }
     // Tapada por el bloqueo no la ve nadie: espera.
     val empieza = entrada.falta && entrada.aLaVista && !Bloqueo.app.bloqueada
     LaunchedEffect(entrada, empieza) {
@@ -93,6 +99,6 @@ fun recuerdaEntrada(clave: String, hoy: LocalDate, piezas: Int = 1, dura: Int = 
 }
 
 /** Avisa a [entrada] cuando se ve al menos la mitad. */
-fun Modifier.seVe(entrada: Entrada): Modifier = onGloballyPositioned {
+fun Modifier.seVe(entrada: Entrada?): Modifier = if (entrada == null) this else onGloballyPositioned {
     if (!entrada.aLaVista && it.size.height > 0) entrada.aLaVista = it.boundsInRoot().height >= it.size.height / 2f
 }

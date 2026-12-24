@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.panel
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,10 @@ import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ColorBarra
 import com.savethemoney.android.ui.components.GrupoDeBarras
 import com.savethemoney.android.ui.components.LeyendaBarras
+import com.savethemoney.android.ui.components.cuantasBarras
 import com.savethemoney.android.ui.conEuroPegado
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
@@ -61,7 +65,9 @@ fun gruposComparados(c: Comparison, filtro: ComparisonFilter, textos: TextosComp
 fun LeyendaComparada(filtro: ComparisonFilter, textos: TextosComparar) {
     val (izquierda, derecha) = colores(filtro)
     val ahora = derecha to textos.leyenda.second
-    LeyendaBarras(if (textos.comparado || filtro == ComparisonFilter.Both) listOf(izquierda to textos.leyenda.first, ahora) else listOf(ahora))
+    Box(Modifier.seFunde(filtro to textos.leyenda)) {
+        LeyendaBarras(if (textos.comparado || filtro == ComparisonFilter.Both) listOf(izquierda to textos.leyenda.first, ahora) else listOf(ahora))
+    }
 }
 
 /** Comparar, siempre por meses: en 1x1, cuánto cambia el gasto; en 2x1, sus semanas; en 2x2 se elige el [filtro]. */
@@ -84,22 +90,24 @@ internal fun ColumnScope.Comparar(c: Comparison, marco: Marco, filtro: Compariso
                 if (textos.comparado) GrupoDeBarras(textos.leyenda.first.take(3), listOf(c.expense.previousTotal to antes), "") else null,
                 GrupoDeBarras(textos.leyenda.second.take(3), listOf(c.expense.total to ahora), ""),
             )
-            BarrasComparadas(barras, Modifier.weight(1f).padding(top = 4.dp).clearAndSetSemantics {}, tono.texto2)
+            BarrasComparadas(barras, Modifier.weight(1f).padding(top = 4.dp).clearAndSetSemantics {}, tono.texto2, entrada = recuerdaEntrada("panel.comparar", barras.size))
         }
         marco.size == WidgetSize.Wide -> {
-            BarrasComparadas(gruposComparados(c, filtro, textos), Modifier.weight(1f), tono.texto2)
+            val grupos = gruposComparados(c, filtro, textos)
+            BarrasComparadas(grupos, Modifier.weight(1f), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)))
             LeyendaComparada(filtro, textos)
         }
         else -> {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ComparisonFilter.entries.forEach { f -> Chip(stringResource(f.titulo), selected = f == filtro, onClick = { onFiltro(f) }) }
             }
-            Column(Modifier.padding(top = 2.dp)) {
+            Column(Modifier.padding(top = 2.dp).seFunde(filtro)) {
                 Text(textos.titular.conEuroPegado(), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val debajo = if (textos.comparado) textos.tramos else textos.linea
                 Text(debajo.conEuroPegado(), style = StmType.detalle, color = tono.texto2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            BarrasComparadas(gruposComparados(c, filtro, textos), Modifier.weight(1f).padding(top = 4.dp), tono.texto2)
+            val grupos = gruposComparados(c, filtro, textos)
+            BarrasComparadas(grupos, Modifier.weight(1f).padding(top = 4.dp), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)))
             LeyendaComparada(filtro, textos)
         }
     }

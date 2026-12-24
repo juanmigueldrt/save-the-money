@@ -71,6 +71,7 @@ import com.savethemoney.android.ui.movimiento.CapaDinero
 import com.savethemoney.android.ui.movimiento.Dinero
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.PrimeraVez
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 import com.savethemoney.android.ui.screens.PanelAbriendo
 import com.savethemoney.android.ui.screens.ScreenFor
 import com.savethemoney.android.ui.screens.SinConexion
@@ -244,6 +245,7 @@ class StmApp : android.app.Application() {
             borrarLocal = {
                 borrarExportados(this)
                 avisos.borrarTodo()
+                UltimoVisto.olvida()
                 // La clave lleva los ids de la persona y de sus hogares.
                 ajustes.edit {
                     ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) }

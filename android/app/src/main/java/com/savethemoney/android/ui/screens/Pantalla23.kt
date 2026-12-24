@@ -37,6 +37,7 @@ import com.savethemoney.android.ui.components.LineChart
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.Snackbar
@@ -45,6 +46,8 @@ import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -146,11 +149,11 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(8.dp))
         Text(if (goal.kind == GoalKind.Savings) stringResource(R.string.metas_ahorrado) else stringResource(R.string.metas_pagado), style = StmType.labelMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Text(importe(p.saved), style = StmType.displaySmall, color = c.onSurface)
+        CifraQueRueda(importe(p.saved), StmType.displaySmall, c.onSurface, clave = "meta:${goal.id}")
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        GoalProgress(p.fraction)
+        Progress(p.fraction, entrada = recuerdaEntrada("meta"), clave = "meta:${goal.id}")
         Spacer(Modifier.height(16.dp))
         StmCard {
             Text(stringResource(R.string.metas_proyeccion), style = StmType.titleMedium, color = c.onSurface)

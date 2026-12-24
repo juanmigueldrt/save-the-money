@@ -57,7 +57,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -110,11 +112,21 @@ import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.Medida
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.aParte
+import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seVe
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.flow.first
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
 // Los altos son mínimos, para que la letra grande no se corte.
@@ -360,11 +372,17 @@ fun Chip(
     val t = Stm.tokens
     val shape = StmShapes.completo
     val lead = if (selected) StmIcons.check else icon
+    val vibra = recuerdaVibracion()
     val content = if (selected) t.sobreContraste else labelColor
     Row(
         Modifier.heightIn(min = 32.dp).clip(shape).background(if (selected) t.contraste else t.superficie)
             .let { if (selected) it else it.border(1.dp, t.bordeControl, shape) }
-            .tapSelect(selected, Role.Checkbox, onClick)
+            .tapSelect(selected, Role.Checkbox, onClick?.let { elige ->
+                {
+                    vibra(Vibra.Seleccion)
+                    elige()
+                }
+            })
             .padding(start = if (lead != null) 10.dp else 14.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -395,12 +413,18 @@ fun Segmented(
     hug: Boolean = false,
 ) {
     val t = Stm.tokens
+    val vibra = recuerdaVibracion()
     val opcion = @Composable { i: Int, forma: Shape, sitio: Modifier ->
         val on = i == selected
         Box(
             sitio.clip(forma)
                 .let { if (on) it.background(t.superficie).border(1.dp, t.bordeControl, forma) else it }
-                .tapSelect(on, Role.RadioButton, onSelect?.let { { it(i) } })
+                .tapSelect(on, Role.RadioButton, onSelect?.let { elige ->
+                    {
+                        if (!on) vibra(Vibra.Seleccion)
+                        elige(i)
+                    }
+                })
                 .padding(horizontal = if (hug) 12.dp else 4.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -758,7 +782,8 @@ fun Divider(inset: Dp = 72.dp, endInset: Dp = 16.dp) {
 /**
  * «Importe» de una fila o un total. Gasto: naranja, ▼ y −; ingreso: verde, ▲ y +. Es el único texto naranja de la app.
  * [neutro], para transferencias y saldos: color de texto y sin flecha. La flecha no se lee: el signo ya lo dice.
- * Con los importes ocultos se quedan el signo y el color. [contraste]: sobre la tarjeta de contraste.
+ * Con los importes ocultos se quedan el signo y el color. [contraste]: sobre la tarjeta de contraste. [rueda] y [clave], como en
+ * [CifraQueRueda]: si cambia mientras se ve, ruedan sus dígitos; en una lista, la fila necesita su `key`.
  */
 @Composable
 fun Importe(
@@ -768,11 +793,14 @@ fun Importe(
     neutro: Boolean = false,
     decimals: Boolean = true,
     contraste: Boolean = false,
+    rueda: Boolean = false,
+    clave: String? = null,
 ) {
     val t = Stm.tokens
     val texto = Money.format(minor, decimals = decimals, signed = true)
     if (neutro || minor == 0L) {
-        Text(texto, modifier, style = style, color = if (contraste) t.sobreContraste else t.texto, textAlign = TextAlign.End)
+        val color = if (contraste) t.sobreContraste else t.texto
+        if (rueda) CifraQueRueda(texto, style.copy(textAlign = TextAlign.End), color, modifier, clave = clave) else Text(texto, modifier, style = style, color = color, textAlign = TextAlign.End)
         return
     }
     val gasto = minor < 0
@@ -783,7 +811,8 @@ fun Importe(
     val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Triangulo(gasto, style, color)
-        Text(if (texto.startsWith(signo)) texto else signo + texto, style = style, color = color, textAlign = TextAlign.End)
+        val conSigno = if (texto.startsWith(signo)) texto else signo + texto
+        if (rueda) CifraQueRueda(conSigno, style.copy(textAlign = TextAlign.End), color, clave = clave) else Text(conSigno, style = style, color = color, textAlign = TextAlign.End)
     }
 }
 
@@ -823,7 +852,12 @@ fun Pill(text: String, positive: Boolean = true, icon: Icono? = StmIcons.arrowUp
     }
 }
 
-/** «Progreso»: barra lima con borde, porque la lima sola no llega a 3:1 sobre blanco. [color] cambia el relleno si te pasas. */
+/**
+ * «Progreso»: barra lima con borde, porque la lima sola no llega a 3:1 sobre blanco. [color] cambia el relleno si te pasas.
+ *
+ * Con [entrada] se llena desde la izquierda, detrás de las [orden] de antes. Si cambia [fraction] mientras se ve, avanza hasta su
+ * sitio, y el [color] nuevo llega al cruzar el [limite].
+ */
 @Composable
 fun Progress(
     fraction: Float,
@@ -831,16 +865,24 @@ fun Progress(
     color: Color = Stm.tokens.lima,
     pista: Color = Stm.tokens.relleno,
     borde: Color = Stm.tokens.texto,
+    entrada: Entrada? = null,
+    orden: Int = 0,
+    limite: Float = 1f,
+    clave: String? = null,
+    medida: Medida = recuerdaMedida(fraction, clave),
 ) {
-    val f = fraction.coerceIn(0f, 1f)
+    val pasa by rememberUpdatedState(aParte(fraction) >= limite)
+    val tinte by recuerdaColor(color) { snapshotFlow { (medida.valor >= limite) == pasa }.first { it } }
     Box(
-        modifier.height(12.dp).clip(StmShapes.completo).background(pista).border(1.dp, borde, StmShapes.completo).drawBehind {
+        modifier.seVe(entrada).height(12.dp).clip(StmShapes.completo).background(pista).border(1.dp, borde, StmShapes.completo).drawBehind {
+            val f = (medida.valor * (entrada?.crece(orden) ?: 1f)).coerceIn(0f, 1f)
+            val tinta = medida.tinta * (entrada?.tinta ?: 1f)
             val r = CornerRadius(size.height / 2)
             val lleno = Size((size.width * f).coerceAtLeast(if (f > 0f) size.height else 0f), size.height)
             if (f > 0f) {
-                drawRoundRect(color, size = lleno, cornerRadius = r)
+                drawRoundRect(tinte, size = lleno, cornerRadius = r, alpha = tinta)
                 val linea = 1.dp.toPx()
-                drawRoundRect(borde, Offset(linea / 2, linea / 2), Size(lleno.width - linea, lleno.height - linea), r, Stroke(linea))
+                drawRoundRect(borde, Offset(linea / 2, linea / 2), Size(lleno.width - linea, lleno.height - linea), r, Stroke(linea), alpha = tinta)
             }
         },
     )

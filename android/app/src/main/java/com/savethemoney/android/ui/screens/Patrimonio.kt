@@ -41,6 +41,9 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -172,12 +175,16 @@ internal fun CifraFila(texto: String, apagada: Boolean = false) = Text(texto, st
 internal fun Periodos(opciones: List<String>, elegido: Int, onSelect: (Int) -> Unit) {
     if (!letraGrande()) return Segmented(opciones, elegido, onSelect)
     val t = Stm.tokens
+    val vibra = recuerdaVibracion()
     Column(Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.rellenoFuerte).padding(4.dp).selectableGroup()) {
         opciones.forEachIndexed { i, texto ->
             val puesto = i == elegido
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(StmShapes.interior).background(if (puesto) t.superficie else t.rellenoFuerte)
-                    .tapSelect(puesto, Role.RadioButton) { onSelect(i) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    .tapSelect(puesto, Role.RadioButton) {
+                        if (!puesto) vibra(Vibra.Seleccion)
+                        onSelect(i)
+                    }.padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(texto, style = if (puesto) StmType.detalleFuerte else StmType.detalle, color = t.texto) }
         }
@@ -187,16 +194,16 @@ internal fun Periodos(opciones: List<String>, elegido: Int, onSelect: (Int) -> U
 /** Una subida o bajada y, detrás, [texto] («en 6 meses»); con la letra grande, debajo. */
 @Composable
 internal fun Cambio(minor: Long, texto: String) {
-    val resto = @Composable { Text(texto, style = StmType.detalle, color = Stm.tokens.texto2) }
+    val resto = @Composable { Text(texto, Modifier.seFunde(texto), style = StmType.detalle, color = Stm.tokens.texto2) }
     val base = Modifier.semantics(mergeDescendants = true) {}
     if (letraGrande()) {
         Column(base) {
-            Importe(minor, style = StmType.detalleFuerte)
+            Importe(minor, style = StmType.detalleFuerte, rueda = true)
             resto()
         }
     } else {
         Row(base, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Importe(minor, style = StmType.detalleFuerte)
+            Importe(minor, style = StmType.detalleFuerte, rueda = true)
             resto()
         }
     }

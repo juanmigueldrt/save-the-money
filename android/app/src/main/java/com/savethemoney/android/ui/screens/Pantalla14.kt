@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +61,14 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -116,18 +125,27 @@ private fun Contenido(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
         if (Vista.presupuestoFlexible) {
             Flexible(FlexBudget(report, finance.planning.series, finance.today()), previstos = budgets.budget.hayPrevistos)
         } else {
+            val conLineas = BudgetGroup.entries.map { it to report.lines(it) }
+            val entrada = recuerdaEntrada("presupuesto", report.groups.size + conLineas.sumOf { it.second.size })
             Lista(stringResource(R.string.presupuesto_reparto, reparto)) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    report.groups.forEach { g -> LineaGasto(g.group.title, g.spent, g.allocated, fuerte = true) }
+                    report.groups.forEachIndexed { i, g -> LineaGasto(g.group.title, g.spent, g.allocated, entrada, i, "presupuesto:${g.group.name}", fuerte = true) }
                 }
             }
-            BudgetGroup.entries.forEach { grupo ->
-                val lineas = report.lines(grupo)
+            var orden = report.groups.size
+            conLineas.forEach { (grupo, lineas) ->
+                val antes = orden
+                orden += lineas.size
                 if (lineas.isNotEmpty()) {
                     Lista(grupo.title) {
                         lineas.forEachIndexed { i, linea ->
                             if (i > 0) LineaFila(0.dp)
-                            LineaGasto(linea.category.name, linea.spent, linea.available, Modifier.tap { nav.go(Route.Movimientos) }.padding(vertical = 10.dp), iconoCategoria(linea.category), arrastre = linea.carried)
+                            key(linea.category.id) {
+                                LineaGasto(
+                                    linea.category.name, linea.spent, linea.available, entrada, antes + i, "presupuesto:${linea.category.id}",
+                                    Modifier.tap { nav.go(Route.Movimientos) }.padding(vertical = 10.dp), iconoCategoria(linea.category), arrastre = linea.carried,
+                                )
+                            }
                         }
                     }
                 }
@@ -160,12 +178,30 @@ private fun SinPresupuesto(ultimo: Budget?, nav: Nav) = StmCard(padding = 24.dp)
     }
 }
 
-/** Lo gastado frente a lo que hay: nombre, «X de Y» y barra; en rojo y con lo que sobra de más si se pasa. */
+/** Lo gastado frente a lo que hay: nombre, «X de Y» y barra; en rojo y con lo que sobra de más si se pasa, cuando la barra llega. */
 @Composable
-private fun LineaGasto(nombre: String, gastado: Long, limite: Long?, modifier: Modifier = Modifier, icono: Icono? = null, fuerte: Boolean = false, arrastre: Long = 0) {
+private fun LineaGasto(
+    nombre: String,
+    gastado: Long,
+    limite: Long?,
+    entrada: Entrada,
+    orden: Int,
+    clave: String,
+    modifier: Modifier = Modifier,
+    icono: Icono? = null,
+    fuerte: Boolean = false,
+    arrastre: Long = 0,
+) {
     val t = Stm.tokens
-    val pasado = limite != null && gastado > limite
-    val color = if (pasado) t.error else t.texto
+    val parte = when {
+        limite == null -> 0f
+        limite > 0 -> (gastado.toDouble() / limite).toFloat()
+        else -> if (gastado > 0) 1f else 0f
+    }
+    val medida = recuerdaMedida(parte, clave)
+    val sePasa = limite != null && gastado > limite
+    val pasado = sePasa && medida.haLlegadoA()
+    val color by recuerdaColor(if (pasado) t.error else t.texto)
     val cuanto = if (limite == null) Money.format(gastado) else stringResource(R.string.presupuesto_de_2, Money.format(gastado, symbol = false), Money.format(limite))
     val grande = letraGrande()
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,18 +209,22 @@ private fun LineaGasto(nombre: String, gastado: Long, limite: Long?, modifier: M
             if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
-                if (grande) Text(cuanto, style = StmType.detalleFuerte, color = color)
+                if (grande) CifraQueRueda(cuanto, StmType.detalleFuerte, color, clave = clave)
             }
-            if (!grande) Text(cuanto, style = StmType.detalleFuerte, color = color)
+            if (!grande) CifraQueRueda(cuanto, StmType.detalleFuerte, color, clave = clave)
         }
         if (limite != null) {
-            val parte = if (limite > 0) (gastado.toDouble() / limite).coerceIn(0.0, 1.0).toFloat() else if (gastado > 0) 1f else 0f
-            Progress(parte, color = if (pasado) t.error else t.lima)
             val detalle = listOfNotNull(
                 if (limite > 0 && !fuerte) "${gastado.coerceAtLeast(0) * 100 / limite}\u00A0%" else null,
                 if (pasado) stringResource(R.string.presupuesto_por_encima, Money.format(gastado - limite)) else null,
             ).joinToString(" · ")
-            if (detalle.isNotEmpty()) Text(detalle, style = StmType.detalle, color = if (pasado) t.error else t.texto2)
+            // Juntas: el hueco del detalle se abre con su separación.
+            Column {
+                Progress(parte, color = if (sePasa) t.error else t.lima, entrada = entrada, orden = orden, medida = medida)
+                SeAbre(detalle.takeIf { it.isNotEmpty() }) {
+                    CifraQueRueda(it, StmType.detalle, if (pasado) t.error else t.texto2, Modifier.padding(top = 6.dp).seFunde(pasado))
+                }
+            }
         }
         if (arrastre != 0L) {
             Text(
@@ -230,7 +270,7 @@ private fun Flexible(flex: FlexBudget, previstos: Boolean) {
             Text(Money.format(abs(flex.remaining)), style = StmType.cifraGrande, color = if (pasado) t.error else t.texto)
             Progress(
                 if (flex.flexible > 0) (flex.flexibleSpent.toDouble() / flex.flexible).coerceIn(0.0, 1.0).toFloat() else if (flex.flexibleSpent > 0) 1f else 0f,
-                color = if (pasado) t.error else t.lima,
+                color = if (pasado) t.error else t.lima, entrada = recuerdaEntrada("presupuesto.flexible"),
             )
             flex.perDay?.let { Text(pluralStringResource(R.plurals.presupuesto_unos_al_dia, flex.daysLeft, Money.format(it), flex.daysLeft), style = StmType.detalleFuerte, color = t.texto) }
         }

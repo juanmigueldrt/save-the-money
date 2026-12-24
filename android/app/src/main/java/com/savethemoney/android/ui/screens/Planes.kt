@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -14,12 +15,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.Progress
+import com.savethemoney.android.ui.movimiento.Medida
+import com.savethemoney.android.ui.movimiento.aParte
 import com.savethemoney.android.ui.theme.StmShapes
 import androidx.compose.foundation.layout.heightIn
 import com.savethemoney.android.ui.icons.StmIcons
@@ -57,4 +59,4 @@ internal fun Stepper(text: String, onMinus: () -> Unit, onPlus: () -> Unit) {
 
 /** Progreso de una meta. */
 @Composable
-internal fun GoalProgress(fraction: Float) = Progress(fraction)
+internal fun GoalProgress(fraction: Float) = Progress(fraction, medida = remember(fraction) { Medida(aParte(fraction)) })

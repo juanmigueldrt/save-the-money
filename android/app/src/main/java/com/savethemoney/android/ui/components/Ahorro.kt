@@ -7,15 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,30 +34,54 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.CircleCadence
 import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.Medida
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.seVe
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
 // Piezas de metas y juntas que comparten sus pantallas y las tarjetas del panel.
 
-/** Progreso en bloques; el último lleno puede ir a medias. No se lee: al lado va siempre la cifra. */
+/**
+ * Progreso en bloques; el último lleno puede ir a medias. No se lee: al lado va siempre la cifra. Con [entrada] se llenan de
+ * abajo arriba, uno detrás de otro: tiene que ser [recuerdaEntradaDeBloques].
+ */
 @Composable
-fun Bloques(fraction: Float, modifier: Modifier = Modifier, cuantos: Int = 10, alto: Dp = 32.dp) {
+fun Bloques(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    cuantos: Int = 10,
+    alto: Dp = 32.dp,
+    entrada: Entrada? = null,
+    medida: Medida = recuerdaMedida(fraction, spec = Movimiento.normal()),
+) {
     val t = Stm.tokens
-    Row(modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().seVe(entrada).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(cuantos) { i ->
-            val lleno = (fraction.coerceIn(0f, 1f) * cuantos - i).coerceIn(0f, 1f)
+            val lleno = remember(medida, entrada, cuantos) { derivedStateOf { (medida.valor * cuantos - i).coerceIn(0f, 1f) * (entrada?.crece(i) ?: 1f) } }
             // Un resto minúsculo no se vería: el bloque queda vacío.
-            val hay = lleno > 0.05f
+            val hay by remember(lleno) { derivedStateOf { lleno.value > 0.05f } }
             Box(
-                Modifier.weight(1f).height(alto).clip(StmShapes.grafico).background(t.relleno).border(1.dp, if (hay) t.texto else t.bordeControl, StmShapes.grafico),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                if (hay) Box(Modifier.fillMaxWidth().fillMaxHeight(lleno).background(t.lima).border(1.dp, t.texto))
-            }
+                Modifier.weight(1f).height(alto).clip(StmShapes.grafico).background(t.relleno).drawBehind {
+                    if (!hay) return@drawBehind
+                    val tinta = medida.tinta * (entrada?.tinta ?: 1f)
+                    val arriba = size.height * (1f - lleno.value)
+                    val linea = 1.dp.toPx()
+                    drawRect(t.lima, Offset(0f, arriba), Size(size.width, size.height - arriba), tinta)
+                    drawRect(t.texto, Offset(linea / 2, arriba + linea / 2), Size(size.width - linea, size.height - arriba - linea), tinta, Stroke(linea))
+                }.border(1.dp, if (hay) t.texto else t.bordeControl, StmShapes.grafico),
+            )
         }
     }
 }
+
+/** La entrada de los bloques de una meta. */
+@Composable
+fun recuerdaEntradaDeBloques(clave: String, cuantos: Int = 10): Entrada = recuerdaEntrada(clave, cuantos, Movimiento.NORMAL_MS, Movimiento.curvaNormal)
 
 /** Los turnos de una junta que caben, en su orden: el que está en curso siempre entre ellos. */
 internal fun turnosQueCaben(total: Int, enCurso: Int, caben: Int): IntRange {

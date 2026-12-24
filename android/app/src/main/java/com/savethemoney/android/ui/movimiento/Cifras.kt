@@ -15,8 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.savethemoney.android.data.Money
@@ -89,6 +91,13 @@ private class Medidas {
     var nuevo: TextLayoutResult? = null
         private set
 
+    /** Al volver a la pantalla el viejo no se ha llegado a pintar: se mide [texto] con lo que mide el nuevo. */
+    fun viejo(texto: String, medidor: TextMeasurer?): TextLayoutResult? {
+        val como = nuevo?.layoutInput ?: return null
+        if (viejo == null && medidor != null) viejo = medidor.measure(texto, como.style, como.overflow, como.softWrap, como.maxLines, constraints = como.constraints)
+        return viejo
+    }
+
     fun mide(r: TextLayoutResult) {
         if (nuevo?.layoutInput?.text?.text != r.layoutInput.text.text) viejo = nuevo
         nuevo = r
@@ -101,7 +110,8 @@ private class Medidas {
  * rueda y, sin movimiento, se funde. TalkBack lee siempre el texto nuevo entero.
  *
  * Es de una sola cosa: en una lista que se reordena, cada fila necesita su `key`, o rodaría de una fila a otra. Con [minimo], la
- * letra encoge hasta ahí antes que cortarse. [rapida], para lo que se cambia a toques, como «−» y «+».
+ * letra encoge hasta ahí antes que cortarse. [rapida], para lo que se cambia a toques, como «−» y «+». Con [clave], al volver a la
+ * pantalla rueda desde lo último que se vio.
  */
 @Composable
 fun CifraQueRueda(
@@ -112,14 +122,20 @@ fun CifraQueRueda(
     minimo: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     rapida: Boolean = false,
+    clave: String? = null,
 ) {
     val medidas = remember { Medidas() }
-    val anterior = remember { arrayOf(texto) }
-    val cambio = remember(texto) { Cambio.entre(anterior[0], texto) }
+    val medidor = if (clave == null) null else rememberTextMeasurer(cacheSize = 1)
+    val anterior = remember { arrayOf(UltimoVisto.textoAntes(clave) ?: texto) }
+    val desde = remember(texto) { anterior[0] }
+    val cambio = remember(texto) { Cambio.entre(desde, texto) }
     // Empieza en cero ya al componer: así el texto nuevo no se ve quieto ni un fotograma antes de rodar.
     val avance = remember(texto) { Animatable(if (cambio == null) 1f else 0f) }
     val funde = remember(texto) { sinMovimiento() }
-    SideEffect { anterior[0] = texto }
+    SideEffect {
+        anterior[0] = texto
+        UltimoVisto.apunta(clave, texto)
+    }
     LaunchedEffect(avance) {
         if (cambio != null) avance.funde(1f, if (rapida || cambio == Cambio.Asoma) Movimiento.rapido() else Movimiento.normal())
     }
@@ -128,7 +144,7 @@ fun CifraQueRueda(
         modifier.drawWithContent {
             val p = avance.value
             val nuevo = medidas.nuevo
-            val viejo = medidas.viejo
+            val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde, medidor) else null
             when {
                 cambio == null || p >= 1f || nuevo == null -> drawContent()
                 cambio == Cambio.Asoma -> drawText(nuevo, color, alpha = p)

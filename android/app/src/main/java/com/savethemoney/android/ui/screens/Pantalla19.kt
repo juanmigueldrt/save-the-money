@@ -40,6 +40,8 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.fraction
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -85,7 +87,7 @@ fun Pantalla19(nav: Nav) {
                         StmCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.score_evolucion), Modifier.semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
-                                GraficoLinea(puntos.map { it.score.toLong() }, deCifraACifra("${puntos.first().score}", "${puntos.last().score}"), 90.dp)
+                                GraficoLinea(puntos.map { it.score.toLong() }, deCifraACifra("${puntos.first().score}", "${puntos.last().score}"), 90.dp, entrada = recuerdaEntrada("score"), clave = "score")
                             }
                         }
                     }
@@ -119,11 +121,11 @@ private fun Ultimo(item: CreditScore, hoy: LocalDate) = StmCard {
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Etiqueta(stringResource(R.string.score_tu_score))
         val cifra = @Composable {
-            Text("${item.score}", style = StmType.cifraEnorme, color = t.texto)
+            CifraQueRueda("${item.score}", StmType.cifraEnorme, t.texto, clave = "score")
             Text(stringResource(R.string.score_de_maximo, item.maxScore), style = StmType.cuerpo, color = t.texto2)
         }
         if (letraGrande()) cifra() else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { cifra() }
-        Progress(item.fraction.toFloat())
+        Progress(item.fraction.toFloat(), entrada = recuerdaEntrada("score.barra"), clave = "score.barra")
         Text(stringResource(item.rating.titulo), style = StmType.cuerpoFuerte, color = t.texto)
         Etiqueta(listOfNotNull(item.trimmedProvider, Fechas.largo(item.day, hoy)).joinToString(" · "))
     }

@@ -63,6 +63,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.theme.Dimens
@@ -394,12 +395,10 @@ fun ColumnScope.Mensaje(marco: Marco, icono: Icono, frase: String, detalle: Stri
 @Composable
 fun ColumnScope.Relleno() = Spacer(Modifier.weight(1f))
 
-/** Una cifra que encoge antes que cortarse, porque un importe a medias engaña. */
+/** Una cifra que encoge antes que cortarse, porque un importe a medias engaña. Si cambia mientras se ve, rueda. */
 @Composable
-fun Cifra(texto: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) = BasicText(
-    texto, modifier.fillMaxWidth(), style = style.copy(color = color), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-    autoSize = TextAutoSize.StepBased(minFontSize = StmType.detalle.fontSize, maxFontSize = style.fontSize),
-)
+fun Cifra(texto: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) =
+    CifraQueRueda(texto, style, color, modifier.fillMaxWidth(), minimo = StmType.detalle.fontSize, maxLines = 1)
 
 /** El nombre que lee TalkBack: «×» no siempre se lee. */
 val WidgetSize.leido: Int

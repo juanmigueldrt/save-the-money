@@ -34,6 +34,9 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
@@ -67,10 +70,11 @@ fun Pantalla10(nav: Nav) {
                         val puedeSubir = cuentas.any { cards.summary(it)?.next?.isEstimate == true }
                         CargoDestacado(stringResource(R.string.tarjetas_proximos_cargos), cards.nextPaymentsTotal, if (puedeSubir) stringResource(R.string.tarjetas_puede_subir) else null)
                     }
-                    cuentas.forEach { cuenta ->
+                    val entrada = recuerdaEntrada("tarjetas", cuentas.size)
+                    cuentas.forEachIndexed { i, cuenta ->
                         key(cuenta.id) {
                             val resumen = cards.summary(cuenta)
-                            if (resumen == null) SinCondiciones(cuenta, nav) else TarjetaDeCredito(cuenta, resumen) { nav.go(Route.Tarjeta(cuenta.id)) }
+                            if (resumen == null) SinCondiciones(cuenta, nav) else TarjetaDeCredito(cuenta, resumen, entrada, i) { nav.go(Route.Tarjeta(cuenta.id)) }
                         }
                     }
                 }
@@ -91,7 +95,7 @@ internal fun CargoDestacado(titulo: String, cargo: Long, detalle: String?) = Stm
 }
 
 @Composable
-private fun TarjetaDeCredito(cuenta: Account, s: CreditCardSummary, onClick: () -> Unit) = StmCard(onClick = onClick) {
+private fun TarjetaDeCredito(cuenta: Account, s: CreditCardSummary, entrada: Entrada, orden: Int, onClick: () -> Unit) = StmCard(onClick = onClick) {
     val t = Stm.tokens
     val resources = LocalResources.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,7 +117,7 @@ private fun TarjetaDeCredito(cuenta: Account, s: CreditCardSummary, onClick: () 
                 cuando()
             }
         }
-        Uso(s)
+        Uso(s, recuerdaMedida(s.usedFraction.barra(), "tarjetas:${cuenta.id}"), entrada, orden)
         FilaDato(
             stringResource(R.string.tarjetas_gastado_en_este_extracto), stringResource(R.string.tarjetas_se_cobra_el, fechaLarga(s.terms.paymentDate(s.openStatement), resources)), 0.dp,
         ) { Importe(-s.spentThisCycle) }

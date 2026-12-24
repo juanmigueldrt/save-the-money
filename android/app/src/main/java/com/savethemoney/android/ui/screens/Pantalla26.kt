@@ -49,6 +49,8 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -144,12 +146,13 @@ private fun Precio(h: Holding, inv: InvestmentModel, hoy: LocalDate, onApuntar: 
                     else -> stringResource(R.string.activo_precio_apuntado_el, Fechas.cercana(dia, hoy))
                 },
             )
-            Text(InvestmentText.price(h.price, h.currency), style = StmType.cifraGrande, color = t.texto)
+            CifraQueRueda(InvestmentText.price(h.price, h.currency), StmType.cifraGrande, t.texto)
         }
         if (historia.size > 1) {
             GraficoLinea(
                 historia.map { it.second.enPuntos() },
                 deCifraACifra(InvestmentText.price(historia.first().second, h.currency), InvestmentText.price(historia.last().second, h.currency)), 80.dp,
+                entrada = recuerdaEntrada("activo"),
             )
         } else {
             Etiqueta(stringResource(R.string.activo_faltan_precios))

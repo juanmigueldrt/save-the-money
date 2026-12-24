@@ -58,6 +58,10 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -190,15 +194,22 @@ private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel
     val proximo = s.next
     val cierre = stringResource(R.string.tarjeta_el_extracto_se_cierra, fechaLarga(s.openStatement, resources))
     val titulo = if (proximo == null) stringResource(R.string.comun_proximo_cargo) else stringResource(R.string.tarjeta_proximo_cargo_dia, fechaLarga(proximo.due, resources))
-    CargoDestacado(titulo, proximo?.amount ?: 0, cierre)
-    s.terms.alertPercent?.takeIf { s.isOverAlert }?.let {
-        val queda = if (s.available < 0) stringResource(R.string.tarjeta_lo_pasas_por, Money.format(-s.available)) else stringResource(R.string.tarjeta_te_quedan, Money.format(s.available))
-        Alerta(stringResource(R.string.tarjeta_has_pasado_del_limite, it), queda)
+    val medida = recuerdaMedida(s.usedFraction.barra(), "tarjeta:${cuenta.id}")
+    val avisa = medida.haLlegadoA(s.limiteDeAviso)
+    // Juntas: el hueco del aviso se abre con su separación.
+    Column {
+        CargoDestacado(titulo, proximo?.amount ?: 0, cierre)
+        SeAbre(s.terms.alertPercent?.takeIf { s.isOverAlert && avisa }) {
+            Column(Modifier.padding(top = 12.dp)) {
+                val queda = if (s.available < 0) stringResource(R.string.tarjeta_lo_pasas_por, Money.format(-s.available)) else stringResource(R.string.tarjeta_te_quedan, Money.format(s.available))
+                Alerta(stringResource(R.string.tarjeta_has_pasado_del_limite, it), queda)
+            }
+        }
     }
     if (s.uncategorizedCredits.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_hay_abonos_sin_categoria_sin, s.uncategorizedCredits.size, s.uncategorizedCredits.size))
     if (s.unresolvedInstallments.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_no_se_han_podido_cargar_las, s.unresolvedInstallments.size, s.unresolvedInstallments.size), error = true)
     if (s.movementsTruncated) Alerta(stringResource(R.string.tarjeta_los_extractos_sin_cobrar_tienen, CreditCardModel.CYCLE_LIMIT), error = true)
-    StmCard { Uso(s) }
+    StmCard { Uso(s, medida, recuerdaEntrada("tarjeta")) }
     Cargos(s)
     if (s.terms.paymentMode.isRevolving) CosteDeAplazar(s)
     Plazos(cuenta, s, finance, nav)

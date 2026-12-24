@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -28,9 +29,12 @@ import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.recuerdaEntradaDeBloques
 import com.savethemoney.android.ui.components.turnosQueCaben
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.screens.cuandoCobras
 import com.savethemoney.android.ui.screens.diaDeMes
 import com.savethemoney.android.ui.screens.iconoMeta
@@ -54,7 +58,7 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
         // El nombre de la meta es el título de la tarjeta.
         Text(stringResource(R.string.panel_por_ciento, primera.percent), style = if (marco.grande) StmType.encabezado else StmType.cifra, color = tono.texto)
         Relleno()
-        Bloques(primera.fraction, cuantos = 5, alto = 32.dp)
+        Bloques(primera.fraction, cuantos = 5, alto = 32.dp, entrada = recuerdaEntradaDeBloques("panel.ahorro"))
         Text(
             puestoDe(primera.saved, primera.goal.targetMinor), style = StmType.detalle, color = tono.texto2,
             maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
@@ -62,7 +66,10 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
         return
     }
     if (!marco.alta) Relleno()
-    Column(verticalArrangement = Arrangement.spacedBy(if (marco.alta) 12.dp else 8.dp)) { datos.goals.take(2).forEach { MetaEnTarjeta(it, marco) } }
+    val entrada = recuerdaEntrada("panel.ahorro.barras", 3)
+    Column(verticalArrangement = Arrangement.spacedBy(if (marco.alta) 12.dp else 8.dp)) {
+        datos.goals.take(2).forEachIndexed { i, meta -> key(meta.goal.id) { MetaEnTarjeta(meta, marco, entrada, i) } }
+    }
     if (!marco.alta) return
     datos.pot?.let { junta ->
         Linea(marco)
@@ -71,7 +78,7 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
             Text(stringResource(R.string.panel_junta_de, junta.circle.trimmedName), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(stringResource(R.string.panel_has_puesto, puestoDe(junta.put, junta.target)), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Progress(junta.fraction)
+        Progress(junta.fraction, entrada = entrada, orden = 2)
     }
     Relleno()
     val alMes = datos.goals.filter { !it.isReached }.sumOf { it.goal.monthlyPlanMinor ?: 0 }
@@ -80,14 +87,14 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
 }
 
 @Composable
-private fun MetaEnTarjeta(meta: GoalProgress, marco: Marco) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun MetaEnTarjeta(meta: GoalProgress, marco: Marco, entrada: Entrada, orden: Int) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val tono = marco.tono
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StmIcon(iconoMeta(meta.goal), tono.texto, size = 18.dp)
         Text(meta.goal.trimmedName, Modifier.weight(1f), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(puestoDe(meta.saved, meta.goal.targetMinor), style = StmType.detalle, color = tono.texto2, maxLines = 1)
     }
-    Progress(meta.fraction)
+    Progress(meta.fraction, entrada = entrada, orden = orden)
 }
 
 /** Una línea con su icono delante. */
@@ -106,13 +113,14 @@ internal fun ColumnScope.JuntaBote(p: CircleProgress, hoy: LocalDate, marco: Mar
     if (marco.size == WidgetSize.Wide && !marco.grande) Relleno()
     Cifra(Money.format(p.put), if (marco.alta) StmType.cifraGrande else if (marco.grande) StmType.encabezado else StmType.cifra, tono.texto)
     val total = Money.format(p.target, decimals = p.target % 100 != 0L)
+    val entrada = recuerdaEntradaDeBloques("panel.junta")
     if (marco.corta || marco.grande) {
         Text(stringResource(R.string.panel_tu_parte_de, total), style = StmType.detalle, color = tono.texto2, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
         Relleno()
-        Bloques(p.fraction, cuantos = 5)
+        Bloques(p.fraction, cuantos = 5, entrada = entrada)
         return
     }
-    Bloques(p.fraction)
+    Bloques(p.fraction, entrada = entrada)
     if (!marco.alta) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.panel_tu_parte_de, total), Modifier.weight(1f), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,10 @@ import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.seVe
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -57,15 +62,15 @@ fun Pantalla47(nav: Nav) {
             Segmented(listOf(stringResource(R.string.resumen_semanal_esta_semana), stringResource(R.string.resumen_semanal_la_pasada)), semana, { semana = it })
             StmCard {
                 Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(resumen.title, style = StmType.detalle, color = Stm.tokens.texto2)
-                    Importe(-resumen.week.spent, style = StmType.cifraGrande)
-                    if (resumen.changeText.isNotEmpty()) Text(resumen.changeText, style = StmType.detalle, color = Stm.tokens.texto2)
+                    Text(resumen.title, Modifier.seFunde(resumen.title), style = StmType.detalle, color = Stm.tokens.texto2)
+                    Importe(-resumen.week.spent, style = StmType.cifraGrande, rueda = true)
+                    if (resumen.changeText.isNotEmpty()) Text(resumen.changeText, Modifier.seFunde(resumen.changeText), style = StmType.detalle, color = Stm.tokens.texto2)
                 }
             }
             Grupo(
                 null,
-                { FilaDato(stringResource(R.string.resumen_semanal_ingresos)) { Importe(resumen.week.income) } },
-                { FilaDato(stringResource(R.string.resumen_semanal_semana_anterior)) { Importe(-resumen.previous.spent) } },
+                { FilaDato(stringResource(R.string.resumen_semanal_ingresos)) { Importe(resumen.week.income, rueda = true) } },
+                { FilaDato(stringResource(R.string.resumen_semanal_semana_anterior)) { Importe(-resumen.previous.spent, rueda = true) } },
             )
             Lista(stringResource(R.string.resumen_semanal_gastos_mas_grandes)) {
                 if (resumen.biggest.isEmpty()) Text(stringResource(R.string.resumen_semanal_no_hay_gastos_esta_semana), style = StmType.cuerpo, color = Stm.tokens.texto2)
@@ -76,10 +81,11 @@ fun Pantalla47(nav: Nav) {
             }
             // El diseño no lo dibuja, pero la app ya lo enseñaba.
             if (resumen.topCategories.isNotEmpty()) {
+                val entrada = recuerdaEntrada("semana.categorias", resumen.topCategories.size)
                 Lista(stringResource(R.string.resumen_semanal_en_que_se_fue)) {
-                    resumen.topCategories.forEach { row ->
+                    resumen.topCategories.forEachIndexed { i, row ->
                         FilaDato(row.title, lado = 0.dp) { Importe(-row.amount) }
-                        Progress(row.share.toFloat())
+                        Progress(row.share.toFloat(), entrada = entrada, orden = i)
                     }
                 }
             }
@@ -95,18 +101,19 @@ fun Pantalla47(nav: Nav) {
 
 private val DIAS = listOf(R.string.resumen_semanal_lunes, R.string.resumen_semanal_martes, R.string.resumen_semanal_miercoles, R.string.resumen_semanal_jueves, R.string.resumen_semanal_viernes, R.string.resumen_semanal_sabado, R.string.resumen_semanal_domingo)
 
-/** Cuadrícula de lunes a domingo, una fila por semana. */
+/** Cuadrícula de lunes a domingo, una fila por semana. Al entrar aparecen de arriba abajo, sin moverse. */
 @Composable
 private fun MapaCalor(semanas: List<List<WeeklySummary.Day>>) {
     val t = Stm.tokens
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val entrada = recuerdaEntrada("semana.mapa", semanas.size, Movimiento.NORMAL_MS, Movimiento.curvaNormal)
+    Column(Modifier.seVe(entrada), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(stringResource(R.string.comun_inicial_lunes), stringResource(R.string.comun_inicial_martes), stringResource(R.string.comun_inicial_miercoles), stringResource(R.string.comun_inicial_jueves), stringResource(R.string.comun_inicial_viernes), stringResource(R.string.comun_inicial_sabado), stringResource(R.string.comun_inicial_domingo)).forEach {
                 Text(it, Modifier.weight(1f), style = StmType.micro, color = t.texto2, textAlign = TextAlign.Center)
             }
         }
-        semanas.forEach { semana ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        semanas.forEachIndexed { i, semana ->
+            Row(Modifier.graphicsLayer { alpha = entrada.crece(i) * entrada.tinta }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 semana.forEach { d ->
                     val color = if (d.spent == 0L) t.relleno else t.acento.copy(alpha = (0.2 + 0.8 * d.intensity).toFloat())
                     val nombreDia = stringResource(DIAS[d.day.dayOfWeek.value - 1])

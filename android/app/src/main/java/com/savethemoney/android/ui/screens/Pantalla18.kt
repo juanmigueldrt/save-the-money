@@ -62,6 +62,8 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -207,7 +209,7 @@ private fun SeisMeses(ingresos: SpendingReport, gastos: SpendingReport) = StmCar
                     stringResource(R.string.informes_ingresos_gastos, Fechas.mesTitulo(dia), i.month.year, Money.format(i.amount), Money.format(g.amount)),
                 )
             },
-            Modifier.height(if (letraGrande()) 176.dp else 152.dp),
+            Modifier.height(if (letraGrande()) 176.dp else 152.dp), entrada = recuerdaEntrada("informes.meses", ingresos.byMonth.size * 2),
         )
         LeyendaBarras(listOf(entra to stringResource(R.string.informes_ingresos), sale to stringResource(R.string.informes_gastos)))
     }
@@ -221,7 +223,7 @@ private fun Total(informe: SpendingReport, anterior: SpendingReport, period: Rep
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(if (gasto) R.string.informes_gastado else R.string.informes_ingresado))
-            Importe(if (gasto) -informe.total else informe.total, style = StmType.cifraGrande)
+            Importe(if (gasto) -informe.total else informe.total, style = StmType.cifraGrande, rueda = true)
         }
         Etiqueta(
             listOfNotNull(
@@ -237,11 +239,12 @@ private fun Total(informe: SpendingReport, anterior: SpendingReport, period: Rep
 private fun PorCategoria(informe: SpendingReport) {
     if (informe.byCategory.isEmpty()) return Ayuda(stringResource(R.string.informes_no_hay_movimientos_en_este_periodo))
     val signo = if (informe.kind == ReportKind.Expense) -1 else 1
+    val entrada = recuerdaEntrada("informes.categorias", informe.byCategory.size)
     Grupo(
         stringResource(R.string.informes_por_categoria),
-        *informe.byCategory.map { fila ->
+        *informe.byCategory.mapIndexed { i, fila ->
             @Composable {
-                FilaInforme(fila.title, fila.amount * signo, fila.share, pluralStringResource(R.plurals.informes_porcentaje_y_movimientos, fila.count, Math.round(fila.share * 100).toInt(), fila.count))
+                FilaInforme(fila.title, fila.amount * signo, fila.share, pluralStringResource(R.plurals.informes_porcentaje_y_movimientos, fila.count, Math.round(fila.share * 100).toInt(), fila.count), entrada, i)
             }
         }.toTypedArray(),
     )
@@ -252,14 +255,15 @@ private fun Agrupado(agrupacion: GroupedSpending.Grouping, filas: List<GroupedSp
     val etiquetas = agrupacion == GroupedSpending.Grouping.Tag
     if (filas.isEmpty()) return Ayuda(stringResource(if (etiquetas) R.string.informes_no_hay_movimientos_con_etiquetas else R.string.informes_no_hay_movimientos_con))
     val tope = filas.maxOf { it.spent }.coerceAtLeast(1)
+    val entrada = recuerdaEntrada(if (etiquetas) "informes.etiquetas" else "informes.beneficiarios", filas.size)
     Grupo(
         stringResource(agrupacion.titulo),
-        *filas.map { fila ->
+        *filas.mapIndexed { i, fila ->
             @Composable {
                 val cuantos = pluralStringResource(R.plurals.informes_movimientos, fila.count, fila.count)
                 FilaInforme(
                     if (etiquetas) "#${fila.title}" else fila.title, -fila.spent, fila.spent.toDouble() / tope,
-                    if (fila.income > 0) stringResource(R.string.informes_con_ingresos, cuantos, Money.format(fila.income)) else cuantos,
+                    if (fila.income > 0) stringResource(R.string.informes_con_ingresos, cuantos, Money.format(fila.income)) else cuantos, entrada, i,
                 )
             }
         }.toTypedArray(),
@@ -268,7 +272,7 @@ private fun Agrupado(agrupacion: GroupedSpending.Grouping, filas: List<GroupedSp
 
 /** Una fila con su cifra (debajo, con la letra grande) y una barra de cuánto pesa. */
 @Composable
-private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: String) = Column(
+private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: String, entrada: Entrada, orden: Int) = Column(
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     val t = Stm.tokens
@@ -280,7 +284,7 @@ private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: S
         }
         if (!grande) Importe(importe)
     }
-    Progress(parte.toFloat(), color = t.acento)
+    Progress(parte.toFloat(), color = t.acento, entrada = entrada, orden = orden)
     Etiqueta(detalle)
 }
 

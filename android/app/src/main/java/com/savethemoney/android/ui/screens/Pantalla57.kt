@@ -55,8 +55,11 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.cuantasBarras
 import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LeyendaComparada
 import com.savethemoney.android.ui.panel.datosComparar
@@ -143,8 +146,9 @@ private fun Grafico(c: Comparison, filtro: ComparisonFilter, textos: TextosCompa
     val t = Stm.tokens
     var elegido by rememberSaveable(c.span, c.today.toString()) { mutableIntStateOf(c.currentGroup) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(textos.titular.conEuroPegado(), Modifier.semantics { heading() }, style = StmType.encabezado, color = t.texto)
-        Text(textos.linea.conEuroPegado(), style = StmType.detalle, color = t.texto2)
+        val vista = filtro to c.span
+        Text(textos.titular.conEuroPegado(), Modifier.seFunde(vista).semantics { heading() }, style = StmType.encabezado, color = t.texto)
+        Text(textos.linea.conEuroPegado(), Modifier.seFunde(vista), style = StmType.detalle, color = t.texto2)
         EtiquetaGrafico(textos.nombre(elegido), elegido, c.groups.size) {
             if (!textos.haLlegado(elegido)) Text(stringResource(R.string.comparar_aun_no_ha_llegado), style = StmType.detalleFuerte, color = t.sobreContraste)
             textos.cifras(elegido).forEach { (importe, que) ->
@@ -155,7 +159,8 @@ private fun Grafico(c: Comparison, filtro: ComparisonFilter, textos: TextosCompa
                 }
             }
         }
-        BarrasComparadas(gruposComparados(c, filtro, textos), Modifier.height(if (letraGrande()) 176.dp else 152.dp), elegido = elegido) { elegido = it }
+        val grupos = gruposComparados(c, filtro, textos)
+        BarrasComparadas(grupos, Modifier.height(if (letraGrande()) 176.dp else 152.dp), elegido = elegido, entrada = recuerdaEntrada("comparar", cuantasBarras(grupos))) { elegido = it }
         LeyendaComparada(filtro, textos)
     }
 }

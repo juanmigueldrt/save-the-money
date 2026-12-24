@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,9 +50,18 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.recuerdaEntradaDeBloques
 import com.savethemoney.android.ui.components.turnosQueCaben
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Celebra
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.SelloConseguido
+import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.esqueletoVisible
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
@@ -109,9 +119,10 @@ private fun Metas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     }
     val ahorro = vivas.filter { it.goal.kind == GoalKind.Savings }
     if (ahorro.isNotEmpty()) LlevasAhorrado(ahorro)
+    val entrada = recuerdaEntradaDeBloques("ahorro")
     val grupo = @Composable { titulo: Int?, metas: List<GoalProgress> ->
         if (titulo != null && metas.isNotEmpty()) Rotulo(stringResource(titulo))
-        metas.forEach { p -> key(p.goal.id) { TarjetaMeta(p) { nav.go(Route.Meta(p.goal.id)) } } }
+        metas.forEach { p -> key(p.goal.id) { TarjetaMeta(p, entrada) { nav.go(Route.Meta(p.goal.id)) } } }
     }
     grupo(null, ahorro.filter { !it.isReached })
     grupo(R.string.metas_deudas, vivas.filter { it.goal.kind == GoalKind.Debt && !it.isReached })
@@ -128,11 +139,12 @@ private fun Juntas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
         Recado(Iconos.users, stringResource(R.string.juntas_sin_juntas), stringResource(R.string.juntas_apunta_lo_que_pones), stringResource(R.string.juntas_crear), onCrear)
         return
     }
+    val entrada = recuerdaEntradaDeBloques("ahorro.juntas")
     val abre = { p: CircleProgress -> nav.go(Route.Junta(p.circle.id)) }
-    vivas.forEach { p -> key(p.circle.id) { TarjetaJunta(p) { abre(p) } } }
+    vivas.forEach { p -> key(p.circle.id) { TarjetaJunta(p, entrada) { abre(p) } } }
     Boton(stringResource(R.string.juntas_crear), onCrear, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.plus)
     if (archivadas.isNotEmpty()) Rotulo(stringResource(R.string.ahorro_archivadas))
-    archivadas.forEach { p -> key(p.circle.id) { TarjetaJunta(p) { abre(p) } } }
+    archivadas.forEach { p -> key(p.circle.id) { TarjetaJunta(p, entrada) { abre(p) } } }
 }
 
 /** El título de un grupo de tarjetas. */
@@ -155,19 +167,19 @@ private fun LlevasAhorrado(metas: List<GoalProgress>) {
 
 /** Una meta: icono, nombre, porcentaje, progreso e importes. */
 @Composable
-private fun TarjetaMeta(p: GoalProgress, onClick: () -> Unit) = TarjetaConProgreso(
+private fun TarjetaMeta(p: GoalProgress, entrada: Entrada, onClick: () -> Unit) = TarjetaConProgreso(
     iconoMeta(p.goal), p.goal.trimmedName, resumenMeta(p), p.fraction, p.percent, Money.format(p.saved),
-    stringResource(R.string.metas_de, Money.format(p.goal.targetMinor)), onClick,
+    stringResource(R.string.metas_de, Money.format(p.goal.targetMinor)), entrada, "metas:${p.goal.id}", p.isReached, onClick,
 )
 
 @Composable
-private fun TarjetaJunta(p: CircleProgress, onClick: () -> Unit) {
+private fun TarjetaJunta(p: CircleProgress, entrada: Entrada, onClick: () -> Unit) {
     val t = Stm.tokens
     val junta = p.circle
     if (junta.kind == CircleKind.Pot) {
         TarjetaConProgreso(
             iconoJunta(junta), junta.trimmedName, formaYPersonas(junta), p.fraction, p.percent, stringResource(R.string.juntas_tu_parte_cuanto, Money.format(p.put)),
-            stringResource(R.string.metas_de, Money.format(p.target)), onClick,
+            stringResource(R.string.metas_de, Money.format(p.target)), entrada, "juntas:${junta.id}", p.isComplete, onClick,
         )
         return
     }
@@ -194,27 +206,48 @@ private fun TarjetaJunta(p: CircleProgress, onClick: () -> Unit) {
     }
 }
 
+/** Al llegar al final, el porcentaje pasa a un ✓. */
 @Composable
-private fun TarjetaConProgreso(icono: Icono, titulo: String, detalle: String, fraction: Float, percent: Int, puesto: String, total: String, onClick: () -> Unit) {
+private fun TarjetaConProgreso(
+    icono: Icono,
+    titulo: String,
+    detalle: String,
+    fraction: Float,
+    percent: Int,
+    puesto: String,
+    total: String,
+    entrada: Entrada,
+    clave: String,
+    completa: Boolean,
+    onClick: () -> Unit,
+) {
     val t = Stm.tokens
+    val medida = recuerdaMedida(fraction, clave, Movimiento.normal())
+    // Primero se llena el último bloque y después se celebra.
+    val hecha = completa && medida.haLlegadoA()
+    val estabaHecha = remember { hecha }
+    val porcentaje = @Composable {
+        val texto = stringResource(R.string.panel_por_ciento, percent)
+        if (hecha) SelloConseguido(texto, estrena = !estabaHecha) else CifraQueRueda(texto, StmType.cifra, t.texto)
+    }
     StmCard(onClick = onClick) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconoGrande(icono)
+                Celebra(hecha) { IconoGrande(icono) }
                 Column(Modifier.weight(1f)) {
                     Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
-                    Text(detalle, style = StmType.detalle, color = t.texto2)
+                    Text(detalle, Modifier.seFunde(detalle), style = StmType.detalle, color = t.texto2)
                 }
-                if (!letraGrande()) Text(stringResource(R.string.panel_por_ciento, percent), style = StmType.cifra, color = t.texto)
+                if (!letraGrande()) porcentaje()
             }
-            if (letraGrande()) Text(stringResource(R.string.panel_por_ciento, percent), style = StmType.cifra, color = t.texto)
-            Bloques(fraction)
+            if (letraGrande()) porcentaje()
+            Bloques(fraction, entrada = entrada, medida = medida)
             if (letraGrande()) {
-                Text(puesto, style = StmType.detalleFuerte, color = t.texto)
+                CifraQueRueda(puesto, StmType.detalleFuerte, t.texto, clave = clave)
                 Text(total, style = StmType.detalle, color = t.texto2)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(puesto, Modifier.weight(1f), style = StmType.detalleFuerte, color = t.texto)
+                    CifraQueRueda(puesto, StmType.detalleFuerte, t.texto, Modifier.weight(1f), clave = clave)
                     Text(total, style = StmType.detalle, color = t.texto2)
                 }
             }

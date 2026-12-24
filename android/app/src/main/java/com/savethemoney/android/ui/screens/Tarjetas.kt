@@ -33,6 +33,9 @@ import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.Medida
 import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.menuAbierto
@@ -64,6 +67,9 @@ internal fun desglose(p: CardPayment, modo: CardPaymentMode, resources: android.
     return if (p.interest > 0) resources.getString(R.string.tarjetas_incluye_de_intereses, texto, Money.format(p.interest)) else texto
 }
 
+/** Dónde cambia de color la barra de uso: en el aviso o, sin él, al llenarse. */
+internal val CreditCardSummary.limiteDeAviso: Float get() = (terms.alertPercent ?: 100) / 100f
+
 internal fun Double.barra() = toFloat().coerceIn(0f, 1f)
 
 /** Las condiciones no han llegado: cargando o, si ya no carga nada, el aviso y «Reintentar». Sin ellas no se sabe qué falta por poner. */
@@ -78,16 +84,16 @@ internal fun TarjetasSinCargar(finance: FinanceModel) {
 
 /** Cuánto del límite se ha usado: la barra (roja al llegar al aviso), lo usado y lo que queda. */
 @Composable
-internal fun Uso(s: CreditCardSummary) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun Uso(s: CreditCardSummary, medida: Medida, entrada: Entrada, orden: Int = 0) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val t = Stm.tokens
-    Progress(s.usedFraction.barra(), color = if (s.isOverAlert) t.error else t.acento)
+    Progress(s.usedFraction.barra(), color = if (s.isOverAlert) t.error else t.acento, entrada = entrada, orden = orden, limite = s.limiteDeAviso, medida = medida)
     DosLados(
-        { Text(stringResource(R.string.tarjetas_usado, Money.format(s.used)), it, style = StmType.detalleFuerte, color = t.texto) },
-        { Text(stringResource(R.string.tarjetas_del_limite, (s.usedFraction * 100).toInt()), style = StmType.detalle, color = t.texto2) },
+        { CifraQueRueda(stringResource(R.string.tarjetas_usado, Money.format(s.used)), StmType.detalleFuerte, t.texto, it) },
+        { CifraQueRueda(stringResource(R.string.tarjetas_del_limite, (s.usedFraction * 100).toInt()), StmType.detalle, t.texto2) },
     )
     DosLados(
         { Text(stringResource(R.string.tarjetas_disponible), it, style = StmType.detalle, color = t.texto2) },
-        { Text(stringResource(R.string.tarjetas_de, Money.format(s.available), Money.format(s.terms.creditLimit)), style = StmType.detalleFuerte, color = t.texto) },
+        { CifraQueRueda(stringResource(R.string.tarjetas_de, Money.format(s.available), Money.format(s.terms.creditLimit)), StmType.detalleFuerte, t.texto) },
     )
 }
 

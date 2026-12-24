@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -38,6 +39,8 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -98,24 +101,26 @@ internal fun ExtrasSection(budgets: BudgetModel, finance: FinanceModel, nav: Nav
     if (budgets.extraBudgets.isEmpty()) {
         Text(stringResource(R.string.periodos_para_controlar_un_gasto_concreto), Modifier.padding(top = 8.dp), style = StmType.detalle, color = t.texto2)
     }
+    val entrada = recuerdaEntrada("presupuesto.extras", budgets.extraBudgets.size)
     budgets.extraBudgets.forEachIndexed { i, extra ->
         if (i > 0) LineaFila(0.dp)
-        ExtraRow(extra, gastadoExtra(budgets, finance, extra)) { nav.go(Route.FormExtra(extra.id)) }
+        key(extra.id) { ExtraRow(extra, gastadoExtra(budgets, finance, extra), entrada, i) { nav.go(Route.FormExtra(extra.id)) } }
     }
 }
 
-/** Sus fechas pueden salirse del periodo: se piden sus movimientos aparte. */
+/** Sus fechas pueden salirse del periodo: se piden sus movimientos aparte. Nulo mientras llegan. */
 @Composable
-private fun gastadoExtra(budgets: BudgetModel, finance: FinanceModel, extra: ExtraBudget): Long {
-    val gastado by produceState(0L, extra, finance.recent, finance.categories) {
+private fun gastadoExtra(budgets: BudgetModel, finance: FinanceModel, extra: ExtraBudget): Long? {
+    val gastado by produceState<Long?>(null, extra, finance.recent, finance.categories) {
         value = extra.spent(budgets.movements(extra), finance.categories)
     }
     return gastado
 }
 
 @Composable
-private fun ExtraRow(extra: ExtraBudget, spent: Long, onClick: () -> Unit) {
+private fun ExtraRow(extra: ExtraBudget, gastado: Long?, entrada: Entrada, orden: Int, onClick: () -> Unit) {
     val t = Stm.tokens
+    val spent = gastado ?: 0
     val over = spent > extra.limit
     val grande = letraGrande()
     val fechas = extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn))
@@ -132,6 +137,12 @@ private fun ExtraRow(extra: ExtraBudget, spent: Long, onClick: () -> Unit) {
             }
             if (!grande) cuanto()
         }
-        Progress(if (extra.limit > 0) (spent.toDouble() / extra.limit).coerceIn(0.0, 1.0).toFloat() else 0f, color = if (over) t.error else t.lima)
+        // Lo primero que llega sale ya puesto: no es un cambio.
+        key(gastado == null) {
+            Progress(
+                if (extra.limit > 0) (spent.toDouble() / extra.limit).toFloat() else 0f, color = if (over) t.error else t.lima,
+                entrada = entrada.takeIf { gastado != null }, orden = orden, clave = "extra:${extra.id}".takeIf { gastado != null },
+            )
+        }
     }
 }

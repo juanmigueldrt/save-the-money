@@ -1,7 +1,15 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -80,8 +88,12 @@ import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.panel.Dias
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
@@ -116,6 +128,8 @@ fun Pantalla43(nav: Nav) {
     val hoy = finance.today()
     var vista by rememberSaveable { mutableIntStateOf(0) }
     var ancla by rememberSaveable { mutableStateOf(hoy) }
+    // Cuántas páginas se ha movido el calendario: dice por qué lado entra la nueva.
+    var paso by rememberSaveable { mutableIntStateOf(0) }
     var tocado by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var capa by remember { mutableStateOf<CapaPagos?>(null) }
     var marcado by remember { mutableStateOf<Marcado?>(null) }
@@ -129,11 +143,14 @@ fun Pantalla43(nav: Nav) {
     val mes = YearMonth.from(ancla)
     val lunes = ancla.startOfWeek
     val pagos = if (porMes) agenda.month(mes) else agenda.week(lunes)
-    val otros = otrosPrevistos(finance).let { if (porMes) it.month(mes) else it.between(lunes, lunes.plusDays(6)) }
+    val previstos = otrosPrevistos(finance)
+    val otros = previstos.let { if (porMes) it.month(mes) else it.between(lunes, lunes.plusDays(6)) }
     // Por semana siempre hay un día abierto; por mes, solo si se toca.
     val dia = tocado ?: if (porMes) null else diaDePartida(pagos, lunes, hoy)
 
     fun mueve(n: Long) {
+        vibra(Vibra.Seleccion)
+        paso += n.toInt()
         ancla = if (porMes) mes.plusMonths(n).let { if (it == YearMonth.from(hoy)) hoy else it.atDay(1) } else lunes.plusWeeks(n).let { if (it == hoy.startOfWeek) hoy else it }
         tocado = null
     }
@@ -158,7 +175,16 @@ fun Pantalla43(nav: Nav) {
             else -> capa = CapaPagos.Cuenta(pago)
         }
     }
-    val abreDia: (LocalDate) -> Unit = { tocado = if (porMes && tocado == it) null else it }
+    val abreDia: (LocalDate) -> Unit = {
+        vibra(Vibra.Seleccion)
+        tocado = if (porMes && tocado == it) null else it
+    }
+    // La página que se va sigue con sus marcas, así que cada día mira su mes.
+    val meses = HashMap<YearMonth, Pair<Payments, Set<LocalDate>>>()
+    val marcaDe: (LocalDate) -> DayMark = { d ->
+        val (suyos, conOtros) = YearMonth.from(d).let { m -> meses.getOrPut(m) { agenda.month(m) to previstos.month(m).mapTo(HashSet()) { it.day } } }
+        suyos.mark(d).let { if (it == DayMark.None && d in conOtros) DayMark.Other else it }
+    }
     val nuevo = { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
 
     val duracion = duracionDeAviso(conBoton = marcado?.paid != null)
@@ -241,17 +267,19 @@ fun Pantalla43(nav: Nav) {
                     recarga.run { finance.load() }
                 }
                 else -> {
-                    CalendarioDePagos(porMes, ancla, hoy, pagos, otros, dia, ::mueve, abreDia)
-                    if (dia != null) {
-                        DetalleDelDia(finance, dia, hoy, pagos, otros, enCurso, marca, { capa = CapaPagos.Aviso(it) }, nav)
-                        if (!porMes) {
-                            val demas = (pagos.all.map { it.due } + otros.map { it.day }).any { it != dia }
-                            if (!demas) Nota(stringResource(R.string.pagos_los_demas_dias_no_hay))
+                    CalendarioDePagos(porMes, ancla, paso, hoy, pagos.openTotal, marcaDe, dia, ::mueve, abreDia)
+                    Column(Modifier.seFunde(dia), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+                        if (dia != null) {
+                            DetalleDelDia(finance, dia, hoy, pagos, otros, enCurso, marca, { capa = CapaPagos.Aviso(it) }, nav)
+                            if (!porMes) {
+                                val demas = (pagos.all.map { it.due } + otros.map { it.day }).any { it != dia }
+                                if (!demas) Nota(stringResource(R.string.pagos_los_demas_dias_no_hay))
+                            }
+                        } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
+                            Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), nuevo)
+                        } else {
+                            ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, marca, abreDia, nav)
                         }
-                    } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
-                        Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), nuevo)
-                    } else {
-                        ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, marca, abreDia, nav)
                     }
                     StmCard {
                         FilaGrande(Iconos.repeat, stringResource(R.string.pagos_fijos_pagos_fijos), stringResource(R.string.pagos_fijos_detalle), flecha = true) { nav.go(Route.PagosFijos) }
@@ -276,39 +304,60 @@ private fun otrosPrevistos(finance: FinanceModel): PaymentCalendar {
 private fun diaDePartida(pagos: Payments, lunes: LocalDate, hoy: LocalDate): LocalDate =
     pagos.open.firstOrNull()?.due ?: hoy.takeIf { it.startOfWeek == lunes } ?: pagos.all.firstOrNull()?.due ?: lunes
 
+/** Al pasar de página, la nueva entra por el lado de la flecha. De mes a semana se cierran las demás semanas. */
 @Composable
 private fun CalendarioDePagos(
     porMes: Boolean,
     ancla: LocalDate,
+    paso: Int,
     hoy: LocalDate,
-    pagos: Payments,
-    otros: List<CalendarPayment>,
+    porPagar: Long,
+    marca: (LocalDate) -> DayMark,
     dia: LocalDate?,
     onMueve: (Long) -> Unit,
     onDia: (LocalDate) -> Unit,
 ) {
     val t = Stm.tokens
     val lunes = ancla.startOfWeek
-    val conOtros = otros.map { it.day }.toSet()
+    // El día de cada página, para seguir pintando la que se va.
+    val paginas = remember { HashMap<Int, LocalDate>() }
+    paginas[paso] = ancla
+    val quieto = sinMovimiento()
     Column(Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(t.contraste).padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val titulo = if (porMes) "${Fechas.mesTitulo(ancla)} ${ancla.year}" else Fechas.semana(lunes)
             Text(
-                titulo, Modifier.weight(1f).anuncia(titulo).semantics { heading() },
+                titulo, Modifier.weight(1f).seFunde(titulo).anuncia(titulo).semantics { heading() },
                 style = StmType.encabezado, color = t.sobreContraste,
             )
             Flecha(Iconos.chevronLeft, stringResource(if (porMes) R.string.calendario_mes_anterior else R.string.pagos_semana_anterior)) { onMueve(-1) }
             Flecha(Iconos.chevronRight, stringResource(if (porMes) R.string.calendario_mes_siguiente else R.string.pagos_semana_siguiente)) { onMueve(1) }
         }
-        Dias(
-            if (porMes) semanasDe(YearMonth.from(ancla)) else listOf((0L..6L).map { lunes.plusDays(it) }), 48.dp, hoy,
-            { d -> pagos.mark(d).let { if (it == DayMark.None && d in conOtros) DayMark.Other else it } },
-            elegido = dia, onDia = onDia,
-        )
-        if (!porMes) {
+        AnimatedContent(
+            paso, if (quieto) Modifier.seFunde(paso) else Modifier,
+            transitionSpec = {
+                val lado = if (targetState > initialState) 1 else -1
+                if (quieto) {
+                    EnterTransition.None togetherWith ExitTransition.None using SizeTransform { _, _ -> snap() }
+                } else {
+                    slideInHorizontally(Movimiento.normal()) { it * lado } togetherWith slideOutHorizontally(Movimiento.normal()) { -it * lado } using
+                        SizeTransform { _, _ -> Movimiento.normal() }
+                }
+            },
+            label = "pagina",
+        ) { n ->
+            val suya = paginas[n] ?: ancla
+            val suLunes = suya.startOfWeek
+            val semanas = semanasDe(YearMonth.from(suya)).map { semana ->
+                // Por semana se ven también sus días de los meses de al lado.
+                if (!porMes && semana.firstNotNullOf { it }.startOfWeek == suLunes) (0L..6L).map { suLunes.plusDays(it) } else semana
+            }
+            Dias(semanas, 48.dp, hoy, marca, elegido = dia, onDia = onDia, soloSemana = suLunes.takeIf { !porMes })
+        }
+        SeAbre(porPagar.takeIf { !porMes }) { total ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.pagos_por_pagar), Modifier.weight(1f), style = StmType.detalle, color = t.sobreContraste2)
-                Importe(pagos.openTotal, contraste = true)
+                Importe(total, contraste = true, rueda = true)
             }
         }
     }
@@ -407,7 +456,7 @@ internal fun Lista(titulo: String, contenido: @Composable ColumnScope.() -> Unit
 @Composable
 private fun Total(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.detalle, color = Stm.tokens.texto2)
-    Importe(importe, style = StmType.cifra)
+    Importe(importe, style = StmType.cifra, rueda = true)
 }
 
 @Composable

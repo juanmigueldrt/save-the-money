@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +61,14 @@ import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.screens.cicloYCobro
+import com.savethemoney.android.ui.screens.limiteDeAviso
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -228,7 +236,7 @@ private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.panel_te_queda_de_este_mes), Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
-        Importe(datos.left)
+        Importe(datos.left, rueda = true)
     }
 }
 
@@ -329,7 +337,7 @@ private fun Modifier.leeJunto() = semantics { isTraversalGroup = true }
 @Composable
 private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.micro, color = Stm.tokens.texto2)
-    Importe(importe)
+    Importe(importe, rueda = true)
 }
 
 /** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */
@@ -341,7 +349,7 @@ private fun DatoCorto(rotulo: String, dato: String, marco: Marco, modifier: Modi
             if (avisa) StmIcon(Iconos.circleAlert, color, size = if (marco.grande) 24.dp else 14.dp)
             Text(rotulo, style = if (marco.grande) StmType.detalle else StmType.micro, color = if (avisa) color else marco.tono.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
         }
-        Text(dato, style = StmType.cuerpoFuerte, color = color, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+        CifraQueRueda(dato, StmType.cuerpoFuerte, color, maxLines = lineas)
     }
 
 /** Los dos datos de debajo de la cifra: lado a lado o, con la letra grande, uno bajo otro. */
@@ -396,25 +404,31 @@ private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
     Spacer(Modifier.height(6.dp))
     Linea(marco)
     Relleno()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { datos.groups.forEach { Grupo(it, marco) } }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val entrada = recuerdaEntrada("panel.presupuesto", datos.groups.size)
+        datos.groups.forEachIndexed { i, grupo -> Grupo(grupo, marco, entrada, i) }
+    }
     Relleno()
 }
 
 /** Un grupo del reparto. Pasado de su límite: «!», cuánto va de más y la barra roja llena. */
 @Composable
-private fun Grupo(grupo: GroupProgress, marco: Marco) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Grupo(grupo: GroupProgress, marco: Marco, entrada: Entrada, orden: Int) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val t = Stm.tokens
     val tono = marco.tono
-    val pasado = grupo.over > 0
+    val sePasa = grupo.over > 0
+    val parte = if (sePasa) 1f else grupo.fraction
+    val medida = recuerdaMedida(parte)
+    val pasado = sePasa && medida.haLlegadoA()
     val cuanto = if (pasado) stringResource(R.string.panel_de_mas, Money.format(grupo.over))
     else stringResource(R.string.tarjetas_de, Money.format(grupo.spent, symbol = false), Money.format(grupo.allocated))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (pasado) StmIcon(Iconos.circleAlert, tono.texto, size = if (marco.grande) 24.dp else 16.dp)
         Text(grupo.group.title, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-        if (!marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto, maxLines = 1)
+        if (!marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado), maxLines = 1)
     }
-    if (marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto)
-    Progress(if (pasado) 1f else grupo.fraction, barra(marco), if (pasado) t.error else t.lima, tono.relleno, tono.texto)
+    if (marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado))
+    Progress(parte, barra(marco), if (sePasa) t.error else t.lima, tono.relleno, tono.texto, entrada, orden, medida = medida)
 }
 
 private fun barra(marco: Marco) = Modifier.fillMaxWidth().height(if (marco.grande) 16.dp else 12.dp)
@@ -476,9 +490,10 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
     Linea(marco)
     Spacer(Modifier.height(2.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val entrada = recuerdaEntrada("panel.tarjetas", filas.size)
         filas.forEachIndexed { i, tarjeta ->
             if (i > 0) Linea(marco)
-            FilaTarjeta(tarjeta, datos.hasSeveralCharges, marco, hoy)
+            key(tarjeta.account.id) { FilaTarjeta(tarjeta, datos.hasSeveralCharges, marco, hoy, entrada, i) }
         }
         val mas = datos.cards.size - filas.size
         if (mas > 0) Text(pluralStringResource(R.plurals.panel_y_mas, mas, mas), style = StmType.detalle, color = t.texto2)
@@ -491,13 +506,13 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f), style = StmType.detalle, color = t.texto2)
-        Text(Money.format(datos.available), style = StmType.cuerpoFuerte, color = t.texto)
+        CifraQueRueda(Money.format(datos.available), StmType.cuerpoFuerte, t.texto)
     }
 }
 
 /** Una tarjeta: su próximo cargo, la barra de uso y cuánto lleva del límite. Al llegar al aviso, barra roja y lo que queda. */
 @Composable
-private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco, hoy: LocalDate) = Column(verticalArrangement = Arrangement.spacedBy(if (tarjeta.summary == null) 2.dp else 6.dp)) {
+private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco, hoy: LocalDate, entrada: Entrada, orden: Int) = Column(verticalArrangement = Arrangement.spacedBy(if (tarjeta.summary == null) 2.dp else 6.dp)) {
     val t = Stm.tokens
     val lineas = if (marco.grande) Int.MAX_VALUE else 1
     val nombre = @Composable { modifier: Modifier -> Text(tarjeta.account.name, modifier, style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis) }
@@ -523,17 +538,20 @@ private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco,
             cuando()
         }
     }
-    val avisa = tarjeta.isNearLimit
-    Progress(resumen.usedFraction.toFloat(), barra(marco), if (avisa) t.error else t.acento)
+    val medida = recuerdaMedida(resumen.usedFraction.toFloat())
+    val avisa = tarjeta.isNearLimit && medida.haLlegadoA(resumen.limiteDeAviso)
+    Progress(
+        resumen.usedFraction.toFloat(), barra(marco), if (tarjeta.isNearLimit) t.error else t.acento,
+        entrada = entrada, orden = orden, limite = resumen.limiteDeAviso, medida = medida,
+    )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (avisa) StmIcon(Iconos.circleAlert, t.error, size = if (marco.grande) 24.dp else 14.dp)
-        Text(
+        CifraQueRueda(
             if (avisa) stringResource(R.string.panel_te_quedan_cuanto, Money.format(resumen.available))
             else stringResource(R.string.panel_usado_de, Money.format(resumen.used, symbol = false), Money.format(resumen.terms.creditLimit)),
-            Modifier.weight(1f), style = if (avisa) StmType.detalleFuerte else StmType.detalle, color = if (avisa) t.error else t.texto2,
-            maxLines = lineas, overflow = TextOverflow.Ellipsis,
+            if (avisa) StmType.detalleFuerte else StmType.detalle, if (avisa) t.error else t.texto2, Modifier.weight(1f).seFunde(avisa), maxLines = lineas,
         )
-        Text(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), style = StmType.detalleFuerte, color = if (avisa) t.error else t.texto)
+        CifraQueRueda(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), StmType.detalleFuerte, if (avisa) t.error else t.texto)
     }
 }
 

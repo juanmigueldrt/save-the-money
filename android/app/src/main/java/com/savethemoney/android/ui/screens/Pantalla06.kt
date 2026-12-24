@@ -58,6 +58,8 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.Menu
@@ -190,11 +192,11 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.cuenta_saldo))
-            Text(Money.format(saldo), style = StmType.cifraGrande, color = Stm.tokens.texto)
+            CifraQueRueda(Money.format(saldo), StmType.cifraGrande, Stm.tokens.texto, clave = "cuenta:${account.id}")
         }
         if (lista != null) {
             val serie = monthEndBalances(saldo, lista, finance.today())
-            GraficoLinea(serie, deCifraACifra(Money.format(serie.first()), Money.format(serie.last())), 90.dp)
+            GraficoLinea(serie, deCifraACifra(Money.format(serie.first()), Money.format(serie.last())), 90.dp, entrada = recuerdaEntrada("cuenta"), clave = "cuenta:${account.id}")
             Text(stringResource(R.string.cuenta_ultimos_6_meses), style = StmType.micro, color = Stm.tokens.texto2)
         }
         when {

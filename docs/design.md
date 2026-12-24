@@ -57,6 +57,14 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Suscripciones** (`Subscription*.swift`): lista de más cara a más barata con sus filtros; en Mac, tabla desde 760 puntos de contenido y, por debajo, como en iPhone. Se editan en el formulario de pagos fijos. `PaymentSymbol` son los iconos que se pueden elegir; las reglas están en [suscripciones.md](decisiones/suscripciones.md).
 - `ContrasteTests`, en STMUI, comprueba 4,5:1 en texto y 3:1 en controles en los cuatro temas.
 
+## Movimiento en Android
+
+Las piezas están en `ui/movimiento/` y ya tienen en cuenta «Quitar animaciones» y los importes ocultos: una pantalla las usa, no lo mira ella.
+
+- Un gráfico entra una vez al día (`recuerdaEntrada`). Su clave se guarda en el dispositivo: sin nombres ni ids.
+- Una cifra o una barra sale ya puesta y se mueve solo si cambia mientras se ve. Con `clave`, también al volver con «Atrás» de un formulario; eso está solo en memoria (`UltimoVisto`).
+- En una lista, cada fila con algo que se mueve necesita su `key`.
+
 ## Revisar una pantalla
 
 Mira claro, oscuro, texto grande, lector de pantalla y los estados vacío, cargando y error. Ayudas, sólo en depuración y con datos inventados:

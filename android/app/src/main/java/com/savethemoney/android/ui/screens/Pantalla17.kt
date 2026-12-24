@@ -51,6 +51,8 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -150,11 +152,11 @@ private fun Neto(finance: FinanceModel, rango: Int, onRango: (Int) -> Unit) = St
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.patrimonio_patrimonio_neto))
-            Text(hoy?.let { Money.format(it.net) } ?: "—", style = StmType.cifraEnorme, color = t.texto)
+            CifraQueRueda(hoy?.let { Money.format(it.net) } ?: "—", StmType.cifraEnorme, t.texto)
         }
         if (historia.isNotEmpty()) {
             Cambio(historia.last().net - historia.first().net, stringResource(tramo))
-            GraficoLinea(historia.map { it.net }, deCifraACifra(Money.format(historia.first().net), Money.format(historia.last().net)), 120.dp)
+            GraficoLinea(historia.map { it.net }, deCifraACifra(Money.format(historia.first().net), Money.format(historia.last().net)), 120.dp, entrada = recuerdaEntrada("patrimonio"))
         }
         Periodos(
             listOf(stringResource(R.string.patrimonio_1_mes), stringResource(R.string.patrimonio_6_meses), stringResource(R.string.patrimonio_1_ano), stringResource(R.string.patrimonio_todo)),
@@ -208,7 +210,7 @@ private fun Prevision(finance: FinanceModel) {
                 Etiqueta(stringResource(R.string.patrimonio_a_final_de_ano))
                 Text(Money.format(prevision.endOfYear), style = StmType.cifraGrande, color = Stm.tokens.texto)
             }
-            GraficoLinea(historia.map { it.net } + previstos, deCifraACifra(Money.format(historia.first().net), Money.format(prevision.endOfYear)), 96.dp, previstos.size)
+            GraficoLinea(historia.map { it.net } + previstos, deCifraACifra(Money.format(historia.first().net), Money.format(prevision.endOfYear)), 96.dp, previstos.size, recuerdaEntrada("patrimonio.prevision", cola = true))
             Etiqueta(stringResource(R.string.patrimonio_si_sigue_como_los_ultimos_meses, Money.format(prevision.monthlyChange)))
         }
     }

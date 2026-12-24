@@ -43,6 +43,8 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.fraction
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -114,13 +116,13 @@ private fun Cartera(cartera: Portfolio, inv: InvestmentModel, rangos: List<Chart
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.cartera_tu_cartera))
-            Text(if (cartera.mixedCurrencies) Money.MIXED else Money.format(cartera.value), style = StmType.cifraGrande, color = Stm.tokens.texto)
+            CifraQueRueda(if (cartera.mixedCurrencies) Money.MIXED else Money.format(cartera.value), StmType.cifraGrande, Stm.tokens.texto)
         }
         // Con varias monedas no hay total: ni ganancia ni línea, que las sumarían sin convertir.
         if (cartera.mixedCurrencies) return@Column
         cartera.gainFraction?.let { Cambio(cartera.gain, stringResource(R.string.cartera_desde_el_inicio, porcentaje(it))) }
         val puntos = remember(inv.holdings, inv.prices, inv.trades, rango, inv.today()) { inv.evolution(rangos[rango]).map { it.value } }
-        if (puntos.size > 1) GraficoLinea(puntos, deCifraACifra(Money.format(puntos.first()), Money.format(puntos.last())), 90.dp)
+        if (puntos.size > 1) GraficoLinea(puntos, deCifraACifra(Money.format(puntos.first()), Money.format(puntos.last())), 90.dp, entrada = recuerdaEntrada("cartera"))
         Periodos(rangos.map { stringResource(it.titulo) }, rango, onRango)
         Etiqueta(stringResource(R.string.cartera_invertido, Money.format(cartera.cost)))
     }
@@ -130,15 +132,16 @@ private fun Cartera(cartera: Portfolio, inv: InvestmentModel, rangos: List<Chart
 @Composable
 private fun Distribucion(partes: List<AllocationSlice>) = StmCard {
     val t = Stm.tokens
+    val entrada = recuerdaEntrada("cartera.reparto", partes.size)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.cartera_distribucion), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
-        partes.forEach { parte ->
+        partes.forEachIndexed { i, parte ->
             Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(parte.assetClass.titulo), Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
                     Text(stringResource(R.string.comparar_porcentaje, Math.round(parte.fraction * 100).toInt()), style = StmType.cuerpoFuerte, color = t.texto)
                 }
-                Progress(parte.fraction.toFloat())
+                Progress(parte.fraction.toFloat(), entrada = entrada, orden = i)
             }
         }
     }

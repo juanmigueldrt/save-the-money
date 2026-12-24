@@ -53,12 +53,12 @@ fun Modifier.luzLima(senal: Any?): Modifier {
 
 /**
  * El ✓ del diseño, que se dibuja de izquierda a derecha al pasar [hecho] a verdadero, [retraso] ms después, y se apaga al dejar
- * de serlo. Si ya estaba hecho al entrar, sale entero. No se lee: el estado lo dice quien lo lleva.
+ * de serlo. Si ya estaba hecho al entrar, sale entero, salvo con [estrena]. No se lee: el estado lo dice quien lo lleva.
  */
 @Composable
-fun TicQueSeDibuja(hecho: Boolean, color: Color, modifier: Modifier = Modifier, size: Dp = 18.dp, retraso: Long = 0) {
-    val trazo = remember { Animatable(if (hecho) 1f else 0f) }
-    val tinta = remember { Animatable(if (hecho) 1f else 0f) }
+fun TicQueSeDibuja(hecho: Boolean, color: Color, modifier: Modifier = Modifier, size: Dp = 18.dp, retraso: Long = 0, estrena: Boolean = false) {
+    val trazo = remember { Animatable(if (hecho && !estrena) 1f else 0f) }
+    val tinta = remember { Animatable(if (hecho && !estrena) 1f else 0f) }
     LaunchedEffect(hecho) {
         when {
             !hecho -> tinta.funde(0f, Movimiento.toque())
