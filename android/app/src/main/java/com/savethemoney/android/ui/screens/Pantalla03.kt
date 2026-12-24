@@ -57,6 +57,8 @@ fun Pantalla03(nav: Nav) {
     val create = rememberAction()
     val join = rememberAction()
     val cuenta = rememberAction()
+    // De una en una: las dos a la vez crearían un hogar y entrarían en otro.
+    val ocupado = create.busy || join.busy
     val persona = session.profile?.name.orEmpty()
     val propuesto = if (persona.isEmpty()) "" else stringResource(R.string.tu_hogar_casa_de, persona)
     var nombre by rememberSaveable { mutableStateOf(propuesto) }
@@ -88,7 +90,7 @@ fun Pantalla03(nav: Nav) {
                     },
                     null, create.error,
                 )
-                Boton(stringResource(R.string.tu_hogar_crear_hogar), { create.run { session.createHousehold(nombre) } }, Modifier.fillMaxWidth(), enabled = nombre.isNotBlank() && !create.busy)
+                Boton(stringResource(R.string.tu_hogar_crear_hogar), { if (!join.busy) create.run { session.createHousehold(nombre) } }, Modifier.fillMaxWidth(), enabled = nombre.isNotBlank() && !ocupado)
             }
             Opcion(Iconos.key, stringResource(R.string.tu_hogar_unirme_con_un_codigo), stringResource(R.string.tu_hogar_te_lo_da)) {
                 CampoNombre(
@@ -101,7 +103,7 @@ fun Pantalla03(nav: Nav) {
                 )
                 DosBotones(
                     Modifier.fillMaxWidth(),
-                    { m -> Boton(stringResource(R.string.tu_hogar_unirme), { parsed?.let { join.run { session.join(it) } } }, m, TipoBoton.Contraste, enabled = parsed != null && !join.busy) },
+                    { m -> Boton(stringResource(R.string.tu_hogar_unirme), { if (!create.busy) parsed?.let { join.run { session.join(it) } } }, m, TipoBoton.Contraste, enabled = parsed != null && !ocupado) },
                     { m -> Boton(stringResource(R.string.tu_hogar_escanear), { nav.go(Route.EscanerQr) }, m, TipoBoton.Secundario, Iconos.qrCode) },
                 )
             }

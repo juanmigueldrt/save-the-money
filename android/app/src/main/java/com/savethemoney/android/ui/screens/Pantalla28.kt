@@ -149,7 +149,7 @@ private fun Contenido(hogar: Household, datos: DatosHogar, yo: String?, session:
     }
     Grupo(
         stringResource(R.string.hogar_miembros),
-        *miembros.map { m -> @Composable { FilaMiembro(m, m.profile.id == yo, if (soyDueno && m.profile.id != yo) ({ abrir(EnHogar.Opciones(m)) }) else null) } }.toTypedArray(),
+        *miembros.map { m -> @Composable { FilaMiembro(m, m.profile.id == yo, if (soyDueno && m.profile.id != yo) ({ abrir(EnHogar.Opciones(m)) }) else null, enabled = !action.busy) } }.toTypedArray(),
         {
             Boton(
                 stringResource(R.string.invitar_invitar), { nav.go(Route.Invitar) }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
@@ -201,9 +201,9 @@ private fun Contenido(hogar: Household, datos: DatosHogar, yo: String?, session:
     }
 }
 
-/** Una persona del hogar. Con [onOpciones], el botón para traspasarle el hogar o quitarla. */
+/** Una persona del hogar. Con [onOpciones], el botón para traspasarle el hogar o quitarla; apagado con otra acción en marcha, que descartaría esta. */
 @Composable
-private fun FilaMiembro(m: HouseholdMember, soyYo: Boolean, onOpciones: (() -> Unit)?) = Row(
+private fun FilaMiembro(m: HouseholdMember, soyYo: Boolean, onOpciones: (() -> Unit)?, enabled: Boolean) = Row(
     Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     val t = Stm.tokens
@@ -215,7 +215,7 @@ private fun FilaMiembro(m: HouseholdMember, soyYo: Boolean, onOpciones: (() -> U
             Text(stringResource(m.role.papel), style = StmType.detalle, color = t.texto2)
         }
     }
-    if (onOpciones != null) BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, m.profile.name), onOpciones)
+    if (onOpciones != null) BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, m.profile.name), onOpciones, enabled = enabled)
 }
 
 private val MemberRole.papel: Int get() = if (this == MemberRole.Owner) R.string.hogar_propietario else R.string.hogar_miembro
