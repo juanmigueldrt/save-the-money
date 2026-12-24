@@ -56,7 +56,6 @@ import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InviteCode
-import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
 import com.savethemoney.android.ui.Bloqueo
@@ -68,6 +67,10 @@ import com.savethemoney.android.ui.PantallaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.movimiento.CapaDinero
+import com.savethemoney.android.ui.movimiento.Dinero
+import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.PrimeraVez
 import com.savethemoney.android.ui.screens.PanelAbriendo
 import com.savethemoney.android.ui.screens.ScreenFor
 import com.savethemoney.android.ui.screens.SinConexion
@@ -94,7 +97,9 @@ class MainActivity : ComponentActivity() {
         // Antes de pintar nada y de abrir el enlace: si el bloqueo está activado, la app sale ya bloqueada.
         Bloqueo.app.load(getSharedPreferences("ajustes", MODE_PRIVATE), Bloqueo.seguro(this))
         handleLink(intent)
-        com.savethemoney.android.ui.Vista.load(getSharedPreferences("ajustes", MODE_PRIVATE))
+        val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
+        com.savethemoney.android.ui.Vista.load(ajustes)
+        PrimeraVez.app = PrimeraVez({ ajustes.getString(PrimeraVez.CLAVE, null) }) { ajustes.edit { putString(PrimeraVez.CLAVE, it) } }
         setContent {
             val prefs = remember { getSharedPreferences("ajustes", MODE_PRIVATE) }
             // Hasta que carga el perfil se usa el último tema, para que no parpadee al abrir.
@@ -124,7 +129,11 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     // Bloqueada, lo de debajo no se lee con TalkBack ni se alcanza con el teclado.
                     Box(if (bloqueada) Modifier.sinAlcance {} else Modifier) {
-                        CompositionLocalProvider(LocalSession provides session) { App() }
+                        val dinero = remember { Dinero() }
+                        CompositionLocalProvider(LocalSession provides session, LocalDinero provides dinero) {
+                            App()
+                            CapaDinero(dinero)
+                        }
                     }
                     if (bloqueada) PantallaBloqueo(::pedirDesbloqueo)
                 }
@@ -236,7 +245,10 @@ class StmApp : android.app.Application() {
                 borrarExportados(this)
                 avisos.borrarTodo()
                 // La clave lleva los ids de la persona y de sus hogares.
-                ajustes.edit { ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) } }
+                ajustes.edit {
+                    ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) }
+                    remove(PrimeraVez.CLAVE)
+                }
             },
             hogarElegido = { usuario -> ajustes.getString("$HOGAR_ABIERTO$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("$HOGAR_ABIERTO$usuario", hogar) } },

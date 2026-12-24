@@ -19,8 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -55,6 +53,8 @@ import com.savethemoney.android.ui.components.TodosLosTurnos
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Cifra
@@ -87,7 +87,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
     var capa by remember { mutableStateOf<CapaJunta?>(null) }
     var borrado by remember { mutableStateOf<CircleContribution?>(null) }
     val action = rememberAction()
-    val haptic = LocalHapticFeedback.current
+    val vibra = recuerdaVibracion()
     val cierra = { capa = null }
     val aportar = { nav.go(Route.AportarJunta(junta.id)) }
 
@@ -194,7 +194,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
                     TeTocaCobrar(p, enabled = !action.busy) {
                         action.run {
                             modelo.setReceived(junta, true)
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            vibra(Vibra.Exito)
                         }
                     }
                 } else {

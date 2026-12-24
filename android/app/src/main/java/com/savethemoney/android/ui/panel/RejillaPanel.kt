@@ -28,7 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -40,13 +39,16 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import com.savethemoney.android.data.DashboardWidget
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -115,7 +117,7 @@ fun RejillaPanel(
     tarjeta: @Composable (DashboardWidget, grande: Boolean, arrastrando: Boolean, Modifier) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
+    val vibra = recuerdaVibracion()
     val scope = rememberCoroutineScope()
     val ancho = constraints.maxWidth.toFloat()
     val hueco = with(density) { Dimens.separacion.toPx() }
@@ -194,7 +196,7 @@ fun RejillaPanel(
                     val sitios = rects(actuales)
                     val i = sitios.indexOfFirst { it.contains(dedo) }
                     if (i >= 0) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vibra(Vibra.Toque)
                         arrastre = Arrastre(actuales[i].id, i, sitios[i])
                         avisa(true)
                     }

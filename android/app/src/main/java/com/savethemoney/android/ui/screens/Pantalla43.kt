@@ -32,9 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -82,6 +80,8 @@ import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Dias
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
@@ -122,7 +122,7 @@ fun Pantalla43(nav: Nav) {
     var enCurso by remember { mutableStateOf<String?>(null) }
     val action = rememberAction()
     val recarga = rememberAction()
-    val haptic = LocalHapticFeedback.current
+    val vibra = recuerdaVibracion()
     val porMes = vista == 0
 
     val agenda = planning.schedule
@@ -143,7 +143,7 @@ fun Pantalla43(nav: Nav) {
         if (!porMes) tocado = dia
         try {
             marcado = Marcado(pago.id, pago.series.trimmedName, !pago.isExpense, finance.markPaid(pago, cuenta))
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            vibra(Vibra.Exito)
         } finally {
             enCurso = null
         }

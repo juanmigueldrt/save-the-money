@@ -1,0 +1,98 @@
+package com.savethemoney.android.ui.movimiento
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.savethemoney.android.ui.Bloqueo
+import java.time.LocalDate
+
+/**
+ * Qué gráficos han entrado ya hoy: cada uno se dibuja la primera vez del día y las demás ya está ahí. Se guarda en este
+ * dispositivo, en un solo texto que caduca al cambiar de día.
+ */
+class PrimeraVez(private val lee: () -> String?, private val guarda: (String) -> Unit) {
+    fun falta(clave: String, hoy: LocalDate): Boolean = clave !in vistos(hoy)
+
+    fun apunta(clave: String, hoy: LocalDate) {
+        if (falta(clave, hoy)) guarda((listOf(hoy.toString()) + vistos(hoy) + clave).joinToString(SEPARA))
+    }
+
+    private fun vistos(hoy: LocalDate): List<String> = lee().orEmpty().split(SEPARA).let { if (it.first() == hoy.toString()) it.drop(1) else emptyList() }
+
+    companion object {
+        const val CLAVE = "animaciones_de_hoy"
+        private const val SEPARA = "|"
+
+        /** La de la app. Nula en las capturas y en las pruebas: todo sale ya dibujado. */
+        var app: PrimeraVez? = null
+    }
+}
+
+/** Cuánto lleva la pieza [i] a los [ms] de empezar: salen una detrás de otra. */
+internal fun avanceDePieza(i: Int, ms: Float, dura: Int, curva: Easing): Float = curva.transform(((ms - i * Movimiento.ESCALON_MS) / dura).coerceIn(0f, 1f))
+
+/** La entrada de un gráfico de varias piezas. Se lee al pintar. */
+class Entrada internal constructor(internal val falta: Boolean, private val dura: Int, private val curva: Easing) {
+    internal val reloj = Animatable(if (falta) 0f else FIN)
+    internal val opacidad = Animatable(1f)
+    private var pendiente by mutableStateOf(falta)
+    internal var aLaVista by mutableStateOf(false)
+
+    /** De 0 a 1, cuánto ha crecido la pieza [i]. */
+    fun crece(i: Int = 0): Float = avanceDePieza(i, reloj.value, dura, curva)
+
+    /** Sin movimiento, la pieza sale entera y solo se funde. */
+    val tinta: Float get() = if (pendiente) 0f else opacidad.value
+
+    /** Si el bloqueo la corta a medias, al volver sigue desde donde estaba. */
+    internal suspend fun entra(piezas: Int) {
+        if (reloj.value == FIN) return
+        val quieta = sinMovimiento()
+        if (quieta) opacidad.snapTo(0f)
+        pendiente = false
+        if (!quieta) {
+            val total = dura + (piezas - 1).coerceAtLeast(0) * Movimiento.ESCALON_MS
+            reloj.animateTo(total.toFloat(), tween((total - reloj.value).toInt().coerceAtLeast(0), easing = LinearEasing))
+        }
+        reloj.snapTo(FIN)
+        opacidad.funde(1f, Movimiento.rapido())
+    }
+
+    private companion object {
+        /** Más de lo que tarda cualquier gráfico: todas las piezas han llegado. */
+        const val FIN = 1_000_000f
+    }
+}
+
+/**
+ * La entrada del gráfico [clave], de [piezas] que salen una detrás de otra. Solo se mueve la primera vez del día; hay que poner
+ * [seVe] en lo que se dibuja, porque espera a estar en pantalla. [clave], sin nombres ni datos: se guarda.
+ */
+@Composable
+fun recuerdaEntrada(clave: String, hoy: LocalDate, piezas: Int = 1, dura: Int = Movimiento.GRAFICO_MS, curva: Easing = Movimiento.curvaGrafico): Entrada {
+    val entrada = remember(clave) { Entrada(PrimeraVez.app?.falta(clave, hoy) == true, dura, curva) }
+    // Tapada por el bloqueo no la ve nadie: espera.
+    val empieza = entrada.falta && entrada.aLaVista && !Bloqueo.app.bloqueada
+    LaunchedEffect(entrada, empieza) {
+        if (empieza) {
+            PrimeraVez.app?.apunta(clave, hoy)
+            entrada.entra(piezas)
+        }
+    }
+    return entrada
+}
+
+/** Avisa a [entrada] cuando se ve al menos la mitad. */
+fun Modifier.seVe(entrada: Entrada): Modifier = onGloballyPositioned {
+    if (!entrada.aLaVista && it.size.height > 0) entrada.aLaVista = it.boundsInRoot().height >= it.size.height / 2f
+}

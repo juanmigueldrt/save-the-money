@@ -20,8 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +52,8 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.cuandoVence
@@ -91,7 +91,7 @@ fun Pantalla50(nav: Nav) {
     var devuelto by remember { mutableStateOf<Loan?>(null) }
     val action = rememberAction()
     val recarga = rememberAction()
-    val haptic = LocalHapticFeedback.current
+    val vibra = recuerdaVibracion()
     val cierra = { capa = null }
     val apuntar = { nav.go(Route.FormPrestamo(direction = lado)) }
 
@@ -99,7 +99,7 @@ fun Pantalla50(nav: Nav) {
         elegido = lado
         action.run {
             devuelto = modelo.settle(prestamo)
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            vibra(Vibra.Exito)
         }
     }
     val duracion = duracionDeAviso(conBoton = devuelto != null)
