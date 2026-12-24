@@ -143,8 +143,43 @@
       "assets": 794035,
       "liabilities": 241710,
       "investments": 312000,
+      "inAccounts": 482035,
       "net": 552325,
       "unanswered": ["broker"]
+    },
+    {
+      "name": "tarjeta, préstamo y descubierto: son deudas y no restan de lo que hay en las cuentas",
+      "accounts": [
+        { "key": "corriente", "balance": 482035 },
+        { "key": "ahorro", "kind": "savings", "balance": 100000 },
+        { "key": "descubierto", "balance": -5000 },
+        { "key": "tarjeta", "kind": "credit_card", "balance": -241710 },
+        { "key": "prestamo", "kind": "loan", "balance": -900000 }
+      ],
+      "holdings": [],
+      "trades": [],
+      "assets": 582035,
+      "liabilities": 1146710,
+      "investments": 0,
+      "inAccounts": 582035,
+      "net": -564675,
+      "unanswered": []
+    },
+    {
+      "name": "una cuenta fuera del patrimonio no suma, ni en positivo ni en negativo",
+      "accounts": [
+        { "key": "corriente", "balance": 482035 },
+        { "key": "herencia", "kind": "savings", "balance": 700000, "includeInNetWorth": false },
+        { "key": "ajena", "kind": "credit_card", "balance": -30000, "includeInNetWorth": false }
+      ],
+      "holdings": [],
+      "trades": [],
+      "assets": 482035,
+      "liabilities": 0,
+      "investments": 0,
+      "inAccounts": 482035,
+      "net": 482035,
+      "unanswered": []
     },
     {
       "name": "bróker con «todo»: mismas cifras y ya no se pregunta",

@@ -57,7 +57,7 @@ struct AccountFormView: View {
                     Toggle("Cuenta predeterminada", isOn: $isDefault)
                     Toggle("Contar en el patrimonio", isOn: $includeInNetWorth)
                 } footer: {
-                    Text("La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en el patrimonio neto.")
+                    Text("La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto.")
                 }
                 if let account {
                     Section {

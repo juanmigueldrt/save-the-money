@@ -120,6 +120,67 @@ struct RenamePanelSheet: View {
     }
 }
 
+/// «Borrar panel»: siempre pregunta. Si falla sigue abierta, dice por qué y deja reintentar.
+struct DeletePanelSheet: View {
+    let panel: Dashboard
+    /// Con lo que hay que decir cuando ya está borrado.
+    let onDeleted: (String) -> Void
+
+    @Environment(DashboardModel.self) private var dashboards
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var error: String?
+    @State private var isWorking = false
+
+    var body: some View {
+        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
+        PanelSheet(title: String(localized: "¿Borrar «\(panel.name)»?")) {
+            VStack(alignment: .leading, spacing: Spacing.s12) {
+                Text(Self.warning(widgets: panel.visible.count)).textStyle(.cuerpo).foregroundStyle(Palette.texto2)
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .textStyle(.detalleFuerte)
+                        .foregroundStyle(Palette.error)
+                        .padding(Spacing.s12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Palette.errorSuave, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+                }
+            }
+        } footer: {
+            buttons {
+                Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
+                Button(error == nil ? "Borrar" : "Reintentar", action: delete)
+                    .buttonStyle(SecondaryButtonStyle(isDestructive: true))
+                    .disabled(isWorking)
+            }
+        }
+    }
+
+    static func warning(widgets: Int) -> String {
+        widgets == 0 ? String(localized: "Se borra el panel. Tus datos no se borran. No se puede deshacer.")
+                     : String(localized: "Se borra el panel, con sus \(widgets) widgets. Tus datos no se borran. No se puede deshacer.")
+    }
+
+    private func delete() {
+        guard !isWorking else { return }
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            let wasOpen = dashboards.current.id == panel.id
+            guard await dashboards.delete(panel.id) else {
+                let reason = dashboards.error == AppError.network.text ? String(localized: "Revisa la conexión.") : dashboards.error ?? ""
+                let text = String(localized: "No se ha borrado. \(reason)")
+                error = text
+                AccessibilityNotification.Announcement(text).post()
+                return
+            }
+            dismiss()
+            onDeleted(wasOpen ? String(localized: "Panel «\(panel.name)» borrado. Ahora ves «\(dashboards.current.name)».")
+                              : String(localized: "Panel «\(panel.name)» borrado"))
+        }
+    }
+}
+
 /// Un nombre, de un panel o de una persona, con su etiqueta encima y la ayuda o el error debajo.
 struct NameField: View {
     let label: String

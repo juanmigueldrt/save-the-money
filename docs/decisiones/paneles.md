@@ -31,13 +31,14 @@ Las claves de las tres funciones están en `testdata/vectors/rpc_paneles.json`, 
 
 ## En las apps
 
-- **Editar:** los cambios se quedan en el dispositivo hasta «Listo», que guarda la lista entera de una vez; salir del panel guarda igual. En Mac, el menú y los atajos de una tarjeta guardan sin entrar en la edición.
+- **Editar:** los cambios se quedan en el dispositivo hasta «Listo», que guarda la lista entera de una vez; salir del panel, pasar la app a segundo plano o cerrarla con ⌘Q guarda igual. En Mac, el menú y los atajos de una tarjeta guardan sin entrar en la edición, y «Quitar del panel» se puede deshacer desde el aviso o con ⌘Z.
 - **Si no se guarda:** el cambio se sigue viendo, el panel dice «Cambios sin guardar» y deja reintentar. No sobrevive a cerrar la app.
+- **Lo no guardado de un panel que ya no está** (otro dispositivo lo borró, o creó los suyos y el de partida sobra): se descarta y se avisa.
 - **`STM05` o `STM01`:** se recarga. Si lo que hay en el servidor es justo lo que se mandó (se perdió la respuesta), está guardado; si no, el cambio se descarta y se avisa.
 - **Sin la migración aplicada** (`PGRST205`, `PGRST202`, `42P01` o `42883`): se ve y se edita el panel de partida, y al guardar dice que todavía no se puede. No bloquea nada más.
 - **Si los paneles no llegan** por otra causa: se ve el de partida sin poder editarlo, porque puede haber otros guardados.
 - **Más de dos tarjetas de contraste** en un panel: la tercera sale en blanco. Es cómo se pinta, no se guarda.
-- **Borrar un panel** no está en las apps: es una propuesta del diseño, sin aprobar.
+- **Borrar un panel** (aprobado el 2026-12-23): siempre pide confirmación, no borra datos y nunca deja sin paneles: el último no se puede borrar. Si era el abierto, se abre el primero de la lista. Si falla, el diálogo sigue abierto y deja reintentar.
 
 ## Tipos de módulo
 
@@ -47,7 +48,7 @@ Una app que recibe un tipo que no conoce **lo salta** sin fallar y sin borrarlo:
 
 ## Primer uso
 
-Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Así dos dispositivos que se abren a la vez no crean dos «Diario».
+Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia, después de volver a mirar si ya hay alguno. Así dos dispositivos que se abren a la vez no crean dos «Diario».
 
 ## Al salir del hogar o empezar de cero
 

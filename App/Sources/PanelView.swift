@@ -14,8 +14,27 @@ struct PanelView: View {
         case widget(UUID)
         case destination(UUID)
         case rename(UUID)
+        case delete(Dashboard)
 
         var id: Self { self }
+    }
+
+    /// Lo que se acaba de hacer, para decirlo abajo.
+    private struct Done {
+        let id = UUID()
+        let text: String
+        var undo: (() -> Void)?
+    }
+
+    /// Una tarjeta quitada sin entrar en la edición (en Mac): a ella apunta el «Deshacer» de la ventana, que no la retiene.
+    private final class Removed {
+        let widget: DashboardWidget
+        let index: Int
+
+        init(_ widget: DashboardWidget, at index: Int) {
+            self.widget = widget
+            self.index = index
+        }
     }
 
     @Environment(DashboardModel.self) private var dashboards
@@ -30,6 +49,15 @@ struct PanelView: View {
     @State private var addingMovement = false
     /// La tarjeta que se acaba de añadir, para bajar a verla.
     @State private var added: UUID?
+    @State private var done: Done?
+    #if os(macOS)
+    @Environment(\.undoManager) private var undoManager
+    /// Las que se pueden devolver al panel que se ve.
+    @State private var removed: [Removed] = []
+    #else
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var leaving = UIBackgroundTaskIdentifier.invalid
+    #endif
     @FocusState private var focused: UUID?
 
     var body: some View {
@@ -47,13 +75,47 @@ struct PanelView: View {
             .sheet(item: $sheet) { sheetContent($0) }
             .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
             .overlay(alignment: .bottom) {
-                if let notice = dashboards.notice { Snackbar(text: notice) { dashboards.notice = nil } }
+                if let notice = dashboards.notice {
+                    Snackbar(text: notice) { dashboards.notice = nil }
+                } else if let done {
+                    Snackbar(text: done.text, isDone: true, undo: done.undo) { self.done = nil }.id(done.id)
+                }
             }
             // Presupuesto comparte su modelo: si se quedó en otro periodo, aquí hace falta el de hoy.
             .task { if !budgets.isCurrentPeriod { await budgets.showCurrent() } }
             // Salir del panel sin pulsar «Listo» guarda igual.
             .onDisappear { if dashboards.isEditing { Task { await dashboards.finishEditing() } } }
+            #if os(macOS)
+            // Lo quitado vuelve a su panel: en otro no hay nada que deshacer.
+            .onChange(of: dashboards.current.id) { forgetRemoved() }
+            // Si no, «Deshacer» seguiría en el menú Edición sin nada que hacer.
+            .onChange(of: removed.isEmpty) { if removed.isEmpty { undoManager?.removeAllActions() } }
+            .onDisappear {
+                forgetRemoved()
+                undoManager?.removeAllActions()
+            }
+            #else
+            .onChange(of: scenePhase) { if scenePhase == .background { saveOnLeave() } }
+            #endif
     }
+
+    #if os(iOS)
+    /// En segundo plano el sistema puede cerrar la app: se guarda ya, con el tiempo que da para terminar.
+    private func saveOnLeave() {
+        guard leaving == .invalid else { return }
+        leaving = UIApplication.shared.beginBackgroundTask { endLeaving() }
+        Task {
+            await dashboards.saveOnLeave()
+            endLeaving()
+        }
+    }
+
+    private func endLeaving() {
+        guard leaving != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(leaving)
+        leaving = .invalid
+    }
+    #endif
 
     // MARK: Marco de cada plataforma
 
@@ -176,26 +238,63 @@ struct PanelView: View {
             work { if !(await dashboards.moveWidget(id, toPanel: target)) { dashboards.notice = dashboards.error } }
             return
         }
-        let wasEditing = dashboards.isEditing
-        var changed: UUID?
-        withAnimation(reduceMotion ? nil : .panelReflow) {
-            dashboards.startEditing()
+        #if os(macOS)
+        // Editando ya lo deshace el «Deshacer» de la edición.
+        if case .remove = change, !dashboards.isEditing { offerUndo(id) }
+        #endif
+        edit {
             switch change {
             case .move(let index): dashboards.move(id, to: index)
             case .resize(let size): dashboards.resize(id, to: size)
             case .remove: dashboards.remove(id)
             case .transfer: break
             }
-            // En la misma pasada, para que no llegue a verse el modo edición.
-            if !wasEditing { changed = dashboards.closeDraft() }
         }
         if case .move = change, let index = visible.firstIndex(where: { $0.id == id }) {
             AccessibilityNotification.Announcement(String(localized: "Tarjeta \(index + 1) de \(visible.count)")).post()
         }
+    }
+
+    private func edit(_ change: () -> Void) {
+        let wasEditing = dashboards.isEditing
+        var changed: UUID?
+        withAnimation(reduceMotion ? nil : .panelReflow) {
+            dashboards.startEditing()
+            change()
+            // En la misma pasada, para que no llegue a verse el modo edición.
+            if !wasEditing { changed = dashboards.closeDraft() }
+        }
         if let changed { Task { await dashboards.retry(changed) } }
     }
 
+    #if os(macOS)
+    /// Un aviso con «Deshacer», y ⌘Z.
+    private func offerUndo(_ id: UUID) {
+        let widgets = dashboards.current.widgets
+        guard dashboards.canEdit, let index = widgets.firstIndex(where: { $0.id == id }), let kind = widgets[index].known else { return }
+        let mark = Removed(widgets[index], at: index)
+        removed.append(mark)
+        done = Done(text: String(localized: "Quitado del panel: \(kind.title)")) { restore(mark) }
+        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { restore(mark) } }
+        undoManager?.setActionName(String(localized: "Quitar del panel"))
+    }
+
+    private func restore(_ mark: Removed) {
+        edit { dashboards.restore(mark.widget, at: mark.index) }
+        undoManager?.removeAllActions(withTarget: mark)
+        removed.removeAll { $0 === mark }
+        done = nil
+    }
+
+    private func forgetRemoved() {
+        removed = []
+        if done?.undo != nil { done = nil }
+    }
+    #endif
+
     private func add(_ kind: WidgetKind, at index: Int?) {
+        // Si la app pasó a segundo plano con la hoja abierta, la edición ya se guardó: se sigue.
+        dashboards.startEditing()
         withAnimation(reduceMotion ? nil : .panelReflow) {
             if !dashboards.add(kind, at: index) { dashboards.notice = Dashboard.Issue.tooManyWidgets.text }
         }
@@ -233,6 +332,7 @@ struct PanelView: View {
         case .new: NewPanelView()
         case .add: AddWidgetSheet(added: Set(visible.compactMap(\.known))) { add($0, at: nil) }
         case .rename(let id): RenamePanelSheet(panelId: id)
+        case .delete(let panel): DeletePanelSheet(panel: panel) { done = Done(text: $0) }
         case .widget(let id):
             if let index = visible.firstIndex(where: { $0.id == id }) {
                 WidgetSheet(widget: visible[index], index: index, count: visible.count, hasOtherPanels: dashboards.all.count > 1,

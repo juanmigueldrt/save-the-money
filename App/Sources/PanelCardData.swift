@@ -9,7 +9,8 @@ enum CardState<Content> {
     case ready(Content)
 }
 
-/// Saldo total: el de las cuentas que cuentan en el patrimonio, y lo que ha entrado y salido en el mes del hogar.
+/// Saldo total: lo que hay en las cuentas que suman, sin inversiones ni deudas (`NetWorthPoint.inAccounts`), y lo que ha entrado y
+/// salido en el mes del hogar.
 struct BalanceCardData {
     var total: Money
     var income: Money
@@ -20,16 +21,17 @@ struct BalanceCardData {
     var left: Money { income - spent }
 
     @MainActor
-    static func state(_ finance: FinanceModel, today: CalendarDay = CalendarDay()) -> CardState<BalanceCardData> {
+    static func state(_ finance: FinanceModel, investments: InvestmentModel, today: CalendarDay = CalendarDay()) -> CardState<BalanceCardData> {
         guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
         guard !finance.activeAccounts.isEmpty else { return .empty }
+        guard investments.isLoaded else { return investments.error == nil || investments.isLoading ? .loading : .failed }
         let startDay = finance.household.monthStartDay
         let month = ReportPeriod.thisMonth.range(today: today, monthStartDay: startDay)
         // Las mismas reglas que el presupuesto: sin transferencias ni excluidos.
         let report = BudgetReport(budget: nil, period: BudgetPeriod(start: month.lowerBound, end: month.upperBound),
                                   categories: finance.categories, movements: finance.recent)
-        let accounts = finance.activeAccounts.filter(\.includeInNetWorth).map { ($0, finance.balance(of: $0)) }
-        return .ready(BalanceCardData(total: finance.totalBalance, income: report.income, spent: report.totalSpent,
+        let accounts = NetWorth.inAccounts(finance.accounts, balances: finance.balances, holdings: investments.holdings, trades: investments.trades)
+        return .ready(BalanceCardData(total: accounts.reduce(.zero) { $0 + $1.balance }, income: report.income, spent: report.totalSpent,
                                       accounts: accounts, month: .containing(today, startDay: startDay)))
     }
 }

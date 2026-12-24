@@ -1150,6 +1150,9 @@
     "Borrar movimiento" : {
 
     },
+    "Borrar panel" : {
+
+    },
     "Borrar plan" : {
 
     },
@@ -2104,6 +2107,9 @@
     "Es como te ven los demás miembros. Vacío, se usa tu usuario (%@); como mucho 60 caracteres." : {
 
     },
+    "Es el único que tienes" : {
+
+    },
     "Escala" : {
 
     },
@@ -2794,7 +2800,7 @@
     "La pasada" : {
 
     },
-    "La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en el patrimonio neto." : {
+    "La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto." : {
 
     },
     "La propuesta usa lo que gastaste de media en cada categoría en los 3 periodos anteriores. Puedes cambiarla antes de guardar." : {
@@ -2959,6 +2965,9 @@
 
     },
     "Los movimientos no se borran." : {
+
+    },
+    "Los paneles han cambiado en otro dispositivo. Lo que no se había guardado en este se ha descartado." : {
 
     },
     "Los primeros cargos desde el primer cargo van con el precio de oferta; después, el importe de arriba." : {
@@ -3216,6 +3225,9 @@
     "No se encontró un QR de invitación en esa imagen." : {
 
     },
+    "No se ha borrado. %@" : {
+
+    },
     "No se ha cobrado" : {
 
     },
@@ -3458,6 +3470,19 @@
     },
     "Panel" : {
 
+    },
+    "Panel «%@» borrado" : {
+
+    },
+    "Panel «%@» borrado. Ahora ves «%@»." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Panel «%1$@» borrado. Ahora ves «%2$@»."
+          }
+        }
+      }
     },
     "para %@" : {
 
@@ -3739,6 +3764,9 @@
     "Quedan %@ por pagar" : {
 
     },
+    "Quitado del panel: %@" : {
+
+    },
     "Quitar" : {
 
     },
@@ -3890,6 +3918,37 @@
 
     },
     "Se apuntan dos movimientos de transferencia: la salida de la cuenta y la entrada en la tarjeta." : {
+
+    },
+    "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con su widget. Tus datos no se borran. No se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se borra el panel, con sus %lld widgets. Tus datos no se borran. No se puede deshacer."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se borra el panel. Tus datos no se borran. No se puede deshacer." : {
 
     },
     "Se borra para todo el hogar. Los movimientos se quedan sin categoría y su límite del presupuesto desaparece." : {
