@@ -238,7 +238,7 @@ private fun Flexible(flex: FlexBudget, previstos: Boolean) {
     Grupo(
         stringResource(R.string.presupuesto_de_donde_sale),
         { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.format(flex.income)) },
-        { FilaDato(stringResource(R.string.pagos_fijos_pagos_fijos), Money.format(flex.fixed), stringResource(R.string.presupuesto_ya_pagados, Money.format(flex.fixedSpent))) },
+        { FilaDato(stringResource(R.string.pagos_fijos_pagos_fijos), Money.format(flex.fixed), stringResource(R.string.presupuesto_gastados_en_sus_categorias, Money.format(flex.fixedSpent))) },
         { FilaDato(stringResource(R.string.presupuesto_ahorro_previsto), Money.format(flex.savings)) },
         { FilaDato(stringResource(R.string.presupuesto_para_lo_flexible), Money.format(flex.flexible)) },
         { FilaDato(stringResource(R.string.presupuesto_gastado_en_lo_flexible)) { Importe(-flex.flexibleSpent) } },

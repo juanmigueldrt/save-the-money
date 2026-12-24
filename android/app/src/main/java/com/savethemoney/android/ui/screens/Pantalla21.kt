@@ -251,7 +251,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 ListItem(
                     stringResource(R.string.form_pago_fijo_apuntarlo_como_pendiente_al_llegar),
                     stringResource(R.string.form_pago_fijo_el_dia_del_cargo_aparece_en),
-                    supportingLines = 4,
+                    supportingLines = Int.MAX_VALUE,
                     headlineLines = 2,
                     trailing = { StmSwitch(pendiente) { pendiente = it } },
                 )

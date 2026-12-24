@@ -470,7 +470,7 @@
         <item quantity="other">Unos %1$s al día durante %2$d días</item>
     </plurals>
     <string name="presupuesto_de_donde_sale">De dónde sale</string>
-    <string name="presupuesto_ya_pagados">%1$s ya pagados</string>
+    <string name="presupuesto_gastados_en_sus_categorias">%1$s gastados en sus categorías</string>
     <string name="presupuesto_ahorro_previsto">Ahorro previsto</string>
     <string name="presupuesto_para_lo_flexible">Para lo flexible</string>
     <string name="presupuesto_gastado_en_lo_flexible">Gastado en lo flexible</string>
