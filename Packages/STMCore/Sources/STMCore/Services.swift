@@ -66,6 +66,8 @@ public enum ValidationIssue: Equatable, Sendable {
     case recurring(RecurringSeries.Issue)
     case dashboard(Dashboard.Issue)
     case loan(Loan.Issue)
+    case circle(SavingsCircle.Issue)
+    case circleContribution(CircleContribution.Issue)
 }
 
 extension AppError {

@@ -181,6 +181,8 @@ extension InMemoryBackend: FinanceService {
         financeAccounts.removeAll { $0.householdId == householdId && mine($0.id) }
         financeCategories.removeAll { $0.householdId == householdId && mine($0.id) }
         loanList.removeAll { $0.householdId == householdId && mine($0.id) }
+        circleList.removeAll { $0.householdId == householdId && mine($0.id) }
+        circleContributionList.removeAll { $0.householdId == householdId && mine($0.id) }
         if withDashboards { dashboardList.removeAll { $0.householdId == householdId && mine($0.id) } }
     }
 

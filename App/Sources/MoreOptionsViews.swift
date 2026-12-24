@@ -215,7 +215,7 @@ struct MoreView: View {
                         .foregroundStyle(Palette.negativeText)
                 }
             } footer: {
-                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones y préstamos. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
+                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
             }
 
             Section {

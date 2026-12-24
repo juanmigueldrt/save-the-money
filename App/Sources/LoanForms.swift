@@ -146,7 +146,8 @@ struct LoanDateView: View {
 }
 
 /// El importe en grande, con su moneda detrás y la línea de debajo. También hace cuentas, como `AmountField`.
-private struct BigAmountField: View {
+struct BigAmountField: View {
+    var label = String(localized: "Importe")
     @Binding var text: String
     let hasError: Bool
     let startsFocused: Bool
@@ -154,8 +155,8 @@ private struct BigAmountField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            Text("Importe").textStyle(.detalleFuerte).accessibilityHidden(true)
-            AmountField(String(localized: "Importe"), text: $text, prompt: Text(verbatim: ""), showsKeysBelow: true)
+            Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
+            AmountField(label, text: $text, prompt: Text(verbatim: ""), showsKeysBelow: true)
                 .textFieldStyle(.plain)
                 .font(TextStyle.cifraEnorme.font)
                 .focused($isFocused)
@@ -183,7 +184,7 @@ private struct BigAmountField: View {
 }
 
 /// Una fecha con su etiqueta encima; al tocarla se abre el calendario debajo.
-private struct DateField: View {
+struct DateField: View {
     let label: String
     @Binding var day: CalendarDay?
     /// El día que se pone al abrirla sin ninguno: el calendario no avisa si se toca el que ya marca.
@@ -220,7 +221,7 @@ private struct DateField: View {
     private var text: String { day.map { "\($0.shortText) \($0.year)" } ?? String(localized: "Sin fecha") }
 }
 
-private struct DayPicker: View {
+struct DayPicker: View {
     let label: String
     @Binding var day: CalendarDay
 
