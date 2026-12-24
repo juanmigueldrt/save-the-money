@@ -49,15 +49,16 @@ import kotlinx.coroutines.delay
 /** Lo que se acaba de contestar sobre el saldo de una cuenta de inversión: cómo quedó y qué había [antes], para «Deshacer». */
 internal class Contestada(val cuenta: Account, val antes: InvestmentBalance?)
 
-/** Lo último que se ha contestado. Se olvida solo al pasar el tiempo del aviso. */
+/** Lo último que se ha contestado. Se olvida solo al pasar el tiempo del aviso, que no corre mientras [action] guarda. */
 @Composable
-internal fun rememberContestada(): MutableState<Contestada?> {
+internal fun rememberContestada(action: Action): MutableState<Contestada?> {
     val estado = remember { mutableStateOf<Contestada?>(null) }
     val duracion = duracionDeAviso(conBoton = true)
-    LaunchedEffect(estado.value) {
-        if (estado.value != null) {
+    LaunchedEffect(estado.value, action.error, action.busy) {
+        if (estado.value != null && !action.busy) {
             delay(duracion)
-            estado.value = null
+            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
+            if (action.error != null) action.error = null else estado.value = null
         }
     }
     return estado
@@ -76,11 +77,14 @@ internal fun Action.contesta(finance: FinanceModel, cuenta: Account, incluye: In
 internal fun AvisoContestada(estado: MutableState<Contestada?>, finance: FinanceModel, action: Action) {
     val hecha = estado.value ?: return
     AvisoAbajo(stringResource(R.string.patrimonio_guardado_lo_cambias, hecha.cuenta.name), stringResource(R.string.comun_deshacer)) {
-        action.run {
-            estado.value = null
-            finance.setBalanceIncludes(hecha.cuenta, hecha.antes)
-        }
+        action.deshace(finance, hecha, estado)
     }
+}
+
+/** Vuelve a lo que había [Contestada.antes]. Si falla, la respuesta sigue en [estado] y se puede repetir. */
+internal fun Action.deshace(finance: FinanceModel, hecha: Contestada, estado: MutableState<Contestada?>) = run {
+    finance.setBalanceIncludes(hecha.cuenta, hecha.antes)
+    estado.value = null
 }
 
 /** «¿El saldo de «Bróker» ya incluye tus inversiones?». Mientras no se conteste, solo cuentan las inversiones. */

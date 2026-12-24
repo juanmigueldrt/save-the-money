@@ -1,16 +1,26 @@
 package com.savethemoney.android.ui
 
+import androidx.compose.runtime.mutableStateOf
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.GroupedSpending
 import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.data.InvestmentTrade
+import com.savethemoney.android.data.MovementDraft
+import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.RpcEscrituras
+import com.savethemoney.android.data.SpendingReport
+import com.savethemoney.android.ui.screens.Contestada
+import com.savethemoney.android.ui.screens.contesta
+import com.savethemoney.android.ui.screens.deshace
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -20,6 +30,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
@@ -68,6 +79,87 @@ class PatrimonioTest {
             },
         )
         assertEquals("everything", finance.setBalanceIncludes(finance.accounts.single(), InvestmentBalance.Everything).balanceIncludes)
+    }
+
+    /** «Deshacer» sin conexión: se dice, la respuesta no se olvida y al repetirlo vuelve a lo de antes. */
+    @Test
+    fun siDeshacerFallaSePuedeRepetir() = runBlocking {
+        val memoria = InMemoryFinance()
+        var sinRed = false
+        val finance = conBroker(
+            memoria,
+            object : FinanceService by memoria {
+                override suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account =
+                    if (sinRed) throw AppError.Network else memoria.setBalanceIncludes(account, includes)
+            },
+        )
+        val estado = mutableStateOf<Contestada?>(null)
+        coroutineScope { Action(this).contesta(finance, finance.accounts.single(), InvestmentBalance.Cash, estado) }
+        val hecha = estado.value!!
+
+        sinRed = true
+        coroutineScope {
+            val action = Action(this)
+            action.deshace(finance, hecha, estado)
+            coroutineContext.job.children.forEach { it.join() }
+            assertEquals(AppError.Network.message, action.error)
+        }
+        assertSame("sigue a mano", hecha, estado.value)
+        assertEquals("cash", finance.accounts.single().balanceIncludes)
+
+        sinRed = false
+        coroutineScope { Action(this).deshace(finance, hecha, estado) }
+        assertNull(estado.value)
+        assertNull(finance.accounts.single().balanceIncludes)
+    }
+
+    /** El último punto de la evolución es el patrimonio de hoy, también con lo ya apuntado para lo que queda de mes. */
+    @Test
+    fun laEvolucionAcabaEnElPatrimonioDeHoyConMovimientosFuturosDeEsteMes() = runBlocking {
+        val memoria = InMemoryFinance()
+        val finance = conBroker(memoria)
+        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+        memoria.addMovement(MovementDraft(nomina.id, bookedOn = hoy.minusDays(3), amountMinor = -2_000, description = "Compra"), "h")
+        memoria.addMovement(MovementDraft(nomina.id, bookedOn = LocalDate.of(2026, 12, 31), amountMinor = -7_000, description = "Seguro"), "h")
+        finance.load()
+        finance.tracking.loadMovements()
+        assertEquals(312_000L + 91_000L, finance.netWorth?.net)
+        assertEquals(finance.netWorth, finance.tracking.history(finance.accounts, 2, finance.investments).last())
+    }
+
+    /**
+     * Lo apuntado para el mes que viene ya está en el saldo de hoy, que suma todos los movimientos, pero la evolución acaba a fin
+     * de este mes. Es la regla de `net_worth.json`, la misma en iPhone y Mac: si se cambia, se cambia en las dos.
+     */
+    @Test
+    fun loDelMesQueVieneEstaEnElSaldoDeHoyYNoEnLaEvolucion() = runBlocking {
+        val memoria = InMemoryFinance()
+        val finance = conBroker(memoria)
+        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+        memoria.addMovement(MovementDraft(nomina.id, bookedOn = LocalDate.of(2027, 1, 2), amountMinor = -7_000, description = "Seguro"), "h")
+        finance.load()
+        finance.tracking.loadMovements()
+        assertEquals(312_000L + 93_000L, finance.netWorth?.net)
+        assertEquals(312_000L + 100_000L, finance.tracking.history(finance.accounts, 2, finance.investments).last().net)
+    }
+
+    /** Por etiqueta y por beneficiario cuentan los mismos días que por categoría cuando el mes del hogar empieza el 25. */
+    @Test
+    fun losInformesAgrupadosUsanElMesDelHogar() = runBlocking {
+        val memoria = InMemoryFinance()
+        val finance = FinanceModel(Household("h", "Casa", monthStartDay = 25), memoria, { hoy })
+        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+        listOf("2026-11-24" to 1_000L, "2026-11-25" to 2_000L, "2026-12-10" to 4_000L).forEach { (dia, importe) ->
+            memoria.addMovement(MovementDraft(nomina.id, bookedOn = LocalDate.parse(dia), amountMinor = -importe, description = "Taller", payee = "Taller", tags = listOf("coche")), "h")
+        }
+        finance.load()
+        finance.tracking.loadReports()
+        val porCategoria = SpendingReport(finance.tracking.reportMovements, finance.categories, ReportPeriod.ThisMonth.range(hoy, 25), monthStartDay = 25)
+        assertEquals(6_000L, porCategoria.total)
+        for (vista in GroupedSpending.Grouping.entries) {
+            assertEquals("$vista", listOf(6_000L), finance.tracking.grouped(vista, finance.categories, ReportPeriod.ThisMonth).map { it.spent })
+            assertEquals("$vista, el mes pasado", listOf(1_000L), finance.tracking.grouped(vista, finance.categories, ReportPeriod.LastMonth).map { it.spent })
+        }
     }
 
     /** Si otro dispositivo contestó otra cosa, manda lo guardado y se dice. */
