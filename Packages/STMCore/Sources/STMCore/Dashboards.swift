@@ -18,6 +18,12 @@ public enum WidgetKind: String, CaseIterable, Sendable {
     case payments
     case budget
     case cards
+    case loans
+    case compare
+    case savings
+    case savingsPot = "savings_pot"
+    case savingsTurns = "savings_turns"
+    case subscriptions
 }
 
 /// Una tarjeta de un panel.
@@ -85,14 +91,6 @@ public struct Dashboard: Identifiable, Hashable, Sendable, Named {
 
     public var issue: Issue? {
         Self.nameIssue(name) ?? (widgets.count > Self.maxWidgets ? .tooManyWidgets : nil)
-    }
-}
-
-extension AppError {
-    /// El servidor aún no tiene las tablas o las funciones de los paneles (su migración está sin aplicar).
-    public var isMissingDashboards: Bool {
-        guard case .unknown(let code) = self else { return false }
-        return ["PGRST205", "PGRST202", "42P01", "42883"].contains(code)
     }
 }
 
@@ -169,4 +167,6 @@ public protocol DashboardService: Sendable {
     /// Sustituye todas las tarjetas del panel, con la misma regla de versión. Una que estuviera en otro panel propio se
     /// mueve a este, y aquel cambia de versión.
     func saveDashboardWidgets(_ dashboard: Dashboard) async throws -> Dashboard
+    /// Borra el panel con sus tarjetas, no los datos que enseñan. Repetirlo no falla.
+    func deleteDashboard(_ dashboardId: UUID) async throws
 }

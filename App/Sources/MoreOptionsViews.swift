@@ -12,6 +12,8 @@ struct MoreView: View {
     @Environment(PlanningModel.self) private var planning
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
+    @Environment(LoanModel.self) private var loans
+    @Environment(TrackingModel.self) private var tracking
     @AppStorage(LocalReminders.enabledKey) private var remindersEnabled = true
     @AppStorage(LocalBudgetAlerts.enabledKey) private var budgetAlertsEnabled = true
     @AppStorage(HabitSettings.logReminderKey) private var logReminder: HabitSettings.LogReminder = .off
@@ -66,6 +68,34 @@ struct MoreView: View {
                     Label(AppSection.payments.title, systemImage: AppSection.payments.systemImage)
                 }
                 NavigationLink {
+                    SubscriptionsView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AppSection.subscriptions.title)
+                            Text(planning.subscriptions.summary(on: planning.day))
+                                .font(Typography.footnote)
+                                .foregroundStyle(Palette.labelSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: AppSection.subscriptions.systemImage)
+                    }
+                }
+                NavigationLink {
+                    LoansView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AppSection.loans.title)
+                            Text(loans.detail)
+                                .font(Typography.footnote)
+                                .foregroundStyle(Palette.labelSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: AppSection.loans.systemImage)
+                    }
+                }
+                NavigationLink {
                     InvestmentsView()
                 } label: {
                     Label {
@@ -81,6 +111,20 @@ struct MoreView: View {
                 }
             }
             Section("Seguimiento") {
+                NavigationLink {
+                    CompareView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AppSection.compare.title)
+                            Text(comparison)
+                                .font(Typography.footnote)
+                                .foregroundStyle(Palette.labelSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: AppSection.compare.systemImage)
+                    }
+                }
                 ForEach([AppSection.netWorth, .reports, .creditScore]) { section in
                     NavigationLink {
                         switch section {
@@ -120,18 +164,19 @@ struct MoreView: View {
             Section {
                 Toggle("Avisos de pagos fijos", isOn: $remindersEnabled)
                     .onChange(of: remindersEnabled) { _, _ in
-                        // Apaga (o vuelve a encender) todos: pagos fijos, tarjetas y aportaciones.
+                        // Apaga (o vuelve a encender) todos: pagos fijos, tarjetas, aportaciones y préstamos.
                         Task {
                             await planning.reschedule()
                             await investments.reschedule()
                             await cards.reschedule()
+                            await loans.reschedule()
                         }
                     }
                 Toggle("Avisos de límites del presupuesto", isOn: $budgetAlertsEnabled)
             } header: {
                 Text("Avisos")
             } footer: {
-                Text("Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta o aportación, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa.")
+                Text("Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta, aportación o devolución de un préstamo, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa.")
             }
 
             Section {
@@ -184,7 +229,7 @@ struct MoreView: View {
                         .foregroundStyle(Palette.negativeText)
                 }
             } footer: {
-                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
+                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
             }
 
             Section {
@@ -199,8 +244,20 @@ struct MoreView: View {
         }
         .brandBackground()
         .navigationTitle("Más opciones")
+        #if os(iOS)
+        .task(id: tracking.comparisonSource(finance)) { await tracking.loadComparison(tracking.comparisonSource(finance)) }
+        #endif
         .sheet(isPresented: $resetting) { ResetHouseholdView(household: household) }
     }
+
+    #if os(iOS)
+    /// «5 % más que en noviembre», si ya hay con qué comparar.
+    private var comparison: String {
+        guard case .ready(let comparison) = Comparison.state(tracking, finance: finance) else { return WidgetKind.compare.detail }
+        let short = ComparisonTexts(comparison: comparison, filter: .expense).short
+        return "\(short.amount) \(short.what)"
+    }
+    #endif
 
     private var themeBinding: Binding<AppTheme> {
         Binding(get: { session.theme }, set: { newTheme in
@@ -260,8 +317,9 @@ enum ExportFiles {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    static func write(_ data: Data, named name: String) throws -> URL {
-        clear()
+    /// `keeping`: no borra lo que ya hay, para exportar dos ficheros a la vez.
+    static func write(_ data: Data, named name: String, keeping: Bool = false) throws -> URL {
+        if !keeping { clear() }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name)
         // En macOS escribir con protección completa falla (EPERM); allí sólo queda el borrado de la carpeta.

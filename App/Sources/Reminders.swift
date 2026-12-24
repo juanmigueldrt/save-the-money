@@ -104,13 +104,17 @@ enum LocalAccountData {
         HabitSettings.logReminderKey, HabitSettings.logHourKey, HabitSettings.weeklySummaryKey
     ]
 
+    /// Qué panel quedó abierto: una clave por persona y hogar, con sus identificadores.
+    static let openPanelPrefix = "stm.panel.open."
+
     /// Sólo los identificadores que son de la app: el centro de notificaciones puede tener otros.
     static func ownIdentifiers(_ identifiers: [String]) -> [String] {
         identifiers.filter { $0.hasPrefix(reminderPrefix) }
     }
 
     static func clearPreferences(in defaults: UserDefaults = .standard) {
-        accountKeys.forEach { defaults.removeObject(forKey: $0) }
+        let openPanels = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(openPanelPrefix) }
+        (accountKeys + openPanels).forEach { defaults.removeObject(forKey: $0) }
     }
 
     static func clear() async {
