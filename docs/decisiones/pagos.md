@@ -32,6 +32,8 @@ Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
 Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.
 
+Un pago «Sin confirmar» (ya pasó su día y no pide confirmación) sale con la casilla vacía: suma en el total y no en «Quedan por pagar», porque no se sabe si se pagó. No pasa al mes siguiente. Por eso el total puede ser mayor que lo pagado más lo que queda.
+
 ## Diferencias en iPhone y Mac
 
 La regla es la de arriba en las dos. Pendiente allí (ORC-427):

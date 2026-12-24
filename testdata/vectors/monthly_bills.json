@@ -1,11 +1,12 @@
 {
-  "_source": "Worked out by hand from docs/decisiones/pagos.md («PDF de pagos»). The PDF lists the expenses that Pagos shows for the month: a charge already stored wins over the expected one, skipped ones are dropped, archived series only appear on days with a charge, and the current month also carries unpaid expenses from earlier months. Line: [series, due, amount, status], amount as a positive integer in cents. total = every line; open = due, scheduled and overdue lines, so it is never above total. Income never appears.",
+  "_source": "Worked out by hand from docs/decisiones/pagos.md («PDF de pagos»). The PDF lists the expenses that Pagos shows for the month: a charge already stored wins over the expected one, skipped ones are dropped, archived series only appear on days with a charge, and the current month also carries unpaid expenses from earlier months. A «past» line is an expense whose day has gone by in a series that does not ask for confirmation (createsPending false): nobody knows whether it was paid, so it counts in total but not in open, and it is not carried over to later months. Line: [series, due, amount, status], amount as a positive integer in cents. total = every line; open = due, scheduled and overdue lines, so it is never above total. Income never appears.",
   "today": "2026-12-21",
   "series": [
     {"id": "alquiler", "kind": "essential", "amount": 70000, "every": 1, "unit": "month", "startsOn": "2026-01-01", "pendingFrom": "2026-12-01"},
     {"id": "luz", "kind": "essential", "amount": 6420, "every": 1, "unit": "month", "startsOn": "2026-01-23", "pendingFrom": "2026-11-01"},
     {"id": "gimnasio", "kind": "subscription", "amount": 3500, "every": 1, "unit": "month", "startsOn": "2026-01-10", "pendingFrom": "2026-12-01"},
     {"id": "revista", "kind": "subscription", "amount": 1500, "every": 1, "unit": "month", "startsOn": "2026-01-15", "archived": true},
+    {"id": "seguro", "kind": "essential", "amount": 3000, "every": 1, "unit": "month", "startsOn": "2026-01-05", "createsPending": false},
     {"id": "nomina", "kind": "income", "amount": 150000, "every": 1, "unit": "month", "startsOn": "2026-01-28"}
   ],
   "charges": [
@@ -15,31 +16,33 @@
   ],
   "vectors": [
     {
-      "name": "El mes en curso: el importe apuntado, sin lo saltado, con lo archivado que se pagó y con lo vencido de noviembre",
+      "name": "El mes en curso: el importe apuntado, sin lo saltado, con lo archivado que se pagó, con lo que no pide confirmación y con lo vencido de noviembre",
       "month": "2026-12",
       "lines": [
         ["luz", "2026-11-23", 6420, "overdue"],
         ["alquiler", "2026-12-01", 71000, "paid"],
+        ["seguro", "2026-12-05", 3000, "past"],
         ["revista", "2026-12-15", 1500, "paid"],
         ["luz", "2026-12-23", 6420, "due"]
       ],
-      "total": 85340,
+      "total": 88340,
       "open": 12840,
       "subscriptions": 1500,
-      "essentials": 83840
+      "essentials": 86840
     },
     {
       "name": "El mes que viene: lo previsto, sin arrastrar nada",
       "month": "2027-01",
       "lines": [
         ["alquiler", "2027-01-01", 70000, "scheduled"],
+        ["seguro", "2027-01-05", 3000, "scheduled"],
         ["gimnasio", "2027-01-10", 3500, "scheduled"],
         ["luz", "2027-01-23", 6420, "scheduled"]
       ],
-      "total": 79920,
-      "open": 79920,
+      "total": 82920,
+      "open": 82920,
       "subscriptions": 3500,
-      "essentials": 76420
+      "essentials": 79420
     }
   ]
 }
