@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -599,8 +600,8 @@ private fun TarjetaDePago(
 internal fun Recado(icono: Icono, frase: String, detalle: String, accion: String, onClick: () -> Unit) = StmCard {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         IconoGrande(icono, 64.dp)
-        Text(frase, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
-        Text(detalle, style = StmType.cuerpo, color = Stm.tokens.texto2)
+        Text(frase, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
+        Text(detalle, style = StmType.cuerpo, color = Stm.tokens.texto2, textAlign = TextAlign.Center)
         Boton(accion, onClick, Modifier.fillMaxWidth())
     }
 }

@@ -36,6 +36,7 @@ import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Stm
@@ -77,8 +78,8 @@ internal fun GastarHoyCard(budgets: BudgetModel, finance: FinanceModel) {
             Text(stringResource(R.string.periodos_puedes_gastar_hoy), style = StmType.cabecera, color = t.sobreContraste)
             Text(Money.format(insights.perDay), style = StmType.cifraEnorme, color = t.sobreContraste)
             Text(
-                if (insights.left < 0) pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left))
-                else pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, dias, dias, Money.format(insights.left)),
+                if (insights.left < 0) pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
+                else pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, dias, dias, Money.format(insights.left).conEuroPegado()),
                 style = StmType.detalle, color = t.sobreContraste2,
             )
             if (!budgets.hasOwnSchedule) Text(stringResource(R.string.periodos_dinos_cuando_cobras_en_presupuesto), style = StmType.detalle, color = t.sobreContraste2)

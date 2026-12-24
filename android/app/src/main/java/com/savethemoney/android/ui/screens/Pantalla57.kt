@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LeyendaComparada
@@ -141,12 +143,13 @@ private fun Grafico(c: Comparison, filtro: ComparisonFilter, textos: TextosCompa
     val t = Stm.tokens
     var elegido by rememberSaveable(c.span, c.today.toString()) { mutableIntStateOf(c.currentGroup) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(textos.titular, Modifier.semantics { heading() }, style = StmType.encabezado, color = t.texto)
-        Text(textos.linea, style = StmType.detalle, color = t.texto2)
+        Text(textos.titular.conEuroPegado(), Modifier.semantics { heading() }, style = StmType.encabezado, color = t.texto)
+        Text(textos.linea.conEuroPegado(), style = StmType.detalle, color = t.texto2)
         EtiquetaGrafico(textos.nombre(elegido), elegido, c.groups.size) {
             if (!textos.haLlegado(elegido)) Text(stringResource(R.string.comparar_aun_no_ha_llegado), style = StmType.detalleFuerte, color = t.sobreContraste)
             textos.cifras(elegido).forEach { (importe, que) ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Con la letra grande, el mes pasa entero a la línea de abajo.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Importe(importe, style = StmType.detalleFuerte, contraste = true)
                     Text(que, style = StmType.micro, color = t.sobreContraste2)
                 }

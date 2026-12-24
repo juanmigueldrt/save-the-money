@@ -280,3 +280,6 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
         const val MAX_PORCENTAJE = 999L
     }
 }
+
+/** Para pintar: el «€» no se queda solo en la línea de abajo. El texto que se comparte y se compara lleva un espacio normal. */
+internal fun String.conEuroPegado() = replace(" €", "\u00A0€")

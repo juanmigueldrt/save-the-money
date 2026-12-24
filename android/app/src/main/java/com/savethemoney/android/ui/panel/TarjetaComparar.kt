@@ -24,6 +24,7 @@ import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ColorBarra
 import com.savethemoney.android.ui.components.GrupoDeBarras
 import com.savethemoney.android.ui.components.LeyendaBarras
+import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
@@ -70,8 +71,8 @@ internal fun ColumnScope.Comparar(c: Comparison, marco: Marco, filtro: Compariso
     val textos = TextosComparar(c, filtro, LocalResources.current, Money.display)
     when {
         marco.grande -> {
-            Text(textos.titular, style = StmType.encabezado, color = tono.texto)
-            Text(textos.linea, style = StmType.detalle, color = tono.texto2)
+            Text(textos.titular.conEuroPegado(), style = StmType.encabezado, color = tono.texto)
+            Text(textos.linea.conEuroPegado(), style = StmType.detalle, color = tono.texto2)
         }
         marco.corta -> {
             val (cuanto, que) = textos.corto()
@@ -94,9 +95,9 @@ internal fun ColumnScope.Comparar(c: Comparison, marco: Marco, filtro: Compariso
                 ComparisonFilter.entries.forEach { f -> Chip(stringResource(f.titulo), selected = f == filtro, onClick = { onFiltro(f) }) }
             }
             Column(Modifier.padding(top = 2.dp)) {
-                Text(textos.titular, style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(textos.titular.conEuroPegado(), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val debajo = if (textos.comparado) textos.tramos else textos.linea
-                Text(debajo, style = StmType.detalle, color = tono.texto2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(debajo.conEuroPegado(), style = StmType.detalle, color = tono.texto2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             BarrasComparadas(gruposComparados(c, filtro, textos), Modifier.weight(1f).padding(top = 4.dp), tono.texto2)
             LeyendaComparada(filtro, textos)

@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
@@ -60,6 +59,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TituloSinPartir
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
@@ -266,7 +266,7 @@ fun PanelAbriendo(finance: FinanceModel?) {
             ) {
                 Box(Modifier.weight(1f)) {
                     if (panel != null) {
-                        Text(panel.name, style = StmType.titulo, color = Stm.tokens.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        TituloSinPartir(panel.name, StmType.titulo, Stm.tokens.texto, maxLines = 2)
                     } else if (visible) {
                         Box(Modifier.size(120.dp, 28.dp).clip(StmShapes.grafico).background(Stm.tokens.rellenoFuerte))
                     }
@@ -300,9 +300,8 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
                 Modifier.heightIn(min = Dimens.zonaTactil).tap(StmShapes.interior, onClick = onPaneles),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    panel.current.name, Modifier.weight(1f, fill = false).semantics { heading() }, style = StmType.titulo, color = Stm.tokens.texto,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                TituloSinPartir(
+                    panel.current.name, StmType.titulo, Stm.tokens.texto, Modifier.weight(1f, fill = false), Modifier.semantics { heading() }, maxLines = 2,
                 )
                 StmIcon(Iconos.chevronDown, Stm.tokens.texto, size = 24.dp, contentDescription = stringResource(R.string.panel_elegir_panel))
             }

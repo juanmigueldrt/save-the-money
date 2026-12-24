@@ -1521,9 +1521,9 @@
     <string name="juntas_seguir">Seguir</string>
     <string name="juntas_como_sera">¿Cómo será?</string>
     <string name="juntas_ejemplo_bote">Ejemplo de bote común</string>
-    <string name="juntas_ejemplo_bote_detalle">Un viaje entre 4 personas. Apuntas solo tu parte: 200,00 €. Vas sumando lo que pones hasta llegar.</string>
+    <string name="juntas_ejemplo_bote_detalle">Un viaje entre 4 personas. Apuntas solo tu parte: 200,00\u00A0€. Vas sumando lo que pones hasta llegar.</string>
     <string name="juntas_ejemplo_turnos">Ejemplo por turnos</string>
-    <string name="juntas_ejemplo_turnos_detalle">5 personas ponen 50,00 € al mes. Cada mes una cobra 250,00 €. En 5 meses han cobrado todas.</string>
+    <string name="juntas_ejemplo_turnos_detalle">5 personas ponen 50,00\u00A0€ al mes. Cada mes una cobra 250,00\u00A0€. En 5 meses han cobrado todas.</string>
     <string name="juntas_apunte_solo_tuyo">Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después.</string>
     <string name="juntas_que_pones_tu">¿Qué pones tú?</string>
     <string name="juntas_lo_que_pones_en_total">Lo que pones tú en total. No hace falta saber el resto.</string>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -80,6 +81,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -238,13 +240,27 @@ fun TopBar(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (navIcon != null) IconBtn(navIcon, onNav, contentDescription = stringResource(R.string.comun_atras)) else Spacer(Modifier.width(4.dp))
-        Text(
-            title.orEmpty(), Modifier.weight(1f).padding(start = 8.dp, end = 8.dp), style = StmType.appBarTitle,
-            color = Stm.colors.onSurface, maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 1, overflow = TextOverflow.Ellipsis,
+        TituloSinPartir(
+            title.orEmpty(), StmType.appBarTitle, Stm.colors.onSurface, Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
+            maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 1,
         )
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
+
+/** Un título que, con la letra grande, se encoge lo justo para no partir su palabra más larga. */
+@Composable
+internal fun TituloSinPartir(titulo: String, estilo: TextStyle, color: Color, modifier: Modifier = Modifier, texto: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
+    BoxWithConstraints(modifier) {
+        // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
+        val medidor = rememberTextMeasurer()
+        val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
+        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceAtMost(1f)
+        Text(
+            titulo, texto, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+            style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
+        )
+    }
 
 /** Título grande bajo la barra («Título» de la barra superior de 152 dp). */
 @Composable
@@ -439,6 +455,18 @@ fun StmSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)? = null) {
 
 // ───────────────────────── Campos ─────────────────────────
 
+/** Tocar el campo por cualquier sitio, también por el rótulo, empieza a escribir. TalkBack ya lo hace desde el propio texto. */
+@Composable
+private fun Modifier.escribeAlTocar(focus: FocusRequester, activo: Boolean): Modifier {
+    val teclado = LocalSoftwareKeyboardController.current
+    return if (!activo) this else pointerInput(focus) {
+        detectTapGestures {
+            focus.requestFocus()
+            teclado?.show()
+        }
+    }
+}
+
 /**
  * «Campo de texto» con fondo de tarjeta y borde (56 dp), con la etiqueta dentro.
  * Con [onValueChange] nulo se pinta como solo lectura (selector que abre otra pantalla).
@@ -471,6 +499,7 @@ fun FilledField(
                 .background(c.surfaceContainerLowest)
                 .border(if (focused || error) 2.dp else 1.dp, accent, StmShapes.interior)
                 .tap(onClick = onClick)
+                .escribeAlTocar(focus, onValueChange != null && onClick == null)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -521,6 +550,7 @@ fun OutlinedField(
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).border(BorderStroke(if (focused || error) 2.dp else 1.dp, accent), shape)
+                    .escribeAlTocar(focus, onValueChange != null)
                     .padding(start = 16.dp, end = if (trailing != null) 8.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

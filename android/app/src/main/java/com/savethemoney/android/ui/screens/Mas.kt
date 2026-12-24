@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -30,14 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.components.BotonIcono
@@ -45,6 +42,7 @@ import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TituloSinPartir
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.icons.StmIcons
@@ -64,18 +62,7 @@ internal fun CabeceraInterna(titulo: String, onBack: (() -> Unit)?, accion: @Com
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     if (onBack != null) BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
-    BoxWithConstraints(Modifier.weight(1f)) {
-        // Con la letra grande y dos botones, «Movimientos» no cabe: se encoge lo justo para no partir la palabra más larga.
-        // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
-        val medidor = rememberTextMeasurer()
-        val estilo = StmType.encabezado
-        val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
-        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceAtMost(1f)
-        Text(
-            titulo, Modifier.semantics { heading() }, color = Stm.tokens.texto,
-            style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
-        )
-    }
+    TituloSinPartir(titulo, StmType.encabezado, Stm.tokens.texto, Modifier.weight(1f), Modifier.semantics { heading() })
     accion()
 }
 

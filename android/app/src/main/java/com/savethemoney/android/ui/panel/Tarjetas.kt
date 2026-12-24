@@ -574,7 +574,7 @@ private fun ColumnScope.Prestado(datos: DatosPrestado, marco: Marco, onApuntar: 
             if (lado.open.isNotEmpty()) {
                 Text(
                     quienes(lado, datos.today), style = StmType.detalle, color = tono.texto2,
-                    maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
