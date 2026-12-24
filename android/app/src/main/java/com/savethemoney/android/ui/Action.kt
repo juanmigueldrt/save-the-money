@@ -80,6 +80,15 @@ suspend fun <T> guardarYRecargar(reload: suspend () -> Unit, write: suspend () -
     return saved
 }
 
+/** Lo que da una lectura o por qué ha fallado. Si se cancela, no es un fallo: `runCatching` lo daría por uno. */
+suspend fun <T> resultado(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
 /** Padre de las escrituras en marcha: no es de ninguna pantalla, así que salir de una no las cancela. */
 internal val escrituras = SupervisorJob()
 
