@@ -29,6 +29,7 @@ import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CreditCardCalculator
 import com.savethemoney.android.data.CreditCardSummary
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.data.TransferDraft
 import com.savethemoney.android.ui.Action
@@ -60,11 +61,13 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.abs
 
 /** Lo que se abre encima de una tarjeta. */
 private enum class Encima { Pago, Borrar }
@@ -81,6 +84,8 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     var encima by rememberSaveable { mutableStateOf<Encima?>(null) }
     // De la pantalla y no de la hoja: si se pierde la respuesta, se cierra la hoja y se abre otra vez, sigue siendo el mismo pago.
     val pago = rememberSaveable(saver = PagoDeTarjeta.Saver) { PagoDeTarjeta() }
+    // El pago que ya estaba guardado al mandar otro importe o día: su id, o vacío si no se ha podido leer.
+    var yaGuardado by rememberSaveable { mutableStateOf<String?>(null) }
     val cuenta = rememberTarjeta(cardId, cards, action.busy)
     if (cuenta == null) {
         if (cards.isLoaded) return NoEncontrado(nav)
@@ -104,12 +109,27 @@ fun Pantalla11(nav: Nav, cardId: String?) {
             }
         },
         destino = Destino(Tab.Mas, nav),
-        // Con la hoja del pago abierta, el fallo sale en ella.
-        snackbar = (action.error?.takeIf { encima == null } ?: cards.error?.takeIf { cards.isLoaded })?.let { e -> { AvisoAbajo(e) } },
+        snackbar = when {
+            // Con la hoja del pago abierta, el fallo sale en ella.
+            action.error != null && encima == null -> {
+                { AvisoAbajo(action.error.orEmpty()) }
+            }
+            // Se queda hasta que se abre ese pago o la hoja: lo que se escribió no se ha guardado y no puede pasar por alto.
+            yaGuardado != null && encima == null -> {
+                { AvisoYaGuardado(finance.movement(yaGuardado.orEmpty()), finance, nav) { yaGuardado = null } }
+            }
+            else -> cards.error?.takeIf { cards.isLoaded }?.let { e -> { AvisoAbajo(e) } }
+        },
         overlay = when (encima) {
             null -> null
             Encima.Pago -> {
-                { HojaPago(pago, cuenta, resumen, finance, action) { encima = null } }
+                {
+                    HojaPago(pago, cuenta, resumen, finance, action, { anterior ->
+                        // Puede ser más antiguo que los cargados en Movimientos.
+                        anterior.movimiento?.let { finance.tappedMovement = it }
+                        yaGuardado = anterior.movimiento?.id.orEmpty()
+                    }) { encima = null }
+                }
             }
             Encima.Borrar -> {
                 {
@@ -130,6 +150,7 @@ fun Pantalla11(nav: Nav, cardId: String?) {
             when {
                 resumen != null -> Detalle(cuenta, resumen, finance, nav) {
                     action.error = null
+                    yaGuardado = null
                     encima = Encima.Pago
                 }
                 !cards.isLoaded -> TarjetasSinCargar(finance)
@@ -138,6 +159,19 @@ fun Pantalla11(nav: Nav, cardId: String?) {
                 ) { nav.go(Route.CondicionesTarjeta(cuenta.id)) }
             }
         }
+    }
+}
+
+/** «Ya se guardó un pago de 280,16 € del 24 dic.», con «Ver» para corregirlo ahí. Con los importes ocultos, sin la cifra. */
+@Composable
+private fun AvisoYaGuardado(pago: Movement?, finance: FinanceModel, nav: Nav, onVer: () -> Unit) {
+    if (pago == null) return AvisoAbajo(stringResource(R.string.tarjeta_ya_se_guardo_un_pago))
+    val dia = Fechas.cercana(pago.day, finance.today())
+    val texto = if (Money.display.hidesAmounts) stringResource(R.string.tarjeta_ya_se_guardo_un_pago_del, dia) else stringResource(R.string.tarjeta_ya_se_guardo_un_pago_de, Money.format(abs(pago.amountMinor)), dia)
+    AvisoAbajo(texto, stringResource(R.string.tarjeta_ver_el_pago)) {
+        onVer()
+        finance.tappedMovement = pago
+        nav.go(Route.DetalleMovimiento(pago.id))
     }
 }
 
@@ -302,9 +336,11 @@ private fun ExtractoAbierto(cuenta: Account, s: CreditCardSummary, finance: Fina
     )
 }
 
-/** Apuntar el pago: una transferencia de la cuenta a la tarjeta, ya rellena con el próximo cargo. */
+/** Apuntar el pago: una transferencia de la cuenta a la tarjeta, ya rellena con el próximo cargo. [onYaGuardado]: no se apunta, porque el anterior sí entró. */
 @Composable
-private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onDismiss: () -> Unit) {
+private fun BoxScope.HojaPago(
+    pago: PagoDeTarjeta, cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onYaGuardado: (PagoAnterior) -> Unit, onDismiss: () -> Unit,
+) {
     val hoy = finance.today()
     val resources = LocalResources.current
     val proximo = s?.next?.takeIf { it.amount > 0 }
@@ -333,7 +369,7 @@ private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCar
                 action.run {
                     val valor = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
                     val origen = desde ?: throw AppError.InvalidInput(resources.getString(R.string.tarjeta_elige_la_cuenta))
-                    pago.apunta(finance, origen, cuenta, dia, valor, resources.getString(R.string.tarjeta_el_pago_anterior_si_se_guardo))
+                    pago.apunta(finance, origen, cuenta, dia, valor)?.let(onYaGuardado)
                     onDismiss()
                 }
             },
@@ -346,28 +382,34 @@ private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCar
 /**
  * El pago que se está apuntando. Su id solo cambia cuando ya está guardado: repetirlo tras un fallo de red no lo apunta dos
  * veces. Si se perdió la respuesta y ahora se manda otro importe o día, el servidor contesta que ese id ya está guardado con
- * otros datos: el pago anterior sí entró. Se dice con [yaGuardado] y el que se está escribiendo pasa a ser otro pago.
+ * otros datos: el pago anterior sí entró. Casi siempre se está corrigiendo ese, así que no se apunta otro: se devuelve el
+ * guardado para cambiarlo. El siguiente que se escriba ya es otro pago.
  */
 internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString()) {
     var id = id
         private set
 
-    suspend fun apunta(finance: FinanceModel, desde: String, tarjeta: Account, dia: LocalDate, importe: Long, yaGuardado: String) {
+    suspend fun apunta(finance: FinanceModel, desde: String, tarjeta: Account, dia: LocalDate, importe: Long): PagoAnterior? {
         try {
-            // Si falla también recarga: el pago anterior se ve detrás del aviso.
             finance.transfer(pagoDeTarjeta(id, desde, tarjeta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, importe))
         } catch (e: AppError) {
             if (e.message != TransferDraft.STORED_WITH_OTHER_DATA) throw e
+            val guardado = id
             id = UUID.randomUUID().toString()
-            throw AppError.InvalidInput(yaGuardado)
+            // Sin conexión no se puede leer cuál es, pero que entró ya se sabe.
+            return PagoAnterior(resultado { finance.movements(tarjeta) }.getOrNull()?.firstOrNull { it.transferId == guardado })
         }
         id = UUID.randomUUID().toString()
+        return null
     }
 
     companion object {
         val Saver = Saver<PagoDeTarjeta, String>(save = { it.id }, restore = { PagoDeTarjeta(it) })
     }
 }
+
+/** El pago que ya estaba guardado, visto desde la tarjeta. Sin [movimiento] si no se ha podido leer. */
+internal class PagoAnterior(val movimiento: Movement?)
 
 /** El pago de una tarjeta, con los mismos conceptos que en iPhone. */
 internal fun pagoDeTarjeta(id: String, desde: String, tarjeta: Account, categoria: String?, dia: LocalDate, importe: Long) =

@@ -55,21 +55,21 @@ class TarjetasTest {
         suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }
 
         val pago = PagoDeTarjeta()
-        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya") }.exceptionOrNull()
+        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }.exceptionOrNull()
         assertEquals(AppError.Network, falla)
         pierde = false
 
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya")
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
         assertEquals(listOf(28_016L), pagos())
 
         // Guardado, el siguiente es otro pago.
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya")
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
         assertEquals(listOf(28_016L, 28_016L), pagos())
     }
 
-    /** Se guardó sin que llegara la respuesta y se escribe otro importe: se dice que el anterior entró, y el nuevo ya se puede apuntar. */
+    /** Se guardó sin que llegara la respuesta y se corrige el importe: no se apunta otro, se devuelve el guardado para cambiar ese. */
     @Test
-    fun conOtroImporteTrasPerderLaRespuestaSeDiceQueElAnteriorEntro() = runBlocking {
+    fun corregirElImporteTrasPerderLaRespuestaAcabaConUnSoloPago() = runBlocking {
         val memoria = InMemoryFinance()
         var pierde = true
         val service = object : FinanceService by memoria {
@@ -85,16 +85,18 @@ class TarjetasTest {
         suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }.sorted()
 
         val pago = PagoDeTarjeta()
-        runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016, "ya") }
+        runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }
         pierde = false
 
-        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 5_000, "ya") }.exceptionOrNull()
-        assertEquals("ya", falla?.message)
-        assertEquals("el segundo no entra sin confirmarlo", listOf(28_016L), pagos())
-        assertEquals("el primero ya se ve", 28_016L, model.balance(tarjeta))
+        val anterior = pago.apunta(model, nomina.id, tarjeta, hoy, 5_000)?.movimiento
+        assertEquals("la corrección no apunta un segundo pago", listOf(28_016L), pagos())
+        assertEquals(28_016L to tarjeta.id, anterior?.amountMinor to anterior?.accountId)
+        assertEquals("el guardado ya cuenta", 28_016L, model.balance(tarjeta))
 
-        pago.apunta(model, nomina.id, tarjeta, hoy, 5_000, "ya")
-        assertEquals(listOf(5_000L, 28_016L), pagos())
+        // «Ver» lleva a ese movimiento: corregirlo ahí cambia las dos patas y sigue habiendo un solo pago.
+        model.update(anterior!!.copy(amountMinor = 5_000))
+        assertEquals(listOf(5_000L), pagos())
+        assertEquals(95_000L, model.balance(nomina))
     }
 
     /** Mientras se edita llega lo que se cambió en otro dispositivo: se guarda sobre lo que se abrió y sale el aviso. */
