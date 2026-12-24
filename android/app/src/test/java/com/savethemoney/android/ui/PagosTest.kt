@@ -390,6 +390,100 @@ class PagosTest {
         sigueSiendoUnSoloPago("Matrícula", movimiento)
     }
 
+    private suspend fun intenta(block: suspend () -> Unit): AppError? = try {
+        block()
+        null
+    } catch (e: AppError) {
+        e
+    }
+
+    private suspend fun alDia28() = finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+
+    /** Otro dispositivo lo pagó y aquí no se sabe: al cambiarlo de día sigue pagado. Si no se puede mirar, no se cambia. */
+    @Test
+    fun cambiarDeDiaUnPagoQuePagoOtroDispositivoNoLoCobraOtraVez() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-22", "2026-12-22").copy(id = "Matrícula"))
+        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val suyo = otro.markPaid(delMes().single(), cuenta.id)!!
+
+        servidor.fallanCargos = true
+        assertEquals(AppError.Network, intenta { alDia28() })
+        assertEquals("no se ha cambiado", "2026-12-22", servidor.real.recurringSeries("h").single().startsOn)
+
+        servidor.fallanCargos = false
+        alDia28()
+        sigueSiendoUnSoloPago("Matrícula", suyo.movementId)
+    }
+
+    /** «Deshacer» después de cambiarlo de día, o con el cambio cortado: queda un solo pago, sin pagar y en el día nuevo. */
+    @Test
+    fun deshacerUnPagoQueHaCambiadoDeDia() = runBlocking {
+        prepara()
+        for ((nombre, corta) in cortes + ("entero" to { _: Boolean -> })) {
+            finance.planning.save(serie(nombre, "2026-12-22", "2026-12-22").copy(id = nombre))
+            val paid = finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!!
+            corta(true)
+            finance.planning.save(finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+            if (nombre != "entero") assertEquals(nombre, AppError.Network, intenta { finance.undoPaid(paid) })
+            corta(false)
+
+            finance.undoPaid(paid)
+            val pago = delMes().single { it.series.id == nombre }
+            assertEquals(nombre, LocalDate.of(2026, 12, 28) to PaymentStatus.Scheduled, pago.due to pago.status)
+            assertTrue(nombre, servidor.deEsteMes().isEmpty())
+            assertTrue("$nombre: ningún cargo se queda pagado", cargos().none { it.status == ChargeStatus.Confirmed })
+        }
+    }
+
+    /** «Deshacer» a medias y después cambia de día: al pagarlo en el nuevo se borra el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasYCambiarDeDiaNoDuplica() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-30", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+
+        alDia28()
+        val otraVez = finance.markPaid(delMes().single(), cuenta.id)!!
+        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** «Deshacer» a medias y otro dispositivo paga ese cargo: repetirlo borra solo el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasNoSueltaElPagoDeOtroDispositivo() = runBlocking {
+        prepara(serie("Luz", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val suyo = otro.markPaid(otro.planning.schedule.month(YearMonth.of(2026, 12)).all.single(), cuenta.id)!!
+        finance.load()
+
+        finance.undoPaid(paid)
+        assertEquals(listOf(suyo.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(suyo.movementId, cargos().single().transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+    }
+
+    /** «Deshacer» a medias y otro dispositivo enlaza otra vez el movimiento, sin saberlo este: pagarlo no lo borra ni apunta otro. */
+    @Test
+    fun deshacerAMediasNoBorraElMovimientoQueVuelveATenerCargo() = runBlocking {
+        prepara(serie("Luz", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        servidor.real.updateCharge(cargos().single(), ChargeStatus.Confirmed, paid.movementId)
+
+        finance.markPaid(delMes().single(), cuenta.id)
+        assertEquals(listOf(paid.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(paid.movementId, cargos().single().transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+    }
+
     /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
     @Test
     fun unaSerieMensualQuePasaASerDeUnaVezNoSaleComoPagada() = runBlocking {
