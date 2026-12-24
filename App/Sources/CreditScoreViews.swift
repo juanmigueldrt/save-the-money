@@ -95,7 +95,7 @@ struct CreditScoreView: View {
                     .card()
                 }
 
-                Text("Sólo lo ves tú: no se comparte con el resto del hogar. Los tramos son orientativos.")
+                Text("Solo lo ves tú. Los tramos son orientativos.")
                     .font(Typography.footnote)
                     .foregroundStyle(Palette.labelSecondary)
                 ErrorText(message: tracking.error)
@@ -147,7 +147,7 @@ struct CreditScoreFormView: View {
                     DatePicker("Fecha", selection: $recordedOn, in: ...Date(), displayedComponents: .date)
                     TextField("Nota (opcional)", text: $note)
                 } footer: {
-                    Text("Sólo lo ves tú. No se comparte con el hogar.")
+                    Text("Solo lo ves tú.")
                 }
                 if let error {
                     Section { ErrorText(message: error) }

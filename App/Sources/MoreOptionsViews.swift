@@ -200,7 +200,7 @@ struct MoreView: View {
                 NavigationLink {
                     CategoriesView()
                 } label: {
-                    Label("Categorías del hogar", systemImage: "tag")
+                    Label("Tus categorías", systemImage: "tag")
                 }
             }
 

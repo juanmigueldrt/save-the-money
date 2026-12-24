@@ -62,6 +62,39 @@
     " y %lld en pausa" : {
 
     },
+    "Los movimientos se quedan sin categoría. Su límite del presupuesto desaparece." : {
+
+    },
+    "Protege esta pantalla. Tus datos siguen en tus otros dispositivos." : {
+
+    },
+    "Se borran también sus aportaciones. No se puede deshacer." : {
+
+    },
+    "Se borran también sus precios, operaciones y aportaciones automáticas. No se puede deshacer." : {
+
+    },
+    "Se borran también todos sus movimientos. No se puede deshacer." : {
+
+    },
+    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. Solo tú ves esta meta." : {
+
+    },
+    "Solo lo ves tú. Los tramos son orientativos." : {
+
+    },
+    "Solo tú ves tus categorías. El grupo decide en qué parte del 50/30/20 cuenta." : {
+
+    },
+    "Solo tú ves tus inversiones." : {
+
+    },
+    "Tu dinero, claro." : {
+
+    },
+    "Tus categorías" : {
+
+    },
     "¡Deuda pagada!" : {
 
     },
@@ -1477,9 +1510,6 @@
 
     },
     "Categorías" : {
-
-    },
-    "Categorías del hogar" : {
 
     },
     "Cerrar" : {
@@ -3203,9 +3233,6 @@
     "La usan %lld movimientos recientes. Se quedarán sin categoría." : {
 
     },
-    "Las categorías se comparten con todo el hogar. El grupo decide en qué parte del 50/30/20 cuenta cada gasto." : {
-
-    },
     "Las compras de 50 € o más del extracto abierto se pueden pagar en 3, 6, 9 o 12 meses al %@ TIN. La cuota se suma a cada cargo." : {
 
     },
@@ -4159,9 +4186,6 @@
     "Proponer límites (media de 3 periodos)" : {
 
     },
-    "Protege la pantalla de este dispositivo, no los datos: tu hogar los sigue viendo en los suyos." : {
-
-    },
     "Proveedor (opcional)" : {
 
     },
@@ -4446,19 +4470,7 @@
     "Se borra el panel. Tus datos no se borran. No se puede deshacer." : {
 
     },
-    "Se borra para todo el hogar. Los movimientos se quedan sin categoría y su límite del presupuesto desaparece." : {
-
-    },
-    "Se borran también sus aportaciones, para todo el hogar. No se puede deshacer." : {
-
-    },
     "Se borran también sus aportes. No se puede deshacer." : {
-
-    },
-    "Se borran también sus precios, operaciones y aportaciones automáticas, para todo el hogar. No se puede deshacer." : {
-
-    },
-    "Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer." : {
 
     },
     "Se borrará lo que creaste en «%@»" : {
@@ -4580,9 +4592,6 @@
 
     },
     "Si ya habías apuntado un precio ese día, se sustituye." : {
-
-    },
-    "Sin aportación prevista, la proyección usa la media de tus aportaciones de los últimos 3 meses. La meta solo la ves tú." : {
 
     },
     "Sin aviso" : {
@@ -4715,13 +4724,7 @@
     "Solo la ves tú. No se le avisa." : {
 
     },
-    "Sólo lo ves tú: no se comparte con el resto del hogar. Los tramos son orientativos." : {
-
-    },
     "Solo lo ves tú." : {
-
-    },
-    "Sólo lo ves tú. No se comparte con el hogar." : {
 
     },
     "Sólo los gastos van en un grupo del 50/30/20." : {
@@ -4955,9 +4958,6 @@
     "Todavía no tienes participaciones. Apunta tu primera compra." : {
 
     },
-    "Todo el hogar ve las inversiones, como las cuentas." : {
-
-    },
     "Todos" : {
 
     },
@@ -5031,9 +5031,6 @@
 
     },
     "Tu posición" : {
-
-    },
-    "Tu presupuesto, compartido en casa." : {
 
     },
     "Tu score crediticio" : {
