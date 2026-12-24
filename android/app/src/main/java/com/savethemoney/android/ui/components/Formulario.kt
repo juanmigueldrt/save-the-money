@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -134,10 +135,10 @@ fun FilaElegir(
     StmIcon(Iconos.chevronRight, Stm.tokens.texto2, size = 18.dp)
 }
 
-/** Fila con interruptor: se pulsa entera. */
+/** Fila con interruptor: se pulsa entera. Sin [onChange] está apagada. */
 @Composable
-fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: Dp = 16.dp, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).tapToggle(activo, Role.Switch, onChange).padding(horizontal = lado, vertical = 4.dp),
+fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: Dp = 16.dp, onChange: ((Boolean) -> Unit)?) = Row(
+    Modifier.alpha(if (onChange != null) 1f else 0.4f).fillMaxWidth().heightIn(min = 56.dp).tapToggle(activo, Role.Switch, onChange).padding(horizontal = lado, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     NombreYValor(nombre, detalle, null)
@@ -255,8 +256,8 @@ fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
 
 /** La acción fija de abajo en un formulario. Sube con el teclado. */
 @Composable
-fun PieAccion(texto: String, enabled: Boolean = true, onClick: () -> Unit) = Boton(
-    texto, onClick, Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = enabled,
+fun PieAccion(texto: String, enabled: Boolean = true, tipo: TipoBoton = TipoBoton.Primario, onClick: () -> Unit) = Boton(
+    texto, onClick, Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), tipo, enabled = enabled,
 )
 
 /** Una opción de [HojaElegir]. */

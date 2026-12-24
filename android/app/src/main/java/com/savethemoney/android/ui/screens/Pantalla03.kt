@@ -64,19 +64,13 @@ fun Pantalla03(nav: Nav) {
     var nombre by rememberSaveable { mutableStateOf(propuesto) }
     var code by rememberSaveable { mutableStateOf(session.pendingInvite?.value.orEmpty()) }
     val parsed = InviteCode.parse(code)
-    var borraCuenta by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(session) { onDispose { session.forgetAccountResult() } }
     // El del QR o el de un enlace que llega con la pantalla ya abierta.
     LaunchedEffect(session.pendingInvite) { session.pendingInvite?.let { code = it.value } }
     StmScreen(
-        // Si la hoja se ha cerrado a mitad, el error sale aquí.
-        snackbar = (cuenta.error ?: session.accountError)?.takeIf { !borraCuenta }?.let { e -> { AvisoAbajo(e) } },
+        // Si se ha salido de «Borrar mi cuenta» a mitad, el error sale aquí.
+        snackbar = avisoDeCuenta(cuenta.error),
         topBar = { Marca() },
-        overlay = if (borraCuenta) {
-            { HojaBorrarCuenta(cuenta) { borraCuenta = false } }
-        } else {
-            null
-        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (persona.isEmpty()) stringResource(R.string.tu_hogar_tu_hogar) else stringResource(R.string.tu_hogar_hola, persona), Modifier.semantics { heading() }, style = StmType.titulo, color = Stm.tokens.texto)
@@ -111,14 +105,7 @@ fun Pantalla03(nav: Nav) {
             Column {
                 Boton(stringResource(R.string.acceso_cerrar_sesion), { cuenta.run { session.signOut() } }, Modifier.fillMaxWidth(), TipoBoton.Texto, enabled = !cuenta.busy)
                 // Quien aún no tiene hogar también tiene que poder borrar su cuenta (ORC-74).
-                Boton(
-                    stringResource(R.string.mas_borrar_mi_cuenta),
-                    {
-                        cuenta.error = null
-                        borraCuenta = true
-                    },
-                    Modifier.fillMaxWidth(), TipoBoton.Texto,
-                )
+                Boton(stringResource(R.string.mas_borrar_mi_cuenta), { nav.go(Route.BorrarCuenta) }, Modifier.fillMaxWidth(), TipoBoton.Texto)
             }
         }
     }

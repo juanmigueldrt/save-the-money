@@ -44,12 +44,12 @@ object MovementsCsv {
 
 /** Lo que hay que pagar en un mes según los pagos fijos, para el PDF. */
 class MonthlyBills(series: List<RecurringSeries>, val month: YearMonth, accounts: List<Account> = emptyList()) {
-    data class Line(val name: String, val kind: RecurringKind, val due: LocalDate, val amount: Long, val accountName: String?)
+    data class Line(val name: String, val kind: RecurringKind, val due: LocalDate, val amount: Long, val accountName: String?, val seriesId: String)
 
     val lines: List<Line> = series.filter { !it.isArchived && it.kind != RecurringKind.Income }
         .flatMap { s ->
             val cuenta = accounts.firstOrNull { it.id == s.accountId }?.name
-            s.occurrences(month.atDay(1), month.atEndOfMonth()).map { Line(s.trimmedName, s.kind, it, s.amountOn(it), cuenta) }
+            s.occurrences(month.atDay(1), month.atEndOfMonth()).map { Line(s.trimmedName, s.kind, it, s.amountOn(it), cuenta, s.id) }
         }
         .sortedWith(compareBy({ it.due }, { it.name }))
 

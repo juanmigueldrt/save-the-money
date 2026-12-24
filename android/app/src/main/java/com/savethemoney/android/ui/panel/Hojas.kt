@@ -60,6 +60,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -403,6 +404,7 @@ fun CampoNombre(
     lineas: Int = 1,
     dinero: Boolean = false,
     porcentaje: Boolean = false,
+    clave: Boolean = false,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
@@ -430,12 +432,14 @@ fun CampoNombre(
                 Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 // En una nota, la tecla de acción cambia de línea.
-                keyboardOptions = if (dinero || porcentaje) {
+                keyboardOptions = if (clave) {
+                    KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
+                } else if (dinero || porcentaje) {
                     KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
                 } else {
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default)
                 },
-                visualTransformation = if (dinero) ConEuro else if (porcentaje) ConPorCiento else VisualTransformation.None,
+                visualTransformation = if (clave) PasswordVisualTransformation() else if (dinero) ConEuro else if (porcentaje) ConPorCiento else VisualTransformation.None,
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
             )
             if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)

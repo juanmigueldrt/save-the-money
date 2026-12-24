@@ -6,7 +6,7 @@ import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 
 /**
- * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–57).
+ * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–66).
  *
  * Los argumentos son ids y enums, nunca filas, importes ni nombres: la pantalla busca la fila al pintarse, así ve siempre
  * lo último. Si el id ya no está (se borró o aún no ha cargado, p. ej. tras cerrar Android la app), la pantalla lo dice y
@@ -160,6 +160,22 @@ sealed class Route(val screen: Int) {
     /** Los cargos de los pagos fijos que esperan a que digas si se han cobrado. */
     data object PorConfirmar : Route(58)
 
+    /** Las secciones de Ajustes. */
+    data object Apariencia : Route(59)
+    data object Avisos : Route(60)
+    data object Seguridad : Route(61)
+    data object CambiarContrasena : Route(62)
+    data object Datos : Route(63)
+    data object HogaresAnteriores : Route(64)
+
+    /** También desde «Sin hogar». */
+    data object BorrarCuenta : Route(65)
+
+    /** Nueva categoría (de ingreso, si [ingreso]) o editar [categoriaId]. */
+    data class FormCategoria(val categoriaId: String? = null, val ingreso: Boolean = false) : Route(66) {
+        override val args get() = listOf(categoriaId, "$ingreso")
+    }
+
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
 
@@ -167,7 +183,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 58
+        const val LAST = 66
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -232,6 +248,14 @@ sealed class Route(val screen: Int) {
                 56 -> AportarJunta(a[0]!!)
                 57 -> Comparar(ComparisonFilter.valueOf(a[0]!!))
                 58 -> PorConfirmar
+                59 -> Apariencia
+                60 -> Avisos
+                61 -> Seguridad
+                62 -> CambiarContrasena
+                63 -> Datos
+                64 -> HogaresAnteriores
+                65 -> BorrarCuenta
+                66 -> FormCategoria(a[0], a[1]!!.toBooleanStrict())
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

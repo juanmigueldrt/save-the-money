@@ -1,7 +1,8 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,63 +11,50 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Destino
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.OutlinedField
-import com.savethemoney.android.ui.components.Snackbar
-import com.savethemoney.android.ui.components.StmDialog
+import com.savethemoney.android.ui.components.Alerta
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.Tab
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmType
 
-/** 33 Borrar datos: diálogo de confirmación sobre Más opciones. */
+/** 33 Empezar de cero: qué se borra, cómo guardar una copia y la palabra que lo confirma. */
 @Composable
 fun Pantalla33(nav: Nav) {
-    val c = Stm.colors
-    val session = LocalSession.current
-    val finance = session.finance
-    var confirm by remember { mutableStateOf("") }
+    val finance = LocalSession.current.finance ?: return
+    var escrito by remember { mutableStateOf("") }
     val action = rememberAction()
+    val exporta = rememberExportarCsv()
+    val palabra = stringResource(R.string.borrar_datos_palabra)
     StmScreen(
-        topBar = { CabeceraInterna(stringResource(R.string.mas_ajustes), nav::back) },
-        destino = Destino(Tab.Mas, nav),
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = {
-            StmDialog(
-                stringResource(R.string.borrar_datos_borrar_lo_que_creaste),
-                stringResource(R.string.borrar_datos_borra_lo_que_creaste_tu_cuentas),
-                icon = StmIcons.deleteForever,
-                onDismiss = nav::back,
-                actions = {
-                    Btn(stringResource(R.string.comun_cancelar), nav::back, kind = BtnKind.Text)
-                    Btn(
-                        stringResource(R.string.comun_borrar),
-                        {
-                            action.run {
-                                finance?.resetHousehold()
-                                nav.reset(Route.Inicio)
-                            }
-                        },
-                        kind = BtnKind.Error, enabled = confirm.trim().lowercase() == stringResource(R.string.borrar_datos_palabra) && !action.busy,
-                    )
-                },
-            ) {
-                Spacer(Modifier.height(16.dp))
-                OutlinedField(stringResource(R.string.borrar_datos_escribe_para_confirmar, stringResource(R.string.borrar_datos_palabra)), confirm, { confirm = it }, labelBackground = c.surfaceContainerHigh, autoFocus = true)
+        topBar = { CabeceraInterna(stringResource(R.string.borrar_datos_empezar_de_cero), nav::back) },
+        bottomBar = {
+            PieAccion(stringResource(R.string.borrar_datos_borrar_todo), enabled = escrito.trim().equals(palabra, ignoreCase = true) && !action.busy && !exporta.ocupado, tipo = TipoBoton.Destructivo) {
+                action.run {
+                    finance.resetHousehold()
+                    nav.reset(Route.Inicio)
+                }
             }
         },
+        snackbar = action.error?.let { e -> { AvisoAbajo(e) } } ?: exporta.aviso(),
     ) {
-        ListCard {
-            MenuRow(StmIcons.restartAlt, stringResource(R.string.borrar_datos_borrar_datos_y_empezar_de_cero), chevron = false, onClick = null)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.borrar_datos_se_borra_lo_que_creaste, finance.household.name), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+            Text(stringResource(R.string.borrar_datos_que_se_borra), style = StmType.cuerpo, color = Stm.tokens.texto2)
+            Alerta(stringResource(R.string.mas_no_se_puede_deshacer), stringResource(R.string.mas_si_quieres_una_copia), error = true)
+            Boton(stringResource(R.string.borrar_datos_exportar_csv), exporta::crea, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.upload, enabled = !exporta.ocupado && !action.busy)
+            CampoNombre(stringResource(R.string.borrar_datos_escribe_para_confirmar, palabra), escrito, { escrito = it }, null, null)
         }
     }
 }

@@ -933,66 +933,95 @@
     <string name="mas_patrimonio_detalle">Lo que tienes y lo que debes</string>
     <string name="mas_hogar_detalle">Miembros e invitaciones</string>
     <string name="mas_tema">Tema</string>
-    <string name="mas_recordarme_apuntar_gastos">Recordarme apuntar gastos</string>
     <string name="mas_datos">Datos</string>
     <string name="mas_pdf_de_pagos_del_mes">PDF de pagos del mes</string>
-    <string name="mas_csv_para_excel">CSV para Excel</string>
-    <string name="mas_preferencias">Preferencias</string>
-    <string name="mas_tema_oscuro">Tema oscuro</string>
-    <string name="mas_igual_que_el_sistema">Igual que el sistema</string>
-    <string name="mas_avisos_de_pagos_fijos">Avisos de pagos fijos</string>
-    <string name="mas_antes_de_cada_cargo">Antes de cada cargo</string>
-    <string name="mas_avisos_de_limites_del_presupuesto">Avisos de límites del presupuesto</string>
+    <string name="mas_antes_de_cada_cargo">Antes de cada pago, cargo o aportación</string>
     <string name="mas_al_llegar_al_80_o_pasarse" formatted="false">Al llegar al 80 % o pasarse</string>
-    <string name="mas_android_no_deja_mostrar">Android no deja mostrar notificaciones de Save the Money: los avisos no se verán hasta que las actives en Ajustes.</string>
+    <string name="mas_android_no_deja_mostrar">Android no deja mostrar avisos</string>
     <string name="mas_recordatorios">Recordatorios</string>
     <string name="mas_hora">Hora</string>
-    <string name="mas_a_las_00">A las %1$s:00</string>
-    <string name="mas_resumen_semanal_los_lunes">Resumen semanal los lunes</string>
-    <string name="mas_a_las_9_00_con_la">A las 9:00, con la semana anterior</string>
     <string name="mas_vista">Vista</string>
-    <string name="mas_modo_incognito">Modo incógnito</string>
-    <string name="mas_oculta_los_importes_tambien_con_el">Oculta los importes; también con el ojo del Resumen</string>
     <string name="mas_sin_centimos">Sin céntimos</string>
-    <string name="mas_1_235_en_vez_de_1">1.235 € en vez de 1.234,56 €</string>
     <string name="mas_mostrar_en_los_ingresos">Mostrar + en los ingresos</string>
     <string name="mas_ingresos_en_verde">Ingresos en verde</string>
-    <string name="mas_en_las_listas_de_movimientos">En las listas de movimientos</string>
     <string name="mas_solo_en_este_dispositivo_los_pdf">Sólo en este dispositivo. Los PDF y CSV llevan siempre los importes completos.</string>
     <string name="mas_cambiar_la_contrasena">Cambiar la contraseña</string>
     <string name="mas_contrasena_cambiada_esta_sesion">Contraseña cambiada. Esta sesión sigue abierta; en tus otros dispositivos tendrás que volver a entrar.</string>
-    <string name="mas_pide_la_contrasena_actual_al">Pide la contraseña actual. Al cambiarla se cierra la sesión en tus otros dispositivos.</string>
     <string name="mas_borrar_mi_cuenta">Borrar mi cuenta</string>
-    <string name="mas_borra_tu_usuario_y_todo_lo">Borra tu usuario y todo lo que has apuntado. Pide la contraseña y no se puede deshacer.</string>
-    <string name="mas_cambiar">Cambiar</string>
     <string name="mas_contrasena_actual">Contraseña actual</string>
     <string name="mas_nueva_contrasena">Nueva contraseña</string>
-    <string name="mas_repite_la_nueva_contrasena">Repite la nueva contraseña</string>
     <string name="mas_borrar_mi_cuenta_para_siempre">Borrar mi cuenta para siempre</string>
     <plurals name="mas_importar_movimientos">
         <item quantity="one">Importar %1$d movimiento</item>
         <item quantity="many">Importar %1$d movimientos</item>
         <item quantity="other">Importar %1$d movimientos</item>
     </plurals>
-    <string name="mas_aviso_borrar_cuenta">Se borrarán tu usuario y todo lo que has apuntado, en todos tus hogares. Un hogar en el que estés solo se borra; si eres el propietario de uno con más miembros, pasa al miembro más antiguo. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes.</string>
+    <string name="mas_aviso_borrar_cuenta">Un hogar en el que estés solo se borra. Si eres el propietario de uno con más miembros, pasa al miembro más antiguo.</string>
+    <string name="mas_apariencia_y_vista">Apariencia y vista</string>
+    <string name="mas_apariencia_detalle">Tema, céntimos e importes ocultos</string>
+    <string name="mas_avisos_y_recordatorios">Avisos y recordatorios</string>
+    <string name="mas_avisos_detalle">Pagos, límites y resumen semanal</string>
+    <string name="mas_seguridad_detalle">Bloqueo y contraseña</string>
+    <string name="mas_categorias_detalle">%1$d de gasto y %2$d de ingreso</string>
+    <string name="mas_datos_detalle">Importar, exportar y PDF de pagos</string>
+    <string name="mas_sesion_iniciada_como">Sesión iniciada como %1$s</string>
+    <string name="mas_tema_ayuda">Se guarda en tu perfil. «Automático» sigue al dispositivo.</string>
+    <string name="mas_tambien_con_el_ojo">También con el ojo del panel</string>
+    <string name="mas_avisos">Avisos</string>
+    <string name="mas_pagos_fijos">Pagos fijos</string>
+    <string name="mas_limites_del_presupuesto">Límites del presupuesto</string>
+    <string name="mas_apuntar_gastos">Apuntar gastos</string>
+    <string name="mas_resumen_semanal">Resumen semanal</string>
+    <string name="mas_los_lunes_a_las_9">Los lunes a las 9:00</string>
+    <string name="mas_los_lanza_este_dispositivo">Los lanza este dispositivo.</string>
+    <string name="mas_no_los_veras_hasta">No los verás hasta que los actives en los ajustes del teléfono.</string>
+    <string name="mas_abrir_ajustes_del_telefono">Abrir ajustes del teléfono</string>
+    <string name="mas_cambiar_contrasena">Cambiar contraseña</string>
+    <string name="mas_al_menos_caracteres">Al menos %1$d caracteres.</string>
+    <string name="mas_repite_la_nueva">Repite la nueva</string>
+    <string name="mas_al_cambiarla">Al cambiarla se cierra la sesión en tus otros dispositivos.</string>
+    <string name="mas_importar_csv">Importar CSV del banco</string>
+    <string name="mas_tu_eliges_que_filas">Tú eliges qué filas entran</string>
+    <string name="mas_exportar_csv">Exportar CSV para Excel</string>
+    <string name="mas_todos_tus_movimientos">Todos tus movimientos</string>
+    <string name="mas_suscripciones_y_esenciales">Suscripciones y gastos esenciales</string>
+    <string name="mas_los_archivos_se_crean_aqui">Los archivos se crean aquí. Solo salen si tú los compartes.</string>
+    <string name="mas_csv_creado">CSV creado</string>
+    <string name="mas_compartir">Compartir</string>
+    <string name="mas_no_se_puede_deshacer">No se puede deshacer</string>
+    <string name="mas_si_quieres_una_copia">Si quieres una copia, exporta antes el CSV.</string>
+    <string name="mas_se_borran_tu_usuario">Se borran tu usuario y todo lo que has apuntado, en todos tus hogares</string>
 
     <!-- hogares_anteriores -->
     <string name="hogares_anteriores_ya_no_estas_en">Ya no estás en %1$s</string>
     <string name="hogares_anteriores_lo_tuyo_se_guarda">Lo tuyo se guarda hasta el %1$s. Después se borra.</string>
     <string name="hogares_anteriores_exportar">Exportar mis movimientos</string>
+    <plurals name="hogares_anteriores_disponibles">
+        <item quantity="one">%1$d disponible</item>
+        <item quantity="many">%1$d disponibles</item>
+        <item quantity="other">%1$d disponibles</item>
+    </plurals>
+    <string name="hogares_anteriores_hogares_anteriores">Hogares anteriores</string>
 
     <!-- categorias -->
     <string name="categorias_categorias">Categorías</string>
-    <string name="categorias_anadir_categoria">Añadir categoría</string>
     <string name="categorias_gastos">Gastos</string>
     <string name="categorias_ingresos">Ingresos</string>
     <string name="categorias_sin_grupo">Sin grupo</string>
     <string name="categorias_borrar">¿Borrar «%1$s»?</string>
-    <string name="categorias_movimientos_recientes_se_quedaran">%1$s movimientos recientes se quedarán sin categoría.</string>
-    <string name="categorias_no_hay_movimientos_recientes_con">No hay movimientos recientes con esta categoría.</string>
+    <plurals name="categorias_la_usan">
+        <item quantity="one">La usa %1$d movimiento reciente. Se quedará sin categoría y su límite desaparece.</item>
+        <item quantity="many">La usan %1$d movimientos recientes. Se quedarán sin categoría y su límite desaparece.</item>
+        <item quantity="other">La usan %1$d movimientos recientes. Se quedarán sin categoría y su límite desaparece.</item>
+    </plurals>
     <string name="categorias_editar_categoria">Editar categoría</string>
     <string name="categorias_nueva_categoria">Nueva categoría</string>
-    <string name="categorias_reordenar">Reordenar</string>
+    <string name="categorias_borrar_categoria">Borrar categoría</string>
+    <string name="categorias_no_hay">No hay categorías</string>
+    <string name="categorias_crea_la_primera">Crea la primera para ordenar tus gastos.</string>
+    <string name="categorias_grupo_del_presupuesto">Grupo del presupuesto</string>
+    <string name="categorias_icono">Icono</string>
+    <string name="categorias_los_movimientos_se_quedan">Los movimientos que la usen se quedarán sin categoría y su límite desaparece.</string>
 
     <!-- importar_csv -->
     <string name="importar_csv_importar_del_banco">Importar del banco</string>
@@ -1061,10 +1090,13 @@
 
     <!-- borrar_datos -->
     <string name="borrar_datos_escribe_para_confirmar">Escribe «%1$s» para confirmar</string>
-    <string name="borrar_datos_borrar_lo_que_creaste">¿Borrar lo que creaste?</string>
-    <string name="borrar_datos_borra_lo_que_creaste_tu_cuentas">Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Esta acción no se puede deshacer.</string>
     <string name="borrar_datos_palabra">borrar</string>
     <string name="borrar_datos_borrar_datos_y_empezar_de_cero">Borrar datos y empezar de cero</string>
+    <string name="borrar_datos_empezar_de_cero">Empezar de cero</string>
+    <string name="borrar_datos_borrar_todo">Borrar todo</string>
+    <string name="borrar_datos_exportar_csv">Exportar CSV</string>
+    <string name="borrar_datos_se_borra_lo_que_creaste">Se borra lo que creaste en «%1$s»</string>
+    <string name="borrar_datos_que_se_borra">Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.</string>
 
     <!-- detalle_movimiento -->
     <string name="detalle_movimiento_duplicar">Duplicar</string>
@@ -1075,14 +1107,14 @@
     <string name="aportar_sacar_dinero_de_la_meta">Sacar dinero de la meta</string>
 
     <!-- pagos_del_mes -->
-    <string name="pagos_del_mes_pagos_del_mes">Pagos del mes</string>
     <string name="pagos_del_mes_este_mes">Este mes</string>
     <string name="pagos_del_mes_el_mes_que_viene">El mes que viene</string>
-    <string name="pagos_del_mes_pagos_de">Pagos de %1$s</string>
     <string name="pagos_del_mes_quedan_por_pagar">Quedan %1$s por pagar</string>
     <string name="pagos_del_mes_no_hay_pagos_fijos_este_mes">No hay pagos fijos este mes. Añádelos en Pagos fijos.</string>
     <string name="pagos_del_mes_crear_pdf">Crear PDF</string>
     <string name="pagos_del_mes_salen_los_cargos_de_suscripciones">Salen los cargos de suscripciones y gastos esenciales de Pagos fijos. El PDF se crea en este dispositivo.</string>
+    <string name="pagos_del_mes_pdf_de_pagos">PDF de pagos</string>
+    <string name="pagos_del_mes_total_de">Total de %1$s</string>
 
     <!-- escaner_qr -->
     <string name="escaner_qr_sin_permiso_de_camara_no_se">Sin permiso de cámara no se puede escanear. Puedes escribir el código a mano.</string>
@@ -1266,6 +1298,21 @@
     <string name="icono_trabajo">Trabajo</string>
     <string name="icono_regalo">Regalo</string>
     <string name="icono_otro">Otro</string>
+    <string name="icono_actual">Icono actual</string>
+    <string name="icono_autobus">Autobús</string>
+    <string name="icono_avion">Avión</string>
+    <string name="icono_bandera">Bandera</string>
+    <string name="icono_carrito">Carrito</string>
+    <string name="icono_corazon">Corazón</string>
+    <string name="icono_cubiertos">Cubiertos</string>
+    <string name="icono_escudo">Escudo</string>
+    <string name="icono_etiqueta">Etiqueta</string>
+    <string name="icono_gotas">Gotas</string>
+    <string name="icono_maletin">Maletín</string>
+    <string name="icono_paraguas">Paraguas</string>
+    <string name="icono_periodico">Periódico</string>
+    <string name="icono_pesa">Pesa</string>
+    <string name="icono_rayo">Rayo</string>
 
     <!-- calendario -->
     <string name="calendario_inversion">Inversión</string>
@@ -1478,6 +1525,7 @@
     <string name="bloqueo_pedir_huella_cara_o_codigo">Pedir huella, cara o código</string>
     <string name="bloqueo_al_abrir_y_al_volver_tras">Al abrir y al volver tras más de un minuto</string>
     <string name="bloqueo_configura_un_bloqueo_de_pantalla">Configura un bloqueo de pantalla en el dispositivo para usarlo</string>
+    <string name="bloqueo_bloqueo">Bloqueo</string>
 
     <!-- avisos -->
     <string name="avisos_canal">Avisos</string>

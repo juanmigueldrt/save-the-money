@@ -64,6 +64,9 @@ class NavTest {
             Route.Comparar(ComparisonFilter.Both),
             Route.FormJunta(),
             Route.FormJunta("j1", orden = true),
+            Route.BorrarCuenta,
+            Route.FormCategoria(ingreso = true),
+            Route.FormCategoria("c1"),
         )
         rutas.forEach(nav::go)
 
@@ -109,6 +112,7 @@ class NavTest {
         51 -> "51|l1|IOwe"
         55 -> "55|j1|true"
         57 -> "57|Income"
+        66 -> "66|c1|true"
         else -> "$n|x1"
     }
 }

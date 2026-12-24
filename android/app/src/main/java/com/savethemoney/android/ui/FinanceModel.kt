@@ -633,6 +633,18 @@ fun iconoCategoria(category: BudgetCategory?): Icono = when (category?.icon) {
     "chart.line.uptrend.xyaxis" -> StmIcons.trendingUp
     "creditcard" -> StmIcons.creditCard
     "arrow.left.arrow.right" -> StmIcons.syncAlt
+    "bus" -> Iconos.bus
+    "tv" -> Iconos.tv
+    "dumbbell" -> Iconos.dumbbell
+    "gift" -> Iconos.gift
+    "heart" -> Iconos.heart
+    "drop" -> Iconos.droplets
+    "wifi" -> Iconos.wifi
+    "cloud" -> Iconos.cloud
+    "briefcase" -> Iconos.briefcase
+    "umbrella" -> Iconos.umbrella
+    "flag" -> Iconos.flag
+    "newspaper" -> Iconos.newspaper
     else -> StmIcons.category
 }
 

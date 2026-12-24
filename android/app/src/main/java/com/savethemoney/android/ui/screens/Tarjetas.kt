@@ -110,7 +110,8 @@ private fun DosLados(uno: @Composable (Modifier) -> Unit, otro: @Composable () -
 
 /** Un aviso que no tapa la pantalla. TalkBack lo lee al salir. */
 @Composable
-internal fun AvisoAbajo(texto: String) = Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(texto) }
+internal fun AvisoAbajo(texto: String, accion: String? = null, onAccion: (() -> Unit)? = null) =
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(texto, accion, onAction = onAccion) }
 
 /** «Más opciones» de una tarjeta: archivarla o borrarla. */
 @Composable

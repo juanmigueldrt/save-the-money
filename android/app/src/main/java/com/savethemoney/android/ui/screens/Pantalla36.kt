@@ -2,38 +2,37 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MonthlyBills
+import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.compartir
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.escribirPdfPagos
 import com.savethemoney.android.ui.ficheroExportar
 import com.savethemoney.android.ui.rememberAction
@@ -43,61 +42,67 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
-/** Pagos del mes (no está en el diseño, sí en iOS): resumen y PDF para compartir o imprimir. */
+/** 36 PDF de pagos: los cargos del mes, cómo va cada uno y el PDF para compartir o imprimir. */
 @Composable
 fun Pantalla36(nav: Nav) {
     val finance = LocalSession.current.finance ?: return
-    val c = Stm.colors
     val context = LocalContext.current
     val resources = LocalResources.current
     val hoy = finance.today()
-    var offset by remember { mutableIntStateOf(0) }
-    val mes = YearMonth.from(hoy).plusMonths(offset.toLong())
+    var siguiente by rememberSaveable { mutableStateOf(false) }
+    val mes = YearMonth.from(hoy).plusMonths(if (siguiente) 1 else 0)
     val bills = MonthlyBills(finance.planning.series, mes, finance.accounts)
+    val estados = finance.planning.schedule.between(mes.atDay(1), mes.atEndOfMonth()).associate { (it.series.id to it.due) to it.status }
     val action = rememberAction()
     StmScreen(
-        topBar = { TopBar(stringResource(R.string.pagos_del_mes_pagos_del_mes), onNav = nav::back) },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        topBar = { CabeceraInterna(stringResource(R.string.pagos_del_mes_pdf_de_pagos), nav::back) },
+        bottomBar = {
+            PieAccion(stringResource(R.string.pagos_del_mes_crear_pdf), enabled = bills.lines.isNotEmpty() && !action.busy) {
+                action.run {
+                    val fichero = ficheroExportar(context, bills.fileName)
+                    withContext(Dispatchers.IO) { escribirPdfPagos(bills, finance.household.name, hoy, fichero, resources) }
+                    compartir(context, fichero, "application/pdf")
+                }
+            }
+        },
+        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
     ) {
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Segmented(listOf(stringResource(R.string.pagos_del_mes_este_mes), stringResource(R.string.pagos_del_mes_el_mes_que_viene)), offset, { offset = it })
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Segmentos(listOf(stringResource(R.string.pagos_del_mes_este_mes), stringResource(R.string.pagos_del_mes_el_mes_que_viene)), if (siguiente) 1 else 0) { siguiente = it == 1 }
             StmCard {
-                Text(stringResource(R.string.pagos_del_mes_pagos_de, Fechas.mes(mes.atDay(1))), style = StmType.labelMedium, color = c.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text(Money.format(bills.total), style = StmType.titleLarge, color = c.onSurface)
-                if (offset == 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(-finance.planning.schedule.month(mes).openTotal)), style = StmType.bodySmall, color = c.onSurfaceVariant)
+                Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.pagos_del_mes_total_de, Fechas.mes(mes.atDay(1))), style = StmType.detalle, color = Stm.tokens.texto2)
+                    Text(Money.format(bills.total), style = StmType.cifraGrande, color = Stm.tokens.texto)
+                    if (!siguiente) Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(-finance.planning.schedule.month(mes).openTotal)), style = StmType.detalle, color = Stm.tokens.texto2)
                 }
             }
             if (bills.lines.isEmpty()) {
-                Text(stringResource(R.string.pagos_del_mes_no_hay_pagos_fijos_este_mes), style = StmType.bodyMedium, color = c.onSurfaceVariant)
+                Ayuda(stringResource(R.string.pagos_del_mes_no_hay_pagos_fijos_este_mes))
             } else {
-                ListCard {
-                    bills.lines.forEachIndexed { i, l ->
-                        if (i > 0) Divider()
-                        ListItem(
-                            l.name, listOfNotNull(stringResource(R.string.comun_dia_de_mes, l.due.dayOfMonth, Fechas.mes(l.due)), l.accountName).joinToString(" · "),
-                            trailingText = Money.format(l.amount),
-                        )
-                    }
-                }
+                Grupo(null, *bills.lines.map { l -> @Composable { FilaDelPdf(l, estados[l.seriesId to l.due]) } }.toTypedArray())
             }
-            Btn(
-                stringResource(R.string.pagos_del_mes_crear_pdf),
-                {
-                    action.run {
-                        val fichero = ficheroExportar(context, bills.fileName)
-                        withContext(Dispatchers.IO) { escribirPdfPagos(bills, finance.household.name, hoy, fichero, resources) }
-                        compartir(context, fichero, "application/pdf")
-                    }
-                },
-                Modifier.fillMaxWidth(), large = true, enabled = bills.lines.isNotEmpty() && !action.busy,
-            )
-            Text(
-                stringResource(R.string.pagos_del_mes_salen_los_cargos_de_suscripciones),
-                style = StmType.bodySmall, color = c.onSurfaceVariant,
-            )
+            Ayuda(stringResource(R.string.pagos_del_mes_salen_los_cargos_de_suscripciones))
         }
     }
+}
+
+/** Un cargo. Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
+@Composable
+private fun FilaDelPdf(linea: MonthlyBills.Line, estado: PaymentStatus?) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 68.dp).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp),
+    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    val grande = letraGrande()
+    val importe = @Composable {
+        Text(Money.format(linea.amount), style = StmType.cuerpoFuerte, color = t.texto)
+        if (estado != null) Etiqueta(estado)
+    }
+    Text("${linea.due.dayOfMonth}", Modifier.widthIn(min = 24.dp), style = StmType.cuerpoFuerte, color = t.texto2)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (grande) 4.dp else 0.dp)) {
+        Text(linea.name, style = StmType.cuerpoFuerte, color = t.texto)
+        linea.accountName?.let { Text(it, style = StmType.detalle, color = t.texto2) }
+        if (grande) importe()
+    }
+    if (!grande) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { importe() }
 }

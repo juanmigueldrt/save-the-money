@@ -484,7 +484,7 @@ private fun Casilla(pagado: Boolean, enCurso: Boolean, nombre: String, onMarca: 
 
 /** «Estado»: icono y palabra; el color solo acompaña. [texto] cambia la palabra. */
 @Composable
-private fun Etiqueta(estado: PaymentStatus, texto: String? = null) {
+internal fun Etiqueta(estado: PaymentStatus, texto: String? = null) {
     val t = Stm.tokens
     val (icono, rotulo) = when (estado) {
         PaymentStatus.Paid -> Iconos.check to R.string.pagos_pagado

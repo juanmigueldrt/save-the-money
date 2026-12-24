@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +46,12 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.titulo
 
-/** Una sección de «Más». */
-private class Seccion(val icono: Icono, val nombre: String, val detalle: String, val route: Route)
+/** Una sección de «Más» o de «Ajustes». */
+internal class Seccion(val icono: Icono, val nombre: String, val detalle: String, val abre: (Nav) -> Unit) {
+    constructor(icono: Icono, nombre: String, detalle: String, route: Route) : this(icono, nombre, detalle, { it.go(route) })
+}
 
 /** 30 Más: las secciones que no están en la barra; los ajustes, en el botón de arriba. */
 @Composable
@@ -130,10 +134,10 @@ private fun comparacion(finance: FinanceModel): String? {
 }
 
 @Composable
-private fun Secciones(nav: Nav, vararg secciones: Seccion) =
+internal fun Secciones(nav: Nav, vararg secciones: Seccion) =
     Column(Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).padding(horizontal = 16.dp, vertical = 4.dp)) {
         secciones.forEachIndexed { i, s ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
-            FilaGrande(s.icono, s.nombre, s.detalle, flecha = true) { nav.go(s.route) }
+            FilaGrande(s.icono, s.nombre, s.detalle, flecha = true) { s.abre(nav) }
         }
     }
