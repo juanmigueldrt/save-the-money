@@ -52,7 +52,6 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
-import com.savethemoney.android.ui.MovementForm
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
@@ -83,19 +82,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
-
-/**
- * Lo que trae escrito el formulario 07 al abrirse con [route]. El pago de una tarjeta lleva su próximo cargo y su nombre
- * de ahora, no los de cuando se tocó el botón.
- */
-internal fun formularioMovimiento(finance: FinanceModel, route: Route.FormMovimiento, movement: Movement?): MovementForm {
-    val tarjeta = finance.account(route.toAccountId)?.takeIf { route.cardPayment }
-    return MovementForm(
-        movement, route.accountId, route.transfer, route.toAccountId,
-        amountMinor = tarjeta?.let(finance.cards::summary)?.next?.amount?.takeIf { it > 0 },
-        description = tarjeta?.let { "Pago de ${it.name}" }.orEmpty(),
-    )
-}
 
 // ───────────────────────── Piezas de estas pantallas ─────────────────────────
 

@@ -42,7 +42,7 @@ class NavTest {
         val nav = Nav(Route.Inicio)
         val rutas = listOf(
             Route.Cuenta("a1"),
-            Route.FormMovimiento(accountId = "a1", transfer = true, toAccountId = "t1", cardPayment = true),
+            Route.FormMovimiento(accountId = "a1", transfer = true, toAccountId = "t1"),
             Route.FormMovimiento(movementId = "m1"),
             Route.FormMovimiento(),
             Route.FormMovimiento(income = true),

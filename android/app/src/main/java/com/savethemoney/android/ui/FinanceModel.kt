@@ -50,8 +50,6 @@ data class MovementForm(
     val accountId: String? = null,
     val transfer: Boolean = false,
     val toAccountId: String? = null,
-    val amountMinor: Long? = null,
-    val description: String = "",
 )
 
 /** Cuentas, saldos, categorías y movimientos del hogar abierto (FinanceModel de iOS). */

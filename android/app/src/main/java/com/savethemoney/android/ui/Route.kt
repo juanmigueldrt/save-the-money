@@ -27,18 +27,16 @@ sealed class Route(val screen: Int) {
 
     /**
      * Nuevo o editar movimiento. [movementId] edita ese; si no, [accountId] es la cuenta preelegida y, en una transferencia,
-     * [toAccountId] la de destino. [cardPayment]: el pago de la tarjeta [toAccountId], con su próximo cargo ya escrito.
-     * [income]: el nuevo empieza como ingreso.
+     * [toAccountId] la de destino. [income]: el nuevo empieza como ingreso.
      */
     data class FormMovimiento(
         val movementId: String? = null,
         val accountId: String? = null,
         val transfer: Boolean = false,
         val toAccountId: String? = null,
-        val cardPayment: Boolean = false,
         val income: Boolean = false,
     ) : Route(7) {
-        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$cardPayment", "$income")
+        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$income")
     }
     data class AccionesMovimiento(val movementId: String) : Route(8) {
         override val args get() = listOf(movementId)
@@ -182,7 +180,7 @@ sealed class Route(val screen: Int) {
                 4 -> Inicio
                 5 -> Movimientos
                 6 -> Cuenta(a[0]!!)
-                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict(), a[5]!!.toBooleanStrict())
+                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict())
                 8 -> AccionesMovimiento(a[0]!!)
                 9 -> FormCuenta(a[0], a[1]?.let(AccountKind::valueOf))
                 10 -> Tarjetas

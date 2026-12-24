@@ -184,13 +184,16 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
     }
 }
 
-/** Añade « €» detrás de lo escrito, sin dejar poner ahí el cursor. */
-internal val ConEuro = VisualTransformation { texto ->
+/** Añaden « €» o « %» detrás de lo escrito, sin dejar poner ahí el cursor. */
+internal val ConEuro = conSufijo(" €")
+internal val ConPorCiento = conSufijo("\u00A0%")
+
+private fun conSufijo(sufijo: String) = VisualTransformation { texto ->
     if (texto.isEmpty()) {
         TransformedText(texto, OffsetMapping.Identity)
     } else {
         TransformedText(
-            AnnotatedString("${texto.text} €"),
+            AnnotatedString(texto.text + sufijo),
             object : OffsetMapping {
                 override fun originalToTransformed(offset: Int) = offset
                 override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(texto.length)

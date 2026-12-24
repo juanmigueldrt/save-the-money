@@ -1,262 +1,347 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CardInstallment
+import com.savethemoney.android.data.CardPaymentMode
+import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CreditCardCalculator
+import com.savethemoney.android.data.CreditCardSummary
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementText
+import com.savethemoney.android.data.TransferDraft
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.CreditCardModel
 import com.savethemoney.android.ui.Fechas
+import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.Progress
-import com.savethemoney.android.ui.components.SectionHeader
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Alerta
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.tap
-import com.savethemoney.android.ui.iconoCategoria
-import com.savethemoney.android.ui.icons.Icono
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
 
-/** Aviso de abonos sin categoría: no se sabe si son un pago de la tarjeta o una devolución. */
-@Composable private fun avisoAbonos(n: Int) =
-    pluralStringResource(R.plurals.tarjeta_hay_abonos_sin_categoria_sin, n, n)
+/** Lo que se abre encima de una tarjeta. */
+private enum class Encima { Pago, Borrar }
 
-/** Aviso de aplazados cuya compra no se ha podido cargar: sin ella no se sabe la cuota ni el capital. */
-@Composable private fun avisoAplazados(n: Int) =
-    pluralStringResource(R.plurals.tarjeta_no_se_han_podido_cargar_las, n, n)
+/** Del extracto abierto se enseñan estos; el resto, en la pantalla de la cuenta. */
+private const val DEL_EXTRACTO = 8
 
-/** Aviso de que los extractos sin cobrar tienen más movimientos de los que se cargan de una vez. */
-@Composable private fun avisoRecortados() =
-    stringResource(R.string.tarjeta_los_extractos_sin_cobrar_tienen, CreditCardModel.CYCLE_LIMIT)
-
-private class Cargo11(val fecha: String, val detalle: String, val importe: String)
-
-private class Plazo11(val icono: Icono, val titulo: String, val plazo: String, val quedan: String, val importe: String, val cuota: String, val onClick: () -> Unit)
-
-/** Lo común del detalle. Los huecos llevan lo que iOS tiene y el diseño no dibuja. */
-@Composable
-private fun Detalle11(
-    nav: Nav, cuenta: Account?, nombre: String, rango: String, gastado: String, fraccion: Float, alerta: Boolean, cargos: List<Cargo11>, plazos: List<Plazo11>,
-    onAplazar: (() -> Unit)?, snackbar: String? = null, trasExtracto: @Composable ColumnScope.() -> Unit = {},
-    trasCalendario: @Composable ColumnScope.() -> Unit = {}, trasAplazados: @Composable ColumnScope.() -> Unit = {},
-) {
-    val c = Stm.colors
-    StmScreen(topBar = { DetalleBar(nav, cuenta, nombre) }, snackbar = snackbar?.let { e -> { Snackbar(e) } }) {
-        StmCard {
-            Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.tarjeta_extracto_abierto), Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
-                Text(rango, style = StmType.bodyMedium, color = c.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp)) {
-                Text(stringResource(R.string.tarjeta_gastado_este_ciclo), Modifier.weight(1f).alignByBaseline(), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                Text(gastado, Modifier.alignByBaseline(), style = StmType.titleLarge, color = c.onSurface)
-            }
-            Spacer(Modifier.height(12.dp))
-            if (alerta) Progress(fraccion, color = c.error) else Progress(fraccion)
-        }
-        trasExtracto()
-        Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.tarjeta_calendario_de_cargos))
-        ListCard {
-            cargos.forEachIndexed { i, cargo ->
-                if (i > 0) Divider()
-                Cargo(cargo.fecha, cargo.detalle, cargo.importe, next = i == 0)
-            }
-        }
-        trasCalendario()
-        Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.tarjeta_compras_aplazadas), stringResource(R.string.tarjeta_aplazar), onAplazar)
-        if (plazos.isNotEmpty()) {
-            ListCard {
-                plazos.forEachIndexed { i, plazo ->
-                    if (i > 0) Divider()
-                    // Elemento de tres líneas: el icono y el importe van arriba, no centrados.
-                    Row(Modifier.fillMaxWidth().tap(onClick = plazo.onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp)) {
-                        LeadIcon(plazo.icono)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(plazo.titulo, style = StmType.bodyLarge, color = c.onSurface)
-                            Text(plazo.plazo, style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                            Text(plazo.quedan, style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(plazo.importe, style = StmType.labelLarge, color = c.onSurface)
-                            Text(plazo.cuota, style = StmType.bodySmall, color = c.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-        trasAplazados()
-    }
-}
-
-/** 11 Detalle de tarjeta: extracto abierto, calendario de cargos y compras aplazadas. */
+/** 11 Una tarjeta: próximo cargo, uso, calendario de cargos, compras a plazos, de dónde se paga y el extracto abierto. */
 @Composable
 fun Pantalla11(nav: Nav, cardId: String?) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val cards = finance.cards
-    val c = Stm.colors
-    val cuenta = cards.card(cardId) ?: return NoEncontrado(nav)
-    val s = cards.summary(cuenta)
-    if (s == null) {
-        StmScreen(topBar = { DetalleBar(nav, cuenta, cuenta.name) }) {
-            StmCard {
-                Text(stringResource(R.string.tarjeta_pon_el_limite_el_dia_del), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
-                Btn(stringResource(R.string.tarjeta_configurar_tarjeta), { nav.go(Route.CondicionesTarjeta(cuenta.id)) })
+    val action = rememberAction()
+    var encima by rememberSaveable { mutableStateOf<Encima?>(null) }
+    val cuenta = rememberTarjeta(cardId, cards, action.busy)
+    if (cuenta == null) {
+        if (cards.isLoaded) return NoEncontrado(nav)
+        return StmScreen(topBar = { CabeceraInterna(stringResource(R.string.tarjetas_tarjetas), nav::back) }, destino = Destino(Tab.Mas, nav)) { TarjetasSinCargar(finance) }
+    }
+    val resumen = cards.summary(cuenta)
+    StmScreen(
+        topBar = {
+            CabeceraInterna(cuenta.name, nav::back) {
+                BotonIcono(Iconos.settings2, stringResource(R.string.condiciones_tarjeta_condiciones), { nav.go(Route.CondicionesTarjeta(cuenta.id)) }, tipo = TipoBoton.Tarjeta)
+                MenuTarjeta(
+                    enabled = !action.busy,
+                    onArchivar = {
+                        action.run {
+                            finance.updateAccount(cuenta.copy(archivedAt = Instant.now().toString()))
+                            nav.back()
+                        }
+                    },
+                    onBorrar = { encima = Encima.Borrar },
+                )
             }
-        }
-        return
-    }
-    val inicio = s.terms.cycleStart(s.openStatement)
-    val fin = s.openStatement.minusDays(1)
-    val resources = LocalResources.current
-    val rango = stringResource(R.string.tarjeta_del_al, (if (inicio.month == fin.month) "${inicio.dayOfMonth}" else Fechas.corto(inicio)), Fechas.corto(fin))
-    val compras = cards.movements(cuenta)
-    val aplazables = cards.deferrable(cuenta)
-    val planes = cards.plans(cuenta)
-    val plazos = planes.mapNotNull { plan ->
-        val m = compras.firstOrNull { it.id == plan.movementId } ?: return@mapNotNull null
-        val quedan = CreditCardCalculator.remainingInstallments(plan, m, s)
-        Plazo11(
-            iconoCategoria(finance.category(m.categoryId)), MovementText.display(m.description), stringResource(R.string.tarjeta_meses_tin, plan.months, tasa(plan.rate)),
-            if (quedan == 0) stringResource(R.string.tarjeta_pagada) else pluralStringResource(R.plurals.tarjeta_quedan_cuotas, quedan, quedan),
-            Money.format(-m.amountMinor), stringResource(R.string.tarjeta_mes, Money.format(CardInstallment.payment(-m.amountMinor, plan.months, plan.rate))),
-        ) {
-            nav.go(Route.AplazarCompra(cuenta.id, m.id))
-        }
-    }
-    val nota = @Composable { texto: String, color: Color ->
-        Spacer(Modifier.height(8.dp))
-        Text(texto, style = StmType.bodySmall, color = color)
-    }
-    val retraso = when (s.terms.paymentDelayMonths) {
-        0 -> stringResource(R.string.tarjeta_extracto_se_cobra_ese_mes, s.terms.statementDay, s.terms.paymentDay)
-        1 -> stringResource(R.string.tarjeta_extracto_se_cobra_mes_siguiente, s.terms.statementDay, s.terms.paymentDay)
-        else -> stringResource(R.string.tarjeta_extracto_se_cobra_meses_despues, s.terms.statementDay, s.terms.paymentDay, s.terms.paymentDelayMonths)
-    }
-    Detalle11(
-        nav, cuenta, cuenta.name, rango, Money.format(s.spentThisCycle), s.usedFraction.barra(), s.isOverAlert,
-        s.payments.map { p ->
-            Cargo11(fechaLarga(p.due, resources), desglose(p, s.terms.paymentMode, resources).replaceFirstChar(Char::uppercase).let { if (p.isEstimate) stringResource(R.string.tarjeta_cargo_estimado, it) else it }, Money.format(p.amount))
         },
-        plazos,
-        onAplazar = if (aplazables.isEmpty()) null else ({ nav.go(Route.AplazarCompra(cuenta.id)) }),
-        snackbar = cards.error,
-        trasExtracto = {
-            val alerta = s.terms.alertPercent
-            if (s.isOverAlert && alerta != null) nota(stringResource(R.string.tarjeta_has_pasado_del_del_limite_te, alerta, Money.format(s.available)), c.error)
-            if (s.uncategorizedCredits.isNotEmpty()) nota(avisoAbonos(s.uncategorizedCredits.size), c.error)
-            if (s.unresolvedInstallments.isNotEmpty()) nota(avisoAplazados(s.unresolvedInstallments.size), c.error)
-            if (s.movementsTruncated) nota(avisoRecortados(), c.error)
-        },
-        trasCalendario = {
-            nota(retraso, c.onSurfaceVariant)
-            if (s.terms.paymentMode.isRevolving) {
-                Spacer(Modifier.height(16.dp))
-                SectionHeader(stringResource(R.string.tarjeta_lo_que_cuesta_aplazar))
-                StmCard {
-                    Fila(stringResource(R.string.tarjeta_deuda_con_intereses_tin, tasa(s.terms.revolvingRate)), Money.format(s.revolvingBalance))
-                    Spacer(Modifier.height(8.dp))
-                    Fila(stringResource(R.string.tarjeta_intereses_en_cargos, s.payments.size), Money.format(s.interestInPayments))
-                    val fin = s.payoff
-                    if (fin != null) {
-                        nota(
-                            pluralStringResource(R.plurals.tarjeta_terminarias_de_pagar, fin.months, fin.months, Money.format(fin.interest)),
-                            c.onSurface,
-                        )
-                    } else if (s.revolvingBalance > 0) {
-                        nota(stringResource(R.string.tarjeta_la_cuota_no_llega_a_cubrir), c.error)
+        destino = Destino(Tab.Mas, nav),
+        // Con la hoja del pago abierta, el fallo sale en ella.
+        snackbar = (action.error?.takeIf { encima == null } ?: cards.error?.takeIf { cards.isLoaded })?.let { e -> { AvisoAbajo(e) } },
+        overlay = when (encima) {
+            null -> null
+            Encima.Pago -> {
+                { HojaPago(cuenta, resumen, finance, action) { encima = null } }
+            }
+            Encima.Borrar -> {
+                {
+                    DialogoConfirmar(
+                        stringResource(R.string.tarjetas_borrar_esta_tarjeta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null },
+                    ) {
+                        encima = null
+                        action.run {
+                            finance.deleteAccount(cuenta)
+                            nav.back()
+                        }
                     }
                 }
             }
         },
-        trasAplazados = {
-            if (planes.isEmpty()) {
-                nota(stringResource(R.string.tarjeta_las_compras_de_50_o_mas, tasa(s.terms.installmentRate)), c.onSurfaceVariant)
-            } else if (aplazables.isEmpty()) {
-                nota(stringResource(R.string.tarjeta_para_aplazar_otra_compra_tiene_que), c.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(16.dp))
-            StmCard {
-                val origen = finance.account(s.terms.payFromAccountId)
-                if (origen != null) {
-                    val saldo = finance.balance(origen)
-                    Fila(stringResource(R.string.tarjeta_se_paga_desde, origen.name), Money.format(saldo))
-                    val prox = s.next
-                    if (prox != null && saldo < prox.amount) nota(stringResource(R.string.tarjeta_no_llega_para_el_proximo_cargo, Money.format(prox.amount)), c.error)
-                } else {
-                    Text(stringResource(R.string.tarjeta_elige_en_condiciones_la_cuenta), style = StmType.bodyMedium, color = c.onSurfaceVariant)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                resumen != null -> Detalle(cuenta, resumen, finance, nav) {
+                    action.error = null
+                    encima = Encima.Pago
                 }
-                Spacer(Modifier.height(16.dp))
-                Btn(stringResource(R.string.tarjeta_apuntar_el_pago_de_la_tarjeta), {
-                    // El importe y el concepto los pone el formulario con los datos de la tarjeta al abrirse.
-                    nav.go(
-                        Route.FormMovimiento(
-                            accountId = origen?.id ?: finance.activeAccounts.firstOrNull { !it.kind.isLiability }?.id, transfer = true, toAccountId = cuenta.id,
-                            cardPayment = true,
-                        ),
-                    )
-                }, kind = BtnKind.Outlined)
-                nota(stringResource(R.string.tarjeta_el_pago_se_apunta_como), c.onSurfaceVariant)
+                !cards.isLoaded -> TarjetasSinCargar(finance)
+                else -> EstadoPantalla(
+                    Iconos.creditCard, stringResource(R.string.panel_faltan_datos_de_tu_tarjeta), stringResource(R.string.tarjeta_pon_el_limite_el_dia_del), stringResource(R.string.tarjeta_configurar_tarjeta),
+                ) { nav.go(Route.CondicionesTarjeta(cuenta.id)) }
             }
-        },
-    )
-}
-
-@Composable
-private fun Fila(texto: String, importe: String) {
-    val c = Stm.colors
-    Row(Modifier.fillMaxWidth()) {
-        Text(texto, Modifier.weight(1f).alignByBaseline(), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-        Spacer(Modifier.width(8.dp))
-        Text(importe, Modifier.alignByBaseline(), style = StmType.labelLarge, color = c.onSurface)
+        }
     }
 }
 
-/** Fila del calendario de cargos; el próximo va resaltado en secondary-container. */
+/** La tarjeta mientras exista. Al archivarla o borrarla sigue siendo la última que se vio hasta que [ocupado] acaba (como [rememberMovimiento]). */
 @Composable
-private fun Cargo(date: String, detail: String, amount: String, next: Boolean = false) {
-    val c = Stm.colors
-    ListItem(
-        date, detail, trailingText = amount, supportingLines = 2,
-        leading = {
-            if (next) LeadIcon(StmIcons.event) else LeadIcon(StmIcons.event, c.surfaceContainerHighest, c.onSurfaceVariant)
+private fun rememberTarjeta(id: String?, cards: CreditCardModel, ocupado: Boolean): Account? {
+    val ultima = remember(id) { arrayOfNulls<Account>(1) }
+    val actual = cards.card(id)
+    if (actual != null || !ocupado) ultima[0] = actual
+    return ultima[0]
+}
+
+@Composable
+private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel, nav: Nav, onPagar: () -> Unit) {
+    val resources = LocalResources.current
+    val proximo = s.next
+    val cierre = stringResource(R.string.tarjeta_el_extracto_se_cierra, fechaLarga(s.openStatement, resources))
+    val titulo = if (proximo == null) stringResource(R.string.comun_proximo_cargo) else stringResource(R.string.tarjeta_proximo_cargo_dia, fechaLarga(proximo.due, resources))
+    CargoDestacado(titulo, proximo?.amount ?: 0, cierre)
+    s.terms.alertPercent?.takeIf { s.isOverAlert }?.let {
+        val queda = if (s.available < 0) stringResource(R.string.tarjeta_lo_pasas_por, Money.format(-s.available)) else stringResource(R.string.tarjeta_te_quedan, Money.format(s.available))
+        Alerta(stringResource(R.string.tarjeta_has_pasado_del_limite, it), queda)
+    }
+    if (s.uncategorizedCredits.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_hay_abonos_sin_categoria_sin, s.uncategorizedCredits.size, s.uncategorizedCredits.size))
+    if (s.unresolvedInstallments.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_no_se_han_podido_cargar_las, s.unresolvedInstallments.size, s.unresolvedInstallments.size), error = true)
+    if (s.movementsTruncated) Alerta(stringResource(R.string.tarjeta_los_extractos_sin_cobrar_tienen, CreditCardModel.CYCLE_LIMIT), error = true)
+    StmCard { Uso(s) }
+    Cargos(s)
+    if (s.terms.paymentMode.isRevolving) CosteDeAplazar(s)
+    Plazos(cuenta, s, finance, nav)
+    PagaDesde(s, finance, onPagar)
+    ExtractoAbierto(cuenta, s, finance, nav)
+}
+
+@Composable
+private fun Cargos(s: CreditCardSummary) {
+    val resources = LocalResources.current
+    // Los últimos sin nada que cobrar no dicen nada.
+    val cargos = s.payments.dropLastWhile { it.amount == 0L }.ifEmpty { s.payments.take(1) }
+    Grupo(
+        stringResource(R.string.panel_proximos_cargos),
+        *cargos.map { p ->
+            @Composable {
+                val dia = fechaLarga(p.due, resources)
+                FilaDato(
+                    if (p.isEstimate) stringResource(R.string.tarjeta_cargo_estimado, dia) else dia, desglose(p, s.terms.paymentMode, resources).replaceFirstChar(Char::uppercase),
+                ) { Importe(-p.amount) }
+            }
+        }.toTypedArray(),
+    )
+    Ayuda(
+        when (s.terms.paymentDelayMonths) {
+            0 -> stringResource(R.string.tarjeta_extracto_se_cobra_ese_mes, s.terms.statementDay, s.terms.paymentDay)
+            1 -> stringResource(R.string.tarjeta_extracto_se_cobra_mes_siguiente, s.terms.statementDay, s.terms.paymentDay)
+            else -> stringResource(R.string.tarjeta_extracto_se_cobra_meses_despues, s.terms.statementDay, s.terms.paymentDay, s.terms.paymentDelayMonths)
         },
     )
 }
+
+/** Con cuota fija o pago mínimo: la deuda, cuándo se acaba y lo que cuesta. */
+@Composable
+private fun CosteDeAplazar(s: CreditCardSummary) {
+    val fin = s.payoff
+    val cuota = s.terms.fixedPayment?.takeIf { s.terms.paymentMode == CardPaymentMode.Fixed }
+    Grupo(
+        stringResource(R.string.tarjeta_lo_que_cuesta_aplazar),
+        { FilaDato(stringResource(R.string.tarjeta_deuda_con_intereses), Money.format(s.revolvingBalance), stringResource(R.string.tarjeta_tin, tasa(s.terms.revolvingRate))) },
+        if (cuota == null) null else ({ FilaDato(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) }),
+        { FilaDato(stringResource(R.string.tarjeta_intereses_en_cargos, s.payments.size)) { Importe(-s.interestInPayments) } },
+        if (fin == null) null else ({
+            FilaDato(stringResource(R.string.tarjeta_terminas_de_pagar_en), pluralStringResource(R.plurals.planes_meses, fin.months, fin.months), stringResource(R.string.tarjeta_sin_compras_nuevas))
+        }),
+        if (fin == null) null else ({ FilaDato(stringResource(R.string.aplazar_compra_intereses_en_total)) { Importe(-fin.interest) } }),
+    )
+    if (fin == null && s.revolvingBalance > 0) Alerta(stringResource(R.string.tarjeta_la_deuda_no_baja), stringResource(R.string.tarjeta_la_cuota_no_llega_a_cubrir), error = true)
+    Ayuda(stringResource(R.string.tarjeta_si_pagas_todo))
+}
+
+@Composable
+private fun Plazos(cuenta: Account, s: CreditCardSummary, finance: FinanceModel, nav: Nav) {
+    val t = Stm.tokens
+    val cards = finance.cards
+    val planes = cards.plans(cuenta)
+    val compras = cards.movements(cuenta).associateBy { it.id }
+    val aplazables = cards.deferrable(cuenta).isNotEmpty()
+    Grupo(
+        stringResource(R.string.tarjeta_compras_a_plazos),
+        // Sin la compra no se sabe la cuota: lo dice el aviso de arriba.
+        *planes.mapNotNull { plan -> compras[plan.movementId]?.let { plan to it } }.map { (plan, compra) ->
+            @Composable {
+                val quedan = CreditCardCalculator.remainingInstallments(plan, compra, s)
+                val total = -compra.amountMinor
+                FilaElegir(
+                    MovementText.display(compra.description),
+                    detalle = stringResource(R.string.tarjeta_en_meses, Money.format(total), pluralStringResource(R.plurals.planes_meses, plan.months, plan.months), Fechas.cercana(compra.day, finance.today())),
+                    cifra = {
+                        Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
+                            Text(stringResource(R.string.tarjeta_mes, Money.format(CardInstallment.payment(total, plan.months, plan.rate))), style = StmType.cuerpoFuerte, color = t.texto)
+                            Text(if (quedan == 0) stringResource(R.string.tarjeta_pagada) else pluralStringResource(R.plurals.tarjeta_quedan_cuotas, quedan, quedan), style = StmType.detalle, color = t.texto2)
+                        }
+                    },
+                ) { nav.go(Route.AplazarCompra(cuenta.id, compra.id)) }
+            }
+        }.toTypedArray(),
+        {
+            Boton(
+                stringResource(if (planes.isEmpty()) R.string.tarjeta_pagar_una_a_plazos else R.string.tarjeta_pagar_otra_a_plazos), { nav.go(Route.AplazarCompra(cuenta.id)) },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), TipoBoton.Secundario, Iconos.calendarDays, enabled = aplazables,
+            )
+        },
+    )
+    if (planes.isEmpty()) {
+        Ayuda(stringResource(R.string.tarjeta_las_compras_de_50_o_mas, tasa(s.terms.installmentRate)))
+    } else if (!aplazables) {
+        Ayuda(stringResource(R.string.tarjeta_para_aplazar_otra_compra_tiene_que))
+    }
+}
+
+@Composable
+private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -> Unit) {
+    val origen = finance.account(s.terms.payFromAccountId)
+    val saldo = origen?.let(finance::balance)
+    val cargo = s.next?.amount ?: 0
+    val falta = if (saldo == null) 0 else cargo - saldo
+    Grupo(
+        stringResource(R.string.condiciones_tarjeta_se_paga_desde),
+        if (origen == null || saldo == null) {
+            { Text(stringResource(R.string.tarjeta_elige_en_condiciones_la_cuenta), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = StmType.cuerpo, color = Stm.tokens.texto2) }
+        } else {
+            { FilaDato(origen.name, Money.format(saldo), stringResource(if (cargo > 0 && falta <= 0) R.string.tarjeta_hay_saldo else R.string.tarjeta_saldo_actual)) }
+        },
+        { Boton(stringResource(R.string.tarjeta_apuntar_el_pago), onPagar, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) },
+    )
+    if (cargo > 0 && falta > 0) Alerta(stringResource(R.string.tarjeta_no_llega_para_el_proximo_cargo), stringResource(R.string.tarjeta_faltan, Money.format(falta)), error = true)
+    Ayuda(stringResource(R.string.tarjeta_el_pago_se_apunta_como), Iconos.info)
+}
+
+@Composable
+private fun ExtractoAbierto(cuenta: Account, s: CreditCardSummary, finance: FinanceModel, nav: Nav) {
+    val hoy = finance.today()
+    val inicio = s.terms.cycleStart(s.openStatement)
+    val delCiclo = finance.cards.movements(cuenta).filter { !it.day.isBefore(inicio) && it.day.isBefore(s.openStatement) }.sortedByDescending { it.day }
+    if (delCiclo.isEmpty()) return
+    Grupo(
+        stringResource(R.string.tarjeta_extracto_abierto_desde, fechaLarga(inicio, LocalResources.current)),
+        *delCiclo.take(DEL_EXTRACTO).map { m ->
+            @Composable {
+                val categoria = finance.category(m.categoryId)?.name ?: stringResource(R.string.comun_sin_categoria)
+                FilaMovimiento(m, finance, "${Fechas.dia(m.day, hoy)} · $categoria") {
+                    // Puede ser más antiguo que los cargados en Movimientos.
+                    finance.tappedMovement = m
+                    nav.go(Route.DetalleMovimiento(m.id))
+                }
+            }
+        }.toTypedArray(),
+        if (delCiclo.size <= DEL_EXTRACTO) null else ({
+            Boton(
+                stringResource(R.string.tarjeta_ver_todos), { nav.go(Route.Cuenta(cuenta.id)) },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), TipoBoton.Secundario,
+            )
+        }),
+    )
+}
+
+/** Apuntar el pago: una transferencia de la cuenta a la tarjeta, ya rellena con el próximo cargo. */
+@Composable
+private fun BoxScope.HojaPago(cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onDismiss: () -> Unit) {
+    val hoy = finance.today()
+    val resources = LocalResources.current
+    val proximo = s?.next?.takeIf { it.amount > 0 }
+    val cuentas = finance.activeAccounts.filter { it.id != cuenta.id && !it.kind.isLiability }
+    // Uno por hoja: si «Apuntar» se repite tras un fallo de red, el pago no se guarda dos veces.
+    val id = rememberSaveable { UUID.randomUUID().toString() }
+    var importe by rememberSaveable { mutableStateOf(proximo?.let { Money.input(it.amount) }.orEmpty()) }
+    var dia by rememberSaveable { mutableStateOf(proximo?.due?.takeIf { !it.isAfter(hoy) } ?: hoy) }
+    var desde by rememberSaveable { mutableStateOf(s?.terms?.payFromAccountId?.takeIf { origen -> cuentas.any { it.id == origen } }) }
+    var eligeCuenta by rememberSaveable { mutableStateOf(false) }
+    var eligeDia by remember { mutableStateOf(false) }
+    if (eligeCuenta) {
+        HojaElegir(stringResource(R.string.movimientos_desde_2), cuentas.map { a -> Eleccion(a.name, a.id == desde) { desde = a.id } }) { eligeCuenta = false }
+        return
+    }
+    Hoja(stringResource(R.string.tarjeta_pago_de_la_tarjeta), onDismiss) {
+        CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, if (proximo == null) null else stringResource(R.string.tarjeta_es_el_proximo_cargo), null, dinero = true)
+        Column {
+            FilaElegir(stringResource(R.string.tarjeta_dia), Fechas.largo(dia, hoy), lado = 0.dp) { eligeDia = true }
+            LineaFila(0.dp)
+            FilaElegir(stringResource(R.string.movimientos_desde_2), finance.account(desde)?.name ?: stringResource(R.string.comun_elige_una_cuenta), lado = 0.dp) { eligeCuenta = true }
+        }
+        Ayuda(stringResource(R.string.tarjeta_se_apuntan_dos))
+        action.error?.let { Alerta(it, error = true) }
+        Boton(
+            stringResource(R.string.tarjeta_apuntar),
+            {
+                action.run {
+                    val valor = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
+                    val origen = desde ?: throw AppError.InvalidInput(resources.getString(R.string.tarjeta_elige_la_cuenta))
+                    finance.transfer(pagoDeTarjeta(id, origen, cuenta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, valor))
+                    onDismiss()
+                }
+            },
+            Modifier.fillMaxWidth(), enabled = !action.busy,
+        )
+    }
+    if (eligeDia) SelectorFecha(dia, { dia = it }) { eligeDia = false }
+}
+
+/** El pago de una tarjeta, con los mismos conceptos que en iPhone. */
+internal fun pagoDeTarjeta(id: String, desde: String, tarjeta: Account, categoria: String?, dia: LocalDate, importe: Long) =
+    TransferDraft(id, desde, tarjeta.id, categoria, dia, importe, "Pago de ${tarjeta.name}", "Pago de la tarjeta")

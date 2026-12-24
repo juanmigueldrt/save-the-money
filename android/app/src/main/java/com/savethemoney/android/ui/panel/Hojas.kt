@@ -82,6 +82,7 @@ import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.screens.ConEuro
+import com.savethemoney.android.ui.screens.ConPorCiento
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -386,7 +387,7 @@ fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, o
 }
 
 /**
- * Un campo con su etiqueta encima y la ayuda o el error debajo: un nombre, una nota de varias [lineas] o, con [dinero], un importe.
+ * Un campo con su etiqueta encima y la ayuda o el error debajo: un nombre, una nota de varias [lineas], un importe (con [dinero]) o un tipo de interés (con [porcentaje]).
  */
 @Composable
 fun CampoNombre(
@@ -400,6 +401,7 @@ fun CampoNombre(
     icono: Icono? = null,
     lineas: Int = 1,
     dinero: Boolean = false,
+    porcentaje: Boolean = false,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
@@ -427,12 +429,12 @@ fun CampoNombre(
                 Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 // En una nota, la tecla de acción cambia de línea.
-                keyboardOptions = if (dinero) {
+                keyboardOptions = if (dinero || porcentaje) {
                     KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
                 } else {
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default)
                 },
-                visualTransformation = if (dinero) ConEuro else VisualTransformation.None,
+                visualTransformation = if (dinero) ConEuro else if (porcentaje) ConPorCiento else VisualTransformation.None,
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
             )
             if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)

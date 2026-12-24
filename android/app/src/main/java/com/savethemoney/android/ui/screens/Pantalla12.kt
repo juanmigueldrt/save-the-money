@@ -1,26 +1,21 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
@@ -29,70 +24,65 @@ import com.savethemoney.android.data.CreditCardTerms
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.FilaPaso
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.StmSwitch
-import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.detalle
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 
-/** 12 Condiciones de tarjeta: límite, días de extracto y cargo, forma de pago, intereses y avisos. */
+/** 12 Condiciones de una tarjeta: límite, fechas, cómo se paga, intereses y avisos. */
 @Composable
 fun Pantalla12(nav: Nav, cardId: String?) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val cards = finance.cards
-    val c = Stm.colors
-    val cuenta = cards.card(cardId)
-    if (cardId != null && cuenta == null) return NoEncontrado(nav)
-    val base = cuenta?.let { cards.terms[it.id] }
+    val titulo = stringResource(R.string.condiciones_tarjeta_condiciones)
+    // Hasta que llegan no se pueden editar: se escribiría encima de unas que ya existen.
+    if (!cards.isLoaded) return StmScreen(topBar = { CabeceraInterna(titulo, nav::back) }) { TarjetasSinCargar(finance) }
+    val cuenta = cards.card(cardId) ?: return NoEncontrado(nav)
+    val base = cards.terms[cuenta.id]
     var limite by rememberSaveable(base) { mutableStateOf(base?.creditLimit?.let(Money::input).orEmpty()) }
-    var diaExtracto by rememberSaveable(base) { mutableStateOf("${base?.statementDay ?: 1}") }
-    var diaCargo by rememberSaveable(base) { mutableStateOf("${base?.paymentDay ?: 1}") }
+    var diaExtracto by rememberSaveable(base) { mutableIntStateOf(base?.statementDay ?: 1) }
+    var diaCargo by rememberSaveable(base) { mutableIntStateOf(base?.paymentDay ?: 1) }
     var retraso by rememberSaveable(base) { mutableIntStateOf(base?.paymentDelayMonths ?: 1) }
-    var forma by rememberSaveable(base) { mutableIntStateOf(base?.paymentMode?.ordinal ?: 0) }
+    var modo by rememberSaveable(base) { mutableStateOf(base?.paymentMode ?: CardPaymentMode.Full) }
     var cuota by rememberSaveable(base) { mutableStateOf(base?.fixedPayment?.let(Money::input).orEmpty()) }
     var minimoPct by rememberSaveable(base) { mutableStateOf(tasa(base?.minPaymentPercent ?: 3.0)) }
     var minimo by rememberSaveable(base) { mutableStateOf(Money.input(base?.minPayment ?: 1_500)) }
     var tinAplazado by rememberSaveable(base) { mutableStateOf(tasa(base?.revolvingRate ?: 20.0)) }
     var tinPlazos by rememberSaveable(base) { mutableStateOf(tasa(base?.installmentRate ?: 14.0)) }
     var pagaDesde by rememberSaveable(base) { mutableStateOf(base?.payFromAccountId) }
-    var recordar by rememberSaveable(base) { mutableStateOf(base == null || base.remindDaysBefore != null) }
-    var dias by rememberSaveable(base) { mutableIntStateOf(base?.remindDaysBefore ?: 2) }
-    var avisar by rememberSaveable(base) { mutableStateOf(base == null || base.alertPercent != null) }
-    var aviso by rememberSaveable(base) { mutableIntStateOf(base?.alertPercent ?: 80) }
-    var eligeCuenta by remember { mutableStateOf(false) }
+    // Sin aviso, nulo.
+    var avisoCargo by rememberSaveable(base) { mutableStateOf(if (base == null) 2 else base.remindDaysBefore) }
+    var avisoLimite by rememberSaveable(base) { mutableStateOf(if (base == null) 80 else base.alertPercent) }
+    var elige by rememberSaveable { mutableStateOf<Campo12?>(null) }
     val action = rememberAction()
-    val modo = CardPaymentMode.entries[forma]
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        if (cuenta == null) {
-            nav.back()
-            return@run
-        }
-        fun falla(texto: String): Nothing = throw AppError.InvalidInput(texto)
-        val limiteMinor = Money.entered(limite)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.condiciones_tarjeta_el_limite_no_es_un_importe))
-        val revolving = leerTasa(tinAplazado) ?: falla(resources.getString(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago))
-        val plazos = leerTasa(tinPlazos) ?: falla(resources.getString(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago))
-        val pct = leerTasa(minimoPct) ?: falla(resources.getString(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago))
-        val suelo = Money.entered(minimo.ifBlank { "0" }) ?: falla(resources.getString(R.string.condiciones_tarjeta_el_pago_minimo_no_es_un))
-        val fija = if (modo == CardPaymentMode.Fixed) Money.entered(cuota)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.condiciones_tarjeta_la_cuota_no_es_un_importe)) else null
+        fun falla(texto: Int): Nothing = throw AppError.InvalidInput(resources.getString(texto))
+        // Lo que no se ve con esta forma de pago no impide guardar: se queda como estaba.
+        val seVe = modo.isRevolving
         cards.save(
             CreditCardTerms(
-                cuenta.id, cuenta.householdId, limiteMinor, diaExtracto.toIntOrNull() ?: 0, diaCargo.toIntOrNull() ?: 0, retraso, modo, fija,
-                pct, suelo, revolving, plazos, pagaDesde, if (recordar) dias else null, if (avisar) aviso else null,
+                cuenta.id, cuenta.householdId,
+                creditLimit = Money.entered(limite)?.takeIf { it > 0 } ?: falla(R.string.condiciones_tarjeta_el_limite_no_es_un_importe),
+                statementDay = diaExtracto, paymentDay = diaCargo, paymentDelayMonths = retraso, paymentMode = modo,
+                fixedPayment = if (modo == CardPaymentMode.Fixed) Money.entered(cuota)?.takeIf { it > 0 } ?: falla(R.string.condiciones_tarjeta_la_cuota_no_es_un_importe) else null,
+                minPaymentPercent = leerTasa(minimoPct) ?: if (seVe) falla(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago) else base?.minPaymentPercent ?: 3.0,
+                minPayment = Money.entered(minimo.ifBlank { "0" }) ?: if (seVe) falla(R.string.condiciones_tarjeta_el_pago_minimo_no_es_un) else base?.minPayment ?: 1_500,
+                revolvingRate = leerInteres(tinAplazado) ?: if (seVe) falla(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago) else base?.revolvingRate ?: 20.0,
+                installmentRate = leerInteres(tinPlazos) ?: falla(R.string.condiciones_tarjeta_revisa_los_intereses_y_el_pago),
+                payFromAccountId = pagaDesde, remindDaysBefore = avisoCargo, alertPercent = avisoLimite,
                 // La versión que se cargó con estos campos (nula: aún no había condiciones): se guarda sobre ella.
                 updatedAt = base?.updatedAt,
             ),
@@ -100,103 +90,83 @@ fun Pantalla12(nav: Nav, cardId: String?) {
         nav.back()
     }
 
+    val sinElegir = stringResource(R.string.condiciones_tarjeta_sin_elegir)
+    val noAvisar = stringResource(R.string.condiciones_tarjeta_no_avisar)
+    val meses = listOf(R.string.condiciones_tarjeta_el_mismo_mes, R.string.condiciones_tarjeta_el_mes_siguiente, R.string.condiciones_tarjeta_dos_meses).map { stringResource(it) }
+    val fueraDeRango = stringResource(R.string.condiciones_tarjeta_entre_0_y_60)
     StmScreen(
-        topBar = {
-            TopBar(stringResource(R.string.condiciones_tarjeta_condiciones), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
-            }
-        },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = if (eligeCuenta) {
+        topBar = { CabeceraInterna(titulo, nav::back) },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
+        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        overlay = elige?.let { campo ->
             {
-                SelectorSheet(
-                    stringResource(R.string.condiciones_tarjeta_se_paga_desde),
-                    listOf<Pair<String, () -> Unit>>(stringResource(R.string.condiciones_tarjeta_sin_elegir) to { pagaDesde = null }) +
-                        finance.activeAccounts.filter { it.id != cuenta?.id && !it.kind.isLiability }.map { a -> a.name to { pagaDesde = a.id } },
-                ) { eligeCuenta = false }
+                val cierra = { elige = null }
+                when (campo) {
+                    Campo12.SeCobra -> HojaElegir(stringResource(R.string.condiciones_tarjeta_se_cobra), meses.mapIndexed { i, m -> Eleccion(m, retraso == i) { retraso = i } }, cierra)
+                    Campo12.PagaDesde -> HojaElegir(
+                        stringResource(R.string.condiciones_tarjeta_se_paga_desde),
+                        listOf(Eleccion(sinElegir, pagaDesde == null) { pagaDesde = null }) +
+                            finance.activeAccounts.filter { it.id != cuenta.id && !it.kind.isLiability }.map { a -> Eleccion(a.name, pagaDesde == a.id) { pagaDesde = a.id } },
+                        cierra,
+                    )
+                    Campo12.AvisoCargo -> HojaElegir(
+                        stringResource(R.string.condiciones_tarjeta_avisarme_del_cargo),
+                        listOf(Eleccion(noAvisar, avisoCargo == null) { avisoCargo = null }) +
+                            (0..14).map { d -> Eleccion(textoAviso(d).replaceFirstChar(Char::uppercase), avisoCargo == d) { avisoCargo = d } },
+                        cierra,
+                    )
+                    Campo12.AvisoLimite -> HojaElegir(
+                        stringResource(R.string.condiciones_tarjeta_avisarme_del_limite),
+                        listOf(Eleccion(noAvisar, avisoLimite == null) { avisoLimite = null }) +
+                            // También el que haya puesto, aunque no vaya de cinco en cinco.
+                            ((50..100 step 5) + listOfNotNull(avisoLimite)).distinct().sorted().map { p -> Eleccion(stringResource(R.string.condiciones_tarjeta_al_por_ciento, p), avisoLimite == p) { avisoLimite = p } },
+                        cierra,
+                    )
+                }
             }
-        } else {
-            null
         },
     ) {
-        Spacer(Modifier.height(8.dp))
-        FilledField(stringResource(R.string.condiciones_tarjeta_limite_de_credito), limite, { limite = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledField(stringResource(R.string.condiciones_tarjeta_dia_del_extracto), diaExtracto, { diaExtracto = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
-            FilledField(stringResource(R.string.condiciones_tarjeta_dia_del_cargo), diaCargo, { diaCargo = it }, Modifier.weight(1f), keyboard = KeyboardType.Number)
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.condiciones_tarjeta_forma_de_pago), style = StmType.labelLarge, color = c.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Segmented(listOf(stringResource(R.string.condiciones_tarjeta_todo), stringResource(R.string.condiciones_tarjeta_cuota_fija), stringResource(R.string.condiciones_tarjeta_minimo)), forma, { forma = it })
-        // Solo aparecen al cambiar la forma de pago, así que el diseño no se mueve.
-        if (modo == CardPaymentMode.Fixed) {
-            Spacer(Modifier.height(16.dp))
-            FilledField(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), cuota, { cuota = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
-        }
-        if (modo.isRevolving) {
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledField(stringResource(R.string.condiciones_tarjeta_minimo_deuda), minimoPct, { minimoPct = it }, Modifier.weight(1f), suffix = "%", keyboard = KeyboardType.Decimal)
-                FilledField(stringResource(R.string.condiciones_tarjeta_minimo_al_menos), minimo, { minimo = it }, Modifier.weight(1f), suffix = "€", keyboard = KeyboardType.Decimal)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CampoNombre(stringResource(R.string.condiciones_tarjeta_limite), limite, { limite = it }, null, null, dinero = true)
+            Grupo(
+                stringResource(R.string.movimientos_fechas),
+                { FilaDia(stringResource(R.string.condiciones_tarjeta_extracto_el_dia), diaExtracto) { diaExtracto = it } },
+                { FilaDia(stringResource(R.string.condiciones_tarjeta_cargo_el_dia), diaCargo) { diaCargo = it } },
+                { FilaElegir(stringResource(R.string.condiciones_tarjeta_se_cobra), meses[retraso.coerceIn(0, 2)]) { elige = Campo12.SeCobra } },
+            )
+            Ayuda(stringResource(R.string.condiciones_tarjeta_miralo_en_tu_contrato_por_ejemplo))
+            Text(stringResource(R.string.condiciones_tarjeta_como_la_pagas), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            Segmented(
+                listOf(R.string.condiciones_tarjeta_todo, R.string.condiciones_tarjeta_cuota_fija, R.string.condiciones_tarjeta_minimo).map { stringResource(it) }, modo.ordinal,
+                { modo = CardPaymentMode.entries[it] },
+            )
+            Ayuda(stringResource(modo.detalle))
+            if (modo == CardPaymentMode.Fixed) CampoNombre(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), cuota, { cuota = it }, null, null, dinero = true)
+            if (modo.isRevolving) {
+                CampoNombre(stringResource(R.string.condiciones_tarjeta_interes_tin), tinAplazado, { tinAplazado = it }, null, if (leerInteres(tinAplazado) == null) fueraDeRango else null, porcentaje = true)
+                // Con la cuota fija también cuenta: nunca se paga menos del mínimo.
+                DosBotones(
+                    Modifier.fillMaxWidth(),
+                    { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_minimo_de_la_deuda), minimoPct, { minimoPct = it }, null, null, m, porcentaje = true) },
+                    { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_al_menos), minimo, { minimo = it }, null, null, m, dinero = true) },
+                )
+                Ayuda(stringResource(R.string.condiciones_tarjeta_el_pago_minimo_es), Iconos.info)
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.condiciones_tarjeta_el_pago_minimo_es_el_de, stringResource(modo.detalle)),
-                style = StmType.bodySmall, color = c.onSurfaceVariant,
+            CampoNombre(stringResource(R.string.condiciones_tarjeta_interes_a_plazos), tinPlazos, { tinPlazos = it }, null, if (leerInteres(tinPlazos) == null) fueraDeRango else null, porcentaje = true)
+            Grupo(
+                null,
+                { FilaElegir(stringResource(R.string.condiciones_tarjeta_se_paga_desde), finance.account(pagaDesde)?.name ?: sinElegir) { elige = Campo12.PagaDesde } },
+                { FilaElegir(stringResource(R.string.condiciones_tarjeta_avisarme_del_cargo), avisoCargo?.let { textoAviso(it).replaceFirstChar(Char::uppercase) } ?: noAvisar) { elige = Campo12.AvisoCargo } },
+                { FilaElegir(stringResource(R.string.condiciones_tarjeta_avisarme_del_limite), avisoLimite?.let { stringResource(R.string.condiciones_tarjeta_al_por_ciento, it) } ?: noAvisar) { elige = Campo12.AvisoLimite } },
             )
         }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledField(stringResource(R.string.condiciones_tarjeta_tin_aplazado), tinAplazado, { tinAplazado = it }, Modifier.weight(1f), suffix = "%", keyboard = KeyboardType.Decimal)
-            FilledField(stringResource(R.string.condiciones_tarjeta_tin_a_plazos), tinPlazos, { tinPlazos = it }, Modifier.weight(1f), suffix = "%", keyboard = KeyboardType.Decimal)
-        }
-        Spacer(Modifier.height(16.dp))
-        FilledField(
-            stringResource(R.string.condiciones_tarjeta_paga_desde), finance.account(pagaDesde)?.name ?: stringResource(R.string.condiciones_tarjeta_sin_elegir),
-            trailing = StmIcons.arrowDropDown, onClick = { eligeCuenta = true },
-        )
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListItem(stringResource(R.string.condiciones_tarjeta_recordar_el_cargo), textoAviso(dias).replaceFirstChar(Char::uppercase), trailing = { SwitchSlot(recordar) { recordar = it } })
-            Divider(inset = 16.dp)
-            ListItem(stringResource(R.string.condiciones_tarjeta_avisar_al_del_limite, aviso), trailing = { SwitchSlot(avisar) { avisar = it } })
-        }
-        // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
-        Spacer(Modifier.height(16.dp))
-        if (recordar) {
-            FilaStepper(stringResource(R.string.condiciones_tarjeta_cuando_recordar), textoAviso(dias), { dias = (dias - 1).coerceAtLeast(0) }, { dias = (dias + 1).coerceAtMost(14) })
-            Spacer(Modifier.height(12.dp))
-        }
-        if (avisar) {
-            FilaStepper(stringResource(R.string.condiciones_tarjeta_avisar_al_pasar_del), "$aviso %", { aviso = (aviso - 5).coerceAtLeast(50) }, { aviso = (aviso + 5).coerceAtMost(100) })
-            Spacer(Modifier.height(16.dp))
-        }
-        Text(stringResource(R.string.condiciones_tarjeta_se_cobra), style = StmType.labelLarge, color = c.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Segmented(listOf(stringResource(R.string.condiciones_tarjeta_mismo_mes), stringResource(R.string.condiciones_tarjeta_mes_siguiente), stringResource(R.string.condiciones_tarjeta_2_meses)), retraso, { retraso = it })
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.condiciones_tarjeta_miralo_en_tu_contrato_por_ejemplo),
-            style = StmType.bodySmall, color = c.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
     }
 }
 
-@Composable
-private fun FilaStepper(titulo: String, valor: String, onMenos: () -> Unit, onMas: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(titulo, Modifier.weight(1f), style = StmType.bodyLarge, color = Stm.colors.onSurface)
-        Stepper(valor, onMenos, onMas)
-    }
-}
+/** Lo que se elige en una hoja. */
+private enum class Campo12 { SeCobra, PagaDesde, AvisoCargo, AvisoLimite }
 
-/** «Final» de 40 dp del diseño: el interruptor de 52 sobresale por la derecha, como en FigCraft. */
+/** Un día del mes, del 1 al 28: todos los meses lo tienen. */
 @Composable
-private fun SwitchSlot(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Box(Modifier.width(40.dp).wrapContentWidth(Alignment.Start, unbounded = true)) {
-        StmSwitch(checked, onChange)
-    }
-}
+private fun FilaDia(nombre: String, dia: Int, onChange: (Int) -> Unit) =
+    FilaPaso(nombre, "$dia", onMenos = if (dia > 1) ({ onChange(dia - 1) }) else null, onMas = if (dia < 28) ({ onChange(dia + 1) }) else null)

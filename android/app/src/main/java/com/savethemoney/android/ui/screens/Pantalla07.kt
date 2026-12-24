@@ -45,6 +45,7 @@ import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.SimilarMovements
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
+import com.savethemoney.android.ui.MovementForm
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Alerta
@@ -84,11 +85,11 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val action = rememberAction()
     val movimiento = rememberRow(route.movementId, finance::movement)
     if (route.movementId != null && movimiento == null) return if (action.busy) Unit else NoEncontrado(nav)
-    val form = remember { formularioMovimiento(finance, route, movimiento) }
+    val form = remember { MovementForm(movimiento, route.accountId, route.transfer, route.toAccountId) }
     val base = remember { form.movement }
     var tipo by rememberSaveable { mutableIntStateOf(if (form.transfer) 2 else if (base?.let { !it.isExpense } ?: route.income) 1 else 0) }
-    var importe by rememberSaveable { mutableStateOf(base?.let { Money.input(abs(it.amountMinor)) } ?: form.amountMinor?.let(Money::input) ?: "") }
-    var concepto by rememberSaveable { mutableStateOf(base?.description ?: form.description) }
+    var importe by rememberSaveable { mutableStateOf(base?.let { Money.input(abs(it.amountMinor)) } ?: "") }
+    var concepto by rememberSaveable { mutableStateOf(base?.description.orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(base?.categoryId) }
     var autoCategoria by rememberSaveable { mutableStateOf<String?>(null) }
     var cuenta by rememberSaveable { mutableStateOf(form.accountId ?: base?.accountId ?: finance.defaultAccount?.id) }
