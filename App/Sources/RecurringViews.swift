@@ -5,6 +5,7 @@ import STMUI
 /// Suscripciones, gastos esenciales e ingresos fijos del hogar, con los próximos cargos.
 struct RecurringView: View {
     @Environment(PlanningModel.self) private var planning
+    @Environment(FinanceModel.self) private var finance
     @State private var editing: RecurringSeries?
     @State private var adding = false
     @State private var search = ""
@@ -104,7 +105,7 @@ struct RecurringView: View {
             }
             ForEach(planning.upcoming.prefix(12)) { charge in
                 HStack {
-                    Label(charge.series.trimmedName, systemImage: charge.series.kind.systemImage)
+                    Label(charge.series.trimmedName, systemImage: finance.systemImage(charge.series))
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.label)
                     Spacer()
@@ -149,10 +150,11 @@ struct RecurringView: View {
 
 struct RecurringRow: View {
     let series: RecurringSeries
+    @Environment(FinanceModel.self) private var finance
 
     var body: some View {
         HStack(spacing: Spacing.s16) {
-            Image(systemName: series.kind.systemImage)
+            Image(systemName: finance.systemImage(series))
                 .foregroundStyle(Palette.accentText)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: Spacing.s8) {
@@ -225,6 +227,9 @@ struct RecurringFormView: View {
     @State private var reminds = true
     @State private var remindDays = 1
     @State private var createsPending = true
+    @State private var icon: String?
+    /// Lo ya guardado, si solo ha faltado el icono: al volver a guardar se sigue desde ahí.
+    @State private var stored: RecurringSeries?
     /// Identificador del pago fijo nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
     @State private var newSeriesId = UUID()
     @State private var error: String?
@@ -279,8 +284,13 @@ struct RecurringFormView: View {
                             Text($0.name).tag(Optional($0.id))
                         }
                     }
+                    // Uno que esta versión no conoce se ve como «Automático», pero no se pierde si no se toca.
+                    Picker("Icono", selection: Binding { icon.flatMap(PaymentSymbol.init(rawValue:)) } set: { icon = $0?.rawValue }) {
+                        Label("Automático", systemImage: finance.category(categoryId)?.icon ?? kind.systemImage).tag(PaymentSymbol?.none)
+                        ForEach(PaymentSymbol.allCases) { Label($0.title, systemImage: $0.rawValue).tag(Optional($0)) }
+                    }
                 } footer: {
-                    Text("Se comparte con todo el hogar.")
+                    Text("Solo lo ves tú.")
                 }
                 Section {
                     Toggle("Avisarme antes del cargo", isOn: $reminds)
@@ -357,6 +367,7 @@ struct RecurringFormView: View {
         introAmount = series.introAmount?.plainText ?? ""
         introCharges = series.introCharges ?? 3
         createsPending = series.createsPending
+        icon = series.icon
     }
 
     private func build() -> RecurringSeries? {
@@ -364,7 +375,7 @@ struct RecurringFormView: View {
             error = String(localized: "El importe no es válido.")
             return nil
         }
-        var item = series ?? RecurringSeries(id: newSeriesId, householdId: planning.household.id, name: name, amount: money,
+        var item = stored ?? series ?? RecurringSeries(id: newSeriesId, householdId: planning.household.id, name: name, amount: money,
                                               startsOn: CalendarDay(startsOn))
         item.name = name
         item.kind = kind
@@ -378,6 +389,7 @@ struct RecurringFormView: View {
         item.categoryId = categoryId
         item.remindDaysBefore = reminds ? remindDays : nil
         item.createsPending = createsPending
+        item.icon = icon
         if hasIntro, kind != .income, !isOnce {
             guard let intro = Money(entered: introAmount), intro.minor > 0 else {
                 error = String(localized: "El precio de oferta no es válido.")
@@ -397,7 +409,11 @@ struct RecurringFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        let isSaved = await planning.save(item)
+        error = planning.error
+        if isSaved, error == nil { return dismiss() }
+        // Guardado sin su icono: el formulario sigue abierto para decirlo.
+        if isSaved { stored = planning.series.first { $0.id == item.id } }
     }
 
     private func toggleArchive() async {

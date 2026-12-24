@@ -12,13 +12,19 @@ struct PanelCard: View {
 
     var body: some View {
         if isLoadingPanels {
-            CardSkeleton(context: context, title: kind.title, isCalendar: kind == .payments)
+            CardSkeleton(context: context, title: kind.title, shape: kind.skeleton)
         } else {
             switch kind {
             case .totalBalance: BalanceCard(context: context, retry: retry)
             case .payments: PaymentsPanelCard(context: context, retry: retry)
             case .budget: BudgetPanelCard(context: context, retry: retry)
             case .cards: CreditCardsPanelCard(context: context, retry: retry)
+            case .loans: LoansPanelCard(context: context, retry: retry)
+            case .compare: ComparePanelCard(context: context, retry: retry)
+            case .savings: SavingsPanelCard(context: context, retry: retry)
+            case .savingsPot: CirclePanelCard(kind: .pot, context: context, retry: retry)
+            case .savingsTurns: CirclePanelCard(kind: .rotating, context: context, retry: retry)
+            case .subscriptions: SubscriptionsPanelCard(context: context, retry: retry)
             }
         }
     }
@@ -30,6 +36,7 @@ private struct BalanceCard: View {
     let context: CardContext
     let retry: () -> Void
     @Environment(FinanceModel.self) private var finance
+    @Environment(InvestmentModel.self) private var investments
     @State private var addingAccount = false
 
     var body: some View {
@@ -39,7 +46,7 @@ private struct BalanceCard: View {
     }
 
     @ViewBuilder private var card: some View {
-        switch BalanceCardData.state(finance) {
+        switch BalanceCardData.state(finance, investments: investments) {
         case .loading:
             CardSkeleton(context: context, title: WidgetKind.totalBalance.title)
         case .failed:
