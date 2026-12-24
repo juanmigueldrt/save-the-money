@@ -80,7 +80,7 @@ fun Pantalla06(nav: Nav, accountId: String) {
     val action = rememberAction()
     val account = rememberMientras(accountId, action.busy, finance::account) ?: return NoEncontrado(nav)
     val resources = LocalResources.current
-    val contestada = rememberContestada()
+    val contestada = rememberContestada(action)
     var lista by remember(account.id) { mutableStateOf<List<Movement>?>(null) }
     var fallo by remember(account.id) { mutableStateOf<String?>(null) }
     var encima by rememberSaveable { mutableStateOf<EnCuenta?>(null) }
