@@ -12,9 +12,9 @@ private actor LlamadasDeLimpieza {
 @MainActor
 final class LimpiezaAlSalirTests: XCTestCase {
     func testSoloSeQuitanLosAvisosDeLaApp() {
-        let ids = ["stm.recurring.alquiler", "stm.budget.2026-11.comida", "otra.app.aviso", "stm", "stm.card.x"]
+        let ids = ["stm.recurring.alquiler", "stm.budget.2026-11.comida", "otra.app.aviso", "stm", "stm.card.x", "stm.loan.x"]
 
-        XCTAssertEqual(LocalAccountData.ownIdentifiers(ids), ["stm.recurring.alquiler", "stm.budget.2026-11.comida", "stm.card.x"])
+        XCTAssertEqual(LocalAccountData.ownIdentifiers(ids), ["stm.recurring.alquiler", "stm.budget.2026-11.comida", "stm.card.x", "stm.loan.x"])
     }
 
     func testSeBorranLasPreferenciasDeLaCuentaYSeConservanLasDelDispositivo() throws {
@@ -22,12 +22,14 @@ final class LimpiezaAlSalirTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         for key in LocalAccountData.accountKeys { defaults.set(true, forKey: key) }
+        let openPanel = LocalAccountData.openPanelPrefix + "\(UUID().uuidString).\(UUID().uuidString)"
+        defaults.set(UUID().uuidString, forKey: openPanel)
         defaults.set("dark", forKey: SessionModel.themeKey)
         defaults.set(true, forKey: DisplayPreferences.incognitoKey)
 
         LocalAccountData.clearPreferences(in: defaults)
 
-        for key in LocalAccountData.accountKeys {
+        for key in LocalAccountData.accountKeys + [openPanel] {
             XCTAssertNil(defaults.object(forKey: key), key)
         }
         XCTAssertEqual(defaults.string(forKey: SessionModel.themeKey), "dark")
@@ -41,6 +43,10 @@ final class LimpiezaAlSalirTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: antiguo.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: nuevo.path))
+
+        let otro = try ExportFiles.write(Data("otro".utf8), named: "otro-\(UUID().uuidString).csv", keeping: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: nuevo.path), "dos ficheros de la misma exportación")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: otro.path))
     }
 
     func testAlCerrarSesionSeLlamaALaLimpiezaAunqueFalleElServidor() async throws {

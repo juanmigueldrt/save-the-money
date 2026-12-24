@@ -18,6 +18,8 @@ final class InvestmentModel: ServerModel {
     private(set) var trades: [InvestmentTrade] = []
     private(set) var plans: [InvestmentPlan] = []
     private(set) var members: [HouseholdMember] = []
+    /// Los activos y sus operaciones han llegado alguna vez: sin ellos no se sabe si el saldo de una cuenta de inversión suma.
+    private(set) var isLoaded = false
     var isLoading = false
     var error: String?
     @ObservationIgnored var turns = ReadTurns()
@@ -85,6 +87,7 @@ final class InvestmentModel: ServerModel {
             store(list.1, in: \.prices, turn: turn)
             store(list.2, in: \.trades, turn: turn)
             store(list.3, in: \.plans, turn: turn)
+            if !Task.isCancelled { isLoaded = true }
         }
         if let list = try? await households.members(of: id) { store(list, in: \.members, turn: turn) }
         // Si la carga falla (o se cancela), los avisos ya programados se quedan como estaban.

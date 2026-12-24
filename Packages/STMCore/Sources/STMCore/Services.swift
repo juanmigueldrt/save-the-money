@@ -65,6 +65,17 @@ public enum ValidationIssue: Equatable, Sendable {
     case creditScore(CreditScore.Issue)
     case recurring(RecurringSeries.Issue)
     case dashboard(Dashboard.Issue)
+    case loan(Loan.Issue)
+    case circle(SavingsCircle.Issue)
+    case circleContribution(CircleContribution.Issue)
+}
+
+extension AppError {
+    /// El servidor aún no tiene la tabla o la función que se le pide (su migración está sin aplicar).
+    public var isMissingOnServer: Bool {
+        guard case .unknown(let code) = self else { return false }
+        return ["PGRST205", "PGRST202", "42P01", "42883"].contains(code)
+    }
 }
 
 /// Registro e inicio de sesión.
@@ -152,6 +163,9 @@ public protocol FinanceService: Sendable {
     func allMovements(in householdId: UUID) async throws -> [Movement]
     /// Todos los movimientos del hogar con sólo cuenta, día e importe, para rehacer el patrimonio (ORC-149).
     func movementAmounts(in householdId: UUID) async throws -> [MovementAmount]
+    /// Si antes de ese día hay algún movimiento que cuente en los informes: ni excluido, ni de una de esas categorías de
+    /// transferencia, ni una transferencia enlazada sin categoría.
+    func hasMovements(in householdId: UUID, before day: CalendarDay, transferCategoryIds: Set<UUID>) async throws -> Bool
     /// Repetir la llamada con el mismo `draft.id` devuelve el movimiento ya guardado y no apunta nada nuevo; si se
     /// repite con otra cuenta, otro importe u otro día falla con `TransferDraft.storedWithOtherData`.
     func addMovement(_ draft: MovementDraft, in householdId: UUID) async throws -> Movement
@@ -267,6 +281,8 @@ public protocol RecurringService: Sendable {
     func recurringSeries(in householdId: UUID) async throws -> [RecurringSeries]
     func createRecurring(_ series: RecurringSeries) async throws -> RecurringSeries
     func updateRecurring(_ series: RecurringSeries) async throws -> RecurringSeries
+    /// Pone o quita (nil) el icono. Aparte de los otros dos, que no lo tocan. `series` es el pago fijo tal como se leyó.
+    func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries
     func deleteRecurring(_ seriesId: UUID) async throws
 
     /// Cargos propios de los pagos fijos (pendientes, confirmados y saltados).
@@ -359,5 +375,12 @@ extension FinanceService {
     /// Quien no tenga una lectura más barata reduce la descarga completa.
     public func movementAmounts(in householdId: UUID) async throws -> [MovementAmount] {
         try await allMovements(in: householdId).map(MovementAmount.init)
+    }
+
+    public func hasMovements(in householdId: UUID, before day: CalendarDay, transferCategoryIds: Set<UUID>) async throws -> Bool {
+        try await allMovements(in: householdId).contains { movement in
+            movement.bookedOn < day && !movement.excluded
+                && (movement.categoryId.map { !transferCategoryIds.contains($0) } ?? (movement.transferId == nil))
+        }
     }
 }
