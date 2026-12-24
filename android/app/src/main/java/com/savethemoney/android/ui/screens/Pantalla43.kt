@@ -217,7 +217,7 @@ fun Pantalla43(nav: Nav) {
                         SelectorSheet(
                             stringResource(R.string.pagos_recordarme),
                             opciones.map { dias ->
-                                val texto = if (dias == null) stringResource(R.string.pagos_no_avisarme) else textoAviso(dias)
+                                val texto = if (dias == null) stringResource(R.string.pagos_no_avisarme) else textoAviso(dias).replaceFirstChar { it.uppercase() }
                                 val puesto = if (dias == serie.remindDaysBefore) stringResource(R.string.pagos_elegido_ahora, texto) else texto
                                 puesto to { action.run { planning.save(serie.copy(remindDaysBefore = dias)) } }
                             },

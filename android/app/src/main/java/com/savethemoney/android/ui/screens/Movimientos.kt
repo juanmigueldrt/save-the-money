@@ -118,8 +118,8 @@ internal fun ListaMovimientos(
     val t = Stm.tokens
     MovementDay.group(items, finance.categories).forEach { (dia, delDia, total) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f).semantics { heading() }, style = StmType.cuerpoFuerte, color = t.texto)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
                 if (total != 0L) Text(Money.format(total, signed = true), style = StmType.detalle, color = t.texto2)
             }
             StmCard(padding = 0.dp) {

@@ -136,11 +136,13 @@ private fun FilaScore(item: CreditScore, cambio: Int?, hoy: LocalDate, enabled: 
 ) {
     val t = Stm.tokens
     val diferencia = cambio?.takeIf { it != 0 }?.let { if (it > 0) "+$it" else "${Money.MINUS}${-it}" }
-    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-        Text(stringResource(R.string.score_de_2, item.score, item.maxScore, stringResource(item.rating.titulo)), style = StmType.cuerpoFuerte, color = t.texto)
-        Text(listOfNotNull(Fechas.largo(item.day, hoy), item.trimmedProvider, item.note).joinToString(" · "), style = StmType.detalle, color = t.texto2)
-        if (letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
+    Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.score_de_2, item.score, item.maxScore, stringResource(item.rating.titulo)), style = StmType.cuerpoFuerte, color = t.texto)
+            Text(listOfNotNull(Fechas.largo(item.day, hoy), item.trimmedProvider, item.note).joinToString(" · "), style = StmType.detalle, color = t.texto2)
+            if (letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
+        }
+        if (!letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
     }
-    if (!letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
     BotonIcono(Iconos.trash2, stringResource(R.string.score_borrar_el_del, item.score, Fechas.largo(item.day, hoy)), onBorrar, enabled = enabled)
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -65,13 +66,14 @@ internal fun CabeceraInterna(titulo: String, onBack: (() -> Unit)?, accion: @Com
     if (onBack != null) BotonIcono(Iconos.arrowLeft, stringResource(R.string.comun_atras), onBack, tipo = TipoBoton.Tarjeta)
     BoxWithConstraints(Modifier.weight(1f)) {
         // Con la letra grande y dos botones, «Movimientos» no cabe: se encoge lo justo para no partir la palabra más larga.
+        // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
         val medidor = rememberTextMeasurer()
         val estilo = StmType.encabezado
         val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
         val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceAtMost(1f)
         Text(
             titulo, Modifier.semantics { heading() }, color = Stm.tokens.texto,
-            style = if (cabe < 1f) estilo.copy(fontSize = estilo.fontSize * (cabe * 0.98f), lineHeight = estilo.lineHeight * cabe) else estilo,
+            style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
         )
     }
     accion()
