@@ -65,7 +65,7 @@ fun Pantalla17(nav: Nav) {
     val finance = session.finance ?: return
     val tracking = finance.tracking
     val action = rememberAction()
-    val contestada = rememberContestada()
+    val contestada = rememberContestada(action)
     var rango by rememberSaveable { mutableIntStateOf(1) }
     var archivadas by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(finance.recent) { tracking.loadMovements() }

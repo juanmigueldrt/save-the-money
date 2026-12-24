@@ -101,9 +101,7 @@ fun Pantalla18(nav: Nav) {
         3 -> GroupedSpending.Grouping.Payee
         else -> null
     }
-    val agrupado = remember(agrupacion, movimientos, categorias, period, hoy) {
-        agrupacion?.let { GroupedSpending.report(it, movimientos, categorias, period.range(hoy)) }.orEmpty()
-    }
+    val agrupado = remember(agrupacion, movimientos, categorias, period, hoy, inicioMes) { agrupacion?.let { tracking.grouped(it, categorias, period) }.orEmpty() }
     val context = LocalContext.current
     val resources = LocalResources.current
     val compartir = {

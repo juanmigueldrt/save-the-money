@@ -7,14 +7,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.BudgetCategory
 import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.CreditScore
 import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.GroupedSpending
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementAmount
 import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthPoint
+import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.reportWindowStart
 import java.time.LocalDate
 import java.time.YearMonth
@@ -103,6 +106,10 @@ class TrackingModel(private val household: Household, private val service: Finan
         turns.store(::reportMovements, service.movements(household.id, from, LocalDate.of(2999, 12, 31)), turn)
         reportsLoaded = true
     }
+
+    /** Los gastos por etiqueta o beneficiario en el mismo tramo que los demás informes: el mes, desde el día en que empieza en el hogar. */
+    fun grouped(grouping: GroupedSpending.Grouping, categories: List<BudgetCategory>, period: ReportPeriod): List<GroupedSpending> =
+        GroupedSpending.report(grouping, reportMovements, categories, period.range(today(), household.monthStartDay))
 
     /** [loadReports], y si había algo antes que no sea de [transferCategoryIds]. false si falla: [comparisonError] dice por qué. */
     private suspend fun readComparison(transferCategoryIds: Set<String>): Boolean {
