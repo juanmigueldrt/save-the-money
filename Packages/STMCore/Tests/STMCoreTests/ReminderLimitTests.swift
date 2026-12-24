@@ -87,5 +87,6 @@ final class ReminderLimitTests: XCTestCase {
     func testOcultarSoloTocaLosImportes() {
         XCTAssertEqual(Money.hidingAmounts(in: "En 2 días: Piso 3. Se cobran 1.234,56\u{A0}€ el 3 de enero de 2027, el 80 %."),
                        "En 2 días: Piso 3. Se cobran •••• € el 3 de enero de 2027, el 80 %.")
+        XCTAssertEqual(Money.hidingAmounts(in: "Hoy: Canal 24 HBO, 12,00\u{A0}CHF"), "Hoy: Canal 24 HBO, •••• CHF")
     }
 }

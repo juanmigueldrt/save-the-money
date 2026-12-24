@@ -406,6 +406,89 @@ final class PagosTests: XCTestCase {
         }
     }
 
+    /// Lo pagó otro dispositivo y aquí no se sabe: se mira antes de cambiarlo de día. Si no se puede mirar, no se cambia.
+    func testCambiarDeDiaUnPagoQuePagoOtroDispositivoNoLoCobraOtraVez() async throws {
+        try await prepara(serie("Matrícula", dia(12, 22), unaVez: true))
+        let otro = modelo()
+        await otro.load()
+        let suyo = try XCTUnwrap(otro.schedule.month(MonthKey(year: 2026, month: 12)).all.first)
+        let pagado = await otro.markPaid(suyo, from: cuenta, finance: finance), movimiento = try XCTUnwrap(pagado).movement.id
+        let nueva = movida(try unico().series)
+
+        await red.corta(.leerCargos, .sinRed)
+        let sinRed = await planning.save(nueva)
+        XCTAssertFalse(sinRed)
+        XCTAssertEqual(planning.error, AppError.network.text)
+        XCTAssertEqual(try unico().due, dia(12, 22))
+
+        await red.corta(.leerCargos, nil)
+        let conRed = await planning.save(nueva)
+        XCTAssertTrue(conRed)
+        try await sigueSiendoUnSoloPago("Matrícula", movimiento)
+    }
+
+    /// «Deshacer» después de cambiarlo de día, o con el cambio cortado a mitad: queda un solo pago, sin pagar y en el día nuevo.
+    func testDeshacerUnPagoQueHaCambiadoDeDia() async throws {
+        for paso in [nil] + pasosDelCambio.map(Optional.some) {
+            let nombre = paso.map { "\($0)" } ?? "entero"
+            try await setUp()
+            try await prepara(serie("Matrícula", dia(12, 22), unaVez: true))
+            let pagado = await marca(try unico()), paid = try XCTUnwrap(pagado)
+            if let paso { await red.corta(paso, .sinRed) }
+            await planning.save(movida(try XCTUnwrap(planning.series.first)))
+            if let paso {
+                let cortado = await planning.undoPaid(paid, finance: finance)
+                XCTAssertFalse(cortado, nombre)
+                XCTAssertTrue(planning.canUndo(paid), nombre)
+                await red.corta(paso, nil)
+            }
+            let deshecho = await planning.undoPaid(paid, finance: finance)
+            XCTAssertTrue(deshecho, nombre)
+            XCTAssertEqual(delMes.map(\.due), [dia(12, 28)], nombre)
+            XCTAssertEqual(delMes.map(\.status), [.scheduled], nombre)
+            let hay = try await movimientos()
+            XCTAssertTrue(hay.isEmpty, nombre)
+            XCTAssertFalse(planning.canUndo(paid), nombre)
+        }
+    }
+
+    /// «Deshacer» cortado dos veces y después cambia de día: al pagarlo en el nuevo se borra el movimiento que quedaba.
+    func testDeshacerAMediasYCambiarDeDiaNoDuplica() async throws {
+        try await prepara(serie("Matrícula", dia(12, 30), unaVez: true))
+        let pagado = await marca(try unico()), paid = try XCTUnwrap(pagado)
+        await servidor.failCalls("deleteMovement(_:)")
+        await red.corta(.cambiarCargo(.confirmed), .sinRed)
+        let deshecho = await planning.undoPaid(paid, finance: finance)
+        XCTAssertFalse(deshecho)
+        await servidor.clearFailures()
+        await red.corta(.cambiarCargo(.confirmed), nil)
+        await planning.save(movida(try unico().series))
+        let otraVez = await marca(try unico())
+        let hay = try await movimientos()
+        XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id])
+        XCTAssertEqual(saldo, -6_420)
+    }
+
+    /// Mientras se deshace, el emparejado automático no vuelve a enlazar el movimiento que se está borrando.
+    func testMientrasSeDeshaceNoSeEmpareja() async throws {
+        try await prepara(serie("Luz", dia(12, 23)))
+        let pagado = await marca(try unico()), paid = try XCTUnwrap(pagado)
+        let enlace = Parada(), planning = planning!, finance = finance!
+        await servidor.failCalls("deleteMovement(_:)")
+        await red.para(.cambiarCargo(.confirmed), en: enlace)
+        await red.olvidaVeces()
+        let deshacer = Task { await planning.undoPaid(paid, finance: finance) }
+        await enlace.llega()
+        let emparejar = Task { await planning.syncCharges(movements: [paid.movement]) }
+        try await Task.sleep(for: .milliseconds(50))
+        await enlace.sigue()
+        _ = await deshacer.value
+        await emparejar.value
+        let enlaces = await red.veces[.cambiarCargo(.confirmed)]
+        XCTAssertEqual(enlaces, 1)
+        XCTAssertEqual(try unico().status, .paid)
+    }
+
     /// Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día.
     func testUnaSerieMensualQuePasaASerDeUnaVezNoSaleComoPagada() async throws {
         try await prepara(serie("Clases", dia(12, 18)))

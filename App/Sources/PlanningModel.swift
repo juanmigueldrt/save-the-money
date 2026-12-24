@@ -36,6 +36,8 @@ final class PlanningModel: ServerModel {
     private var knownMovements: [Movement] = []
     /// Movimientos (por cargo) que «Deshacer» tenía que borrar y quizá siguen ahí: se borran antes de volver a pagar ese cargo.
     @ObservationIgnored private var undone: [UUID: Movement] = [:]
+    /// Movimientos que se están deshaciendo ahora mismo.
+    @ObservationIgnored private var undoing: Set<UUID> = []
     /// Pagos de una vez ya pagados que cambian de día, por serie, hasta que `finishMove` acabe.
     @ObservationIgnored private var moving: [UUID: DayMove] = [:]
     var isLoading = false
@@ -149,7 +151,8 @@ final class PlanningModel: ServerModel {
         }
         var stale = false
         for match in PendingCharges.matches(charges: charges, series: series, movements: movements) {
-            guard let charge = charges.first(where: { $0.id == match.charge }) else { continue }
+            // Lo que se está deshaciendo no se empareja: su movimiento está a punto de borrarse.
+            guard !undoing.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
             do {
                 try await change(charge, to: .confirmed, movement: match.movement)
             } catch {
@@ -184,7 +187,7 @@ final class PlanningModel: ServerModel {
         let saved = try await recurringService.updateCharge(charge, status: status, transactionId: movement)
         markChanged(\.charges)
         charges = charges.map { $0.id == saved.id ? saved : $0 }
-        if status == .confirmed { undone[saved.id] = nil }
+        if status == .confirmed { undone = undone.filter { $0.key != saved.id && $0.value.id != movement } }
     }
 
     /// Crea el movimiento del cargo. Devuelve false si falla (el error queda en `error`).
@@ -198,10 +201,13 @@ final class PlanningModel: ServerModel {
     }
 
     private func confirm(_ chargeId: UUID, with draft: MovementDraft, finance: FinanceModel) async throws -> Movement {
-        // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces.
-        if let old = undone[chargeId] {
+        // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces. Se mira en toda la
+        // serie, porque después puede haber cambiado de día.
+        let seriesId = charges.first { $0.id == chargeId }?.seriesId
+        for charge in charges where charge.seriesId == seriesId {
+            guard let old = undone[charge.id], !charges.contains(where: { $0.transactionId == old.id }) else { continue }
             guard await finance.delete([old]) else { throw finance.error.map(AppError.invalidInput) ?? .network }
-            undone[chargeId] = nil
+            undone[charge.id] = nil
         }
         let movement: Movement
         do {
@@ -274,14 +280,20 @@ final class PlanningModel: ServerModel {
     func undoPaid(_ paid: PaidCharge, finance: FinanceModel) async -> Bool {
         let time = BackgroundTime()
         defer { time.end() }
-        func stored() -> RecurringCharge? { charges.first { $0.id == paid.chargeId } }
+        undoing.insert(paid.movement.id)
+        defer { undoing.remove(paid.movement.id) }
+        var chargeId = paid.chargeId
+        func stored() -> RecurringCharge? { charges.first { $0.id == chargeId } }
         let reopened = await perform {
-            guard let charge = stored(), charge.transactionId == paid.movement.id || (charge.isPending && undone[charge.id] != nil) else {
+            // Con un cambio de día a medias, el movimiento puede estar en los dos cargos.
+            if let seriesId = stored()?.seriesId { _ = try await finishPendingMove(seriesId) }
+            guard let charge = charge(undoing: paid) else {
                 await reloadCharges()
                 throw AppError.movementChanged
             }
-            undone[charge.id] = paid.movement
-            guard !charge.isPending else { return }
+            chargeId = charge.id
+            undone[chargeId] = paid.movement
+            guard charge.transactionId != nil else { return }
             do {
                 try await change(charge, to: .pending)
             } catch {
@@ -293,11 +305,11 @@ final class PlanningModel: ServerModel {
         guard reopened else { return false }
         let deleted = await finance.delete([paid.movement])
         if deleted {
-            undone[paid.chargeId] = nil
+            undone[chargeId] = nil
         } else {
             error = finance.error
             do {
-                if let charge = stored() { try await change(charge, to: .confirmed, movement: paid.movement.id) }
+                if let charge = stored(), charge.isPending { try await change(charge, to: .confirmed, movement: paid.movement.id) }
             } catch {
                 await reloadCharges()
             }
@@ -305,6 +317,15 @@ final class PlanningModel: ServerModel {
         }
         await reschedule()
         return deleted
+    }
+
+    /// Si «Deshacer» ese pago aún puede servir. No, si otro dispositivo ya lo cambió.
+    func canUndo(_ paid: PaidCharge) -> Bool { charge(undoing: paid) != nil }
+
+    /// El cargo que tiene ese movimiento, o el que lo tenía si «Deshacer» se quedó a medias. No siempre es el que se marcó: el pago
+    /// puede haber cambiado de día.
+    private func charge(undoing paid: PaidCharge) -> RecurringCharge? {
+        charges.first { $0.transactionId == paid.movement.id } ?? charges.first { undone[$0.id]?.id == paid.movement.id }
     }
 
     /// Ese cargo no se ha cobrado (o no se va a cobrar).
@@ -330,6 +351,15 @@ final class PlanningModel: ServerModel {
         _ = try? await finishPendingMove(item.id)
         let isNew = item.updatedAt == nil
         let before = series.first { $0.id == item.id }
+        // Puede estar pagado sin que se sepa aquí (otro dispositivo, o una respuesta perdida): sin mirarlo, en el día nuevo se
+        // pagaría otra vez.
+        if let before, before.isOneOff, before.startsOn != item.startsOn {
+            let isRead = await perform {
+                let turn = nextTurn()
+                store(try await recurringService.recurringCharges(in: household.id), in: \.charges, turn: turn)
+            }
+            guard isRead else { return false }
+        }
         let move = rememberMove(from: before, to: item)
         let ok = await perform {
             let stored = isNew ? try await recurringService.createRecurring(item) : try await recurringService.updateRecurring(item)

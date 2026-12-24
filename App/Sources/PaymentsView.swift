@@ -296,6 +296,8 @@ struct PaymentsView: View {
         work(on: payment.id) {
             guard let paid = await planning.markPaid(payment, from: accountId, finance: finance) else { return fail() }
             let mark = PaidMark(payment, paid)
+            // El mismo pago, si se había marcado antes: ese movimiento ya no está.
+            marked.filter { $0.id == mark.id }.forEach(forget)
             marked.append(mark)
             setNotice(.marked(mark))
             registerUndo(mark)
@@ -317,12 +319,20 @@ struct PaymentsView: View {
             // Si vuelve a fallar, el aviso sale otra vez entero.
             setNotice(nil)
             guard await planning.undoPaid(mark.paid, finance: finance) else {
+                guard planning.canUndo(mark.paid) else {
+                    forget(mark)
+                    return fail()
+                }
                 registerUndo(mark)
                 return fail(undoing: mark)
             }
-            undoManager?.removeAllActions(withTarget: mark)
-            marked.removeAll { $0 === mark }
+            forget(mark)
         }
+    }
+
+    private func forget(_ mark: PaidMark) {
+        undoManager?.removeAllActions(withTarget: mark)
+        marked.removeAll { $0 === mark }
     }
 
     private func remind(_ series: RecurringSeries, _ days: Int?) {
