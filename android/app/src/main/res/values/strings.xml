@@ -47,7 +47,7 @@
 
     <!-- iniciar_sesion -->
     <string name="iniciar_sesion_tu_dinero_claro">Tu dinero, claro</string>
-    <string name="iniciar_sesion_entra_con_tu_usuario_y_contrasena">Entra con tu usuario y contraseña para ver las cuentas de tu hogar.</string>
+    <string name="iniciar_sesion_entra_con_tu_usuario_y_contrasena">Entra con tu usuario y contraseña para ver tus cuentas.</string>
     <string name="iniciar_sesion_entrar">Entrar</string>
 
     <!-- acceso -->
@@ -671,7 +671,7 @@
     <string name="form_pago_fijo_precio_de_oferta_al_principio">Precio de oferta al principio</string>
     <string name="form_pago_fijo_por_ejemplo_3_meses_a_5">Por ejemplo, 3 meses a 5,99 €</string>
     <string name="form_pago_fijo_precio_de_oferta">Precio de oferta</string>
-    <string name="form_pago_fijo_se_comparte_con_todo_el_hogar">Se comparte con todo el hogar</string>
+    <string name="form_pago_fijo_solo_lo_ves_tu">Solo lo ves tú</string>
     <string name="form_pago_fijo_avisarme">Avisarme %1$s</string>
     <string name="form_pago_fijo_cuando_avisar">Cuándo avisar</string>
     <string name="form_pago_fijo_apuntarlo_como_pendiente_al_llegar">Apuntarlo como pendiente al llegar el día</string>

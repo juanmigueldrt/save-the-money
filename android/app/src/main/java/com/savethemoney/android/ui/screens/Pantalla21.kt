@@ -234,7 +234,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 }
             }
             ListCard {
-                ListItem(stringResource(R.string.form_pago_fijo_se_comparte_con_todo_el_hogar))
+                ListItem(stringResource(R.string.form_pago_fijo_solo_lo_ves_tu))
                 Divider(inset = 16.dp)
                 ListItem(stringResource(R.string.form_pago_fijo_avisarme, textoAviso(dias)), trailing = { StmSwitch(remind) { remind = it } })
             }
