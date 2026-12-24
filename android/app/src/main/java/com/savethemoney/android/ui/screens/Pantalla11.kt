@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,8 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     val cards = finance.cards
     val action = rememberAction()
     var encima by rememberSaveable { mutableStateOf<Encima?>(null) }
+    // De la pantalla y no de la hoja: si se pierde la respuesta, se cierra la hoja y se abre otra vez, sigue siendo el mismo pago.
+    val pago = rememberSaveable(saver = PagoDeTarjeta.Saver) { PagoDeTarjeta() }
     val cuenta = rememberTarjeta(cardId, cards, action.busy)
     if (cuenta == null) {
         if (cards.isLoaded) return NoEncontrado(nav)
@@ -106,7 +109,7 @@ fun Pantalla11(nav: Nav, cardId: String?) {
         overlay = when (encima) {
             null -> null
             Encima.Pago -> {
-                { HojaPago(cuenta, resumen, finance, action) { encima = null } }
+                { HojaPago(pago, cuenta, resumen, finance, action) { encima = null } }
             }
             Encima.Borrar -> {
                 {
@@ -301,13 +304,11 @@ private fun ExtractoAbierto(cuenta: Account, s: CreditCardSummary, finance: Fina
 
 /** Apuntar el pago: una transferencia de la cuenta a la tarjeta, ya rellena con el próximo cargo. */
 @Composable
-private fun BoxScope.HojaPago(cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onDismiss: () -> Unit) {
+private fun BoxScope.HojaPago(pago: PagoDeTarjeta, cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onDismiss: () -> Unit) {
     val hoy = finance.today()
     val resources = LocalResources.current
     val proximo = s?.next?.takeIf { it.amount > 0 }
     val cuentas = finance.activeAccounts.filter { it.id != cuenta.id && !it.kind.isLiability }
-    // Uno por hoja: si «Apuntar» se repite tras un fallo de red, el pago no se guarda dos veces.
-    val id = rememberSaveable { UUID.randomUUID().toString() }
     var importe by rememberSaveable { mutableStateOf(proximo?.let { Money.input(it.amount) }.orEmpty()) }
     var dia by rememberSaveable { mutableStateOf(proximo?.due?.takeIf { !it.isAfter(hoy) } ?: hoy) }
     var desde by rememberSaveable { mutableStateOf(s?.terms?.payFromAccountId?.takeIf { origen -> cuentas.any { it.id == origen } }) }
@@ -332,7 +333,7 @@ private fun BoxScope.HojaPago(cuenta: Account, s: CreditCardSummary?, finance: F
                 action.run {
                     val valor = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
                     val origen = desde ?: throw AppError.InvalidInput(resources.getString(R.string.tarjeta_elige_la_cuenta))
-                    finance.transfer(pagoDeTarjeta(id, origen, cuenta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, valor))
+                    pago.apunta(finance, origen, cuenta, dia, valor)
                     onDismiss()
                 }
             },
@@ -340,6 +341,21 @@ private fun BoxScope.HojaPago(cuenta: Account, s: CreditCardSummary?, finance: F
         )
     }
     if (eligeDia) SelectorFecha(dia, { dia = it }) { eligeDia = false }
+}
+
+/** El pago que se está apuntando. Su id solo cambia cuando ya está guardado: repetirlo tras un fallo de red no lo apunta dos veces. */
+internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString()) {
+    var id = id
+        private set
+
+    suspend fun apunta(finance: FinanceModel, desde: String, tarjeta: Account, dia: LocalDate, importe: Long) {
+        finance.transfer(pagoDeTarjeta(id, desde, tarjeta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, importe))
+        id = UUID.randomUUID().toString()
+    }
+
+    companion object {
+        val Saver = Saver<PagoDeTarjeta, String>(save = { it.id }, restore = { PagoDeTarjeta(it) })
+    }
 }
 
 /** El pago de una tarjeta, con los mismos conceptos que en iPhone. */

@@ -121,6 +121,9 @@ class FinanceModel(
      */
     var tappedMovement by mutableStateOf<Movement?>(null)
 
+    /** El archivo del banco que se está importando, mientras su pantalla esté abierta. Aquí para que siga al girar el móvil. */
+    var importacion: ImportacionCsv? = null
+
     val activeAccounts: List<Account> get() = accounts.filter { !it.isArchived }
     val archivedAccounts: List<Account> get() = accounts.filter { it.isArchived }
 
@@ -324,7 +327,7 @@ class FinanceModel(
     // Escrituras: cada una corre como [escritura], así que termina (y recarga) aunque se salga de la pantalla.
 
     /** Una escritura falló cuando su pantalla ya no estaba: el aviso sale en el error del modelo. */
-    private fun sinPantalla(e: Exception) {
+    internal fun sinPantalla(e: Exception) {
         turns.changed(::error, (e as? AppError)?.message ?: AppError.Unknown("app").message)
     }
 

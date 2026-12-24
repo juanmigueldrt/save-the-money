@@ -135,6 +135,7 @@ class Session(
         signOutNotice = null
         val quien = cuenta
         var usuario: String? = null
+        var rechazada = false
         val next = try {
             usuario = backend.currentUserId()
             if (usuario == null) {
@@ -159,23 +160,28 @@ class Session(
                 if (home != null) State.Ready(profile, home) else State.NeedsHousehold(profile)
             }
         } catch (e: AppError.NotSignedIn) {
+            rechazada = true
             State.SignedOut
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Cualquier otro fallo, también uno no previsto, se enseña en vez de cerrar la app.
             val error = e as? AppError ?: AppError.Unknown("app")
-            // Mientras se cargaba se salió o se entró con otra cuenta: esto ya no es de nadie.
-            if (cuenta != quien) return
             // Sin red no se puede saber. Si se borró y la app se cerró antes de enterarse, la sesión guardada aún parece buena.
-            if (error != AppError.Network && olvidaSiNoExiste()) return cuentaBorrada(usuario)
+            // Con el turno cogido: mientras se pregunta no se puede salir y entrar con otra cuenta, que sería la que se cerrara.
+            if (error != AppError.Network) {
+                turno.withLock { if (cuenta == quien && olvidaSiNoExiste()) cuentaBorrada(usuario) }
+            }
+            // Mientras se cargaba se salió, se borró o se entró con otra cuenta: esto ya no es de nadie.
+            if (cuenta != quien) return
             // Con un hogar ya abierto se queda donde estaba; quien llamó enseña el aviso.
             if (state !is State.Ready) state = State.Offline(error.message)
             throw error
         }
         if (cuenta != quien) return
         // También al arrancar: si la app se cerró a mitad de salir, los avisos de esa cuenta seguían programados.
-        if (next == State.SignedOut) return salirEnEsteDispositivo()
+        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: solo se cambia de pantalla.
+        if (next == State.SignedOut && !rechazada) return salirEnEsteDispositivo()
         if (next is State.Ready) {
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.

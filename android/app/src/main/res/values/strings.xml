@@ -96,6 +96,7 @@
     <string name="movimientos_hacia">Hacia %1$s</string>
     <string name="movimientos_desde">Desde %1$s</string>
     <string name="movimientos_cargar_mas_movimientos">Cargar más movimientos</string>
+    <string name="movimientos_anadir_nota">Añadir nota</string>
     <string name="movimientos_movimientos">Movimientos</string>
     <string name="movimientos_filtros">Filtros (%1$s)</string>
     <string name="movimientos_filtros_2">Filtros</string>
@@ -1041,6 +1042,7 @@
     <string name="importar_csv_formato_de_fecha">Formato de fecha</string>
     <string name="importar_csv_elegir_archivo_csv">Elegir archivo CSV</string>
     <string name="importar_csv_el_archivo_no_se_sube_solo">El archivo no se sube: solo se guardan los movimientos</string>
+    <string name="importar_csv_ya_empezada">Ya se ha empezado a importar aquí. Si se cambiara, los movimientos saldrían también en otra cuenta.</string>
     <string name="importar_csv_quitar_archivo">Quitar archivo</string>
     <string name="importar_csv_si_las_columnas_salen_mal_prueba">Si las columnas salen mal, prueba con otro separador.</string>
     <string name="importar_csv_no_he_reconocido_las_columnas_de">No he reconocido las columnas de fecha, concepto e importe de este archivo.</string>

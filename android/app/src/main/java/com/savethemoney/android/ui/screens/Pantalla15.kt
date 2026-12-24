@@ -113,7 +113,7 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
     }
     LaunchedEffect(Unit) { if (!budgets.isLoaded) budgets.load() }
     // Hasta que llega lo guardado no se puede editar: se escribiría encima de un presupuesto que ya existe.
-    if (!budgets.isLoaded) return SinCargar(budgets, action, nav)
+    if (!budgets.isLoaded) return SinCargar(stringResource(R.string.presupuesto_editar_presupuesto), budgets, action, nav)
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.presupuesto_editar_presupuesto), nav::back) },
         bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy && suma == 100, onClick = ::guardar) },
@@ -175,7 +175,7 @@ private val mapaSaver = listSaver<SnapshotStateMap<String, String>, String>(
 )
 
 @Composable
-private fun SinCargar(budgets: BudgetModel, action: Action, nav: Nav) = StmScreen(topBar = { CabeceraInterna(stringResource(R.string.presupuesto_editar_presupuesto), nav::back) }) {
+internal fun SinCargar(titulo: String, budgets: BudgetModel, action: Action, nav: Nav) = StmScreen(topBar = { CabeceraInterna(titulo, nav::back) }) {
     if (budgets.error == null) {
         CargandoLista()
     } else {
