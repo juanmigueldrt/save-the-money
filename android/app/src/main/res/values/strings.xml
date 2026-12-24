@@ -336,7 +336,10 @@
     <string name="tarjeta_es_el_proximo_cargo">Es el próximo cargo. Puedes cambiarlo.</string>
     <string name="tarjeta_dia">Día</string>
     <string name="tarjeta_se_apuntan_dos">Se apuntan dos movimientos: sale de la cuenta y entra en la tarjeta.</string>
-    <string name="tarjeta_el_pago_anterior_si_se_guardo">El pago anterior sí se guardó. Este aún no: apúntalo solo si es otro pago.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago_de">Ya se guardó un pago de %1$s del %2$s.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago_del">Ya se guardó un pago del %1$s.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago">Ya se guardó un pago anterior.</string>
+    <string name="tarjeta_ver_el_pago">Ver</string>
     <string name="tarjeta_apuntar">Apuntar</string>
     <string name="tarjeta_elige_la_cuenta">Elige la cuenta desde la que pagas.</string>
 
