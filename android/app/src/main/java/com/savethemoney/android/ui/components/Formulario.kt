@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -109,11 +110,24 @@ private fun RowScope.NombreYValor(nombre: String, detalle: String?, valor: (@Com
             valor()
         }
         else -> Row(Modifier.weight(1f), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            rotulo(Modifier.weight(1f, fill = false).padding(end = 12.dp))
-            Box(Modifier.weight(1f, fill = false)) { valor() }
+            rotulo(Modifier.weight(1f).padding(end = 12.dp))
+            // El valor ocupa lo suyo, hasta un 60 %: el nombre se queda el resto y no se parte sin falta.
+            Box(
+                Modifier.layout { medible, limites ->
+                    val caja = medible.measure(limites.copy(minWidth = 0, maxWidth = limites.maxWidth * 6 / 10))
+                    layout(caja.width, caja.height) { caja.place(0, 0) }
+                },
+            ) { valor() }
         }
     }
 }
+
+/** Lo elegido, a la derecha; con la letra grande va debajo del nombre y empieza con él. */
+@Composable
+private fun ValorFila(valor: String) = Text(
+    valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto,
+    textAlign = if (LocalDensity.current.fontScale > LETRA_GRANDE) TextAlign.Start else TextAlign.End,
+)
 
 /** Fila que abre algo: un selector o una pantalla. [valor] es lo elegido; [cifra], si es un importe. */
 @Composable
@@ -130,7 +144,7 @@ fun FilaElegir(
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)
-    val texto: (@Composable () -> Unit)? = if (valor == null) null else ({ Text(valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto) })
+    val texto: (@Composable () -> Unit)? = if (valor == null) null else ({ ValorFila(valor) })
     NombreYValor(nombre, detalle, cifra ?: texto)
     StmIcon(Iconos.chevronRight, Stm.tokens.texto2, size = 18.dp)
 }
@@ -153,7 +167,7 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 ) { NombreYValor(nombre, detalle, valor) }
 
 @Composable
-fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { Text(valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto) }
+fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { ValorFila(valor) }
 
 /** Fila con − y +. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
 @Composable

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +65,8 @@ fun BarrasComparadas(
                     }
                 }
                 Text(
-                    grupo.rotulo, Modifier.fillMaxWidth().clearAndSetSemantics {}, style = if (i == elegido) StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight) else StmType.micro,
+                    // Con la letra grande es más ancho que sus barras: sobresale por los dos lados en vez de cortarse.
+                    grupo.rotulo, Modifier.fillMaxWidth().wrapContentWidth(unbounded = true).clearAndSetSemantics {}, style = if (i == elegido) StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight) else StmType.micro,
                     color = texto, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                 )
             }

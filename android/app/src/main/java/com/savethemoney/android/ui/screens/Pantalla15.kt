@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -132,8 +133,9 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
                 }.toTypedArray(),
                 {
                     val texto = stringResource(if (suma == 100) R.string.editar_presupuesto_suma_100 else R.string.editar_presupuesto_suma_mal, suma)
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text(texto, Modifier.weight(1f).anuncia(texto), style = StmType.detalleFuerte, color = if (suma == 100) Stm.tokens.texto else Stm.tokens.error)
+                    // Con la letra grande no caben los dos: el botón pasa a la línea de debajo.
+                    FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(texto, Modifier.anuncia(texto), style = StmType.detalleFuerte, color = if (suma == 100) Stm.tokens.texto else Stm.tokens.error)
                         Boton(stringResource(R.string.editar_presupuesto_volver_a_50), { partes = listOf(50, 30, 20) }, tipo = TipoBoton.Texto)
                     }
                 },

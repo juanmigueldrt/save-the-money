@@ -152,6 +152,19 @@ class PhaseDTest {
         assertEquals(3000L, WeeklySummary(movements, listOf(food, salary, transfer), today, includeCurrent = true).week.spent)
     }
 
+    /** Una transferencia entre cuentas propias no lleva categoría: ni en lo gastado ni entre los gastos más grandes. */
+    @Test
+    fun weeklySummarySkipsUncategorizedTransfers() {
+        val movements = listOf(
+            movement(-30_000, day(2026, 11, 11), "AL AHORRO").copy(transferId = "t"),
+            movement(-5000, day(2026, 11, 10), "SUPER"),
+        )
+        val summary = WeeklySummary(movements, emptyList(), day(2026, 11, 18), heatmapWeeks = 1)
+        assertEquals(5000L, summary.week.spent)
+        assertEquals(listOf("SUPER"), summary.biggest.map { it.description })
+        assertEquals(listOf(5000L, 0L), summary.heatmap.single().subList(1, 3).map { it.spent })
+    }
+
     @Test
     fun habitReminders() {
         val today = day(2026, 11, 18)

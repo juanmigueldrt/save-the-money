@@ -84,8 +84,16 @@ object PendingCharges {
      * tiene cuenta), mismo signo, como mucho a [MATCH_WINDOW_DAYS] días y el mismo importe, o un
      * importe parecido (±25 %) si el concepto lleva el nombre del pago. Cada movimiento sirve
      * para un solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
+     *
+     * [reserved]: movimiento a su cargo, los que un «Deshacer» a medias no ha podido borrar. Solo pueden volver a ese cargo:
+     * con el de otro pago del mismo importe, ese saldría pagado sin haberlo pagado nadie.
      */
-    fun matches(charges: List<RecurringCharge>, series: List<RecurringSeries>, movements: List<Movement>): List<Pair<String, String>> {
+    fun matches(
+        charges: List<RecurringCharge>,
+        series: List<RecurringSeries>,
+        movements: List<Movement>,
+        reserved: Map<String, String> = emptyMap(),
+    ): List<Pair<String, String>> {
         val byId = series.associateBy { it.id }
         val used = charges.mapNotNull { it.transactionId }.toMutableSet()
         val result = mutableListOf<Pair<String, String>>()
@@ -96,6 +104,7 @@ object PendingCharges {
             val candidates = movements.filter { m ->
                 if (m.id in used || (m.amountMinor < 0) != (charge.amountMinor < 0) || distance(m) > MATCH_WINDOW_DAYS) return@filter false
                 if (item.accountId != null && m.accountId != item.accountId) return@filter false
+                if (reserved[m.id].let { it != null && it != charge.id }) return@filter false
                 if (m.amountMinor == charge.amountMinor) return@filter true
                 val expected = abs(charge.amountMinor).toDouble()
                 val actual = abs(m.amountMinor).toDouble()
@@ -216,8 +225,9 @@ class WeeklySummary(
         /** Gastos de verdad: negativos, no excluidos, ni traspasos ni ingresos. */
         fun expenses(movements: List<Movement>, categories: List<BudgetCategory>): List<Movement> {
             val byId = categories.associateBy { it.id }
+            val transfers = uncategorizedTransferIds(movements, byId.keys)
             return movements.filter { m ->
-                if (m.excluded || m.amountMinor >= 0) return@filter false
+                if (m.excluded || m.amountMinor >= 0 || m.id in transfers) return@filter false
                 val category = m.categoryId?.let { byId[it] } ?: return@filter true
                 category.kind == CategoryKind.Expense
             }

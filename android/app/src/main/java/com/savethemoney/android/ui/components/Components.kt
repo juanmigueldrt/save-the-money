@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +109,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -237,7 +240,7 @@ fun TopBar(
         if (navIcon != null) IconBtn(navIcon, onNav, contentDescription = stringResource(R.string.comun_atras)) else Spacer(Modifier.width(4.dp))
         Text(
             title.orEmpty(), Modifier.weight(1f).padding(start = 8.dp, end = 8.dp), style = StmType.appBarTitle,
-            color = Stm.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = Stm.colors.onSurface, maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 1, overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
@@ -363,7 +366,10 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-/** «Segmentos»: el elegido es una pastilla con borde y en negrita. Con [hug], cada uno se ajusta a su texto. */
+/**
+ * «Segmentos»: el elegido es una pastilla con borde y en negrita. Con [hug], cada uno se ajusta a su texto. Con la letra grande,
+ * si alguno no cabe en su parte del ancho, van uno debajo de otro.
+ */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -373,27 +379,43 @@ fun Segmented(
     hug: Boolean = false,
 ) {
     val t = Stm.tokens
-    val shape = StmShapes.completo
-    Row(
-        modifier.height(IntrinsicSize.Min).heightIn(min = 40.dp).clip(shape).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                (if (hug) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)).fillMaxHeight().clip(shape)
-                    .let { if (on) it.background(t.superficie).border(1.dp, t.bordeControl, shape) else it }
-                    .tapSelect(on, Role.RadioButton, onSelect?.let { { it(i) } })
-                    .padding(horizontal = if (hug) 12.dp else 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, style = if (on) StmType.detalleFuerte else StmType.detalle, color = t.texto,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+    val opcion = @Composable { i: Int, forma: Shape, sitio: Modifier ->
+        val on = i == selected
+        Box(
+            sitio.clip(forma)
+                .let { if (on) it.background(t.superficie).border(1.dp, t.bordeControl, forma) else it }
+                .tapSelect(on, Role.RadioButton, onSelect?.let { { it(i) } })
+                .padding(horizontal = if (hug) 12.dp else 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                options[i], style = if (on) StmType.detalleFuerte else StmType.detalle, color = t.texto,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
+    if (!hug && !cabenAlLado(options)) {
+        Column(
+            modifier.clip(StmShapes.interior).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) { options.indices.forEach { opcion(it, StmShapes.interior, Modifier.fillMaxWidth().heightIn(min = 48.dp)) } }
+        return
+    }
+    Row(
+        modifier.height(IntrinsicSize.Min).heightIn(min = 40.dp).clip(StmShapes.completo).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) { options.indices.forEach { opcion(it, StmShapes.completo, (if (hug) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)).fillMaxHeight()) } }
+}
+
+/** Si las opciones caben a lo ancho de la pantalla, en partes iguales. Con la letra normal no se mira: el diseño ya lo cuenta. */
+@Composable
+private fun cabenAlLado(opciones: List<String>): Boolean {
+    val densidad = LocalDensity.current
+    if (densidad.fontScale <= LETRA_GRANDE) return true
+    val medidor = rememberTextMeasurer()
+    val ancho = LocalConfiguration.current.screenWidthDp.dp - Dimens.margenPantalla * 2 - 8.dp - 4.dp * (opciones.size - 1)
+    val parte = with(densidad) { (ancho / opciones.size - 8.dp).roundToPx() }
+    return opciones.all { medidor.measure(it, StmType.detalleFuerte).size.width <= parte }
 }
 
 /** «Interruptor» de 52 × 32: cambia de lado, tamaño y relleno. */
@@ -665,6 +687,7 @@ fun ListItem(
     trailingColor: Color = Stm.colors.onSurface,
     supportingColor: Color = Stm.colors.onSurfaceVariant,
     supportingLines: Int = 1,
+    headlineLines: Int = 1,
     onClick: (() -> Unit)? = null,
 ) {
     val minH = if (supporting == null) 56.dp else 72.dp
@@ -679,7 +702,7 @@ fun ListItem(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = if (grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            Text(headline, style = StmType.bodyLarge, color = Stm.colors.onSurface, maxLines = if (grande) Int.MAX_VALUE else headlineLines, overflow = TextOverflow.Ellipsis)
             if (supporting != null) {
                 Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = if (grande) Int.MAX_VALUE else supportingLines, overflow = TextOverflow.Ellipsis)
             }

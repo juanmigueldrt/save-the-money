@@ -157,7 +157,7 @@ class PlanningModel(
             }
         }
         var stale = false
-        for ((chargeId, movement) in PendingCharges.matches(charges, series, movements)) {
+        for ((chargeId, movement) in PendingCharges.matches(charges, series, movements, reserved = undone.entries.associate { it.value to it.key })) {
             val charge = charges.firstOrNull { it.id == chargeId } ?: continue
             try {
                 put(service.updateCharge(charge, ChargeStatus.Confirmed, movement))
