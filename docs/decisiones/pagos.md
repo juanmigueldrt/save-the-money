@@ -28,6 +28,21 @@ Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se r
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
+## En un solo paso (ORC-447)
+
+`20261224090000_orc447_un_solo_paso.sql` cierra en el servidor lo que las apps hoy hacen en varias llamadas. **Las apps aún no la usan:** lo harán cuando esté en la base real.
+
+- **`undo_recurring_charge(movement)`** suelta el cargo y borra su movimiento en una transacción. Recibe el movimiento y no el cargo, porque el pago puede haber cambiado de día en otro dispositivo. Devuelve el cargo, ya por pagar. Si el movimiento ya no existe, no hace nada y no devuelve filas: la app vuelve a leer los cargos. Si existe pero ningún cargo lo tiene, no lo borra: `STM05`.
+- **Cambiar de día un pago de una vez** mueve su cargo en la misma transacción que guarda el pago (`private.move_one_off_charge`, un trigger). No hay función nueva: con una aparte, otro dispositivo podría ver el pago en su día nuevo, por pagar, antes de que llegara la segunda llamada.
+  - Pagado: el cargo del día nuevo queda confirmado con el mismo movimiento y su importe.
+  - Sin pagar: la app lo apunta en el día nuevo cuando toca, con el importe de ahora.
+  - En los dos casos el cargo del día anterior queda saltado, y un dispositivo que no ha leído el cambio no puede pagarlo.
+  - Si el día nuevo ya tenía otro pago, de cuando la serie se repetía, se quedan los dos.
+
+Queda un caso: el pago aún no tiene cargo, cambia de día, y otro dispositivo que no lo ha leído lo paga en el día anterior. Sale pagado allí y por pagar en el nuevo.
+
+**Orden de despliegue.** Con la migración aplicada, una app que no vuelva a leer los cargos después de guardar enseña el pago en el día anterior hasta la siguiente carga. iPhone y Mac ya los leen antes de mover nada, así que valen con el servidor de antes y con el nuevo. Android tiene que hacer lo mismo antes de aplicarla.
+
 ## Diferencias en Android
 
 La regla es la de arriba en las dos. Pendiente allí (ORC-450):
@@ -38,4 +53,4 @@ La regla es la de arriba en las dos. Pendiente allí (ORC-450):
 
 ## Pruebas
 
-`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en iPhone y Mac.
+`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez, también con la respuesta perdida o cortados a mitad, se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo de «Diferencias en Android», sólo en iPhone y Mac. Lo del servidor, en `33_orc447_un_solo_paso.test.sql` y, con varias peticiones a la vez, en `supabase/tests/api/escrituras_idempotentes.py`.

@@ -43,6 +43,8 @@ actor ServidorCortado: RecurringService {
     private var cortes: [Paso: Corte] = [:]
     private var paradas: [Paso: Parada] = [:]
     private(set) var veces: [Paso: Int] = [:]
+    /// Como el servidor con la migración de ORC-447: al cambiar de día un pago de una vez, su cargo cambia con él.
+    private var mueveCargos = false
 
     init(_ real: InMemoryBackend) { self.real = real }
 
@@ -50,6 +52,7 @@ actor ServidorCortado: RecurringService {
     /// Solo se para la primera vez: las siguientes pasan.
     func para(_ paso: Paso, en parada: Parada) { paradas[paso] = parada }
     func olvidaVeces() { veces = [:] }
+    func mueveLosCargos() { mueveCargos = true }
 
     /// Una lectura se para con lo que ya ha leído; una escritura, antes de hacerse.
     private func pasa<Output: Sendable>(_ paso: Paso, _ llamada: @Sendable () async throws -> Output) async throws -> Output {
@@ -68,7 +71,28 @@ actor ServidorCortado: RecurringService {
     }
     func createRecurring(_ series: RecurringSeries) async throws -> RecurringSeries { try await real.createRecurring(series) }
     func updateRecurring(_ series: RecurringSeries) async throws -> RecurringSeries {
-        try await pasa(.cambiar) { [real] in try await real.updateRecurring(series) }
+        try await pasa(.cambiar) { [real, mueveCargos] in
+            let antes = try await real.recurringSeries(in: series.householdId).first { $0.id == series.id }
+            let saved = try await real.updateRecurring(series)
+            if mueveCargos, let antes, antes.isOneOff, saved.isOneOff, antes.startsOn != saved.startsOn {
+                try await Self.mueve(saved, desde: antes.startsOn, en: real)
+            }
+            return saved
+        }
+    }
+    private static func mueve(_ item: RecurringSeries, desde dia: CalendarDay, en real: InMemoryBackend) async throws {
+        let cargos = try await real.recurringCharges(in: item.householdId).filter { $0.seriesId == item.id }
+        guard let viejo = cargos.first(where: { $0.dueOn == dia && $0.status != .skipped }) else { return }
+        if viejo.status == .confirmed {
+            var nuevo = cargos.first { $0.dueOn == item.startsOn }
+            if nuevo == nil {
+                nuevo = try await real.createCharges([
+                    RecurringCharge(householdId: item.householdId, seriesId: item.id, dueOn: item.startsOn, amount: viejo.amount)
+                ]).first
+            }
+            if let nuevo { _ = try await real.updateCharge(nuevo, status: .confirmed, transactionId: viejo.transactionId) }
+        }
+        _ = try await real.updateCharge(viejo, status: .skipped, transactionId: nil)
     }
     func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries {
         try await pasa(.ponerIcono) { [real] in try await real.setRecurringIcon(series, icon) }

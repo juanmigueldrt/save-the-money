@@ -14,6 +14,9 @@ Para cada tabla comprueba:
   5. el mismo cambio con la versión antigua falla con STM05.
 PostgREST devuelve el SQLSTATE en el campo `code` del error.
 
+Al final, las dos funciones de ORC-447 (testdata/vectors/rpc_un_solo_paso.json), con varias peticiones a la vez: es lo que
+las pruebas de base de datos, que van en una sola sesión, no pueden ver.
+
 Los intereses de la tarjeta y del aplazado van como texto en las altas (así los manda iOS) y como número en los cambios
 (así los manda Android).
 
@@ -25,6 +28,7 @@ cada ejecución: no hace falta limpiar para repetirlo.
 Escribe una línea por comprobación y, si alguna falla, sale con código 1 al final (no en el primer fallo).
 """
 
+import concurrent.futures
 import json
 import pathlib
 import secrets
@@ -36,8 +40,8 @@ import urllib.request
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-KEYS = {f["name"]: sorted(f["keys"])
-        for f in json.loads((ROOT / "testdata/vectors/rpc_escrituras.json").read_text(encoding="utf-8"))["functions"]}
+KEYS = {f["name"]: sorted(f["keys"]) for file in ("rpc_escrituras", "rpc_un_solo_paso")
+        for f in json.loads((ROOT / f"testdata/vectors/{file}.json").read_text(encoding="utf-8"))["functions"]}
 
 failures = 0
 called = set()
@@ -120,7 +124,7 @@ def rpc(function, body):
     """Llama a la función con la sesión del usuario. La primera vez comprueba que las claves son las de las apps."""
     if function not in called:
         called.add(function)
-        check(f"{function}: las claves que se mandan son las de testdata/vectors/rpc_escrituras.json",
+        check(f"{function}: las claves que se mandan son las de testdata/vectors",
               f"claves del cuerpo de {function}", KEYS.get(function), sorted(body))
     return call("POST", f"/rest/v1/rpc/{function}", body=body, token=token)
 
@@ -264,7 +268,34 @@ charge = must("crear el cargo", *call("POST", "/rest/v1/recurring_charges", toke
 updates("cargo de un pago fijo", "update_recurring_charge", charge,
         {"charge": charge["id"], "new_status": "skipped", "movement": None})
 
-check("se han llamado las 20 funciones", "funciones de testdata/vectors/rpc_escrituras.json", sorted(KEYS), sorted(called))
+
+# ORC-447: en un solo paso, también con varias peticiones a la vez ---------------------------------------------------------
+def at_once(function, bodies):
+    with concurrent.futures.ThreadPoolExecutor(len(bodies)) as pool:
+        return list(pool.map(lambda body: rpc(function, body), bodies))
+
+
+charge = must("crear el cargo", *call("POST", "/rest/v1/recurring_charges", token=token, prefer="return=representation", body={
+    "household_id": HOME, "series_id": series["series"], "due_on": "2026-12-05", "amount_minor": -80000}))[0]
+movements = count("transactions")
+paid = must("pagar el cargo", *call("POST", "/rest/v1/rpc/confirm_recurring_charge", token=token, body={
+    "charge": charge["id"], "account": account["account"], "booked": "2026-12-05", "amount": -80000, "category": None,
+    "label": "Alquiler de prueba"}))
+answers = at_once("undo_recurring_charge", [{"movement": paid}] * 4)
+check("deshacer un pago: de cuatro peticiones a la vez, una lo hace y ninguna falla",
+      shown("undo_recurring_charge", {"movement": paid}), ["HTTP 200, 0 filas"] * 3 + ["HTTP 200, 1 fila"],
+      sorted(outcome(*answer) for answer in answers))
+check("deshacer un pago: su movimiento ya no existe", "GET /rest/v1/transactions antes de pagar y después de deshacer",
+      movements, count("transactions"))
+
+firsts = [{"dashboard": new_id(), "household": HOME, "label": "Diario",
+           "widgets": [{"id": new_id(), "kind": "total_balance", "size": "2x1", "settings": {}}]} for _ in range(8)]
+answers = at_once("create_first_dashboard", firsts)
+check("primer panel: ocho dispositivos a la vez reciben el mismo", shown("create_first_dashboard", firsts[0]),
+      1, len({body[0]["id"] if code == 200 and body else outcome(code, body) for code, body in answers}))
+check("primer panel: y solo se crea uno", f"GET /rest/v1/dashboards?household_id=eq.{HOME}", 1, count("dashboards"))
+
+check("se han llamado todas las funciones", "funciones de testdata/vectors", sorted(KEYS), sorted(called))
 
 print(f"\n{failures} comprobaciones fallidas" if failures else "\nTodas las comprobaciones pasan", flush=True)
 sys.exit(1 if failures else 0)

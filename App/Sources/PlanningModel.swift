@@ -381,6 +381,8 @@ final class PlanningModel: ServerModel {
         }
         // También si ha fallado: puede haber llegado, y entonces ya se ve en el día nuevo.
         if let before, let saved = series.first(where: { $0.id == item.id }), saved.isOneOff, saved.startsOn != before.startsOn {
+            // El servidor puede haber movido ya el cargo al guardar (ORC-447).
+            await reloadCharges()
             await moveCharges(of: saved)
         }
         move?.isSaving = false
