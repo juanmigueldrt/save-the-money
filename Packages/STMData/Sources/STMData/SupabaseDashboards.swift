@@ -50,6 +50,12 @@ extension SupabaseBackend: DashboardService {
         ])
     }
 
+    public func deleteDashboard(_ dashboardId: UUID) async throws {
+        try await mapped {
+            try await client.from("dashboards").delete().eq("id", value: dashboardId.uuidString).execute()
+        }
+    }
+
     private static func widgetList(_ dashboard: Dashboard) throws -> AnyJSON {
         .array(try dashboard.widgets.map { widget in
             .object(["id": .uuid(widget.id), "kind": .string(widget.kind), "size": .string(widget.size.rawValue),
