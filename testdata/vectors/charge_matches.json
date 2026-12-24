@@ -1,0 +1,22 @@
+{
+  "_source": "Worked out by hand from ORC-457. Same account, same sign and at most 5 days apart in every case. The same amount matches whatever the text says. An amount up to 25 % off only matches if a word of the payment name is a whole word of the movement text (description and payee), equal or with the plural «s» or «es» on either side. Both texts are folded first: no accents, lower case. Words under 3 letters and those in ignoredWords do not count. When in doubt there is no match and the payment stays unconfirmed. Integer cents. Invented data.",
+  "ignoredWords": [
+    "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde", "hasta", "entre", "sobre",
+    "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura", "facturas", "adeudo", "adeudos",
+    "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales"
+  ],
+  "vectors": [
+    {"payment": "Comunidad de propietarios del portal", "amount": -98765, "movement": "Reparación de la caldera del edificio", "movementAmount": -123456, "matches": false},
+    {"payment": "Gas", "amount": -6000, "movement": "Gasolinera Norte", "movementAmount": -5500, "matches": false},
+    {"payment": "Recibo de la luz", "amount": -6000, "movement": "RECIBO AGUA", "movementAmount": -5500, "matches": false},
+    {"payment": "Plataforma vídeo", "amount": -1299, "movement": "PLATAFORMA VIDEO SL", "movementAmount": -1399, "matches": true},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIOS NORTE", "movementAmount": -3200, "matches": true},
+    {"payment": "Plataforma vídeo", "amount": -1299, "movement": "COMPRA", "movementAmount": -1299, "matches": true},
+    {"payment": "Clases de inglés", "amount": -4000, "movement": "CLASE 12/2026", "movementAmount": -4200, "matches": true},
+    {"payment": "Alquileres", "amount": -70000, "movement": "ALQUILER DICIEMBRE", "movementAmount": -71000, "matches": true},
+    {"payment": "Recibo de la luz", "amount": -6000, "movement": "RECIBO LUZ-DICIEMBRE", "movementAmount": -5500, "matches": true},
+    {"payment": "Gas", "amount": -6000, "movement": "ADEUDO", "payee": "Gas Norte", "movementAmount": -5500, "matches": true},
+    {"payment": "Cuota mensual", "amount": -3000, "movement": "CUOTA MENSUAL", "movementAmount": -3200, "matches": false},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -3751, "matches": false}
+  ]
+}

@@ -4,10 +4,14 @@ import com.savethemoney.android.ui.PlanningModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.File
 import java.time.LocalDate
 
 /** Fase D, como PhaseDTests de iOS: cargos pendientes, emparejar con lo importado, resumen semanal y avisos de hábito. Datos inventados. */
@@ -73,6 +77,22 @@ class PhaseDTest {
         val linked = pending.copy(status = ChargeStatus.Confirmed, transactionId = exact.id)
         val next = charge(item, day(2026, 11, 6))
         assertTrue(PendingCharges.matches(listOf(linked, next), listOf(item), listOf(exact)).isEmpty())
+    }
+
+    /** Los casos de `testdata/vectors/charge_matches.json`: qué movimiento es de verdad el de un pago (ORC-457). */
+    @Test
+    fun matchesFollowSharedVectors() {
+        val file = Json.parseToJsonElement(File("../../testdata/vectors/charge_matches.json").readText()).jsonObject
+        assertEquals(file.getValue("ignoredWords").jsonArray.map { it.jsonPrimitive.content }.toSet(), PendingCharges.IGNORED_WORDS)
+        val due = day(2026, 12, 19)
+        for (case in file.getValue("vectors").jsonArray.map { it.jsonObject }) {
+            fun text(key: String) = case.getValue(key).jsonPrimitive.content
+            val item = series(text("payment"), -text("amount").toLong(), due)
+            val pending = charge(item, due, text("amount").toLong())
+            val movement = movement(text("movementAmount").toLong(), due.plusDays(1), text("movement")).copy(payee = case["payee"]?.jsonPrimitive?.content)
+            val found = PendingCharges.matches(listOf(pending), listOf(item), listOf(movement)).map { it.second }
+            assertEquals("${text("payment")} con ${text("movement")}", if (text("matches").toBoolean()) listOf(movement.id) else emptyList<String>(), found)
+        }
     }
 
     @Test

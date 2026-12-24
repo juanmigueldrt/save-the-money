@@ -82,8 +82,10 @@ object PendingCharges {
     /**
      * Empareja cada pendiente con un movimiento que ya está apuntado: misma cuenta (si la serie
      * tiene cuenta), mismo signo, como mucho a [MATCH_WINDOW_DAYS] días y el mismo importe, o un
-     * importe parecido (±25 %) si el concepto lleva el nombre del pago. Cada movimiento sirve
-     * para un solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
+     * importe parecido (±25 %) si el concepto o el beneficiario llevan una palabra del nombre del pago:
+     * entera, admitiendo el plural, y que distinga a ese pago ([significantWords]). Con la duda no se
+     * empareja y sigue en «Por confirmar» (ORC-457, `testdata/vectors/charge_matches.json`). Cada movimiento
+     * sirve para un solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
      */
     fun matches(charges: List<RecurringCharge>, series: List<RecurringSeries>, movements: List<Movement>): List<Pair<String, String>> {
         val byId = series.associateBy { it.id }
@@ -100,8 +102,8 @@ object PendingCharges {
                 val expected = abs(charge.amountMinor).toDouble()
                 val actual = abs(m.amountMinor).toDouble()
                 if (expected <= 0 || abs(actual - expected) / expected > 0.25 || words.isEmpty()) return@filter false
-                val text = CsvMapping.normalize(m.description + " " + (m.payee ?: ""))
-                words.any { text.contains(it) }
+                val text = splitWords(m.description + " " + (m.payee ?: ""))
+                words.any { word -> text.any { sameWord(word, it) } }
             }
             // Primero el mismo importe, después el día más cercano.
             val best = candidates.minWithOrNull(compareBy({ it.amountMinor != charge.amountMinor }, { distance(it) })) ?: continue
@@ -111,9 +113,20 @@ object PendingCharges {
         return result
     }
 
-    /** Palabras del nombre que sirven para reconocerlo (de 3 letras o más). */
-    internal fun significantWords(name: String): List<String> =
-        CsvMapping.normalize(name).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }
+    /** Palabras del nombre que sirven para reconocerlo: de 3 letras o más y que no estén en [IGNORED_WORDS]. */
+    internal fun significantWords(name: String): List<String> = splitWords(name).filter { it.length >= 3 && it !in IGNORED_WORDS }
+
+    private fun splitWords(text: String): List<String> = CsvMapping.normalize(text).split(Regex("[^\\p{L}\\p{N}]+"))
+
+    /** La misma palabra, o una es el plural de la otra. */
+    private fun sameWord(a: String, b: String): Boolean = a == b || a == b + "s" || a == b + "es" || b == a + "s" || b == a + "es"
+
+    /** No distinguen un pago de otro: artículos, preposiciones y lo que lleva casi cualquier recibo. Sin tildes. */
+    internal val IGNORED_WORDS = setOf(
+        "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde", "hasta", "entre", "sobre",
+        "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura", "facturas", "adeudo", "adeudos",
+        "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales",
+    )
 }
 
 // MARK: - Resumen semanal: la última semana completa (de lunes a domingo) frente a la anterior,
