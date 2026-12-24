@@ -14,7 +14,7 @@ private actor ServidorDePaneles: DashboardService {
     func falla(_ error: AppError?) { falla = error }
     func pierdeRespuesta(_ pierde: Bool) { pierdeRespuesta = pierde }
 
-    private func escribe(_ guardar: () async throws -> Dashboard) async throws -> Dashboard {
+    private func escribe<Output>(_ guardar: () async throws -> Output) async throws -> Output {
         if let falla { throw falla }
         escrituras += 1
         let saved = try await guardar()
@@ -31,6 +31,7 @@ private actor ServidorDePaneles: DashboardService {
     func saveDashboardWidgets(_ dashboard: Dashboard) async throws -> Dashboard {
         try await escribe { try await real.saveDashboardWidgets(dashboard) }
     }
+    func deleteDashboard(_ dashboardId: UUID) async throws { try await escribe { try await real.deleteDashboard(dashboardId) } }
 }
 
 /// Los paneles: editar, deshacer y guardar, también cuando el guardado falla o el servidor aún no tiene las tablas. Las mismas
@@ -233,6 +234,161 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertEqual(model.all.map(\.name), ["Del Mac"])
         let saved = try await guardados()
         XCTAssertEqual(saved.count, 1)
+    }
+
+    /// Los dos se abrieron antes de que hubiera ninguno: el segundo en guardar no crea otro «Diario».
+    func testDosDispositivosNoCreanDosDiarios() async throws {
+        let first = await modelo(), second = await modelo()
+        for model in [first, second] {
+            model.startEditing()
+            model.remove(ids(model)[0])
+            await model.finishEditing()
+        }
+        XCTAssertNil(first.notice)
+        XCTAssertEqual(second.notice, otroDispositivo)
+        let saved = try await guardados()
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(second.all, saved)
+    }
+
+    /// Sin poder mirar si ya hay alguno, no lo crea.
+    func testSinPoderMirarNoCreaElDePartida() async throws {
+        let model = await modelo()
+        model.startEditing()
+        model.remove(ids(model)[0])
+        await servidor.real.failCalls("dashboards(in:)")
+        await model.finishEditing()
+        XCTAssertEqual(model.unsaved?.reason, AppError.network.text)
+        await servidor.real.clearFailures()
+        let saved = try await guardados()
+        XCTAssertEqual(saved, [])
+        await model.retry()
+        XCTAssertNil(model.unsaved)
+    }
+
+    func testCrearUnoConPanelesDeOtroDispositivoNoSumaElDePartida() async throws {
+        let model = await modelo()
+        _ = try await servidor.real.createDashboard(Dashboard(householdId: casa.id, name: "Del Mac"))
+        let created = await model.create(id: UUID(), name: "Viaje", widgets: [])
+        XCTAssertTrue(created)
+        let saved = try await guardados()
+        XCTAssertEqual(saved.map(\.name), ["Del Mac", "Viaje"])
+    }
+
+    func testSiLoSinGuardarYaNoTieneDondeVerseLoDice() async throws {
+        let model = await modelo()
+        model.startEditing()
+        model.remove(ids(model)[0])
+        await servidor.falla(.network)
+        await model.finishEditing()
+        XCTAssertNotNil(model.unsaved)
+        await servidor.falla(nil)
+        _ = try await servidor.real.createDashboard(Dashboard(householdId: casa.id, name: "Del Mac"))
+        await model.load()
+        XCTAssertEqual(model.current.name, "Del Mac")
+        XCTAssertNil(model.unsaved)
+        XCTAssertEqual(model.notice, DashboardModel.lostChanges)
+        // Una vez dicho, no se repite.
+        model.notice = nil
+        await model.load()
+        XCTAssertNil(model.notice)
+    }
+
+    func testAlSalirDeLaAppGuardaComoListo() async throws {
+        let model = await modelo()
+        await model.saveOnLeave()
+        var saved = try await guardados()
+        XCTAssertEqual(saved, [], "sin editar no guarda nada")
+        model.startEditing()
+        model.remove(ids(model)[1])
+        await model.saveOnLeave()
+        XCTAssertFalse(model.isEditing)
+        saved = try await guardados()
+        XCTAssertEqual(saved.map(kinds), [["total_balance", "budget", "cards"]])
+
+        // Lo que ya se estaba guardando, como un cambio del menú de Mac, también se espera.
+        model.startEditing()
+        model.remove(ids(model)[0])
+        let changed = try XCTUnwrap(model.closeDraft())
+        let save = Task { await model.retry(changed) }
+        await Task.yield()
+        await model.saveOnLeave()
+        saved = try await guardados()
+        XCTAssertEqual(saved.map(kinds), [["budget", "cards"]])
+        await save.value
+    }
+
+    func testBorrarElAbiertoAbreElPrimeroYNoTocaLosDemas() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "paneles-borrar"))
+        defer { defaults.removePersistentDomain(forName: "paneles-borrar") }
+        let model = DashboardModel(household: casa, service: servidor, openKey: "abierto", defaults: defaults)
+        await model.load()
+        for name in ["Viaje", "Casa"] { await model.create(id: UUID(), name: name, widgets: DashboardModel.starterWidgets()) }
+        let panels = model.all
+        var deleted = await model.delete(panels[1].id)
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(model.current.name, "Casa", "borrar otro no cambia el que se ve")
+        deleted = await model.delete(panels[2].id)
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(model.current.name, "Diario")
+        XCTAssertEqual(defaults.string(forKey: "abierto"), panels[0].id.uuidString)
+        let saved = try await guardados()
+        XCTAssertEqual(saved, [panels[0]])
+    }
+
+    func testElUltimoPanelNoSeBorra() async throws {
+        let model = await modelo()
+        var deleted = await model.delete(model.current.id)
+        XCTAssertFalse(deleted, "el de partida")
+        await model.rename(model.current.id, to: "Casa")
+        deleted = await model.delete(model.current.id)
+        XCTAssertFalse(deleted)
+        XCTAssertEqual(model.error, "Es el único que tienes.")
+        let saved = try await guardados()
+        XCTAssertEqual(saved.map(\.name), ["Casa"])
+    }
+
+    /// Se borró y se perdió la respuesta: sigue ahí hasta que se sabe, y repetirlo no falla.
+    func testSiBorrarFallaSigueAhiYSePuedeRepetir() async throws {
+        let model = await modelo()
+        let id = UUID()
+        await model.create(id: id, name: "Viaje", widgets: [])
+        await servidor.falla(.network)
+        var deleted = await model.delete(id)
+        XCTAssertFalse(deleted)
+        XCTAssertEqual(model.error, AppError.network.text)
+        XCTAssertEqual(model.current.name, "Viaje")
+        await servidor.falla(nil)
+        await servidor.pierdeRespuesta(true)
+        deleted = await model.delete(id)
+        XCTAssertFalse(deleted)
+        await servidor.pierdeRespuesta(false)
+        deleted = await model.delete(id)
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(model.all.map(\.name), ["Diario"])
+    }
+
+    /// «Quitar del panel» en Mac, sin entrar en la edición: «Deshacer» la devuelve con sus ajustes y a su sitio.
+    func testDevolverUnaTarjetaQuitada() async throws {
+        let goal = DashboardWidget(kind: "cards", size: .small, settings: #"{"meta":"g1"}"#)
+        let widgets = [DashboardWidget(.budget, .wide), DashboardWidget(kind: "de_otra_version", size: .large), goal, DashboardWidget(.payments, .large)]
+        _ = try await servidor.real.createDashboard(Dashboard(householdId: casa.id, name: "Casa", widgets: widgets))
+        let model = await modelo()
+        model.startEditing()
+        model.remove(goal.id)
+        let removal = try XCTUnwrap(model.closeDraft())
+        let save = Task { await model.retry(removal) }
+        // Sin esperar a que se guarde: el segundo cambio va detrás.
+        model.startEditing()
+        model.restore(goal, at: 2)
+        model.restore(goal, at: 0)
+        if let changed = model.closeDraft() { await model.retry(changed) }
+        await save.value
+        XCTAssertEqual(model.current.widgets, widgets, "devolverla dos veces no la repite")
+        XCTAssertNil(model.unsaved)
+        XCTAssertNil(model.notice)
+        let saved = try await guardados()
+        XCTAssertEqual(saved.map(\.widgets), [widgets])
     }
 
     func testCrearGuardaAntesElDePartidaYCopiaConIdsNuevos() async throws {
