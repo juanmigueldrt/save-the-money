@@ -717,6 +717,8 @@
     <string name="metas_aportar">Aportar</string>
     <string name="metas_apuntar_pago">Apuntar pago</string>
     <string name="metas_borrar_esta_aportacion">Borrar esta aportación</string>
+    <string name="metas_borrar_esta_aportacion_pregunta">¿Borrar esta aportación?</string>
+    <string name="metas_la_meta_bajara">La meta bajará en lo que sumaba esta aportación. No se puede deshacer.</string>
     <string name="metas_borrar_esta_meta">¿Borrar esta meta?</string>
     <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones. No se puede deshacer.</string>
     <string name="metas_borrar_meta_y_aportaciones">Borrar meta y aportaciones</string>

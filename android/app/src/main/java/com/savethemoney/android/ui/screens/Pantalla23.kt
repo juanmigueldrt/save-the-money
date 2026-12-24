@@ -29,6 +29,7 @@ import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.BottomSheet
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Fab
 import com.savethemoney.android.ui.components.IconBtn
@@ -64,6 +65,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         value = runCatching { session.backend.members(planning.household.id) }.getOrDefault(emptyList())
     }
     var borrando by remember { mutableStateOf<GoalContribution?>(null) }
+    var porBorrar by remember { mutableStateOf<GoalContribution?>(null) }
     var opciones by remember { mutableStateOf(false) }
     var borrarMeta by remember { mutableStateOf(false) }
     val action = rememberAction()
@@ -89,9 +91,19 @@ fun Pantalla23(nav: Nav, goalId: String) {
             {
                 SelectorSheet(
                     Fechas.corto(item.day),
-                    listOf<Pair<String, () -> Unit>>(stringResource(R.string.metas_borrar_esta_aportacion) to { action.run { planning.delete(item) } }),
+                    listOf<Pair<String, () -> Unit>>(stringResource(R.string.metas_borrar_esta_aportacion) to { porBorrar = item }),
                     { borrando = null },
                 )
+            }
+        } ?: porBorrar?.let { item ->
+            {
+                DialogoConfirmar(
+                    stringResource(R.string.metas_borrar_esta_aportacion_pregunta), stringResource(R.string.metas_la_meta_bajara),
+                    stringResource(R.string.comun_borrar), { porBorrar = null },
+                ) {
+                    porBorrar = null
+                    action.run { planning.delete(item) }
+                }
             }
         } ?: if (borrarMeta) {
             {

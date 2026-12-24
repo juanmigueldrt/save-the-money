@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -320,9 +322,12 @@ fun cuandoVence(dia: LocalDate, hoy: LocalDate): String {
     }
 }
 
+/** Al editar el panel la tarjeta no se lee de una vez: así TalkBack dice el rótulo y su cifra antes de pasar al de al lado. */
+private fun Modifier.leeJunto() = semantics { isTraversalGroup = true }
+
 /** Un rótulo con lo que ha entrado o salido debajo. */
 @Composable
-private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.micro, color = Stm.tokens.texto2)
     Importe(importe)
 }
@@ -330,7 +335,7 @@ private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier)
 /** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */
 @Composable
 private fun DatoCorto(rotulo: String, dato: String, marco: Marco, modifier: Modifier = Modifier, avisa: Boolean = false, color: Color = marco.tono.texto) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val lineas = if (marco.grande) Int.MAX_VALUE else 1
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (avisa) StmIcon(Iconos.circleAlert, color, size = if (marco.grande) 24.dp else 14.dp)

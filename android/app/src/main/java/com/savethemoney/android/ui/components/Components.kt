@@ -248,14 +248,14 @@ fun TopBar(
     }
 }
 
-/** Un título que, con la letra grande, se encoge lo justo para no partir su palabra más larga. */
+/** Un título que se encoge lo justo para no partir su palabra más larga, hasta el 70 %. Si aun así no cabe, se corta como cualquier texto: con «…» al llegar a [maxLines]. */
 @Composable
 internal fun TituloSinPartir(titulo: String, estilo: TextStyle, color: Color, modifier: Modifier = Modifier, texto: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     BoxWithConstraints(modifier) {
         // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
         val medidor = rememberTextMeasurer()
         val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
-        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceAtMost(1f)
+        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0.7f, 1f)
         Text(
             titulo, texto, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
