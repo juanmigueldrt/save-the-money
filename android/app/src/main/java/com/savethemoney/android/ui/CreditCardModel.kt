@@ -36,6 +36,10 @@ class CreditCardModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Las condiciones de las tarjetas han llegado alguna vez. */
+    var isLoaded by mutableStateOf(false)
+        private set
+
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
     private val turns = ReadTurns()
 
@@ -94,6 +98,7 @@ class CreditCardModel(
         }
         // Si la carga falla, el resumen se ve igual, pero los avisos ya programados no se tocan.
         recompute(rescheduling = loaded)
+        if (loaded) isLoaded = true
     }
 
     /**

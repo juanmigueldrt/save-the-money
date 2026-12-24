@@ -43,8 +43,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -60,10 +63,12 @@ import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.OpenPanel
 import com.savethemoney.android.ui.PantallaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.screens.PanelAbriendo
 import com.savethemoney.android.ui.screens.ScreenFor
 import com.savethemoney.android.ui.screens.SinConexion
 import com.savethemoney.android.ui.screens.UnirseDesdeEnlace
@@ -118,8 +123,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(bloqueada) { if (bloqueada) foco.clearFocus(force = true) }
                 Box(Modifier.fillMaxSize()) {
                     // Bloqueada, lo de debajo no se lee con TalkBack ni se alcanza con el teclado.
-                    val tapada = Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
-                    Box(if (bloqueada) tapada else Modifier) {
+                    Box(if (bloqueada) Modifier.sinAlcance {} else Modifier) {
                         CompositionLocalProvider(LocalSession provides session) { App() }
                     }
                     if (bloqueada) PantallaBloqueo(::pedirDesbloqueo)
@@ -143,6 +147,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Al recrear la actividad (tema, tamaño de letra) la edición sigue.
+        if (!isChangingConfigurations) session.finance?.dashboards?.let { lifecycleScope.launch { it.saveOnLeave() } }
         Bloqueo.app.alSalir(SystemClock.elapsedRealtime())
     }
 
@@ -196,6 +202,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val PANEL_ABIERTO = "panel_abierto_"
+
 /** Una sola sesión por proceso, para que sobreviva a girar la pantalla o recrear la actividad. */
 class StmApp : android.app.Application() {
     private var session: Session? = null
@@ -222,9 +230,19 @@ class StmApp : android.app.Application() {
         // El hogar elegido se recuerda por persona en este dispositivo, con el resto de ajustes.
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         Session(
-            backend, finance, isDemo = demo, notifier = avisos, borrarLocal = { borrarExportados(this); avisos.borrarTodo() },
+            backend, finance, isDemo = demo, notifier = avisos,
+            borrarLocal = {
+                borrarExportados(this)
+                avisos.borrarTodo()
+                // La clave lleva los ids de la persona y de sus hogares.
+                ajustes.edit { ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) } }
+            },
             hogarElegido = { usuario -> ajustes.getString("hogar_abierto_$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("hogar_abierto_$usuario", hogar) } },
+            panelAbierto = { usuario, hogar ->
+                val clave = "$PANEL_ABIERTO${usuario}_$hogar"
+                OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
+            },
         ).also { session = it }
     }
 }
@@ -236,6 +254,10 @@ fun App() {
     val nav = rememberSaveable(saver = Nav.Saver) { Nav(Route.IniciarSesion) }
     LaunchedEffect(Unit) { session.start() }
     LaunchedEffect(Unit) { session.watchSession() }
+    // Con sesión guardada se va derecho al panel, sin pasar por «Iniciar sesión». Si luego no vale, lo corrige lo de debajo.
+    LaunchedEffect(session.isOpening) {
+        if (session.isOpening && session.state == Session.State.Loading && nav.current.screen in 1..3) nav.reset(Route.Inicio)
+    }
     LaunchedEffect(session.state) {
         when (session.state) {
             Session.State.Loading -> Unit
@@ -256,7 +278,8 @@ fun App() {
         }
     }
     if (session.state == Session.State.Loading) {
-        Box(Modifier.fillMaxSize().background(Stm.colors.surface))
+        // Si Android cerró la app en otra pantalla, se vuelve a ella: el panel no pinta nada ahí.
+        if (session.isOpening && (nav.current == Route.Inicio || nav.current.screen in 1..3)) Abriendo(session) else Box(Modifier.fillMaxSize().background(Stm.colors.surface))
         return
     }
     (session.state as? Session.State.Offline)?.let {
@@ -275,6 +298,22 @@ fun App() {
         }
     }
 }
+
+/** El panel mientras llegan los datos al abrir la app: con su forma, pero aún sin nada que tocar. */
+@Composable
+private fun Abriendo(session: Session) = Column(Modifier.fillMaxSize()) {
+    if (session.isDemo) AvisoDemo()
+    val cargando = stringResource(R.string.comun_cargando)
+    Box(Modifier.weight(1f)) {
+        Box(Modifier.sinAlcance { contentDescription = cargando }) { PanelAbriendo(session.opening) }
+        // Encima, para que los toques no lleguen a los botones.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {})
+    }
+}
+
+/** Se ve, pero ni TalkBack lo lee ni se llega con el teclado. [lee]: lo que dice en su lugar. */
+private fun Modifier.sinAlcance(lee: SemanticsPropertyReceiver.() -> Unit) =
+    clearAndSetSemantics(lee).focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
 /** Modo demo (sin Supabase en la compilación de depuración): avisa de que nada se guarda. */
 @Composable

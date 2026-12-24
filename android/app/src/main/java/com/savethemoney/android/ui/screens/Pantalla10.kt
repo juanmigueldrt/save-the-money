@@ -32,12 +32,12 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
@@ -109,7 +109,7 @@ fun Pantalla10(nav: Nav) {
             Text(stringResource(R.string.tarjetas_tarjetas), Modifier.padding(start = 16.dp), style = StmType.headlineMedium, color = c.onSurface)
             Spacer(Modifier.height(16.dp))
         },
-        bottomBar = { NavBar(Tab.Inicio, nav::tab) },
+        destino = Destino(Tab.Mas, nav),
         snackbar = cards.error?.let { e -> { Snackbar(e) } },
     ) {
         if (cuentas.isEmpty()) {

@@ -35,7 +35,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         Route.Informes -> Pantalla18(nav)
         Route.Score -> Pantalla19(nav)
         Route.PagosFijos -> Pantalla20(nav)
-        is Route.FormPagoFijo -> Pantalla21(nav, route.seriesId)
+        is Route.FormPagoFijo -> Pantalla21(nav, route.seriesId, route.kind)
         Route.Metas -> Pantalla22(nav)
         is Route.Meta -> Pantalla23(nav, route.goalId)
         is Route.FormMeta -> Pantalla24(nav, route.goalId)
@@ -62,13 +62,15 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.Vender -> Pantalla41(nav, route.holdingId)
         is Route.FormPlan -> Pantalla42(nav, route.planId)
         // Fuera del diseño: calendario de pagos.
-        Route.Calendario -> Pantalla43(nav)
+        Route.Pagos -> Pantalla43(nav)
         // Fuera del diseño: día de cobro y presupuestos extra (fase C), como en iOS.
         Route.DiaDeCobro -> Pantalla44(nav)
         is Route.FormExtra -> Pantalla45(nav, route.extraId)
         // Fuera del diseño: confirmar un pago fijo pendiente y resumen semanal (fase D), como en iOS.
         is Route.ConfirmarCargo -> Pantalla46(nav, route.chargeId)
         Route.ResumenSemanal -> Pantalla47(nav)
+        Route.NuevoPanel -> Pantalla48(nav)
+        Route.Ajustes -> Pantalla49(nav)
     }
 }
 

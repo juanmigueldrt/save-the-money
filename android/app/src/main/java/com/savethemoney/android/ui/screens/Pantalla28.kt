@@ -33,13 +33,13 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
@@ -88,7 +88,7 @@ fun Pantalla28(nav: Nav) {
             Text(stringResource(R.string.hogar_hogar), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), style = StmType.headlineMedium, color = c.onSurface)
             Text(session.household?.name.orEmpty(), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), style = StmType.bodyLarge, color = c.onSurfaceVariant)
         },
-        bottomBar = { NavBar(Tab.Mas, nav::tab) },
+        destino = Destino(Tab.Mas, nav),
         overlay = quitando?.let { m ->
             {
                 StmDialog(

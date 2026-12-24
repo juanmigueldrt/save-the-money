@@ -17,8 +17,8 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.OutlinedField
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmDialog
@@ -37,8 +37,8 @@ fun Pantalla33(nav: Nav) {
     var confirm by remember { mutableStateOf("") }
     val action = rememberAction()
     StmScreen(
-        topBar = { MasHeader() },
-        bottomBar = { NavBar(Tab.Mas, nav::tab) },
+        topBar = { CabeceraInterna(stringResource(R.string.mas_ajustes), nav::back) },
+        destino = Destino(Tab.Mas, nav),
         snackbar = action.error?.let { e -> { Snackbar(e) } },
         overlay = {
             StmDialog(

@@ -67,7 +67,7 @@ fun Pantalla36(nav: Nav) {
                 Text(Money.format(bills.total), style = StmType.titleLarge, color = c.onSurface)
                 if (offset == 0) {
                     Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(bills.pending(hoy))), style = StmType.bodySmall, color = c.onSurfaceVariant)
+                    Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(-finance.planning.schedule.month(mes).openTotal)), style = StmType.bodySmall, color = c.onSurfaceVariant)
                 }
             }
             if (bills.lines.isEmpty()) {

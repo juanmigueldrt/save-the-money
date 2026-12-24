@@ -110,13 +110,6 @@ internal fun ExtrasSection(budgets: BudgetModel, finance: FinanceModel, nav: Nav
     }
 }
 
-/** El presupuesto extra favorito, en Resumen. */
-@Composable
-internal fun FavoritoExtraCard(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
-    val favorito = budgets.extraBudgets.firstOrNull { it.isFavorite } ?: return
-    StmCard { ExtraRow(favorito, gastadoExtra(budgets, finance, favorito)) { nav.go(Route.FormExtra(favorito.id)) } }
-}
-
 /** Sus fechas pueden salirse del periodo: se piden sus movimientos aparte. */
 @Composable
 private fun gastadoExtra(budgets: BudgetModel, finance: FinanceModel, extra: ExtraBudget): Long {

@@ -21,9 +21,12 @@ import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.MovementSearch
 import com.savethemoney.android.data.MovementTags
+import com.savethemoney.android.data.NetWorth
+import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.Payee
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.ReportPeriod
+import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.defaultAccount
 import com.savethemoney.android.data.NoNotifier
 import com.savethemoney.android.data.Notifier
@@ -31,9 +34,11 @@ import com.savethemoney.android.ui.icons.StmIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.text.Collator
 import com.savethemoney.android.data.MovementsCsv
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** Lo que trae escrito la pantalla 07 (sale de su ruta): un movimiento a editar, una cuenta preelegida o una transferencia. */
 data class MovementForm(
@@ -51,6 +56,7 @@ class FinanceModel(
     private val service: FinanceService,
     val today: () -> LocalDate = LocalDate::now,
     notifier: Notifier = NoNotifier,
+    openPanel: OpenPanel = OpenPanel(),
 ) {
     /** Cambia si el dueño le pone otro nombre; el id es siempre el mismo. */
     var household by mutableStateOf(household)
@@ -60,6 +66,7 @@ class FinanceModel(
     val cards = CreditCardModel(household, service, notifier, today)
     val tracking = TrackingModel(household, service, today)
     val investments = InvestmentModel(household, service, notifier, today)
+    val dashboards = DashboardModel(household, service, openPanel)
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -92,7 +99,11 @@ class FinanceModel(
 
     /** Qué lectura gana cuando dos se cruzan (ORC-122). */
     private val turns = ReadTurns()
-    private var loads = 0
+    private var loads by mutableStateOf(0)
+
+    /** Cuándo llegaron las cuentas y los movimientos que se ven; nulo si aún no han llegado nunca. */
+    var loadedAt by mutableStateOf<LocalDateTime?>(null)
+        private set
 
     /** Hay una carga completa en marcha. */
     val isLoading: Boolean get() = loads > 0
@@ -111,8 +122,19 @@ class FinanceModel(
 
     /** Filtros de la lista de Movimientos; se mantienen al ir y volver de un movimiento. */
     var movementFilter by mutableStateOf(MovementFilter())
-    /** Patrimonio: saldo de las cuentas activas que cuentan en el patrimonio. */
-    val totalBalance: Long get() = activeAccounts.filter { it.includeInNetWorth }.sumOf(::balance)
+    /**
+     * «Saldo total» y «En tus cuentas»: lo que hay en las cuentas, sin inversiones ni deudas ([NetWorth.current]). Nulo hasta que
+     * llegan los activos y sus operaciones: sin ellos no se sabe si el saldo de una cuenta de inversión suma.
+     */
+    val totalBalance: Long? get() = netWorth?.inAccounts
+
+    /** El patrimonio de hoy, con la cartera. Nulo hasta que llegan las cuentas y los activos. */
+    val netWorth: NetWorthPoint? get() =
+        if (loadedAt == null || !investments.isLoaded) null else NetWorth.current(accounts, balances, today(), investments.holdings, investments.trades)
+
+    /** Las cuentas que suman en [totalBalance], con su saldo. */
+    val countedAccounts: List<Pair<Account, Long>> get() = NetWorth.inAccounts(accounts, balances, investments.holdings, investments.trades)
+
     /** El movimiento [id], con lo último de [recent] o de la lista si está ahí; nunca otro. Nulo si no está cargado o se borró. */
     fun movement(id: String): Movement? =
         recent.firstOrNull { it.id == id } ?: tappedMovement?.takeIf { it.id == id } ?: list.rows.firstOrNull { it.id == id }
@@ -148,7 +170,13 @@ class FinanceModel(
     }
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
-    suspend fun load() {
+    suspend fun load() = coroutineScope {
+        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        launch { dashboards.load() }
+        loadData()
+    }
+
+    private suspend fun loadData() {
         val turn = turns.next()
         loads++
         try {
@@ -169,6 +197,7 @@ class FinanceModel(
                 turns.store(::recent, newRecent, turn)
             }
             turns.store(::error, null, turn)
+            turns.store(::loadedAt, LocalDateTime.now(), turn)
             reloadList()
             planning.load()
             planning.syncCharges(recent)
@@ -476,6 +505,16 @@ class FinanceModel(
         reloadAll()
     }
 
+    /** Marca un pago fijo como pagado y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
+    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
+        planning.markPaid(payment, accountId).also { reloadAll() }
+    }
+
+    /** «Deshacer» de [markPaid]. Si se queda a medias, al recargar se vuelven a emparejar el cargo y su movimiento. */
+    suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
+        guardarYRecargar({ reloadAll() }) { planning.undo(paid) }
+    }
+
     companion object {
         /** Movimientos recientes que se cargan para resúmenes, sugerencias y pagos fijos (la lista va por páginas). */
         private const val RECENT_LIMIT = 500
@@ -509,6 +548,17 @@ object Fechas {
         hoy -> "Hoy"
         hoy.minusDays(1) -> "Ayer"
         else -> "${d.dayOfMonth} de ${mes(d)}" + if (d.year != hoy.year) " de ${d.year}" else ""
+    }
+
+    private val semana = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+
+    /** "Miércoles 23". */
+    fun diaSemana(d: LocalDate): String = "${semana[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
+
+    /** "21 a 27 dic" o "28 dic a 3 ene": la semana que empieza ese lunes. */
+    fun semana(lunes: LocalDate): String {
+        val domingo = lunes.plusDays(6)
+        return (if (lunes.month == domingo.month) "${lunes.dayOfMonth}" else corto(lunes)) + " a " + corto(domingo)
     }
 
     /** "Hoy, 5 nov 2026" o "3 nov 2026". */
