@@ -109,7 +109,8 @@ final class MoreOptionsTests: XCTestCase {
             RecurringSeries(householdId: home, name: "Antigua", amount: Money(minor: 500), startsOn: day(2026, 1, 1),
                             archivedAt: Date()),
         ]
-        let bills = MonthlyBills(series: series, month: MonthKey(year: 2026, month: 11), accounts: [account])
+        let bills = MonthlyBills(schedule: PaymentSchedule(series: series, charges: [], today: day(2026, 11, 1)), month: MonthKey(year: 2026, month: 11),
+                                 accounts: [account])
         XCTAssertEqual(bills.lines.map(\.due), [day(2026, 11, 2), day(2026, 11, 16), day(2026, 11, 30), day(2026, 11, 30)])
         XCTAssertEqual(bills.lines.last?.name, "Gimnasio")
         XCTAssertEqual(bills.lines.first(where: { $0.name == "Alquiler" })?.accountName, "Cuenta común")
