@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.serialization.json.Json
 
 /** 12 Condiciones de una tarjeta: límite, fechas, cómo se paga, intereses y avisos. */
 @Composable
@@ -49,21 +51,23 @@ fun Pantalla12(nav: Nav, cardId: String?) {
     // Hasta que llegan no se pueden editar: se escribiría encima de unas que ya existen.
     if (!cards.isLoaded) return StmScreen(topBar = { CabeceraInterna(titulo, nav::back) }) { TarjetasSinCargar(finance) }
     val cuenta = cards.card(cardId) ?: return NoEncontrado(nav)
-    val base = cards.terms[cuenta.id]
-    var limite by rememberSaveable(base) { mutableStateOf(base?.creditLimit?.let(Money::input).orEmpty()) }
-    var diaExtracto by rememberSaveable(base) { mutableIntStateOf(base?.statementDay ?: 1) }
-    var diaCargo by rememberSaveable(base) { mutableIntStateOf(base?.paymentDay ?: 1) }
-    var retraso by rememberSaveable(base) { mutableIntStateOf(base?.paymentDelayMonths ?: 1) }
-    var modo by rememberSaveable(base) { mutableStateOf(base?.paymentMode ?: CardPaymentMode.Full) }
-    var cuota by rememberSaveable(base) { mutableStateOf(base?.fixedPayment?.let(Money::input).orEmpty()) }
-    var minimoPct by rememberSaveable(base) { mutableStateOf(tasa(base?.minPaymentPercent ?: 3.0)) }
-    var minimo by rememberSaveable(base) { mutableStateOf(Money.input(base?.minPayment ?: 1_500)) }
-    var tinAplazado by rememberSaveable(base) { mutableStateOf(tasa(base?.revolvingRate ?: 20.0)) }
-    var tinPlazos by rememberSaveable(base) { mutableStateOf(tasa(base?.installmentRate ?: 14.0)) }
-    var pagaDesde by rememberSaveable(base) { mutableStateOf(base?.payFromAccountId) }
+    // Las de al abrir, también si mientras se edita llegan otras de otro dispositivo: lo escrito no se pierde y, al guardar
+    // sobre esa versión, el servidor avisa del cambio en vez de pisarlo.
+    val base = rememberSaveable(cuenta.id, saver = CondicionesAbiertas.Saver) { CondicionesAbiertas(cards.terms[cuenta.id]) }.terms
+    var limite by rememberSaveable(cuenta.id) { mutableStateOf(base?.creditLimit?.let(Money::input).orEmpty()) }
+    var diaExtracto by rememberSaveable(cuenta.id) { mutableIntStateOf(base?.statementDay ?: 1) }
+    var diaCargo by rememberSaveable(cuenta.id) { mutableIntStateOf(base?.paymentDay ?: 1) }
+    var retraso by rememberSaveable(cuenta.id) { mutableIntStateOf(base?.paymentDelayMonths ?: 1) }
+    var modo by rememberSaveable(cuenta.id) { mutableStateOf(base?.paymentMode ?: CardPaymentMode.Full) }
+    var cuota by rememberSaveable(cuenta.id) { mutableStateOf(base?.fixedPayment?.let(Money::input).orEmpty()) }
+    var minimoPct by rememberSaveable(cuenta.id) { mutableStateOf(tasa(base?.minPaymentPercent ?: 3.0)) }
+    var minimo by rememberSaveable(cuenta.id) { mutableStateOf(Money.input(base?.minPayment ?: 1_500)) }
+    var tinAplazado by rememberSaveable(cuenta.id) { mutableStateOf(tasa(base?.revolvingRate ?: 20.0)) }
+    var tinPlazos by rememberSaveable(cuenta.id) { mutableStateOf(tasa(base?.installmentRate ?: 14.0)) }
+    var pagaDesde by rememberSaveable(cuenta.id) { mutableStateOf(base?.payFromAccountId) }
     // Sin aviso, nulo.
-    var avisoCargo by rememberSaveable(base) { mutableStateOf(if (base == null) 2 else base.remindDaysBefore) }
-    var avisoLimite by rememberSaveable(base) { mutableStateOf(if (base == null) 80 else base.alertPercent) }
+    var avisoCargo by rememberSaveable(cuenta.id) { mutableStateOf(if (base == null) 2 else base.remindDaysBefore) }
+    var avisoLimite by rememberSaveable(cuenta.id) { mutableStateOf(if (base == null) 80 else base.alertPercent) }
     var elige by rememberSaveable { mutableStateOf<Campo12?>(null) }
     val action = rememberAction()
     val resources = LocalResources.current
@@ -160,6 +164,13 @@ fun Pantalla12(nav: Nav, cardId: String?) {
                 { FilaElegir(stringResource(R.string.condiciones_tarjeta_avisarme_del_limite), avisoLimite?.let { stringResource(R.string.condiciones_tarjeta_al_por_ciento, it) } ?: noAvisar) { elige = Campo12.AvisoLimite } },
             )
         }
+    }
+}
+
+/** Las condiciones con las que se abrió el formulario; nulas si la tarjeta aún no las tenía. */
+internal class CondicionesAbiertas(val terms: CreditCardTerms?) {
+    companion object {
+        val Saver = Saver<CondicionesAbiertas, String>(save = { Json.encodeToString(it.terms) }, restore = { CondicionesAbiertas(Json.decodeFromString<CreditCardTerms?>(it)) })
     }
 }
 

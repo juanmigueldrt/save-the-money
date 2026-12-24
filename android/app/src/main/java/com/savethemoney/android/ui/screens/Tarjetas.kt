@@ -66,11 +66,11 @@ internal fun desglose(p: CardPayment, modo: CardPaymentMode, resources: android.
 
 internal fun Double.barra() = toFloat().coerceIn(0f, 1f)
 
-/** Las condiciones no han llegado: cargando o, si ha fallado, el aviso y «Reintentar». Sin ellas no se sabe qué falta por poner. */
+/** Las condiciones no han llegado: cargando o, si ya no carga nada, el aviso y «Reintentar». Sin ellas no se sabe qué falta por poner. */
 @Composable
 internal fun TarjetasSinCargar(finance: FinanceModel) {
     val action = rememberAction()
-    if (action.busy || finance.isLoading || (finance.cards.error == null && finance.error == null)) return CargandoLista()
+    if (action.busy || finance.isLoading) return CargandoLista()
     EstadoPantalla(
         Iconos.circleAlert, stringResource(R.string.tarjetas_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
     ) { action.run { finance.load() } }

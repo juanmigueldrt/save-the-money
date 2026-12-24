@@ -1,15 +1,29 @@
 package com.savethemoney.android.ui
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.CreditCardTerms
+import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.Household
+import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.Movement
+import com.savethemoney.android.data.TransferDraft
+import com.savethemoney.android.ui.screens.CondicionesAbiertas
+import com.savethemoney.android.ui.screens.PagoDeTarjeta
 import com.savethemoney.android.ui.screens.leerInteres
 import com.savethemoney.android.ui.screens.pagoDeTarjeta
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
 class TarjetasTest {
+    private val hoy = LocalDate.of(2026, 12, 21)
+
     /** El pago sale de la cuenta y entra en la tarjeta, con la categoría de transferencia: así no cuenta como gasto ni como devolución. */
     @Test
     fun elPagoSaleDeLaCuentaYEntraEnLaTarjeta() {
@@ -21,6 +35,65 @@ class TarjetasTest {
         assertEquals("t" to 28_016L, entra.accountId to entra.amountMinor)
         assertEquals("Pago de Tarjeta de diario" to "Pago de la tarjeta", sale.description to entra.description)
         assertEquals(listOf("transferencias", "transferencias"), pago.legs.map { it.categoryId })
+    }
+
+    /** Llega al servidor, pero no la respuesta; se cierra la hoja, se abre otra vez y se repite. */
+    @Test
+    fun repetirElPagoTrasPerderLaRespuestaNoLoApuntaDosVeces() = runBlocking {
+        val memoria = InMemoryFinance()
+        var pierde = true
+        val service = object : FinanceService by memoria {
+            override suspend fun addTransfer(draft: TransferDraft, householdId: String): List<Movement> {
+                val patas = memoria.addTransfer(draft, householdId)
+                return if (pierde) throw AppError.Network else patas
+            }
+        }
+        val model = FinanceModel(Household("h", "Casa"), service, { hoy })
+        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+        val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
+        model.load()
+        suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }
+
+        val pago = PagoDeTarjeta()
+        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }.exceptionOrNull()
+        assertEquals(AppError.Network, falla)
+        pierde = false
+
+        // Con otro importe tampoco entra otro: se dice que ya se guardó.
+        val otro = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 5_000) }.exceptionOrNull()
+        assertEquals(TransferDraft.STORED_WITH_OTHER_DATA, otro?.message)
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
+        assertEquals(listOf(28_016L), pagos())
+
+        // Guardado, el siguiente es otro pago.
+        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
+        assertEquals(listOf(28_016L, 28_016L), pagos())
+    }
+
+    /** Mientras se edita llega lo que se cambió en otro dispositivo: se guarda sobre lo que se abrió y sale el aviso. */
+    @Test
+    fun lasCondicionesNoPisanLasQueLlegaronMientrasSeEditaban() = runBlocking {
+        val cabeTodo = object : SaverScope {
+            override fun canBeSaved(value: Any) = true
+        }
+        val memoria = InMemoryFinance()
+        val model = FinanceModel(Household("h", "Casa"), memoria, { hoy })
+        val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
+        val primeras = memoria.saveCreditCard(CreditCardTerms(tarjeta.id, "h", creditLimit = 100_000))
+        model.load()
+        val abiertas = CondicionesAbiertas(model.cards.terms[tarjeta.id])
+
+        memoria.saveCreditCard(primeras.copy(creditLimit = 200_000))
+        model.load()
+        // También tras girar el móvil.
+        val texto = with(CondicionesAbiertas.Saver) { cabeTodo.save(abiertas) }!!
+        val base = CondicionesAbiertas.Saver.restore(texto)!!.terms!!
+        assertEquals(primeras, base)
+
+        val falla = runCatching { model.cards.save(base.copy(creditLimit = 150_000)) }.exceptionOrNull()
+        assertEquals(AppError.MovementChanged, falla)
+        assertEquals(200_000L, memoria.creditCards("h").single().creditLimit)
+        assertNull("sin condiciones también se recuerda", CondicionesAbiertas.Saver.restore("null")!!.terms)
     }
 
     @Test
