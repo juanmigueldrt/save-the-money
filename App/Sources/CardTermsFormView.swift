@@ -87,7 +87,7 @@ struct CardTermsFormView: View {
                         Stepper("Al pasar del \(alertPercent) %", value: $alertPercent, in: 50...100, step: 5)
                     }
                 } footer: {
-                    Text("Los avisos los lanza este dispositivo. Puedes apagar todos los avisos en Más opciones.")
+                    Text("Los avisos los lanza este dispositivo. Puedes apagar todos los avisos en Ajustes.")
                 }
                 if let error {
                     Section { ErrorText(message: error) }

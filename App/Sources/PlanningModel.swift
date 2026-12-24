@@ -495,7 +495,7 @@ final class PlanningModel: ServerModel {
         await rescheduleHabits()
     }
 
-    /// Recordatorio para apuntar gastos y aviso del resumen semanal, según Más opciones.
+    /// Recordatorio para apuntar gastos y aviso del resumen semanal, según Ajustes.
     func rescheduleHabits() async {
         let settings = HabitSettings.current
         var plan: [PlannedReminder] = []

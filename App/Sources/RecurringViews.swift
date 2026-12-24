@@ -298,7 +298,7 @@ struct RecurringFormView: View {
                         Stepper(RecurringSeries.reminderText(remindDays), value: $remindDays, in: 0...14)
                     }
                 } footer: {
-                    Text("El aviso lo lanza este dispositivo a las 9:00. Puedes apagar todos los avisos en Más opciones.")
+                    Text("El aviso lo lanza este dispositivo a las 9:00. Puedes apagar todos los avisos en Ajustes.")
                 }
                 Section {
                     Toggle("Apuntarlo como pendiente al llegar el día", isOn: $createsPending)

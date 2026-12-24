@@ -1,7 +1,7 @@
 import SwiftUI
 import STMCore
 
-// Lo que se dice de las suscripciones en su pantalla, en Más opciones y en la tarjeta del panel. Los mismos textos que en Android.
+// Lo que se dice de las suscripciones en su pantalla, en «Más» y en la tarjeta del panel. Los mismos textos que en Android.
 
 extension SubscriptionCycle {
     var title: String {
@@ -31,7 +31,7 @@ extension Subscription {
 }
 
 extension SubscriptionList {
-    /// «5, la próxima el 28 dic», en Más opciones.
+    /// «5, la próxima el 28 dic», en «Más».
     func summary(on today: CalendarDay) -> String {
         guard let next, let day = next.next else { return WidgetKind.subscriptions.detail }
         return day == today ? String(localized: "\(ranking.count), la próxima hoy") : String(localized: "\(ranking.count), la próxima el \(day.nearText(from: today))")

@@ -342,7 +342,7 @@ struct MovementsView: View {
 
     private var emptyText: String {
         filter.search.trimmingCharacters(in: .whitespaces).isEmpty
-            ? String(localized: "No hay movimientos. Apunta uno con + o importa un CSV desde Más opciones.")
+            ? String(localized: "No hay movimientos. Apunta uno con + o importa un CSV desde Ajustes.")
             : String(localized: "Nada coincide con la búsqueda.")
     }
 

@@ -226,7 +226,7 @@ public enum LeavingHousehold {
     /// Lo que la app avisa antes de salir de un hogar.
     public static let leaveWarning = localized("""
         Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, \
-        inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Más opciones.
+        inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Ajustes.
         """)
     /// Lo que se añade a ese aviso cuando quien sale es el único miembro (ORC-59).
     public static let lastMemberWarning = localized("Eres el único miembro: el hogar también se borrará.")

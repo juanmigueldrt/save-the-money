@@ -495,7 +495,7 @@
     "Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer." : {
 
     },
-    "Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Más opciones." : {
+    "Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Ajustes." : {
 
     },
     "Se borrarán tu usuario y todo lo que has apuntado, en todos tus hogares. Un hogar en el que estés solo se borra; si eres el propietario de uno con más miembros, pasa al miembro más antiguo. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes." : {

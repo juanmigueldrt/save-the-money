@@ -3,9 +3,11 @@ import STMCore
 @testable import SaveTheMoney
 
 final class AppConfigTests: XCTestCase {
-    func testEveryPhoneTabIsASection() {
-        XCTAssertEqual(AppSection.phoneTabs.count, 5)
-        XCTAssertTrue(AppSection.phoneTabs.allSatisfy(AppSection.allCases.contains))
+    func testNingunaSeccionSeQuedaSinEntrada() {
+        let phone = AppSection.phoneTabs + AppSection.moreGroups.joined() + AppSection.insideNetWorth + [.settings]
+        let mac = AppSection.sidebar + AppSection.insideNetWorth + [.settings]
+        XCTAssertEqual(phone.map(\.rawValue).sorted(), AppSection.allCases.map(\.rawValue).sorted())
+        XCTAssertEqual(mac.map(\.rawValue).sorted(), AppSection.allCases.filter { $0 != .more }.map(\.rawValue).sorted())
     }
 
     func testMissingOrPlaceholderKeyMeansDemo() {

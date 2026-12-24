@@ -97,7 +97,7 @@ final class RemindersModelTests: XCTestCase {
         let kept = await reminders.byPrefix[ReminderPlanner.cardPrefix]
         XCTAssertEqual(kept, scheduled)
 
-        // El interruptor de Más opciones vuelve a programar los de tarjetas con lo último cargado.
+        // El interruptor de Ajustes vuelve a programar los de tarjetas con lo último cargado.
         await first.reschedule()
         let afterSwitch = await reminders.count(ReminderPlanner.cardPrefix)
         XCTAssertEqual(afterSwitch, 2)
