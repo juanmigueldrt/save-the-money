@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,12 @@ fun Pantalla44(nav: Nav) {
     val finance = session.finance ?: return
     val budgets = finance.budgets
     val action = rememberAction()
+    LaunchedEffect(Unit) { if (!budgets.isLoaded) budgets.load() }
+    // Hasta que llega lo guardado no se puede editar: se escribiría un cobro mensual encima del que ya hay.
+    // Al guardar, el periodo cambia y se vuelve a cargar: ahí ya no hace falta esperar.
+    var haLlegado by rememberSaveable { mutableStateOf(false) }
+    if (budgets.isLoaded) haLlegado = true
+    if (!haLlegado) return SinCargar(stringResource(R.string.dia_de_cobro_dia_de_cobro), budgets, action, nav)
     val actual = budgets.schedule
     val hoy = finance.today()
     var frecuencia by rememberSaveable { mutableStateOf(actual.frequency) }
