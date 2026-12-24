@@ -1,6 +1,6 @@
 # Comparar
 
-Estado: hecho en Android. iPhone y Mac, pendiente (ORC-427).
+Estado: hecho en Android y en iPhone y Mac (ORC-427).
 
 No hay tablas ni columnas nuevas: se calcula con los movimientos que ya leen los informes.
 
@@ -38,7 +38,7 @@ Siempre es «Mes». El 1x1 y el 2x1 son de Gastos; el 2x2 deja elegir el filtro 
 
 ## Pruebas
 
-La cuenta está en `testdata/vectors/comparison.json`, que hoy solo lee Android (`Comparison.kt`). Las frases, en `TextosCompararTest`.
+La cuenta está en `testdata/vectors/comparison.json`, que leen Android (`Comparison.kt`) e iPhone y Mac (`Comparison.swift`). Las frases, en `TextosCompararTest` y `TextosCompararTests`; la carga y los estados, en `CompararTest` y `CompararTests`.
 
 ## Para enseñar al dueño
 
