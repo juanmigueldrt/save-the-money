@@ -53,10 +53,11 @@
 
     <!-- acceso -->
     <string name="acceso_crear_cuenta">Crear cuenta</string>
-    <string name="acceso_con_el_codigo_entraras_en_otro">Con el código %1$s entrarás en otro hogar. Seguirás en %2$s: pertenecerás a los dos hogares y podrás cambiar de uno a otro en Hogar.</string>
     <string name="acceso_cerrar_sesion">Cerrar sesión</string>
     <string name="acceso_unirte_a_otro_hogar">¿Unirte a otro hogar?</string>
     <string name="acceso_ahora_no">Ahora no</string>
+    <string name="acceso_seguiras_tambien">Seguirás también en «%1$s». Podrás cambiar de uno a otro en Hogar.</string>
+    <string name="acceso_unirme_con">Unirme con %1$s</string>
 
     <!-- crear_cuenta -->
     <string name="crear_cuenta_solo_te_pedimos_un_usuario_y">Solo te pedimos un usuario y una contraseña. No usamos tu correo.</string>
@@ -68,14 +69,18 @@
 
     <!-- tu_hogar -->
     <string name="tu_hogar_tu_hogar">Tu hogar</string>
-    <string name="tu_hogar_un_hogar_reune_las_cuentas_que">Un hogar reúne las cuentas que compartís</string>
-    <string name="tu_hogar_crear_un_hogar_nuevo">Crear un hogar nuevo</string>
-    <string name="tu_hogar_empieza_de_cero_y_despues_invita">Empieza de cero y después invita a tu pareja con un código o un QR.</string>
     <string name="tu_hogar_crear_hogar">Crear hogar</string>
-    <string name="tu_hogar_unirme_a_un_hogar">Unirme a un hogar</string>
-    <string name="tu_hogar_escanea_el_qr_de_tu_pareja">Escanea el QR de tu pareja o escribe su código de 6 letras.</string>
     <string name="tu_hogar_codigo">Código</string>
     <string name="tu_hogar_unirme">Unirme</string>
+    <string name="tu_hogar_casa_de">Casa de %1$s</string>
+    <string name="tu_hogar_hola">Hola, %1$s</string>
+    <string name="tu_hogar_crea_el_tuyo">Crea tu hogar o únete a uno con su código.</string>
+    <string name="tu_hogar_crear_un_hogar">Crear un hogar</string>
+    <string name="tu_hogar_para_ti">Para ti o para invitar a alguien después</string>
+    <string name="tu_hogar_unirme_con_un_codigo">Unirme con un código</string>
+    <string name="tu_hogar_te_lo_da">Te lo da quien ya está en el hogar</string>
+    <string name="tu_hogar_seis_letras">6 letras o números.</string>
+    <string name="tu_hogar_escanear">Escanear</string>
 
     <!-- pantallas -->
     <string name="pantallas_no_se_encuentra_puede_que_se">No se encuentra. Puede que se haya borrado o que aún se esté cargando.</string>
@@ -842,11 +847,8 @@
     <string name="form_plan_la_rentabilidad_supuesta_solo">La rentabilidad supuesta sólo sirve para la proyección.</string>
 
     <!-- hogar -->
-    <string name="hogar_tu_propietario">Tú · propietario</string>
-    <string name="hogar_tu_miembro">Tú · miembro</string>
     <string name="hogar_propietario">Propietario</string>
     <string name="hogar_miembro">Miembro</string>
-    <string name="hogar_no_se_han_podido_cargar_los">No se han podido cargar los miembros del hogar.</string>
     <string name="hogar_cambiar_el_nombre_del_hogar">Cambiar el nombre del hogar</string>
     <string name="hogar_hogar">Hogar</string>
     <string name="hogar_quitar_a_del_hogar">¿Quitar a %1$s del hogar?</string>
@@ -855,44 +857,45 @@
     <string name="hogar_hacer_propietario">Hacer propietario</string>
     <string name="hogar_nombre_del_hogar">Nombre del hogar</string>
     <string name="hogar_lo_veran_todos_los_miembros">Lo verán todos los miembros.</string>
-    <string name="hogar_salir_del_hogar">¿Salir del hogar?</string>
-    <string name="hogar_salir">Salir</string>
-    <string name="hogar_dia_de_inicio_del_mes">Día de inicio del mes</string>
     <string name="hogar_dia">Día %1$s</string>
-    <string name="hogar_tu_nombre_visible">Tu nombre visible</string>
     <string name="hogar_es_como_te_ven_los_demas">Es como te ven los demás miembros. Vacío, se usa tu usuario; como mucho 60 caracteres.</string>
-    <string name="hogar_nombre_visible">Nombre visible</string>
-    <string name="hogar_tus_hogares">Tus hogares</string>
-    <string name="hogar_abierto">Abierto</string>
-    <string name="hogar_abrir_este_hogar">Abrir este hogar</string>
-    <string name="hogar_cada_hogar_tiene_sus_propias">Cada hogar tiene sus propias cuentas y presupuestos. Este dispositivo recuerda cuál abriste.</string>
-    <string name="hogar_ajustes">Ajustes</string>
     <string name="hogar_inicio_del_mes">Inicio del mes</string>
-    <string name="hogar_dia_solo_quien_creo_el_hogar">Día %1$s · solo quien creó el hogar puede cambiarlo</string>
-    <string name="hogar_presupuestos_informes_y_este_mes">Presupuestos, informes y «este mes» cuentan desde el día de inicio. No se cambia ni se borra ningún movimiento.</string>
     <string name="hogar_miembros">Miembros</string>
     <string name="hogar_quitar_del_hogar">Quitar del hogar</string>
-    <string name="hogar_que_compartis">Qué compartís</string>
-    <string name="hogar_metas_pagos_fijos_y_gastos">Metas, pagos fijos y gastos esenciales. Las cuentas, los presupuestos y el score son de cada uno salvo que los compartas.</string>
-    <string name="hogar_invitar_a_alguien">Invitar a alguien</string>
     <string name="hogar_salir_del_hogar_2">Salir del hogar</string>
-    <string name="hogar_aviso_salir">Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones y pagos fijos. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «CSV para Excel», en Más opciones.</string>
-    <string name="hogar_aviso_quitar_miembro">Dejará de tener acceso a este hogar. Sus datos se guardan %1$s días para que pueda exportarlos y después se borran. Si le vuelves a invitar antes, los recupera.</string>
+    <string name="hogar_aviso_salir">Se borra al momento todo lo que has apuntado en este hogar. No se puede deshacer. Si quieres guardarlo, exporta antes tus movimientos.</string>
+    <string name="hogar_aviso_quitar_miembro">Dejará de tener acceso. Sus datos se guardan %1$d días para que pueda exportarlos. Si vuelve antes, los recupera.</string>
     <string name="hogar_aviso_ultimo_miembro">Eres el único miembro: el hogar también se borrará.</string>
-    <string name="hogar_aviso_traspasar">Podrá cambiar el nombre del hogar, el día en que empieza el mes y quitar a otros miembros, tú incluido. Tú pasarás a ser miembro.</string>
+    <string name="hogar_aviso_traspasar">Podrá cambiar el nombre del hogar y el inicio del mes, y quitar a otros, también a ti. Tú pasarás a ser miembro.</string>
+    <string name="hogar_no_llega">No llega tu hogar</string>
+    <string name="hogar_cada_persona_ve_solo">Cada persona ve solo lo que apunta. De los demás, solo el nombre.</string>
+    <string name="hogar_invitaciones_pendientes">Invitaciones pendientes</string>
+    <string name="hogar_ajustes_del_hogar">Ajustes del hogar</string>
+    <string name="hogar_presupuestos_e_informes">Presupuestos e informes cuentan desde ese día</string>
+    <string name="hogar_solo_el_propietario">Solo el propietario puede cambiarlo</string>
+    <string name="hogar_tu_nombre">Tu nombre</string>
+    <string name="hogar_como_te_ven">Como te ven los demás</string>
+    <string name="hogar_hogar_abierto">Hogar abierto</string>
+    <string name="hogar_tienes_hogares">Tienes %1$d hogares</string>
+    <string name="hogar_eres_el_propietario">Eres el propietario</string>
+    <string name="hogar_antes_de_salir">Antes de salir, haz propietario a otro miembro o quita a los demás.</string>
+    <string name="hogar_tu">%1$s (tú)</string>
+    <string name="hogar_anular">Anular</string>
+    <string name="hogar_anular_el">Anular la invitación %1$s</string>
+    <string name="hogar_caduca_el">Caduca el %1$s a las %2$s</string>
+    <string name="hogar_salir_de">¿Salir de %1$s?</string>
+    <string name="hogar_salir_y_borrar">Salir y borrar</string>
 
     <!-- invitar -->
-    <plurals name="invitar_caduca_en_horas">
-        <item quantity="one">Caduca en %1$d hora</item>
-        <item quantity="many">Caduca en %1$d horas</item>
-        <item quantity="other">Caduca en %1$d horas</item>
-    </plurals>
     <string name="invitar_invitar">Invitar</string>
-    <string name="invitar_escanea_este_codigo_desde_su_movil">Escanea este código desde su móvil</string>
-    <string name="invitar_o_escribe_el_codigo">O escribe el código</string>
     <string name="invitar_copiar_codigo">Copiar código</string>
     <string name="invitar_compartir_enlace">Compartir enlace</string>
     <string name="invitar_unete_a_nuestro_hogar_en_save">Únete a nuestro hogar en Save the Money: %1$s (código %2$s)</string>
+    <string name="invitar_codigo_copiado">Código copiado</string>
+    <string name="invitar_que_lo_escanee">Que lo escanee o escriba el código</string>
+    <string name="invitar_qr">Código QR de la invitación</string>
+    <string name="invitar_caduca_el">Caduca el %1$s a las %2$s. Sirve una sola vez.</string>
+    <string name="invitar_no_se_ha_podido">No se ha podido crear la invitación</string>
 
     <!-- mas -->
     <string name="mas_ajustes">Ajustes</string>
@@ -974,8 +977,8 @@
 
     <!-- hogares_anteriores -->
     <string name="hogares_anteriores_ya_no_estas_en">Ya no estás en %1$s</string>
-    <string name="hogares_anteriores_lo_que_apuntaste_alli_se_guarda">Lo que apuntaste allí se guarda hasta el %1$s y después se borra. Hasta entonces puedes exportar tus movimientos.</string>
-    <string name="hogares_anteriores_exportar_mis_movimientos_csv">Exportar mis movimientos (CSV)</string>
+    <string name="hogares_anteriores_lo_tuyo_se_guarda">Lo tuyo se guarda hasta el %1$s. Después se borra.</string>
+    <string name="hogares_anteriores_exportar">Exportar mis movimientos</string>
 
     <!-- categorias -->
     <string name="categorias_categorias">Categorías</string>
@@ -1082,8 +1085,9 @@
     <!-- escaner_qr -->
     <string name="escaner_qr_sin_permiso_de_camara_no_se">Sin permiso de cámara no se puede escanear. Puedes escribir el código a mano.</string>
     <string name="escaner_qr_escanear_qr">Escanear QR</string>
-    <string name="escaner_qr_apunta_al_qr_de_tu_pareja">Apunta al QR de tu pareja.</string>
     <string name="escaner_qr_este_dispositivo_no_tiene_camara">Este dispositivo no tiene cámara trasera. Puedes escribir el código a mano.</string>
+    <string name="escaner_qr_apunta_al_qr">Apunta al QR de la invitación</string>
+    <string name="escaner_qr_escribir_el_codigo">Escribir el código</string>
 
     <!-- apuntar_score -->
     <string name="apuntar_score_escribe_el_score_con_numeros">Escribe el score con números.</string>

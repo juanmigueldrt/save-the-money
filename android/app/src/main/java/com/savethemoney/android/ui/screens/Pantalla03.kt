@@ -1,25 +1,33 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -27,99 +35,118 @@ import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.OutlinedField
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Icono
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.titulo
 
-/** 03 Tu hogar: crear un hogar nuevo o unirse con código o QR. */
+/** 03 Sin hogar: crear uno o unirse con el código o el QR de quien ya está. */
 @Composable
 fun Pantalla03(nav: Nav) {
-    val c = Stm.colors
     val session = LocalSession.current
     val create = rememberAction()
     val join = rememberAction()
-    val borrar = rememberAction()
-    var code by rememberSaveable { mutableStateOf(session.pendingInvite?.value ?: "") }
+    val cuenta = rememberAction()
+    val persona = session.profile?.name.orEmpty()
+    val propuesto = if (persona.isEmpty()) "" else stringResource(R.string.tu_hogar_casa_de, persona)
+    var nombre by rememberSaveable { mutableStateOf(propuesto) }
+    var code by rememberSaveable { mutableStateOf(session.pendingInvite?.value.orEmpty()) }
     val parsed = InviteCode.parse(code)
     var borraCuenta by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(session) { onDispose { session.forgetAccountResult() } }
+    // El del QR o el de un enlace que llega con la pantalla ya abierta.
+    LaunchedEffect(session.pendingInvite) { session.pendingInvite?.let { code = it.value } }
     StmScreen(
         // Si la hoja se ha cerrado a mitad, el error sale aquí.
-        snackbar = (borrar.error ?: session.accountError)?.takeIf { !borraCuenta }?.let { e ->
-            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } }
-        },
-        topBar = {
-            TopBar(null, navIcon = null)
-            LargeTitle(stringResource(R.string.tu_hogar_tu_hogar), stringResource(R.string.tu_hogar_un_hogar_reune_las_cuentas_que))
-        },
+        snackbar = (cuenta.error ?: session.accountError)?.takeIf { !borraCuenta }?.let { e -> { AvisoAbajo(e) } },
+        topBar = { Marca() },
         overlay = if (borraCuenta) {
-            { HojaBorrarCuenta(borrar) { borraCuenta = false } }
+            { HojaBorrarCuenta(cuenta) { borraCuenta = false } }
         } else {
             null
         },
     ) {
-        OptionCard(StmIcons.homeWork, c.secondaryContainer, c.onSecondaryContainer, stringResource(R.string.tu_hogar_crear_un_hogar_nuevo),
-            stringResource(R.string.tu_hogar_empieza_de_cero_y_despues_invita)) {
-            create.error?.let { Text(it, Modifier.weight(1f), style = StmType.bodySmall, color = c.error) }
-            Btn(stringResource(R.string.tu_hogar_crear_hogar), { create.run { session.createHousehold("Casa de ${session.profile?.name ?: "todos"}") } }, enabled = !create.busy)
-        }
-        Spacer(Modifier.height(16.dp))
-        OptionCard(StmIcons.qrCodeScanner, c.tertiaryContainer, c.onTertiaryContainer, stringResource(R.string.tu_hogar_unirme_a_un_hogar),
-            stringResource(R.string.tu_hogar_escanea_el_qr_de_tu_pareja),
-            field = {
-                OutlinedField(
-                    stringResource(R.string.tu_hogar_codigo), code, { code = it }, labelBackground = c.surfaceContainerLowest,
-                    error = join.error != null, supporting = join.error,
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (persona.isEmpty()) stringResource(R.string.tu_hogar_tu_hogar) else stringResource(R.string.tu_hogar_hola, persona), Modifier.semantics { heading() }, style = StmType.titulo, color = Stm.tokens.texto)
+            Text(stringResource(R.string.tu_hogar_crea_el_tuyo), style = StmType.cuerpo, color = Stm.tokens.texto2)
+            Opcion(Iconos.house, stringResource(R.string.tu_hogar_crear_un_hogar), stringResource(R.string.tu_hogar_para_ti)) {
+                CampoNombre(
+                    stringResource(R.string.hogar_nombre_del_hogar), nombre,
+                    {
+                        nombre = it
+                        create.error = null
+                    },
+                    null, create.error,
                 )
-            },
-        ) {
-            Btn(stringResource(R.string.escaner_qr_escanear_qr), { nav.go(Route.EscanerQr) }, kind = BtnKind.Outlined, icon = StmIcons.qrCodeScanner)
-            Btn(stringResource(R.string.tu_hogar_unirme), { parsed?.let { join.run { session.join(it) } } }, kind = BtnKind.Tonal, enabled = parsed != null && !join.busy)
+                Boton(stringResource(R.string.tu_hogar_crear_hogar), { create.run { session.createHousehold(nombre) } }, Modifier.fillMaxWidth(), enabled = nombre.isNotBlank() && !create.busy)
+            }
+            Opcion(Iconos.key, stringResource(R.string.tu_hogar_unirme_con_un_codigo), stringResource(R.string.tu_hogar_te_lo_da)) {
+                CampoNombre(
+                    stringResource(R.string.tu_hogar_codigo), code,
+                    {
+                        code = it
+                        join.error = null
+                    },
+                    stringResource(R.string.tu_hogar_seis_letras), join.error,
+                )
+                DosBotones(
+                    Modifier.fillMaxWidth(),
+                    { m -> Boton(stringResource(R.string.tu_hogar_unirme), { parsed?.let { join.run { session.join(it) } } }, m, TipoBoton.Contraste, enabled = parsed != null && !join.busy) },
+                    { m -> Boton(stringResource(R.string.tu_hogar_escanear), { nav.go(Route.EscanerQr) }, m, TipoBoton.Secundario, Iconos.qrCode) },
+                )
+            }
+            HogaresAnteriores()
+            Column {
+                Boton(stringResource(R.string.acceso_cerrar_sesion), { cuenta.run { session.signOut() } }, Modifier.fillMaxWidth(), TipoBoton.Texto, enabled = !cuenta.busy)
+                // Quien aún no tiene hogar también tiene que poder borrar su cuenta (ORC-74).
+                Boton(
+                    stringResource(R.string.mas_borrar_mi_cuenta),
+                    {
+                        cuenta.error = null
+                        borraCuenta = true
+                    },
+                    Modifier.fillMaxWidth(), TipoBoton.Texto,
+                )
+            }
         }
-        HogaresAnteriores()
-        Spacer(Modifier.height(16.dp))
-        // Quien aún no tiene hogar también tiene que poder borrar su cuenta (ORC-74).
-        Btn(stringResource(R.string.mas_borrar_mi_cuenta), {
-            borrar.error = null
-            borraCuenta = true
-        }, Modifier.fillMaxWidth(), kind = BtnKind.Error)
     }
 }
 
-/** Tarjeta de opción de la pantalla 03: icono, título, texto, campo opcional y botones a la derecha. */
+/** El dibujo de la app y su nombre. */
 @Composable
-private fun OptionCard(
-    icon: Icono,
-    container: Color,
-    tint: Color,
-    title: String,
-    text: String,
-    field: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit,
-) {
-    val c = Stm.colors
-    StmCard {
-        LeadIcon(icon, container, tint)
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = StmType.titleMedium, color = c.onSurface)
-        Spacer(Modifier.height(16.dp))
-        Text(text, style = StmType.bodyMedium, color = c.onSurfaceVariant)
-        if (field != null) {
-            Spacer(Modifier.height(12.dp))
-            field()
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { actions() }
+private fun Marca() = Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(32.dp).clip(StmShapes.interior).background(colorResource(R.color.icono_fondo)), contentAlignment = Alignment.Center) {
+        // El dibujo del icono ocupa el centro de su lienzo: a 48 llena estos 32.
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(48.dp))
+    }
+    Text(stringResource(R.string.app_name), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+}
+
+/** Una de las dos formas de empezar: qué es y lo que hay que rellenar. */
+@Composable
+private fun Opcion(icono: Icono, titulo: String, detalle: String, contenido: @Composable ColumnScope.() -> Unit) = StmCard {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CabeceraConDibujo(icono, titulo, detalle)
+        contenido()
+    }
+}
+
+/** Dibujo, título y una línea debajo. */
+@Composable
+internal fun CabeceraConDibujo(icono: Icono, titulo: String, detalle: String) = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    IconoGrande(icono)
+    Column(Modifier.weight(1f)) {
+        Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+        Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
     }
 }

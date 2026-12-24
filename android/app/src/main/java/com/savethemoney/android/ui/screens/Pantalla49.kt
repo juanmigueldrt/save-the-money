@@ -240,6 +240,7 @@ fun Pantalla49(nav: Nav) {
         Text(
             sobreLaClave, Modifier.padding(start = 16.dp, top = 8.dp).anuncia(sobreLaClave), style = StmType.bodySmall, color = Stm.colors.onSurfaceVariant,
         )
+        if (session.removedHouseholds.isNotEmpty()) Spacer(Modifier.height(16.dp))
         HogaresAnteriores()
         Spacer(Modifier.height(16.dp))
         ListCard {

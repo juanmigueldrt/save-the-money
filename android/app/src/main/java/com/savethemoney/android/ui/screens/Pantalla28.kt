@@ -1,285 +1,309 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Household
+import com.savethemoney.android.data.HouseholdInvite
 import com.savethemoney.android.data.HouseholdMember
 import com.savethemoney.android.data.MONTH_START_DAYS
 import com.savethemoney.android.data.MemberRole
-import com.savethemoney.android.data.OWNER_MUST_TRANSFER
+import com.savethemoney.android.data.RemovedHousehold
+import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.Session
 import com.savethemoney.android.ui.components.Avatar
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.SelectorSheet
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.Accion
+import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.resultado
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 
-/** 28 Hogar: elegir hogar, ajustes del hogar y del perfil, miembros, qué se comparte e invitar a alguien. */
+/** Lo que se abre encima de Hogar. */
+private sealed interface EnHogar {
+    data class Opciones(val miembro: HouseholdMember) : EnHogar
+    data class Traspasar(val miembro: HouseholdMember) : EnHogar
+    data class Quitar(val miembro: HouseholdMember) : EnHogar
+    data object Salir : EnHogar
+    data object NombreDelHogar : EnHogar
+    data object TuNombre : EnHogar
+    data object InicioDelMes : EnHogar
+    data object Abierto : EnHogar
+}
+
+private class DatosHogar(val hogar: String, val miembros: List<HouseholdMember>, val invitaciones: List<HouseholdInvite>)
+
+/** 28 Hogar: quién está, invitaciones pendientes, ajustes del hogar y salir. */
 @Composable
 fun Pantalla28(nav: Nav) {
-    val c = Stm.colors
     val session = LocalSession.current
-    val me = session.profile?.id
+    val hogar = session.household ?: return
+    val yo = session.profile?.id
     var recarga by remember { mutableIntStateOf(0) }
-    // Con el id del hogar: al cambiar de hogar, la lista del anterior no se enseña mientras carga la del nuevo.
-    val carga by produceState<Pair<String, Result<List<HouseholdMember>>>?>(null, session.household, recarga) {
-        value = session.household?.let { h -> h.id to runCatching { session.backend.members(h.id) } }
+    // Con el id del hogar: al cambiar de hogar, lo del anterior no se enseña mientras carga lo del nuevo.
+    val carga by produceState<Result<DatosHogar>?>(null, hogar.id, recarga) {
+        if (value?.isFailure == true) value = null
+        value = resultado {
+            // Sin las invitaciones se puede usar lo demás.
+            DatosHogar(hogar.id, session.backend.members(hogar.id), resultado { session.backend.pendingInvites(hogar.id) }.getOrDefault(emptyList()))
+        }
     }
-    val miembros = carga?.takeIf { it.first == session.household?.id }?.second
-    val members = miembros?.getOrNull().orEmpty().sortedBy { it.profile.id != me }
-    val fallo = miembros?.exceptionOrNull()?.let { (it as? AppError)?.message ?: stringResource(R.string.hogar_no_se_han_podido_cargar_los) }
-    val soyDueno = members.any { it.profile.id == me && it.role == MemberRole.Owner }
-    // El dueño no puede salir con otros miembros dentro (ORC-59): el servidor también lo impide.
-    val duenoConOtros = soyDueno && members.size > 1
-    var quitando by remember { mutableStateOf<HouseholdMember?>(null) }
-    var traspasando by remember { mutableStateOf<HouseholdMember?>(null) }
-    var saliendo by remember { mutableStateOf(false) }
-    var nombre by remember { mutableStateOf<String?>(null) }
-    var eligeDia by remember { mutableStateOf(false) }
-    var nombreVisible by remember { mutableStateOf<String?>(null) }
+    val datos = carga?.getOrNull()?.takeIf { it.hogar == hogar.id }
+    var encima by remember { mutableStateOf<EnHogar?>(null) }
     val action = rememberAction()
     StmScreen(
-        topBar = {
-            // Barra de 60 dp con título mediano debajo (no coincide con TopBar + LargeTitle).
-            Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(StmIcons.arrowBack, nav::back, contentDescription = stringResource(R.string.comun_atras))
-                Spacer(Modifier.weight(1f))
-                // Sólo el dueño puede cambiar el nombre (RLS de households).
-                if (soyDueno) {
-                    IconBtn(StmIcons.edit, { nombre = session.household?.name.orEmpty() }, contentDescription = stringResource(R.string.hogar_cambiar_el_nombre_del_hogar))
-                }
-            }
-            Text(stringResource(R.string.hogar_hogar), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), style = StmType.headlineMedium, color = c.onSurface)
-            Text(session.household?.name.orEmpty(), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), style = StmType.bodyLarge, color = c.onSurfaceVariant)
-        },
+        topBar = { CabeceraInterna(stringResource(R.string.hogar_hogar), nav::back) },
         destino = Destino(Tab.Mas, nav),
-        overlay = quitando?.let { m ->
-            {
-                StmDialog(
-                    stringResource(R.string.hogar_quitar_a_del_hogar, m.profile.name),
-                    stringResource(R.string.hogar_aviso_quitar_miembro, com.savethemoney.android.data.RemovedHousehold.EXPORT_DAYS),
-                    icon = StmIcons.personRemove,
-                    onDismiss = { quitando = null },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { quitando = null }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.hogar_quitar), {
-                            val h = session.household ?: return@Btn
-                            action.run {
-                                session.backend.removeMember(h.id, m.profile.id)
-                                quitando = null
-                                recarga++
-                            }
-                        }, kind = BtnKind.Error, enabled = !action.busy)
-                    },
-                ) { action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) } }
-            }
-        } ?: traspasando?.let { m ->
-            {
-                StmDialog(
-                    stringResource(R.string.hogar_hacer_propietario_a, m.profile.name),
-                    stringResource(R.string.hogar_aviso_traspasar),
-                    onDismiss = { traspasando = null },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { traspasando = null }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.hogar_hacer_propietario), {
-                            val h = session.household ?: return@Btn
-                            action.run {
-                                session.backend.transferHousehold(h.id, m.profile.id)
-                                traspasando = null
-                                recarga++
-                            }
-                        }, kind = BtnKind.Text, enabled = !action.busy)
-                    },
-                ) { action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) } }
-            }
-        } ?: nombre?.let { texto ->
-            {
-                StmDialog(
-                    stringResource(R.string.hogar_nombre_del_hogar), stringResource(R.string.hogar_lo_veran_todos_los_miembros),
-                    onDismiss = { nombre = null },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { nombre = null }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.comun_guardar), {
-                            val h = session.household ?: return@Btn
-                            action.run {
-                                session.renameHousehold(h, texto)
-                                nombre = null
-                            }
-                        }, kind = BtnKind.Text, enabled = !action.busy)
-                    },
-                ) {
-                    Spacer(Modifier.height(16.dp))
-                    FilledField(stringResource(R.string.comun_nombre), texto, { nombre = it }, autoFocus = true)
-                    action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) }
-                }
-            }
-        } ?: if (saliendo) {
-            {
-                StmDialog(
-                    stringResource(R.string.hogar_salir_del_hogar),
-                    when {
-                        duenoConOtros -> OWNER_MUST_TRANSFER
-                        members.size == 1 -> stringResource(R.string.hogar_aviso_salir) + " " + stringResource(R.string.hogar_aviso_ultimo_miembro)
-                        else -> stringResource(R.string.hogar_aviso_salir)
-                    },
-                    icon = StmIcons.logout,
-                    onDismiss = { saliendo = false },
-                    actions = {
-                        Btn(if (duenoConOtros) stringResource(R.string.comun_entendido) else stringResource(R.string.comun_cancelar), { saliendo = false }, kind = BtnKind.Text)
-                        if (!duenoConOtros) {
-                            Btn(stringResource(R.string.hogar_salir), {
-                                val h = session.household ?: return@Btn
-                                action.run { session.leaveHousehold(h) }
-                            }, kind = BtnKind.Error, enabled = !action.busy)
-                        }
-                    },
-                ) { action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) } }
-            }
-        } else if (eligeDia) {
-            {
-                SelectorSheet(
-                    stringResource(R.string.hogar_dia_de_inicio_del_mes),
-                    MONTH_START_DAYS.map { d -> stringResource(R.string.hogar_dia, d) to { action.run { session.setMonthStartDay(d) } } },
-                    { eligeDia = false },
-                )
-            }
-        } else nombreVisible?.let { texto ->
-            {
-                StmDialog(
-                    stringResource(R.string.hogar_tu_nombre_visible), stringResource(R.string.hogar_es_como_te_ven_los_demas),
-                    onDismiss = { nombreVisible = null },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { nombreVisible = null }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.comun_guardar), {
-                            action.run {
-                                session.setDisplayName(texto)
-                                nombreVisible = null
-                                // La lista de miembros lleva el nombre: se vuelve a pedir.
-                                recarga++
-                            }
-                        }, kind = BtnKind.Text, enabled = !action.busy)
-                    },
-                ) {
-                    Spacer(Modifier.height(16.dp))
-                    FilledField(stringResource(R.string.hogar_nombre_visible), texto, { nombreVisible = it }, autoFocus = true)
-                    action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) }
-                }
-            }
+        // Con un nombre a medio escribir, el fallo sale en su campo.
+        snackbar = action.error?.takeIf { encima == null }?.let { e -> { AvisoAbajo(e) } },
+        overlay = encima?.let { abierta ->
+            { CapaDeHogar(abierta, hogar, datos?.miembros.orEmpty().size == 1, session, action, { recarga++ }) { encima = it } }
         },
     ) {
-        if (session.households.size > 1) {
-            ListCard {
-                ListHeader(stringResource(R.string.hogar_tus_hogares))
-                session.households.forEachIndexed { i, h ->
-                    if (i > 0) Divider()
-                    val abierto = h.id == session.household?.id
-                    ListItem(
-                        h.name, if (abierto) stringResource(R.string.hogar_abierto) else stringResource(R.string.hogar_abrir_este_hogar),
-                        onClick = if (abierto || action.busy) null else ({ action.run { session.open(h) } }),
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                datos != null -> Contenido(hogar, datos, yo, session, action, nav, { recarga++ }) {
+                    action.error = null
+                    encima = it
                 }
+                carga?.isFailure == true -> EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.hogar_no_llega), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+                ) { recarga++ }
+                else -> CargandoLista()
             }
-            Text(
-                stringResource(R.string.hogar_cada_hogar_tiene_sus_propias),
-                Modifier.padding(16.dp), style = StmType.bodySmall, color = c.onSurfaceVariant,
-            )
-        }
-        ListCard {
-            ListHeader(stringResource(R.string.hogar_ajustes))
-            val dia = session.household?.monthStartDay ?: 1
-            // Sólo el dueño puede cambiarlo (RLS de households); los demás lo ven.
-            ListItem(
-                stringResource(R.string.hogar_inicio_del_mes), if (soyDueno) stringResource(R.string.hogar_dia, dia) else stringResource(R.string.hogar_dia_solo_quien_creo_el_hogar, dia),
-                onClick = if (soyDueno) ({ eligeDia = true }) else null,
-            )
-            Divider()
-            ListItem(stringResource(R.string.hogar_tu_nombre_visible), session.profile?.name, onClick = { nombreVisible = session.profile?.displayName.orEmpty() })
-        }
-        Text(
-            stringResource(R.string.hogar_presupuestos_informes_y_este_mes),
-            Modifier.padding(16.dp), style = StmType.bodySmall, color = c.onSurfaceVariant,
-        )
-        // Lo que no se pudo guardar desde una hoja (día de inicio, cambiar de hogar): el aviso del servidor.
-        if (!eligeDia && nombreVisible == null && nombre == null && quitando == null && traspasando == null && !saliendo) {
-            action.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), style = StmType.bodySmall, color = c.error) }
-        }
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListHeader(stringResource(R.string.hogar_miembros))
-            members.forEachIndexed { i, m ->
-                if (i > 0) Divider()
-                val yo = m.profile.id == me
-                ListItem(
-                    m.profile.name, stringResource(if (m.role == MemberRole.Owner) { if (yo) R.string.hogar_tu_propietario else R.string.hogar_propietario } else { if (yo) R.string.hogar_tu_miembro else R.string.hogar_miembro }),
-                    leading = { Avatar(m.profile.name.take(1).uppercase()) },
-                    // Solo el dueño puede quitar a otros; el diseño deja 24 dp a la derecha del icono final.
-                    trailing = if (m.profile.id == me || !soyDueno) null else ({
-                        IconBtn(StmIcons.personRemove, { quitando = m }, contentDescription = stringResource(R.string.hogar_quitar_del_hogar))
-                    }),
-                )
-                // Debajo de la fila y no junto al icono: con letra grande, un botón de texto ahí dejaría sin sitio al nombre.
-                if (m.profile.id != me && soyDueno) {
-                    Btn(stringResource(R.string.hogar_hacer_propietario), { traspasando = m }, Modifier.padding(start = 60.dp, bottom = 4.dp), kind = BtnKind.Text)
-                }
-            }
-        }
-        // Sin red la lista sale vacía: el aviso y «Reintentar» dicen que no es que el hogar no tenga miembros.
-        fallo?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, Modifier.padding(horizontal = 16.dp), style = StmType.bodySmall, color = c.error)
-            Btn(stringResource(R.string.comun_reintentar), { recarga++ }, kind = BtnKind.Text)
-        }
-        Spacer(Modifier.height(16.dp))
-        val shape = RoundedCornerShape(12.dp)
-        StmCard(Modifier.fillMaxWidth().border(1.dp, c.outlineVariant, shape), color = c.surface) {
-            Text(stringResource(R.string.hogar_que_compartis), style = StmType.titleMedium, color = c.onSurface)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.hogar_metas_pagos_fijos_y_gastos),
-                style = StmType.bodyMedium, color = c.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Btn(stringResource(R.string.hogar_invitar_a_alguien), { nav.go(Route.Invitar) }, Modifier.fillMaxWidth(), icon = StmIcons.personAdd, large = true)
-        if (members.any { it.profile.id == me }) {
-            Spacer(Modifier.height(8.dp))
-            Btn(stringResource(R.string.hogar_salir_del_hogar_2), { saliendo = true }, Modifier.fillMaxWidth(), kind = BtnKind.Text, color = c.error)
         }
     }
+}
+
+@Composable
+private fun Contenido(hogar: Household, datos: DatosHogar, yo: String?, session: Session, action: Action, nav: Nav, recargar: () -> Unit, abrir: (EnHogar) -> Unit) {
+    val t = Stm.tokens
+    val miembros = datos.miembros.sortedBy { it.profile.id != yo }
+    // Solo el propietario cambia el nombre y el inicio del mes, y quita o traspasa: el servidor también lo comprueba.
+    val soyDueno = miembros.any { it.profile.id == yo && it.role == MemberRole.Owner }
+    StmCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                IconoGrande(Iconos.house)
+                Column(Modifier.weight(1f)) {
+                    Text(hogar.name, Modifier.semantics { heading() }, style = StmType.encabezado, color = t.texto)
+                    Text(pluralStringResource(R.plurals.juntas_personas, miembros.size, miembros.size), style = StmType.detalle, color = t.texto2)
+                }
+                if (soyDueno) BotonIcono(Iconos.pencil, stringResource(R.string.hogar_cambiar_el_nombre_del_hogar), { abrir(EnHogar.NombreDelHogar) })
+            }
+            Ayuda(stringResource(R.string.hogar_cada_persona_ve_solo), Iconos.lock)
+        }
+    }
+    Grupo(
+        stringResource(R.string.hogar_miembros),
+        *miembros.map { m -> @Composable { FilaMiembro(m, m.profile.id == yo, if (soyDueno && m.profile.id != yo) ({ abrir(EnHogar.Opciones(m)) }) else null) } }.toTypedArray(),
+        {
+            Boton(
+                stringResource(R.string.invitar_invitar), { nav.go(Route.Invitar) }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+                if (soyDueno) TipoBoton.Primario else TipoBoton.Secundario, Iconos.userPlus,
+            )
+        },
+    )
+    if (datos.invitaciones.isNotEmpty()) {
+        Grupo(
+            stringResource(R.string.hogar_invitaciones_pendientes),
+            *datos.invitaciones.map { inv ->
+                @Composable {
+                    FilaInvitacion(inv, enabled = !action.busy) {
+                        action.run {
+                            session.backend.revokeInvite(inv.id)
+                            recargar()
+                        }
+                    }
+                }
+            }.toTypedArray(),
+        )
+    }
+    val dia = stringResource(R.string.hogar_dia, hogar.monthStartDay)
+    Grupo(
+        stringResource(R.string.hogar_ajustes_del_hogar),
+        if (soyDueno) {
+            { FilaElegir(stringResource(R.string.hogar_inicio_del_mes), dia, stringResource(R.string.hogar_presupuestos_e_informes)) { abrir(EnHogar.InicioDelMes) } }
+        } else {
+            { FilaDato(stringResource(R.string.hogar_inicio_del_mes), dia, stringResource(R.string.hogar_solo_el_propietario)) }
+        },
+        { FilaElegir(stringResource(R.string.hogar_tu_nombre), session.profile?.name, stringResource(R.string.hogar_como_te_ven)) { abrir(EnHogar.TuNombre) } },
+        if (session.households.size < 2) null else ({
+            FilaElegir(stringResource(R.string.hogar_hogar_abierto), hogar.name, stringResource(R.string.hogar_tienes_hogares, session.households.size)) { abrir(EnHogar.Abierto) }
+        }),
+    )
+    if (soyDueno && miembros.size > 1) {
+        // El propietario no puede salir con otros dentro (ORC-59): el servidor también lo impide.
+        StmCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column {
+                    Text(stringResource(R.string.hogar_eres_el_propietario), style = StmType.cuerpoFuerte, color = t.texto)
+                    Text(stringResource(R.string.hogar_antes_de_salir), style = StmType.detalle, color = t.texto2)
+                }
+                Boton(stringResource(R.string.hogar_salir_del_hogar_2), {}, Modifier.fillMaxWidth(), TipoBoton.Secundario, enabled = false)
+            }
+        }
+    } else {
+        Boton(stringResource(R.string.hogar_salir_del_hogar_2), { abrir(EnHogar.Salir) }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+    }
+}
+
+/** Una persona del hogar. Con [onOpciones], el botón para traspasarle el hogar o quitarla. */
+@Composable
+private fun FilaMiembro(m: HouseholdMember, soyYo: Boolean, onOpciones: (() -> Unit)?) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        // La inicial no se lee: ya va el nombre.
+        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.profile.name.take(1).uppercase(), t.relleno, t.texto, 44.dp) }
+        Column(Modifier.weight(1f)) {
+            Text(if (soyYo) stringResource(R.string.hogar_tu, m.profile.name) else m.profile.name, style = StmType.cuerpoFuerte, color = t.texto)
+            Text(stringResource(m.role.papel), style = StmType.detalle, color = t.texto2)
+        }
+    }
+    if (onOpciones != null) BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, m.profile.name), onOpciones)
+}
+
+private val MemberRole.papel: Int get() = if (this == MemberRole.Owner) R.string.hogar_propietario else R.string.hogar_miembro
+
+@Composable
+private fun FilaInvitacion(invitacion: HouseholdInvite, enabled: Boolean, onAnular: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    val codigo = codigoLegible(invitacion.code)
+    val lee = stringResource(R.string.hogar_anular_el, codigo)
+    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+        Text(codigo, style = StmType.cuerpoFuerte, color = t.texto)
+        caducidad(invitacion.expiresAt)?.let { Text(stringResource(R.string.hogar_caduca_el, Fechas.corto(it.toLocalDate()), hora(it)), style = StmType.detalle, color = t.texto2) }
+    }
+    Box(Modifier.heightIn(min = Dimens.zonaTactil).tap(enabled = enabled, onClick = onAnular).semantics { contentDescription = lee }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.hogar_anular), Modifier.clearAndSetSemantics {}, style = StmType.cuerpoFuerte, color = t.error, textDecoration = TextDecoration.Underline)
+    }
+}
+
+@Composable
+private fun BoxScope.CapaDeHogar(abierta: EnHogar, hogar: Household, soloYo: Boolean, session: Session, action: Action, recargar: () -> Unit, abrir: (EnHogar?) -> Unit) {
+    val cierra = { abrir(null) }
+    when (abierta) {
+        is EnHogar.Opciones -> Hoja(abierta.miembro.profile.name, cierra, stringResource(abierta.miembro.role.papel)) {
+            Column {
+                Accion(Iconos.key, stringResource(R.string.hogar_hacer_propietario)) { abrir(EnHogar.Traspasar(abierta.miembro)) }
+                Accion(Iconos.x, stringResource(R.string.hogar_quitar_del_hogar), color = Stm.tokens.error) { abrir(EnHogar.Quitar(abierta.miembro)) }
+            }
+        }
+        is EnHogar.Traspasar -> DialogoConfirmar(
+            stringResource(R.string.hogar_hacer_propietario_a, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_traspasar), stringResource(R.string.comun_aceptar), cierra, TipoBoton.Primario,
+        ) {
+            cierra()
+            action.run {
+                session.backend.transferHousehold(hogar.id, abierta.miembro.profile.id)
+                recargar()
+            }
+        }
+        is EnHogar.Quitar -> DialogoConfirmar(
+            stringResource(R.string.hogar_quitar_a_del_hogar, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_quitar_miembro, RemovedHousehold.EXPORT_DAYS), stringResource(R.string.hogar_quitar), cierra,
+        ) {
+            cierra()
+            action.run {
+                session.backend.removeMember(hogar.id, abierta.miembro.profile.id)
+                recargar()
+            }
+        }
+        EnHogar.Salir -> DialogoConfirmar(
+            stringResource(R.string.hogar_salir_de, hogar.name),
+            stringResource(R.string.hogar_aviso_salir) + if (soloYo) " " + stringResource(R.string.hogar_aviso_ultimo_miembro) else "",
+            stringResource(R.string.hogar_salir_y_borrar), cierra,
+        ) {
+            cierra()
+            action.run { session.leaveHousehold(hogar) }
+        }
+        EnHogar.NombreDelHogar -> DialogoEscribir(stringResource(R.string.hogar_nombre_del_hogar), stringResource(R.string.hogar_lo_veran_todos_los_miembros), hogar.name, action, cierra) { session.renameHousehold(hogar, it) }
+        EnHogar.TuNombre -> DialogoEscribir(stringResource(R.string.hogar_tu_nombre), stringResource(R.string.hogar_es_como_te_ven_los_demas), session.profile?.displayName.orEmpty(), action, cierra) {
+            session.setDisplayName(it)
+            // La lista de miembros lleva el nombre: se vuelve a pedir.
+            recargar()
+        }
+        EnHogar.InicioDelMes -> HojaElegir(
+            stringResource(R.string.hogar_inicio_del_mes),
+            MONTH_START_DAYS.map { d -> Eleccion(stringResource(R.string.hogar_dia, d), d == hogar.monthStartDay) { if (d != hogar.monthStartDay) action.run { session.setMonthStartDay(d) } } }, cierra,
+        )
+        EnHogar.Abierto -> HojaElegir(stringResource(R.string.hogar_hogar_abierto), session.households.map { h -> Eleccion(h.name, h.id == hogar.id) { action.run { session.open(h) } } }, cierra)
+    }
+}
+
+/** Escribir un nombre. Si falla sigue abierto y lo dice en el campo. */
+@Composable
+private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: String, action: Action, onDismiss: () -> Unit, onSave: suspend (String) -> Unit) {
+    var texto by rememberSaveable { mutableStateOf(inicial) }
+    val guarda: () -> Unit = {
+        action.run {
+            onSave(texto)
+            onDismiss()
+        }
+    }
+    StmDialog(
+        titulo, detalle, onDismiss = onDismiss,
+        actions = {
+            DosBotones(
+                Modifier.weight(1f),
+                { m -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) },
+                { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, enabled = !action.busy) },
+            )
+        },
+    ) { CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = guarda) }
 }
