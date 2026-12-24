@@ -30,7 +30,9 @@ final class ReferenciasYReintentosTests: XCTestCase {
         let tracking = TrackingModel(household: home, finance: services.finance, budgets: services.budgets, scores: services.creditScores)
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
                                      cards: cards, tracking: tracking,
-                                     dashboards: DashboardModel(household: home, service: services.dashboards))
+                                     dashboards: DashboardModel(household: home, service: services.dashboards),
+                                     loans: LoanModel(household: home, service: services.loans),
+                                     circles: CircleModel(household: home, service: services.circles))
         return Hogar(backend: try XCTUnwrap(services.finance as? InMemoryBackend), home: home, finance: finance,
                      planning: planning, investments: investments, cards: cards, reload: reload)
     }

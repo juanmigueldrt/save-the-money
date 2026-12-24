@@ -22,13 +22,20 @@ public enum MovementsCSV {
             ]
             lines.append(row.joined(separator: ";"))
         }
-        return lines.joined(separator: "\r\n") + "\r\n"
+        return text(lines)
     }
+
+    private static func text(_ lines: [String]) -> String { lines.joined(separator: "\r\n") + "\r\n" }
 
     /// Los bytes del fichero, con BOM para que Excel lo lea como UTF-8 (tildes y "€").
     public static func data(_ movements: [Movement], accounts: [Account], categories: [BudgetCategory]) -> Data {
-        Data([0xEF, 0xBB, 0xBF]) + Data(text(movements, accounts: accounts, categories: categories).utf8)
+        withBOM(text(movements, accounts: accounts, categories: categories))
     }
+
+    /// Lo mismo para otras filas, con sus campos ya preparados con `field`, `amountText` o `dayText`.
+    static func data(rows: [[String]]) -> Data { withBOM(text(rows.map { $0.joined(separator: ";") })) }
+
+    private static func withBOM(_ text: String) -> Data { Data([0xEF, 0xBB, 0xBF]) + Data(text.utf8) }
 
     public static func fileName(on day: CalendarDay = CalendarDay()) -> String {
         "movimientos-\(day.iso).csv"

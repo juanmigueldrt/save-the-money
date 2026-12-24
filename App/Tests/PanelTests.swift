@@ -71,11 +71,13 @@ final class PanelCardDataTests: XCTestCase {
         let finance: FinanceModel
         let budgets: BudgetModel
         let cards: CreditCardModel
+        let investments: InvestmentModel
         let account: Account
 
         @MainActor
         func load() async {
             await finance.load()
+            await investments.load()
             await budgets.load()
             await cards.load(accounts: finance.accounts, balances: finance.balances, categories: finance.categories)
         }
@@ -91,7 +93,8 @@ final class PanelCardDataTests: XCTestCase {
         let hoy = hoy
         return Hogar(backend: backend, finance: FinanceModel(household: home, service: backend),
                      budgets: BudgetModel(household: home, service: backend, today: { hoy }),
-                     cards: CreditCardModel(household: home, service: backend, finance: backend, today: { hoy }), account: account)
+                     cards: CreditCardModel(household: home, service: backend, finance: backend, today: { hoy }),
+                     investments: InvestmentModel(household: home, service: backend, households: backend, today: { hoy }), account: account)
     }
 
     private func apunta(_ hogar: Hogar, _ minor: Int, _ kind: CategoryKind, _ group: BudgetGroup? = nil, account: Account? = nil) async throws {
@@ -118,7 +121,7 @@ final class PanelCardDataTests: XCTestCase {
         aparte.includeInNetWorth = false
         _ = try await hogar.backend.updateAccount(aparte)
         await hogar.load()
-        let data = try ready(BalanceCardData.state(hogar.finance, today: hoy))
+        let data = try ready(BalanceCardData.state(hogar.finance, investments: hogar.investments, today: hoy))
         XCTAssertEqual(data.total, Money(minor: 220_000))
         XCTAssertEqual(data.income, Money(minor: 200_000))
         XCTAssertEqual(data.spent, Money(minor: 50_000), "las transferencias no son gasto")
@@ -126,22 +129,59 @@ final class PanelCardDataTests: XCTestCase {
         XCTAssertEqual(data.accounts.map(\.account.name), ["Corriente"])
     }
 
+    /// El caso «maestro» de `net_worth.json`: ni la deuda de la tarjeta resta ni el bróker sin contestar suma su cartera.
+    func testElSaldoNoRestaDeudasNiSumaInversiones() async throws {
+        let hogar = try await hogar(), home = hogar.account.householdId
+        let broker = try await hogar.backend.createAccount(AccountDraft(name: "Bróker", kind: .investment, openingBalance: Money(minor: 315_000)), in: home)
+        let card = try await hogar.backend.createAccount(AccountDraft(name: "Tarjeta", kind: .creditCard), in: home)
+        try await apunta(hogar, -24_110, .expense, .needs, account: card)
+        await hogar.finance.load()
+        guard case .loading = BalanceCardData.state(hogar.finance, investments: hogar.investments) else {
+            return XCTFail("sin los activos no se sabe si el bróker suma")
+        }
+        await hogar.load()
+        XCTAssertEqual(try ready(BalanceCardData.state(hogar.finance, investments: hogar.investments, today: hoy)).total, Money(minor: 415_000),
+                       "sin activos, su saldo es dinero como otro")
+        let fund = try await hogar.backend.createHolding(Holding(householdId: home, name: "Fondo", kind: .fund, accountId: broker.id))
+        _ = try await hogar.backend.addTrade(InvestmentTrade(householdId: home, holdingId: fund.id, tradedOn: hoy, side: .buy, quantity: 100, price: 30))
+        await hogar.load()
+        let data = try ready(BalanceCardData.state(hogar.finance, investments: hogar.investments, today: hoy))
+        XCTAssertEqual(data.total, Money(minor: 100_000))
+        XCTAssertEqual(data.accounts.map(\.account.name), ["Corriente"], "solo las que suman")
+    }
+
+    /// Si los activos no llegan se dice, no se queda cargando.
+    func testSinLosActivosElSaldoEsUnError() async throws {
+        let hogar = try await hogar()
+        await hogar.backend.failCalls("holdings(in:)")
+        await hogar.load()
+        guard case .failed = BalanceCardData.state(hogar.finance, investments: hogar.investments) else { return XCTFail("los activos no llegan") }
+        await hogar.backend.clearFailures()
+        await hogar.load()
+        _ = try ready(BalanceCardData.state(hogar.finance, investments: hogar.investments, today: hoy))
+    }
+
+    func testConVoiceOverElAvisoDuraMas() {
+        XCTAssertEqual(Snackbar.duration(voiceOver: false), .seconds(6))
+        XCTAssertEqual(Snackbar.duration(voiceOver: true), .seconds(30))
+    }
+
     func testSinDatosNoSeConfundeConVacio() async throws {
         let hogar = try await hogar()
-        guard case .loading = BalanceCardData.state(hogar.finance) else { return XCTFail("antes de cargar") }
+        guard case .loading = BalanceCardData.state(hogar.finance, investments: hogar.investments) else { return XCTFail("antes de cargar") }
         await hogar.backend.failCalls()
         await hogar.load()
-        guard case .failed = BalanceCardData.state(hogar.finance), case .failed = BudgetCardData.state(hogar.budgets, finance: hogar.finance),
+        guard case .failed = BalanceCardData.state(hogar.finance, investments: hogar.investments), case .failed = BudgetCardData.state(hogar.budgets, finance: hogar.finance),
               case .failed = CardsCardData.state(hogar.cards, finance: hogar.finance) else { return XCTFail("si no llegan, es un error") }
         await hogar.backend.clearFailures()
         await hogar.load()
-        guard case .ready = BalanceCardData.state(hogar.finance), case .empty = BudgetCardData.state(hogar.budgets, finance: hogar.finance),
+        guard case .ready = BalanceCardData.state(hogar.finance, investments: hogar.investments), case .empty = BudgetCardData.state(hogar.budgets, finance: hogar.finance),
               case .empty = CardsCardData.state(hogar.cards, finance: hogar.finance) else { return XCTFail("hay cuenta, sin presupuesto ni tarjetas") }
 
         // Con datos, un fallo posterior los deja a la vista y dice de cuándo son.
         await hogar.backend.failCalls()
         await hogar.finance.load()
-        guard case .ready = BalanceCardData.state(hogar.finance) else { return XCTFail("lo que ya había se sigue viendo") }
+        guard case .ready = BalanceCardData.state(hogar.finance, investments: hogar.investments) else { return XCTFail("lo que ya había se sigue viendo") }
         XCTAssertEqual(hogar.finance.loadError, AppError.network.text)
         XCTAssertNotNil(hogar.finance.loadedAt)
     }
