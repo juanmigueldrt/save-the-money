@@ -1,11 +1,11 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,98 +15,91 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.BudgetPeriod
 import com.savethemoney.android.data.ExtraBudget
 import com.savethemoney.android.data.Money
-import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.ui.BudgetModel
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import kotlinx.coroutines.launch
 
 // PeriodViews.swift: selector de periodo, «Puedes gastar hoy», día de cobro y presupuestos extra.
 
-/** ‹ 25 oct – 24 nov ›, compartido por Presupuesto y Flujo. Tocar el título vuelve al periodo de hoy. */
+/** ‹ Diciembre ›, compartido por Presupuesto y Flujo. Tocar el título vuelve al periodo de hoy o hace [onTitulo]. */
 @Composable
-internal fun SelectorPeriodo(budgets: BudgetModel) {
-    val c = Stm.colors
+internal fun SelectorPeriodo(budgets: BudgetModel, onTitulo: (() -> Unit)? = null) {
+    val t = Stm.tokens
     val scope = rememberCoroutineScope()
     val period = budgets.period
     val rango = "${BudgetPeriod.dayMonth(period.start)} – ${BudgetPeriod.dayMonth(period.end)}"
-    StmCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(StmIcons.chevronLeft, { scope.launch { budgets.showPrevious() } }, contentDescription = stringResource(R.string.periodos_periodo_anterior))
-            Column(
-                Modifier.weight(1f).tap(role = Role.Button) { scope.launch { budgets.showCurrent() } },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(period.title, style = StmType.titleMedium, color = c.onSurface, textAlign = TextAlign.Center)
-                Text(if (budgets.isCurrentPeriod) stringResource(R.string.periodos_en_curso, rango) else rango, style = StmType.bodySmall, color = c.onSurfaceVariant)
-            }
-            IconBtn(StmIcons.chevronRight, { scope.launch { budgets.showNext() } }, contentDescription = stringResource(R.string.periodos_periodo_siguiente))
+    val fechas = if (budgets.isCurrentPeriod) stringResource(R.string.periodos_en_curso, rango) else rango
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        BotonIcono(Iconos.chevronLeft, stringResource(R.string.periodos_periodo_anterior), { scope.launch { budgets.showPrevious() } }, tipo = TipoBoton.Tarjeta)
+        Column(
+            Modifier.weight(1f).heightIn(min = 48.dp).tap(StmShapes.interior) { if (onTitulo != null) onTitulo() else scope.launch { budgets.showCurrent() } }.anuncia("${period.title}. $fechas"),
+            Arrangement.Center, Alignment.CenterHorizontally,
+        ) {
+            Text(period.title, style = StmType.cuerpoFuerte, color = t.texto, textAlign = TextAlign.Center)
+            Text(fechas, style = StmType.detalle, color = t.texto2, textAlign = TextAlign.Center)
         }
+        BotonIcono(Iconos.chevronRight, stringResource(R.string.periodos_periodo_siguiente), { scope.launch { budgets.showNext() } }, tipo = TipoBoton.Tarjeta)
     }
 }
 
 /** Cuánto puedes gastar hoy y cuántos días faltan para cobrar, del periodo en curso. */
 @Composable
-internal fun GastarHoyCard(budgets: BudgetModel, finance: FinanceModel, onClick: (() -> Unit)? = null) {
-    val c = Stm.colors
+internal fun GastarHoyCard(budgets: BudgetModel, finance: FinanceModel) {
+    val t = Stm.tokens
     val insights = budgets.insights(finance.categories)
-    StmCard(onClick = onClick) {
-        Text(stringResource(R.string.periodos_puedes_gastar_hoy), style = StmType.labelMedium, color = c.onSurfaceVariant)
-        Spacer(Modifier.height(3.dp))
-        Text(Money.format(insights.perDay), style = StmType.displaySmall, color = if (insights.left < 0) c.error else c.onSurface)
-        Spacer(Modifier.height(4.dp))
-        Text(detalle(insights), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-        Text(
-            if (budgets.hasOwnSchedule) budgets.schedule.summary else stringResource(R.string.periodos_dinos_cuando_cobras_en_presupuesto),
-            style = StmType.bodySmall, color = c.onSurfaceVariant,
-        )
+    val dias = insights.daysToPayday
+    StmCard(color = t.contraste) {
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.periodos_puedes_gastar_hoy), style = StmType.cabecera, color = t.sobreContraste)
+            Text(Money.format(insights.perDay), style = StmType.cifraEnorme, color = t.sobreContraste)
+            Text(
+                if (insights.left < 0) pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left))
+                else pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, dias, dias, Money.format(insights.left)),
+                style = StmType.detalle, color = t.sobreContraste2,
+            )
+            if (!budgets.hasOwnSchedule) Text(stringResource(R.string.periodos_dinos_cuando_cobras_en_presupuesto), style = StmType.detalle, color = t.sobreContraste2)
+        }
     }
 }
 
-@Composable
-private fun detalle(insights: PeriodInsights): String =
-    if (insights.left < 0) pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, insights.daysToPayday, insights.daysToPayday, Money.format(-insights.left))
-    else pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, insights.daysToPayday, insights.daysToPayday, Money.format(insights.left))
-
 /** Presupuestos aparte del del periodo (p. ej. «Vacaciones»), con lo gastado en cada uno. */
 @Composable
-internal fun ExtrasSection(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
-    val c = Stm.colors
-    StmCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.periodos_presupuestos_extra), Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
-            Btn(stringResource(R.string.comun_anadir), { nav.go(Route.FormExtra()) }, kind = BtnKind.Text, icon = StmIcons.add)
-        }
-        if (budgets.extraBudgets.isEmpty()) {
-            Text(
-                stringResource(R.string.periodos_para_controlar_un_gasto_concreto),
-                style = StmType.bodyMedium, color = c.onSurfaceVariant,
-            )
-        }
-        budgets.extraBudgets.forEach { extra ->
-            Spacer(Modifier.height(12.dp))
-            ExtraRow(extra, gastadoExtra(budgets, finance, extra)) { nav.go(Route.FormExtra(extra.id)) }
-        }
+internal fun ExtrasSection(budgets: BudgetModel, finance: FinanceModel, nav: Nav) = StmCard {
+    val t = Stm.tokens
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Text(stringResource(R.string.periodos_presupuestos_extra), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = t.texto)
+        Boton(stringResource(R.string.comun_anadir), { nav.go(Route.FormExtra()) }, tipo = TipoBoton.Secundario, icono = Iconos.plus)
+    }
+    if (budgets.extraBudgets.isEmpty()) {
+        Text(stringResource(R.string.periodos_para_controlar_un_gasto_concreto), Modifier.padding(top = 8.dp), style = StmType.detalle, color = t.texto2)
+    }
+    budgets.extraBudgets.forEachIndexed { i, extra ->
+        if (i > 0) LineaFila(0.dp)
+        ExtraRow(extra, gastadoExtra(budgets, finance, extra)) { nav.go(Route.FormExtra(extra.id)) }
     }
 }
 
@@ -121,23 +114,23 @@ private fun gastadoExtra(budgets: BudgetModel, finance: FinanceModel, extra: Ext
 
 @Composable
 private fun ExtraRow(extra: ExtraBudget, spent: Long, onClick: () -> Unit) {
-    val c = Stm.colors
+    val t = Stm.tokens
     val over = spent > extra.limit
-    val fraction = if (extra.limit > 0) (spent.toDouble() / extra.limit).coerceIn(0.0, 1.0).toFloat() else 0f
-    Column(Modifier.fillMaxWidth().tap(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StmIcon(StmIcons.flag, c.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Text(extra.name, Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
-            Text(stringResource(R.string.periodos_de, Money.format(spent), Money.format(extra.limit)), style = StmType.bodySmall, color = if (over) c.error else c.onSurfaceVariant)
+    val grande = letraGrande()
+    val fechas = extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn))
+    val cuanto = @Composable {
+        Text(stringResource(R.string.periodos_de, Money.format(spent, symbol = false), Money.format(extra.limit)), style = StmType.detalleFuerte, color = if (over) t.error else t.texto)
+    }
+    Column(Modifier.fillMaxWidth().tap(onClick = onClick).padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            IconoGrande(Iconos.flag)
+            Column(Modifier.weight(1f)) {
+                Text(extra.name, style = StmType.cuerpoFuerte, color = t.texto)
+                Text(if (extra.isFavorite) stringResource(R.string.periodos_favorito, fechas) else fechas, style = StmType.detalle, color = t.texto2)
+                if (grande) cuanto()
+            }
+            if (!grande) cuanto()
         }
-        Spacer(Modifier.height(8.dp))
-        if (over) Progress(fraction, color = c.error) else Progress(fraction)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            (extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn)))
-                .let { if (extra.isFavorite) stringResource(R.string.periodos_favorito, it) else it },
-            style = StmType.bodySmall, color = c.onSurfaceVariant,
-        )
+        Progress(if (extra.limit > 0) (spent.toDouble() / extra.limit).coerceIn(0.0, 1.0).toFloat() else 0f, color = if (over) t.error else t.lima)
     }
 }

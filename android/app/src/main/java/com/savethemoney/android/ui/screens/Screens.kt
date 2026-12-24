@@ -29,7 +29,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.CondicionesTarjeta -> Pantalla12(nav, route.cardId)
         is Route.AplazarCompra -> Pantalla13(nav, route.cardId, route.movementId)
         Route.Presupuesto -> Pantalla14(nav)
-        Route.EditarPresupuesto -> Pantalla15(nav)
+        is Route.EditarPresupuesto -> Pantalla15(nav, route.deCero)
         Route.Flujo -> Pantalla16(nav)
         Route.Patrimonio -> Pantalla17(nav)
         Route.Informes -> Pantalla18(nav)

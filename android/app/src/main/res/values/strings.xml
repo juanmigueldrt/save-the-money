@@ -401,14 +401,14 @@
 
     <!-- periodos -->
     <plurals name="periodos_te_has_pasado_faltan_dias">
-        <item quantity="one">Te has pasado %2$s · faltan %1$d día para cobrar</item>
-        <item quantity="many">Te has pasado %2$s · faltan %1$d días para cobrar</item>
-        <item quantity="other">Te has pasado %2$s · faltan %1$d días para cobrar</item>
+        <item quantity="one">Te has pasado %2$s. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
     <plurals name="periodos_te_quedan_faltan_dias">
-        <item quantity="one">Te quedan %2$s · faltan %1$d día para cobrar</item>
-        <item quantity="many">Te quedan %2$s · faltan %1$d días para cobrar</item>
-        <item quantity="other">Te quedan %2$s · faltan %1$d días para cobrar</item>
+        <item quantity="one">Te quedan %2$s. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
     <string name="periodos_periodo_anterior">Periodo anterior</string>
     <string name="periodos_en_curso">%1$s · en curso</string>
@@ -423,13 +423,29 @@
     <string name="periodos_favorito">%1$s · favorito</string>
 
     <!-- presupuesto -->
-    <string name="presupuesto_de">de %1$s</string>
-    <string name="presupuesto_de_quedan_dias">de %1$s · quedan %2$s días</string>
+    <string name="presupuesto_no_llega">No llega tu presupuesto</string>
+    <string name="presupuesto_reparto">Reparto %1$s</string>
+    <string name="presupuesto_aun_no_hay">Aún no hay presupuesto</string>
+    <string name="presupuesto_mientras_tanto">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
+    <string name="presupuesto_partir_del_de">Partir del de %1$s</string>
+    <string name="presupuesto_tus_cifras">Tus cifras</string>
+    <string name="presupuesto_ingresos_del_periodo">Ingresos del periodo</string>
+    <string name="presupuesto_te_queda">Te queda</string>
+    <string name="presupuesto_te_queda_para_lo_flexible">Te queda para lo flexible</string>
+    <string name="presupuesto_gastado_de_mas_en_lo_flexible">Gastado de más en lo flexible</string>
+    <plurals name="presupuesto_unos_al_dia">
+        <item quantity="one">Unos %1$s al día durante %2$d día</item>
+        <item quantity="many">Unos %1$s al día durante %2$d días</item>
+        <item quantity="other">Unos %1$s al día durante %2$d días</item>
+    </plurals>
+    <string name="presupuesto_de_donde_sale">De dónde sale</string>
+    <string name="presupuesto_ya_pagados">%1$s ya pagados</string>
+    <string name="presupuesto_ahorro_previsto">Ahorro previsto</string>
+    <string name="presupuesto_para_lo_flexible">Para lo flexible</string>
+    <string name="presupuesto_gastado_en_lo_flexible">Gastado en lo flexible</string>
+    <string name="presupuesto_lo_flexible_es">Lo flexible es lo que no son pagos fijos ni ahorro: compra, ocio, restaurantes…</string>
     <string name="presupuesto_editar_presupuesto">Editar presupuesto</string>
     <string name="presupuesto_presupuesto">Presupuesto</string>
-    <string name="presupuesto_plantilla">%1$s · plantilla %2$s/%3$s/%4$s</string>
-    <string name="presupuesto_aun_no_hay_presupuesto_para_este">Aún no hay presupuesto para este periodo. Puedes partir del de %1$s.</string>
-    <string name="presupuesto_aun_no_hay_presupuesto_para_este_2">Aún no hay presupuesto para este periodo. Mientras tanto, se reparten los ingresos reales con 50/30/20.</string>
     <string name="presupuesto_crear_presupuesto">Crear presupuesto</string>
     <string name="presupuesto_limites_por_encima_de_lo_previsto">Límites por encima de lo previsto</string>
     <string name="presupuesto_queda_por_presupuestar">Queda por presupuestar</string>
@@ -442,32 +458,29 @@
     <string name="presupuesto_incluye_que_sobro_del_periodo">Incluye %1$s que sobró del periodo anterior</string>
 
     <!-- editar_presupuesto -->
+    <string name="editar_presupuesto_vacio_usa_lo_que_entre">Vacío, el reparto usa lo que entre de verdad.</string>
+    <string name="editar_presupuesto_reparto">Reparto</string>
+    <string name="editar_presupuesto_suma_100">Suma %1$d %%</string>
+    <string name="editar_presupuesto_suma_mal">Suma %1$d %%. Tiene que sumar 100 %%.</string>
+    <string name="editar_presupuesto_volver_a_50">Volver a 50/30/20</string>
+    <string name="editar_presupuesto_pasar_lo_que_sobre">Pasar lo que sobre</string>
+    <string name="editar_presupuesto_se_suma_al_siguiente">Se suma al siguiente periodo. Si te pasas, se resta.</string>
+    <string name="editar_presupuesto_del_limite_de_cada_categoria">Del límite de cada categoría</string>
+    <string name="editar_presupuesto_limites_por_categoria">Límites por categoría</string>
+    <string name="editar_presupuesto_proponer_limites">Proponer límites</string>
+    <string name="editar_presupuesto_vaciar">Vaciar</string>
+    <string name="editar_presupuesto_usa_tu_gasto_medio">Proponer usa tu gasto medio de los 3 periodos anteriores. Puedes cambiarlo antes de guardar.</string>
     <string name="editar_presupuesto_el_limite_no_es_valido">El límite de %1$s no es un importe válido.</string>
     <string name="editar_presupuesto_una_categoria">una categoría</string>
     <string name="editar_presupuesto_limite_de">Límite de %1$s</string>
     <string name="editar_presupuesto_los_ingresos_previstos_no_son_un">Los ingresos previstos no son un importe válido.</string>
-    <string name="editar_presupuesto_presupuesto">Presupuesto · %1$s</string>
-    <string name="editar_presupuesto_por_categorias">Por categorías</string>
     <string name="editar_presupuesto_flexible">Flexible</string>
     <string name="editar_presupuesto_ingresos_previstos">Ingresos previstos</string>
-    <string name="editar_presupuesto_reparto">Reparto %1$s/%2$s/%3$s</string>
-    <string name="editar_presupuesto_aplicar">Aplicar</string>
     <string name="editar_presupuesto_arrastre_y_avisos">Arrastre y avisos</string>
-    <string name="editar_presupuesto_pasar_lo_que_sobre_al_siguiente">Pasar lo que sobre al siguiente periodo</string>
     <string name="editar_presupuesto_avisarme_al">Avisarme al</string>
-    <string name="editar_presupuesto_del_limite">%1$s %% del límite</string>
-    <string name="editar_presupuesto_con_el_arrastre_lo_que_sobre">Con el arrastre, lo que sobre en una categoría se suma a su límite del siguiente periodo, y lo que te pases se resta.</string>
-    <string name="editar_presupuesto_proponer_limites_media_de_3">Proponer límites (media de 3 periodos)</string>
     <string name="editar_presupuesto_aun_no_hay_gastos_en_los">Aún no hay gastos en los periodos anteriores para proponer límites.</string>
-    <string name="editar_presupuesto_vaciar_limites">Vaciar límites</string>
-    <string name="editar_presupuesto_la_propuesta_usa_lo_que_gastaste">La propuesta usa lo que gastaste de media en cada categoría en los 3 periodos anteriores. Puedes cambiarla antes de guardar.</string>
-    <string name="editar_presupuesto_entra">Entra</string>
-    <string name="editar_presupuesto_ahorro">Ahorro</string>
-    <string name="editar_presupuesto_para_todo_lo_demas">Para todo lo demás</string>
     <string name="editar_presupuesto_gastado">Gastado</string>
     <string name="editar_presupuesto_gastado_de_mas">Gastado de más</string>
-    <string name="editar_presupuesto_queda">Queda</string>
-    <string name="editar_presupuesto_al_dia">%1$s al día</string>
     <string name="editar_presupuesto_sin_limite">Sin límite</string>
 
     <!-- flujo -->
@@ -1243,30 +1256,35 @@
     <string name="calendario_sin_pagos_este_dia">Sin pagos este día</string>
 
     <!-- dia_de_cobro -->
+    <string name="dia_de_cobro_cuando_cobras">¿Cuándo cobras?</string>
+    <string name="dia_de_cobro_el_dia">El día</string>
+    <string name="dia_de_cobro_primer_dia">Primer día</string>
+    <string name="dia_de_cobro_segundo_dia">Segundo día</string>
+    <string name="dia_de_cobro_el_presupuesto_va_de_un_cobro">Va de un cobro al día antes del siguiente. Si el mes no llega a ese día, cuenta el último. Solo lo ves tú.</string>
     <string name="dia_de_cobro_dia_de_cobro">Día de cobro</string>
-    <string name="dia_de_cobro_cobro">Cobro</string>
-    <string name="dia_de_cobro_el_dia">El día %1$s</string>
-    <string name="dia_de_cobro_primer_dia">Primer día: %1$s</string>
-    <string name="dia_de_cobro_segundo_dia">Segundo día: %1$s</string>
     <string name="dia_de_cobro_un_dia_que_cobraste">Un día que cobraste</string>
-    <string name="dia_de_cobro_el_presupuesto_va_de_un_cobro">El presupuesto va de un cobro al día antes del siguiente. Si cobras un día 31 y el mes es más corto, cuenta el último día. Sólo lo ves tú.</string>
     <string name="dia_de_cobro_periodo_de_hoy">Periodo de hoy</string>
     <string name="dia_de_cobro_del">Del</string>
     <string name="dia_de_cobro_al">Al</string>
 
     <!-- form_extra -->
+    <string name="form_extra_nombre">Nombre</string>
+    <string name="form_extra_limite">Límite</string>
+    <string name="form_extra_favorito">Favorito</string>
+    <string name="form_extra_que_cuenta">Qué cuenta</string>
+    <string name="form_extra_sin_elegir_cuenta_todo">Sin elegir, cuenta todo el gasto</string>
+    <plurals name="form_extra_elegidas">
+        <item quantity="one">%1$d elegida</item>
+        <item quantity="many">%1$d elegidas</item>
+        <item quantity="other">%1$d elegidas</item>
+    </plurals>
     <string name="form_extra_escribe_un_limite_por_ejemplo_800">Escribe un límite, por ejemplo 800,00.</string>
     <string name="form_extra_nuevo_presupuesto_extra">Nuevo presupuesto extra</string>
     <string name="form_extra_borrar">¿Borrar «%1$s»?</string>
     <string name="form_extra_los_movimientos_no_se_borran">Los movimientos no se borran.</string>
-    <string name="form_extra_nombre_p_ej_vacaciones">Nombre, p. ej. Vacaciones</string>
-    <string name="form_extra_limite_p_ej_800_00">Límite, p. ej. 800,00</string>
-    <string name="form_extra_favorito_sale_en_resumen">Favorito</string>
     <string name="form_extra_con_fecha_de_fin">Con fecha de fin</string>
     <string name="form_extra_desde">Desde</string>
     <string name="form_extra_hasta">Hasta</string>
-    <string name="form_extra_si_no_eliges_ninguna_cuenta_todo">Si no eliges ninguna, cuenta todo el gasto.</string>
-    <string name="form_extra_elegidas">%1$s elegidas.</string>
     <string name="form_extra_cuentas">Cuentas</string>
     <string name="form_extra_si_no_eliges_ninguna_cuentan_todas">Si no eliges ninguna, cuentan todas.</string>
     <string name="form_extra_borrar_presupuesto_extra">Borrar presupuesto extra</string>

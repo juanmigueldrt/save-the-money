@@ -63,7 +63,11 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(cardId, movementId)
     }
     data object Presupuesto : Route(14)
-    data object EditarPresupuesto : Route(15)
+
+    /** Con [deCero] no parte del último presupuesto, aunque lo haya. */
+    data class EditarPresupuesto(val deCero: Boolean = false) : Route(15) {
+        override val args get() = listOf("$deCero")
+    }
     data object Flujo : Route(16)
     data object Patrimonio : Route(17)
     data object Informes : Route(18)
@@ -186,7 +190,7 @@ sealed class Route(val screen: Int) {
                 12 -> CondicionesTarjeta(a[0])
                 13 -> AplazarCompra(a[0], a[1])
                 14 -> Presupuesto
-                15 -> EditarPresupuesto
+                15 -> EditarPresupuesto(a[0]!!.toBooleanStrict())
                 16 -> Flujo
                 17 -> Patrimonio
                 18 -> Informes

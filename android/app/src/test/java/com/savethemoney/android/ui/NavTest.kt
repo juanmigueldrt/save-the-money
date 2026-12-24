@@ -55,6 +55,8 @@ class NavTest {
             Route.FormExtra(),
             Route.ConfirmarCargo("c1"),
             Route.PorConfirmar,
+            Route.EditarPresupuesto(),
+            Route.EditarPresupuesto(deCero = true),
             Route.Prestado,
             Route.FormPrestamo(direction = LoanDirection.IOwe),
             Route.Suscripciones,
@@ -102,6 +104,7 @@ class NavTest {
         7 -> "7|m1|a1|false|t1|false|true"
         9 -> "9|a1|Savings"
         13 -> "13|t1|m1"
+        15 -> "15|true"
         21 -> "21|s1|Income"
         51 -> "51|l1|IOwe"
         55 -> "55|j1|true"

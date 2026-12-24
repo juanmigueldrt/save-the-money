@@ -55,6 +55,7 @@ import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
+import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.esqueletoVisible
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -152,6 +153,16 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 
 @Composable
 fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { Text(valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto) }
+
+/** Fila con − y +. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
+@Composable
+fun FilaPaso(nombre: String, valor: String, detalle: String? = null, onMenos: (() -> Unit)?, onMas: (() -> Unit)?) = FilaDato(nombre, detalle) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        BotonIcono(Iconos.minus, "${stringResource(R.string.planes_menos)}, $nombre", { onMenos?.invoke() }, enabled = onMenos != null)
+        Text(valor, Modifier.widthIn(min = 48.dp).anuncia(valor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto, textAlign = TextAlign.Center)
+        BotonIcono(Iconos.plus, "${stringResource(R.string.planes_mas)}, $nombre", { onMas?.invoke() }, enabled = onMas != null)
+    }
+}
 
 /** Fila en la que se escribe. [ejemplo] sale mientras está vacía; las [sugerencias], debajo mientras se escribe en ella. */
 @Composable

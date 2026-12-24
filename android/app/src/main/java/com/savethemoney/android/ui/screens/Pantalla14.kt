@@ -4,209 +4,244 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.Budget
 import com.savethemoney.android.data.BudgetGroup
+import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.BudgetTemplate
-import com.savethemoney.android.data.CategoryLine
+import com.savethemoney.android.data.FlexBudget
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.BudgetModel
+import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Btn
+import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Progress
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.SemicircleGauge
-import com.savethemoney.android.ui.components.Slice
+import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
+import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
-import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoCategoria
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
-import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
-/** 14 Presupuesto: semicírculo 50/30/20 con leyenda y avance por categoría. */
+/** 14 Presupuesto: lo que puedes gastar hoy, el reparto o la vista flexible, las categorías y los presupuestos extra. */
 @Composable
 fun Pantalla14(nav: Nav) {
-    val c = Stm.colors
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val budgets = finance.budgets
-    val scope = rememberCoroutineScope()
-    var eligiendo by remember { mutableStateOf(false) }
+    val action = rememberAction()
     var eligiendoPeriodo by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { budgets.load() }
-    val report = budgets.report(finance.categories)
-    val template = (budgets.budget ?: budgets.proposal)?.template ?: BudgetTemplate.FiftyThirtyTwenty
-    val hoy = finance.today()
-    // Cada grupo ocupa lo gastado sobre lo repartido; si no hay base, se reparte el arco entre lo gastado.
-    val total = maxOf(report.base, report.groups.sumOf { it.spent }).coerceAtLeast(1).toFloat()
-    val restantes = if (budgets.isCurrentPeriod) ChronoUnit.DAYS.between(hoy, budgets.period.end) else null
-    val lineas = report.lines.filter { it.category.budgetGroup != null }
     StmScreen(
         topBar = {
-            TopBar(null, onNav = nav::back) {
-                IconBtn(StmIcons.edit, { nav.go(Route.EditarPresupuesto) }, contentDescription = stringResource(R.string.presupuesto_editar_presupuesto))
-                IconBtn(StmIcons.moreVert, { eligiendo = true }, contentDescription = stringResource(R.string.comun_mas_opciones))
+            CabeceraInterna(stringResource(R.string.presupuesto_presupuesto), nav::back) {
+                BotonIcono(Iconos.calendarDays, stringResource(R.string.dia_de_cobro_dia_de_cobro), { nav.go(Route.DiaDeCobro) }, tipo = TipoBoton.Tarjeta)
+                if (budgets.budget != null) {
+                    BotonIcono(Iconos.pencil, stringResource(R.string.presupuesto_editar_presupuesto), { nav.go(Route.EditarPresupuesto()) }, tipo = TipoBoton.Tarjeta)
+                }
             }
-            LargeTitle(stringResource(R.string.presupuesto_presupuesto), stringResource(R.string.presupuesto_plantilla, budgets.period.title, template.needs, template.wants, template.savings))
         },
         destino = Destino(Tab.Mas, nav),
-        snackbar = budgets.error?.let { e -> { Snackbar(e) } },
-        overlay = if (eligiendo) {
-            {
-                SelectorSheet(
-                    stringResource(R.string.presupuesto_presupuesto),
-                    listOf(
-                        stringResource(R.string.dia_de_cobro_dia_de_cobro) to { nav.go(Route.DiaDeCobro) },
-                        stringResource(R.string.form_extra_nuevo_presupuesto_extra) to { nav.go(Route.FormExtra()) },
-                        stringResource(R.string.analisis_elegir_periodo) to { eligiendoPeriodo = true },
-                    ),
-                    { eligiendo = false },
-                )
-            }
-        } else if (eligiendoPeriodo) {
-            { SelectorPeriodos(budgets, { eligiendoPeriodo = false }) }
+        snackbar = budgets.error?.takeIf { budgets.isLoaded }?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        overlay = if (eligiendoPeriodo) {
+            { SelectorPeriodos(budgets) { eligiendoPeriodo = false } }
         } else null,
     ) {
-        SelectorPeriodo(budgets)
-        Spacer(Modifier.height(16.dp))
-        if (budgets.isCurrentPeriod) {
-            GastarHoyCard(budgets, finance)
-            Spacer(Modifier.height(16.dp))
-        }
-        if (budgets.budget == null) {
-            StmCard {
-                Text(
-                    budgets.proposal?.let { stringResource(R.string.presupuesto_aun_no_hay_presupuesto_para_este, it.period.title.lowercase()) }
-                        ?: stringResource(R.string.presupuesto_aun_no_hay_presupuesto_para_este_2),
-                    style = StmType.bodyMedium, color = c.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                Btn(stringResource(R.string.presupuesto_crear_presupuesto), { nav.go(Route.EditarPresupuesto) })
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-        StmCard {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(300.dp, 158.dp)) {
-                    SemicircleGauge(report.groups.map { Slice(it.spent.coerceAtLeast(0) / total, colorGrupo(it.group)) }, width = 300.dp, thickness = 24.dp)
-                    Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Money.format(report.totalSpent, decimals = false), style = StmType.displaySmall, color = c.onSurface)
-                        Text(
-                            if (restantes != null) stringResource(R.string.presupuesto_de_quedan_dias, Money.format(report.base, decimals = false), restantes) else stringResource(R.string.presupuesto_de, Money.format(report.base, decimals = false)),
-                            style = StmType.bodySmall, color = c.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BudgetGroup.entries.forEach { LegendItem(colorGrupo(it), "${it.title} ${template.percentage(it)}\u00A0%") }
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SelectorPeriodo(budgets) { eligiendoPeriodo = true }
+            when {
+                budgets.isLoaded -> Contenido(budgets, finance, nav)
+                budgets.error != null -> EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.presupuesto_no_llega), stringResource(R.string.prestado_revisa_la_conexion),
+                    stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+                ) { action.run { budgets.load() } }
+                else -> CargandoLista()
             }
         }
-        if (budgets.budget != null) {
-            val insights = budgets.insights(finance.categories)
-            Spacer(Modifier.height(16.dp))
-            ListCard {
-                ListItem(
-                    if (insights.unbudgeted < 0) stringResource(R.string.presupuesto_limites_por_encima_de_lo_previsto) else stringResource(R.string.presupuesto_queda_por_presupuestar),
-                    trailingText = Money.format(insights.unbudgeted),
-                )
-                if (budgets.isCurrentPeriod) {
-                    Divider(inset = 16.dp)
-                    ListItem(stringResource(R.string.presupuesto_al_ritmo_de_hoy_gastaras), trailingText = Money.format(insights.projectedSpent))
-                }
-            }
-        }
-        if (lineas.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            StmCard {
-                lineas.forEachIndexed { i, line ->
-                    if (i > 0) Spacer(Modifier.height(16.dp))
-                    CategoryLine(line) { nav.go(Route.Movimientos) }
-                }
-            }
-        }
-        if (report.uncategorized > 0) {
-            Spacer(Modifier.height(16.dp))
-            StmCard(onClick = { nav.go(Route.Movimientos) }) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.presupuesto_gastos_sin_categoria), Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
-                    Text(Money.format(report.uncategorized), style = StmType.labelLarge, color = c.onSurface)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.presupuesto_ponles_categoria_en_movimientos), style = StmType.bodySmall, color = c.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        ExtrasSection(budgets, finance, nav)
     }
 }
 
-/** «Línea» de categoría: icono, nombre, detalle, porcentaje y progreso; en rojo si se pasa. */
 @Composable
-private fun CategoryLine(line: CategoryLine, onClick: () -> Unit) {
-    val c = Stm.colors
-    val icon = iconoCategoria(line.category)
-    val limit = line.available
-    val detail = when {
-        limit == null -> Money.format(line.spent, decimals = false)
-        line.isOver -> stringResource(R.string.presupuesto_por_encima, Money.format(line.spent - limit, decimals = false))
-        else -> stringResource(R.string.presupuesto_de_2, Money.format(line.spent, decimals = false, symbol = false), Money.format(limit, decimals = false))
-    }
-    Column(Modifier.fillMaxWidth().tap(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (line.isOver) LeadIcon(icon, c.errorContainer, c.onErrorContainer) else LeadIcon(icon)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(line.category.name, style = StmType.bodyLarge, color = c.onSurface)
-                Text(detail, style = StmType.bodySmall, color = if (line.isOver) c.error else c.onSurfaceVariant)
+private fun Contenido(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
+    val report = budgets.report(finance.categories)
+    val plantilla = budgets.budget?.template ?: BudgetTemplate.FiftyThirtyTwenty
+    val reparto = "${plantilla.needs}/${plantilla.wants}/${plantilla.savings}"
+    // Sin presupuesto y sin nada apuntado no hay reparto que enseñar.
+    val hayAlgo = budgets.budget != null || report.base > 0 || report.totalSpent != 0L
+    if (budgets.isCurrentPeriod && hayAlgo) GastarHoyCard(budgets, finance)
+    if (budgets.budget == null) SinPresupuesto(budgets.proposal, nav)
+    if (hayAlgo) {
+        Segmented(listOf(reparto, stringResource(R.string.editar_presupuesto_flexible)), if (Vista.presupuestoFlexible) 1 else 0, { Vista.setPresupuestoFlexible(it == 1) })
+        if (Vista.presupuestoFlexible) {
+            Flexible(FlexBudget(report, finance.planning.series, finance.today()), previstos = budgets.budget.hayPrevistos)
+        } else {
+            Lista(stringResource(R.string.presupuesto_reparto, reparto)) {
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    report.groups.forEach { g -> LineaGasto(g.group.title, g.spent, g.allocated, fuerte = true) }
+                }
             }
-            if (limit != null && limit > 0) Text("${line.spent * 100 / limit}%", style = StmType.labelLarge, color = c.onSurface)
+            BudgetGroup.entries.forEach { grupo ->
+                val lineas = report.lines(grupo)
+                if (lineas.isNotEmpty()) {
+                    Lista(grupo.title) {
+                        lineas.forEachIndexed { i, linea ->
+                            if (i > 0) LineaFila(0.dp)
+                            LineaGasto(linea.category.name, linea.spent, linea.available, Modifier.tap { nav.go(Route.Movimientos) }.padding(vertical = 10.dp), iconoCategoria(linea.category), arrastre = linea.carried)
+                        }
+                    }
+                }
+            }
+            Cifras(budgets, report, finance)
         }
-        // La barra ocupa % × (348 − 14) dp en el diseño, no el ancho entero.
-        line.fraction?.let { f ->
-            Spacer(Modifier.height(8.dp))
-            if (line.isOver) Progress(f * 334 / 348, color = c.error) else Progress(f * 334 / 348)
+    }
+    if (report.uncategorized > 0) {
+        StmCard(onClick = { nav.go(Route.Movimientos) }) {
+            FilaDato(stringResource(R.string.presupuesto_gastos_sin_categoria), stringResource(R.string.presupuesto_ponles_categoria_en_movimientos), 0.dp) {
+                Text(Money.format(report.uncategorized), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            }
         }
-        if (line.carried != 0L) {
-            Spacer(Modifier.height(4.dp))
+    }
+    ExtrasSection(budgets, finance, nav)
+}
+
+/** Aún no hay presupuesto en este periodo: crear uno desde cero o partir del último. */
+@Composable
+private fun SinPresupuesto(ultimo: Budget?, nav: Nav) = StmCard(padding = 24.dp) {
+    val t = Stm.tokens
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        IconoGrande(Iconos.chartPie, 72.dp)
+        Text(stringResource(R.string.presupuesto_aun_no_hay), Modifier.semantics { heading() }, style = StmType.encabezado, color = t.texto, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.presupuesto_mientras_tanto), style = StmType.cuerpo, color = t.texto2, textAlign = TextAlign.Center)
+        Boton(stringResource(R.string.presupuesto_crear_presupuesto), { nav.go(Route.EditarPresupuesto(deCero = true)) }, Modifier.fillMaxWidth(), icono = Iconos.plus)
+        if (ultimo != null) {
+            Boton(stringResource(R.string.presupuesto_partir_del_de, ultimo.period.title.lowercase()), { nav.go(Route.EditarPresupuesto()) }, Modifier.fillMaxWidth(), TipoBoton.Texto)
+        }
+    }
+}
+
+/** Lo gastado frente a lo que hay: nombre, «X de Y» y barra; en rojo y con lo que sobra de más si se pasa. */
+@Composable
+private fun LineaGasto(nombre: String, gastado: Long, limite: Long?, modifier: Modifier = Modifier, icono: Icono? = null, fuerte: Boolean = false, arrastre: Long = 0) {
+    val t = Stm.tokens
+    val pasado = limite != null && gastado > limite
+    val color = if (pasado) t.error else t.texto
+    val cuanto = if (limite == null) Money.format(gastado) else stringResource(R.string.presupuesto_de_2, Money.format(gastado, symbol = false), Money.format(limite))
+    val grande = letraGrande()
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
+            Column(Modifier.weight(1f)) {
+                Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
+                if (grande) Text(cuanto, style = StmType.detalleFuerte, color = color)
+            }
+            if (!grande) Text(cuanto, style = StmType.detalleFuerte, color = color)
+        }
+        if (limite != null) {
+            val parte = if (limite > 0) (gastado.toDouble() / limite).coerceIn(0.0, 1.0).toFloat() else if (gastado > 0) 1f else 0f
+            Progress(parte, color = if (pasado) t.error else t.lima)
+            val detalle = listOfNotNull(
+                if (limite > 0 && !fuerte) "${gastado.coerceAtLeast(0) * 100 / limite}\u00A0%" else null,
+                if (pasado) stringResource(R.string.presupuesto_por_encima, Money.format(gastado - limite)) else null,
+            ).joinToString(" · ")
+            if (detalle.isNotEmpty()) Text(detalle, style = StmType.detalle, color = if (pasado) t.error else t.texto2)
+        }
+        if (arrastre != 0L) {
             Text(
-                if (line.carried < 0) stringResource(R.string.presupuesto_incluye_de_menos_del_periodo, Money.format(-line.carried))
-                else stringResource(R.string.presupuesto_incluye_que_sobro_del_periodo, Money.format(line.carried)),
-                style = StmType.bodySmall, color = c.onSurfaceVariant,
+                if (arrastre < 0) stringResource(R.string.presupuesto_incluye_de_menos_del_periodo, Money.format(-arrastre)) else stringResource(R.string.presupuesto_incluye_que_sobro_del_periodo, Money.format(arrastre)),
+                style = StmType.detalle, color = t.texto2,
             )
         }
     }
+}
+
+@Composable
+private fun Cifras(budgets: BudgetModel, report: BudgetReport, finance: FinanceModel) {
+    val insights = budgets.insights(finance.categories)
+    val conPresupuesto = budgets.budget != null
+    val previstos = budgets.budget.hayPrevistos
+    val queda = report.base - report.totalSpent
+    Grupo(
+        stringResource(R.string.presupuesto_tus_cifras),
+        // Con ingresos previstos, los de verdad se dicen aparte.
+        if (!previstos) null else ({ FilaDato(stringResource(R.string.presupuesto_ingresos_del_periodo), Money.format(report.income)) }),
+        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.format(report.base)) },
+        { FilaDato(stringResource(R.string.editar_presupuesto_gastado)) { Importe(-report.totalSpent) } },
+        { FilaDato(stringResource(if (queda < 0) R.string.editar_presupuesto_gastado_de_mas else R.string.presupuesto_te_queda), Money.format(abs(queda))) },
+        if (!conPresupuesto) null else ({
+            val libre = insights.unbudgeted
+            FilaDato(stringResource(if (libre < 0) R.string.presupuesto_limites_por_encima_de_lo_previsto else R.string.presupuesto_queda_por_presupuestar), Money.format(abs(libre)))
+        }),
+        if (!conPresupuesto || !budgets.isCurrentPeriod) null else ({ FilaDato(stringResource(R.string.presupuesto_al_ritmo_de_hoy_gastaras), Money.format(insights.projectedSpent)) }),
+    )
+}
+
+/** Si no se han escrito ingresos previstos, se reparte lo que ha entrado de verdad. */
+private val Budget?.hayPrevistos: Boolean get() = this != null && expectedIncome > 0
+
+/** Lo que queda para lo que no son pagos fijos ni ahorro, y de dónde sale. */
+@Composable
+private fun Flexible(flex: FlexBudget, previstos: Boolean) {
+    val t = Stm.tokens
+    val pasado = flex.remaining < 0
+    StmCard {
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if (pasado) R.string.presupuesto_gastado_de_mas_en_lo_flexible else R.string.presupuesto_te_queda_para_lo_flexible), style = StmType.detalle, color = t.texto2)
+            Text(Money.format(abs(flex.remaining)), style = StmType.cifraGrande, color = if (pasado) t.error else t.texto)
+            Progress(
+                if (flex.flexible > 0) (flex.flexibleSpent.toDouble() / flex.flexible).coerceIn(0.0, 1.0).toFloat() else if (flex.flexibleSpent > 0) 1f else 0f,
+                color = if (pasado) t.error else t.lima,
+            )
+            flex.perDay?.let { Text(pluralStringResource(R.plurals.presupuesto_unos_al_dia, flex.daysLeft, Money.format(it), flex.daysLeft), style = StmType.detalleFuerte, color = t.texto) }
+        }
+    }
+    Grupo(
+        stringResource(R.string.presupuesto_de_donde_sale),
+        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.format(flex.income)) },
+        { FilaDato(stringResource(R.string.pagos_fijos_pagos_fijos), Money.format(flex.fixed), stringResource(R.string.presupuesto_ya_pagados, Money.format(flex.fixedSpent))) },
+        { FilaDato(stringResource(R.string.presupuesto_ahorro_previsto), Money.format(flex.savings)) },
+        { FilaDato(stringResource(R.string.presupuesto_para_lo_flexible), Money.format(flex.flexible)) },
+        { FilaDato(stringResource(R.string.presupuesto_gastado_en_lo_flexible)) { Importe(-flex.flexibleSpent) } },
+    )
+    Ayuda(stringResource(R.string.presupuesto_lo_flexible_es))
 }

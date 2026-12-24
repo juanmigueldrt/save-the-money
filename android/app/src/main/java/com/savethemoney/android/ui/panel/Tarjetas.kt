@@ -87,7 +87,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
         ) { datos -> Cara(ficha.titulo) { Saldo(datos, marco, Fechas.mes(finance.today())) } }
         WidgetKind.Budget -> cara(
             marco, entorno, datosPresupuesto(finance), R.string.panel_no_llega_tu_presupuesto,
-            Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto) },
+            Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto()) },
         ) { datos -> Cara(if (marco.corta) ficha.titulo else R.string.periodos_puedes_gastar_hoy) { Presupuesto(datos, marco) } }
         WidgetKind.Cards -> cara(
             marco, entorno, datosTarjetas(finance), R.string.panel_no_llegan_tus_cargos,
