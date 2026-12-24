@@ -164,7 +164,7 @@ fun Pantalla24(nav: Nav, goalId: String?) {
                 }
             }
             ListCard {
-                ListItem(stringResource(R.string.form_meta_se_comparte_con_el_hogar), stringResource(R.string.form_meta_todos_podran_ver_y_aportar))
+                ListItem(stringResource(R.string.form_meta_solo_tu_ves_esta_meta))
             }
             // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
             if (limite != null) Btn(stringResource(R.string.form_meta_quitar_la_fecha), { fecha = null }, kind = BtnKind.Text)
