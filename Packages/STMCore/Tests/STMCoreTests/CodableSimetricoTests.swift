@@ -41,6 +41,20 @@ final class CodableSimetricoTests: XCTestCase {
                                      amount: Money(minor: 100), description: "Compra"))
     }
 
+    func testJuntas() throws {
+        try assertRoundTrip(SavingsCircle(householdId: home, name: " Oficina ", kind: .rotating, cadence: .fortnight, startsOn: day(2026, 10, 5),
+                                          contribution: Money(minor: 5_000), turns: ["Nora", "Tú"], myTurn: 2, payoutReceivedOn: day(2026, 12, 21),
+                                          note: "nota", archivedAt: Date(timeIntervalSince1970: 1_797_000_000), updatedAt: seen))
+        try assertRoundTrip(SavingsCircle(householdId: home, name: "Viaje", kind: .pot, startsOn: day(2026, 10, 1), myTarget: Money(minor: 20_000), people: 4))
+        try assertRoundTrip(CircleContribution(householdId: home, circleId: UUID(), amount: Money(minor: 1), madeOn: day(2026, 12, 1)))
+    }
+
+    func testPrestamos() throws {
+        try assertRoundTrip(Loan(householdId: home, direction: .iOwe, person: " Lucía ", amount: Money(minor: 4_500), lentOn: day(2026, 11, 28),
+                                 dueOn: day(2026, 12, 20), remind: true, settledOn: day(2026, 12, 21), note: "nota", updatedAt: seen))
+        try assertRoundTrip(Loan(householdId: home, direction: .owedToMe, person: "Marta", amount: Money(minor: 1), lentOn: day(2026, 11, 28)))
+    }
+
     func testPresupuestosExtraYTarjetas() throws {
         try assertRoundTrip(ExtraBudget(householdId: home, name: " Viaje ", limit: Money(minor: 50_000),
                                         startsOn: day(2026, 12, 1), endsOn: day(2026, 12, 15), categoryIds: [other],
@@ -96,7 +110,7 @@ final class CodableSimetricoTests: XCTestCase {
                                             startsOn: day(2026, 11, 5), endsOn: day(2027, 11, 5), remindDaysBefore: 2,
                                             archivedAt: date("2026-11-04T10:00:00.010+00:00"), introAmount: Money(minor: 699),
                                             introCharges: 3, createsPending: false, pendingFrom: day(2026, 11, 1),
-                                            updatedAt: seen))
+                                            icon: "music.note", updatedAt: seen))
         try assertRoundTrip(RecurringSeries(householdId: home, name: "Música", amount: Money(minor: 1_199),
                                             startsOn: day(2026, 11, 5), remindDaysBefore: nil))
         try assertRoundTrip(RecurringCharge(householdId: home, seriesId: other, dueOn: day(2026, 11, 5),

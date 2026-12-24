@@ -60,7 +60,8 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
 | [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
 | [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, pendientes |
-| [Dinero prestado](decisiones/prestamos.md) | Servidor hecho; las apps, pendientes |
-| [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos; icono en el servidor; pantalla pendiente |
+| [Dinero prestado](decisiones/prestamos.md) | Servidor, iPhone y Mac hechos; Android, pendiente |
+| [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; hecho en Android y en iPhone y Mac |
+| [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Servidor, iPhone y Mac hechos; Android, en ORC-423 |
 | [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
-| [Juntas](decisiones/juntas.md) | Servidor hecho; las apps, pendientes |
+| [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Servidor, iPhone y Mac hechos; Android, en ORC-424 |

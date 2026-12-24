@@ -15,6 +15,8 @@ public struct NetWorthPoint: Hashable, Sendable, Identifiable {
     public var investments: Money
 
     public var net: Money { assets - liabilities }
+    /// Lo que hay en las cuentas que suman, sin inversiones ni deudas: «Saldo total».
+    public var inAccounts: Money { assets - investments }
     public var id: MonthKey { month }
 
     public init(month: MonthKey, assets: Money, liabilities: Money, investments: Money = .zero) {
@@ -53,9 +55,16 @@ public enum NetWorth {
     public static func current(accounts: [Account], balances: [UUID: Money], today: CalendarDay = CalendarDay(),
                                holdings: [Holding] = [], trades: [InvestmentTrade] = []) -> NetWorthPoint {
         let held = Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
-        let active = accounts.filter { !$0.isArchived && $0.includeInNetWorth && held.balanceCounts($0) }
-        return NetWorthPoint(month: MonthKey(today), balances: active.map { balances[$0.id] ?? $0.openingBalance },
+        return NetWorthPoint(month: MonthKey(today), balances: accounts.filter(held.countsToday).map { balances[$0.id] ?? $0.openingBalance },
                              investments: held.value { $0.price })
+    }
+
+    /// Las cuentas que suman en `NetWorthPoint.inAccounts`, con su saldo: las que cuentan y están en positivo.
+    public static func inAccounts(_ accounts: [Account], balances: [UUID: Money], holdings: [Holding],
+                                  trades: [InvestmentTrade]) -> [(account: Account, balance: Money)] {
+        let held = Valuation(accounts: accounts, holdings: holdings, trades: trades, through: nil)
+        return accounts.filter(held.countsToday).map { (account: $0, balance: balances[$0.id] ?? $0.openingBalance) }
+            .filter { $0.balance.minor > 0 }
     }
 
     /// Cuentas de tipo «Inversión» que hay que preguntar: sin contestar, activas, en el patrimonio y con algún
@@ -152,6 +161,9 @@ public enum NetWorth {
             guard account.kind == .investment, account.balanceIncludes != .cash else { return true }
             return !locations.contains(account.id) && !locations.contains(nil)
         }
+
+        /// Si su saldo de hoy entra en el patrimonio.
+        func countsToday(_ account: Account) -> Bool { !account.isArchived && account.includeInNetWorth && balanceCounts(account) }
 
         /// Valor de los activos que suman, con el precio que se elija para cada uno.
         func value(price: (Holding) -> Decimal) -> Money {
@@ -327,6 +339,8 @@ public struct SpendingReport: Hashable, Sendable {
     public var total: Money
     public var byCategory: [Row]
     public var byMonth: [MonthTotal]
+    /// Lo de cada día que tiene algo; sumados dan `total`.
+    public var byDay: [CalendarDay: Money]
 
     /// Días que abarca el informe (los dos extremos incluidos).
     public var dayCount: Int { range.lowerBound.days(until: range.upperBound) + 1 }
@@ -361,6 +375,7 @@ public struct SpendingReport: Hashable, Sendable {
 
         var totals: [String: (title: String, icon: String?, minor: Int, count: Int)] = [:]
         var months: [MonthKey: Int] = [:]
+        var days: [CalendarDay: Money] = [:]
         var total = 0
         let inRange = movements.filter { !$0.excluded && range.contains($0.bookedOn) }
         // Antes del filtro de cuentas: la otra pata de un traspaso puede estar en una cuenta que no se mira.
@@ -384,9 +399,11 @@ public struct SpendingReport: Hashable, Sendable {
             entry.count += 1
             totals[key] = entry
             months[MonthKey.containing(movement.bookedOn, startDay: monthStartDay), default: 0] += value
+            days[movement.bookedOn, default: .zero].minor += value
             total += value
         }
         self.total = Money(minor: total)
+        byDay = days
         byCategory = totals.map { key, entry in
             Row(id: key, title: entry.title, icon: entry.icon, amount: Money(minor: entry.minor), count: entry.count,
                 share: total > 0 ? max(0, Double(entry.minor) / Double(total)) : 0)

@@ -186,7 +186,7 @@ private struct PaymentRow: View {
         let isLarge = typeSize >= .xxxLarge
         return HStack(spacing: Spacing.s8) {
             #if os(macOS)
-            PaymentIcon(kind: payment.series.kind, side: 36)
+            PaymentIcon(series: payment.series, side: 36)
             #endif
             VStack(alignment: .leading, spacing: 2) {
                 Text(payment.series.trimmedName).textStyle(.cuerpoFuerte).lineLimit(isLarge ? nil : 1)
@@ -226,8 +226,8 @@ private struct PaymentRow: View {
 }
 
 #if os(macOS)
-/// El pago elegido en Mac: relleno y, si el teclado está en la lista, el anillo de foco.
-private struct ChosenRow: ViewModifier {
+/// La fila elegida en Mac: relleno y, si el teclado está en la lista, el anillo de foco.
+struct ChosenRow: ViewModifier {
     let isChosen: Bool
     let isFocused: Bool
 
@@ -316,16 +316,7 @@ struct PaymentStatusTag: View {
     var text: String?
 
     var body: some View {
-        HStack(spacing: Spacing.s4) {
-            Image(systemName: systemImage).accessibilityHidden(true)
-            Text(text ?? title)
-        }
-        .textStyle(.detalleFuerte)
-        .foregroundStyle(foreground)
-        .padding(.horizontal, Spacing.s8)
-        .padding(.vertical, Spacing.s4)
-        .background(fill, in: Capsule())
-        .overlay { if status == .paid { Capsule().strokeBorder(Palette.texto, lineWidth: 1) } }
+        StatusTag(systemImage: systemImage, text: text ?? title, foreground: foreground, fill: fill, hasBorder: status == .paid)
     }
 
     private var title: String {
@@ -365,13 +356,36 @@ struct PaymentStatusTag: View {
     }
 }
 
-/// El icono de un pago fijo en su círculo.
-struct PaymentIcon: View {
-    let kind: RecurringKind
-    let side: CGFloat
+/// Una etiqueta de estado. La lima no llega a 3:1 sobre blanco: lleva borde.
+struct StatusTag: View {
+    let systemImage: String
+    let text: String
+    let foreground: Color
+    let fill: Color
+    var hasBorder = false
 
     var body: some View {
-        Image(systemName: kind.systemImage)
+        HStack(spacing: Spacing.s4) {
+            Image(systemName: systemImage).accessibilityHidden(true)
+            Text(text)
+        }
+        .textStyle(.detalleFuerte)
+        .foregroundStyle(foreground)
+        .padding(.horizontal, Spacing.s8)
+        .padding(.vertical, Spacing.s4)
+        .background(fill, in: Capsule())
+        .overlay { if hasBorder { Capsule().strokeBorder(Palette.texto, lineWidth: 1) } }
+    }
+}
+
+/// El icono de un pago fijo en su círculo.
+struct PaymentIcon: View {
+    let series: RecurringSeries
+    let side: CGFloat
+    @Environment(FinanceModel.self) private var finance
+
+    var body: some View {
+        Image(systemName: finance.systemImage(series))
             .font(.system(size: side * 0.42))
             .foregroundStyle(Palette.texto)
             .frame(width: side, height: side)

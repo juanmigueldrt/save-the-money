@@ -1,0 +1,8 @@
+{
+  "description": "ORC-424. Las funciones de 20261221130000_orc424_juntas.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandan las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde la migración. Aparte de rpc_escrituras.json porque esa lista la exigen entera las pruebas de iPhone y Mac, que aún no llaman a estas funciones. Lo lee RpcJuntasTest (Android).",
+  "functions": [
+    { "name": "create_savings_circle", "keys": ["circle", "household", "label", "circle_kind", "cadence_kind", "starts", "my_target", "people_count", "contribution", "turn_names", "mine", "remark"] },
+    { "name": "update_savings_circle", "keys": ["circle", "seen", "label", "cadence_kind", "starts", "my_target", "people_count", "contribution", "turn_names", "mine", "received", "remark", "archived"] },
+    { "name": "create_savings_circle_contribution", "keys": ["contribution", "household", "circle", "amount", "made"] }
+  ]
+}

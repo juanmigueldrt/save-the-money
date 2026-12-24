@@ -41,10 +41,15 @@ final class ReminderLimitTests: XCTestCase {
         let habits = HabitReminderPlanner.logReminders(today: today, hour: 21, weekly: false)
             + HabitReminderPlanner.weeklySummary(today: today)
 
+        let loans = LoanReminders.plan((0..<20).map { _ in
+            Loan(householdId: home, direction: .iOwe, person: "Lucía", amount: Money(minor: 1_000), lentOn: today, dueOn: today.adding(days: 3), remind: true)
+        }, today: today)
+
         XCTAssertEqual(investments.count, 10)
         XCTAssertEqual(cardReminders.count, 10)
         XCTAssertEqual(habits.count, 24)
-        XCTAssertEqual(recurring.count, 20, "los pagos fijos se quedan con lo que dejan libre los demás")
-        XCTAssertLessThanOrEqual(recurring.count + investments.count + cardReminders.count + habits.count, 64)
+        XCTAssertEqual(loans.count, 5)
+        XCTAssertEqual(recurring.count, 15, "los pagos fijos se quedan con lo que dejan libre los demás")
+        XCTAssertLessThanOrEqual(recurring.count + investments.count + cardReminders.count + loans.count + habits.count, 64)
     }
 }

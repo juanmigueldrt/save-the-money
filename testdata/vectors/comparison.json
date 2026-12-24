@@ -1,0 +1,1243 @@
+{
+  "_source": "Rule: docs/decisiones/comparar.md. Ranges are those of report_periods.json. A group that has started runs to the last day of its range on both sides; one that has not started is null now and whole before. 'data' says if there is something to compare with, from the first day with data. Percent is unsigned and rounded half up. Changes are the categories that differ: up to six, or the five largest plus the rest in 'others'; first the rises and then the falls, both from largest to smallest. 'balance' is the headline of income against expenses; 'moreOutGroups', the finished groups to name (from 0). The three 'example of the rule' cases carry the figures worked out by hand in the rule; the rest were computed with a separate script and checked against its invariants: started bars add up to the totals, and the changes to the difference. 'olderData' (optional) says the server has movements before those listed; 'excluded', 'transfer' (id of a linked transfer) and 'account' are optional in a movement. Data that starts within the first seven days of the previous range, without going past its last day, is 'partial'; later, 'notComparable'. Invented data.",
+  "categories": [
+    {"id": "food", "kind": "expense"},
+    {"id": "gifts", "kind": "expense"},
+    {"id": "transport", "kind": "expense"},
+    {"id": "home", "kind": "expense"},
+    {"id": "leisure", "kind": "expense"},
+    {"id": "health", "kind": "expense"},
+    {"id": "travel", "kind": "expense"},
+    {"id": "clothes", "kind": "expense"},
+    {"id": "salary", "kind": "income"},
+    {"id": "transfers", "kind": "transfer"}
+  ],
+  "vectors": [
+    {
+      "name": "example of the rule, month",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-02-10", "minor": -401280, "category": "home"},
+        {"day": "2025-05-10", "minor": -422645, "category": "home"},
+        {"day": "2025-08-10", "minor": -470130, "category": "home"},
+        {"day": "2025-11-10", "minor": -403575, "category": "home"},
+        {"day": "2026-02-10", "minor": -418035, "category": "home"},
+        {"day": "2026-05-10", "minor": -439510, "category": "home"},
+        {"day": "2025-12-22", "minor": -10000, "category": "home"},
+        {"day": "2026-07-10", "minor": -145520, "category": "home"},
+        {"day": "2026-08-10", "minor": -161090, "category": "home"},
+        {"day": "2026-09-10", "minor": -118160, "category": "home"},
+        {"day": "2026-09-22", "minor": -32040, "category": "home"},
+        {"day": "2026-10-10", "minor": -136800, "category": "home"},
+        {"day": "2026-11-03", "minor": -69500, "category": "home"},
+        {"day": "2026-11-09", "minor": -1700, "category": "home"},
+        {"day": "2026-11-14", "minor": -26940, "category": "food"},
+        {"day": "2026-11-15", "minor": -4600, "category": "gifts"},
+        {"day": "2026-11-18", "minor": -17100, "category": "transport"},
+        {"day": "2026-11-21", "minor": -2470, "category": "food"},
+        {"day": "2026-11-22", "minor": -18890, "category": "food"},
+        {"day": "2026-12-07", "minor": -70200, "category": "home"},
+        {"day": "2026-12-08", "minor": -1000, "category": "home"},
+        {"day": "2026-12-12", "minor": -20475, "category": "food"},
+        {"day": "2026-12-16", "minor": -14200, "category": "gifts"},
+        {"day": "2026-12-20", "minor": -11820, "category": "transport"},
+        {"day": "2026-12-21", "minor": -10765, "category": "food"},
+        {"day": "2025-01-01", "minor": 2562500, "category": "salary"},
+        {"day": "2026-01-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-02-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-03-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-04-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-05-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-06-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-08-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-09-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-10-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-12-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-15", "minor": 107500, "category": "salary"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 70200, "previousExpense": 69500, "income": 215000, "previousIncome": 215000},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 21475, "previousExpense": 28640, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 36785, "previousExpense": 24170, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 18890, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 128460, "previousTotal": 122310, "percent": 5, "changes": [{"category": "gifts", "minor": 14200, "difference": 9600}, {"category": "food", "minor": 31240, "difference": 1830}, {"category": "transport", "minor": 11820, "difference": -5280}], "others": null},
+      "income": {"total": 215000, "previousTotal": 215000, "percent": 0, "changes": [], "others": null},
+      "firstDay": "2025-01-01",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "example of the rule, quarter",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-02-10", "minor": -401280, "category": "home"},
+        {"day": "2025-05-10", "minor": -422645, "category": "home"},
+        {"day": "2025-08-10", "minor": -470130, "category": "home"},
+        {"day": "2025-11-10", "minor": -403575, "category": "home"},
+        {"day": "2026-02-10", "minor": -418035, "category": "home"},
+        {"day": "2026-05-10", "minor": -439510, "category": "home"},
+        {"day": "2025-12-22", "minor": -10000, "category": "home"},
+        {"day": "2026-07-10", "minor": -145520, "category": "home"},
+        {"day": "2026-08-10", "minor": -161090, "category": "home"},
+        {"day": "2026-09-10", "minor": -118160, "category": "home"},
+        {"day": "2026-09-22", "minor": -32040, "category": "home"},
+        {"day": "2026-10-10", "minor": -136800, "category": "home"},
+        {"day": "2026-11-03", "minor": -69500, "category": "home"},
+        {"day": "2026-11-09", "minor": -1700, "category": "home"},
+        {"day": "2026-11-14", "minor": -26940, "category": "food"},
+        {"day": "2026-11-15", "minor": -4600, "category": "gifts"},
+        {"day": "2026-11-18", "minor": -17100, "category": "transport"},
+        {"day": "2026-11-21", "minor": -2470, "category": "food"},
+        {"day": "2026-11-22", "minor": -18890, "category": "food"},
+        {"day": "2026-12-07", "minor": -70200, "category": "home"},
+        {"day": "2026-12-08", "minor": -1000, "category": "home"},
+        {"day": "2026-12-12", "minor": -20475, "category": "food"},
+        {"day": "2026-12-16", "minor": -14200, "category": "gifts"},
+        {"day": "2026-12-20", "minor": -11820, "category": "transport"},
+        {"day": "2026-12-21", "minor": -10765, "category": "food"},
+        {"day": "2025-01-01", "minor": 2562500, "category": "salary"},
+        {"day": "2026-01-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-02-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-03-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-04-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-05-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-06-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-08-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-09-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-10-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-12-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-15", "minor": 107500, "category": "salary"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 136800, "previousExpense": 145520, "income": 215000, "previousIncome": 322500},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 141200, "previousExpense": 161090, "income": 215000, "previousIncome": 215000},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 128460, "previousExpense": 118160, "income": 215000, "previousIncome": 215000}
+      ],
+      "expense": {"total": 406460, "previousTotal": 424770, "percent": 4, "changes": [{"category": "food", "minor": 79540, "difference": 79540}, {"category": "transport", "minor": 28920, "difference": 28920}, {"category": "gifts", "minor": 18800, "difference": 18800}, {"category": "home", "minor": 279200, "difference": -145570}], "others": null},
+      "income": {"total": 645000, "previousTotal": 752500, "percent": 14, "changes": [{"category": "salary", "minor": 645000, "difference": -107500}], "others": null},
+      "firstDay": "2025-01-01",
+      "data": "full",
+      "balance": "everyMonthMoreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "example of the rule, year",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-02-10", "minor": -401280, "category": "home"},
+        {"day": "2025-05-10", "minor": -422645, "category": "home"},
+        {"day": "2025-08-10", "minor": -470130, "category": "home"},
+        {"day": "2025-11-10", "minor": -403575, "category": "home"},
+        {"day": "2026-02-10", "minor": -418035, "category": "home"},
+        {"day": "2026-05-10", "minor": -439510, "category": "home"},
+        {"day": "2025-12-22", "minor": -10000, "category": "home"},
+        {"day": "2026-07-10", "minor": -145520, "category": "home"},
+        {"day": "2026-08-10", "minor": -161090, "category": "home"},
+        {"day": "2026-09-10", "minor": -118160, "category": "home"},
+        {"day": "2026-09-22", "minor": -32040, "category": "home"},
+        {"day": "2026-10-10", "minor": -136800, "category": "home"},
+        {"day": "2026-11-03", "minor": -69500, "category": "home"},
+        {"day": "2026-11-09", "minor": -1700, "category": "home"},
+        {"day": "2026-11-14", "minor": -26940, "category": "food"},
+        {"day": "2026-11-15", "minor": -4600, "category": "gifts"},
+        {"day": "2026-11-18", "minor": -17100, "category": "transport"},
+        {"day": "2026-11-21", "minor": -2470, "category": "food"},
+        {"day": "2026-11-22", "minor": -18890, "category": "food"},
+        {"day": "2026-12-07", "minor": -70200, "category": "home"},
+        {"day": "2026-12-08", "minor": -1000, "category": "home"},
+        {"day": "2026-12-12", "minor": -20475, "category": "food"},
+        {"day": "2026-12-16", "minor": -14200, "category": "gifts"},
+        {"day": "2026-12-20", "minor": -11820, "category": "transport"},
+        {"day": "2026-12-21", "minor": -10765, "category": "food"},
+        {"day": "2025-01-01", "minor": 2562500, "category": "salary"},
+        {"day": "2026-01-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-02-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-03-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-04-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-05-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-06-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-08-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-09-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-10-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-12-01", "minor": 215000, "category": "salary"},
+        {"day": "2026-07-15", "minor": 107500, "category": "salary"}
+      ],
+      "range": ["2026-01-01", "2026-12-21"],
+      "previousRange": ["2025-01-01", "2025-12-21"],
+      "groups": [
+        {"range": ["2026-01-01", "2026-03-31"], "expense": 418035, "previousExpense": 401280, "income": 645000, "previousIncome": 2562500},
+        {"range": ["2026-04-01", "2026-06-30"], "expense": 439510, "previousExpense": 422645, "income": 645000, "previousIncome": 0},
+        {"range": ["2026-07-01", "2026-09-30"], "expense": 456810, "previousExpense": 470130, "income": 752500, "previousIncome": 0},
+        {"range": ["2026-10-01", "2026-12-31"], "expense": 406460, "previousExpense": 403575, "income": 645000, "previousIncome": 0}
+      ],
+      "expense": {"total": 1720815, "previousTotal": 1697630, "percent": 1, "changes": [{"category": "food", "minor": 79540, "difference": 79540}, {"category": "transport", "minor": 28920, "difference": 28920}, {"category": "gifts", "minor": 18800, "difference": 18800}, {"category": "home", "minor": 1593555, "difference": -104075}], "others": null},
+      "income": {"total": 2687500, "previousTotal": 2562500, "percent": 5, "changes": [{"category": "salary", "minor": 2687500, "difference": 125000}], "others": null},
+      "firstDay": "2025-01-01",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "the group of today is cut in both months",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-10",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-11-08", "minor": -500, "category": "food"},
+        {"day": "2026-11-10", "minor": -700, "category": "food"},
+        {"day": "2026-11-11", "minor": -9000, "category": "food"},
+        {"day": "2026-12-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-11", "minor": -9999, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-10"],
+      "previousRange": ["2026-11-01", "2026-11-10"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 300, "previousExpense": 1200, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 300, "previousTotal": 1200, "percent": 75, "changes": [{"category": "food", "minor": 300, "difference": -900}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "the household month starts on the 25th",
+      "span": "month",
+      "monthStartDay": 25,
+      "today": "2026-11-10",
+      "movements": [
+        {"day": "2026-09-25", "minor": -100},
+        {"day": "2026-10-01", "minor": -200},
+        {"day": "2026-10-02", "minor": -300},
+        {"day": "2026-10-11", "minor": -400},
+        {"day": "2026-10-12", "minor": -500},
+        {"day": "2026-10-24", "minor": -600},
+        {"day": "2026-10-25", "minor": -1000},
+        {"day": "2026-11-10", "minor": -2000}
+      ],
+      "range": ["2026-10-25", "2026-11-10"],
+      "previousRange": ["2026-09-25", "2026-10-11"],
+      "groups": [
+        {"range": ["2026-10-25", "2026-10-31"], "expense": 1000, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-07"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-08", "2026-11-14"], "expense": 2000, "previousExpense": 400, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-15", "2026-11-24"], "expense": null, "previousExpense": 600, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 3000, "previousTotal": 1000, "percent": 200, "changes": [{"category": null, "minor": 3000, "difference": 2000}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-09-25",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "a full month against a shorter one",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-03-31",
+      "movements": [
+        {"day": "2026-01-05", "minor": -100, "category": "food"},
+        {"day": "2026-02-28", "minor": -1000, "category": "food"},
+        {"day": "2026-03-01", "minor": -50, "category": "food"},
+        {"day": "2026-03-31", "minor": -1015, "category": "food"}
+      ],
+      "range": ["2026-03-01", "2026-03-31"],
+      "previousRange": ["2026-02-01", "2026-02-28"],
+      "groups": [
+        {"range": ["2026-03-01", "2026-03-07"], "expense": 50, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-03-08", "2026-03-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-03-15", "2026-03-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-03-22", "2026-03-31"], "expense": 1015, "previousExpense": 1000, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1065, "previousTotal": 1000, "percent": 7, "changes": [{"category": "food", "minor": 1065, "difference": 65}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-01-05",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "more than six categories change",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-17",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-11-05", "minor": -1000, "category": "clothes"},
+        {"day": "2026-11-05", "minor": -1000, "category": "food"},
+        {"day": "2026-11-05", "minor": -1000, "category": "gifts"},
+        {"day": "2026-11-05", "minor": -1000, "category": "health"},
+        {"day": "2026-11-05", "minor": -1000, "category": "home"},
+        {"day": "2026-11-05", "minor": -1000, "category": "leisure"},
+        {"day": "2026-11-05", "minor": -1000, "category": "travel"},
+        {"day": "2026-12-05", "minor": -1300, "category": "clothes"},
+        {"day": "2026-12-05", "minor": -400, "category": "food"},
+        {"day": "2026-12-05", "minor": -1300, "category": "gifts"},
+        {"day": "2026-12-05", "minor": -900, "category": "health"},
+        {"day": "2026-12-05", "minor": -2500, "category": "home"},
+        {"day": "2026-12-05", "minor": -1200, "category": "leisure"}
+      ],
+      "range": ["2026-12-01", "2026-12-17"],
+      "previousRange": ["2026-11-01", "2026-11-17"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 7600, "previousExpense": 7000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 7600, "previousTotal": 7000, "percent": 9, "changes": [{"category": "home", "minor": 2500, "difference": 1500}, {"category": "clothes", "minor": 1300, "difference": 300}, {"category": "gifts", "minor": 1300, "difference": 300}, {"category": "travel", "minor": 0, "difference": -1000}, {"category": "food", "minor": 400, "difference": -600}], "others": {"count": 2, "minor": 2100, "difference": 100}},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "exactly six categories change",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-17",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-11-05", "minor": -1000, "category": "clothes"},
+        {"day": "2026-11-05", "minor": -1000, "category": "food"},
+        {"day": "2026-11-05", "minor": -1000, "category": "gifts"},
+        {"day": "2026-11-05", "minor": -1000, "category": "health"},
+        {"day": "2026-11-05", "minor": -1000, "category": "home"},
+        {"day": "2026-11-05", "minor": -1000, "category": "leisure"},
+        {"day": "2026-11-05", "minor": -1000, "category": "travel"},
+        {"day": "2026-12-05", "minor": -1300, "category": "clothes"},
+        {"day": "2026-12-05", "minor": -400, "category": "food"},
+        {"day": "2026-12-05", "minor": -1300, "category": "gifts"},
+        {"day": "2026-12-05", "minor": -1000, "category": "health"},
+        {"day": "2026-12-05", "minor": -2500, "category": "home"},
+        {"day": "2026-12-05", "minor": -1200, "category": "leisure"},
+        {"day": "2026-12-05", "minor": -1, "category": "travel"}
+      ],
+      "range": ["2026-12-01", "2026-12-17"],
+      "previousRange": ["2026-11-01", "2026-11-17"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 7701, "previousExpense": 7000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 7701, "previousTotal": 7000, "percent": 10, "changes": [{"category": "home", "minor": 2500, "difference": 1500}, {"category": "clothes", "minor": 1300, "difference": 300}, {"category": "gifts", "minor": 1300, "difference": 300}, {"category": "leisure", "minor": 1200, "difference": 200}, {"category": "travel", "minor": 1, "difference": -999}, {"category": "food", "minor": 400, "difference": -600}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "data starts inside the first group",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-03", "minor": -1000, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1000, "percent": 50, "changes": [{"category": "food", "minor": 1500, "difference": 500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-03",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "data starts after the first group",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-10", "minor": -1000, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1000, "percent": 50, "changes": [{"category": "food", "minor": 1500, "difference": 500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-10",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "quarter, data starts after its previous range",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-10", "minor": -1000, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 1000, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 2500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 2500, "difference": 2500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-10",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "less than a month of data",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-22", "minor": -1000, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 1000, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-22",
+      "data": "empty",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "no data",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": null,
+      "data": "empty",
+      "balance": "nothing",
+      "moreOutGroups": []
+    },
+    {
+      "name": "a real zero in the previous range",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "quarter, one month spends more than it earns",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-06-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-10-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-12-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-10-05", "minor": -20000, "category": "food"},
+        {"day": "2026-11-05", "minor": -130000, "category": "food"},
+        {"day": "2026-12-05", "minor": -100000, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 20000, "previousExpense": 0, "income": 100000, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 130000, "previousExpense": 0, "income": 100000, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 100000, "previousExpense": 0, "income": 100000, "previousIncome": 0}
+      ],
+      "expense": {"total": 250000, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 250000, "difference": 250000}], "others": null},
+      "income": {"total": 300000, "previousTotal": 0, "percent": null, "changes": [{"category": "salary", "minor": 300000, "difference": 300000}], "others": null},
+      "firstDay": "2026-06-01",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": [1]
+    },
+    {
+      "name": "quarter, every month spends more than it earns",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-06-01", "minor": -100, "category": "food"},
+        {"day": "2026-10-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-12-01", "minor": 100000, "category": "salary"},
+        {"day": "2026-10-05", "minor": -100001, "category": "food"},
+        {"day": "2026-11-05", "minor": -100001, "category": "food"},
+        {"day": "2026-12-05", "minor": -100001, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 100001, "previousExpense": 0, "income": 100000, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 100001, "previousExpense": 0, "income": 100000, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 100001, "previousExpense": 0, "income": 100000, "previousIncome": 0}
+      ],
+      "expense": {"total": 300003, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 300003, "difference": 300003}], "others": null},
+      "income": {"total": 300000, "previousTotal": 0, "percent": null, "changes": [{"category": "salary", "minor": 300000, "difference": 300000}], "others": null},
+      "firstDay": "2026-06-01",
+      "data": "full",
+      "balance": "everyMonthMoreOut",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, a finished group spends more than it earns and today's does not count",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-01-01", "minor": -100, "category": "food"},
+        {"day": "2026-01-01", "minor": 900000, "category": "salary"},
+        {"day": "2026-07-05", "minor": -5000, "category": "food"},
+        {"day": "2026-10-05", "minor": -5000, "category": "food"}
+      ],
+      "range": ["2026-01-01", "2026-12-21"],
+      "previousRange": ["2025-01-01", "2025-12-21"],
+      "groups": [
+        {"range": ["2026-01-01", "2026-03-31"], "expense": 0, "previousExpense": 100, "income": 900000, "previousIncome": 0},
+        {"range": ["2026-04-01", "2026-06-30"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-07-01", "2026-09-30"], "expense": 5000, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-10-01", "2026-12-31"], "expense": 5000, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 10000, "previousTotal": 100, "percent": 9900, "changes": [{"category": "food", "minor": 10000, "difference": 9900}], "others": null},
+      "income": {"total": 900000, "previousTotal": 0, "percent": null, "changes": [{"category": "salary", "minor": 900000, "difference": 900000}], "others": null},
+      "firstDay": "2025-01-01",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": [2]
+    },
+    {
+      "name": "refunds count against the expense, also beyond zero",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-11-02", "minor": -5000, "category": "clothes"},
+        {"day": "2026-11-09", "minor": 2000, "category": "clothes"},
+        {"day": "2026-11-10", "minor": -3000, "category": "food"},
+        {"day": "2026-12-03", "minor": -4000, "category": "food"},
+        {"day": "2026-12-05", "minor": 1000, "category": "food"},
+        {"day": "2026-12-09", "minor": 2500, "category": "clothes"},
+        {"day": "2026-12-10", "minor": -500, "category": "salary"},
+        {"day": "2026-12-01", "minor": 90000, "category": "salary"},
+        {"day": "2026-11-01", "minor": 90000, "category": "salary"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 3000, "previousExpense": 5000, "income": 90000, "previousIncome": 90000},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": -2500, "previousExpense": 1000, "income": -500, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 500, "previousTotal": 6000, "percent": 92, "changes": [{"category": "clothes", "minor": -2500, "difference": -5500}], "others": null},
+      "income": {"total": 89500, "previousTotal": 90000, "percent": 1, "changes": [{"category": "salary", "minor": 89500, "difference": -500}], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "refunds leave the previous range below zero",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-01", "minor": -100, "category": "home"},
+        {"day": "2026-11-02", "minor": -1000, "category": "clothes"},
+        {"day": "2026-11-09", "minor": 3000, "category": "clothes"},
+        {"day": "2026-12-03", "minor": -4000, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 4000, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": -3000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 4000, "previousTotal": -2000, "percent": null, "changes": [{"category": "food", "minor": 4000, "difference": 4000}, {"category": "clothes", "minor": 0, "difference": 2000}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-10-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "excluded movements never count, not even as the first day",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-01", "minor": -9000, "category": "home", "excluded": true},
+        {"day": "2026-11-02", "minor": -1000, "category": "food"},
+        {"day": "2026-11-03", "minor": -7000, "category": "food", "excluded": true},
+        {"day": "2026-12-02", "minor": -1500, "category": "food"},
+        {"day": "2026-12-03", "minor": 80000, "category": "salary", "excluded": true}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1000, "percent": 50, "changes": [{"category": "food", "minor": 1500, "difference": 500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-02",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "transfers never count, not even as the first day",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-01", "minor": -9000, "category": "transfers"},
+        {"day": "2026-10-02", "minor": -8000, "transfer": "t1", "account": "a"},
+        {"day": "2026-10-02", "minor": 8000, "transfer": "t1", "account": "b"},
+        {"day": "2026-10-03", "minor": -7000, "account": "a"},
+        {"day": "2026-10-03", "minor": 7000, "account": "b"},
+        {"day": "2026-11-04", "minor": -1000, "category": "food"},
+        {"day": "2026-11-05", "minor": -6000, "category": "transfers"},
+        {"day": "2026-12-04", "minor": -1300, "category": "food"},
+        {"day": "2026-12-05", "minor": -5000, "account": "a"},
+        {"day": "2026-12-05", "minor": 5000, "account": "b"},
+        {"day": "2026-12-06", "minor": -4000, "transfer": "t2", "account": "a"},
+        {"day": "2026-12-06", "minor": 4000, "transfer": "t2", "account": "b"},
+        {"day": "2026-12-07", "minor": -3000, "category": "home", "transfer": "t3", "account": "a"},
+        {"day": "2026-12-07", "minor": 3000, "transfer": "t3", "account": "b"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 4300, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 4300, "previousTotal": 1000, "percent": 330, "changes": [{"category": "home", "minor": 3000, "difference": 3000}, {"category": "food", "minor": 1300, "difference": 300}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-04",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "without category, the sign decides",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-10-31", "minor": -100},
+        {"day": "2026-11-02", "minor": -1000},
+        {"day": "2026-11-03", "minor": 2000},
+        {"day": "2026-11-04", "minor": -500, "category": "food"},
+        {"day": "2026-12-02", "minor": -1800},
+        {"day": "2026-12-03", "minor": 2600},
+        {"day": "2026-12-04", "minor": -500, "category": "food"},
+        {"day": "2026-12-08", "minor": -700, "account": "a"},
+        {"day": "2026-12-08", "minor": 700, "account": "a"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 2300, "previousExpense": 1500, "income": 2600, "previousIncome": 2000},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 700, "previousExpense": 0, "income": 700, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 3000, "previousTotal": 1500, "percent": 100, "changes": [{"category": null, "minor": 2500, "difference": 1500}], "others": null},
+      "income": {"total": 3300, "previousTotal": 2000, "percent": 65, "changes": [{"category": null, "minor": 3300, "difference": 1300}], "others": null},
+      "firstDay": "2026-10-31",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "last day of february",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-02-28",
+      "movements": [
+        {"day": "2025-12-31", "minor": -100, "category": "home"},
+        {"day": "2026-01-22", "minor": -1000, "category": "food"},
+        {"day": "2026-01-28", "minor": -300, "category": "food"},
+        {"day": "2026-01-29", "minor": -9000, "category": "food"},
+        {"day": "2026-02-22", "minor": -1500, "category": "food"},
+        {"day": "2026-02-28", "minor": -200, "category": "food"},
+        {"day": "2026-03-01", "minor": -9000, "category": "food"}
+      ],
+      "range": ["2026-02-01", "2026-02-28"],
+      "previousRange": ["2026-01-01", "2026-01-28"],
+      "groups": [
+        {"range": ["2026-02-01", "2026-02-07"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-02-08", "2026-02-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-02-15", "2026-02-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-02-22", "2026-02-28"], "expense": 1700, "previousExpense": 1300, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1700, "previousTotal": 1300, "percent": 31, "changes": [{"category": "food", "minor": 1700, "difference": 400}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-12-31",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "february 29, month",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2028-02-29",
+      "movements": [
+        {"day": "2027-12-31", "minor": -100, "category": "home"},
+        {"day": "2028-01-29", "minor": -300, "category": "food"},
+        {"day": "2028-01-30", "minor": -9000, "category": "food"},
+        {"day": "2028-02-29", "minor": -200, "category": "food"}
+      ],
+      "range": ["2028-02-01", "2028-02-29"],
+      "previousRange": ["2028-01-01", "2028-01-29"],
+      "groups": [
+        {"range": ["2028-02-01", "2028-02-07"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2028-02-08", "2028-02-14"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2028-02-15", "2028-02-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2028-02-22", "2028-02-29"], "expense": 200, "previousExpense": 300, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 200, "previousTotal": 300, "percent": 33, "changes": [{"category": "food", "minor": 200, "difference": -100}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2027-12-31",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "february 29 against february 28, year",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2028-02-29",
+      "movements": [
+        {"day": "2027-01-01", "minor": -100, "category": "food"},
+        {"day": "2027-02-28", "minor": -300, "category": "food"},
+        {"day": "2027-03-01", "minor": -9000, "category": "food"},
+        {"day": "2027-04-01", "minor": -700, "category": "food"},
+        {"day": "2028-02-29", "minor": -250, "category": "food"}
+      ],
+      "range": ["2028-01-01", "2028-02-29"],
+      "previousRange": ["2027-01-01", "2027-02-28"],
+      "groups": [
+        {"range": ["2028-01-01", "2028-03-31"], "expense": 250, "previousExpense": 400, "income": 0, "previousIncome": 0},
+        {"range": ["2028-04-01", "2028-06-30"], "expense": null, "previousExpense": 700, "income": null, "previousIncome": 0},
+        {"range": ["2028-07-01", "2028-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2028-10-01", "2028-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 250, "previousTotal": 400, "percent": 38, "changes": [{"category": "food", "minor": 250, "difference": -150}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2027-01-01",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "january 1, month",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2027-01-01",
+      "movements": [
+        {"day": "2026-11-30", "minor": -100, "category": "home"},
+        {"day": "2026-12-01", "minor": -300, "category": "food"},
+        {"day": "2026-12-02", "minor": -9000, "category": "food"},
+        {"day": "2027-01-01", "minor": -200, "category": "food"}
+      ],
+      "range": ["2027-01-01", "2027-01-01"],
+      "previousRange": ["2026-12-01", "2026-12-01"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-01-07"], "expense": 200, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2027-01-08", "2027-01-14"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-01-15", "2027-01-21"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-01-22", "2027-01-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 200, "previousTotal": 300, "percent": 33, "changes": [{"category": "food", "minor": 200, "difference": -100}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-30",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "january 1, year",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2027-01-01",
+      "movements": [
+        {"day": "2025-12-31", "minor": -100, "category": "food"},
+        {"day": "2026-01-01", "minor": -300, "category": "food"},
+        {"day": "2026-01-02", "minor": -9000, "category": "food"},
+        {"day": "2026-12-31", "minor": -700, "category": "food"},
+        {"day": "2027-01-01", "minor": -200, "category": "food"},
+        {"day": "2027-01-01", "minor": 5000, "category": "salary"}
+      ],
+      "range": ["2027-01-01", "2027-01-01"],
+      "previousRange": ["2026-01-01", "2026-01-01"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-03-31"], "expense": 200, "previousExpense": 300, "income": 5000, "previousIncome": 0},
+        {"range": ["2027-04-01", "2027-06-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-07-01", "2027-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-10-01", "2027-12-31"], "expense": null, "previousExpense": 700, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 200, "previousTotal": 300, "percent": 33, "changes": [{"category": "food", "minor": 200, "difference": -100}], "others": null},
+      "income": {"total": 5000, "previousTotal": 0, "percent": null, "changes": [{"category": "salary", "minor": 5000, "difference": 5000}], "others": null},
+      "firstDay": "2025-12-31",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": []
+    },
+    {
+      "name": "quarter across two years",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2027-01-21",
+      "movements": [
+        {"day": "2026-07-31", "minor": -100, "category": "food"},
+        {"day": "2026-08-01", "minor": -1000, "category": "food"},
+        {"day": "2026-10-21", "minor": -400, "category": "food"},
+        {"day": "2026-10-22", "minor": -9000, "category": "food"},
+        {"day": "2026-11-01", "minor": -600, "category": "food"},
+        {"day": "2026-12-31", "minor": -700, "category": "food"},
+        {"day": "2027-01-21", "minor": -800, "category": "food"},
+        {"day": "2026-11-30", "minor": 60000, "category": "salary"},
+        {"day": "2026-12-30", "minor": 500, "category": "salary"},
+        {"day": "2027-01-02", "minor": 500, "category": "salary"}
+      ],
+      "range": ["2026-11-01", "2027-01-21"],
+      "previousRange": ["2026-08-01", "2026-10-21"],
+      "groups": [
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 600, "previousExpense": 1000, "income": 60000, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 700, "previousExpense": 0, "income": 500, "previousIncome": 0},
+        {"range": ["2027-01-01", "2027-01-31"], "expense": 800, "previousExpense": 400, "income": 500, "previousIncome": 0}
+      ],
+      "expense": {"total": 2100, "previousTotal": 1400, "percent": 50, "changes": [{"category": "food", "minor": 2100, "difference": 700}], "others": null},
+      "income": {"total": 61000, "previousTotal": 0, "percent": null, "changes": [{"category": "salary", "minor": 61000, "difference": 61000}], "others": null},
+      "firstDay": "2026-07-31",
+      "data": "full",
+      "balance": "moreIn",
+      "moreOutGroups": [1]
+    },
+    {
+      "name": "quarter, the household month starts on the 25th",
+      "span": "quarter",
+      "monthStartDay": 25,
+      "today": "2026-11-10",
+      "movements": [
+        {"day": "2026-05-24", "minor": -50, "category": "food"},
+        {"day": "2026-05-25", "minor": -100, "category": "food"},
+        {"day": "2026-06-24", "minor": -200, "category": "food"},
+        {"day": "2026-06-25", "minor": -300, "category": "food"},
+        {"day": "2026-08-10", "minor": -400, "category": "food"},
+        {"day": "2026-08-11", "minor": -9000, "category": "food"},
+        {"day": "2026-08-24", "minor": -8000, "category": "food"},
+        {"day": "2026-08-25", "minor": -500, "category": "food"},
+        {"day": "2026-09-24", "minor": -600, "category": "food"},
+        {"day": "2026-09-25", "minor": -700, "category": "food"},
+        {"day": "2026-10-24", "minor": -800, "category": "food"},
+        {"day": "2026-10-25", "minor": -900, "category": "food"},
+        {"day": "2026-11-10", "minor": -1000, "category": "food"},
+        {"day": "2026-11-11", "minor": -9000, "category": "food"}
+      ],
+      "range": ["2026-08-25", "2026-11-10"],
+      "previousRange": ["2026-05-25", "2026-08-10"],
+      "groups": [
+        {"range": ["2026-08-25", "2026-09-24"], "expense": 1100, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-09-25", "2026-10-24"], "expense": 1500, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-10-25", "2026-11-24"], "expense": 1900, "previousExpense": 400, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 4500, "previousTotal": 1000, "percent": 350, "changes": [{"category": "food", "minor": 4500, "difference": 3500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-05-24",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, the household month starts on the 25th",
+      "span": "year",
+      "monthStartDay": 25,
+      "today": "2026-11-10",
+      "movements": [
+        {"day": "2024-12-24", "minor": -50, "category": "food"},
+        {"day": "2024-12-25", "minor": -100, "category": "food"},
+        {"day": "2025-03-24", "minor": -200, "category": "food"},
+        {"day": "2025-03-25", "minor": -300, "category": "food"},
+        {"day": "2025-11-10", "minor": -400, "category": "food"},
+        {"day": "2025-11-11", "minor": -9000, "category": "food"},
+        {"day": "2025-12-24", "minor": -8000, "category": "food"},
+        {"day": "2025-12-25", "minor": -500, "category": "food"},
+        {"day": "2026-03-24", "minor": -600, "category": "food"},
+        {"day": "2026-03-25", "minor": -700, "category": "food"},
+        {"day": "2026-09-24", "minor": -800, "category": "food"},
+        {"day": "2026-09-25", "minor": -900, "category": "food"},
+        {"day": "2026-11-10", "minor": -1000, "category": "food"}
+      ],
+      "range": ["2025-12-25", "2026-11-10"],
+      "previousRange": ["2024-12-25", "2025-11-10"],
+      "groups": [
+        {"range": ["2025-12-25", "2026-03-24"], "expense": 1100, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-03-25", "2026-06-24"], "expense": 700, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-06-25", "2026-09-24"], "expense": 800, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-09-25", "2026-12-24"], "expense": 1900, "previousExpense": 400, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 4500, "previousTotal": 1000, "percent": 350, "changes": [{"category": "food", "minor": 4500, "difference": 3500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2024-12-24",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "december 26 is already next year when the household month starts on the 25th",
+      "span": "year",
+      "monthStartDay": 25,
+      "today": "2026-12-26",
+      "movements": [
+        {"day": "2025-12-24", "minor": -50, "category": "food"},
+        {"day": "2025-12-25", "minor": -100, "category": "food"},
+        {"day": "2025-12-26", "minor": -200, "category": "food"},
+        {"day": "2025-12-27", "minor": -9000, "category": "food"},
+        {"day": "2026-12-24", "minor": -300, "category": "food"},
+        {"day": "2026-12-25", "minor": -400, "category": "food"},
+        {"day": "2026-12-26", "minor": -600, "category": "food"}
+      ],
+      "range": ["2026-12-25", "2026-12-26"],
+      "previousRange": ["2025-12-25", "2025-12-26"],
+      "groups": [
+        {"range": ["2026-12-25", "2027-03-24"], "expense": 1000, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2027-03-25", "2027-06-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-06-25", "2027-09-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-09-25", "2027-12-24"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1000, "previousTotal": 300, "percent": 233, "changes": [{"category": "food", "minor": 1000, "difference": 700}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-12-24",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "there is older data than what is loaded",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "olderData": true,
+      "movements": [
+        {"day": "2026-11-10", "minor": -1000, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 1000, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 2500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 2500, "difference": 2500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-10",
+      "data": "full",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "month, data starts on day 7 of the previous range: compared",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-07", "minor": -1000, "category": "food"},
+        {"day": "2026-11-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-07",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "month, data starts on day 8 of the previous range: not compared",
+      "span": "month",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-11-08", "minor": -1000, "category": "food"},
+        {"day": "2026-11-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-01", "2026-12-21"],
+      "previousRange": ["2026-11-01", "2026-11-21"],
+      "groups": [
+        {"range": ["2026-12-01", "2026-12-07"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-08", "2026-12-14"], "expense": 0, "previousExpense": 1300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-15", "2026-12-21"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-22", "2026-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-11-08",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "quarter, data starts on day 7 of the previous range: compared",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-07-07", "minor": -1000, "category": "food"},
+        {"day": "2026-08-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 0, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-07-07",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "quarter, data starts on day 8 of the previous range: not compared",
+      "span": "quarter",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2026-07-08", "minor": -1000, "category": "food"},
+        {"day": "2026-08-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-10-01", "2026-12-21"],
+      "previousRange": ["2026-07-01", "2026-09-21"],
+      "groups": [
+        {"range": ["2026-10-01", "2026-10-31"], "expense": 0, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-11-01", "2026-11-30"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-12-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-07-08",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, data starts on day 7 of the previous range: compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-01-07", "minor": -1000, "category": "food"},
+        {"day": "2025-05-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-01-01", "2026-12-21"],
+      "previousRange": ["2025-01-01", "2025-12-21"],
+      "groups": [
+        {"range": ["2026-01-01", "2026-03-31"], "expense": 0, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-04-01", "2026-06-30"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-07-01", "2026-09-30"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-10-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-01-07",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, data starts on day 8 of the previous range: not compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2026-12-21",
+      "movements": [
+        {"day": "2025-01-08", "minor": -1000, "category": "food"},
+        {"day": "2025-05-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-03", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-01-01", "2026-12-21"],
+      "previousRange": ["2025-01-01", "2025-12-21"],
+      "groups": [
+        {"range": ["2026-01-01", "2026-03-31"], "expense": 0, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2026-04-01", "2026-06-30"], "expense": 0, "previousExpense": 300, "income": 0, "previousIncome": 0},
+        {"range": ["2026-07-01", "2026-09-30"], "expense": 0, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2026-10-01", "2026-12-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1300, "percent": 15, "changes": [{"category": "food", "minor": 1500, "difference": 200}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-01-08",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, january 3, data starts on the last day of a three-day previous range: compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2027-01-03",
+      "movements": [
+        {"day": "2026-01-03", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2027-01-02", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2027-01-01", "2027-01-03"],
+      "previousRange": ["2026-01-01", "2026-01-03"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-03-31"], "expense": 1500, "previousExpense": 1000, "income": 0, "previousIncome": 0},
+        {"range": ["2027-04-01", "2027-06-30"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-07-01", "2027-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-10-01", "2027-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 1000, "percent": 50, "changes": [{"category": "food", "minor": 1500, "difference": 500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-01-03",
+      "data": "partial",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year, january 3, data starts after a three-day previous range: not compared",
+      "span": "year",
+      "monthStartDay": 1,
+      "today": "2027-01-03",
+      "movements": [
+        {"day": "2026-01-05", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2027-01-02", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2027-01-01", "2027-01-03"],
+      "previousRange": ["2026-01-01", "2026-01-03"],
+      "groups": [
+        {"range": ["2027-01-01", "2027-03-31"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2027-04-01", "2027-06-30"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-07-01", "2027-09-30"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-10-01", "2027-12-31"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2026-01-05",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    },
+    {
+      "name": "year from the 25th, december 26, data starts after a two-day previous range: not compared",
+      "span": "year",
+      "monthStartDay": 25,
+      "today": "2026-12-26",
+      "movements": [
+        {"day": "2025-12-28", "minor": -1000, "category": "food"},
+        {"day": "2026-06-10", "minor": -300, "category": "food"},
+        {"day": "2026-12-25", "minor": -1500, "category": "food"}
+      ],
+      "range": ["2026-12-25", "2026-12-26"],
+      "previousRange": ["2025-12-25", "2025-12-26"],
+      "groups": [
+        {"range": ["2026-12-25", "2027-03-24"], "expense": 1500, "previousExpense": 0, "income": 0, "previousIncome": 0},
+        {"range": ["2027-03-25", "2027-06-24"], "expense": null, "previousExpense": 300, "income": null, "previousIncome": 0},
+        {"range": ["2027-06-25", "2027-09-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0},
+        {"range": ["2027-09-25", "2027-12-24"], "expense": null, "previousExpense": 0, "income": null, "previousIncome": 0}
+      ],
+      "expense": {"total": 1500, "previousTotal": 0, "percent": null, "changes": [{"category": "food", "minor": 1500, "difference": 1500}], "others": null},
+      "income": {"total": 0, "previousTotal": 0, "percent": null, "changes": [], "others": null},
+      "firstDay": "2025-12-28",
+      "data": "notComparable",
+      "balance": "noIncome",
+      "moreOutGroups": []
+    }
+  ]
+}
