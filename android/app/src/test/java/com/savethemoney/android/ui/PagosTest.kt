@@ -43,6 +43,7 @@ class PagosTest {
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var fallaBorrar = false
         var fallanCargos = false
+        var fallanSeries = false
         var pierdeConfirmacion = false
         var fallaCrearCargo = false
         var fallaCambiarA: ChargeStatus? = null
@@ -53,7 +54,8 @@ class PagosTest {
         var paraLectura: Parada? = null
 
         /** Lee antes de esperar: lo que devuelve es de cuando empezó. */
-        override suspend fun recurringSeries(householdId: String) = real.recurringSeries(householdId).also { paraLectura?.espera() }
+        override suspend fun recurringSeries(householdId: String) =
+            if (fallanSeries) throw AppError.Network else real.recurringSeries(householdId).also { paraLectura?.espera() }
 
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
             if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
@@ -482,6 +484,35 @@ class PagosTest {
         assertEquals(listOf(paid.movementId), servidor.deEsteMes().map { it.id })
         assertEquals(paid.movementId, cargos().single().transactionId)
         assertEquals(PaymentStatus.Paid, delMes().single().status)
+    }
+
+    /** El cambio de día llegó y se perdió la respuesta, y a veces también la lectura de después: queda un solo día por pagar. */
+    @Test
+    fun cambioDeDiaSinLeerNoDejaDosDiasPorPagar() = runBlocking {
+        prepara()
+        for ((estabaPagado, sinLeer) in listOf(false to false, false to true, true to false, true to true)) {
+            val nombre = "pagado $estabaPagado, sin leer $sinLeer"
+            fun suyos() = delMes().filter { it.series.id == nombre }.map { it.due to it.status }
+            finance.planning.save(serie(nombre, "2026-12-18", "2026-12-18").copy(id = nombre))
+            finance.load()
+            assertEquals(nombre, 1, cargos().count { it.seriesId == nombre })
+            val paid = if (estabaPagado) finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!! else null
+
+            servidor.pierdeCambio = true
+            servidor.fallanSeries = sinLeer
+            val nueva = finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28")
+            assertEquals(nombre, AppError.Network, intenta { finance.planning.save(nueva) })
+            servidor.pierdeCambio = false
+            assertEquals(nombre, listOf(if (sinLeer) LocalDate.of(2026, 12, 18) else LocalDate.of(2026, 12, 28)), suyos().map { it.first })
+            if (sinLeer && paid != null) assertEquals(nombre, AppError.Network, intenta { finance.undoPaid(paid) })
+            servidor.fallanSeries = false
+
+            if (paid != null) finance.undoPaid(paid)
+            finance.load()
+            assertEquals(nombre, listOf(LocalDate.of(2026, 12, 28) to PaymentStatus.Scheduled), suyos())
+            assertTrue(nombre, finance.planning.pending.isEmpty())
+            assertTrue(nombre, servidor.deEsteMes().isEmpty())
+        }
     }
 
     /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
