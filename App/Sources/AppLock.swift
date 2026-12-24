@@ -306,6 +306,6 @@ struct AppLockSection: View {
         let cover = String(localized: "También tapa la app en el selector de apps. ")
         #endif
         return String(localized: "Al abrir la app y al volver tras más de un minuto fuera. ") + cover
-            + String(localized: "Protege la pantalla de este dispositivo, no los datos: tu hogar los sigue viendo en los suyos.")
+            + String(localized: "Protege esta pantalla. Tus datos siguen en tus otros dispositivos.")
     }
 }

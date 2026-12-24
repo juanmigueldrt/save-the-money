@@ -85,6 +85,9 @@ final class FinanceModel: ServerModel {
         try await service.movements(in: household.id, accountId: account.id, limit: Self.recentLimit)
     }
 
+    /// Un movimiento tal como está en el servidor, aunque no esté entre los recientes; nil si ya no existe.
+    func movement(_ id: UUID) async throws -> Movement? { try await service.movements(in: household.id, ids: [id]).first }
+
     /// Enseña la lista de esa cuenta (nil: todas) con esa búsqueda. Si es otra lista empieza de cero; si es la misma,
     /// vuelve a cargar lo que ya se veía.
     func showList(accountId: UUID?, search: String) async {

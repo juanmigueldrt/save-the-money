@@ -148,7 +148,7 @@ struct ConfirmChargeView: View {
                                   amount: signed, description: item.series.trimmedName)
         isWorking = true
         defer { isWorking = false }
-        if await planning.confirm(item, with: draft) {
+        if await planning.confirm(item, with: draft, finance: finance) {
             await finance.load()
             dismiss()
         } else {

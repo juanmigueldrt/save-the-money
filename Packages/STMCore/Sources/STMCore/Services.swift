@@ -90,6 +90,8 @@ public protocol AuthService: Sendable {
     /// Borra la cuenta de quien tiene la sesión abierta y todo lo que apuntó, en todos sus hogares (ORC-74).
     /// No se puede deshacer. Comprueba antes la contraseña: si no es, lanza `wrongCurrentPassword` y no borra nada.
     func deleteAccount(currentPassword: String) async throws
+    /// Si la cuenta de la sesión abierta sigue existiendo en el servidor. Lanza si no se puede saber.
+    func accountExists() async throws -> Bool
     func signOut() async throws
 }
 

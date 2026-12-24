@@ -13,7 +13,8 @@ struct SubscriptionsView: View {
 
     private enum Notice {
         case archived(RecurringSeries)
-        case failed(String)
+        /// Con la que no se ha podido devolver, si era eso.
+        case failed(String, RecurringSeries? = nil)
     }
 
     @Environment(PlanningModel.self) private var planning
@@ -308,11 +309,14 @@ struct SubscriptionsView: View {
         var item = series
         item.archivedAt = archived ? Date() : nil
         isWorking = true
+        // Si «Deshacer» vuelve a fallar, el aviso sale otra vez entero.
+        if !archived { setNotice(nil) }
         Task {
-            if await planning.save(item) {
-                setNotice(archived ? planning.series.first { $0.id == item.id }.map(Notice.archived) : nil)
-            } else {
-                setNotice(planning.error.map(Notice.failed))
+            let isSaved = await planning.save(item), stored = planning.series.first { $0.id == item.id }
+            if !isSaved {
+                setNotice(planning.error.map { .failed($0, archived ? nil : stored) })
+            } else if archived {
+                setNotice(stored.map(Notice.archived))
             }
             isWorking = false
         }
@@ -322,7 +326,8 @@ struct SubscriptionsView: View {
         switch notice {
         case .archived(let series):
             Snackbar(text: String(localized: "Archivada: \(series.trimmedName)"), undo: { archive(series, false) }, close: { setNotice(nil) }).id(series.id)
-        case .failed(let text): Snackbar(text: text) { setNotice(nil) }
+        case .failed(let text, let series):
+            Snackbar(text: text, isError: true, undo: series.map { item in { archive(item, false) } }, close: { setNotice(nil) })
         case nil: EmptyView()
         }
     }

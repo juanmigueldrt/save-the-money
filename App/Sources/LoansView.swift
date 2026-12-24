@@ -14,7 +14,8 @@ struct LoansView: View {
 
     private enum Notice {
         case settled(SettledMark)
-        case failed(String)
+        /// Con el préstamo que no se ha podido dejar pendiente, si era eso.
+        case failed(String, UUID? = nil)
     }
 
     @Environment(LoanModel.self) private var loans
@@ -236,7 +237,8 @@ struct LoansView: View {
         switch notice {
         case .settled(let mark):
             Snackbar(text: String(localized: "Marcado como devuelto: \(mark.person)"), undo: { undo(mark.id) }, close: { setNotice(nil) }).id(mark.id)
-        case .failed(let text): Snackbar(text: text) { setNotice(nil) }
+        case .failed(let text, let id):
+            Snackbar(text: text, isError: true, undo: id.map { id in { undo(id) } }, close: { setNotice(nil) })
         case nil: EmptyView()
         }
     }
@@ -255,16 +257,28 @@ struct LoansView: View {
             marks[mark.id] = mark
             settledCount += 1
             setNotice(.settled(mark))
-            #if os(macOS)
-            undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark.id) } }
-            undoManager?.setActionName(String(localized: "Marcar como devuelto"))
-            #endif
+            registerUndo(mark)
         }
+    }
+
+    /// ⌘Z. Solo vale una vez: si falla, hay que volver a apuntarlo.
+    private func registerUndo(_ mark: SettledMark) {
+        #if os(macOS)
+        undoManager?.removeAllActions(withTarget: mark)
+        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark.id) } }
+        undoManager?.setActionName(String(localized: "Marcar como devuelto"))
+        #endif
     }
 
     private func undo(_ id: UUID) {
         work {
-            guard let loan = loans.loan(id), await loans.reopen(loan) != nil else { return fail() }
+            // Si vuelve a fallar, el aviso sale otra vez entero.
+            setNotice(nil)
+            guard let loan = loans.loan(id) else { return }
+            guard await loans.reopen(loan) != nil else {
+                if let mark = marks[id] { registerUndo(mark) }
+                return fail(reopening: id)
+            }
             forget(id)
         }
     }
@@ -293,7 +307,7 @@ struct LoansView: View {
         }
     }
 
-    private func fail() { setNotice(loans.error.map(Notice.failed)) }
+    private func fail(reopening id: UUID? = nil) { setNotice(loans.error.map { .failed($0, id) }) }
 
     private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
 

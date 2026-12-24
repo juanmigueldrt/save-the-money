@@ -42,6 +42,15 @@ public struct Money: Hashable, Codable, Sendable {
         }
     }
 
+    /// Un texto ya escrito, con sus importes ocultos como los pone `formatted` en modo incógnito.
+    public static func hidingAmounts(in text: String) -> String {
+        text.replacingOccurrences(of: writtenAmount, with: "•••• $1", options: .regularExpression)
+    }
+
+    /// Un número con su símbolo o su código de moneda. Tres mayúsculas cualquiera no bastan: «Canal 24 HBO» no es un importe.
+    private static let writtenAmount = #"[+\x{2212}-]?\d[\d.]*(?:,\d+)?\s?((?:[A-Z]{2,3})?\p{Sc}|(?:"#
+        + Locale.commonISOCurrencyCodes.joined(separator: "|") + #")\b)"#
+
     private struct FormatterKey: Hashable {
         var locale: Locale
         var currency: String

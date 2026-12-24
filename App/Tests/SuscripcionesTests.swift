@@ -2,36 +2,11 @@ import XCTest
 import STMCore
 @testable import SaveTheMoney
 
-/// Guardar el icono falla: sin red o sin la migración.
-private actor ServidorSinIconos: RecurringService {
-    let real: InMemoryBackend
-    private var fallo: AppError?
-
-    init(_ real: InMemoryBackend) { self.real = real }
-
-    func falla(_ error: AppError?) { fallo = error }
-    func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries {
-        if let fallo { throw fallo }
-        return try await real.setRecurringIcon(series, icon)
-    }
-    func recurringSeries(in householdId: UUID) async throws -> [RecurringSeries] { try await real.recurringSeries(in: householdId) }
-    func createRecurring(_ series: RecurringSeries) async throws -> RecurringSeries { try await real.createRecurring(series) }
-    func updateRecurring(_ series: RecurringSeries) async throws -> RecurringSeries { try await real.updateRecurring(series) }
-    func deleteRecurring(_ seriesId: UUID) async throws { try await real.deleteRecurring(seriesId) }
-    func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge] { try await real.recurringCharges(in: householdId) }
-    func createCharges(_ charges: [RecurringCharge]) async throws -> [RecurringCharge] { try await real.createCharges(charges) }
-    func confirmCharge(_ chargeId: UUID, with draft: MovementDraft) async throws -> Movement { try await real.confirmCharge(chargeId, with: draft) }
-    func updateCharge(_ charge: RecurringCharge, status: ChargeStatus, transactionId: UUID?) async throws -> RecurringCharge {
-        try await real.updateCharge(charge, status: status, transactionId: transactionId)
-    }
-    func deleteCharge(_ chargeId: UUID) async throws { try await real.deleteCharge(chargeId) }
-}
-
 /// El icono de un pago fijo, la lista de suscripciones y su tarjeta, con el servidor en memoria. Las mismas pruebas que
 /// `SuscripcionesTest` en Android. Datos inventados.
 @MainActor
 final class SuscripcionesTests: XCTestCase {
-    private var servidor: ServidorSinIconos!
+    private var servidor: ServidorCortado!
     private var planning: PlanningModel!
     private var casa = Household(name: "Casa")
     private let hoy = CalendarDay(year: 2026, month: 12, day: 21)!
@@ -40,7 +15,7 @@ final class SuscripcionesTests: XCTestCase {
         let memoria = InMemoryBackend()
         _ = try await memoria.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
         casa = try await memoria.createHousehold(name: "Casa")
-        servidor = ServidorSinIconos(memoria)
+        servidor = ServidorCortado(memoria)
         let hoy = hoy
         planning = PlanningModel(household: casa, recurring: servidor, goals: memoria, today: { hoy })
     }
@@ -79,14 +54,14 @@ final class SuscripcionesTests: XCTestCase {
     }
 
     func testSiFallaElIconoLoDemasQuedaGuardadoYSeDice() async throws {
-        await servidor.falla(.network)
+        await servidor.corta(.ponerIcono, .sinRed)
         let creada = await planning.save(suscripcion(icon: "music.note"))
         XCTAssertTrue(creada, "el pago está guardado")
         XCTAssertEqual(planning.series.count, 1)
         XCTAssertEqual(planning.error, "El pago se ha guardado, pero su icono no. Vuelve a elegirlo.")
 
         // Se sigue desde lo guardado, como hace el formulario.
-        await servidor.falla(nil)
+        await servidor.corta(.ponerIcono, nil)
         var item = try XCTUnwrap(planning.series.first)
         item.icon = "music.note"
         let repetida = await planning.save(item)
@@ -95,8 +70,22 @@ final class SuscripcionesTests: XCTestCase {
         XCTAssertEqual(planning.series.map(\.icon), ["music.note"])
     }
 
+    /// El icono llegó y se perdió la respuesta: está puesto, y el siguiente cambio no choca con uno mismo.
+    func testSiSePierdeLaRespuestaDelIconoSeSigueDesdeLoGuardado() async throws {
+        await servidor.corta(.ponerIcono, .despues)
+        let creada = await planning.save(suscripcion(icon: "music.note"))
+        XCTAssertTrue(creada)
+        XCTAssertNil(planning.error)
+        await servidor.corta(.ponerIcono, nil)
+        var item = try XCTUnwrap(planning.series.first)
+        XCTAssertEqual(item.icon, "music.note")
+        item.amount = Money(minor: 799)
+        let cambiada = await planning.save(item)
+        XCTAssertTrue(cambiada, planning.error ?? "")
+    }
+
     func testSinLaMigracionSoloFallaElIcono() async throws {
-        await servidor.falla(.unknown("PGRST202"))
+        await servidor.corta(.ponerIcono, .antes(.unknown("PGRST202")))
         let sinIcono = await planning.save(suscripcion("Nube"))
         XCTAssertTrue(sinIcono)
         XCTAssertNil(planning.error, "sin elegir icono no se pide nada nuevo")
