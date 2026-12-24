@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MonthlyBills
-import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -51,8 +50,7 @@ fun Pantalla36(nav: Nav) {
     val hoy = finance.today()
     var siguiente by rememberSaveable { mutableStateOf(false) }
     val mes = YearMonth.from(hoy).plusMonths(if (siguiente) 1 else 0)
-    val bills = MonthlyBills(finance.planning.series, mes, finance.accounts)
-    val estados = finance.planning.schedule.between(mes.atDay(1), mes.atEndOfMonth()).associate { (it.series.id to it.due) to it.status }
+    val bills = MonthlyBills(finance.planning.schedule, mes, finance.accounts)
     val action = rememberAction()
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.pagos_del_mes_pdf_de_pagos), nav::back) },
@@ -73,22 +71,22 @@ fun Pantalla36(nav: Nav) {
                 Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.pagos_del_mes_total_de, Fechas.mes(mes.atDay(1))), style = StmType.detalle, color = Stm.tokens.texto2)
                     Text(Money.format(bills.total), style = StmType.cifraGrande, color = Stm.tokens.texto)
-                    if (!siguiente) Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(-finance.planning.schedule.month(mes).openTotal)), style = StmType.detalle, color = Stm.tokens.texto2)
+                    if (!siguiente) Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(bills.open)), style = StmType.detalle, color = Stm.tokens.texto2)
                 }
             }
             if (bills.lines.isEmpty()) {
                 Ayuda(stringResource(R.string.pagos_del_mes_no_hay_pagos_fijos_este_mes))
             } else {
-                Grupo(null, *bills.lines.map { l -> @Composable { FilaDelPdf(l, estados[l.seriesId to l.due]) } }.toTypedArray())
+                Grupo(null, *bills.lines.map { l -> @Composable { FilaDelPdf(l, if (YearMonth.from(l.due) == mes) "${l.due.dayOfMonth}" else Fechas.cercana(l.due, hoy)) } }.toTypedArray())
             }
             Ayuda(stringResource(R.string.pagos_del_mes_salen_los_cargos_de_suscripciones))
         }
     }
 }
 
-/** Un cargo. Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
+/** Un cargo, con su [dia] (y el mes, si viene de antes). Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
 @Composable
-private fun FilaDelPdf(linea: MonthlyBills.Line, estado: PaymentStatus?) = Row(
+private fun FilaDelPdf(linea: MonthlyBills.Line, dia: String) = Row(
     Modifier.fillMaxWidth().heightIn(min = 68.dp).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp),
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
@@ -96,9 +94,9 @@ private fun FilaDelPdf(linea: MonthlyBills.Line, estado: PaymentStatus?) = Row(
     val grande = letraGrande()
     val importe = @Composable {
         Text(Money.format(linea.amount), style = StmType.cuerpoFuerte, color = t.texto)
-        if (estado != null) Etiqueta(estado)
+        Etiqueta(linea.status)
     }
-    Text("${linea.due.dayOfMonth}", Modifier.widthIn(min = 24.dp), style = StmType.cuerpoFuerte, color = t.texto2)
+    Text(dia, Modifier.widthIn(min = 24.dp), style = StmType.cuerpoFuerte, color = t.texto2)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (grande) 4.dp else 0.dp)) {
         Text(linea.name, style = StmType.cuerpoFuerte, color = t.texto)
         linea.accountName?.let { Text(it, style = StmType.detalle, color = t.texto2) }

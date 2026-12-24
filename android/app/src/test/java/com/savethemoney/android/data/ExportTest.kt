@@ -39,21 +39,11 @@ class ExportTest {
     }
 
     @Test
-    fun pagosDelMesSinIngresosNiArchivados() {
-        val base = RecurringSeries("s", "h", "Luz", RecurringKind.Essential, 5_000, startsOn = "2026-01-10")
-        val b = MonthlyBills(
-            listOf(
-                base,
-                base.copy(id = "t", name = "Tele", kind = RecurringKind.Subscription, amountMinor = 1_299, startsOn = "2026-11-05", introMinor = 599, introCharges = 3),
-                base.copy(id = "i", kind = RecurringKind.Income),
-                base.copy(id = "x", archivedAt = "2026-01-01"),
-            ),
-            YearMonth.of(2026, 11),
-        )
-        assertEquals(listOf("Tele", "Luz"), b.lines.map { it.name })
-        assertEquals(5_599L, b.total)
-        assertEquals(599L, b.total(RecurringKind.Subscription))
-        assertEquals(5_000L, b.pending(LocalDate.parse("2026-11-06")))
+    fun pagosDelMesConCuentaYPrecioDeEntrada() {
+        val tele = RecurringSeries("t", "h", "Tele ", RecurringKind.Subscription, 1_299, startsOn = "2026-11-05", introMinor = 599, introCharges = 3, accountId = "a")
+        val b = MonthlyBills(PaymentSchedule(listOf(tele), emptyList(), LocalDate.of(2026, 11, 1)), YearMonth.of(2026, 11), listOf(Account("a", "h", "Nómina")))
+        assertEquals(listOf("Tele" to "Nómina"), b.lines.map { it.name to it.accountName })
+        assertEquals(599L, b.total)
         assertEquals("pagos-2026-11.pdf", b.fileName)
     }
 

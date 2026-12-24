@@ -28,14 +28,19 @@ Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se r
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
+## PDF de pagos
+
+Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.
+
 ## Diferencias en iPhone y Mac
 
 La regla es la de arriba en las dos. Pendiente allí (ORC-427):
 
+- El PDF de pagos (`MonthlyBills` en `Export.swift`) sale aún de lo previsto, no de los cargos. Tiene que cumplir `monthly_bills.json` (ORC-453).
 - Un pago de una vez ya pagado que cambia de día no se mueve: en el día nuevo sale otra vez por pagar.
 - Si «Deshacer» no puede borrar el movimiento, vuelve a enlazar el cargo directamente. Si eso también falla, no recuerda el movimiento.
 - Repetir un pago que ya estaba hecho da un aviso, en vez de darlo por hecho, y «Deshacer» no comprueba que el movimiento sea el de ese pago.
 
 ## Pruebas
 
-`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en Android.
+`testdata/vectors/payment_status.json`. Lo cumplen Android (`PaymentSchedule.kt`) y iPhone y Mac (`PaymentSchedule.swift`). Marcar, deshacer y mover un pago de una vez se prueban en las dos, en `PagosTest.kt` y `PagosTests.swift`; lo del apartado anterior, sólo en Android. `testdata/vectors/monthly_bills.json`: el PDF de pagos, de momento sólo en Android.

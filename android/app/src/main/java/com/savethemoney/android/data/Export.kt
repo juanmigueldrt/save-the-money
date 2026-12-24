@@ -42,19 +42,23 @@ object MovementsCsv {
     }
 }
 
-/** Lo que hay que pagar en un mes según los pagos fijos, para el PDF. */
-class MonthlyBills(series: List<RecurringSeries>, val month: YearMonth, accounts: List<Account> = emptyList()) {
-    data class Line(val name: String, val kind: RecurringKind, val due: LocalDate, val amount: Long, val accountName: String?, val seriesId: String)
+/**
+ * Los gastos de un mes para el PDF: los mismos que enseña Pagos ([PaymentSchedule.month]), con lo que arrastra el mes en curso.
+ * Los importes van en positivo.
+ */
+class MonthlyBills(schedule: PaymentSchedule, val month: YearMonth, accounts: List<Account> = emptyList()) {
+    data class Line(val name: String, val kind: RecurringKind, val due: LocalDate, val amount: Long, val accountName: String?, val seriesId: String, val status: PaymentStatus)
 
-    val lines: List<Line> = series.filter { !it.isArchived && it.kind != RecurringKind.Income }
-        .flatMap { s ->
-            val cuenta = accounts.firstOrNull { it.id == s.accountId }?.name
-            s.occurrences(month.atDay(1), month.atEndOfMonth()).map { Line(s.trimmedName, s.kind, it, s.amountOn(it), cuenta, s.id) }
-        }
-        .sortedWith(compareBy({ it.due }, { it.name }))
+    private val payments = schedule.month(month)
+
+    val lines: List<Line> = payments.all.filter { it.isExpense }.map { p ->
+        Line(p.series.trimmedName, p.series.kind, p.due, -p.amount, accounts.firstOrNull { it.id == p.series.accountId }?.name, p.series.id, p.status)
+    }
 
     val total: Long get() = lines.sumOf { it.amount }
     fun total(kind: RecurringKind): Long = lines.filter { it.kind == kind }.sumOf { it.amount }
-    fun pending(from: LocalDate): Long = lines.filter { !it.due.isBefore(from) }.sumOf { it.amount }
+
+    /** Lo que queda por pagar; nunca más que [total]. */
+    val open: Long get() = -payments.openTotal
     val fileName: String get() = "pagos-$month.pdf"
 }
