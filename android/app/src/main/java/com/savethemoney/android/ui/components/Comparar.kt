@@ -16,15 +16,22 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.ui.theme.Stm
@@ -36,6 +43,7 @@ class ColorBarra(val relleno: Color, val borde: Color? = null)
 /** Barras juntas con su [rotulo] debajo. Una sin valor aún no ha llegado y queda en una raya. [lee]: lo que dice TalkBack. */
 class GrupoDeBarras(val rotulo: String, val barras: List<Pair<Long?, ColorBarra>>, val lee: String)
 
+private val HUECO = 12.dp
 private val CIMA = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
 
 /**
@@ -51,7 +59,15 @@ fun BarrasComparadas(
     onToque: ((Int) -> Unit)? = null,
 ) {
     val tope = grupos.flatMap { it.barras }.maxOfOrNull { it.first ?: 0 }?.coerceAtLeast(1) ?: 1
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    var ancho by remember { mutableIntStateOf(0) }
+    val medidor = rememberTextMeasurer()
+    val rotulo = with(LocalDensity.current) {
+        // Todos del mismo tamaño: se encogen si el más largo pisaría al de al lado.
+        val cabe = (ancho + HUECO.toPx()) / grupos.size.coerceAtLeast(1) - 4.dp.toPx()
+        val largo = grupos.maxOfOrNull { medidor.measure(it.rotulo, StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight)).size.width } ?: 0
+        if (ancho == 0 || largo <= cabe) StmType.micro else StmType.micro.copy(fontSize = (StmType.micro.fontSize.toPx() * cabe / largo).toSp())
+    }
+    Row(modifier.fillMaxWidth().onSizeChanged { ancho = it.width }, horizontalArrangement = Arrangement.spacedBy(HUECO)) {
         grupos.forEachIndexed { i, grupo ->
             Column(
                 Modifier.weight(1f).fillMaxHeight()
@@ -66,7 +82,7 @@ fun BarrasComparadas(
                 }
                 Text(
                     // Con la letra grande es más ancho que sus barras: sobresale por los dos lados en vez de cortarse.
-                    grupo.rotulo, Modifier.fillMaxWidth().wrapContentWidth(unbounded = true).clearAndSetSemantics {}, style = if (i == elegido) StmType.micro.copy(fontWeight = StmType.detalleFuerte.fontWeight) else StmType.micro,
+                    grupo.rotulo, Modifier.fillMaxWidth().wrapContentWidth(unbounded = true).clearAndSetSemantics {}, style = if (i == elegido) rotulo.copy(fontWeight = StmType.detalleFuerte.fontWeight) else rotulo,
                     color = texto, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                 )
             }
