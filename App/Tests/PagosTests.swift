@@ -224,9 +224,10 @@ final class PagosTests: XCTestCase {
         XCTAssertEqual(saldo, -6_420)
     }
 
-    /// Lo mismo, y se vuelve a tocar «Deshacer». O se perdió la respuesta al soltar el cargo o al borrar el movimiento.
+    /// Lo mismo, y se vuelve a tocar «Deshacer». O se perdió la respuesta al soltar el cargo, al borrar el
+    /// movimiento o al volver a enlazarlos.
     func testRepetirDeshacerLoAcaba() async throws {
-        for corte in ["dos veces", "al soltar", "al borrar"] {
+        for corte in ["dos veces", "al soltar", "al borrar", "al enlazar"] {
             try await setUp()
             try await prepara(serie("Luz", dia(12, 30)))
             let pagado = await marca(try unico())
@@ -236,7 +237,8 @@ final class PagosTests: XCTestCase {
                 await red.corta(.leerCargos, .sinRed)
             } else {
                 await servidor.failCalls("deleteMovement(_:)")
-                await red.corta(.cambiarCargo(.confirmed), .sinRed)
+                await red.corta(.cambiarCargo(.confirmed), corte == "al enlazar" ? .despues : .sinRed)
+                if corte == "al enlazar" { await red.corta(.leerCargos, .sinRed) }
             }
             let cortado = await planning.undoPaid(paid, finance: finance)
             XCTAssertFalse(cortado, corte)
@@ -247,6 +249,7 @@ final class PagosTests: XCTestCase {
             for paso in [ServidorCortado.Paso.cambiarCargo(.confirmed), .cambiarCargo(.pending), .leerCargos] { await red.corta(paso, nil) }
             let deshecho = await planning.undoPaid(paid, finance: finance)
             XCTAssertTrue(deshecho, corte)
+            await planning.load()
             XCTAssertEqual(try unico().status, .scheduled, corte)
             let hay = try await movimientos()
             XCTAssertTrue(hay.isEmpty, corte)

@@ -291,6 +291,8 @@ final class PlanningModel: ServerModel {
         let reopened = await perform {
             // Con un cambio de día a medias, el movimiento puede estar en los dos cargos.
             if let seriesId = stored()?.seriesId { _ = try await finishPendingMove(seriesId) }
+            // Se quedó a medias: puede haberse vuelto a enlazar sin que se sepa aquí.
+            if undone.values.contains(where: { $0.id == paid.movement.id }) { try await readCharges() }
             guard let charge = charge(undoing: paid) else {
                 await reloadCharges()
                 throw AppError.movementChanged
