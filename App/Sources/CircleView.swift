@@ -12,7 +12,8 @@ struct CircleView: View {
 
     private enum Notice {
         case removed(CircleContribution)
-        case failed(String)
+        /// Con el aporte que no se ha podido devolver, si era eso.
+        case failed(String, CircleContribution? = nil)
     }
 
     let circleId: UUID
@@ -272,7 +273,8 @@ struct CircleView: View {
         case .removed(let contribution):
             Snackbar(text: String(localized: "Aporte de \(contribution.amount.formatted()) borrado"), undo: { restore(contribution) }, close: { setNotice(nil) })
                 .id(contribution.id)
-        case .failed(let text): Snackbar(text: text) { setNotice(nil) }
+        case .failed(let text, let contribution):
+            Snackbar(text: text, isError: true, undo: contribution.map { item in { restore(item) } }, close: { setNotice(nil) })
         case nil: EmptyView()
         }
     }
@@ -282,7 +284,11 @@ struct CircleView: View {
     }
 
     private func restore(_ contribution: CircleContribution) {
-        work { if await circles.restore(contribution) { setNotice(nil) } else { fail() } }
+        work {
+            // Si vuelve a fallar, el aviso sale otra vez entero.
+            setNotice(nil)
+            if !(await circles.restore(contribution)) { fail(restoring: contribution) }
+        }
     }
 
     private func save(_ operation: @escaping () async -> SavingsCircle?) {
@@ -298,7 +304,9 @@ struct CircleView: View {
         }
     }
 
-    private func fail() { setNotice(circles.error.map(Notice.failed)) }
+    private func fail(restoring contribution: CircleContribution? = nil) {
+        setNotice(circles.error.map { .failed($0, contribution) })
+    }
 
     private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
 }

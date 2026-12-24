@@ -385,7 +385,7 @@ private struct BalanceRow: Decodable {
     }
 }
 
-private struct IdRow: Decodable {
+struct IdRow: Decodable {
     var id: UUID
 }
 

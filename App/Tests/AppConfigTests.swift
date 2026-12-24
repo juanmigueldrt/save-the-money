@@ -1,12 +1,43 @@
+import SwiftUI
 import XCTest
 import STMCore
 @testable import SaveTheMoney
 
 final class AppConfigTests: XCTestCase {
-    func testEveryPhoneTabIsASection() {
-        XCTAssertEqual(AppSection.phoneTabs.count, 5)
-        XCTAssertTrue(AppSection.phoneTabs.allSatisfy(AppSection.allCases.contains))
+    func testNingunaSeccionSeQuedaSinEntrada() {
+        let phone = AppSection.phoneTabs + Array(AppSection.moreGroups.joined()) + AppSection.insideNetWorth + [.settings]
+        let mac = AppSection.sidebar + AppSection.insideNetWorth + [.settings]
+        XCTAssertEqual(phone.map(\.rawValue).sorted(), AppSection.allCases.map(\.rawValue).sorted())
+        XCTAssertEqual(mac.map(\.rawValue).sorted(), AppSection.allCases.filter { $0 != .more }.map(\.rawValue).sorted())
     }
+
+    #if os(iOS)
+    /// El sitio de la barra se reserva en la pila de UIKit: si SwiftUI dejara de usarla, taparía el final de cada pantalla.
+    @MainActor
+    func testCadaPestanaReservaElSitioDeLaBarraYVuelveASuPrincipio() async throws {
+        let stack = TabStack()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: TabView {
+            NavigationStack {
+                Text(verbatim: "Principio").background(TabStackReader(stack: stack, bottomInset: TabBar.height))
+            }
+            .toolbar(.hidden, for: .tabBar)
+        })
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<50 where stack.controller == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let controller = try XCTUnwrap(stack.controller, "la pila de la pestaña ya no es de UIKit")
+        XCTAssertEqual(controller.additionalSafeAreaInsets.bottom, TabBar.height)
+        controller.pushViewController(UIViewController(), animated: false)
+        XCTAssertEqual(controller.viewControllers.count, 2)
+        // UIKit no atiende otro cambio hasta que ha colocado el anterior.
+        try await Task.sleep(for: .milliseconds(200))
+        stack.popToRoot()
+        for _ in 0..<40 where controller.viewControllers.count > 1 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(controller.viewControllers.count, 1)
+    }
+    #endif
 
     func testMissingOrPlaceholderKeyMeansDemo() {
         let url = URL(string: "http://127.0.0.1:54321")!

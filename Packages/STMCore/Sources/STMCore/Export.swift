@@ -65,8 +65,8 @@ public enum MovementsCSV {
     }
 }
 
-/// Lo que hay que pagar en un mes según los pagos fijos (suscripciones y gastos esenciales),
-/// para el PDF de "cuentas a pagar del mes".
+/// Los gastos de un mes para el PDF: los mismos que enseña Pagos (`PaymentSchedule.month`), con lo que arrastra el mes en
+/// curso. Los importes van en positivo.
 public struct MonthlyBills: Hashable, Sendable {
     public struct Line: Hashable, Sendable, Identifiable {
         public var name: String
@@ -74,36 +74,23 @@ public struct MonthlyBills: Hashable, Sendable {
         public var due: CalendarDay
         public var amount: Money
         public var accountName: String?
+        public var status: PaymentStatus
         public var id: String
-
-        public init(name: String, kind: RecurringKind, due: CalendarDay, amount: Money, accountName: String?, id: String) {
-            self.name = name
-            self.kind = kind
-            self.due = due
-            self.amount = amount
-            self.accountName = accountName
-            self.id = id
-        }
     }
 
     public var month: MonthKey
     public var lines: [Line]
+    /// Lo que queda por pagar; nunca más que `total`.
+    public var open: Money
 
-    public init(series: [RecurringSeries], month: MonthKey, accounts: [Account] = []) {
+    public init(schedule: PaymentSchedule, month: MonthKey, accounts: [Account] = []) {
+        let payments = schedule.month(month)
         self.month = month
-        let accountNames = Dictionary(accounts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let first = month.firstDay
-        let last = month.adding(months: 1).firstDay.adding(days: -1)
-        var lines: [Line] = []
-        for item in series where !item.isArchived && item.kind != .income {
-            for due in item.occurrences(from: first, through: last) {
-                lines.append(Line(name: item.trimmedName, kind: item.kind, due: due, amount: item.amount(on: due),
-                                  accountName: item.accountId.flatMap { accountNames[$0] },
-                                  id: "\(item.id.uuidString)-\(due.iso)"))
-            }
+        lines = payments.all.filter(\.isExpense).map { payment in
+            Line(name: payment.series.trimmedName, kind: payment.series.kind, due: payment.due, amount: -payment.amount,
+                 accountName: accounts.first { $0.id == payment.series.accountId }?.name, status: payment.status, id: payment.id)
         }
-        lines.sort { ($0.due, $0.name) < ($1.due, $1.name) }
-        self.lines = lines
+        open = -payments.openTotal
     }
 
     public var total: Money { lines.reduce(Money.zero) { $0 + $1.amount } }

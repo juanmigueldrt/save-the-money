@@ -8,6 +8,8 @@ struct MovementFormView: View {
     let movement: Movement?
     /// Cuenta preseleccionada al crear desde el detalle de una cuenta.
     let accountId: UUID?
+    /// Uno nuevo sale como ingreso.
+    var startsAsIncome = false
 
     @Environment(FinanceModel.self) private var finance
     @Environment(CreditCardModel.self) private var cards
@@ -230,7 +232,10 @@ struct MovementFormView: View {
 
     private func fill() {
         selectedAccount = accountId ?? finance.defaultAccount?.id
-        guard let movement else { return }
+        guard let movement else {
+            isExpense = !startsAsIncome
+            return
+        }
         isExpense = movement.isExpense
         amount = Money(minor: abs(movement.amount.minor)).plainText
         concept = movement.description

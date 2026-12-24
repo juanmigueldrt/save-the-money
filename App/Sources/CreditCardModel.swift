@@ -171,7 +171,7 @@ final class CreditCardModel: ServerModel {
         await alerts.notify(cards.compactMap { BudgetAlertPlanner.cardAlert(for: $0.summary, name: $0.name) })
     }
 
-    /// Al tocar el interruptor de avisos en Más opciones: los vuelve a programar (o los quita) con lo último cargado.
+    /// Al tocar el interruptor de avisos en Ajustes: los vuelve a programar (o los quita) con lo último cargado.
     func reschedule() async { await recompute() }
 
     // MARK: Cambiar

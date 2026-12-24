@@ -58,7 +58,7 @@ final class LoanModel: ServerModel {
         }
     }
 
-    /// También al volver a encender los avisos en Más opciones.
+    /// También al volver a encender los avisos en Ajustes.
     func reschedule() async {
         await reminders.replace(with: LoanReminders.plan(loans, today: today()), prefix: LoanReminders.prefix)
     }

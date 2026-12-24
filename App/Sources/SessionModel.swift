@@ -135,7 +135,16 @@ final class SessionModel {
     /// Borra la cuenta en el servidor y, si ha ido bien, lo que queda de ella en este dispositivo.
     /// Si falla no se borra nada y la sesión sigue como estaba.
     func deleteAccount(currentPassword: String) async throws {
-        try await services.auth.deleteAccount(currentPassword: currentPassword)
+        var userId: UUID?
+        if case .ready(let profile, _) = state { userId = profile.id } else if case .needsHousehold(let profile) = state { userId = profile.id }
+        do {
+            try await services.auth.deleteAccount(currentPassword: currentPassword)
+        } catch {
+            // Pudo borrarse y perderse la respuesta; al reintentar, la contraseña tampoco valdría.
+            guard (try? await services.auth.accountExists()) == false else { throw error }
+            try? await services.auth.signOut()
+        }
+        if let userId { defaults.removeObject(forKey: Self.openHouseholdKey(userId)) }
         await clearLocalData()
         households = []
         removedHouseholds = []

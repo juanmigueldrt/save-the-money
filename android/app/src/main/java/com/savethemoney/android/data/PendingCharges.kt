@@ -80,10 +80,16 @@ object PendingCharges {
     }
 
     /**
-     * Empareja cada pendiente con un movimiento que ya está apuntado: misma cuenta (si la serie
-     * tiene cuenta), mismo signo, como mucho a [MATCH_WINDOW_DAYS] días y el mismo importe, o un
-     * importe parecido (±25 %) si el concepto lleva el nombre del pago. Cada movimiento sirve
-     * para un solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
+     * Empareja cada pendiente con un movimiento que ya está apuntado: misma cuenta (si la serie tiene cuenta),
+     * mismo signo y como mucho a [MATCH_WINDOW_DAYS] días. Además se mira a qué pagos nombra el movimiento ([namedBy]):
+     *  - el mismo importe vale, salvo que nombre a otro pago de importe parecido y no a este;
+     *  - un importe parecido (±25 %) solo vale si nombra a este pago y a ningún otro.
+     *
+     * Si valen varios, gana el que nombra al pago, después el del día más cercano y después el anterior.
+     * Primero se reparten los importes exactos de todos los pagos y después los parecidos; dentro de cada vuelta,
+     * en el orden de [pending]. Con la duda no se empareja y sigue en «Por confirmar» (ORC-457,
+     * `testdata/vectors/charge_matches.json`). Cada movimiento sirve para un solo cargo, y los que ya confirman
+     * otro cargo no cuentan. Devuelve (cargo, movimiento).
      *
      * [reserved]: movimiento a su cargo, los que un «Deshacer» a medias no ha podido borrar. Solo pueden volver a ese cargo:
      * con el de otro pago del mismo importe, ese saldría pagado sin haberlo pagado nadie.
@@ -94,35 +100,94 @@ object PendingCharges {
         movements: List<Movement>,
         reserved: Map<String, String> = emptyMap(),
     ): List<Pair<String, String>> {
-        val byId = series.associateBy { it.id }
+        val names = series.associate { it.id to significantWords(it.trimmedName) }
         val used = charges.mapNotNull { it.transactionId }.toMutableSet()
         val result = mutableListOf<Pair<String, String>>()
-        for (charge in charges.filter { it.isPending }.sortedBy { it.due }) {
-            val item = byId[charge.seriesId] ?: continue
-            val words = significantWords(item.trimmedName)
-            fun distance(m: Movement) = abs(ChronoUnit.DAYS.between(charge.due, m.day))
-            val candidates = movements.filter { m ->
-                if (m.id in used || (m.amountMinor < 0) != (charge.amountMinor < 0) || distance(m) > MATCH_WINDOW_DAYS) return@filter false
-                if (item.accountId != null && m.accountId != item.accountId) return@filter false
-                if (reserved[m.id].let { it != null && it != charge.id }) return@filter false
-                if (m.amountMinor == charge.amountMinor) return@filter true
-                val expected = abs(charge.amountMinor).toDouble()
-                val actual = abs(m.amountMinor).toDouble()
-                if (expected <= 0 || abs(actual - expected) / expected > 0.25 || words.isEmpty()) return@filter false
-                val text = CsvMapping.normalize(m.description + " " + (m.payee ?: ""))
-                words.any { text.contains(it) }
+        val open = pending(charges, series)
+        for (exact in listOf(true, false)) {
+            val paired = result.mapTo(mutableSetOf()) { it.first }
+            for ((charge, item) in open.filter { it.id !in paired }) {
+                fun distance(m: Movement) = abs(ChronoUnit.DAYS.between(charge.due, m.day))
+                val best = movements.mapNotNull { m ->
+                    val amountFits = if (exact) m.amountMinor == charge.amountMinor else similar(charge.amountMinor, m.amountMinor)
+                    if (!amountFits || m.id in used || distance(m) > MATCH_WINDOW_DAYS) return@mapNotNull null
+                    if ((m.amountMinor < 0) != (charge.amountMinor < 0)) return@mapNotNull null
+                    if (item.accountId != null && m.accountId != item.accountId) return@mapNotNull null
+                    if ((reserved[m.id] ?: charge.id) != charge.id) return@mapNotNull null
+                    val named = namedBy(m, charge, series, open, names)
+                    val isNamed = item.id in named.series
+                    val fits = if (exact) isNamed || !named.similarAmount else isNamed && named.series.size == 1
+                    if (fits) m to isNamed else null
+                }.minWithOrNull(compareBy({ !it.second }, { distance(it.first) }, { it.first.day }))?.first ?: continue
+                used += best.id
+                result += charge.id to best.id
             }
-            // Primero el mismo importe, después el día más cercano.
-            val best = candidates.minWithOrNull(compareBy({ it.amountMinor != charge.amountMinor }, { distance(it) })) ?: continue
-            used += best.id
-            result += charge.id to best.id
         }
         return result
     }
 
-    /** Palabras del nombre que sirven para reconocerlo (de 3 letras o más). */
+    /** Los pagos a los que nombra un movimiento y si su importe se parece al de ellos. */
+    private class Named(val series: Set<String>, val similarAmount: Boolean)
+
+    /**
+     * Los pagos de los que [movement] lleva más palabras y, a igualdad, los de importe parecido. Se miran los no archivados
+     * que no hayan terminado más de [MATCH_WINDOW_DAYS] días antes, tengan o no cargo pendiente; los archivados con un
+     * cargo de [open] a esos días o menos, que el movimiento aún podría pagar, y siempre el de [charge], con el importe de ese cargo.
+     */
+    private fun namedBy(
+        movement: Movement,
+        charge: RecurringCharge,
+        series: List<RecurringSeries>,
+        open: List<PendingCharge>,
+        names: Map<String, List<String>>,
+    ): Named {
+        val text = splitWords(movement.description + " " + (movement.payee ?: "")).filter { it.length >= 3 }
+        val oldestEnd = movement.day.minusDays(MATCH_WINDOW_DAYS)
+        val near = open.filter { abs(ChronoUnit.DAYS.between(it.charge.due, movement.day)) <= MATCH_WINDOW_DAYS }.mapTo(mutableSetOf()) { it.series.id }
+        val found = series.mapNotNull { item ->
+            val own = item.id == charge.seriesId
+            if (!own && item.id !in near && (item.isArchived || item.endDay?.isBefore(oldestEnd) == true)) return@mapNotNull null
+            val count = names.getValue(item.id).count { word -> text.any { sameWord(word, it) } }
+            if (count == 0) return@mapNotNull null
+            val expected = when {
+                own -> charge.amountMinor
+                item.kind == RecurringKind.Income -> item.amountOn(movement.day)
+                else -> -item.amountOn(movement.day)
+            }
+            Triple(item.id, count, similar(expected, movement.amountMinor))
+        }
+        val most = found.maxOfOrNull { it.second }
+        val top = found.filter { it.second == most }
+        val close = top.filter { it.third }
+        return Named(close.ifEmpty { top }.mapTo(mutableSetOf()) { it.first }, close.isNotEmpty())
+    }
+
+    /** Mismo signo y como mucho un 25 % de diferencia. */
+    private fun similar(expected: Long, real: Long): Boolean =
+        expected != 0L && (expected < 0) == (real < 0) && abs(real - expected) * 4 <= abs(expected)
+
+    /** Palabras del nombre que sirven para reconocerlo: de 3 letras o más, que no sean solo números ni estén en [IGNORED_WORDS]. */
     internal fun significantWords(name: String): List<String> =
-        CsvMapping.normalize(name).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }
+        splitWords(name).filter { word -> word.length >= 3 && !word.all { it.isDigit() } && word !in IGNORED_WORDS }.distinct()
+
+    private fun splitWords(text: String): List<String> = CsvMapping.normalize(text).split(Regex("[^\\p{L}\\p{N}]+"))
+
+    /** La misma palabra, una el plural de la otra o, desde 6 letras, la del pago seguida de algo más: «Disney+» y «DISNEYPLUS». */
+    private fun sameWord(word: String, text: String): Boolean =
+        text in listOf(word, word + "s", word + "es") || word in listOf(text + "s", text + "es") || (word.length >= 6 && text.startsWith(word))
+
+    /** No distinguen un pago de otro: artículos, preposiciones y lo que lleva casi cualquier recibo. Sin tildes. */
+    internal val IGNORED_WORDS = setOf(
+        "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde", "hasta", "entre", "sobre",
+        "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura", "facturas", "adeudo", "adeudos",
+        "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales",
+        "compra", "compras", "tarjeta", "tarjetas", "transferencia", "transferencias", "bizum",
+        "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre",
+        "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "sept", "oct", "nov", "dic",
+        "mes", "meses", "ano", "anos", "trimestre", "trimestres", "trimestral", "trimestrales",
+        "semestre", "semestres", "semestral", "semestrales", "anualidad", "anualidades",
+        "movil", "moviles", "tarj", "transf", "internet", "online", "com", "www",
+    )
 }
 
 // MARK: - Resumen semanal: la última semana completa (de lunes a domingo) frente a la anterior,

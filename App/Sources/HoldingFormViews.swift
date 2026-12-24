@@ -61,7 +61,7 @@ struct HoldingFormView: View {
                     }
                     TextField("Nota (opcional)", text: $note)
                 } footer: {
-                    Text("Todo el hogar ve las inversiones, como las cuentas.")
+                    Text("Solo tú ves tus inversiones.")
                 }
                 if let holding {
                     Section {
@@ -80,7 +80,7 @@ struct HoldingFormView: View {
             .confirmationDialog("¿Borrar este activo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar activo", role: .destructive) { Task { await delete() } }
             } message: {
-                Text("Se borran también sus precios, operaciones y aportaciones automáticas, para todo el hogar. No se puede deshacer.")
+                Text("Se borran también sus precios, operaciones y aportaciones automáticas. No se puede deshacer.")
             }
         }
         .frame(minWidth: 380, minHeight: 520)

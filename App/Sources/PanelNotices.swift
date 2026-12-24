@@ -89,13 +89,15 @@ struct Snackbar: View {
     let text: String
     /// Se ha hecho, aunque no se pueda deshacer.
     var isDone = false
+    /// No se ha podido deshacer: el botón sigue, para repetirlo.
+    var isError = false
     var undo: (() -> Void)?
     let close: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         HStack(spacing: Spacing.s12) {
-            Image(systemName: isDone || undo != nil ? "checkmark.circle" : "exclamationmark.circle").accessibilityHidden(true)
+            Image(systemName: !isError && (isDone || undo != nil) ? "checkmark.circle" : "exclamationmark.circle").accessibilityHidden(true)
             Text(text).textStyle(.cuerpo).frame(maxWidth: .infinity, alignment: .leading)
             if let undo {
                 Button(action: undo) {

@@ -199,7 +199,7 @@ final class PlanningTests: XCTestCase {
         XCTAssertEqual(charges.map(\.isIntro), [true, false])
         XCTAssertEqual(charges.first?.signedAmount, Money(minor: -699))
 
-        let bills = MonthlyBills(series: [video], month: MonthKey(year: 2027, month: 2))
+        let bills = MonthlyBills(schedule: PaymentSchedule(series: [video], charges: [], today: day(2027, 1, 7)), month: MonthKey(year: 2027, month: 2))
         XCTAssertEqual(bills.total, Money(minor: 1199))
 
         let reminders = ReminderPlanner.plan([video], today: day(2027, 1, 1))

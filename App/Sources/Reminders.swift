@@ -15,7 +15,7 @@ struct NoReminders: ReminderScheduling {
 
 /// Avisos locales con UserNotifications. No hace falta cuenta de pago de Apple ni
 /// servidor: el propio iPhone o Mac los lanza. Si el usuario los apaga en
-/// Más opciones, o no da permiso, sólo se borran los pendientes.
+/// Ajustes, o no da permiso, sólo se borran los pendientes.
 struct LocalReminders: ReminderScheduling {
     static let enabledKey = "remindersEnabled"
 
@@ -46,9 +46,32 @@ struct LocalReminders: ReminderScheduling {
             try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
         }
     }
+
+    /// Tapa los importes de todos los avisos de la app que esperan, también los de lo que esta vez no se ha cargado. Los que ya
+    /// se ven no se pueden cambiar sin que vuelvan a avisar: se retiran los que llevan importe.
+    static func hideAmounts() async {
+        let center = UNUserNotificationCenter.current()
+        for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(LocalAccountData.reminderPrefix) {
+            guard let content = request.content.hidingAmounts() else { continue }
+            try? await center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger))
+        }
+        let shown = await center.deliveredNotifications().map(\.request).filter { $0.content.hidingAmounts() != nil }.map(\.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: LocalAccountData.ownIdentifiers(shown))
+    }
 }
 
-/// Recordatorio para apuntar gastos y resumen semanal: se eligen en Más opciones y se guardan
+extension UNNotificationContent {
+    /// El mismo aviso con los importes tapados; nil si no lleva ninguno.
+    func hidingAmounts() -> UNNotificationContent? {
+        let title = Money.hidingAmounts(in: title), body = Money.hidingAmounts(in: body)
+        guard title != self.title || body != self.body, let content = mutableCopy() as? UNMutableNotificationContent else { return nil }
+        content.title = title
+        content.body = body
+        return content
+    }
+}
+
+/// Recordatorio para apuntar gastos y resumen semanal: se eligen en Ajustes y se guardan
 /// sólo en este dispositivo.
 struct HabitSettings {
     enum LogReminder: String, CaseIterable, Identifiable {

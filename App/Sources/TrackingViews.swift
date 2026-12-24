@@ -70,6 +70,14 @@ struct NetWorthView: View {
 
                 AccountsCard()
 
+                SectionLinks(sections: AppSection.insideNetWorth, detail: detail) { section in
+                    switch section {
+                    case .investments: InvestmentsView()
+                    case .reports: ReportsView()
+                    default: CreditScoreView()
+                    }
+                }
+
                 Text("Se calcula con el saldo inicial de cada cuenta y sus movimientos. Las cuentas archivadas no cuentan.")
                     .font(Typography.footnote)
                     .foregroundStyle(Palette.labelSecondary)
@@ -80,9 +88,18 @@ struct NetWorthView: View {
         .background(Palette.bgGrouped)
         .navigationTitle("Patrimonio")
         .task(id: finance.recent) { await tracking.loadHistory() }
+        .task { await tracking.loadScores() }
         .refreshable {
             await finance.load()
             await tracking.loadHistory()
+        }
+    }
+
+    private func detail(_ section: AppSection) -> String {
+        switch section {
+        case .investments: String(localized: "Cartera, compras y aportaciones")
+        case .reports: String(localized: "Por categoría, etiqueta o beneficiario")
+        default: tracking.latestScore.map { String(localized: "\($0.score) de \($0.maxScore) · \($0.rating.title)") } ?? String(localized: "Apunta el que te da tu banco")
         }
     }
 

@@ -2,7 +2,7 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Opciones de vista que se guardan en este dispositivo (Más opciones > Vista).
+/// Opciones de vista que se guardan en este dispositivo (Ajustes > Vista).
 enum DisplayPreferences {
     static let incognitoKey = "stm.display.incognito"
     static let roundKey = "stm.display.roundUnits"
@@ -19,12 +19,19 @@ enum DisplayPreferences {
 struct MoneyDisplayModifier: ViewModifier {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
     @AppStorage(DisplayPreferences.roundKey) private var round = false
+    @Environment(SessionModel.self) private var session
 
     func body(content: Content) -> some View {
         // Se aplica antes de pintar el contenido de esta pasada.
         DisplayPreferences.apply(incognito: incognito, round: round)
         return content
             .id("\(incognito)-\(round)")
+            .onChange(of: incognito) {
+                Task {
+                    // Los avisos llevan el importe escrito.
+                    if incognito { await LocalReminders.hideAmounts() } else { await session.models?.rescheduleLoaded() }
+                }
+            }
     }
 }
 
@@ -43,7 +50,7 @@ struct IncognitoButton: View {
     }
 }
 
-/// Sección «Vista» de Más opciones.
+/// Sección «Vista» de Ajustes.
 struct DisplayOptionsSection: View {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
     @AppStorage(DisplayPreferences.roundKey) private var round = false
