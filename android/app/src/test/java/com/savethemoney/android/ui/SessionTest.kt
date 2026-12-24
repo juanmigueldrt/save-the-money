@@ -739,6 +739,60 @@ class SessionTest {
         assertEquals(0, borrados)
     }
 
+    /** Ana se borró desde otro móvil: mientras una recarga lo pregunta, se cierra su sesión y entra Bea. */
+    @Test
+    fun laRecargaDeUnaCuentaBorradaNoCierraLaSiguiente() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("bea").getOrThrow(), "secreto456", null)
+        memory.signOut()
+        val ana = memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        val pregunta = CompletableDeferred<Unit>()
+        val contesta = CompletableDeferred<Unit>()
+        var borrada = false
+        val backend = object : Backend by memory {
+            override suspend fun myProfile() = if (borrada && memory.currentUserId() == ana) throw AppError.Unknown("app") else memory.myProfile()
+            override suspend fun accountExists(): Boolean {
+                pregunta.complete(Unit)
+                contesta.await()
+                return false
+            }
+        }
+        val session = Session(backend, InMemoryFinance(memory), isDemo = true)
+        session.refresh()
+        borrada = true
+
+        val recarga = launch { session.refresh() }
+        pregunta.await()
+        val cambio = launch {
+            session.signOut()
+            session.signIn("bea", "secreto456")
+        }
+        repeat(5) { yield() }
+        contesta.complete(Unit)
+        recarga.join()
+        cambio.join()
+
+        assertEquals("bea", session.profile?.username)
+        assertEquals(session.profile?.id, memory.currentUserId())
+    }
+
+    /** La sesión sigue guardada y puede volver a valer: si se borraran los avisos, al abrir la app se entraría sin ellos. */
+    @Test
+    fun siElServidorRechazaLaSesionNoSeBorraLoLocal() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        val backend = object : Backend by memory {
+            override suspend fun myProfile() = throw AppError.NotSignedIn
+        }
+        var borrados = 0
+        val session = Session(backend, InMemoryFinance(memory), isDemo = true, borrarLocal = { borrados++ })
+
+        session.start()
+
+        assertEquals(Session.State.SignedOut, session.state)
+        assertEquals(0, borrados)
+    }
+
     /** La app se cerró tras borrar el servidor la cuenta: al abrirla no quedan sus avisos, con la sesión guardada o sin ella. */
     @Test
     fun alArrancarSinCuentaSeBorraLoQueQuedaba() = runBlocking {
