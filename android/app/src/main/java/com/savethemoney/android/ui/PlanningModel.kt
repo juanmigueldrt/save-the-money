@@ -393,6 +393,7 @@ class PlanningModel(
             // Si otro dispositivo lo cambió antes, se recarga para que se vea lo nuevo detrás del aviso.
             quietly { readSeries() }
             // El cambio de día pudo llegar y perderse la respuesta: entonces ya se ve en el nuevo.
+            if (item.id in moving) reloadCharges()
             quietly { finishMove(item.id) }
             reschedule()
             throw e
@@ -401,6 +402,8 @@ class PlanningModel(
         val collator = Collator.getInstance(com.savethemoney.android.data.Region.locale)
         turns.changed(::series, (series.filter { it.id != saved.id } + saved).sortedWith(compareBy(collator) { it.trimmedName }))
         if (saved.isOneOff && before != null && before.startDay != saved.startDay) {
+            // El servidor puede haber movido ya el cargo con el pago (ORC-447): con la versión de antes no se podría tocar.
+            reloadCharges()
             moveCharge(saved)
         }
         quietly { finishMove(saved.id) }

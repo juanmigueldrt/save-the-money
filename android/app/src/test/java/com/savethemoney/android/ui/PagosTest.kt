@@ -17,8 +17,10 @@ import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosPagos
 import com.savethemoney.android.ui.panel.semanasDe
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -53,9 +55,12 @@ class PagosTest {
         var paraCambio: Parada? = null
         var paraLectura: Parada? = null
 
-        /** Lee antes de esperar: lo que devuelve es de cuando empezó. */
+        /** Como el servidor de ORC-447: al cambiar de día un pago de una vez, mueve también su cargo. */
+        var mueveElCargo = false
+
+        /** Lee antes de esperar: lo que devuelve es de cuando empezó. Solo se para la primera; las siguientes pasan. */
         override suspend fun recurringSeries(householdId: String) =
-            if (fallanSeries) throw AppError.Network else real.recurringSeries(householdId).also { paraLectura?.espera() }
+            if (fallanSeries) throw AppError.Network else real.recurringSeries(householdId).also { paraLectura.also { paraLectura = null }?.espera() }
 
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
             if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
@@ -63,7 +68,22 @@ class PagosTest {
         override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
         override suspend fun updateRecurring(series: RecurringSeries): RecurringSeries {
             paraCambio?.espera()
-            return if (fallaCambio) throw AppError.Network else real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
+            if (fallaCambio) throw AppError.Network
+            val antes = real.recurringSeries(series.householdId).single { it.id == series.id }
+            val saved = real.updateRecurring(series)
+            if (mueveElCargo && antes.isOneOff && saved.isOneOff && antes.startsOn != saved.startsOn) mueve(antes, saved)
+            if (pierdeCambio) throw AppError.Network
+            return saved
+        }
+
+        private suspend fun mueve(antes: RecurringSeries, saved: RecurringSeries) {
+            val cargo = real.recurringCharges(saved.householdId)
+                .firstOrNull { it.seriesId == saved.id && it.dueOn == antes.startsOn && it.status != ChargeStatus.Skipped } ?: return
+            if (cargo.status == ChargeStatus.Confirmed) {
+                val nuevo = real.createCharges(listOf(cargo.copy(dueOn = saved.startsOn))).single()
+                real.updateCharge(nuevo, ChargeStatus.Confirmed, cargo.transactionId)
+            }
+            real.updateCharge(cargo, ChargeStatus.Skipped, null)
         }
 
         override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
@@ -94,6 +114,9 @@ class PagosTest {
 
     private fun delMes(): List<ScheduledPayment> = finance.planning.schedule.month(YearMonth.of(2026, 12)).all
     private suspend fun cargos() = servidor.real.recurringCharges("h")
+
+    /** Para las pruebas que esperan a una [Parada]: si algo se bloquea, falla en vez de quedarse en marcha. */
+    private fun conLimite(prueba: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000, prueba) }
 
     @Test
     fun marcarAntesDeSuDiaApuntaElMovimientoHoyYSeDeshace() = runBlocking {
@@ -347,7 +370,7 @@ class PagosTest {
 
     /** Una carga entera cabe dentro del guardado y lee el día viejo: el cambio no se olvida. */
     @Test
-    fun cargarMientrasSeGuardaElCambioDeDiaNoLoOlvida() = runBlocking {
+    fun cargarMientrasSeGuardaElCambioDeDiaNoLoOlvida() = conLimite {
         prepara(serie("Matrícula", "2026-12-22", "2026-12-22").copy(id = "Matrícula"))
         val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         val cambio = Parada().also { servidor.paraCambio = it }
@@ -365,7 +388,7 @@ class PagosTest {
 
     /** El primer guardado falló y se repite con una carga ya empezada, que acaba antes que él: tampoco se olvida. */
     @Test
-    fun repetirElCambioDeDiaConUnaCargaEmpezadaNoLoOlvida() = runBlocking {
+    fun repetirElCambioDeDiaConUnaCargaEmpezadaNoLoOlvida() = conLimite {
         prepara()
         try {
             cortaElCambioDeDia("Matrícula") { servidor.fallaCambio = it }
@@ -512,6 +535,30 @@ class PagosTest {
             assertEquals(nombre, listOf(LocalDate.of(2026, 12, 28) to PaymentStatus.Scheduled), suyos())
             assertTrue(nombre, finance.planning.pending.isEmpty())
             assertTrue(nombre, servidor.deEsteMes().isEmpty())
+        }
+    }
+
+    /** El servidor de ORC-447 mueve el cargo al guardar: se ve en el día nuevo sin volver a cargar, también si se pierde la respuesta. */
+    @Test
+    fun siElServidorMueveElCargoSeVeEnElDiaNuevo() = runBlocking {
+        prepara()
+        servidor.mueveElCargo = true
+        for ((estabaPagado, pierde) in listOf(false to false, false to true, true to false, true to true)) {
+            val nombre = "pagado $estabaPagado, pierde $pierde"
+            finance.planning.save(serie(nombre, "2026-12-18", "2026-12-18").copy(id = nombre))
+            finance.load()
+            val paid = if (estabaPagado) finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!! else null
+
+            servidor.pierdeCambio = pierde
+            val nueva = finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28")
+            assertEquals(nombre, if (pierde) AppError.Network else null, intenta { finance.planning.save(nueva) })
+            servidor.pierdeCambio = false
+
+            val pago = delMes().single { it.series.id == nombre }
+            assertEquals(nombre, LocalDate.of(2026, 12, 28), pago.due)
+            assertEquals(nombre, if (estabaPagado) PaymentStatus.Paid else PaymentStatus.Scheduled, pago.status)
+            assertEquals(nombre, paid?.movementId, pago.charge?.transactionId)
+            assertEquals(nombre, if (estabaPagado) 1 else 0, servidor.deEsteMes().count { it.description == nombre })
         }
     }
 
