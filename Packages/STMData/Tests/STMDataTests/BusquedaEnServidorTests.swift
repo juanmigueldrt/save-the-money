@@ -55,8 +55,9 @@ final class BusquedaEnServidorTests: XCTestCase {
 
     /// ORC-146: las mismas cadenas que el CI manda al Supabase local (supabase/tests/api/filtros_postgrest.py).
     func testFiltrosCompartidosConAndroidYConElServidor() throws {
-        struct File: Decodable { var search: [Search]; var movements: [Fila] }
+        struct File: Decodable { var search: [Search]; var movements: [Fila]; var counted: Cuenta }
         struct Search: Decodable { var name: String; var input: String; var filter: String }
+        struct Cuenta: Decodable { var transferCategoryId: UUID; var filter: String; var filterWithoutTransferCategories: String }
         struct Fila: Decodable { var key: String; var id: UUID; var bookedOn: String; var cursor: String }
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -72,6 +73,8 @@ final class BusquedaEnServidorTests: XCTestCase {
                                     bookedOn: try XCTUnwrap(CalendarDay(iso: fila.bookedOn)), amount: Money(minor: -1), description: "x")
             XCTAssertEqual(SupabaseBackend.afterFilter(movement), fila.cursor, fila.key)
         }
+        XCTAssertEqual(SupabaseBackend.countedFilter([file.counted.transferCategoryId]), file.counted.filter)
+        XCTAssertEqual(SupabaseBackend.countedFilter([]), file.counted.filterWithoutTransferCategories)
     }
 
     func testCursorEsDiaAnteriorOMismoDiaYMenorId() throws {

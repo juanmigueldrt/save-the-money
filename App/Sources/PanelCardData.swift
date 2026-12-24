@@ -136,3 +136,16 @@ struct LoansCardData {
         return data.owedToMe.open.isEmpty && data.iOwe.open.isEmpty ? .empty : .ready(data)
     }
 }
+
+extension Comparison {
+    /// Vacía con menos de un mes de datos: no hay con qué comparar.
+    @MainActor
+    static func state(_ tracking: TrackingModel, finance: FinanceModel, span: ComparisonSpan = .month) -> CardState<Comparison> {
+        // Sin las categorías no se sabe qué cuenta.
+        guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
+        // Los movimientos se piden al abrir: sin error, es que están de camino.
+        guard tracking.comparisonLoadedAt != nil else { return tracking.comparisonError == nil || tracking.isLoadingComparison ? .loading : .failed }
+        let comparison = tracking.comparison(span, categories: finance.categories)
+        return comparison.data == .empty ? .empty : .ready(comparison)
+    }
+}

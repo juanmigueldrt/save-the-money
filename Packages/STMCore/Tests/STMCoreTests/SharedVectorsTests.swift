@@ -430,6 +430,63 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    func testComparison() throws {
+        struct File: Decodable { var categories: [Categoria]; var vectors: [Caso] }
+        struct Categoria: Decodable { var id: String; var kind: CategoryKind }
+        struct Apunte: Decodable {
+            var day: String; var minor: Int; var category: String?; var account: String?; var transfer: String?; var excluded: Bool?
+        }
+        struct Grupo: Decodable { var range: [String]; var expense: Int?; var previousExpense: Int; var income: Int?; var previousIncome: Int }
+        struct Cambio: Decodable, Equatable { var category: String?; var minor: Int; var difference: Int }
+        struct Resto: Decodable, Equatable { var count: Int; var minor: Int; var difference: Int }
+        struct Lado: Decodable { var total: Int; var previousTotal: Int; var percent: Int?; var changes: [Cambio]; var others: Resto? }
+        struct Caso: Decodable {
+            var name: String; var span: String; var monthStartDay: Int; var today: String; var olderData: Bool?; var movements: [Apunte]
+            var range: [String]; var previousRange: [String]; var groups: [Grupo]; var expense: Lado; var income: Lado
+            var firstDay: String?; var data: String; var balance: String; var moreOutGroups: [Int]
+        }
+        let file: File = try load("comparison.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        let home = UUID()
+        let categories = file.categories.map { BudgetCategory(householdId: home, name: $0.id, kind: $0.kind) }
+        let names = Dictionary(uniqueKeysWithValues: categories.map { ($0.id.uuidString, $0.name) })
+        var ids: [String: UUID] = Dictionary(uniqueKeysWithValues: categories.map { ($0.name, $0.id) })
+        func id(_ key: String) -> UUID {
+            let known = ids[key] ?? UUID()
+            ids[key] = known
+            return known
+        }
+        func text(_ days: ClosedRange<CalendarDay>) -> [String] { [days.lowerBound.iso, days.upperBound.iso] }
+        for v in file.vectors {
+            let movements = v.movements.map { m in
+                Movement(householdId: home, accountId: id("cuenta/\(m.account ?? "")"), categoryId: m.category.map(id), bookedOn: day(m.day),
+                         amount: Money(minor: m.minor), description: "Movimiento", excluded: m.excluded ?? false, transferId: m.transfer.map(id))
+            }
+            let c = Comparison(movements: movements, categories: categories, today: day(v.today), span: try XCTUnwrap(ComparisonSpan(rawValue: v.span)),
+                               monthStartDay: v.monthStartDay, hasOlderData: v.olderData ?? false)
+            XCTAssertEqual(text(c.range), v.range, v.name)
+            XCTAssertEqual(text(c.previousRange), v.previousRange, v.name)
+            XCTAssertEqual(c.groups.map { text($0.days) }, v.groups.map(\.range), v.name)
+            func check(_ side: Comparison.Side, _ expected: Lado, _ current: [Int?], _ previous: [Int]) {
+                let name = "\(v.name), \(side.kind)"
+                XCTAssertEqual(side.current.map { $0?.minor }, current, name)
+                XCTAssertEqual(side.previous.map(\.minor), previous, name)
+                XCTAssertEqual(side.total.minor, expected.total, name)
+                XCTAssertEqual(side.previousTotal.minor, expected.previousTotal, name)
+                XCTAssertEqual(side.percent, expected.percent, name)
+                XCTAssertEqual(side.changes.map { Cambio(category: names[$0.id], minor: $0.amount.minor, difference: $0.difference.minor) },
+                               expected.changes, name)
+                XCTAssertEqual(side.others.map { Resto(count: $0.count, minor: $0.amount.minor, difference: $0.difference.minor) }, expected.others, name)
+            }
+            check(c.expense, v.expense, v.groups.map(\.expense), v.groups.map(\.previousExpense))
+            check(c.income, v.income, v.groups.map(\.income), v.groups.map(\.previousIncome))
+            XCTAssertEqual(c.firstDay?.iso, v.firstDay, v.name)
+            XCTAssertEqual(c.data.rawValue, v.data, v.name)
+            XCTAssertEqual(c.balance.rawValue, v.balance, v.name)
+            XCTAssertEqual(c.moreOutGroups, v.moreOutGroups, v.name)
+        }
+    }
+
     /// ORC-80: los traspasos sin categoría no cuentan en el presupuesto ni en los informes.
     func testUncategorizedTransfers() throws {
         struct File: Decodable { var vectors: [Caso] }

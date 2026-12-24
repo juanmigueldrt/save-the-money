@@ -13,6 +13,7 @@ struct MoreView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
     @Environment(LoanModel.self) private var loans
+    @Environment(TrackingModel.self) private var tracking
     @AppStorage(LocalReminders.enabledKey) private var remindersEnabled = true
     @AppStorage(LocalBudgetAlerts.enabledKey) private var budgetAlertsEnabled = true
     @AppStorage(HabitSettings.logReminderKey) private var logReminder: HabitSettings.LogReminder = .off
@@ -96,6 +97,20 @@ struct MoreView: View {
                 }
             }
             Section("Seguimiento") {
+                NavigationLink {
+                    CompareView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AppSection.compare.title)
+                            Text(comparison)
+                                .font(Typography.footnote)
+                                .foregroundStyle(Palette.labelSecondary)
+                        }
+                    } icon: {
+                        Image(systemName: AppSection.compare.systemImage)
+                    }
+                }
                 ForEach([AppSection.netWorth, .reports, .creditScore]) { section in
                     NavigationLink {
                         switch section {
@@ -215,8 +230,20 @@ struct MoreView: View {
         }
         .brandBackground()
         .navigationTitle("Más opciones")
+        #if os(iOS)
+        .task(id: tracking.comparisonSource(finance)) { await tracking.loadComparison(tracking.comparisonSource(finance)) }
+        #endif
         .sheet(isPresented: $resetting) { ResetHouseholdView(household: household) }
     }
+
+    #if os(iOS)
+    /// «5 % más que en noviembre», si ya hay con qué comparar.
+    private var comparison: String {
+        guard case .ready(let comparison) = Comparison.state(tracking, finance: finance) else { return WidgetKind.compare.detail }
+        let short = ComparisonTexts(comparison: comparison, filter: .expense).short
+        return "\(short.amount) \(short.what)"
+    }
+    #endif
 
     private var themeBinding: Binding<AppTheme> {
         Binding(get: { session.theme }, set: { newTheme in
