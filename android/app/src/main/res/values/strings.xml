@@ -1518,7 +1518,7 @@
 
     <!-- bloqueo -->
     <string name="bloqueo_desbloquea_save_the_money">Desbloquea Save the Money</string>
-    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege la pantalla, no los datos: tu hogar los sigue viendo en los suyos.</string>
+    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege esta pantalla. Tus datos siguen en tus otros dispositivos.</string>
     <string name="bloqueo_save_the_money_esta_bloqueada">Save the Money está bloqueada</string>
     <string name="bloqueo_desbloquear">Desbloquear</string>
     <string name="bloqueo_seguridad">Seguridad</string>
