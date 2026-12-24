@@ -36,7 +36,7 @@ private struct PaymentCard: View {
         let isLarge = typeSize >= .xxxLarge
         VStack(alignment: .leading, spacing: Spacing.s12) {
             HStack(spacing: Spacing.s12) {
-                PaymentIcon(kind: payment.series.kind, side: 48)
+                PaymentIcon(series: payment.series, side: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(payment.series.trimmedName).textStyle(.cuerpoFuerte)
                     Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)

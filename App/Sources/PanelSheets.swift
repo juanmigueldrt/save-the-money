@@ -162,7 +162,7 @@ struct DestinationSheet: View {
 
 // MARK: Mis paneles
 
-/// «Mis paneles»: abrir otro, cambiarle el nombre o crear uno.
+/// «Mis paneles»: abrir otro, cambiarle el nombre, borrarlo o crear uno.
 struct PanelsSheet: View {
     @Binding var sheet: PanelView.Sheet?
     @Environment(DashboardModel.self) private var dashboards
@@ -182,6 +182,7 @@ struct PanelsSheet: View {
                         Menu {
                             Button("Cambiar nombre", systemImage: "pencil") { sheet = .rename(panel.id) }
                                 .disabled(!dashboards.canEdit)
+                            DeletePanelButton(panel: panel, sheet: $sheet)
                         } label: {
                             Label("Más opciones de \(panel.name)", systemImage: "ellipsis")
                         }
@@ -194,6 +195,22 @@ struct PanelsSheet: View {
             Button { sheet = .new } label: { Label("Nuevo panel", systemImage: "plus") }
                 .buttonStyle(PrimaryButtonStyle())
         }
+    }
+}
+
+/// «Borrar panel» en un menú. El último no se puede borrar, y lo dice.
+struct DeletePanelButton: View {
+    let panel: Dashboard
+    @Binding var sheet: PanelView.Sheet?
+    @Environment(DashboardModel.self) private var dashboards
+
+    var body: some View {
+        let isOnly = dashboards.all.count == 1
+        Button(role: .destructive) { sheet = .delete(panel) } label: {
+            Label("Borrar panel", systemImage: "trash")
+            if isOnly, dashboards.canEdit { Text(DashboardModel.onlyOne) }
+        }
+        .disabled(isOnly || !dashboards.canEdit)
     }
 }
 

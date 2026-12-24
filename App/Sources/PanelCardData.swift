@@ -9,7 +9,8 @@ enum CardState<Content> {
     case ready(Content)
 }
 
-/// Saldo total: el de las cuentas que cuentan en el patrimonio, y lo que ha entrado y salido en el mes del hogar.
+/// Saldo total: lo que hay en las cuentas que suman, sin inversiones ni deudas (`NetWorthPoint.inAccounts`), y lo que ha entrado y
+/// salido en el mes del hogar.
 struct BalanceCardData {
     var total: Money
     var income: Money
@@ -20,16 +21,17 @@ struct BalanceCardData {
     var left: Money { income - spent }
 
     @MainActor
-    static func state(_ finance: FinanceModel, today: CalendarDay = CalendarDay()) -> CardState<BalanceCardData> {
+    static func state(_ finance: FinanceModel, investments: InvestmentModel, today: CalendarDay = CalendarDay()) -> CardState<BalanceCardData> {
         guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
         guard !finance.activeAccounts.isEmpty else { return .empty }
+        guard investments.isLoaded else { return investments.error == nil || investments.isLoading ? .loading : .failed }
         let startDay = finance.household.monthStartDay
         let month = ReportPeriod.thisMonth.range(today: today, monthStartDay: startDay)
         // Las mismas reglas que el presupuesto: sin transferencias ni excluidos.
         let report = BudgetReport(budget: nil, period: BudgetPeriod(start: month.lowerBound, end: month.upperBound),
                                   categories: finance.categories, movements: finance.recent)
-        let accounts = finance.activeAccounts.filter(\.includeInNetWorth).map { ($0, finance.balance(of: $0)) }
-        return .ready(BalanceCardData(total: finance.totalBalance, income: report.income, spent: report.totalSpent,
+        let accounts = NetWorth.inAccounts(finance.accounts, balances: finance.balances, holdings: investments.holdings, trades: investments.trades)
+        return .ready(BalanceCardData(total: accounts.reduce(.zero) { $0 + $1.balance }, income: report.income, spent: report.totalSpent,
                                       accounts: accounts, month: .containing(today, startDay: startDay)))
     }
 }
@@ -121,5 +123,73 @@ struct PaymentsCardData {
         guard planning.activeSeries.contains(where: { $0.kind != .income }) || !month.open.isEmpty || !month.paid.isEmpty else { return .empty }
         return .ready(PaymentsCardData(today: today, month: month, week: schedule.week(today.startOfWeek), next: schedule.next,
                                        overdue: schedule.overdue.count))
+    }
+}
+
+/// Dinero prestado: los dos lados, con lo pendiente de cada uno.
+struct LoansCardData {
+    var owedToMe: LoanBook
+    var iOwe: LoanBook
+
+    @MainActor
+    static func state(_ loans: LoanModel) -> CardState<LoansCardData> {
+        guard loans.isLoaded else { return loans.loadError == nil || loans.isLoading ? .loading : .failed }
+        let data = LoansCardData(owedToMe: loans.book(.owedToMe), iOwe: loans.book(.iOwe))
+        return data.owedToMe.open.isEmpty && data.iOwe.open.isEmpty ? .empty : .ready(data)
+    }
+}
+
+/// Ahorro: las metas de ahorro, primero las que siguen abiertas, y la junta de bote común que se enseña debajo, si hay.
+struct SavingsCardData {
+    var today: CalendarDay
+    var goals: [GoalProgress]
+    var pot: CircleProgress?
+
+    /// Lo que se ha previsto aportar cada mes a las que siguen abiertas.
+    var monthly: Money { goals.monthlyPlan }
+
+    @MainActor
+    static func state(_ planning: PlanningModel, circles: CircleModel) -> CardState<SavingsCardData> {
+        guard planning.isLoaded else { return planning.loadError == nil || planning.isLoading ? .loading : .failed }
+        let goals = planning.progress.filter { $0.goal.kind == .savings }
+        guard !goals.isEmpty else { return .empty }
+        return .ready(SavingsCardData(today: planning.day, goals: goals.filter { !$0.isReached } + goals.filter(\.isReached),
+                                      pot: circles.active.first { $0.circle.kind == .pot && !$0.isComplete }))
+    }
+}
+
+extension [GoalProgress] {
+    var monthlyPlan: Money { filter { !$0.isReached }.reduce(.zero) { $0 + ($1.goal.monthlyPlan ?? .zero) } }
+}
+
+extension CircleProgress {
+    /// La junta de esa forma que enseña su tarjeta: la primera de la lista, con las que siguen en marcha delante.
+    @MainActor
+    static func state(_ circles: CircleModel, kind: CircleKind) -> CardState<CircleProgress> {
+        guard circles.isLoaded else { return circles.loadError == nil || circles.isLoading ? .loading : .failed }
+        return circles.active.first { $0.circle.kind == kind }.map { .ready($0) } ?? .empty
+    }
+}
+
+extension SubscriptionList {
+    /// Con las que empiezan más adelante no está vacía, aunque aún no sumen.
+    @MainActor
+    static func state(_ planning: PlanningModel) -> CardState<SubscriptionList> {
+        guard planning.isLoaded else { return planning.loadError == nil || planning.isLoading ? .loading : .failed }
+        let list = planning.subscriptions
+        return list.isEmpty ? .empty : .ready(list)
+    }
+}
+
+extension Comparison {
+    /// Vacía con menos de un mes de datos: no hay con qué comparar.
+    @MainActor
+    static func state(_ tracking: TrackingModel, finance: FinanceModel, span: ComparisonSpan = .month) -> CardState<Comparison> {
+        // Sin las categorías no se sabe qué cuenta.
+        guard finance.loadedAt != nil else { return finance.isLoading || !finance.hasLoaded ? .loading : .failed }
+        // Los movimientos se piden al abrir: sin error, es que están de camino.
+        guard tracking.comparisonLoadedAt != nil else { return tracking.comparisonError == nil || tracking.isLoadingComparison ? .loading : .failed }
+        let comparison = tracking.comparison(span, categories: finance.categories)
+        return comparison.data == .empty ? .empty : .ready(comparison)
     }
 }
