@@ -207,6 +207,47 @@ class PagosTest {
         assertEquals(-6420L, finance.balance(cuenta))
     }
 
+    /** «Deshacer» a medias con otro pago vencido del mismo importe: ese no se da por pagado con el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasNoPagaOtroPagoDelMismoImporte() = runBlocking {
+        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
+        fun pago(nombre: String) = delMes().single { it.series.name == nombre }
+        val paid = finance.markPaid(pago("Seguro"), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        finance.load()
+        assertEquals("nadie ha pagado el dentista", PaymentStatus.Overdue, pago("Dentista").status)
+
+        val otraVez = finance.markPaid(pago("Seguro"), cuenta.id)!!
+        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(PaymentStatus.Overdue, pago("Dentista").status)
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** Apartar el movimiento a medio deshacer no tapa el que sí es del otro pago, por ejemplo uno importado. */
+    @Test
+    fun deshacerAMediasDejaEmparejarElOtroPagoConElSuyo() = runBlocking {
+        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single { it.series.name == "Seguro" }, cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        // Más lejos de su día que el que quedaba a medias (18 al 21): con los dos en la lista ganaría el otro.
+        servidor.real.importMovements(listOf(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 14), -6420, "Clínica", importHash = "huella")), "h")
+        finance.load()
+
+        val suyo = servidor.deEsteMes().single { it.description == "Clínica" }.id
+        assertEquals(suyo, cargos().single { it.dueOn == "2026-12-18" }.transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single { it.series.name == "Dentista" }.status)
+    }
+
+    private suspend fun intenta(block: suspend () -> Unit): AppError? = try {
+        block()
+        null
+    } catch (e: AppError) {
+        e
+    }
+
     /** El pago llegó y se perdió la respuesta: repetirlo lo da por pagado, sin error y sin otro movimiento. */
     @Test
     fun repetirUnPagoQueYaLlegoLoDaPorPagado() = runBlocking {
