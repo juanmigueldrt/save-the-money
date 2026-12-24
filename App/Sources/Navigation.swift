@@ -228,7 +228,7 @@ struct AddingSheet: View {
 /// que se reserva fuera de un `NavigationStack` no llega a lo que se desplaza dentro.
 @MainActor
 final class TabStack {
-    fileprivate weak var controller: UINavigationController?
+    fileprivate(set) weak var controller: UINavigationController?
 
     /// Como al tocar la pestaña abierta en la barra del sistema.
     func popToRoot() { controller?.popToRootViewController(animated: !UIAccessibility.isReduceMotionEnabled) }
