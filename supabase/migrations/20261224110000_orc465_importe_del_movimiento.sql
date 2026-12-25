@@ -26,7 +26,11 @@ comment on column public.recurring_charges.expected_minor is
   'Importe previsto del cargo, con signo. amount_minor es el del movimiento si está pagado; si no, este.';
 
 -- Lo ya guardado: en lo emparejado es justo el previsto; en lo pagado a mano, el pagado (el previsto no se guardó).
+-- Sin cambiar la versión de los cargos: nada de lo que leen las apps cambia, y cada dispositivo abierto vería una vez
+-- «ha cambiado en otro dispositivo». La corrección de la sección 3 sí la cambia.
+alter table public.recurring_charges disable trigger recurring_charges_updated_at;
 update public.recurring_charges set expected_minor = amount_minor;
+alter table public.recurring_charges enable trigger recurring_charges_updated_at;
 
 alter table public.recurring_charges
   alter column expected_minor set not null,
@@ -58,7 +62,9 @@ begin
   end if;
 
   if new.status = 'confirmed' and new.transaction_id is not null then
-    select t.amount_minor into paid from public.transactions t where t.id = new.transaction_id;
+    -- Bloqueado: si otro dispositivo cambia a la vez el importe del movimiento, uno espera al otro. Sin esto, su disparador no
+    -- vería aún el cargo enlazado y aquí se leería el importe de antes, sin que nada lo corrigiera después.
+    select t.amount_minor into paid from public.transactions t where t.id = new.transaction_id for share;
     new.amount_minor := case when sign(paid) = sign(new.expected_minor) then paid else new.expected_minor end;
   end if;
   return new;
@@ -100,8 +106,9 @@ where t.id = c.transaction_id and c.status = 'confirmed'
 
 -- 4. Cambiar de día un pago de una vez ya pagado --------------------------------------------------------------------
 
--- La de 20261224090000_orc447_un_solo_paso.sql, con un cambio: el cargo del día nuevo se crea con el previsto del viejo y no
--- con lo pagado, que charge_amount guardaría como previsto. Al confirmarlo a continuación lleva el importe de su movimiento.
+-- La de 20261224090000_orc447_un_solo_paso.sql, con dos cambios: bloquea el movimiento antes que el cargo, y el cargo del día
+-- nuevo se crea con el previsto del viejo y no con lo pagado, que charge_amount guardaría como previsto. Al confirmarlo a
+-- continuación lleva el importe de su movimiento.
 -- Corre con los permisos de quien llama, que no puede escribir expected_minor: por eso va en amount_minor.
 create or replace function private.move_one_off_charge()
 returns trigger
@@ -111,10 +118,23 @@ set search_path = ''
 as $$
 declare
   charge public.recurring_charges;
+  movement uuid;
 begin
+  -- Primero el movimiento y después el cargo, como undo_recurring_charge y el disparador de transactions: al revés se
+  -- bloquearían entre sí. Bloqueado, su importe no cambia hasta que el cargo nuevo lo haya leído (charge_amount).
+  select c.transaction_id into movement from public.recurring_charges c
+  where c.series_id = new.id and c.due_on = old.starts_on and c.status <> 'skipped';
+  if movement is not null then
+    perform 1 from public.transactions t where t.id = movement for share;
+  end if;
+
   select c.* into charge from public.recurring_charges c
   where c.series_id = new.id and c.due_on = old.starts_on and c.status <> 'skipped'
   for update;
+  -- Otro dispositivo lo enlazó con otro movimiento entre las dos lecturas: también se bloquea ese.
+  if charge.transaction_id is distinct from movement and charge.transaction_id is not null then
+    perform 1 from public.transactions t where t.id = charge.transaction_id for share;
+  end if;
 
   if charge.status = 'confirmed' then
     insert into public.recurring_charges (household_id, series_id, due_on, amount_minor)

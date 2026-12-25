@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000465a', 'ana465@savethemoney.invalid', '{"username":"ana465"}'),
@@ -79,6 +79,14 @@ select lives_ok(
   'Ana lo empareja con un recibo de 46 €');
 select pg_temp.logout();
 select is(pg_temp.cargo('2026-10-05'), 'confirmed -4600 -4500', 'emparejado: el importe del recibo');
+-- El recibo queda bloqueado hasta el final de la transacción: un cambio de su importe a la vez espera y no se pierde. La clave
+-- foránea solo lo bloquearía «For Key Share», que no impide cambiar el importe.
+create extension if not exists pgrowlocks with schema extensions;
+select is(
+  (select l.modes::text from extensions.pgrowlocks('public.transactions') l
+   join public.transactions t on t.ctid = l.locked_row
+   where t.id = pg_temp.id('recibo de octubre')),
+  '{"For Share"}', 'emparejarlo bloquea el recibo para que su importe no cambie a la vez');
 
 -- Cambio posterior del movimiento -----------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-00000000465a');

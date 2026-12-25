@@ -474,15 +474,17 @@ Añade `expected_minor` a `recurring_charges` con el importe guardado de cada ca
 emparejados al importe de su movimiento, si tienen el mismo signo.
 
 ```sql
--- Previa: apunta los cuatro números.
+-- Previa: apunta los cinco valores.
 select (select count(*) from public.recurring_charges) as cargos,
        (select count(*) from public.recurring_charges where status = 'confirmed') as pagados,
        (select count(*) from public.recurring_charges c join public.transactions t on t.id = c.transaction_id
          where c.status = 'confirmed' and c.amount_minor <> t.amount_minor
            and sign(c.amount_minor) = sign(t.amount_minor)) as pagados_por_otro_importe,
-       (select coalesce(sum(amount_minor), 0) from public.recurring_charges where status <> 'confirmed') as suma_por_pagar;
+       (select coalesce(sum(amount_minor), 0) from public.recurring_charges where status <> 'confirmed') as suma_por_pagar,
+       (select max(updated_at) from public.recurring_charges) as ultima_version;
 -- Posterior: cargos y pagados igual que antes; pagados_por_otro_importe, 0; suma_por_pagar igual que antes;
--- sin_previsto, 0; y corregidos = pagados_por_otro_importe de la previa.
+-- sin_previsto, 0; corregidos = pagados_por_otro_importe de la previa; y con_version_nueva = corregidos (la
+-- primera pasada no cambia la versión de ningún cargo), contando con <ultima_version> de la previa.
 select (select count(*) from public.recurring_charges) as cargos,
        (select count(*) from public.recurring_charges where status = 'confirmed') as pagados,
        (select count(*) from public.recurring_charges c join public.transactions t on t.id = c.transaction_id
@@ -490,13 +492,16 @@ select (select count(*) from public.recurring_charges) as cargos,
            and sign(c.amount_minor) = sign(t.amount_minor)) as pagados_por_otro_importe,
        (select coalesce(sum(amount_minor), 0) from public.recurring_charges where status <> 'confirmed') as suma_por_pagar,
        (select count(*) from public.recurring_charges where expected_minor is null) as sin_previsto,
-       (select count(*) from public.recurring_charges where status = 'confirmed' and amount_minor <> expected_minor) as corregidos;
+       (select count(*) from public.recurring_charges where status = 'confirmed' and amount_minor <> expected_minor) as corregidos,
+       (select count(*) from public.recurring_charges where updated_at > '<ultima_version>') as con_version_nueva;
 ```
 
 **Volver atrás** (con una migración nueva, nunca editando esta). El previsto queda guardado, así que los
 cargos emparejados recuperan el importe de antes. Lo pagado a mano después de la migración por otro
 importe también pasa al previsto (antes guardaba el pagado): si eso importa, cuenta antes cuántos hay con
 `status = 'confirmed' and amount_minor <> expected_minor and updated_at >= <fecha de la migración>`.
+Esa cuenta mezcla lo pagado a mano con lo emparejado, porque los dos guardan igual el importe del movimiento
+y el previsto, así que solo da cuántos cargos como mucho perderían lo pagado.
 Antes de quitar la columna, `private.move_one_off_charge()` tiene que volver a ser la de
 `20261224090000_orc447_un_solo_paso.sql` (crea el cargo del día nuevo con `charge.amount_minor`): esta
 lee `expected_minor` y fallaría sin ella.
