@@ -46,7 +46,6 @@ import com.savethemoney.android.data.MovementsCsv
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.SavingsCircle
 import com.savethemoney.android.ui.movimiento.Guardado
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -347,37 +346,50 @@ class FinanceModel(
     }
 
     suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id).also { Guardado.apunta(it.id) } } }
-    suspend fun updateAccount(account: Account): Unit = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.updateAccount(account) }; Guardado.apunta(account.id) }
+    suspend fun updateAccount(account: Account): Account = escritura(::sinPantalla) {
+        val saved = guardarYRecargar(::reloadAccounts) {
+            // Se ve ya, aunque falle la recarga.
+            service.updateAccount(account).also { nueva -> turns.changed(::accounts, accounts.map { if (it.id == nueva.id) nueva else it }) }
+        }
+        Guardado.apunta(saved.id)
+        saved
+    }
 
     /** Archiva [account], o la recupera si ya lo estaba, con «Deshacer». */
     suspend fun cambiaArchivado(account: Account): Unit = escritura(::sinPantalla) {
         val texto = if (account.isArchived) R.string.deshacer_cuenta_recuperada else if (account.kind == AccountKind.CreditCard) R.string.deshacer_tarjeta_archivada else R.string.deshacer_cuenta_archivada
-        deshacer.archiva(account, texto, { account(account.id) }, { it.isArchived }, { it.updatedAt }) { a, si -> updateAccount(a.copy(archivedAt = ahoraSi(si))) }
+        deshacer.archiva(account, texto, { account(account.id) }, { it.archivedAt }, { it.updatedAt }) { a, fecha -> updateAccount(a.copy(archivedAt = fecha)) }
     }
 
     suspend fun cambiaArchivado(series: RecurringSeries): Unit = escritura(::sinPantalla) {
         val texto = if (series.isArchived) R.string.deshacer_pago_recuperado else R.string.deshacer_pago_archivado
-        deshacer.archiva(series, texto, { planning.series.firstOrNull { it.id == series.id } }, { it.isArchived }, { it.updatedAt }) { s, si -> planning.setArchived(s, si) }
+        val lee = { planning.series.firstOrNull { it.id == series.id } }
+        deshacer.archiva(series, texto, lee, { it.archivedAt }, { it.updatedAt }) { s, fecha ->
+            planning.save(s.copy(archivedAt = fecha))
+            lee() ?: s
+        }
     }
 
     suspend fun cambiaArchivado(goal: Goal): Unit = escritura(::sinPantalla) {
         val texto = if (goal.isArchived) R.string.deshacer_meta_recuperada else R.string.deshacer_meta_archivada
-        deshacer.archiva(goal, texto, { planning.goals.firstOrNull { it.id == goal.id } }, { it.isArchived }, { it.updatedAt }) { g, si -> planning.setArchived(g, si) }
+        val lee = { planning.goal(goal.id) }
+        deshacer.archiva(goal, texto, lee, { it.archivedAt }, { it.updatedAt }) { g, fecha ->
+            planning.save(g.copy(archivedAt = fecha))
+            lee() ?: g
+        }
     }
 
     suspend fun cambiaArchivado(circle: SavingsCircle): Unit = escritura(::sinPantalla) {
         val texto = if (circle.isArchived) R.string.deshacer_junta_recuperada else R.string.deshacer_junta_archivada
-        deshacer.archiva(circle, texto, { circles.circle(circle.id) }, { it.isArchived }, { it.updatedAt }) { c, si -> circles.setArchived(c, si) }
+        deshacer.archiva(circle, texto, { circles.circle(circle.id) }, { it.archivedAt }, { it.updatedAt }) { c, fecha -> circles.save(c.copy(archivedAt = fecha)) }
     }
 
     suspend fun cambiaArchivado(holding: Holding): Unit = escritura(::sinPantalla) {
         val texto = if (holding.isArchived) R.string.deshacer_inversion_recuperada else R.string.deshacer_inversion_archivada
-        deshacer.archiva(holding, texto, { investments.holdings.firstOrNull { it.id == holding.id } }, { it.isArchived }, { it.updatedAt }) { h, si ->
-            investments.save(h.copy(archivedAt = ahoraSi(si)))
+        deshacer.archiva(holding, texto, { investments.holdings.firstOrNull { it.id == holding.id } }, { it.archivedAt }, { it.updatedAt }) { h, fecha ->
+            investments.save(h.copy(archivedAt = fecha))
         }
     }
-
-    private fun ahoraSi(si: Boolean): String? = if (si) Instant.now().toString() else null
 
     /**
      * Guarda qué incluye el saldo de [account] (nulo: sin contestar) y da la cuenta guardada. Si falla pero al recargar ya
@@ -477,6 +489,10 @@ class FinanceModel(
             // Aunque falle la recarga, ya no están.
             turns.changed(::list, list.copy(rows = list.rows.filter { it.id !in ids }))
             reloadAll()
+        } catch (e: AppError) {
+            // De varios puede que alguno sí se borrara: al volver las filas, que no vuelva la suya.
+            reloadAll()
+            throw e
         } finally {
             borrando = borrando - ids
         }

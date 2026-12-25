@@ -62,7 +62,10 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
@@ -72,7 +75,7 @@ import com.savethemoney.android.ui.panel.menuAbierto
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
-import java.time.Instant
+import com.savethemoney.android.ui.trasGuardar
 import java.util.UUID
 
 /** Lo que se abre encima de una cuenta. */
@@ -84,6 +87,7 @@ fun Pantalla06(nav: Nav, accountId: String) {
     val session = LocalSession.current
     val finance = session.finance ?: return
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     val account = rememberMientras(accountId, action.busy, finance::account) ?: return NoEncontrado(nav)
     val resources = LocalResources.current
     val contestada = rememberContestada(action)
@@ -109,8 +113,10 @@ fun Pantalla06(nav: Nav, accountId: String) {
                     account, enabled = !action.busy, onImportar = { nav.go(Route.ImportarCsv(account.id)) },
                     onArchivar = {
                         action.run {
-                            finance.cambiaArchivado(account)
-                            if (!account.isArchived) nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(account)
+                                vibra(Vibra.Leve)
+                            }) { if (!account.isArchived) nav.back() }
                         }
                     },
                     onBorrar = { encima = EnCuenta.Borrar },
@@ -215,11 +221,14 @@ private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
     // La lista de la cuenta va por páginas (ORC-85); la del gráfico es aparte.
     val suya = finance.list.accountId == account.id
     val filas = if (suya) finance.list.rows.filter { it.id !in finance.borrando } else emptyList()
-    when {
-        filas.isNotEmpty() -> ListaMovimientos(filas, finance, "cuenta:${account.id}") { m ->
+    SeAbre(filas.takeIf { it.isNotEmpty() }, deGolpe = true) { vistas ->
+        ListaMovimientos(vistas, finance, "cuenta:${account.id}") { m ->
             finance.tappedMovement = m
             nav.go(Route.DetalleMovimiento(m.id))
         }
+    }
+    when {
+        filas.isNotEmpty() -> Unit
         !suya || finance.isLoadingList -> CargandoLista()
         finance.listError == null -> Ayuda(stringResource(R.string.cuenta_todavia_no_hay_movimientos_en_esta))
     }

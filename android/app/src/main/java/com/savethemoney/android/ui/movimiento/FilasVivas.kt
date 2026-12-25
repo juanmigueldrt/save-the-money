@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -126,6 +127,9 @@ fun <T : Any> FilasVivas(
         partida.map { antes -> id(antes).let { it to (hoy[it] ?: antes) } }
     }
     SideEffect { if (alDia) UltimoVisto.apuntaLista(lista, items) }
+    val paso = LocalPaso.current
+    // Si la lista se va y la pantalla no, es que se ha quedado vacía: al volver a tener algo no hay un antes que enseñar.
+    DisposableEffect(lista) { onDispose { if (paso != null && !paso.seVa) UltimoVisto.olvidaLista(lista) } }
 
     var cerradas by remember { mutableStateOf(0) }
     val estado = remember(lista) { EstadoFilas<T>() }

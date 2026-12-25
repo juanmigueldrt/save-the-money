@@ -45,7 +45,6 @@ import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
@@ -54,6 +53,7 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Accion
@@ -214,9 +214,9 @@ fun Pantalla50(nav: Nav) {
                     }
                     Resumen(libro, hoy)
                     val abre = { prestamo: Loan -> capa = CapaPrestado.Acciones(prestamo.id) }
-                    if (libro.open.isNotEmpty()) {
-                        Lista(stringResource(if (libro.open.size == 1) R.string.prestado_pendiente else R.string.prestado_pendientes)) {
-                            FilasVivas(libro.open, { it.id }, lista = "prestado:$suyo", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
+                    SeAbre(libro.open.takeIf { it.isNotEmpty() }) { pendientes ->
+                        Lista(stringResource(if (pendientes.size == 1) R.string.prestado_pendiente else R.string.prestado_pendientes)) {
+                            FilasVivas(pendientes, { it.id }, lista = "prestado:$suyo", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
                                 FilaPrestado(prestamo, hoy) { abre(prestamo) }
                                 // Lo vencido pide hacer algo: sus dos salidas van a la vista. En lo demás, al tocar la fila.
                                 if (prestamo.status(hoy) == LoanStatus.Overdue) {
@@ -231,9 +231,9 @@ fun Pantalla50(nav: Nav) {
                             }
                         }
                     }
-                    if (libro.settled.isNotEmpty()) {
+                    SeAbre(libro.settled.takeIf { it.isNotEmpty() }) { devueltos ->
                         Lista(stringResource(R.string.prestado_ya_devueltos)) {
-                            FilasVivas(libro.settled, { it.id }, lista = "prestado:$suyo:devuelto", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
+                            FilasVivas(devueltos, { it.id }, lista = "prestado:$suyo:devuelto", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
                                 FilaPrestado(prestamo, hoy) { abre(prestamo) }
                             }
                         }

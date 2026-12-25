@@ -27,8 +27,6 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Fab
@@ -42,16 +40,18 @@ import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -63,6 +63,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
     val planning = finance.planning
     val c = Stm.colors
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     val goal = rememberMientras(goalId, action.busy, planning::goal) ?: return NoEncontrado(nav)
     val p = planning.progress(goal)
     val aportes = planning.contributions(goal)
@@ -134,8 +135,10 @@ fun Pantalla23(nav: Nav, goalId: String) {
                     SheetItem(StmIcons.visibilityOff, if (goal.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar)) {
                         opciones = false
                         action.run {
-                            finance.cambiaArchivado(goal)
-                            if (!goal.isArchived) nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(goal)
+                                vibra(Vibra.Leve)
+                            }) { if (!goal.isArchived) nav.back() }
                         }
                     }
                     SheetItem(StmIcons.delete, stringResource(R.string.metas_borrar_meta_y_aportaciones), Stm.colors.error, Stm.colors.error) {

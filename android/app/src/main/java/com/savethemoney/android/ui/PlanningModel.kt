@@ -583,9 +583,6 @@ class PlanningModel(
         return true
     }
 
-    suspend fun setArchived(item: RecurringSeries, archived: Boolean) =
-        save(item.copy(archivedAt = if (archived) Instant.now().toString() else null))
-
     /**
      * Los pagos fijos que crea una importación CSV, en una sola escritura: salir de la pantalla a mitad no deja de guardar
      * los que faltan. Para en el primero que falla, como guardarlos uno a uno.
@@ -625,9 +622,6 @@ class PlanningModel(
         turns.store(::goals, newGoals, turn)
         turns.store(::contributions, newContributions, turn)
     }
-
-    suspend fun setArchived(goal: Goal, archived: Boolean) =
-        save(goal.copy(archivedAt = if (archived) Instant.now().toString() else null))
 
     suspend fun delete(goal: Goal): Unit = escritura(::sinPantalla) {
         service.deleteGoal(goal.id)

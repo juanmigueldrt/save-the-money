@@ -11,6 +11,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.launch
@@ -19,13 +21,15 @@ import kotlin.math.roundToInt
 /**
  * Un hueco que se abre cuando hay [valor] y se cierra cuando deja de haberlo; lo de abajo se aparta a la vez. Mientras se cierra
  * sigue pintando lo último que había, que ya no se lee. Lo que ya estaba al entrar en la pantalla sale abierto, salvo con
- * [alEntrar]: para una fila recién apuntada. Sin movimiento solo se funde. [alCerrarse], cuando ya no se ve.
+ * [alEntrar]: para una fila recién apuntada. Con [deGolpe] solo se cierra: para una lista que llega. Sin movimiento solo se funde.
+ * [alCerrarse], cuando ya no se ve.
  */
 @Composable
 fun <T : Any> SeAbre(
     valor: T?,
     modifier: Modifier = Modifier,
     alEntrar: Boolean = false,
+    deGolpe: Boolean = false,
     alCerrarse: () -> Unit = {},
     contenido: @Composable (T) -> Unit,
 ) {
@@ -40,6 +44,11 @@ fun <T : Any> SeAbre(
     LaunchedEffect(abierto) {
         if (abierto) {
             cerrado = false
+            if (deGolpe) {
+                tinta.snapTo(1f)
+                alto.snapTo(1f)
+                return@LaunchedEffect
+            }
             launch { tinta.funde(1f, Movimiento.normal()) }
             alto.recorre(1f, Movimiento.reacomodo())
             return@LaunchedEffect
@@ -68,8 +77,13 @@ fun <T : Any> SeAbre(
                 val pieza = medible.measure(limites.copy(minHeight = 0))
                 layout(pieza.width, (pieza.height * alto.value).roundToInt().coerceAtLeast(0)) { pieza.place(0, 0) }
             }
-            .then(if (abierto) Modifier else Modifier.clearAndSetSemantics {}),
+            .then(if (abierto) Modifier else Modifier.clearAndSetSemantics {}.sinToques()),
     ) { contenido(pinta) }
+}
+
+/** Lo que se está cerrando ya no se toca: un segundo toque repetiría lo que lo ha cerrado. */
+private fun Modifier.sinToques() = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
 private class Ultimo<T> {

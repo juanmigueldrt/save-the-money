@@ -38,15 +38,17 @@ import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
@@ -58,6 +60,7 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     val planning = finance.planning
     val c = Stm.colors
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     val editando = rememberFila(goalId, action.busy, planning::goal)
     if (goalId != null && editando == null) return NoEncontrado(nav)
     // Identificador de la meta nueva, uno por formulario: reintentar el alta con el mismo no crea otra.
@@ -188,10 +191,14 @@ fun Pantalla24(nav: Nav, goalId: String?) {
                     if (editando.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar),
                     {
                         action.run {
-                            finance.cambiaArchivado(editando)
-                            nav.back()
-                            // Lo archivado se ve en la lista, no en su detalle.
-                            if (!editando.isArchived && (nav.current as? Route.Meta)?.goalId == editando.id) nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(editando)
+                                vibra(Vibra.Leve)
+                            }) {
+                                nav.back()
+                                // Lo archivado se ve en la lista, no en su detalle.
+                                if (!editando.isArchived && (nav.current as? Route.Meta)?.goalId == editando.id) nav.back()
+                            }
                         }
                     },
                     kind = BtnKind.Text,

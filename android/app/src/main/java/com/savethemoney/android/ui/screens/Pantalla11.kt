@@ -62,9 +62,11 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.haLlegadoA
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
@@ -72,7 +74,7 @@ import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
-import java.time.Instant
+import com.savethemoney.android.ui.trasGuardar
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
@@ -89,6 +91,7 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     val finance = LocalSession.current.finance ?: return
     val cards = finance.cards
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     var encima by rememberSaveable { mutableStateOf<Encima?>(null) }
     // De la pantalla y no de la hoja: si se pierde la respuesta, se cierra la hoja y se abre otra vez, sigue siendo el mismo pago.
     val pago = rememberSaveable(saver = PagoDeTarjeta.Saver) { PagoDeTarjeta() }
@@ -108,8 +111,10 @@ fun Pantalla11(nav: Nav, cardId: String?) {
                     enabled = !action.busy,
                     onArchivar = {
                         action.run {
-                            finance.cambiaArchivado(cuenta)
-                            nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(cuenta)
+                                vibra(Vibra.Leve)
+                            })
                         }
                     },
                     onBorrar = { encima = Encima.Borrar },

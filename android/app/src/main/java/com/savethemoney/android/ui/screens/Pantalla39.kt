@@ -40,14 +40,16 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
+import com.savethemoney.android.ui.trasGuardar
 import java.math.BigDecimal
-import java.time.Instant
 import java.util.UUID
 
 /** Lo que se abre encima del formulario de un activo. */
@@ -59,6 +61,7 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     val finance = LocalSession.current.finance ?: return
     val inv = finance.investments
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     val editando = rememberFila(holdingId, action.busy, inv::holding)
     if (holdingId != null && editando == null) return NoEncontrado(nav)
     var nombre by rememberSaveable { mutableStateOf(editando?.name.orEmpty()) }
@@ -145,10 +148,14 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
             if (editando != null) {
                 Boton(stringResource(if (editando.isArchived) R.string.comun_desarchivar else R.string.comun_archivar), {
                     action.run {
-                        finance.cambiaArchivado(editando)
-                        nav.back()
-                        // Lo archivado se ve en la lista, no en su ficha.
-                        if (!editando.isArchived && (nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
+                        nav.trasGuardar({
+                            finance.cambiaArchivado(editando)
+                            vibra(Vibra.Leve)
+                        }) {
+                            nav.back()
+                            // Lo archivado se ve en la lista, no en su ficha.
+                            if (!editando.isArchived && (nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
+                        }
                     }
                 }, Modifier.fillMaxWidth(), TipoBoton.Tarjeta, accion = action)
                 Boton(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { encima = EnActivo.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)

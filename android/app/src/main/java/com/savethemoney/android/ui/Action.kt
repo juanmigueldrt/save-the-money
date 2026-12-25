@@ -120,6 +120,13 @@ class Action(private val scope: CoroutineScope) {
     }
 }
 
+/** Hace [guarda] y vuelve atrás, o hace [luego], salvo que mientras tanto ya se haya salido. */
+suspend fun Nav.trasGuardar(guarda: suspend () -> Unit, luego: () -> Unit = ::back) {
+    val aqui = stack
+    guarda()
+    if (stack === aqui) luego()
+}
+
 /** Lo escrito no vale: no se guarda y se dice en su [campo], si es de uno. */
 fun noVale(texto: String, campo: String? = null): Nothing = throw AppError.InvalidInput(texto, campo)
 

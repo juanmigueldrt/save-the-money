@@ -79,10 +79,10 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
-import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
@@ -224,8 +224,8 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             SeAbreSi(!filtrando && !seleccionando && (cargados.isNotEmpty() || finance.planning.pending.isNotEmpty())) {
                 Box(Modifier.padding(bottom = 12.dp)) { AccesosMovimientos(finance, nav) }
             }
-            when {
-                visibles.isNotEmpty() -> ListaMovimientos(visibles, finance, "movimientos", seleccion = if (seleccionando) elegidos else null) { m ->
+            SeAbre(visibles.takeIf { it.isNotEmpty() }, deGolpe = true) { vistos ->
+                ListaMovimientos(vistos, finance, "movimientos", seleccion = if (seleccionando) elegidos else null) { m ->
                     if (seleccionando) {
                         vibra(Vibra.Leve)
                         elegidos = if (m.id in elegidos) elegidos - m.id else elegidos + m.id
@@ -235,6 +235,9 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
                         tocado = m.id
                     }
                 }
+            }
+            when {
+                visibles.isNotEmpty() -> Unit
                 cargados.isEmpty() && cargando -> CargandoLista()
                 cargados.isEmpty() && finance.listError != null -> EstadoPantalla(
                     Iconos.circleAlert, stringResource(R.string.movimientos_no_llegan), stringResource(R.string.panel_revisa_la_conexion),

@@ -27,6 +27,7 @@ class DeshacerTest {
         var pierdeRespuesta = false
 
         private fun <T> responde(valor: T): T = if (pierdeRespuesta) throw AppError.Network else valor
+        override suspend fun accounts(householdId: String): List<Account> = if (sinRed) throw AppError.Network else real.accounts(householdId)
         override suspend fun goals(householdId: String): List<Goal> = if (sinRed) throw AppError.Network else real.goals(householdId)
         override suspend fun updateGoal(goal: Goal): Goal = if (sinRed) throw AppError.Network else responde(real.updateGoal(goal))
         override suspend fun addMovement(draft: MovementDraft, householdId: String) = responde(real.addMovement(draft, householdId))
@@ -57,6 +58,30 @@ class DeshacerTest {
         assertTrue(finance.archivedAccounts.isEmpty())
         assertFalse(deshacer.hayAviso)
         assertFalse("repetirlo no hace nada", deshacer.deshace())
+    }
+
+    /** Al archivar no llega la recarga: lo cargado no puede seguir diciendo que está sin archivar. */
+    @Test
+    fun deshacerAunqueFalleLaRecarga() = runBlocking {
+        finance.load()
+        val cuenta = cuenta()
+        servidor.sinRed = true
+        finance.cambiaArchivado(cuenta)
+        assertEquals(listOf(cuenta.id), finance.archivedAccounts.map { it.id })
+        assertTrue(deshacer.deshace())
+        assertFalse(servidor.real.accounts("h").single().isArchived)
+    }
+
+    /** La fecha de archivo decide en qué meses cuenta: al deshacer vuelve la que tenía. */
+    @Test
+    fun deshacerUnaRecuperacionDejaLaFechaDeAntes() = runBlocking {
+        finance.load()
+        val hace = "2026-03-01T10:00:00Z"
+        finance.updateAccount(cuenta().copy(archivedAt = hace))
+        finance.cambiaArchivado(finance.archivedAccounts.single())
+        assertTrue(finance.archivedAccounts.isEmpty())
+        assertTrue(deshacer.deshace())
+        assertEquals(hace, finance.archivedAccounts.single().archivedAt)
     }
 
     @Test

@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
@@ -67,6 +68,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -146,8 +148,10 @@ fun Pantalla54(nav: Nav, circleId: String) {
                             Accion(Iconos.eyeOff, stringResource(if (junta.isArchived) R.string.comun_desarchivar else R.string.comun_archivar)) {
                                 capa = null
                                 action.run {
-                                    finance.cambiaArchivado(junta)
-                                    if (!junta.isArchived) nav.back()
+                                    nav.trasGuardar({
+                                        finance.cambiaArchivado(junta)
+                                        vibra(Vibra.Leve)
+                                    }) { if (!junta.isArchived) nav.back() }
                                 }
                             }
                             Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error) { capa = CapaJunta.Borrar }
@@ -199,7 +203,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
                 TuAporte(p, hoy, aportar)
                 TusCuentas(p)
             }
-            if (p.contributions.isNotEmpty()) TusAportes(p.contributions, junta.id, hoy) { capa = CapaJunta.Aporte(it.id) }
+            SeAbre(p.contributions.takeIf { it.isNotEmpty() }) { aportes -> TusAportes(aportes, junta.id, hoy) { capa = CapaJunta.Aporte(it.id) } }
             TuNota(junta) { capa = CapaJunta.Nota }
             Nota(stringResource(R.string.juntas_solo_lo_apunta))
         }

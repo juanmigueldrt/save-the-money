@@ -59,6 +59,7 @@ import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.SelloConseguido
 import com.savethemoney.android.ui.movimiento.haLlegadoA
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
@@ -127,9 +128,11 @@ private fun Metas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     if (ahorro.isNotEmpty()) LlevasAhorrado(ahorro)
     val entrada = recuerdaEntradaDeBloques("ahorro")
     val grupo = @Composable { titulo: Int?, metas: List<GoalProgress> ->
-        if (metas.isNotEmpty()) {
-            if (titulo != null) Rotulo(stringResource(titulo))
-            FilasVivas(metas, { it.goal.id }, lista = "ahorro.metas:$titulo", hueco = Dimens.separacion) { p -> TarjetaMeta(p, entrada) { nav.go(Route.Meta(p.goal.id)) } }
+        SeAbre(metas.takeIf { it.isNotEmpty() }) { suyas ->
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+                if (titulo != null) Rotulo(stringResource(titulo))
+                FilasVivas(suyas, { it.goal.id }, lista = "ahorro.metas:$titulo", hueco = Dimens.separacion) { p -> TarjetaMeta(p, entrada) { nav.go(Route.Meta(p.goal.id)) } }
+            }
         }
     }
     grupo(null, ahorro.filter { !it.isReached })
@@ -150,7 +153,9 @@ private fun Juntas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     val entrada = recuerdaEntradaDeBloques("ahorro.juntas")
     val abre = { p: CircleProgress -> nav.go(Route.Junta(p.circle.id)) }
     val grupo = @Composable { lista: String, juntas: List<CircleProgress> ->
-        if (juntas.isNotEmpty()) FilasVivas(juntas, { it.circle.id }, lista = "ahorro.juntas:$lista", hueco = Dimens.separacion) { p -> TarjetaJunta(p, entrada) { abre(p) } }
+        SeAbre(juntas.takeIf { it.isNotEmpty() }) { suyas ->
+            FilasVivas(suyas, { it.circle.id }, lista = "ahorro.juntas:$lista", hueco = Dimens.separacion) { p -> TarjetaJunta(p, entrada) { abre(p) } }
+        }
     }
     grupo("vivas", vivas)
     Boton(stringResource(R.string.juntas_crear), onCrear, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.plus)

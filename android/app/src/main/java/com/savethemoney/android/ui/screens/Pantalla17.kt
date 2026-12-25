@@ -52,6 +52,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -207,7 +208,9 @@ private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
             }
         }
     }
-    if (debes.isNotEmpty()) GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", debes, { it.id }, "patrimonio.debes") { filaCuenta(it) }
+    SeAbre(debes.takeIf { it.isNotEmpty() }) { suyas ->
+        GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", suyas, { it.id }, "patrimonio.debes") { filaCuenta(it) }
+    }
 }
 
 /** Las filas de «Lo que tienes». */

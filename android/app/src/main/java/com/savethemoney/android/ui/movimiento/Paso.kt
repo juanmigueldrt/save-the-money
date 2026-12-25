@@ -22,10 +22,16 @@ private const val RETRASO_MS = 40
  * El paso de una pantalla a otra. [lado] es 1 al abrir, −1 al volver y 0 si no hay a dónde volver. [conBarra] guarda si la
  * pantalla que se ve lleva la barra de abajo, que no se mueve de una a otra.
  */
-class PasoDePantalla(val visible: AnimatedVisibilityScope, val lado: () -> Int, val conBarra: BooleanArray)
+class PasoDePantalla(val visible: AnimatedVisibilityScope, val lado: () -> Int, val conBarra: BooleanArray) {
+    internal val seVa: Boolean get() = visible.transition.targetState == EnterExitState.PostExit
+}
 
 /** Nulo fuera de la app, donde una pantalla se pinta sola. */
 val LocalPaso = compositionLocalOf<PasoDePantalla?> { null }
+
+/** Si esta pantalla ya se está yendo: lo que enseña no debe cambiar mientras se apaga. */
+@Composable
+fun seVa(): Boolean = LocalPaso.current?.seVa == true
 
 /**
  * La pantalla nueva entra por la derecha y la de antes se apaga hacia la izquierda; al volver, al revés. Sin movimiento, la nueva

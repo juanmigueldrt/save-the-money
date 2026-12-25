@@ -57,6 +57,7 @@ import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
@@ -96,16 +97,11 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
         overlay = form?.let { { HojaConfirmar(it, finance, action, cierra) } },
     ) {
         val pendientes = planning.pending
-        if (pendientes.isEmpty()) {
-            EstadoPantalla(
-                Iconos.circleCheck, stringResource(R.string.pendientes_nada_por_confirmar), stringResource(R.string.pendientes_todo_al_dia),
-                stringResource(R.string.movimientos_ver_movimientos), onClick = { nav.tab(Tab.Movimientos) },
-            )
-        } else {
+        SeAbre(pendientes.takeIf { it.isNotEmpty() }, deGolpe = true) { quedan ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ayuda(stringResource(R.string.pendientes_aun_no_cuentan_en_tus_saldos))
                 StmCard(padding = 0.dp) {
-                    FilasVivas(pendientes, { it.id }, lista = "pendientes", separador = { LineaFila() }) { item ->
+                    FilasVivas(quedan, { it.id }, lista = "pendientes", separador = { LineaFila() }) { item ->
                         FilaPendiente(
                             item, listOfNotNull(Fechas.diaLargo(item.charge.due, hoy), finance.account(item.series.accountId)?.name).joinToString(" · "),
                             iconoCategoria(finance.category(item.series.categoryId)), !action.busy, { elegido = item },
@@ -113,6 +109,12 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
                     }
                 }
             }
+        }
+        if (pendientes.isEmpty()) {
+            EstadoPantalla(
+                Iconos.circleCheck, stringResource(R.string.pendientes_nada_por_confirmar), stringResource(R.string.pendientes_todo_al_dia),
+                stringResource(R.string.movimientos_ver_movimientos), onClick = { nav.tab(Tab.Movimientos) },
+            )
         }
     }
     if (form?.eligeFecha == true) SelectorFecha(form.dia, { form.dia = it }) { form.eligeFecha = false }

@@ -26,6 +26,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** Lo que se iba a deshacer ya no es lo que se guardó: no se toca (docs/decisiones/deshacer.md). */
 class HaCambiado : Exception()
@@ -107,32 +108,22 @@ class Deshacer {
 }
 
 /**
- * Archiva o recupera algo y deja «Deshacer» preparado. [guarda] pone o quita la fecha sobre la versión que recibe; [lee] da lo
- * último que hay cargado, que tras un fallo es lo que hay en el servidor. Lo que otro dispositivo haya cambiado no se toca.
+ * Archiva o recupera algo y deja «Deshacer» preparado. [guarda] escribe otra fecha de archivo sobre la versión que recibe y devuelve
+ * lo guardado; [lee] da lo que hay cargado, que tras un fallo es lo del servidor. Deshacer deja la [fecha] que tenía, y lo que otro
+ * dispositivo haya cambiado no se toca.
  */
-internal suspend fun <T : Any> Deshacer.archiva(
-    cosa: T,
-    @StringRes texto: Int,
-    lee: () -> T?,
-    archivada: (T) -> Boolean,
-    version: (T) -> String?,
-    guarda: suspend (T, Boolean) -> Unit,
-) {
-    val estaba = archivada(cosa)
-    guarda(cosa, !estaba)
+internal suspend fun <T : Any> Deshacer.archiva(cosa: T, @StringRes texto: Int, lee: () -> T?, fecha: (T) -> String?, version: (T) -> String?, guarda: suspend (T, String?) -> T) {
+    val antes = fecha(cosa)
+    val guardada = guarda(cosa, if (antes == null) Instant.now().toString() else null)
     // Archivar no es guardar algo nuevo: la fila no lleva luz.
     Guardado.olvida()
-    val guardada = lee() ?: return olvida()
     ofrece(texto) {
-        val ahora = lee() ?: throw HaCambiado()
-        if (archivada(ahora) == estaba) return@ofrece
-        if (version(ahora) != version(guardada)) throw HaCambiado()
         try {
-            guarda(guardada, estaba)
+            guarda(guardada, antes)
         } catch (e: AppError) {
             // El modelo ha vuelto a leer: puede que se guardara y se perdiera la respuesta, o que lo cambiara otro dispositivo.
             val hay = lee() ?: throw HaCambiado()
-            if (archivada(hay) != estaba) throw if (e is AppError.MovementChanged || version(hay) != version(guardada)) HaCambiado() else e
+            if ((fecha(hay) == null) != (antes == null)) throw if (e is AppError.MovementChanged || version(hay) != version(guardada)) HaCambiado() else e
         }
         Guardado.olvida()
     }
@@ -153,9 +144,8 @@ fun AvisoDeshacer(deshacer: Deshacer) {
         delay(duracion)
         deshacer.olvida()
     }
-    val toca = {
-        scope.launch { vibra(if (deshacer.deshace()) Vibra.Leve else Vibra.Error) }
-        Unit
+    val toca: () -> Unit = {
+        if (!deshacer.ocupado) scope.launch { vibra(if (deshacer.deshace()) Vibra.Leve else Vibra.Error) }
     }
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {

@@ -60,12 +60,15 @@ import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.SeAbreSi
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 
 /** 21 Nuevo o editar pago fijo: tipo, importe, periodicidad, precio de oferta con contador de cargos y avisos. */
 @Composable
@@ -75,6 +78,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     val planning = finance.planning
     val c = Stm.colors
     val action = rememberAction()
+    val vibra = recuerdaVibracion()
     val editando = rememberFila(seriesId, action.busy) { id -> planning.series.firstOrNull { it.id == id } }
     if (seriesId != null && editando == null) return NoEncontrado(nav)
     val base = editando
@@ -286,8 +290,10 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     if (editando.isArchived) stringResource(R.string.form_pago_fijo_reactivar) else stringResource(R.string.form_pago_fijo_archivar_ya_no_se_paga),
                     {
                         action.run {
-                            finance.cambiaArchivado(editando)
-                            nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(editando)
+                                vibra(Vibra.Leve)
+                            })
                         }
                     },
                     kind = BtnKind.Text,

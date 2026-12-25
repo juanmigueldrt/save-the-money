@@ -52,6 +52,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
@@ -117,15 +118,17 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
             if (!conPrecio) Ayuda(stringResource(R.string.activo_apunta_primero_el_precio_de_hoy), Iconos.info)
             Posicion(p)
             val operaciones = inv.trades(h)
-            if (operaciones.isNotEmpty()) {
-                GrupoVivo(stringResource(R.string.activo_operaciones), operaciones, { it.id }, "activo:${h.id}") { op ->
-                    FilaElegir(
-                        stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
-                        dinero(abs(op.cashImpact), h.currency),
-                        Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
-                    ) { borrando = op }
+            SeAbre(operaciones.takeIf { it.isNotEmpty() }) { suyas ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GrupoVivo(stringResource(R.string.activo_operaciones), suyas, { it.id }, "activo:${h.id}") { op ->
+                        FilaElegir(
+                            stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
+                            dinero(abs(op.cashImpact), h.currency),
+                            Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
+                        ) { borrando = op }
+                    }
+                    Ayuda(stringResource(R.string.activo_toca_una_para_borrarla))
                 }
-                Ayuda(stringResource(R.string.activo_toca_una_para_borrarla))
             }
             Ayuda(stringResource(R.string.activo_esto_no_es_asesoramiento_de))
         }

@@ -70,7 +70,6 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoCategoria
-import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
@@ -81,11 +80,13 @@ import com.savethemoney.android.ui.movimiento.TicQueSeDibuja
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.seVa
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -219,6 +220,8 @@ internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, 
     val idCopia = rememberSaveable(m.id) { UUID.randomUUID().toString() }
     val baja = LocalCierraCapa.current ?: cerrar
     val vibra = recuerdaVibracion()
+    // Mientras se guarda lo de otro movimiento, esperan: la hoja no se cierra sin hacer nada.
+    val libre = !action.busy
     fun cambia(cambio: MovementBulkEdit) {
         baja()
         vibra(Vibra.Leve)
@@ -228,21 +231,23 @@ internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, 
         cerrar()
         nav.go(Route.FormMovimiento(movementId = m.id))
     }
-    Accion(Iconos.check, stringResource(if (m.isReviewed) R.string.acciones_movimiento_marcar_sin_revisar else R.string.acciones_movimiento_marcar_revisado)) {
+    Accion(Iconos.check, stringResource(if (m.isReviewed) R.string.acciones_movimiento_marcar_sin_revisar else R.string.acciones_movimiento_marcar_revisado), enabled = libre) {
         cambia(MovementBulkEdit(reviewed = !m.isReviewed))
     }
     Accion(
         if (m.excluded) Iconos.eye else Iconos.eyeOff,
         stringResource(if (m.excluded) R.string.acciones_movimiento_volver_a_contar_en_el_presupuesto else R.string.acciones_movimiento_excluir_del_presupuesto),
+        enabled = libre,
     ) { cambia(MovementBulkEdit(excluded = !m.excluded)) }
     // Duplicar una pata apuntaría solo un lado de la transferencia.
     if (m.transferId == null) {
-        Accion(Iconos.copy, stringResource(R.string.detalle_movimiento_duplicar)) {
+        Accion(Iconos.copy, stringResource(R.string.detalle_movimiento_duplicar), enabled = libre) {
             baja()
             action.run {
-                finance.add(m.toDraft().copy(importHash = null, id = idCopia))
-                vibra(Vibra.Exito)
-                fuera()
+                nav.trasGuardar({
+                    finance.add(m.toDraft().copy(importHash = null, id = idCopia))
+                    vibra(Vibra.Exito)
+                }, fuera)
             }
         }
     }
@@ -252,17 +257,14 @@ internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, 
             nav.go(Route.AplazarCompra(m.accountId, m.id))
         }
     }
-    Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error) {
+    Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error, enabled = libre) {
         if (m.transferId != null) {
             onBorrarTransferencia()
         } else {
             // La lista enseña «Deshacer», se borre desde donde se borre.
             baja()
             vibra(Vibra.Leve)
-            action.run {
-                finance.delete(m)
-                fuera()
-            }
+            action.run { nav.trasGuardar({ finance.delete(m) }, fuera) }
         }
     }
 }
@@ -279,7 +281,7 @@ internal fun sePuedeAplazar(m: Movement, cuenta: Account?): Boolean =
 internal fun rememberMovimiento(id: String, finance: FinanceModel, ocupado: Boolean): Movement? {
     val ultimo = remember(id) { arrayOfNulls<Movement>(1) }
     val actual = finance.movement(id)
-    if (actual != null || !ocupado) ultimo[0] = actual
+    if (actual != null || !(ocupado || seVa())) ultimo[0] = actual
     return ultimo[0]
 }
 

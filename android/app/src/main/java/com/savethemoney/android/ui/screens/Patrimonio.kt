@@ -46,6 +46,7 @@ import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.seVa
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -224,7 +225,7 @@ internal fun Etiqueta(texto: String) = Text(texto, style = StmType.detalle, colo
 internal fun <T : Any> rememberMientras(id: String, ocupado: Boolean, find: (String) -> T?): T? {
     val ultima = remember(id) { mutableListOf<T>() }
     val actual = find(id)
-    if (actual != null || !ocupado) {
+    if (actual != null || !(ocupado || seVa())) {
         ultima.clear()
         if (actual != null) ultima += actual
     }
@@ -236,7 +237,7 @@ internal fun <T : Any> rememberMientras(id: String, ocupado: Boolean, find: (Str
 internal fun <T : Any> rememberFila(id: String?, ocupado: Boolean, find: (String) -> T?): T? {
     val fila = rememberRow(id, find)
     val ultima = remember(id) { mutableListOf<T>() }
-    if (fila != null || !ocupado) {
+    if (fila != null || !(ocupado || seVa())) {
         ultima.clear()
         if (fila != null) ultima += fila
     }

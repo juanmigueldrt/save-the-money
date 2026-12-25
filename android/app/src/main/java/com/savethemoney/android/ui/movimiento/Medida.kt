@@ -50,6 +50,10 @@ object UltimoVisto {
         if (clave != null) listas[clave] = filas
     }
 
+    fun olvidaLista(clave: String?) {
+        listas -= clave ?: return
+    }
+
     fun olvida() {
         valores.clear()
         textos.clear()

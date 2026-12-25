@@ -345,7 +345,8 @@ private fun Orden(turnos: List<String>, mio: Int, cuando: (Int) -> LocalDate, me
     }
     FilasVivas(puestos, { it }, separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { puesto ->
         val i = puestos.indexOf(puesto)
-        val nombre = turnos[i]
+        // Al volver atrás esta lista aún se ve, y puede que ya haya una persona menos.
+        val nombre = turnos.getOrNull(i) ?: return@FilasVivas
         val propio = i == mio
         val quien = if (propio) stringResource(R.string.juntas_tu) else nombre
         val dia = cuando(i)
