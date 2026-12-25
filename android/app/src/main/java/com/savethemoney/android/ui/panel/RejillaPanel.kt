@@ -176,7 +176,7 @@ fun RejillaPanel(
     val seVan = quitadas.toList()
 
     // Al quitar la última, el panel no se acorta de golpe: subiría de un salto.
-    val meta = if (grande) 0f else rects(orden).maxOfOrNull { it.bottom } ?: 0f
+    val meta = rects(orden).maxOfOrNull { it.bottom } ?: 0f
     val suelo = remember { Animatable(meta) }
     LaunchedEffect(meta) { if (meta > suelo.value) suelo.snapTo(meta) else suelo.recorre(meta, Movimiento.reacomodo()) }
 
@@ -312,7 +312,7 @@ fun RejillaPanel(
         val todas = tarjetas.map { it.measure(Constraints(maxWidth = limites.maxWidth)) }
         val puestas = todas.take(orden.size)
         val sitios = if (grande) rejilla.rects(orden.map { it.size }, puestas.map { it.height.toFloat() }) else rects(orden)
-        val fin = maxOf(sitios.maxOfOrNull { it.bottom } ?: 0f, if (grande) 0f else suelo.value)
+        val fin = maxOf(sitios.maxOfOrNull { it.bottom } ?: 0f, suelo.value)
         val fondo = if (!conHueco) null else orden.indexOfFirst { it.id == activo?.id }.takeIf { it >= 0 }?.let { i ->
             medibles.first().measure(Constraints.fixed(sitios[i].width.roundToInt(), sitios[i].height.roundToInt())) to sitios[i].topLeft.round()
         }

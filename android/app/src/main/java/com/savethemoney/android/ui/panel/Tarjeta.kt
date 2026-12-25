@@ -2,7 +2,6 @@ package com.savethemoney.android.ui.panel
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -165,21 +165,25 @@ fun Tarjeta(
         val clave = marco.size to cara.tipo
         val vistas = remember { HashMap<Pair<WidgetSize, TipoCara>, Dentro>() }
         vistas[clave] = Dentro(cara, marco)
-        AnimatedContent(
-            clave, Modifier.fillMaxWidth().let { if (marco.grande) it else it.weight(1f) }.let { if (llega) it.asoma() else it },
-            transitionSpec = {
-                val tamano = initialState.first != targetState.first
-                val sale: FiniteAnimationSpec<Float> = if (sinMovimiento()) Movimiento.fundido() else if (tamano) tween(80) else Movimiento.rapido()
-                val entra: FiniteAnimationSpec<Float> = if (sinMovimiento()) Movimiento.fundido() else if (tamano) tween(160, 80) else Movimiento.rapido()
-                fadeIn(entra) togetherWith fadeOut(sale) using null
-            },
-            label = "dentro",
-        ) { cual ->
-            val dentro = if (cual == clave) Dentro(cara, marco) else vistas.getValue(cual)
+        val pinta = @Composable { dentro: Dentro ->
             Column(Modifier.fillMaxWidth().let { if (dentro.marco.grande) it else it.fillMaxHeight() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.seFunde(mandos != null, Movimiento.normal())) { Cabecera(dentro.cara, dentro.marco, mandos, abre != null) }
                 dentro.cara.contenido(this)
             }
+        }
+        val sitio = Modifier.fillMaxWidth().let { if (marco.grande) it else it.weight(1f) }.let { if (llega) it.asoma() else it }
+        // Sin movimiento, `AnimatedContent` acaba en el primer fotograma y no se ve el fundido.
+        if (sinMovimiento()) {
+            Box(sitio.seFunde(clave)) { key(clave) { pinta(Dentro(cara, marco)) } }
+        } else {
+            AnimatedContent(
+                clave, sitio,
+                transitionSpec = {
+                    val tamano = initialState.first != targetState.first
+                    fadeIn(if (tamano) tween(160, 80) else Movimiento.rapido()) togetherWith fadeOut(if (tamano) tween(80) else Movimiento.rapido()) using null
+                },
+                label = "dentro",
+            ) { cual -> pinta(if (cual == clave) Dentro(cara, marco) else vistas.getValue(cual)) }
         }
     }
 }

@@ -3,7 +3,6 @@ package com.savethemoney.android.ui.panel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -90,6 +89,7 @@ import com.savethemoney.android.data.Dashboard
 import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
+import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
@@ -122,6 +122,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
@@ -179,22 +180,20 @@ fun BoxScope.HojaTarjeta(
         LaunchedEffect(yaNoEsta) { if (yaNoEsta) cierra() }
         // Mientras se cierra no se puede elegir otra vez.
         var elegido by remember { mutableStateOf(false) }
-        AnimatedContent(
-            eligiendo,
-            transitionSpec = {
-                val quieto = sinMovimiento()
-                fadeIn(if (quieto) Movimiento.fundido() else Movimiento.rapido()) togetherWith fadeOut(if (quieto) Movimiento.fundido() else Movimiento.toque()) using
-                    SizeTransform { _, _ -> if (quieto) snap() else Movimiento.reacomodo() }
-            },
-            label = "hoja",
-        ) { aDonde ->
+        // La lista de paneles sale donde se acaba de tocar: un doble toque no elige ninguno.
+        var listo by remember { mutableStateOf(false) }
+        LaunchedEffect(eligiendo) {
+            if (eligiendo) delay(DOBLE_TOQUE_MS)
+            listo = eligiendo
+        }
+        CambiaDeAlto(eligiendo) { aDonde ->
             if (aDonde) {
                 Column {
                     destinos.forEach { panel ->
                         FilaPanel(
                             panel, abierto = false,
                             Modifier.tap(StmShapes.interior) {
-                                if (!elegido) {
+                                if (listo && !elegido) {
                                     elegido = true
                                     vibra(Vibra.Seleccion)
                                     onPasar(panel)
@@ -228,6 +227,20 @@ fun BoxScope.HojaTarjeta(
             }
         }
     }
+}
+
+private const val DOBLE_TOQUE_MS = 300L
+
+/** Lo de dentro de una hoja se cambia por otra cosa y la hoja va hasta su alto. */
+@Composable
+private fun CambiaDeAlto(cual: Boolean, contenido: @Composable (Boolean) -> Unit) {
+    // Sin movimiento, `AnimatedContent` acaba en el primer fotograma y no se ve el fundido.
+    if (sinMovimiento()) return Box(Modifier.seFunde(cual)) { contenido(cual) }
+    AnimatedContent(
+        cual,
+        transitionSpec = { fadeIn(Movimiento.rapido()) togetherWith fadeOut(Movimiento.toque()) using SizeTransform { _, _ -> Movimiento.reacomodo() } },
+        label = "hoja",
+    ) { contenido(it) }
 }
 
 @Composable
@@ -351,6 +364,8 @@ fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable Column
         }
     }
     if (!expanded && !puesto) return
+    // Bloqueada, el menú (otra ventana) no se pinta: quedaría por encima de la tapa y se podría tocar.
+    if (Bloqueo.app.bloqueada) return
     val separa = with(LocalDensity.current) { 6.dp.roundToPx() }
     val sitio = remember(separa) { BajoSuBoton(separa) }
     Popup(sitio, onDismiss, PopupProperties(focusable = expanded)) {
