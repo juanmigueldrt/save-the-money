@@ -22,7 +22,7 @@ Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, 
 
 «Deshacer» suelta primero el cargo y borra después el movimiento. Si lo segundo falla, la app los vuelve a emparejar; si no puede (un pago adelantado más de 5 días), recuerda el movimiento y lo borra antes de volver a pagarlo, también si entretanto cambia de día. Eso no sobrevive a cerrar la app: entonces el movimiento sigue en la lista y se borra a mano. Quitar ese resto pide una función del servidor que haga las dos cosas a la vez.
 
-Un cargo pagado lleva siempre el importe de su movimiento, si tiene el mismo signo que el previsto, y al volver a «por pagar» recupera el previsto (ORC-465). Lo hace la base con dos disparadores, igual al pagarlo a mano, al emparejarlo, si después cambia el importe del movimiento y con las apps sin actualizar. El previsto queda en `expected_minor`, que las apps no leen. Si cambia el importe de un cargo por pagar, ese es el nuevo previsto. Si se borra el movimiento, el cargo se queda como estaba (ORC-490). Al cambiar de día un pago de una vez ya pagado, el cargo del día nuevo se lleva el previsto del viejo y el importe del movimiento.
+Un cargo pagado lleva siempre el importe de su movimiento, si tiene el mismo signo que el previsto, y al volver a «por pagar» recupera el previsto (ORC-465). Lo hace la base con dos disparadores, igual al pagarlo a mano, al emparejarlo, si después cambia el importe del movimiento y con las apps sin actualizar. El previsto queda en `expected_minor`, que las apps leen para enseñarlo al devolver un pago a «por pagar» (ORC-490). Si cambia el importe de un cargo por pagar, ese es el nuevo previsto. Si se borra el movimiento, el cargo vuelve a «por pagar», salvo al borrar la cuenta entera (ORC-490, abajo). Al cambiar de día un pago de una vez ya pagado, el cargo del día nuevo se lleva el previsto del viejo y el importe del movimiento.
 
 ## Pago de una vez
 
@@ -34,7 +34,7 @@ Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
 `20261224090000_orc447_un_solo_paso.sql` cierra en el servidor lo que las apps hoy hacen en varias llamadas. **Las apps aún no la usan:** lo harán cuando esté en la base real.
 
-- **`undo_recurring_charge(movement)`** suelta el cargo y borra su movimiento en una transacción. Recibe el movimiento y no el cargo, porque el pago puede haber cambiado de día en otro dispositivo. Devuelve el cargo, ya por pagar. Si el movimiento ya no existe, no hace nada y no devuelve filas: la app vuelve a leer los cargos. Si existe pero ningún cargo lo tiene, no lo borra: `STM05`.
+- **`undo_recurring_charge`** («Deshacer» un pago recién marcado): desde ORC-490 lleva la versión leída del movimiento y hace lo mismo que devolver el pago a «por pagar». Está abajo, en «Devolver a «por pagar» (ORC-490)».
 - **Cambiar de día un pago de una vez** mueve su cargo en la misma transacción que guarda el pago (`private.move_one_off_charge`, un trigger). No hay función nueva: con una aparte, otro dispositivo podría ver el pago en su día nuevo, por pagar, antes de que llegara la segunda llamada.
   - Pagado: el cargo del día nuevo queda confirmado con el mismo movimiento y su importe.
   - Sin pagar: la app lo apunta en el día nuevo cuando toca, con el importe de ahora.
@@ -44,6 +44,41 @@ Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 Queda un caso: el pago aún no tiene cargo, cambia de día, y otro dispositivo que no lo ha leído lo paga en el día anterior. Sale pagado allí y por pagar en el nuevo.
 
 **Orden de despliegue.** Con la migración aplicada, una app que no vuelva a leer los cargos después de guardar enseña el pago en el día anterior hasta la siguiente carga. iPhone y Mac ya los leen antes de mover nada, así que valen con el servidor de antes y con el nuevo. Android tiene que hacer lo mismo antes de aplicarla.
+
+
+## Devolver a «por pagar» (ORC-490)
+
+Decisión del dueño, 25 de diciembre: un pago que la app dio por pagado y no lo está se puede devolver a «por pagar». Los textos y las pantallas son los aprobados en ORC-490. `20261224130000_orc490_por_pagar.sql` lo hace en el servidor, así que vale en las tres apps y también con una versión de antes.
+
+### Lo que se guarda
+
+- **`recurring_charges.movement_origin`**: de dónde salió el movimiento que paga el cargo. `created`: lo apuntó la app al marcarlo (`confirm_recurring_charge`). `matched`: ya estaba (del CSV o a mano) y se emparejó. `null`: sin movimiento, o pagado antes de este cambio, cuando no se guardaba. Lo pone la base; las apps lo leen y no lo escriben. Con `null` no se dice por qué se unieron y el movimiento nunca se borra.
+- **`recurring_charge_rejections`** (`series_id`, `transaction_id`): los movimientos que una persona ha dicho que no son de ese pago. Vale para todos los cargos del pago, también si cambia de día. Es de quien lo rechaza (RLS como los cargos: nadie más lo ve ni lo cambia). Las apps lo leen para no proponer ese emparejado; se escribe con las funciones de abajo.
+- **El servidor no acepta unirlos:** si un cargo de ese pago se enlaza con un movimiento rechazado, por cualquier camino (`update_recurring_charge`, un `update` directo, una app sin actualizar), falla con `STM09`. Otro movimiento sí puede pagarlo. Las apps no avisan de `STM09`: quitan ese emparejado y siguen.
+
+### Funciones
+
+Las tres corren con los permisos de quien llama: el RLS decide, así que nadie toca un cargo ni un movimiento de otra persona, tampoco del mismo hogar. Cada una es una sola transacción: queda hecho entero o no queda nada. Devuelven los cargos que han cambiado, para que la app los ponga sin volver a leer todo.
+
+- **`unpay_recurring_charge(charge uuid, movement uuid, seen timestamptz) returns setof recurring_charges`.** Devuelve a «por pagar» el cargo `charge`, que la persona vio pagado con `movement` (nulo si estaba «Pagado, sin movimiento») en la versión `seen` (`updated_at` del movimiento, tal cual llegó; nulo si no hay movimiento).
+  - El cargo queda pendiente, sin movimiento y con el previsto (`expected_minor`).
+  - Si `movement_origin` es `created`, borra el movimiento («No está pagado»). Si no, el movimiento se queda en su sitio, el saldo no cambia y queda rechazado para ese pago («No es este movimiento»).
+  - Si el pago cambió de día después de pagarse (el día del cargo ya no es un día del pago), sale por pagar en su día nuevo y el viejo se salta, con la regla de ORC-497 para un solo cargo (`20261224120000_orc497_cambio_de_dia.sql`): si su periodo ya tiene otro pago, se salta y no se muda; si queda archivado y su día nuevo no ha llegado, se queda donde está.
+  - Repetir la llamada ya hecha devuelve el cargo como quedó y no hace nada más.
+  - `STM05`: el movimiento ha cambiado (otra versión), o el cargo ya no está pagado con ese movimiento (otro dispositivo lo cambió). No se suelta ni se borra nada. Es el aviso de siempre: «Esto ha cambiado en otro dispositivo…», y la app vuelve a leer los cargos.
+  - `P0002`: el cargo no existe o no es tuyo.
+- **`undo_recurring_charge(movement uuid, seen timestamptz) returns setof recurring_charges`.** «Deshacer» un pago recién marcado: lo mismo que `unpay_recurring_charge` con el cargo que tiene ese movimiento, que se busca por el movimiento porque el pago puede haber cambiado de día en otro dispositivo. Sustituye a `undo_recurring_charge(movement)` de ORC-447, que ninguna app usa todavía y se borra: ahora, si el movimiento ha cambiado, no se borra y sale `STM05`, como en el resto de «Deshacer». Si el movimiento ya no existe no devuelve filas: la app vuelve a leer los cargos.
+- **`relink_recurring_charge(charge uuid, movement uuid, created boolean) returns setof recurring_charges`.** El «Deshacer» de las dos cosas de arriba y del borrado de un movimiento: quita el rechazo de `movement` para ese pago y vuelve a pagar el cargo con él, con el importe del movimiento. `created` es verdadero si el movimiento es el que apuntó la app al marcarlo y se apunta otra vez al deshacer (con otro id): así queda `created` y «No está pagado» lo vuelve a borrar. Si el pago había vuelto en su día nuevo, el cargo vuelve a su día y el nuevo se salta otra vez.
+  - El cargo tiene que estar por pagar o saltado y sin movimiento. Repetirla ya hecha devuelve el cargo.
+  - `STM05`: el cargo está pagado con otro movimiento. `P0002`: el cargo o el movimiento no existen o no son tuyos.
+
+### Al borrar un movimiento
+
+- **Al borrar el movimiento que paga un cargo, el cargo vuelve a «por pagar»**, con el previsto y, si cambió de día, en su día nuevo, igual que arriba. Lo hace un disparador de `transactions`: vale al borrar uno, varios o una transferencia, y desde cualquier app. Su «Deshacer» apunta otra vez el movimiento (con otro id) y llama a `relink_recurring_charge`.
+- **Al borrar la cuenta entera, no:** sus movimientos se borran en cascada y sus cargos siguen pagados, sin movimiento. Si no, volverían como vencidos todos los de antes. Tampoco al borrar a una persona o un hogar.
+- **Los que ya están «Pagado, sin movimiento» no cambian solos:** puede que estén pagados. Se devuelven con `unpay_recurring_charge` y `movement` nulo.
+
+`confirm_recurring_charge` no cambia de firma; ahora guarda `movement_origin = created`. Emparejar sigue siendo `update_recurring_charge` (o el `update` de las apps de antes), y guarda `matched`.
 
 ## PDF de pagos
 
