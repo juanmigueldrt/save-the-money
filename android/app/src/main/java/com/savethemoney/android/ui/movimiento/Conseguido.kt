@@ -32,13 +32,12 @@ private const val RAYITAS = 6
 private const val RAYITAS_MS = 600L
 
 /**
- * Una meta que se consigue: al pasar [hecho] a verdadero, el dibujo crece un poco y vuelve, le salen unas rayitas a mano y el
- * móvil vibra. Una sola vez; si ya estaba conseguida al entrar, no hace nada.
+ * Una meta que se consigue: al pasar [hecho] a verdadero, el dibujo crece un poco y vuelve, le salen unas rayitas a mano. Una
+ * sola vez; si ya estaba conseguida al entrar, no hace nada. No vibra: ya lo ha hecho el botón al guardar, y lo de fuera no vibra.
  */
 @Composable
 fun Celebra(hecho: Boolean, modifier: Modifier = Modifier, dibujo: @Composable () -> Unit) {
     val color = Stm.tokens.texto
-    val vibra = recuerdaVibracion()
     val anterior = remember { arrayOf(hecho) }
     val escala = remember { Animatable(1f) }
     // Cada rayita se ve de [cola] a [punta]: sale del dibujo y se borra por el mismo lado.
@@ -53,7 +52,6 @@ fun Celebra(hecho: Boolean, modifier: Modifier = Modifier, dibujo: @Composable (
             tinta.snapTo(0f)
             return@LaunchedEffect
         }
-        vibra(Vibra.Exito)
         cola.snapTo(0f)
         if (sinMovimiento()) {
             punta.snapTo(1f)
