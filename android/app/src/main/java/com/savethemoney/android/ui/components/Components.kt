@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.components
 
+import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -99,8 +100,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -156,6 +159,7 @@ import com.savethemoney.android.ui.theme.StmType
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
@@ -626,11 +630,12 @@ fun FilledField(
     val focus = remember { FocusRequester() }
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
     val accent by recuerdaColor(if (error) c.error else if (focused) Stm.tokens.foco else c.outline)
-    Column(modifier.traeSiFalta(error)) {
+    Column(modifier.traeSiFalta(error, focus.takeIf { onValueChange != null })) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(StmShapes.interior)
                 .background(c.surfaceContainerLowest)
                 .border(if (focused || error) 2.dp else 1.dp, accent, StmShapes.interior)
+                .then(if (onClick == null) Modifier else Modifier.semantics { campoMal(supporting.takeIf { error }) })
                 .tap(onClick = onClick)
                 .escribeAlTocar(focus, onValueChange != null && onClick == null)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -642,7 +647,7 @@ fun FilledField(
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = StmType.bodySmall, color = if (error) c.error else c.onSurfaceVariant)
-                FieldText(value, onValueChange, keyboard, false, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused })
+                FieldText(value, onValueChange, keyboard, false, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }.semantics { campoMal(supporting.takeIf { error }) })
             }
             if (suffix != null) Text(suffix, style = StmType.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
             if (trailing != null) {
@@ -679,7 +684,7 @@ fun OutlinedField(
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
     val accent by recuerdaColor(if (error) c.error else if (focused) Stm.tokens.foco else c.outline)
     val shape = StmShapes.interior
-    Column(modifier.traeSiFalta(error)) {
+    Column(modifier.traeSiFalta(error, focus.takeIf { onValueChange != null })) {
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).border(BorderStroke(if (focused || error) 2.dp else 1.dp, accent), shape)
@@ -693,7 +698,7 @@ fun OutlinedField(
                 }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty() && placeholder != null) Text(placeholder, style = StmType.bodyLarge, color = c.onSurfaceVariant)
-                    FieldText(value, onValueChange, keyboard, password, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused })
+                    FieldText(value, onValueChange, keyboard, password, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }.semantics { campoMal(supporting.takeIf { error }) })
                 }
                 if (trailing != null) {
                     Box(Modifier.size(40.dp).tap(CircleShape, onClick = onTrailing), contentAlignment = Alignment.Center) {
@@ -772,12 +777,41 @@ private fun Supporting(text: String, error: Boolean) {
     )
 }
 
-/** Al salir su error, y cada vez que se intenta guardar con él, la pantalla va hasta el campo si no se ve. */
+/**
+ * Al salir su error, y cada vez que se intenta guardar con él, la pantalla va hasta el campo si no se ve. Con TalkBack, además, el
+ * foco va a [pide], el campo en el que se escribe; sin él no, para que no se abra el teclado solo.
+ */
 @Composable
-internal fun Modifier.traeSiFalta(error: Boolean): Modifier {
+internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null): Modifier {
     val sitio = remember { BringIntoViewRequester() }
-    LaunchedEffect(error, fallosDeCampo) { if (error) sitio.bringIntoView() }
+    val contexto = LocalContext.current
+    val foco = LocalFocusManager.current
+    // Los intentos ya vistos: un aviso que sale al escribir en otro campo no se lleva el foco.
+    val vistos = remember { intArrayOf(fallosDeCampo) }
+    LaunchedEffect(error, fallosDeCampo) {
+        val intento = fallosDeCampo != vistos[0]
+        vistos[0] = fallosDeCampo
+        if (!error) return@LaunchedEffect
+        sitio.bringIntoView()
+        if (pide != null && intento && contexto.conLector()) {
+            // Al pulsar «Guardar» el campo puede seguir con el foco del teclado: hay que soltarlo, y que se note, para que TalkBack vuelva.
+            foco.clearFocus()
+            delay(SUELTA_FOCO_MS)
+            pide.requestFocus()
+        }
+    }
     return bringIntoViewRequester(sitio)
+}
+
+/** Compose avisa a TalkBack de los cambios cada 100 ms: soltar y volver a coger el foco antes no se notaría. */
+private const val SUELTA_FOCO_MS = 200L
+
+/** Si hay un lector de pantalla con el que se explora tocando, como TalkBack. */
+private fun Context.conLector() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
+/** El campo está mal, por [motivo]: TalkBack lo dice al llegar a él. */
+internal fun SemanticsPropertyReceiver.campoMal(motivo: String?) {
+    if (motivo != null) error(motivo)
 }
 
 // ───────────────────────── Contenedores y listas ─────────────────────────
@@ -1134,7 +1168,7 @@ fun BoxScope.StmDialog(
 @Composable
 fun duracionDeAviso(conBoton: Boolean = false): Long {
     val recomendado = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(6_000, containsText = true, containsControls = conBoton) ?: 6_000
-    val lector = LocalContext.current.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    val lector = LocalContext.current.conLector()
     return if (lector) maxOf(recomendado, 30_000) else recomendado
 }
 

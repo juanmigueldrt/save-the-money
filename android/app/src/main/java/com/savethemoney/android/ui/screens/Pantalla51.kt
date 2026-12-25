@@ -57,6 +57,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
@@ -161,7 +162,7 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val linea by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
-    Column(Modifier.traeSiFalta(error != null), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.traeSiFalta(error != null, pide), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Box(Modifier.fillMaxWidth()) {
             if (valor.isEmpty()) Text(Money.format(0, options = Money.Display.Standard), Modifier.clearAndSetSemantics {}, style = StmType.cifraEnorme, color = t.texto2, maxLines = 1)
@@ -171,7 +172,10 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
                     campo = it
                     if (it.text != valor) onValueChange(it.text)
                 },
-                Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
+                Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
+                    contentDescription = etiqueta
+                    campoMal(error)
+                },
                 singleLine = true, textStyle = StmType.cifraEnorme.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
             )

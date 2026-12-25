@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -61,6 +63,7 @@ import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.iconoCategoria
@@ -189,33 +192,41 @@ internal fun SinCargar(titulo: String, budgets: BudgetModel, action: Action, nav
 
 /** Una categoría y su límite. Vacío, no tiene. */
 @Composable
-private fun FilaLimite(categoria: BudgetCategory, valor: String, error: String?, onChange: (String) -> Unit) = Column(Modifier.traeSiFalta(error != null)) {
-    val t = Stm.tokens
-    val borde by recuerdaColor(if (error != null) t.error else t.bordeControl)
-    val lee = stringResource(R.string.editar_presupuesto_limite_de, categoria.name)
-    val campo = @Composable { m: Modifier ->
-        BasicTextField(
-            valor, onChange, m.semantics { contentDescription = lee }, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(t.texto),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
-            decorationBox = { dentro ->
-                Box(Modifier.heightIn(min = 48.dp).border(if (error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (valor.isEmpty()) Text(stringResource(R.string.editar_presupuesto_sin_limite), Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2)
-                    dentro()
-                }
-            },
-        )
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        StmIcon(iconoCategoria(categoria), t.texto)
-        if (letraGrande()) {
-            Column(Modifier.weight(1f)) {
-                Text(categoria.name, style = StmType.cuerpo, color = t.texto)
-                campo(Modifier.fillMaxWidth())
-            }
-        } else {
-            Text(categoria.name, Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
-            campo(Modifier.width(120.dp))
+private fun FilaLimite(categoria: BudgetCategory, valor: String, error: String?, onChange: (String) -> Unit) {
+    val pide = remember { FocusRequester() }
+    Column(Modifier.traeSiFalta(error != null, pide)) {
+        val t = Stm.tokens
+        val borde by recuerdaColor(if (error != null) t.error else t.bordeControl)
+        val lee = stringResource(R.string.editar_presupuesto_limite_de, categoria.name)
+        val campo = @Composable { m: Modifier ->
+            BasicTextField(
+                valor, onChange,
+                m.focusRequester(pide).semantics {
+                    contentDescription = lee
+                    campoMal(error)
+                },
+                textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(t.texto),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
+                decorationBox = { dentro ->
+                    Box(Modifier.heightIn(min = 48.dp).border(if (error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                        if (valor.isEmpty()) Text(stringResource(R.string.editar_presupuesto_sin_limite), Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2)
+                        dentro()
+                    }
+                },
+            )
         }
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            StmIcon(iconoCategoria(categoria), t.texto)
+            if (letraGrande()) {
+                Column(Modifier.weight(1f)) {
+                    Text(categoria.name, style = StmType.cuerpo, color = t.texto)
+                    campo(Modifier.fillMaxWidth())
+                }
+            } else {
+                Text(categoria.name, Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
+                campo(Modifier.width(120.dp))
+            }
+        }
+        LoQueFalta(error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
     }
-    LoQueFalta(error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
 }

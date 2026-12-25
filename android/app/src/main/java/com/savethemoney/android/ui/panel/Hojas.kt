@@ -80,6 +80,7 @@ import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.components.traeSiFalta
@@ -427,7 +428,7 @@ fun CampoNombre(
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val borde by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
-    Column(modifier.traeSiFalta(error != null)) {
+    Column(modifier.traeSiFalta(error != null, pide)) {
         Text(etiqueta, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(StmShapes.interior).background(t.superficie)
@@ -441,7 +442,10 @@ fun CampoNombre(
                     campo = it
                     if (it.text != valor) onValueChange(it.text)
                 },
-                Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
+                Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
+                    contentDescription = etiqueta
+                    campoMal(error)
+                },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 // En una nota, la tecla de acción cambia de línea.
                 keyboardOptions = if (clave) {

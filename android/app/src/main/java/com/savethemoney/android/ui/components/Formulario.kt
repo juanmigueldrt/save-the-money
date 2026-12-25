@@ -148,7 +148,7 @@ fun FilaElegir(
     onClick: () -> Unit,
 ) = Column(Modifier.traeSiFalta(error != null)) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics { campoMal(error) }.tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)
@@ -232,7 +232,10 @@ fun FilaEscribir(
                     if (it.text != valor) onValueChange(it.text)
                 },
                 Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }
-                    .semantics { contentDescription = if (detalle == null) nombre else "$nombre. $detalle" },
+                    .semantics {
+                        contentDescription = if (detalle == null) nombre else "$nombre. $detalle"
+                        campoMal(error)
+                    },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = lado), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default),
             )
@@ -246,7 +249,7 @@ fun FilaEscribir(
     }
     Column(
         // Tocar el nombre también lleva al campo. TalkBack ya llega a él directamente.
-        Modifier.fillMaxWidth().traeSiFalta(error != null).pointerInput(Unit) { detectTapGestures { pide.requestFocus() } }.padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().traeSiFalta(error != null, pide).pointerInput(Unit) { detectTapGestures { pide.requestFocus() } }.padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (grande) {
