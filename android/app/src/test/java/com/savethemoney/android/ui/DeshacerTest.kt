@@ -63,6 +63,22 @@ class DeshacerTest {
         assertFalse("repetirlo no hace nada", deshacer.deshace())
     }
 
+    /** El aviso se lee una vez; uno nuevo, o que «Deshacer» falle, se vuelve a leer (ORC-513). */
+    @Test
+    fun cadaAvisoSeLeeUnaVez() = runBlocking {
+        conMeta()
+        finance.cambiaArchivado(meta)
+        assertFalse(deshacer.leido)
+        deshacer.leido = true
+        servidor.sinRed = true
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.SinConexion, deshacer.fallo)
+        assertFalse("el fallo es otro aviso", deshacer.leido)
+        deshacer.leido = true
+        deshacer.avisa(R.string.deshacer_cuenta_archivada)
+        assertFalse(deshacer.leido)
+    }
+
     /** Al archivar no llega la recarga: lo cargado no puede seguir diciendo que está sin archivar. */
     @Test
     fun deshacerAunqueFalleLaRecarga() = runBlocking {

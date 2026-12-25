@@ -7,6 +7,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 // Recurring.swift, Goals.swift, Reminders.swift y la parte flexible de Tracking.swift de STMCore.
 
@@ -113,9 +114,8 @@ data class RecurringSeries(
     /** Lo que supone al mes en promedio (una cuota anual de 120 € son 10 € al mes). */
     val monthlyAmount: Long get() = recurrence.monthly(amountMinor)
 
-    /** Lo que supone al mes desde ese día: con la oferta si el próximo cargo aún va a precio de oferta. */
-    fun monthlyAmount(day: LocalDate): Long {
-        val next = nextDue(day)
+    /** Lo que supone al mes si su próximo cargo es [next]: con la oferta si ese aún va a precio de oferta. */
+    fun monthlyAmount(next: LocalDate?): Long {
         val intro = introMinor
         if (!hasIntro || next == null || !isIntro(next) || intro == null) return monthlyAmount
         return recurrence.monthly(intro)
@@ -179,34 +179,15 @@ data class RecurringSeries(
     }
 }
 
-/** Un cargo concreto que está por venir. */
-data class UpcomingCharge(val series: RecurringSeries, val due: LocalDate) {
-    val amount: Long get() = series.amountOn(due)
-}
-
-/** Cargos de las series activas entre hoy y dentro de [days] días, por fecha. */
-fun List<RecurringSeries>.upcoming(today: LocalDate, days: Long = 30): List<UpcomingCharge> =
-    filter { !it.isArchived }
-        .flatMap { s -> s.occurrences(today, today.plusDays(days)).map { UpcomingCharge(s, it) } }
-        .sortedWith(compareBy({ it.due }, { it.series.name }))
-
-/**
- * Lo que se pagará (o cobrará) en los próximos 12 meses con las series activas de esos tipos:
- * cuenta cada cargo con su precio real (oferta incluida) y respeta la fecha de fin.
- */
-fun List<RecurringSeries>.yearlyTotal(kinds: Set<RecurringKind>, from: LocalDate): Long {
-    val end = from.plusMonths(12).minusDays(1)
-    return filter { !it.isArchived && it.kind in kinds }.sumOf { s -> s.occurrences(from, end).sumOf(s::amountOn) }
-}
-
 /**
  * Lo que suman al mes las series activas de ese tipo. Cuenta una serie si empezó en el mes de [day]
- * o antes (aunque sea después de [day]) y no terminó antes de [day].
+ * o antes (aunque sea después de [day]) y no terminó antes de [day]. [next]: su próximo cargo; sin él, el del calendario,
+ * esté pagado o no.
  */
-fun List<RecurringSeries>.monthlyTotal(kind: RecurringKind, day: LocalDate): Long {
+fun List<RecurringSeries>.monthlyTotal(kind: RecurringKind, day: LocalDate, next: (RecurringSeries) -> LocalDate? = { it.nextDue(day) }): Long {
     val monthEnd = day.withDayOfMonth(day.lengthOfMonth())
     return filter { !it.isArchived && it.kind == kind && !it.startDay.isAfter(monthEnd) && it.endDay?.isBefore(day) != true }
-        .sumOf { it.monthlyAmount(day) }
+        .sumOf { it.monthlyAmount(next(it)) }
 }
 
 @Serializable
@@ -341,6 +322,7 @@ class FlexBudget(report: BudgetReport, series: List<RecurringSeries>, today: Loc
     init {
         val start = report.period.start
         val active = series.filter { !it.isArchived && it.kind != RecurringKind.Income }
+        // Lo que se aparta en todo el periodo: lo ya pagado también cuenta, y por eso no se miran los cargos.
         fixed = active.monthlyTotal(RecurringKind.Subscription, start) + active.monthlyTotal(RecurringKind.Essential, start)
         val fixedCategories = active.mapNotNull { it.categoryId }.toSet()
         var fijo = 0L
@@ -371,17 +353,22 @@ object ReminderPlanner {
 
     fun id(seriesId: String, due: LocalDate): String = "$PREFIX$seriesId.$due"
 
-    /** Como en iOS, que guarda 64 avisos: 20 de pagos fijos, 10 de tarjetas, 10 de aportaciones y hasta 24 de hábito. */
-    fun plan(series: List<RecurringSeries>, today: LocalDate, horizonDays: Long = 45, limit: Int = 20, hour: Int = 9): List<PlannedReminder> {
+    /**
+     * Solo de lo que está por pagar ([PaymentSchedule]). Como en iOS, que guarda 64 avisos: 20 de pagos fijos, 10 de tarjetas, 10 de
+     * aportaciones y hasta 24 de hábito.
+     */
+    fun plan(
+        series: List<RecurringSeries>, charges: List<RecurringCharge>, today: LocalDate, horizonDays: Long = 45, limit: Int = 20, hour: Int = 9,
+    ): List<PlannedReminder> {
         val end = today.plusDays(horizonDays)
         val result = mutableListOf<PlannedReminder>()
         for (item in series) {
             if (item.isArchived) continue
             val before = item.remindDaysBefore ?: continue
-            for (due in item.occurrences(today, end.plusDays(before.toLong()))) {
-                val fire = due.minusDays(before.toLong())
-                if (fire.isBefore(today) || fire.isAfter(end)) continue
-                result += PlannedReminder(id(item.id, due), fire.toString(), hour, title(item, before), body(item, due))
+            for (payment in PaymentSchedule(listOf(item), charges, today).between(today, end.plusDays(before.toLong()))) {
+                val fire = payment.due.minusDays(before.toLong())
+                if (!payment.isOpen || fire.isBefore(today) || fire.isAfter(end)) continue
+                result += PlannedReminder(id(item.id, payment.due), fire.toString(), hour, title(item, before), body(item, payment))
             }
         }
         return result.sortedWith(compareBy({ it.fireOn }, { it.id })).take(limit)
@@ -396,10 +383,11 @@ object ReminderPlanner {
         return "$time: ${series.trimmedName}"
     }
 
-    private fun body(series: RecurringSeries, due: LocalDate): String {
+    private fun body(series: RecurringSeries, payment: ScheduledPayment): String {
+        val due = payment.due
         val verb = if (series.kind == RecurringKind.Income) "Se ingresan" else "Se cobran"
         val change = if (series.introEndsOn == due) " Es el último cargo con precio de oferta; después serán ${Money.format(series.amountMinor)}." else ""
-        return "$verb ${Money.format(series.amountOn(due))} el ${due.dayOfMonth} de ${MESES[due.monthValue - 1]}.$change"
+        return "$verb ${Money.format(abs(payment.amount))} el ${due.dayOfMonth} de ${MESES[due.monthValue - 1]}.$change"
     }
 
     internal val MESES = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")

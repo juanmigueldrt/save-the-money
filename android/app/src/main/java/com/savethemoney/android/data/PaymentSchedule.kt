@@ -2,6 +2,7 @@ package com.savethemoney.android.data
 
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 
 // Qué pasa con cada pago fijo de un mes o una semana: pagado, por pagar o vencido (docs/decisiones/pagos.md).
 
@@ -77,8 +78,30 @@ class PaymentSchedule(private val series: List<RecurringSeries>, private val cha
     /** Todo lo vencido hasta hoy. */
     val overdue: List<ScheduledPayment> get() = overdueBefore(today)
 
+    /**
+     * El próximo cargo de [item] sin pagar ni saltar, desde hoy; nulo si no le queda ninguno. Es la única cuenta de «el siguiente»:
+     * [RecurringSeries.nextDue] solo mira el calendario, y con ella sale lo ya pagado (ORC-513).
+     */
+    fun nextDue(item: RecurringSeries): LocalDate? {
+        // Un cargo pendiente cuenta aunque su día ya no sea de la serie.
+        val stored = charges.filter { it.seriesId == item.id && it.isPending && !it.due.isBefore(today) }.minOfOrNull { it.due }
+        var due = if (item.isArchived) null else item.nextDue(today)
+        while (due != null && (item.id to due) in byDay) due = item.nextDue(due.plusDays(1))
+        return listOfNotNull(stored, due).minOrNull()
+    }
+
     /** El próximo gasto por pagar, desde hoy y hasta dentro de un año. */
-    val next: ScheduledPayment? get() = between(today, today.plusYears(1)).firstOrNull { it.isExpense && it.isOpen }
+    val next: ScheduledPayment? get() {
+        val first = series.filter { it.kind != RecurringKind.Income }.mapNotNull(::nextDue).minOrNull()?.takeIf { !it.isAfter(today.plusYears(1)) }
+        return first?.let { day -> between(day, day).firstOrNull { it.isExpense && it.isOpen } }
+    }
+
+    /** Lo que suman al mes las series de ese tipo ([monthlyTotal]), con la oferta si el próximo cargo por pagar aún la lleva. */
+    fun monthlyTotal(kind: RecurringKind): Long = series.monthlyTotal(kind, today, ::nextDue)
+
+    /** Lo que queda por pagar (o cobrar) en los próximos 12 meses de las series activas de esos tipos, cada cargo con su precio. */
+    fun yearlyTotal(kinds: Set<RecurringKind>): Long =
+        between(today, today.plusMonths(12).minusDays(1)).filter { it.isOpen && !it.series.isArchived && it.series.kind in kinds }.sumOf { abs(it.amount) }
 
     /** Un mes entero. El mes en curso arrastra lo que venció antes y sigue sin pagar. */
     fun month(month: YearMonth): Payments {

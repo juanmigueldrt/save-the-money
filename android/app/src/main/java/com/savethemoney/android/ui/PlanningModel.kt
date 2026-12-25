@@ -21,15 +21,12 @@ import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.PendingCharges
 import com.savethemoney.android.data.RecurringCharge
 import com.savethemoney.android.data.Notifier
-import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ReminderPlanner
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.SubscriptionList
 import com.savethemoney.android.data.UndoStep
 import com.savethemoney.android.data.UndoTable
-import com.savethemoney.android.data.UpcomingCharge
-import com.savethemoney.android.data.upcoming
 import com.savethemoney.android.ui.movimiento.Guardado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -85,14 +82,10 @@ class PlanningModel(
     private val turns = ReadTurns()
 
     val activeSeries: List<RecurringSeries> get() = series.filter { !it.isArchived }
-    val upcoming: List<UpcomingCharge> get() = series.upcoming(today()).filter { (it.series.id to it.due) !in settled }
 
-    /** Los cargos ya confirmados o saltados, también antes de su día. */
-    private val settled: Set<Pair<String, LocalDate>> get() = charges.filter { !it.isPending }.map { it.seriesId to it.due }.toSet()
-
-    /** Los pagos fijos con su estado, para el calendario. */
+    /** Los pagos fijos con su estado. De aquí sale también el próximo cargo de cada uno. */
     val schedule: PaymentSchedule get() = PaymentSchedule(series, charges, today())
-    val subscriptions: SubscriptionList get() = SubscriptionList(series, today())
+    val subscriptions: SubscriptionList get() = SubscriptionList(series, charges, today())
     fun goal(id: String): Goal? = goals.firstOrNull { it.id == id }
 
     val progress: List<GoalProgress> get() = goals.filter { !it.isArchived }.map(::progress)
@@ -102,9 +95,6 @@ class PlanningModel(
 
     /** Cargos que han llegado y esperan que los confirmes. */
     val pending: List<PendingCharge> get() = PendingCharges.pending(charges, series).filter { !it.charge.due.isAfter(today()) }
-
-    /** Próximo gasto fijo, para Inicio. */
-    val nextExpense: UpcomingCharge? get() = upcoming.firstOrNull { it.series.kind != RecurringKind.Income }
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() {
@@ -465,8 +455,7 @@ class PlanningModel(
 
     fun reschedule() {
         // De lo que ya se pagó antes de su día no se avisa.
-        val done = settled.map { (id, due) -> ReminderPlanner.id(id, due) }.toSet()
-        notifier.replaceReminders(ReminderPlanner.plan(series, today()).filter { it.id !in done }, ReminderPlanner.PREFIX)
+        notifier.replaceReminders(ReminderPlanner.plan(series, charges, today()), ReminderPlanner.PREFIX)
         rescheduleHabits()
     }
 

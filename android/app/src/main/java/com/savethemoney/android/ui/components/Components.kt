@@ -608,20 +608,12 @@ private fun cabenAlLado(opciones: List<String>): Boolean {
     return opciones.all { medidor.measure(it, StmType.detalleFuerte).size.width <= parte }
 }
 
-/** «Interruptor» de 52 × 32: el botón pasa al otro lado y crece, y el fondo se llena. No espera a que se guarde. */
+/**
+ * «Interruptor» de 52 × 32: el botón pasa al otro lado y crece, y el fondo se llena. No espera a que se guarde. Solo es el dibujo: se
+ * pulsa y se lee su fila entera ([ListItemCambia], [FilaCambia]).
+ */
 @Composable
-fun StmSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)? = null) {
-    val vibra = recuerdaVibracion()
-    Box(
-        Modifier.size(52.dp, 48.dp).tapToggle(checked, Role.Switch, onChange?.let { cambia ->
-            {
-                vibra(Vibra.Leve)
-                cambia(it)
-            }
-        }),
-        contentAlignment = Alignment.Center,
-    ) { DibujoInterruptor(checked) }
-}
+fun StmSwitch(checked: Boolean) = Box(Modifier.size(52.dp, 48.dp), contentAlignment = Alignment.Center) { DibujoInterruptor(checked) }
 
 @Composable
 private fun DibujoInterruptor(puesto: Boolean) {
@@ -986,6 +978,20 @@ fun ListItem(
             trailing()
         }
     }
+}
+
+/** [ListItem] con interruptor: se pulsa entera y TalkBack la lee de una vez, con su estado. */
+@Composable
+fun ListItemCambia(headline: String, checked: Boolean, supporting: String? = null, supportingLines: Int = 1, headlineLines: Int = 1, onChange: (Boolean) -> Unit) {
+    val vibra = recuerdaVibracion()
+    ListItem(
+        headline, supporting,
+        Modifier.tapToggle(checked, Role.Switch) {
+            vibra(Vibra.Leve)
+            onChange(it)
+        },
+        trailing = { StmSwitch(checked) }, supportingLines = supportingLines, headlineLines = headlineLines,
+    )
 }
 
 /** «Divisor» con sangría de 72 dp (alineado con el texto tras el icono). */

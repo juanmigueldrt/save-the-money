@@ -28,10 +28,9 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.ListItemCambia
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
@@ -87,7 +86,7 @@ fun Pantalla35(nav: Nav, goalId: String) {
             }
             if (ahorro) {
                 ListCard {
-                    ListItem(stringResource(R.string.aportar_sacar_dinero_de_la_meta), trailing = { StmSwitch(sacar) { sacar = it } })
+                    ListItemCambia(stringResource(R.string.aportar_sacar_dinero_de_la_meta), sacar) { sacar = it }
                 }
             }
             FilledField(stringResource(R.string.comun_fecha), Fechas.largo(fecha, finance.today()), trailing = StmIcons.calendarToday, onClick = { eligeFecha = true })

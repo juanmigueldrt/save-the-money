@@ -12,7 +12,7 @@ Todo lo que dibuja el diseño ya existe salvo el icono:
 | --- | --- |
 | Nombre | `name` |
 | Ciclo (Mensual, Anual…) y filtros «Mensuales» y «Anuales» | `every` y `unit` |
-| Día de cobro («día 30», «4 mar») | el próximo cargo, a partir de `starts_on` |
+| Día de cobro («día 30», «4 mar») | el próximo cargo sin pagar ni saltar ([pagos.md](pagos.md)) |
 | Cuota «al mes» y ranking de más cara a más barata | `monthlyAmount(on:)` en iOS y su equivalente en Android, con la oferta inicial y el fin; vector `monthly_total.json` |
 | «Total al mes» y cuántas son | suma de las cuotas al mes de las activas (`monthlyTotal`) |
 | «al año» | lo que cobrarán en los próximos 12 meses (`yearlyTotal`) las mismas que suman en «Total al mes». Las que empiezan después de este mes no cuentan; en Pagos fijos sí |

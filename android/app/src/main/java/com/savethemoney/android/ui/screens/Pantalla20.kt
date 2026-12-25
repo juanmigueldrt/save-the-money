@@ -28,8 +28,6 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
-import com.savethemoney.android.data.monthlyTotal
-import com.savethemoney.android.data.yearlyTotal
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -64,19 +62,19 @@ fun Pantalla20(nav: Nav) {
     val finance = session.finance ?: return
     val planning = finance.planning
     val c = Stm.colors
-    val hoy = planning.today()
     var buscando by remember { mutableStateOf(false) }
     var busqueda by remember { mutableStateOf("") }
     val texto = busqueda.trim()
     val coincide = { s: RecurringSeries -> texto.isEmpty() || s.trimmedName.contains(texto, ignoreCase = true) }
-    // Un pago de una vez que ya pasó no es de los próximos: baja con los archivados.
-    val pasado = { s: RecurringSeries -> s.isOneOff && s.nextDue(hoy) == null }
-    val porFecha = planning.activeSeries.filter { coincide(it) && !pasado(it) }.sortedBy { it.nextDue(hoy) ?: LocalDate.MAX }
+    val agenda = planning.schedule
+    // Un pago de una vez que ya pasó o ya está pagado no es de los próximos: baja con los archivados.
+    val pasado = { s: RecurringSeries -> s.isOneOff && agenda.nextDue(s) == null }
+    val porFecha = planning.activeSeries.filter { coincide(it) && !pasado(it) }.sortedBy { agenda.nextDue(it) ?: LocalDate.MAX }
     val gastos = porFecha.filter { it.kind != RecurringKind.Income }
     val ingresos = porFecha.filter { it.kind == RecurringKind.Income }
     val archivados = planning.series.filter { (it.isArchived || pasado(it)) && coincide(it) }
-    val total = planning.series.monthlyTotal(RecurringKind.Subscription, hoy) + planning.series.monthlyTotal(RecurringKind.Essential, hoy)
-    val anual = planning.series.yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential), hoy)
+    val total = agenda.monthlyTotal(RecurringKind.Subscription) + agenda.monthlyTotal(RecurringKind.Essential)
+    val anual = agenda.yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential))
     val icono = { s: RecurringSeries -> iconoPago(s, finance.category(s.categoryId)) }
     fun editar(s: RecurringSeries?) {
         nav.go(Route.FormPagoFijo(s?.id))
@@ -129,16 +127,16 @@ fun Pantalla20(nav: Nav) {
             ListCard {
                 listOf(R.string.pagos_fijos_proximos to gastos, R.string.pagos_fijos_ingresos to ingresos, R.string.pagos_fijos_archivados to archivados).forEach { (titulo, pagos) ->
                     SeAbreSi(pagos.isNotEmpty()) { ListHeader(stringResource(titulo)) }
-                    FilasVivas(pagos, { it.id }, lista = "pagosfijos:$titulo", separador = { Divider() }) { s -> FilaPago(s, icono(s), hoy) { editar(s) } }
+                    FilasVivas(pagos, { it.id }, lista = "pagosfijos:$titulo", separador = { Divider() }) { s -> FilaPago(s, icono(s), if (s.isArchived) null else agenda.nextDue(s)) { editar(s) } }
                 }
             }
         }
     }
 }
 
-@Composable private fun detallePago(s: RecurringSeries, hoy: LocalDate): String {
+@Composable private fun detallePago(s: RecurringSeries, due: LocalDate?): String {
     if (s.isArchived) return stringResource(R.string.pagos_fijos_archivado)
-    val due = s.nextDue(hoy) ?: return stringResource(R.string.pagos_fijos_terminado)
+    if (due == null) return stringResource(R.string.pagos_fijos_terminado)
     val partes = mutableListOf(Fechas.corto(due))
     if (s.isIntro(due)) {
         partes += stringResource(R.string.pagos_fijos_oferta, periodo(Recurrence(s.every * (s.introCharges ?: 1), s.unit)))
@@ -149,11 +147,10 @@ fun Pantalla20(nav: Nav) {
     return partes.joinToString(" · ")
 }
 
-/** Fila de un pago: el importe del próximo cargo y, si va con oferta, lo que costará luego. */
+/** Fila de un pago: el importe de su próximo cargo, [due], y, si va con oferta, lo que costará luego. */
 @Composable
-private fun FilaPago(s: RecurringSeries, icono: Icono, hoy: LocalDate, onClick: () -> Unit) {
+private fun FilaPago(s: RecurringSeries, icono: Icono, due: LocalDate?, onClick: () -> Unit) {
     val c = Stm.colors
-    val due = if (s.isArchived) null else s.nextDue(hoy)
     val ahora = due?.let(s::amountOn) ?: s.amountMinor
     val texto = Money.format(ahora, signed = s.kind == RecurringKind.Income)
     val (fondo, tinta) = when (s.kind) {
@@ -162,7 +159,7 @@ private fun FilaPago(s: RecurringSeries, icono: Icono, hoy: LocalDate, onClick: 
         RecurringKind.Income -> c.successContainer to c.onSuccessContainer
     }
     ListItem(
-        s.trimmedName, detallePago(s, hoy),
+        s.trimmedName, detallePago(s, due),
         leading = { LeadIcon(icono, fondo, tinta) },
         trailing = if (ahora != s.amountMinor) {
             {

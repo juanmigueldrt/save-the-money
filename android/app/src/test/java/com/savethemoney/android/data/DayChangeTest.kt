@@ -82,6 +82,10 @@ class DayChangeTest {
                     val sAntes = s
                     ch = sync(nueva, cambia(s, nueva, ch, hoy), hoy)
                     s = nueva
+                    // El próximo, el mismo que sale por pagar (ORC-513).
+                    val proximo = PaymentSchedule(listOf(s), cargos(ch), hoy).nextDue(s)
+                    val porPagar = abiertos(s, ch, hoy, hoy.plusDays(100), hoy).firstOrNull()
+                    if (proximo != porPagar) malos += "próximo: $unit hoy $hoy desde $desde ${cadena.take(i + 2)} pide $pide $estado: $proximo, por pagar $porPagar"
                     var p = periodStart(cadena.min(), unit)
                     while (!p.isAfter(hoy.plusDays(62))) {
                         val q = periodEnd(p, unit)

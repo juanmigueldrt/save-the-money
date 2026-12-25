@@ -191,7 +191,7 @@ fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: D
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         NombreYValor(nombre, detalle, null)
-        Box(Modifier.clearAndSetSemantics {}) { StmSwitch(activo) }
+        StmSwitch(activo)
     }
 }
 
