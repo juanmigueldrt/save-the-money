@@ -95,12 +95,17 @@ fun Medida.haLlegadoA(limite: Float = 1f): Boolean {
 /** Lo que no llega a nada, y una división entre cero, es una barra vacía. */
 internal fun aParte(fraccion: Float): Float = if (fraccion > 0f) fraccion.coerceAtMost(1f) else 0f
 
-/** La [Medida] que sigue a [fraccion]. Con [clave], al volver a la pantalla sale de lo último que se vio. */
+/**
+ * La [Medida] que sigue a [fraccion]. Con [clave], al volver a la pantalla sale de lo último que se vio. [esDinero]: espera a que
+ * llegue la ficha ([Dinero]).
+ */
 @Composable
-fun recuerdaMedida(fraccion: Float, clave: String? = null, spec: FiniteAnimationSpec<Float> = Movimiento.reacomodo()): Medida {
+fun recuerdaMedida(fraccion: Float, clave: String? = null, spec: FiniteAnimationSpec<Float> = Movimiento.reacomodo(), esDinero: Boolean = true): Medida {
     val parte = aParte(fraccion)
     val medida = remember(clave) { Medida(UltimoVisto.antes(clave)?.firstOrNull() ?: parte) }
+    val dinero = LocalDinero.current.takeIf { esDinero }
     LaunchedEffect(medida, parte) {
+        dinero?.llegada()
         UltimoVisto.apunta(clave, listOf(parte))
         medida.lleva(parte, spec)
     }
@@ -183,7 +188,9 @@ class Linea internal constructor(alturas: List<Float>) {
 @Composable
 internal fun recuerdaLinea(alturas: List<Float>, clave: String? = null): Linea {
     val linea = remember(clave) { Linea(UltimoVisto.antes(clave) ?: alturas) }
+    val dinero = LocalDinero.current
     LaunchedEffect(linea, alturas) {
+        dinero?.llegada()
         UltimoVisto.apunta(clave, alturas)
         linea.lleva(alturas)
     }

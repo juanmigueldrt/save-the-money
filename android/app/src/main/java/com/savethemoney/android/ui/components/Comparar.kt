@@ -86,6 +86,8 @@ fun BarrasComparadas(
     texto: Color = Stm.tokens.texto2,
     elegido: Int? = null,
     entrada: Entrada? = null,
+    /** Con ella, al volver a la pantalla cada barra crece desde lo último que se vio. */
+    clave: String? = null,
     onToque: ((Int) -> Unit)? = null,
 ) {
     val tope = grupos.flatMap { it.barras }.maxOfOrNull { it.first ?: 0 }?.coerceAtLeast(1) ?: 1
@@ -132,7 +134,7 @@ fun BarrasComparadas(
                                 key(grupo.barras.size - j) {
                                     Barra(
                                         ((valor ?: 0).coerceAtLeast(0).toDouble() / tope).toFloat(), if (valor == null) ColorBarra(Stm.tokens.bordeControl) else color,
-                                        entrada, i * grupo.barras.size + j, Modifier.weight(1f),
+                                        entrada, i * grupo.barras.size + j, Modifier.weight(1f), clave?.let { "$it:$i:$j" },
                                     )
                                 }
                             }
@@ -164,8 +166,8 @@ fun BarrasComparadas(
 fun cuantasBarras(grupos: List<GrupoDeBarras>): Int = grupos.sumOf { it.barras.size }
 
 @Composable
-private fun Barra(parte: Float, color: ColorBarra, entrada: Entrada?, orden: Int, modifier: Modifier) {
-    val medida = recuerdaMedida(parte)
+private fun Barra(parte: Float, color: ColorBarra, entrada: Entrada?, orden: Int, modifier: Modifier, clave: String?) {
+    val medida = recuerdaMedida(parte, clave)
     val relleno by recuerdaColor(color.relleno)
     val borde by recuerdaColor(color.borde ?: Color.Transparent)
     Box(

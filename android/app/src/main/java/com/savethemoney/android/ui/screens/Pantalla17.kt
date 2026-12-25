@@ -26,6 +26,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.NetWorthProjection
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -54,6 +55,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -183,7 +185,12 @@ private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
         FilaConIcono(
             iconoCuenta(a.kind), a.name, noSuma ?: if (a.isDefault) stringResource(R.string.patrimonio_predeterminada) else null,
             onClick = { nav.go(if (a.kind == AccountKind.CreditCard) Route.Tarjeta(a.id) else Route.Cuenta(a.id)) },
-        ) { CifraFila(Money.format(abs(finance.balance(a))), apagada = noSuma != null) }
+        ) {
+            CifraQueRueda(
+                Money.format(abs(finance.balance(a))), StmType.cuerpoFuerte, if (noSuma != null) Stm.tokens.texto2 else Stm.tokens.texto,
+                Modifier.sitioDelDinero(Cifras.fila(a.id)), clave = Cifras.fila(a.id),
+            )
+        }
     }
     val activos = if (hoy == null) emptyList() else NetWorth.countedHoldings(finance.accounts, finance.investments.holdings, finance.investments.trades)
     val filas = buildList {

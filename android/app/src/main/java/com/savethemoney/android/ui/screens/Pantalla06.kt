@@ -34,6 +34,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.monthEndBalances
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -66,6 +67,7 @@ import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
@@ -201,7 +203,7 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.cuenta_saldo))
-            CifraQueRueda(Money.format(saldo), StmType.cifraGrande, Stm.tokens.texto, clave = "cuenta:${account.id}")
+            CifraQueRueda(Money.format(saldo), StmType.cifraGrande, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.cuenta(account.id)), clave = "cuenta:${account.id}")
         }
         if (lista != null) {
             val serie = monthEndBalances(saldo, lista, finance.today())

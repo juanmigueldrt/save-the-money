@@ -537,7 +537,7 @@ fun Segmented(
     val t = Stm.tokens
     val vibra = recuerdaVibracion()
     val ultimo = (options.size - 1).coerceAtLeast(1)
-    val puesto = recuerdaMedida(selected.toFloat() / ultimo, spec = Movimiento.normal())
+    val puesto = recuerdaMedida(selected.toFloat() / ultimo, spec = Movimiento.normal(), esDinero = false)
     // Dónde ha caído cada opción: la pastilla va de una a otra.
     val sitios = remember { mutableStateMapOf<Int, Rect>() }
     val pastilla = { radio: Dp? ->

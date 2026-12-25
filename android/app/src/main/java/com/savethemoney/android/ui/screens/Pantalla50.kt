@@ -31,6 +31,7 @@ import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.LoanStatus
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -43,20 +44,24 @@ import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.conVibracion
 import com.savethemoney.android.ui.devuelve
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
+import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.cuandoVence
@@ -66,6 +71,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasladoDePrestamo
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -85,8 +91,10 @@ fun Pantalla50(nav: Nav) {
     val hoy = finance.today()
     // Hasta que se toca, se abre el lado que tiene algo; si los dos, «Me deben».
     var elegido by rememberSaveable { mutableStateOf<LoanDirection?>(null) }
-    val meDeben = modelo.book(LoanDirection.OwedToMe)
-    val debo = modelo.book(LoanDirection.IOwe)
+    // Al devolverse, el total y las filas cambian cuando llega el dinero.
+    val meDeben = alLlegar(modelo.book(LoanDirection.OwedToMe))
+    val debo = alLlegar(modelo.book(LoanDirection.IOwe))
+    val dinero = LocalDinero.current
     val lado = elegido ?: if (meDeben.open.isEmpty() && debo.open.isNotEmpty()) LoanDirection.IOwe else LoanDirection.OwedToMe
     var capa by remember { mutableStateOf<CapaPrestado?>(null) }
     var cambiaFecha by remember { mutableStateOf<Loan?>(null) }
@@ -99,18 +107,24 @@ fun Pantalla50(nav: Nav) {
     val alDevolver: (Loan) -> Unit = { prestamo ->
         elegido = lado
         action.run {
-            finance.devuelve(prestamo)
-            vibra(Vibra.Exito)
+            conVibracion(vibra) {
+                // Sale del total: lo contrario que al prestarlo.
+                val traslado = trasladoDePrestamo(prestamo).alReves()
+                dinero.oLleva(traslado) {
+                    finance.devuelve(prestamo)
+                    finance.deshacer.traslado = traslado
+                }
+            }
         }
     }
-    val duracion = duracionDeAviso(conBoton = false)
+    val duracion = duracionDeAviso(conBoton = action.repetible)
     LaunchedEffect(action.error) {
         if (action.error != null) {
             delay(duracion)
             action.error = null
         }
     }
-    val aviso: (@Composable () -> Unit)? = action.error?.let { { Snackbar(it) } }
+    val aviso: (@Composable () -> Unit)? = action.error?.let { { AvisoDeFallo(action) } }
 
     StmScreen(
         topBar = {
@@ -270,7 +284,7 @@ private fun Resumen(libro: LoanBook, hoy: LocalDate) = StmCard {
     val meDeben = libro.direction == LoanDirection.OwedToMe
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(if (meDeben) R.string.prestado_te_tienen_que_devolver else R.string.prestado_tienes_que_devolver), style = StmType.detalle, color = t.texto2)
-        Importe(libro.signedTotal, style = StmType.cifraGrande, rueda = true, clave = "prestado:${libro.direction}")
+        Importe(libro.signedTotal, Modifier.sitioDelDinero("prestado:${libro.direction}"), StmType.cifraGrande, rueda = true, clave = "prestado:${libro.direction}")
         Text(resumen(libro, meDeben, hoy), style = StmType.detalle, color = t.texto2)
     }
 }
@@ -319,7 +333,8 @@ private fun FilaPrestado(prestamo: Loan, hoy: LocalDate, onClick: () -> Unit) {
     }
     val importe = @Composable {
         // Lo devuelto ya no entra ni sale: va sin signo ni color.
-        if (prestamo.isSettled) Text(Money.format(prestamo.amountMinor), style = StmType.cuerpoFuerte, color = t.texto) else Importe(prestamo.signedAmount)
+        val sitio = Modifier.sitioDelDinero(Cifras.prestamo(prestamo.id))
+        if (prestamo.isSettled) Text(Money.format(prestamo.amountMinor), sitio, style = StmType.cuerpoFuerte, color = t.texto) else Importe(prestamo.signedAmount, sitio)
     }
     Column(Modifier.fillMaxWidth().tap(StmShapes.interior, onClick = onClick).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

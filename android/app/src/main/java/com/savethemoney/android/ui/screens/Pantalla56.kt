@@ -17,11 +17,14 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.aporta
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.trasladoAJunta
 import java.util.UUID
 
 /** 56 Apuntar un aporte a una junta: cuánto, ya escrito si se sabe, y qué día. */
@@ -38,12 +41,14 @@ fun Pantalla56(nav: Nav, circleId: String) {
     var dia by rememberSaveable { mutableStateOf(hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
     val action = rememberAction()
+    val viaje = LocalDinero.current
     val resources = LocalResources.current
     val guardar: () -> Unit = {
         action.run {
             val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
+            val traslado = trasladoAJunta(dinero, finance.circles.progress(junta))
             finance.aporta(id, junta, dinero, dia)
-            action.cierra(nav)
+            action.cierraConDinero(nav, finance, viaje, traslado, todo = true)
         }
     }
     StmScreen(

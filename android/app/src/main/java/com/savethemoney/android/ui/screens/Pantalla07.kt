@@ -40,6 +40,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.MovementForm
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
@@ -61,12 +62,16 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.SeAbreSi
+import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.traslado
+import com.savethemoney.android.ui.trasladoEntreCuentas
 import java.time.Instant
 import kotlin.math.abs
 
@@ -77,6 +82,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val finance = session.finance ?: return
     // Antes de comprobar que existe: al borrarlo, lo que falta por hacer (volver) no se corta.
     val action = rememberAction()
+    val dinero = LocalDinero.current
     val movimiento = rememberFila(route.movementId, action.busy, finance::movement)
     if (route.movementId != null && movimiento == null) return NoEncontrado(nav)
     val form = remember { MovementForm(movimiento, route.accountId, route.transfer, route.toAccountId) }
@@ -115,6 +121,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
 
     // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
+        var traslado: Traslado? = null
         val valor = Money.entered(importe)?.takeIf { it != 0L }?.let(::abs) ?: noVale(resources.getString(R.string.form_movimiento_escribe_un_importe_por_ejemplo_12), "importe")
         // Una transferencia puede ir sin concepto, y ahí va debajo de las cuentas.
         if (tipo != 2) MovementDraft("", null, fecha, valor, concepto).issue?.let { noVale(it, "concepto") }
@@ -132,6 +139,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                     idTransferencia, origen, hacia, cat, fecha, valor, texto, texto, nota, excluido, quien, marcas,
                 ),
             )
+            traslado = trasladoEntreCuentas(valor, origen, hacia)
         } else {
             val draft = MovementDraft(
                 origen, categoria, fecha, if (tipo == 0) -valor else valor, concepto, nota,
@@ -156,11 +164,14 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 }
             } else if (enTarjeta && compra != 0) {
                 finance.addCardPurchase(draft, if (compra == 1) CardPurchase.Installments(plazos) else CardPurchase.Recurring(cadaCompra))
+                traslado = finance.traslado(draft)
             } else {
                 finance.add(draft)
+                traslado = finance.traslado(draft)
             }
         }
-        action.cierra(nav)
+        // Un cambio no mueve dinero, y no toca el viaje de lo que aún se puede deshacer.
+        traslado?.let { action.cierraConDinero(nav, finance, dinero, it) } ?: action.cierra(nav)
     }
 
     fun borrar(m: Movement) = action.run {

@@ -200,9 +200,10 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 @Composable
 fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { ValorFila(valor) }
 
-/** Como [FilaDato], con una cifra que rueda al cambiar. */
+/** Como [FilaDato], con una cifra que rueda al cambiar. [clave], como en [CifraQueRueda]. */
 @Composable
-fun FilaCifra(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { CifraQueRueda(valor, StmType.cuerpoFuerte, Stm.tokens.texto) }
+fun FilaCifra(nombre: String, valor: String, detalle: String? = null, clave: String? = null, cifra: Modifier = Modifier) =
+    FilaDato(nombre, detalle) { CifraQueRueda(valor, StmType.cuerpoFuerte, Stm.tokens.texto, cifra, clave = clave) }
 
 /** Fila con − y +, que siguen solos si se mantienen. El número rueda. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
 @Composable

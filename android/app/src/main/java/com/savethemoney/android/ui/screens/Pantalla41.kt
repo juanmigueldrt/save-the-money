@@ -21,15 +21,18 @@ import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.trasladoDeOperacion
 import java.util.UUID
 
 /** 41 Apuntar una venta. */
@@ -49,6 +52,7 @@ fun Pantalla41(nav: Nav, holdingId: String) {
     // Uno por formulario: reintentar tras un fallo no duplica la venta.
     val idVenta = rememberSaveable { UUID.randomUUID().toString() }
     val action = rememberAction()
+    val viaje = LocalDinero.current
     val resources = LocalResources.current
 
     fun guardar() = action.run {
@@ -58,7 +62,7 @@ fun Pantalla41(nav: Nav, holdingId: String) {
         val fee = if (comision.isBlank()) 0L else Money.entered(comision)?.takeIf { it >= 0 } ?: noVale(resources.getString(R.string.vender_escribe_la_comision_con_numeros), "comision")
         val trade = InvestmentTrade(idVenta, h.householdId, h.id, fecha.toString(), TradeSide.Sell, unidades, valor, fee)
         finance.addTrade(trade, cuenta?.let { TradeCash(it, null, trade.cashImpact, "Venta de ${h.trimmedName}") })
-        action.cierra(nav)
+        action.cierraConDinero(nav, finance, viaje, trasladoDeOperacion(trade, h.currency))
     }
 
     StmScreen(

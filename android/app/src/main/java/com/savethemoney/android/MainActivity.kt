@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -134,7 +135,8 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     // Bloqueada, lo de debajo no se lee con TalkBack ni se alcanza con el teclado.
                     Box(if (bloqueada) Modifier.sinAlcance {} else Modifier) {
-                        val dinero = remember { Dinero() }
+                        val scope = rememberCoroutineScope()
+                        val dinero = remember { Dinero(scope) }
                         CompositionLocalProvider(LocalSession provides session, LocalDinero provides dinero) {
                             App()
                             CapaDinero(dinero)
@@ -307,6 +309,8 @@ fun App() {
         SinConexion(it.message)
         return
     }
+    val dinero = LocalDinero.current
+    LaunchedEffect(nav.stack) { dinero?.cambiaLaPantalla() }
     BackHandler(enabled = nav.canGoBack) { nav.back() }
     Column(Modifier.fillMaxSize().background(Stm.colors.surface)) {
         if (session.isDemo) AvisoDemo()

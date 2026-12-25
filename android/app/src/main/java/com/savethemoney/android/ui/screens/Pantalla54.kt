@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -31,6 +32,7 @@ import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -53,15 +55,22 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.TodosLosTurnos
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.conVibracion
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
+import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.CampoNombre
-import com.savethemoney.android.ui.panel.Cifra
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.cuandoVence
 import com.savethemoney.android.ui.rememberAction
@@ -70,6 +79,7 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.trasGuardar
+import com.savethemoney.android.ui.trasladoDeCobro
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -88,7 +98,9 @@ fun Pantalla54(nav: Nav, circleId: String) {
     val modelo = finance.circles
     val action = rememberAction()
     val junta = rememberMientras(circleId, action.busy, modelo::circle) ?: return NoEncontrado(nav)
-    val p = modelo.progress(junta)
+    // Lo de la junta cambia todo a la vez, cuando llega el dinero.
+    val p = alLlegar(modelo.progress(junta), "junta:$circleId:todo")
+    val dinero = LocalDinero.current
     val hoy = finance.today()
     var capa by remember { mutableStateOf<CapaJunta?>(null) }
     var borrado by remember { mutableStateOf<CircleContribution?>(null) }
@@ -96,7 +108,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
     val cierra = { capa = null }
     val aportar = { nav.go(Route.AportarJunta(junta.id)) }
 
-    val duracion = duracionDeAviso(conBoton = borrado != null)
+    val duracion = duracionDeAviso(conBoton = borrado != null || action.repetible)
     LaunchedEffect(borrado, action.error) {
         if (borrado != null || action.error != null) {
             delay(duracion)
@@ -106,7 +118,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
     }
     val aviso: (@Composable () -> Unit)? = when {
         action.error != null -> {
-            { Snackbar(action.error.orEmpty()) }
+            { AvisoDeFallo(action) }
         }
         borrado != null -> {
             {
@@ -190,15 +202,23 @@ fun Pantalla54(nav: Nav, circleId: String) {
             if (junta.kind == CircleKind.Pot) {
                 TuParte(p, hoy, aportar)
             } else {
-                if (p.awaitsPayout) {
-                    TeTocaCobrar(p, enabled = !action.busy) {
-                        action.run {
-                            finance.cobraTurno(junta)
-                            vibra(Vibra.Exito)
+                // De lima a negra, con el mismo hueco.
+                Box(Modifier.animateContentSize(Movimiento.reacomodo()).seFunde(p.awaitsPayout)) {
+                    if (p.awaitsPayout) {
+                        TeTocaCobrar(p, enabled = !action.busy) {
+                            action.run {
+                                conVibracion(vibra) {
+                                    val traslado = trasladoDeCobro(p)
+                                    dinero.oLleva(traslado) {
+                                        finance.cobraTurno(junta)
+                                        finance.deshacer.traslado = traslado
+                                    }
+                                }
+                            }
                         }
+                    } else {
+                        TuCobro(p, hoy)
                     }
-                } else {
-                    TuCobro(p, hoy)
                 }
                 Turnos(p) { nav.go(Route.FormJunta(junta.id, orden = true)) }
                 TuAporte(p, hoy, aportar)
@@ -233,10 +253,10 @@ private fun TuParte(p: CircleProgress, hoy: LocalDate, onAportar: () -> Unit) = 
     val t = Stm.tokens
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.juntas_tu_parte), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
-        Cifra(Money.format(p.put), StmType.cifraGrande, t.texto)
+        CifraQueRueda(Money.format(p.put), StmType.cifraGrande, t.texto, Modifier.sitioDelDinero(Cifras.parte(p.circle.id)), minimo = StmType.detalle.fontSize, maxLines = 1)
         Progress(p.fraction, entrada = recuerdaEntrada("junta", cosa = p.circle.id), clave = "junta:${p.circle.id}")
         DosDatos(
-            uno = { Text(if (p.isComplete) stringResource(R.string.juntas_ya_esta_todo) else stringResource(R.string.panel_te_quedan_cuanto, Money.format(p.remaining)), it, style = StmType.detalleFuerte, color = t.texto) },
+            uno = { CifraQueRueda(if (p.isComplete) stringResource(R.string.juntas_ya_esta_todo) else stringResource(R.string.panel_te_quedan_cuanto, Money.format(p.remaining)), StmType.detalleFuerte, t.texto, it) },
             otro = { Text(stringResource(R.string.metas_de, Money.format(p.target)), style = StmType.detalle, color = t.texto2) },
         )
         if (!p.isComplete) {
@@ -271,7 +291,7 @@ private fun TuCobro(p: CircleProgress, hoy: LocalDate) {
     StmCard(color = t.contraste) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(cuandoCobras(p), style = StmType.cabecera, color = t.sobreContraste)
-            Importe(p.payout, style = StmType.cifraGrande, contraste = true)
+            Importe(p.payout, Modifier.sitioDelDinero(Cifras.cobro(p.circle.id)), StmType.cifraGrande, contraste = true)
             val detalle = if (cobrado == null) {
                 stringResource(R.string.juntas_el_dia_es_el_turno, Fechas.dia(dia, hoy), p.myTurn, p.circle.turns.orEmpty().size)
             } else {
@@ -292,7 +312,7 @@ private fun TeTocaCobrar(p: CircleProgress, enabled: Boolean, onRecibido: () -> 
                 StmIcon(Iconos.handCoins, t.sobreLima, size = 20.dp)
                 Text(cuandoCobras(p), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = t.sobreLima)
             }
-            Cifra(Money.format(p.payout), StmType.cifraEnorme, t.sobreLima)
+            CifraQueRueda(Money.format(p.payout), StmType.cifraEnorme, t.sobreLima, Modifier.sitioDelDinero(Cifras.cobro(p.circle.id)), minimo = StmType.detalle.fontSize, maxLines = 1)
             Text(stringResource(R.string.juntas_confirma), style = StmType.cuerpo, color = t.sobreLima)
             Boton(stringResource(R.string.juntas_ya_lo_he_recibido), onRecibido, Modifier.fillMaxWidth(), TipoBoton.Contraste, enabled = enabled)
         }
@@ -328,7 +348,7 @@ private fun TuAporte(p: CircleProgress, hoy: LocalDate, onAportar: () -> Unit) {
         return
     }
     StmCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
             val titulo = when {
                 p.isFinished -> stringResource(R.string.juntas_te_falta_por_poner)
                 p.circle.cadence == CircleCadence.Month -> stringResource(R.string.juntas_tu_aporte_de, Fechas.mes(p.turnDay(p.currentTurn)))
@@ -349,16 +369,19 @@ private fun TuAporte(p: CircleProgress, hoy: LocalDate, onAportar: () -> Unit) {
                 },
                 otro = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
-                        Importe(-(if (p.due > 0) p.due else p.circle.contributionMinor ?: 0))
-                        when {
-                            p.due == 0L -> Etiqueta(Iconos.check, stringResource(R.string.juntas_aportado), t.lima, t.sobreLima)
-                            p.late > 0 -> Etiqueta(Iconos.circleAlert, stringResource(R.string.juntas_atrasado), t.errorSuave, t.error)
-                            else -> Etiqueta(Iconos.clock, cuandoVence(hasta, hoy), t.acentoSuave, t.texto)
+                        Importe(-(if (p.due > 0) p.due else p.circle.contributionMinor ?: 0), Modifier.sitioDelDinero(Cifras.aporteDelTurno(p.circle.id)))
+                        Box(Modifier.seFunde(p.due == 0L)) {
+                            when {
+                                p.due == 0L -> Etiqueta(Iconos.check, stringResource(R.string.juntas_aportado), t.lima, t.sobreLima)
+                                p.late > 0 -> Etiqueta(Iconos.circleAlert, stringResource(R.string.juntas_atrasado), t.errorSuave, t.error)
+                                else -> Etiqueta(Iconos.clock, cuandoVence(hasta, hoy), t.acentoSuave, t.texto)
+                            }
                         }
                     }
                 },
             )
-            if (p.due > 0) BotonAportar(p, onAportar)
+            // Al cerrarse sigue diciendo lo que se ha aportado.
+            SeAbre(p.takeIf { it.due > 0 }) { suya -> Box(Modifier.padding(top = 12.dp)) { BotonAportar(suya, onAportar) } }
         }
     }
 }
@@ -368,7 +391,7 @@ private fun TusCuentas(p: CircleProgress) = Lista(stringResource(R.string.juntas
     val fila = @Composable { rotulo: Int, importe: Long ->
         DosDatos(
             Modifier.heightIn(min = 44.dp).semantics(mergeDescendants = true) {},
-            { Text(stringResource(rotulo), it, style = StmType.cuerpo, color = Stm.tokens.texto) }, { Importe(-importe) },
+            { Text(stringResource(rotulo), it, style = StmType.cuerpo, color = Stm.tokens.texto) }, { Importe(-importe, rueda = true) },
         )
     }
     fila(R.string.juntas_has_puesto_hasta_hoy, p.put)

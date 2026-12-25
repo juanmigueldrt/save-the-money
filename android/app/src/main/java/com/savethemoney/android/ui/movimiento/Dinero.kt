@@ -1,6 +1,8 @@
 package com.savethemoney.android.ui.movimiento
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,13 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -39,17 +44,42 @@ import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Dónde se pone la ficha respecto a una cifra: encima, por su derecha o su izquierda; al lado, si es grande; o en el centro de un dibujo. */
 enum class Lado { Derecha, Izquierda, AlLado, Centro }
 
-/** Un extremo del viaje: la [clave] de un [sitioDelDinero] y cómo se pone la ficha en él. */
-class Parada(val clave: String, val lado: Lado = Lado.Derecha)
+/**
+ * Un extremo del viaje: la [clave] de un [sitioDelDinero] y cómo se pone la ficha en él. [hueco]: esa cifra es el propio dinero, así
+ * que no se ve mientras la ficha lo lleva. [debajo]: la ficha se queda un poco más abajo, porque ese dinero no vuelve a ninguna cuenta.
+ */
+data class Parada(val clave: String, val lado: Lado = Lado.Derecha, val hueco: Boolean = false, val debajo: Boolean = false)
+
+/** De dónde a dónde va. [vuelta], a dónde vuelve al deshacer, si no es de donde salió. */
+data class Ruta(val de: Parada, val a: Parada, val vuelta: Parada = de) {
+    fun alReves() = Ruta(a, vuelta)
+}
+
+/**
+ * El viaje de [importe]. El mismo guardado se puede ver en varias pantallas: vale la primera de las [rutas] que tenga sus dos sitios
+ * a la vista, y si no hay ninguna no viaja nada. [neutro], si no es gasto ni ingreso.
+ */
+data class Traslado(val importe: Long, val rutas: List<Ruta>, val neutro: Boolean = false) {
+    constructor(importe: Long, ruta: Ruta, neutro: Boolean = false) : this(importe, listOf(ruta), neutro)
+
+    /** El de «Deshacer». */
+    fun alReves() = copy(rutas = rutas.map(Ruta::alReves))
+
+    internal val huecos: Set<String> get() = rutas.flatMap { listOf(it.de, it.a) }.filter { it.hueco }.mapTo(HashSet()) { it.clave }
+}
+
+/** De dónde sale lo que se escribe en un formulario. */
+const val LO_ESCRITO = "escrito"
 
 /** La esquina de una ficha de [ficha] píxeles junto a [cifra], sin salirse de [ancho]. [dp]: los píxeles de uno. */
 internal fun esquinaDeFicha(cifra: Rect, ficha: IntSize, ancho: Int, lado: Lado, dp: Float): Offset {
@@ -65,73 +95,167 @@ internal fun esquinaDeFicha(cifra: Rect, ficha: IntSize, ancho: Int, lado: Lado,
     return Offset(x.coerceAtMost(tope).coerceAtLeast(margen), cifra.center.y - ficha.height / 2f)
 }
 
-/** Una ficha en el aire. */
-internal class Ficha(val importe: Long, val neutro: Boolean, val sale: Rect, val llega: Rect, val desde: Lado, val hasta: Lado) {
+/** Una ficha en el aire. Los dos sitios se siguen mientras viaja: la fila se está abriendo y la pantalla se puede deslizar. */
+internal class Ficha(val importe: Long, val neutro: Boolean, val de: Parada, val a: Parada, var sale: Rect, var llega: Rect) {
     /** 0, donde sale; 1, donde llega. */
     val camino = Animatable(0f)
     val tinta = Animatable(0f)
     val escala = Animatable(1f)
 }
 
+/** Lo que espera a que llegue el dinero: las cifras y, con [todo], también las filas y lo demás que cambie. */
+private class Espera(val todo: Boolean, val huecos: Set<String>, cifras: Boolean = true) {
+    var cifras by mutableStateOf(cifras)
+    var volando = false
+}
+
+/** Dónde está ahora una cifra o un dibujo. */
+internal class Sitio(private val caja: (() -> Rect?)? = null) {
+    var donde: LayoutCoordinates? = null
+
+    /** Lo que se ve de él; nulo si no está a la vista. */
+    fun mide(): Rect? = if (caja != null) caja() else donde?.takeIf { it.isAttached }?.boundsInRoot()?.takeIf { !it.isEmpty }
+}
+
 /**
  * El dinero que se ve moverse: una ficha negra con el importe va de la cifra que lo pierde a la que lo recibe, y las cifras cambian
  * al llegar. Si uno de los dos sitios no está a la vista no hay viaje. Sin movimiento, la ficha sale quieta junto a la cifra que
- * recibe. No se lee: lo que ha pasado lo dice el aviso.
+ * recibe. No se lee: lo que ha pasado lo dice el aviso. [scope] es el de la app: el viaje sigue aunque se cierre el formulario.
  */
 @Stable
-class Dinero {
-    private val sitios = HashMap<String, LayoutCoordinates>()
+class Dinero(internal val scope: CoroutineScope) {
+    private val sitios = HashMap<String, Sitio>()
     internal var fichas by mutableStateOf(emptyList<Ficha>())
         private set
+    private var esperas by mutableStateOf(emptyList<Espera>())
 
-    internal fun pon(clave: String, donde: LayoutCoordinates) {
-        sitios[clave] = donde
+    /** Lo que ya se ha ido con la ficha: su fila se cierra sin él. */
+    private var idos by mutableStateOf(emptySet<String>())
+
+    /** Las cifras siguen como estaban: el dinero no ha llegado. */
+    val esperanLasCifras: Boolean get() = esperas.any { it.cifras }
+
+    /** También las filas, los botones y lo demás que cambia con el dinero. */
+    val esperaTodo: Boolean get() = esperas.any { it.todo }
+
+    internal fun falta(clave: String): Boolean = clave in idos || esperas.any { clave in it.huecos }
+
+    internal fun pon(clave: String, sitio: Sitio) {
+        sitios[clave] = sitio
     }
 
     /** Solo si es el suyo: al cambiar de pantalla, el de la nueva puede haber llegado antes de irse este. */
-    internal fun quita(clave: String, donde: LayoutCoordinates?) {
-        if (sitios[clave] === donde) sitios.remove(clave)
+    internal fun quita(clave: String, sitio: Sitio) {
+        if (sitios[clave] === sitio) sitios.remove(clave)
     }
 
-    private fun donde(clave: String): Rect? = sitios[clave]?.takeIf { it.isAttached }?.boundsInRoot()?.takeIf { !it.isEmpty }
+    internal fun donde(clave: String): Rect? = sitios[clave]?.mide()
 
-    /** Ya está guardado: el viaje entero. [alLlegar] cambia las cifras. [neutro], si no es gasto ni ingreso. */
-    suspend fun viaja(importe: Long, de: Parada, a: Parada, neutro: Boolean = false, alLlegar: () -> Unit) {
-        val hecho = conFicha(importe, de, a, neutro) { ficha ->
-            ficha.ve()
-            if (sinMovimiento()) delay(LECTURA_MS)
-            alLlegar()
-        }
-        if (!hecho) alLlegar()
+    /** Vuelve cuando las cifras ya pueden cambiar. */
+    internal suspend fun llegada() {
+        if (esperanLasCifras) snapshotFlow { esperanLasCifras }.first { !it }
+    }
+
+    internal suspend fun llegaTodo() {
+        if (esperaTodo) snapshotFlow { esperaTodo }.first { !it }
+    }
+
+    /** Se ha ido a otra pantalla: lo que estaba en el aire era de la anterior. Lo que acaba de soltar un formulario, no. */
+    fun cambiaLaPantalla() {
+        fichas = emptyList()
+        esperas = esperas.filter { !it.volando }
     }
 
     /**
-     * Un solo toque: la ficha sale ya y espera en el aire a que acabe [guarda]. Entonces baja y [alLlegar] cambia las cifras. Si no se
-     * guarda, vuelve a donde salió y el error sigue su camino.
+     * Ya está guardado y el formulario se cierra: el viaje sale cuando ha llegado la pantalla de detrás, y al acabar cambian las
+     * cifras. Hay que llamarla antes de cerrarlo. Con [todo], las filas y los botones también esperan; si no, la fila nueva se abre antes.
      */
-    suspend fun <T> lleva(importe: Long, de: Parada, a: Parada, neutro: Boolean = false, guarda: suspend () -> T, alLlegar: (T) -> Unit) {
-        val hecho = conFicha(importe, de, a, neutro) { ficha ->
-            val guardado = coroutineScope {
-                launch {
-                    ficha.ve()
-                    if (sinMovimiento()) delay(LECTURA_MS)
+    fun suelta(traslado: Traslado, todo: Boolean = false) {
+        // El formulario ya no estará: se apunta de dónde sale lo escrito en él.
+        val escrito = donde(LO_ESCRITO)
+        val espera = Espera(todo, traslado.huecos)
+        esperas = esperas + espera
+        scope.launch {
+            try {
+                delay(Movimiento.NORMAL_MS.toLong())
+                espera.volando = true
+                val ficha = withTimeoutOrNull(BUSCA_MS) {
+                    var salida = prepara(traslado, escrito)
+                    while (salida == null) {
+                        withFrameNanos {}
+                        salida = prepara(traslado, escrito)
+                    }
+                    salida
                 }
-                resultado { guarda() }
+                if (ficha != null && espera in esperas) vuela(ficha) { ficha.ve() }
+            } finally {
+                esperas = esperas - espera
             }
-            if (guardado.isFailure && !sinMovimiento()) ficha.camino.animateTo(0f, Movimiento.reacomodo())
-            alLlegar(guardado.getOrThrow())
         }
-        if (!hecho) alLlegar(guarda())
     }
 
-    /** Falso, y sin hacer nada, si falta uno de los dos sitios. Se corte donde se corte, la ficha se apaga. */
-    private suspend fun conFicha(importe: Long, de: Parada, a: Parada, neutro: Boolean, viaje: suspend (Ficha) -> Unit): Boolean {
-        val ficha = Ficha(importe, neutro, donde(de.clave) ?: return false, donde(a.clave) ?: return false, de.lado, a.lado)
+    /** Lo que hay en una hoja encima de la pantalla: mientras se guarda y se cierra, lo de debajo no cambia. */
+    suspend fun <T> quieta(guarda: suspend () -> T): T {
+        val espera = Espera(todo = true, emptySet())
+        esperas = esperas + espera
+        try {
+            return guarda()
+        } finally {
+            esperas = esperas - espera
+        }
+    }
+
+    /**
+     * Un solo toque: la ficha sale ya y espera en el aire a que acabe [guarda]. Entonces baja y cambia todo. Si no se guarda, o no
+     * va [bien], vuelve a donde salió y el error sigue su camino. Sin [cifras], solo espera lo que pasa por [alLlegar].
+     */
+    suspend fun <T> lleva(traslado: Traslado, cifras: Boolean = true, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T {
+        val ficha = prepara(traslado, null) ?: return guarda()
+        val espera = Espera(todo = true, traslado.huecos, cifras).apply { volando = true }
+        esperas = esperas + espera
+        try {
+            return vuela(ficha) {
+                val guardado = coroutineScope {
+                    launch { ficha.ve() }
+                    // Con la conexión muy lenta, las cifras no se quedan paradas: puede que se esté mirando otra cosa.
+                    val tope = launch {
+                        delay(TOPE_MS)
+                        espera.cifras = false
+                    }
+                    resultado { guarda() }.also { tope.cancel() }
+                }
+                if (guardado.isFailure || !bien(guardado.getOrThrow())) {
+                    if (!sinMovimiento()) ficha.camino.animateTo(0f, Movimiento.reacomodo())
+                } else if (ficha.de.hueco) {
+                    seVa(ficha.de.clave)
+                }
+                guardado.getOrThrow()
+            }
+        } finally {
+            esperas = esperas - espera
+        }
+    }
+
+    private fun seVa(clave: String) {
+        idos = idos + clave
+        scope.launch {
+            delay(CIERRE_MS)
+            idos = idos - clave
+        }
+    }
+
+    private fun prepara(traslado: Traslado, escrito: Rect?): Ficha? = traslado.rutas.firstNotNullOfOrNull { ruta ->
+        val sale = donde(ruta.de.clave) ?: escrito.takeIf { ruta.de.clave == LO_ESCRITO } ?: return@firstNotNullOfOrNull null
+        donde(ruta.a.clave)?.let { Ficha(traslado.importe, traslado.neutro, ruta.de, ruta.a, sale, it) }
+    }
+
+    /** Se corte donde se corte, la ficha se apaga. No se espera a que acabe: lo demás cambia a la vez. */
+    private suspend fun <T> vuela(ficha: Ficha, viaje: suspend () -> T): T {
         fichas = fichas + ficha
         try {
-            viaje(ficha)
+            return viaje()
         } finally {
-            withContext(NonCancellable) {
+            scope.launch {
                 coroutineScope {
                     launch { ficha.escala.recorre(if (sinMovimiento()) 1f else 0.9f, Movimiento.rapido()) }
                     ficha.tinta.funde(0f, Movimiento.rapido())
@@ -139,13 +263,14 @@ class Dinero {
                 fichas = fichas - ficha
             }
         }
-        return true
     }
 
     private suspend fun Ficha.ve() {
         if (sinMovimiento()) {
             camino.snapTo(1f)
             tinta.funde(1f, Movimiento.rapido())
+            // Sin viaje, hace falta tiempo para leerla.
+            delay(LECTURA_MS)
             return
         }
         escala.snapTo(0.8f)
@@ -157,28 +282,59 @@ class Dinero {
     }
 
     private companion object {
-        /** Sin viaje, hace falta tiempo para leerla. */
         const val LECTURA_MS = 500L
+
+        /** Lo que se espera a que los dos sitios estén a la vista. */
+        const val BUSCA_MS = 400L
+        const val TOPE_MS = 3_000L
+
+        /** Lo que tarda de sobra una fila en cerrarse. */
+        const val CIERRE_MS = 800L
     }
 }
 
 /** Nulo donde no hay [CapaDinero]: entonces no viaja nada. */
 val LocalDinero = staticCompositionLocalOf<Dinero?> { null }
 
-private class Sitio {
-    var donde: LayoutCoordinates? = null
-}
+/** Lo mismo sin [CapaDinero], donde solo se guarda. */
+suspend fun <T> Dinero?.oLleva(traslado: Traslado, cifras: Boolean = true, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T =
+    if (this == null) guarda() else lleva(traslado, cifras, bien, guarda)
+
+suspend fun <T> Dinero?.oQuieta(guarda: suspend () -> T): T = if (this == null) guarda() else quieta(guarda)
 
 /** Una cifra, o un dibujo, de donde puede salir o a donde puede llegar dinero. */
 @Composable
 fun Modifier.sitioDelDinero(clave: String): Modifier {
     val dinero = LocalDinero.current ?: return this
     val sitio = remember(dinero, clave) { Sitio() }
-    DisposableEffect(sitio) { onDispose { dinero.quita(clave, sitio.donde) } }
+    DisposableEffect(sitio) { onDispose { dinero.quita(clave, sitio) } }
     return onGloballyPositioned {
         sitio.donde = it
-        dinero.pon(clave, it)
-    }
+        dinero.pon(clave, sitio)
+    }.conSuDinero(clave)
+}
+
+/** No se ve mientras la ficha lleva el dinero de [clave], y sale con un fundido cuando llega. */
+@Composable
+fun Modifier.conSuDinero(clave: String): Modifier {
+    val falta = LocalDinero.current?.falta(clave) == true
+    val tinta by animateFloatAsState(if (falta) 0f else 1f, if (falta) snap() else Movimiento.rapido(), label = "dinero")
+    return if (tinta == 1f) this else graphicsLayer { alpha = tinta }
+}
+
+/**
+ * [valor] cuando ha llegado el dinero; mientras viaja, el que había. Es de una sola cosa: si cambia de cuál, necesita su `key`. Con
+ * [clave], al volver de un formulario empieza por lo último que se vio.
+ */
+@Composable
+fun <T : Any> alLlegar(valor: T, clave: String? = null): T {
+    val espera = LocalDinero.current?.esperaTodo == true
+    val visto = remember { arrayOf<Any>(UltimoVisto.lista<T>(clave)?.firstOrNull()?.takeIf { espera } ?: valor) }
+    if (!espera) visto[0] = valor
+    @Suppress("UNCHECKED_CAST")
+    val puesto = visto[0] as T
+    SideEffect { UltimoVisto.apuntaLista(clave, listOf(puesto)) }
+    return puesto
 }
 
 /** Las fichas en el aire, por encima de toda la app. No recoge toques. */
@@ -195,9 +351,13 @@ fun CapaDinero(dinero: Dinero) {
                         layout(limites.maxWidth, limites.maxHeight) {
                             val origen = capa?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
                             val medida = IntSize(pieza.width, pieza.height)
-                            val sale = esquinaDeFicha(ficha.sale.translate(-origen), medida, limites.maxWidth, ficha.desde, dp)
-                            val llega = esquinaDeFicha(ficha.llega.translate(-origen), medida, limites.maxWidth, ficha.hasta, dp)
-                            pieza.place(lerp(sale, llega, ficha.camino.value).round())
+                            val camino = ficha.camino.value
+                            // Si un sitio deja de verse a mitad de viaje, cuenta el último en el que estaba.
+                            dinero.donde(ficha.de.clave)?.let { ficha.sale = it }
+                            dinero.donde(ficha.a.clave)?.let { ficha.llega = it }
+                            fun esquina(sitio: Rect, parada: Parada) =
+                                esquinaDeFicha(sitio.translate(-origen), medida, limites.maxWidth, parada.lado, dp) + if (parada.debajo) Offset(0f, 48 * dp) else Offset.Zero
+                            pieza.place(lerp(esquina(ficha.sale, ficha.de), esquina(ficha.llega, ficha.a), camino).round())
                         }
                     },
                 ) { PintaFicha(ficha) }

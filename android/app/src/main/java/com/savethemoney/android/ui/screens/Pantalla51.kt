@@ -48,6 +48,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Calculadora
 import com.savethemoney.android.ui.components.LoQueFalta
@@ -63,14 +64,18 @@ import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.guarda
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LO_ESCRITO
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasladoDePrestamo
 import java.time.LocalDate
 import java.util.UUID
 
@@ -94,6 +99,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
     var recordar by rememberSaveable(base) { mutableStateOf(base == null || base.remind) }
     var eligeFecha by remember { mutableStateOf<CampoFecha?>(null) }
     val action = rememberAction()
+    val viaje = LocalDinero.current
     val resources = LocalResources.current
 
     val guardar: () -> Unit = {
@@ -106,7 +112,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
             )
             if (listo.trimmedPerson.isEmpty()) noVale(listo.issue.orEmpty(), "persona")
             finance.guarda(listo)
-            action.cierra(nav)
+            if (base == null) action.cierraConDinero(nav, finance, viaje, trasladoDePrestamo(listo)) else action.cierra(nav)
         }
     }
 
@@ -176,7 +182,7 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
                     campo = it
                     if (it.text != valor) onValueChange(it.text)
                 },
-                Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
+                Modifier.fillMaxWidth().sitioDelDinero(LO_ESCRITO).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
                     contentDescription = etiqueta
                     campoMal(error)
                 },

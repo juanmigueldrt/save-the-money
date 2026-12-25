@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.CircleCadence
 import com.savethemoney.android.data.CircleProgress
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.Medida
@@ -40,6 +41,7 @@ import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.movimiento.seVe
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -120,7 +122,7 @@ fun FilaTurnos(junta: CircleProgress, turnos: IntRange, modifier: Modifier = Mod
                     mio -> Modifier.border(2.5.dp, t.texto, StmShapes.completo)
                     else -> Modifier.border(1.dp, t.bordeControl, StmShapes.completo)
                 }
-                Box(Modifier.size(medida).clip(StmShapes.completo).background(fondo).then(aro), contentAlignment = Alignment.Center) {
+                Box(Modifier.sitioDelDinero(Cifras.turno(junta.circle.id, n)).size(medida).clip(StmShapes.completo).background(fondo).then(aro), contentAlignment = Alignment.Center) {
                     // En los círculos pequeños «Tú» no cabe: es un punto.
                     if (mio && lado < 30.dp) {
                         Box(Modifier.size(8.dp).clip(StmShapes.completo).background(color))

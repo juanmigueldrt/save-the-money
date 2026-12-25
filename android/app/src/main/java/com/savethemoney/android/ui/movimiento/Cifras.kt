@@ -116,7 +116,7 @@ private fun TextMeasurer.como(otro: TextLayoutResult, texto: String): TextLayout
  *
  * Es de una sola cosa: en una lista que se reordena, cada fila necesita su `key`, o rodaría de una fila a otra. Con [minimo], la
  * letra encoge hasta ahí antes que cortarse. [rapida], para lo que se cambia a toques, como «−» y «+». Con [clave], al volver a la
- * pantalla rueda desde lo último que se vio.
+ * pantalla rueda desde lo último que se vio. Mientras el dinero está en camino se queda como estaba ([Dinero]).
  */
 @Composable
 fun CifraQueRueda(
@@ -132,23 +132,26 @@ fun CifraQueRueda(
     val medidas = remember { Medidas<TextLayoutResult> { it.layoutInput.text.text } }
     val medidor = if (clave == null) null else rememberTextMeasurer(cacheSize = 1)
     val anterior = remember { arrayOf(UltimoVisto.textoAntes(clave) ?: texto) }
-    val desde = remember(texto) { anterior[0] }
-    val cambio = remember(texto) { Cambio.entre(desde, texto) }
+    val espera = !rapida && LocalDinero.current?.esperanLasCifras == true
+    // Ocultar los importes no espera a nada.
+    val puesto = if (espera && (Money.HIDDEN in texto) == (Money.HIDDEN in anterior[0])) anterior[0] else texto
+    val desde = remember(puesto) { anterior[0] }
+    val cambio = remember(puesto) { Cambio.entre(desde, puesto) }
     // Empieza en cero ya al componer: así el texto nuevo no se ve quieto ni un fotograma antes de rodar.
-    val avance = remember(texto) { Animatable(if (cambio == null) 1f else 0f) }
-    val funde = remember(texto) { sinMovimiento() }
+    val avance = remember(puesto) { Animatable(if (cambio == null) 1f else 0f) }
+    val funde = remember(puesto) { sinMovimiento() }
     SideEffect {
-        anterior[0] = texto
-        UltimoVisto.apunta(clave, texto)
+        anterior[0] = puesto
+        UltimoVisto.apunta(clave, puesto)
     }
     LaunchedEffect(avance) {
         if (cambio != null) avance.funde(1f, if (rapida || cambio == Cambio.Asoma) Movimiento.rapido() else Movimiento.normal())
     }
     BasicText(
-        texto,
+        puesto,
         modifier.drawWithContent {
             val p = avance.value
-            val nuevo = medidas.nuevo(texto)
+            val nuevo = medidas.nuevo(puesto)
             val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde, medidor?.let { m -> { r: TextLayoutResult -> m.como(r, desde) } }) else null
             when {
                 cambio == null || p >= 1f || nuevo == null -> drawContent()

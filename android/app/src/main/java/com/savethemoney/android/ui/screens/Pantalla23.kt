@@ -21,6 +21,7 @@ import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.HouseholdMember
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -48,6 +49,7 @@ import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -152,7 +154,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(8.dp))
         Text(if (goal.kind == GoalKind.Savings) stringResource(R.string.metas_ahorrado) else stringResource(R.string.metas_pagado), style = StmType.labelMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        CifraQueRueda(importe(p.saved), StmType.displaySmall, c.onSurface, clave = "meta:${goal.id}")
+        CifraQueRueda(importe(p.saved), StmType.displaySmall, c.onSurface, Modifier.sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))

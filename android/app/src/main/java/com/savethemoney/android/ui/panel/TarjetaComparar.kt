@@ -94,7 +94,7 @@ internal fun ColumnScope.Comparar(c: Comparison, marco: Marco, filtro: Compariso
         }
         marco.size == WidgetSize.Wide -> {
             val grupos = gruposComparados(c, filtro, textos)
-            BarrasComparadas(grupos, Modifier.weight(1f), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)))
+            BarrasComparadas(grupos, Modifier.weight(1f), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)), clave = "panel.comparar")
             LeyendaComparada(filtro, textos)
         }
         else -> {
@@ -107,7 +107,7 @@ internal fun ColumnScope.Comparar(c: Comparison, marco: Marco, filtro: Compariso
                 Text(debajo.conEuroPegado(), style = StmType.detalle, color = tono.texto2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val grupos = gruposComparados(c, filtro, textos)
-            BarrasComparadas(grupos, Modifier.weight(1f).padding(top = 4.dp), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)))
+            BarrasComparadas(grupos, Modifier.weight(1f).padding(top = 4.dp), tono.texto2, entrada = recuerdaEntrada("panel.comparar", cuantasBarras(grupos)), clave = "panel.comparar")
             LeyendaComparada(filtro, textos)
         }
     }

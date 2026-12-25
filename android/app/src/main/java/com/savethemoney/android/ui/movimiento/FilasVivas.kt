@@ -97,7 +97,7 @@ private class EstadoFilas<T> {
  * demás. La que se acaba de guardar lleva la luz lima.
  *
  * Con [lista], al volver de un formulario empieza como se dejó y cambia a la vista. [id] distingue las filas; [separador] va entre
- * dos, y [hueco], entre dos tarjetas.
+ * dos, y [hueco], entre dos tarjetas. Si todo espera al dinero ([Dinero]), la lista también.
  */
 @Composable
 fun <T : Any> FilasVivas(
@@ -112,10 +112,13 @@ fun <T : Any> FilasVivas(
     // Sin movimiento, la lista sale ya cambiada.
     val partida = remember(lista) { if (sinMovimiento()) null else UltimoVisto.lista<T>(lista)?.takeIf { antes -> antes.map(id) != items.map(id) } }
     var alDia by remember(lista) { mutableStateOf(partida == null) }
+    val dinero = LocalDinero.current
+    val espera = dinero?.esperaTodo == true
     LaunchedEffect(lista) {
         if (!alDia) {
             // Primero se ve la lista de antes, quieta; el cambio, cuando la pantalla ya ha llegado.
             delay(Movimiento.NORMAL_MS.toLong())
+            dinero?.llegaTodo()
             alDia = true
         }
     }
@@ -126,14 +129,14 @@ fun <T : Any> FilasVivas(
         val hoy = ahora.toMap()
         partida.map { antes -> id(antes).let { it to (hoy[it] ?: antes) } }
     }
-    SideEffect { if (alDia) UltimoVisto.apuntaLista(lista, items) }
+    SideEffect { if (alDia && !espera) UltimoVisto.apuntaLista(lista, items) }
     val paso = LocalPaso.current
     // Si la lista se va y la pantalla no, es que se ha quedado vacía: al volver a tener algo no hay un antes que enseñar.
     DisposableEffect(lista) { onDispose { if (paso != null && !paso.seVa) UltimoVisto.olvidaLista(lista) } }
 
     var cerradas by remember { mutableStateOf(0) }
     val estado = remember(lista) { EstadoFilas<T>() }
-    estado.pone(pide)
+    if (!espera || estado.puestos.isEmpty()) estado.pone(pide)
     val viaje = estado.viaje
     LaunchedEffect(viaje) { viaje?.avance?.recorre(1f, Movimiento.reacomodo()) }
     // Al terminar de cerrarse una fila se vuelve a componer sin ella.

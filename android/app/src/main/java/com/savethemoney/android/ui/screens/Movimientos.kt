@@ -49,6 +49,7 @@ import com.savethemoney.android.data.MovementDay
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Bloqueo
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
@@ -78,9 +79,11 @@ import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.TicQueSeDibuja
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.conSuDinero
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.seVa
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -133,7 +136,11 @@ internal fun ListaMovimientos(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                if (total != 0L) CifraQueRueda(Money.format(total, signed = true), StmType.detalle, t.texto2)
+                if (total != 0L) {
+                    // La primera fila de un día abre también su total: sale con su importe.
+                    val suyo = delDia.singleOrNull()?.let { Modifier.conSuDinero(Cifras.movimiento(it.id)) } ?: Modifier
+                    CifraQueRueda(Money.format(total, signed = true), StmType.detalle, t.texto2, suyo, clave = "$lista:$dia:total")
+                }
             }
             StmCard(padding = 0.dp) {
                 FilasVivas(delDia, { it.id }, lista = "$lista:$dia", separador = { LineaFila() }) { m ->
@@ -166,7 +173,7 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
     val importe = @Composable {
         Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End) {
             // Una transferencia no es gasto ni ingreso, y lo excluido no cuenta.
-            Box(Modifier.seFunde(m.excluded)) {
+            Box(Modifier.sitioDelDinero(Cifras.movimiento(m.id)).seFunde(m.excluded)) {
                 if (m.excluded) {
                     CifraQueRueda(Money.format(m.amountMinor, signed = true), StmType.cuerpoFuerte, t.texto2)
                 } else {

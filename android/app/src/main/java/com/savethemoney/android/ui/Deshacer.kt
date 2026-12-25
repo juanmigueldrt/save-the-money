@@ -22,7 +22,10 @@ import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.Guardado
+import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -40,6 +43,7 @@ class Deshacer {
     /** Lo hecho: qué dice el aviso y cómo se deshace. Repetirlo después de deshecho no hace nada. */
     private class Hecho(@param:StringRes val texto: Int, val dato: String?, val deshace: suspend () -> Unit) {
         var avisado = false
+        var traslado: Traslado? = null
     }
 
     enum class Fallo {
@@ -71,6 +75,13 @@ class Deshacer {
 
     /** El nombre que lleva dentro [texto], si lleva alguno. */
     val dato: String? get() = hecho?.dato
+
+    /** El viaje que ha hecho el dinero al guardarlo: al deshacer va al revés. Se pone después de guardar. */
+    var traslado: Traslado?
+        get() = hecho?.traslado
+        set(value) {
+            hecho?.traslado = value
+        }
 
     /** Cambia con cada guardado, para que su aviso dure lo suyo. */
     val senal: Any? get() = hecho
@@ -184,8 +195,16 @@ fun AvisoDeshacer(deshacer: Deshacer) {
         delay(duracion)
         deshacer.olvida()
     }
+    val dinero = LocalDinero.current
     val toca: () -> Unit = {
-        if (!deshacer.ocupado) scope.launch { vibra(if (deshacer.deshace()) Vibra.Leve else Vibra.Error) }
+        // El aviso se va al deshacer, y la ficha tiene que llegar.
+        if (!deshacer.ocupado) {
+            (dinero?.scope ?: scope).launch {
+                val vuelta = deshacer.traslado?.alReves()
+                val bien = if (vuelta == null) deshacer.deshace() else dinero.oLleva(vuelta, bien = { it }) { deshacer.deshace() }
+                vibra(if (bien) Vibra.Leve else Vibra.Error)
+            }
+        }
     }
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {

@@ -45,6 +45,7 @@ import com.savethemoney.android.data.Subscription
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.data.startOfWeek
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
@@ -67,6 +68,7 @@ import com.savethemoney.android.ui.movimiento.haLlegadoA
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.screens.cicloYCobro
 import com.savethemoney.android.ui.screens.limiteDeAviso
 import com.savethemoney.android.ui.theme.Stm
@@ -200,23 +202,23 @@ private fun WidgetKind.mensaje(marco: Marco, vacia: Vacia) = Cara(ficha.titulo, 
 private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
     val color = marco.tono.texto
     if (marco.grande) {
-        Cifra(Money.format(datos.total), StmType.encabezado, color)
-        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income)
-        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent)
+        Cifra(Money.format(datos.total), StmType.encabezado, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
+        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, clave = Cifras.PANEL_INGRESOS)
+        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, clave = Cifras.PANEL_GASTOS)
         return
     }
-    Cifra(Money.format(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color)
+    Cifra(Money.format(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
     if (marco.corta) {
         Relleno()
         // En 1x1 no caben los rótulos: el signo y la flecha dicen cuál es cuál.
-        Importe(datos.income, style = StmType.detalleFuerte)
-        Importe(-datos.spent, style = StmType.detalleFuerte)
+        Importe(datos.income, Modifier.sitioDelDinero(Cifras.PANEL_INGRESOS), StmType.detalleFuerte, rueda = true, clave = Cifras.PANEL_INGRESOS)
+        Importe(-datos.spent, Modifier.sitioDelDinero(Cifras.PANEL_GASTOS), StmType.detalleFuerte, rueda = true, clave = Cifras.PANEL_GASTOS)
         return
     }
     if (marco.size == WidgetSize.Wide) Relleno() else Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, Modifier.weight(1f))
-        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, Modifier.weight(1f))
+        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, Modifier.weight(1f), Cifras.PANEL_INGRESOS)
+        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, Modifier.weight(1f), Cifras.PANEL_GASTOS)
     }
     if (marco.size != WidgetSize.Large) return
     Spacer(Modifier.height(6.dp))
@@ -335,9 +337,9 @@ private fun Modifier.leeJunto() = semantics { isTraversalGroup = true }
 
 /** Un rótulo con lo que ha entrado o salido debajo. */
 @Composable
-private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier, clave: String) = Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.micro, color = Stm.tokens.texto2)
-    Importe(importe, rueda = true)
+    Importe(importe, Modifier.sitioDelDinero(clave), rueda = true, clave = clave)
 }
 
 /** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */

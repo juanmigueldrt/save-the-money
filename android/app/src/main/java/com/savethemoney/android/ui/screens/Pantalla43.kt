@@ -55,6 +55,7 @@ import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.startOfWeek
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
@@ -84,13 +85,17 @@ import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
+import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaSiTarda
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Dias
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
@@ -103,6 +108,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasladoDeRecibo
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.YearMonth
@@ -115,7 +121,7 @@ private sealed interface CapaPagos {
 }
 
 /** Lo último que se ha marcado: se queda en su sitio de la lista mientras se ve el aviso. Sin [paid] no se puede deshacer. */
-private class Marcado(val id: String, val nombre: String, val ingreso: Boolean, val paid: PaidCharge?)
+private class Marcado(val id: String, val nombre: String, val importe: Long, val paid: PaidCharge?)
 
 /** 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. */
 @Composable
@@ -131,12 +137,15 @@ fun Pantalla43(nav: Nav) {
     var capa by remember { mutableStateOf<CapaPagos?>(null) }
     var marcado by remember { mutableStateOf<Marcado?>(null) }
     var enCurso by remember { mutableStateOf<String?>(null) }
+    // El que se está deshaciendo: su casilla se vacía ya, sin esperar al dinero.
+    var quitando by remember { mutableStateOf<String?>(null) }
+    val dinero = LocalDinero.current
     val action = rememberAction()
     val recarga = rememberAction()
     val vibra = recuerdaVibracion()
     val porMes = vista == 0
 
-    val agenda = planning.schedule
+    val agenda = alLlegar(planning.schedule)
     val mes = YearMonth.from(ancla)
     val lunes = ancla.startOfWeek
     val pagos = if (porMes) agenda.month(mes) else agenda.week(lunes)
@@ -156,7 +165,8 @@ fun Pantalla43(nav: Nav) {
         // Por semana, el día abierto no cambia al dejar de estar pendiente.
         if (!porMes) tocado = dia
         try {
-            marcado = Marcado(pago.id, pago.series.trimmedName, !pago.isExpense, finance.markPaid(pago, cuenta))
+            val paid = if (pago.isExpense) dinero.oLleva(trasladoDeRecibo(pago.amount), cifras = false) { finance.markPaid(pago, cuenta) } else finance.markPaid(pago, cuenta)
+            marcado = Marcado(pago.id, pago.series.trimmedName, pago.amount, paid)
             vibra(Vibra.Exito)
         } catch (e: AppError) {
             vibra(Vibra.Error)
@@ -187,7 +197,7 @@ fun Pantalla43(nav: Nav) {
     }
     val nuevo = { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
 
-    val duracion = duracionDeAviso(conBoton = marcado?.paid != null)
+    val duracion = duracionDeAviso(conBoton = marcado?.paid != null || action.repetible)
     LaunchedEffect(marcado, action.error) {
         if (marcado != null || action.error != null) {
             delay(duracion)
@@ -197,19 +207,28 @@ fun Pantalla43(nav: Nav) {
     }
     val aviso: (@Composable () -> Unit)? = when {
         action.error != null -> {
-            { Snackbar(action.error.orEmpty()) }
+            { AvisoDeFallo(action) }
         }
         marcado != null -> {
             {
                 marcado?.let { hecho ->
-                    val texto = stringResource(if (hecho.ingreso) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre)
+                    val texto = stringResource(if (hecho.importe > 0) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre)
                     val paid = hecho.paid
                     if (paid == null) {
                         Snackbar(texto, icon = Iconos.circleCheck)
                     } else {
                         Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
                             action.run {
-                                finance.undoPaid(paid)
+                                quitando = hecho.id
+                                try {
+                                    if (hecho.importe > 0) finance.undoPaid(paid) else dinero.oLleva(trasladoDeRecibo(hecho.importe).alReves(), cifras = false) { finance.undoPaid(paid) }
+                                    vibra(Vibra.Leve)
+                                } catch (e: AppError) {
+                                    vibra(Vibra.Error)
+                                    throw e
+                                } finally {
+                                    quitando = null
+                                }
                                 marcado = null
                             }
                         }
@@ -278,7 +297,7 @@ fun Pantalla43(nav: Nav) {
                         } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
                             Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), nuevo)
                         } else {
-                            ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, marca, abreDia, nav)
+                            ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, quitando, marca, abreDia, nav)
                         }
                     }
                     StmCard {
@@ -384,17 +403,18 @@ private fun ListasDelMes(
     hoy: LocalDate,
     reciente: String?,
     enCurso: String?,
+    quitando: String?,
     onMarca: (ScheduledPayment) -> Unit,
     onDia: (LocalDate) -> Unit,
     nav: Nav,
 ) {
     if (letraGrande()) {
-        Total(stringResource(R.string.pagos_por_pagar), pagos.openTotal)
-        Total(stringResource(R.string.pagos_pagado), pagos.paidTotal)
+        Total(stringResource(R.string.pagos_por_pagar), pagos.openTotal, Cifras.PAGOS_POR_PAGAR)
+        Total(stringResource(R.string.pagos_pagado), pagos.paidTotal, Cifras.PAGOS_PAGADO)
     } else {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            Total(stringResource(R.string.pagos_por_pagar), pagos.openTotal, Modifier.weight(1f))
-            Total(stringResource(R.string.pagos_pagado), pagos.paidTotal, Modifier.weight(1f))
+            Total(stringResource(R.string.pagos_por_pagar), pagos.openTotal, Cifras.PAGOS_POR_PAGAR, Modifier.weight(1f))
+            Total(stringResource(R.string.pagos_pagado), pagos.paidTotal, Cifras.PAGOS_PAGADO, Modifier.weight(1f))
         }
     }
     // Va aparte de lo que queda por pagar, pero a la vista: es dinero que también sale.
@@ -416,7 +436,7 @@ private fun ListasDelMes(
             porPagar.forEachIndexed { i, p ->
                 key(p.id) {
                     if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                    FilaPagoDelMes(p, hoy, enCurso == p.id, onMarca) { onDia(p.due) }
+                    FilaPagoDelMes(p, hoy, enCurso == p.id, onMarca, quitando == p.id) { onDia(p.due) }
                 }
             }
         }
@@ -454,9 +474,9 @@ internal fun Lista(titulo: String, contenido: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun Total(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Total(rotulo: String, importe: Long, clave: String, modifier: Modifier = Modifier) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.detalle, color = Stm.tokens.texto2)
-    Importe(importe, style = StmType.cifra, rueda = true)
+    Importe(importe, Modifier.sitioDelDinero(clave), StmType.cifra, rueda = true)
 }
 
 @Composable
@@ -464,11 +484,11 @@ internal fun Nota(texto: String) = Text(texto, Modifier.padding(horizontal = 4.d
 
 /** Un pago con su casilla. Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
 @Composable
-private fun FilaPagoDelMes(pago: ScheduledPayment, hoy: LocalDate, enCurso: Boolean, onMarca: (ScheduledPayment) -> Unit, onClick: () -> Unit) {
+private fun FilaPagoDelMes(pago: ScheduledPayment, hoy: LocalDate, enCurso: Boolean, onMarca: (ScheduledPayment) -> Unit, quitando: Boolean = false, onClick: () -> Unit) {
     val grande = letraGrande()
     val pagado = pago.status == PaymentStatus.Paid
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        CasillaDePago(pagado, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
+        CasillaDePago(pagado && !quitando, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
         Row(
             Modifier.weight(1f).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,

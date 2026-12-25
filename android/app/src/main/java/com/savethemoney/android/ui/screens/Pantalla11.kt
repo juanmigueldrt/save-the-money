@@ -33,6 +33,7 @@ import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.data.TransferDraft
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.CreditCardModel
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -60,13 +61,18 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
 import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.oQuieta
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
@@ -75,6 +81,7 @@ import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.trasGuardar
+import com.savethemoney.android.ui.trasladoDePago
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
@@ -160,7 +167,7 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                resumen != null -> Detalle(cuenta, resumen, finance, nav) {
+                resumen != null -> Detalle(cuenta, alLlegar(resumen), finance, nav) {
                     action.error = null
                     yaGuardado = null
                     encima = Encima.Pago
@@ -320,7 +327,11 @@ private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -
         if (origen == null || saldo == null) {
             { Text(stringResource(R.string.tarjeta_elige_en_condiciones_la_cuenta), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = StmType.cuerpo, color = Stm.tokens.texto2) }
         } else {
-            { FilaDato(origen.name, Money.format(saldo), stringResource(if (cargo > 0 && falta <= 0) R.string.tarjeta_hay_saldo else R.string.tarjeta_saldo_actual)) }
+            {
+                FilaDato(origen.name, stringResource(if (cargo > 0 && falta <= 0) R.string.tarjeta_hay_saldo else R.string.tarjeta_saldo_actual)) {
+                    CifraQueRueda(Money.format(saldo), StmType.cuerpoFuerte, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.pagaTarjeta(s.terms.accountId)))
+                }
+            }
         },
         { Boton(stringResource(R.string.tarjeta_apuntar_el_pago), onPagar, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) },
     )
@@ -361,6 +372,7 @@ private fun BoxScope.HojaPago(
     pago: PagoDeTarjeta, cuenta: Account, s: CreditCardSummary?, finance: FinanceModel, action: Action, onYaGuardado: (PagoAnterior) -> Unit, onDismiss: () -> Unit,
 ) {
     val hoy = finance.today()
+    val dinero = LocalDinero.current
     val resources = LocalResources.current
     val proximo = s?.next?.takeIf { it.amount > 0 }
     val cuentas = finance.activeAccounts.filter { it.id != cuenta.id && !it.kind.isLiability }
@@ -389,10 +401,19 @@ private fun BoxScope.HojaPago(
                 action.run {
                     val valor = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
                     val origen = desde ?: noVale(resources.getString(R.string.tarjeta_elige_la_cuenta), "cuenta")
-                    // Si lo guardado es otro pago, no hay ✓: se cierra y el aviso lo cuenta.
-                    val anterior = pago.apunta(finance, origen, cuenta, dia, valor)
-                    if (anterior != null) onYaGuardado(anterior) else action.yaEsta()
-                    cierra()
+                    // Lo de debajo de la hoja no cambia hasta que llega el dinero.
+                    dinero.oQuieta {
+                        // Si lo guardado es otro pago, no hay ✓: se cierra y el aviso lo cuenta.
+                        val anterior = pago.apunta(finance, origen, cuenta, dia, valor)
+                        if (anterior != null) onYaGuardado(anterior) else action.yaEsta()
+                        cierra()
+                        // Desde otra cuenta no hay de dónde salga: la de la pantalla es la de las condiciones.
+                        if (anterior == null && origen == s?.terms?.payFromAccountId) {
+                            val traslado = trasladoDePago(valor, cuenta.id)
+                            finance.deshacer.traslado = traslado
+                            dinero?.suelta(traslado, todo = true)
+                        }
+                    }
                 }
             },
             Modifier.fillMaxWidth(), accion = action,

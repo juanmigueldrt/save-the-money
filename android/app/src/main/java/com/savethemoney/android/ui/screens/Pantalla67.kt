@@ -23,6 +23,7 @@ import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.FilaCambia
@@ -33,8 +34,10 @@ import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.trasladoDeOperacion
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -46,6 +49,7 @@ fun Pantalla67(nav: Nav, holdingId: String) {
     val h = inv.holding(holdingId) ?: return NoEncontrado(nav)
     val hoy = finance.today()
     val action = rememberAction()
+    val viaje = LocalDinero.current
     val resources = LocalResources.current
     var porCantidad by rememberSaveable { mutableStateOf(false) }
     var escrito by rememberSaveable { mutableStateOf("") }
@@ -74,7 +78,7 @@ fun Pantalla67(nav: Nav, holdingId: String) {
         escrito = ""
         repetir = false
         if (!completa) noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
-        action.cierra(nav)
+        action.cierraConDinero(nav, finance, viaje, trasladoDeOperacion(compra, h.currency))
     }
 
     StmScreen(

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.ChartRange
@@ -29,6 +30,7 @@ import com.savethemoney.android.data.Position
 import com.savethemoney.android.data.Region
 import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.InvestmentModel
 import com.savethemoney.android.ui.LocalSession
@@ -39,6 +41,7 @@ import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.FalloDe
+import com.savethemoney.android.ui.components.FilaCifra
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.GraficoLinea
@@ -54,6 +57,7 @@ import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -123,8 +127,10 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
                     GrupoVivo(stringResource(R.string.activo_operaciones), suyas, { it.id }, "activo:${h.id}") { op ->
                         FilaElegir(
                             stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
-                            dinero(abs(op.cashImpact), h.currency),
-                            Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
+                            detalle = Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
+                            cifra = {
+                                Text(dinero(abs(op.cashImpact), h.currency), Modifier.sitioDelDinero(Cifras.operacion(op.id)), style = StmType.cuerpoFuerte, color = Stm.tokens.texto, textAlign = TextAlign.End)
+                            },
                         ) { borrando = op }
                     }
                     Ayuda(stringResource(R.string.activo_toca_una_para_borrarla))
@@ -191,12 +197,12 @@ private fun Posicion(p: Position) {
     if (p.quantity.signum() > 0) {
         Grupo(
             stringResource(R.string.activo_tu_posicion),
-            { FilaDato(stringResource(R.string.activo_participaciones), InvestmentText.shownQuantity(p.quantity)) },
-            { FilaDato(stringResource(R.string.activo_precio_medio), InvestmentText.price(p.averagePrice, h.currency)) },
-            { FilaDato(stringResource(R.string.activo_valor), dinero(p.value, h.currency)) },
+            { FilaCifra(stringResource(R.string.activo_participaciones), InvestmentText.shownQuantity(p.quantity), clave = "activo:${h.id}:cuantas") },
+            { FilaCifra(stringResource(R.string.activo_precio_medio), InvestmentText.price(p.averagePrice, h.currency), clave = "activo:${h.id}:medio") },
+            { FilaCifra(stringResource(R.string.activo_valor), dinero(p.value, h.currency), clave = "activo:${h.id}:valor", cifra = Modifier.sitioDelDinero(Cifras.valor(h.id))) },
             {
                 FilaDato(stringResource(R.string.activo_ganancia), p.gainFraction?.let(::porcentaje)) {
-                    if (propia) Importe(p.gain) else CifraFila(dinero(p.gain, h.currency))
+                    if (propia) Importe(p.gain, rueda = true, clave = "activo:${h.id}:ganancia") else CifraFila(dinero(p.gain, h.currency))
                 }
             },
         )
