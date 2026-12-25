@@ -445,6 +445,29 @@ select count(*) as series,
 from public.recurring_series;
 ```
 
+### `20261224100000_orc494_dueno_que_se_va.sql`
+
+Deja sin dueño (`owner_id` nulo) las cuentas y los activos a nombre de alguien que ya no es miembro
+de ese hogar, si los creó otra persona. No cambia quién ve nada: eso es `created_by`.
+
+```sql
+-- Previa: apunta las dos cifras de a_nombre_de_quien_no_esta y los totales.
+select (select count(*) from public.accounts) as cuentas,
+       (select count(*) from public.holdings) as activos,
+       (select count(*) from public.accounts a
+         where a.owner_id is not null and a.created_by is distinct from a.owner_id
+           and not exists (select 1 from public.household_members m
+                            where m.household_id = a.household_id and m.user_id = a.owner_id)) as cuentas_a_nombre_de_quien_no_esta,
+       (select count(*) from public.holdings h
+         where h.owner_id is not null and h.created_by is distinct from h.owner_id
+           and not exists (select 1 from public.household_members m
+                            where m.household_id = h.household_id and m.user_id = h.owner_id)) as activos_a_nombre_de_quien_no_esta,
+       (select count(*) from public.accounts where owner_id is null) as cuentas_sin_dueno,
+       (select count(*) from public.holdings where owner_id is null) as activos_sin_dueno;
+-- Posterior: la misma consulta. cuentas y activos igual que antes; las dos a_nombre_de_quien_no_esta, 0;
+-- cuentas_sin_dueno y activos_sin_dueno, las de antes más las que estaban a nombre de quien no está.
+```
+
 ## Necesita el dueño
 
 - **Confirmar el plan del proyecto real.** En Free no hay ninguna copia automática: cada despliegue
