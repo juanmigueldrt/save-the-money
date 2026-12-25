@@ -1,5 +1,5 @@
 {
-  "_source": "Worked out by hand from docs/decisiones/pagos.md (ORC-491). A repeating payment changes day and keeps every and unit. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. In a period where an old charge is paid, the new days of that period are skipped. If the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Where no old charge is paid and one is pending, the pending ones are skipped and the new day stays, if the period has a new day that is not covered. Skipped old charges change nothing. If every or unit change, nothing is skipped. skipDays: new days without a charge, stored as skipped. skipCharges: pending charges (by day) set to skipped. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense; pendingFrom as given.",
+  "_source": "Worked out from docs/decisiones/pagos.md (ORC-491), checked with a brute-force copy of the rule. A repeating payment changes day and keeps every and unit; if every or unit change, nothing changes. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. Paid: in a period where an old charge is paid, the new days of that period are skipped; if the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Unpaid: what was due before the change, with a charge or without one (an old pending charge, or a day of the old schedule up to two intervals after today that has come or that the series asks to confirm), moves to its new day: the uncovered new day of its own period or, if none and the payment repeats every 2 weeks, every 2 months, yearly or more, the uncovered one less than half an interval before or after. If its period has a paid charge, the old pending one is skipped and nothing moves. The new day has to stay due: a skipped charge goes back to pending (reopenCharges) and a day that has come without a charge gets a pending one (openDays); only then is the old pending charge skipped (skipCharges). If there is no new day, the old one stays. skipDays: covered new days without a charge, stored as skipped. Charges are listed by day. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense; pendingFrom as given.",
   "today": "2026-12-21",
   "vectors": [
     {
@@ -8,6 +8,8 @@
       "after": {"startsOn": "2026-12-20", "every": 1, "unit": "month"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-12-20"],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-05", "paid"]], "2027-01": [["2027-01-20", "scheduled"]]}
@@ -18,6 +20,8 @@
       "after": {"startsOn": "2026-01-20", "every": 1, "unit": "month"},
       "pendingFrom": "2026-11-01",
       "charges": [{"due": "2026-11-05", "status": "confirmed"}, {"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-11-20", "2026-12-20"],
       "skipCharges": [],
       "shows": {"2026-11": [["2026-11-05", "paid"]], "2026-12": [["2026-12-05", "paid"]], "2027-01": [["2027-01-20", "scheduled"]]}
@@ -28,6 +32,8 @@
       "after": {"startsOn": "2026-12-20", "every": 1, "unit": "month"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-05", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": ["2026-12-20"],
       "skipDays": [],
       "skipCharges": ["2026-12-05"],
       "shows": {"2026-12": [["2026-12-20", "overdue"]]}
@@ -38,6 +44,8 @@
       "after": {"startsOn": "2026-12-02", "every": 1, "unit": "month"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-28", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-12-02"],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-28", "paid"]], "2027-01": [["2027-01-02", "scheduled"]]}
@@ -48,6 +56,8 @@
       "after": {"startsOn": "2026-12-20", "every": 1, "unit": "year"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-12-20"],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-05", "paid"]], "2027-12": [["2027-12-20", "scheduled"]]}
@@ -58,6 +68,8 @@
       "after": {"startsOn": "2026-12-24", "every": 1, "unit": "week"},
       "pendingFrom": "2026-12-21",
       "charges": [{"due": "2026-12-21", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-12-24"],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-21", "paid"], ["2026-12-31", "scheduled"]]}
@@ -68,6 +80,8 @@
       "after": {"startsOn": "2026-12-05", "every": 1, "unit": "month"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}, {"due": "2026-12-20", "status": "skipped"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": [],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-05", "paid"]], "2027-01": [["2027-01-05", "scheduled"]]}
@@ -78,6 +92,8 @@
       "after": {"startsOn": "2026-12-24", "every": 1, "unit": "month"},
       "pendingFrom": "2026-12-21",
       "charges": [{"due": "2026-12-21", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": [],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-21", "paid"], ["2026-12-24", "due"]]}
@@ -88,6 +104,8 @@
       "after": {"startsOn": "2026-11-20", "every": 1, "unit": "year"},
       "pendingFrom": "2026-11-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-11-20"],
       "skipCharges": [],
       "shows": {"2026-11": [], "2026-12": [["2026-12-05", "paid"]], "2027-11": [["2027-11-20", "scheduled"]]}
@@ -98,6 +116,8 @@
       "after": {"startsOn": "2025-12-20", "every": 1, "unit": "year"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-01-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": ["2026-12-20"],
       "skipDays": ["2025-12-20"],
       "skipCharges": [],
       "shows": {"2025-12": [], "2026-12": [["2026-12-20", "overdue"]]}
@@ -108,6 +128,8 @@
       "after": {"startsOn": "2027-01-10", "every": 1, "unit": "year"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": [],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-05", "paid"]], "2027-01": [["2027-01-10", "scheduled"]]}
@@ -118,6 +140,8 @@
       "after": {"startsOn": "2026-11-20", "every": 3, "unit": "month"},
       "pendingFrom": "2026-11-01",
       "charges": [{"due": "2026-12-05", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-11-20"],
       "skipCharges": [],
       "shows": {"2026-11": [], "2026-12": [["2026-12-05", "paid"]], "2027-02": [["2027-02-20", "scheduled"]]}
@@ -128,6 +152,8 @@
       "after": {"startsOn": "2026-12-18", "every": 2, "unit": "week"},
       "pendingFrom": "2026-12-01",
       "charges": [{"due": "2026-12-21", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
       "skipDays": ["2026-12-18"],
       "skipCharges": [],
       "shows": {"2026-12": [["2026-12-21", "paid"]], "2027-01": [["2027-01-01", "scheduled"], ["2027-01-15", "scheduled"], ["2027-01-29", "scheduled"]]}
@@ -138,9 +164,95 @@
       "after": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
       "pendingFrom": "2026-11-01",
       "charges": [{"due": "2026-11-02", "status": "pending"}, {"due": "2026-12-02", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": ["2026-11-28"],
       "skipDays": ["2026-12-28"],
       "skipCharges": ["2026-11-02"],
       "shows": {"2026-11": [["2026-11-28", "overdue"]], "2026-12": [["2026-11-28", "overdue"], ["2026-12-02", "paid"]]}
+    },
+    {
+      "name": "Mensual sin pagar, del 5 al 20 y vuelta al 5 (el 5 saltado, el 20 pendiente): solo el 5, vencido",
+      "before": {"startsOn": "2026-12-20", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-12-05", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-05", "status": "skipped"}, {"due": "2026-12-20", "status": "pending"}],
+      "reopenCharges": ["2026-12-05"],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": ["2026-12-20"],
+      "shows": {"2026-12": [["2026-12-05", "overdue"]]}
+    },
+    {
+      "name": "Lo mismo, con el 20 pagado antes de volver: el 20, pagado, y nada más",
+      "before": {"startsOn": "2026-12-20", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-12-05", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-05", "status": "skipped"}, {"due": "2026-12-20", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-12": [["2026-12-20", "paid"]]}
+    },
+    {
+      "name": "El 5 y el 20 saltados a mano, y vuelta al 5: nada en diciembre",
+      "before": {"startsOn": "2026-12-20", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-12-05", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-05", "status": "skipped"}, {"due": "2026-12-20", "status": "skipped"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-12": []}
+    },
+    {
+      "name": "Semanal sin pagar, del lunes 21 al jueves 24 y vuelta al lunes, sin cargo el 24: solo el lunes",
+      "before": {"startsOn": "2026-12-24", "every": 1, "unit": "week"},
+      "after": {"startsOn": "2026-12-21", "every": 1, "unit": "week"},
+      "pendingFrom": "2026-12-21",
+      "charges": [{"due": "2026-12-21", "status": "skipped"}],
+      "reopenCharges": ["2026-12-21"],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-12": [["2026-12-21", "due"], ["2026-12-28", "scheduled"]]}
+    },
+    {
+      "name": "Mensual, el 28 de noviembre sin pagar, pasa al 2 de noviembre, con pendingFrom el 15 de noviembre: el 2, vencido",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-02", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-11-15",
+      "charges": [{"due": "2026-11-28", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": ["2026-11-02", "2026-12-02"],
+      "skipDays": [],
+      "skipCharges": ["2026-11-28"],
+      "shows": {"2026-11": [["2026-11-02", "overdue"]], "2026-12": [["2026-11-02", "overdue"], ["2026-12-02", "overdue"]]}
+    },
+    {
+      "name": "Anual sin pagar, del 5 de diciembre al 10 de enero: solo el 10 de enero",
+      "before": {"startsOn": "2026-12-05", "every": 1, "unit": "year"},
+      "after": {"startsOn": "2027-01-10", "every": 1, "unit": "year"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-05", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": ["2026-12-05"],
+      "shows": {"2026-12": [], "2027-01": [["2027-01-10", "scheduled"]]}
+    },
+    {
+      "name": "Lo mismo, y vuelta al 5 de diciembre: solo el 5 de diciembre",
+      "before": {"startsOn": "2027-01-10", "every": 1, "unit": "year"},
+      "after": {"startsOn": "2026-12-05", "every": 1, "unit": "year"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-05", "status": "skipped"}],
+      "reopenCharges": ["2026-12-05"],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-12": [["2026-12-05", "overdue"]], "2027-01": []}
     }
   ]
 }

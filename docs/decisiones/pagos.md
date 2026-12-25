@@ -38,13 +38,15 @@ Decisión del dueño, 24 de diciembre (ORC-491): cada periodo, un solo pago. Se 
 
 - **Periodo:** la semana de lunes a domingo si se repite por semanas; el mes natural si se repite por meses o por años.
 - **Cargo del día viejo pagado:** se saltan los días nuevos de su periodo. Si se repite cada 2 semanas, cada 2 meses, por años o más, tapa también el día nuevo que cae antes que él a menos de medio intervalo: un pago no puede ser de un vencimiento posterior y dejar abierto el anterior. No vale para los de cada mes o cada semana, porque taparía un mes anterior sin pagar.
-- **Sin pagar:** se salta el viejo y queda el nuevo, como en un pago de una vez.
-- **Saltado:** el nuevo sale por pagar.
+- **Sin pagar:** lo que estaba por pagar antes del cambio, con cargo o sin él, se muda a su día nuevo. Su día nuevo es el de su mismo periodo; si ahí no hay y se repite cada 2 semanas, cada 2 meses, por años o más, el que cae a menos de medio intervalo, antes o después. Nunca uno tapado por uno pagado. Ese día tiene que quedar por pagar: si su cargo está saltado vuelve a pendiente, y si no tiene cargo y ya ha llegado se crea. Solo después se salta el viejo. Si no hay día nuevo para él, el viejo se queda. Si en su periodo ya hay algo pagado, el viejo se salta y no se muda nada.
+- **Saltado:** no había nada por pagar; el día nuevo sale como saldría sin el cambio.
 - Un día nuevo posterior, en otro mes u otra semana, sale siempre.
 
-Se guarda el cargo del día nuevo como saltado. Todo lo que enseña, crea o avisa de un pago ya respeta los saltados, así que vale en otro dispositivo y con una app sin actualizar, y no necesita migración. La base no deja insertar un cargo ya saltado: el orden es guardar la serie, crear el cargo y saltarlo. Antes de guardar se vuelven a leer los cargos, por si lo pagó otro dispositivo; si no se puede, no se cambia. Si se corta, el pago sale por pagar (molesta, pero no esconde nada) y la app lo recuerda y lo acaba al volver a cargar. Eso no sobrevive a cerrar la app.
+Con eso, después de cada cambio, un periodo que tenía algo por pagar lo sigue enseñando, nunca enseña dos y, si ya está pagado, no enseña ninguno. Lo comprueba una prueba por fuerza bruta (`DayChangeTest.kt`) con todos los pares de días de dos meses o de varias semanas, dos cambios seguidos, sin pagar, pagado y saltado.
 
-Los casos están en [day_change.json](../../testdata/vectors/day_change.json). Lo cumple Android (`DayChange.kt` y `PlanningModel.kt`, con los cortes en `CambioDeDiaTest.kt`); iPhone y Mac están pendientes.
+Lo pagado se guarda como un cargo saltado en el día nuevo. Todo lo que enseña, crea o avisa de un pago ya respeta los saltados, así que vale en otro dispositivo y con una app sin actualizar, y no necesita migración. La base no deja insertar un cargo ya saltado: el orden es guardar la serie, crear el cargo y saltarlo. Antes de guardar se vuelven a leer los cargos, por si lo pagó otro dispositivo; si no se puede, no se cambia. Si se corta, sale un pago de más, nunca uno de menos (molesta, pero no esconde nada), y la app lo recuerda y lo acaba al volver a cargar. Eso no sobrevive a cerrar la app.
+
+Los casos están en [day_change.json](../../testdata/vectors/day_change.json). Lo cumple Android (`DayChange.kt` y `PlanningModel.kt`, con los cortes en `CambioDeDiaTest.kt` y la fuerza bruta en `DayChangeTest.kt`); iPhone y Mac están pendientes.
 
 ## PDF de pagos
 

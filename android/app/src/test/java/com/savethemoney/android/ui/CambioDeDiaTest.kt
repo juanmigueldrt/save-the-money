@@ -102,6 +102,24 @@ class CambioDeDiaTest {
         assertEquals(listOf(5 to PaymentStatus.Paid), delMes())
     }
 
+    /**
+     * Sin pagar, del 5 al 20 y vuelta al 5: solo el 5, vencido. Cortado al saltar el 20, sale uno de más, nunca uno de menos,
+     * y se acaba al volver a cargar.
+     */
+    @Test
+    fun sinPagarIrYVolverNoLoEsconde() = runBlocking {
+        prepara(pagado = false)
+        alDia20()
+        assertEquals(listOf(20 to PaymentStatus.Overdue), delMes())
+        servidor.fallaSaltar = true
+        finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-05"))
+        assertEquals(listOf(5 to PaymentStatus.Overdue, 20 to PaymentStatus.Overdue), delMes())
+        servidor.fallaSaltar = false
+        finance.load()
+        assertEquals(listOf(5 to PaymentStatus.Overdue), delMes())
+        assertEquals(mapOf(5 to ChargeStatus.Pending, 20 to ChargeStatus.Skipped), cargos())
+    }
+
     /** Otro dispositivo lo pagó y aquí no se ha leído: antes de guardar se vuelven a leer los cargos. */
     @Test
     fun loPagadoEnOtroDispositivoTambienCuenta() = runBlocking {

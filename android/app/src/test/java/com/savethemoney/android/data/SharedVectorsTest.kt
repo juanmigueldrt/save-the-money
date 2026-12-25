@@ -656,10 +656,16 @@ class SharedVectorsTest {
             val charges = v["charges"]!!.jsonArray.map { c ->
                 RecurringCharge(c.str("due"), "home", "pago", c.str("due"), -1000, ChargeStatus.entries.first { it.name.equals(c.str("status"), ignoreCase = true) })
             }
-            val skips = DayChange.skips(before, after, charges)
-            assertEquals(name, v["skipDays"]!!.jsonArray.map { it.jsonPrimitive.content }, skips.days.map { it.toString() })
-            assertEquals(name, v["skipCharges"]!!.jsonArray.map { it.jsonPrimitive.content }.sorted(), skips.charges.sorted())
-            val then = charges.map { if (it.id in skips.charges) it.copy(status = ChargeStatus.Skipped) else it } +
+            val skips = DayChange.skips(before, after, charges, today)
+            fun days(key: String) = v[key]!!.jsonArray.map { it.jsonPrimitive.content }
+            assertEquals("$name: reopenCharges", days("reopenCharges").sorted(), skips.reopen.sorted())
+            assertEquals("$name: openDays", days("openDays"), skips.open.map { it.toString() })
+            assertEquals("$name: skipDays", days("skipDays"), skips.days.map { it.toString() })
+            assertEquals("$name: skipCharges", days("skipCharges").sorted(), skips.charges.sorted())
+            // En el orden en que se guardan: primero lo que queda por pagar, después lo que se salta.
+            val then = charges.map { if (it.id in skips.reopen) it.copy(status = ChargeStatus.Pending) else it }
+                .map { if (it.id in skips.charges) it.copy(status = ChargeStatus.Skipped) else it } +
+                skips.open.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -1000) } +
                 skips.days.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -1000, ChargeStatus.Skipped) }
             val schedule = PaymentSchedule(listOf(after), then, today)
             for ((month, payments) in v["shows"]!!.jsonObject) {

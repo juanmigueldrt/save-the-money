@@ -522,14 +522,15 @@ class PlanningModel(
         val old = series.firstOrNull { it.id == item.id } ?: return null
         if (old.isOneOff || item.isOneOff || old.recurrence != item.recurrence || old.startDay == item.startDay) return null
         readCharges()
-        val skips = DayChange.skips(old, item, charges).takeIf { !it.isEmpty } ?: return null
+        val skips = DayChange.skips(old, item, charges, today()).takeIf { !it.isEmpty } ?: return null
         return Salto(item.startsOn.take(10), item.recurrence, skips).also { skipping[item.id] = it }
     }
 
     /**
-     * Acaba el cambio de día de un pago que se repite: apunta los cargos del día nuevo que se saltan y salta los que tocan. La
-     * base no deja apuntar uno saltado: se crea y después se salta. Mientras la serie no esté en el día nuevo, no hace nada. Si
-     * falla a mitad, lanza y sigue en [skipping]: cada paso se puede repetir, y mientras tanto el pago sale por pagar.
+     * Acaba el cambio de día de un pago que se repite: primero deja por pagar el día nuevo de lo que estaba por pagar, y
+     * después apunta y salta lo que toca. La base no deja apuntar uno saltado: se crea y después se salta. Mientras la serie no
+     * esté en el día nuevo, no hace nada. Si falla a mitad, lanza y sigue en [skipping]: cada paso se puede repetir, y mientras
+     * tanto sale un pago de más, nunca uno de menos.
      */
     private suspend fun finishSkips(seriesId: String) {
         val salto = skipping[seriesId] ?: return
@@ -540,7 +541,10 @@ class PlanningModel(
         }
         if (!salto.reached(item)) return
         fun stored(day: LocalDate) = charges.firstOrNull { it.seriesId == seriesId && it.due == day }
-        val new = salto.skips.days.filter { stored(it) == null }.map { due ->
+        for (charge in salto.skips.reopen.mapNotNull { id -> charges.firstOrNull { it.id == id } }) {
+            if (charge.status == ChargeStatus.Skipped) put(service.updateCharge(charge, ChargeStatus.Pending, null))
+        }
+        val new = (salto.skips.open + salto.skips.days).filter { stored(it) == null }.map { due ->
             val amount = item.amountOn(due)
             RecurringCharge(
                 householdId = item.householdId, seriesId = item.id, dueOn = due.toString(),
