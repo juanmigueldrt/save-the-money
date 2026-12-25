@@ -25,7 +25,7 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - El naranja es sólo para lo interactivo y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.
 - iPhone y Android, en vertical, con la barra de navegación y «+». En Mac, barra lateral.
-- El modo incógnito debe ocultar cualquier importe nuevo.
+- El modo incógnito debe ocultar cualquier importe nuevo, y también las participaciones de la persona (con el precio se sabría cuánto hay invertido, ORC-492). El precio, que es del mercado, se ve.
 - Formato español de importes y fechas en las dos plataformas.
 
 ## Rediseño en Android

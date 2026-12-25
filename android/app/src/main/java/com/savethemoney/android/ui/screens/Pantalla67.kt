@@ -113,7 +113,7 @@ fun Pantalla67(nav: Nav, holdingId: String) {
                 null,
                 {
                     if (porCantidad) FilaDato(stringResource(R.string.comun_importe), calculo?.let { Money.format(it.amount) } ?: "—")
-                    else FilaDato(stringResource(R.string.activo_participaciones), calculo?.let { InvestmentText.quantity(it.quantity) } ?: "—", stringResource(R.string.activo_a_precio, InvestmentText.price(h.price, h.currency)))
+                    else FilaDato(stringResource(R.string.activo_participaciones), calculo?.let { InvestmentText.shownQuantity(it.quantity) } ?: "—", stringResource(R.string.activo_a_precio, InvestmentText.price(h.price, h.currency)))
                 },
                 { FilaDato(stringResource(R.string.activo_comision), calculo?.let { Money.format(it.fee) } ?: "—") },
                 { FilaDato(stringResource(R.string.activo_total), calculo?.let { Money.format(it.total) } ?: "—") },

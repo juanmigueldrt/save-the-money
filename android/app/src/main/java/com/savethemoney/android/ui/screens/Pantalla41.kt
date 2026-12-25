@@ -67,7 +67,7 @@ fun Pantalla41(nav: Nav, holdingId: String) {
         overlay = if (!eligeCuenta) null else ({ HojaCuentas(stringResource(R.string.vender_ingresar_en), sinCuenta(), finance, cuenta, { cuenta = it }) { eligeCuenta = false } }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNumero(stringResource(R.string.activo_participaciones), cantidad, { cantidad = it }, stringResource(R.string.vender_tienes, InvestmentText.quantity(inv.position(h).quantity)), foco = true, error = action.falta("cantidad", cantidad))
+            CampoNumero(stringResource(R.string.activo_participaciones), cantidad, { cantidad = it }, stringResource(R.string.vender_tienes, InvestmentText.shownQuantity(inv.position(h).quantity)), foco = true, error = action.falta("cantidad", cantidad))
             CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency, error = action.falta("precio", precio))
             CampoNombre(stringResource(R.string.vender_comision_opcional), comision, { comision = it }, null, action.falta("comision", comision), dinero = true)
             Grupo(

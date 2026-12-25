@@ -25,18 +25,13 @@ import kotlin.math.abs
 @Composable
 internal fun sinCuenta() = stringResource(R.string.inversiones_no_apuntar_en_ninguna_cuenta)
 
-/** De quién es un activo: "Ana" o "Compartido". */
-@Composable
-internal fun nombreDueno(inv: InvestmentModel, id: String?): String =
-    if (id == null) stringResource(R.string.inversiones_compartido) else inv.memberName(id) ?: stringResource(R.string.inversiones_otro_miembro)
-
 /** Un activo con lo que vale y lo que se ha ganado con él. */
 @Composable
 internal fun FilaActivo(p: Position, inv: InvestmentModel, onClick: () -> Unit) {
     val h = p.holding
     val tiene = p.quantity.signum() > 0
-    val base = if (tiene) stringResource(R.string.cartera_participaciones, InvestmentText.quantity(p.quantity)) else stringResource(h.kind.titulo)
-    FilaConIcono(Iconos.trendingUp, h.trimmedName, if (h.ownerId != null) "$base · ${nombreDueno(inv, h.ownerId)}" else base, onClick = onClick) {
+    val base = if (tiene) stringResource(R.string.cartera_participaciones, InvestmentText.shownQuantity(p.quantity)) else stringResource(h.kind.titulo)
+    FilaConIcono(Iconos.trendingUp, h.trimmedName, base, onClick = onClick) {
         Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
             CifraFila(dinero(p.value, h.currency))
             if (tiene && h.currency == Region.CURRENCY) Importe(p.gain, style = StmType.detalleFuerte)

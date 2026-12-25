@@ -503,6 +503,11 @@ object InvestmentText {
     fun price(value: BigDecimal, currency: String = Region.CURRENCY) = format(value, "#,##0.00##") + if (currency == "EUR") " €" else " $currency"
     /** "12,5" participaciones, hasta 6 decimales. */
     fun quantity(value: BigDecimal) = format(value, "#,##0.######")
+    /**
+     * Las participaciones de la persona, para enseñarlas: con los importes ocultos, «••••» como un importe (ORC-492), porque
+     * con el precio se sabría cuánto hay invertido. Lo que se escribe en un formulario no pasa por aquí.
+     */
+    fun shownQuantity(value: BigDecimal, options: Money.Display = Money.display) = if (options.hidesAmounts) Money.HIDDEN else quantity(value)
     /** "+12,3 %" o "−4,0 %". */
     fun percent(fraction: Double): String {
         val value = (fraction * 1000).roundToLong() / 10.0

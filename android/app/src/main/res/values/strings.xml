@@ -259,12 +259,11 @@
     <string name="form_cuenta_corriente">Corriente</string>
     <string name="form_cuenta_una_tarjeta_de_credito_no_puede">Una tarjeta de crédito no puede cambiar de tipo.</string>
     <string name="form_cuenta_saldo_inicial">Saldo inicial</string>
-    <string name="form_cuenta_compartir_con_el_hogar">Compartir con el hogar</string>
     <string name="form_cuenta_cuenta_predeterminada">Cuenta predeterminada</string>
     <string name="form_cuenta_contar_en_el_patrimonio">Contar en el patrimonio</string>
     <string name="form_cuenta_lo_que_debias">Lo que debías antes del primer movimiento, en negativo.</string>
     <string name="form_cuenta_lo_que_habia">Lo que había antes del primer movimiento.</string>
-    <string name="form_cuenta_por_ahora_solo_tu">Por ahora solo tú ves esta cuenta.</string>
+    <string name="form_cuenta_solo_tu_ves_esta_cuenta">Solo tú ves esta cuenta.</string>
     <string name="form_cuenta_sale_elegida">Sale elegida al apuntar un movimiento.</string>
     <string name="form_cuenta_si_no_guarda_su_saldo">Si no, no suma en «Saldo total» ni en el patrimonio neto.</string>
 
@@ -662,7 +661,7 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="form_pago_fijo_si_dejas_de_pagarlo_se_guarda">Si dejas de pagarlo, se guarda con fecha de fin y no habrá más cargos ni avisos. Si lo borras, desaparece con sus cargos pendientes. Los movimientos ya apuntados no se tocan en ningún caso.</string>
-    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.</string>
+    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto. Si llega antes por CSV y está claro que es este pago, se empareja solo.</string>
     <plurals name="form_pago_fijo_cargos">
         <item quantity="one">%1$d cargo</item>
         <item quantity="many">%1$d cargos</item>
@@ -690,8 +689,6 @@
 
     <!-- inversiones -->
     <string name="inversiones_no_apuntar_en_ninguna_cuenta">No apuntar en ninguna cuenta</string>
-    <string name="inversiones_compartido">Compartido</string>
-    <string name="inversiones_otro_miembro">Otro miembro</string>
 
     <!-- metas -->
     <string name="metas_a_este_ritmo_en_mes">A este ritmo, en %1$s</string>
@@ -845,7 +842,6 @@
     <string name="form_activo_se_borran_tambien_sus_precios">Se borran también sus precios, operaciones y aportaciones automáticas. No se puede deshacer.</string>
     <string name="form_activo_tipo">Tipo</string>
     <string name="form_activo_clase">Clase</string>
-    <string name="form_activo_de_quien_es">De quién es</string>
     <string name="form_activo_donde_esta">Dónde está</string>
     <string name="form_activo_ninguna_cuenta">Ninguna cuenta</string>
     <string name="form_activo_ticker_o_isin_opcional">Ticker o ISIN (opcional)</string>

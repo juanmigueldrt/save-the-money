@@ -29,6 +29,7 @@ import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
@@ -37,7 +38,7 @@ import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 import java.util.UUID
 
-/** 09 Nueva o editar cuenta: nombre, tipo, saldo inicial, si se comparte, si es la predeterminada y si cuenta en el patrimonio. */
+/** 09 Nueva o editar cuenta: nombre, tipo, saldo inicial, si es la predeterminada y si cuenta en el patrimonio. */
 @Composable
 fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     val session = LocalSession.current
@@ -47,7 +48,6 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     var nombre by rememberSaveable { mutableStateOf(editando?.name ?: "") }
     var tipo by rememberSaveable { mutableStateOf(editando?.kind ?: kind ?: AccountKind.Checking) }
     var saldo by rememberSaveable { mutableStateOf(editando?.openingMinor?.takeIf { it != 0L }?.let(Money::input) ?: "") }
-    var compartir by rememberSaveable { mutableStateOf(editando?.isShared ?: true) }
     var predeterminada by rememberSaveable { mutableStateOf(editando?.isDefault ?: false) }
     var patrimonio by rememberSaveable { mutableStateOf(editando?.includeInNetWorth ?: true) }
     val action = rememberAction()
@@ -59,7 +59,8 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
 
     fun guardar() = action.run {
         val apertura = if (saldo.isBlank()) 0L else Money.entered(saldo) ?: noVale(resources.getString(R.string.form_cuenta_el_saldo_inicial_no_es_un), "saldo")
-        val dueno = if (compartir) null else editando?.ownerId ?: session.profile?.id
+        // Quién la ve lo decide quien la crea (`created_by`): al editar se queda como estaba; una nueva es de quien la crea.
+        val dueno = if (editando != null) editando.ownerId else session.profile?.id
         val draft = AccountDraft(nombre, tipo, apertura, dueno, idCuenta)
         draft.issue?.let { noVale(it, "nombre") }
         if (editando != null) {
@@ -95,10 +96,10 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
             )
             Grupo(
                 null,
-                { FilaCambia(stringResource(R.string.form_cuenta_compartir_con_el_hogar), compartir, stringResource(R.string.form_cuenta_por_ahora_solo_tu)) { compartir = it } },
                 { FilaCambia(stringResource(R.string.form_cuenta_cuenta_predeterminada), predeterminada, stringResource(R.string.form_cuenta_sale_elegida)) { predeterminada = it } },
                 { FilaCambia(stringResource(R.string.form_cuenta_contar_en_el_patrimonio), patrimonio, stringResource(R.string.form_cuenta_si_no_guarda_su_saldo)) { patrimonio = it } },
             )
+            Ayuda(stringResource(R.string.form_cuenta_solo_tu_ves_esta_cuenta), Iconos.lock)
         }
     }
 }

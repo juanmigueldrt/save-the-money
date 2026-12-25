@@ -51,7 +51,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** Lo que se abre encima del formulario de un activo. */
-private enum class EnActivo { Clase, Dueno, Cuenta, Borrar }
+private enum class EnActivo { Clase, Cuenta, Borrar }
 
 /** 39 Nuevo activo o editar [holdingId]. */
 @Composable
@@ -65,7 +65,8 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     var simbolo by rememberSaveable { mutableStateOf(editando?.symbol.orEmpty()) }
     var tipo by rememberSaveable { mutableStateOf(editando?.kind ?: InvestmentKind.Fund) }
     var clase by rememberSaveable { mutableStateOf(editando?.assetClass ?: AssetClass.Equity) }
-    var dueno by rememberSaveable { mutableStateOf(editando?.ownerId) }
+    // Quién lo ve lo decide quien lo crea (`created_by`): al editar se queda como estaba; uno nuevo es de quien lo crea.
+    val dueno = if (editando != null) editando.ownerId else LocalSession.current.profile?.id
     var cuenta by rememberSaveable { mutableStateOf(editando?.accountId) }
     var precio by rememberSaveable { mutableStateOf(editando?.price?.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var comision by rememberSaveable { mutableStateOf(editando?.feeRate?.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
@@ -101,12 +102,6 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
                 val cerrar = { encima = null }
                 when (que) {
                     EnActivo.Clase -> HojaElegir(stringResource(R.string.form_activo_clase), AssetClass.entries.map { a -> Eleccion(stringResource(a.titulo), a == clase) { clase = a } }, cerrar)
-                    EnActivo.Dueno -> HojaElegir(
-                        stringResource(R.string.form_activo_de_quien_es),
-                        listOf(Eleccion(stringResource(R.string.inversiones_compartido), dueno == null) { dueno = null }) +
-                            inv.members.map { m -> Eleccion(m.profile.name, dueno == m.profile.id) { dueno = m.profile.id } },
-                        cerrar,
-                    )
                     EnActivo.Cuenta -> HojaCuentas(stringResource(R.string.form_activo_donde_esta), stringResource(R.string.form_activo_ninguna_cuenta), finance, cuenta, { cuenta = it }, cerrar)
                     EnActivo.Borrar -> DialogoConfirmar(stringResource(R.string.form_activo_borrar_este_activo), stringResource(R.string.form_activo_se_borran_tambien_sus_precios), stringResource(R.string.comun_borrar), cerrar) {
                         encima = null
@@ -140,7 +135,6 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
             Grupo(
                 null,
                 { FilaElegir(stringResource(R.string.form_activo_clase), stringResource(clase.titulo)) { encima = EnActivo.Clase } },
-                { FilaElegir(stringResource(R.string.form_activo_de_quien_es), nombreDueno(inv, dueno)) { encima = EnActivo.Dueno } },
                 { FilaElegir(stringResource(R.string.form_activo_donde_esta), finance.account(cuenta)?.name ?: stringResource(R.string.form_activo_ninguna_cuenta)) { encima = EnActivo.Cuenta } },
                 { FilaEscribir(stringResource(R.string.form_movimiento_nota), nota, { nota = it }, stringResource(R.string.inversiones_opcional), lineas = 6) },
             )

@@ -9,6 +9,8 @@ import com.savethemoney.android.data.Goal
 import com.savethemoney.android.data.GoalContribution
 import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.ChargeStatus
+import com.savethemoney.android.data.DayChange
+import com.savethemoney.android.data.DayChangeSkips
 import com.savethemoney.android.data.HabitReminderPlanner
 import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.Household
@@ -17,6 +19,7 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentSchedule
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.PendingCharges
+import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurringCharge
 import com.savethemoney.android.data.Notifier
 import com.savethemoney.android.data.RecurringKind
@@ -39,6 +42,13 @@ data class PaidCharge(val chargeId: String, val movementId: String)
 /** Un cambio de día a medias: el cargo del día viejo y si su guardado sigue en marcha. Cada guardado apunta uno nuevo. */
 private class CambioDeDia(val chargeId: String) {
     var guardando = true
+}
+
+/** Un pago que se repite y cambia de día (ORC-491): a qué día y cómo se repite al acabar, y qué se salta. */
+private class Salto(val startsOn: String, val recurrence: Recurrence, val skips: DayChangeSkips) {
+    var guardando = true
+
+    fun reached(item: RecurringSeries) = item.startsOn.take(10) == startsOn && item.recurrence == recurrence
 }
 
 /** Pagos recurrentes y metas del hogar abierto; al cambiar los pagos se reprograman los avisos (PlanningModel de iOS). */
@@ -74,6 +84,9 @@ class PlanningModel(
     /** Pagos de una vez, con su cargo, que cambian de día, por serie, hasta que [finishMove] acabe. */
     private val moving = mutableMapOf<String, CambioDeDia>()
 
+    /** Pagos que se repiten y cambian de día, por serie, hasta que [finishSkips] acabe. */
+    private val skipping = mutableMapOf<String, Salto>()
+
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
     private val turns = ReadTurns()
 
@@ -104,6 +117,7 @@ class PlanningModel(
         val turn = turns.next()
         // Con el guardado en marcha, esta lectura puede traer aún el día viejo: ese cambio no se olvida.
         val before = moving.filterValues { !it.guardando }
+        val beforeSkips = skipping.filterValues { !it.guardando }
         var loaded = false
         try {
             coroutineScope {
@@ -131,6 +145,7 @@ class PlanningModel(
         }
         // Lo apuntado antes de esta lectura que no cambió de día: el guardado no llegó. Si se ha vuelto a guardar, es otro.
         if (loaded) before.forEach { (id, cambio) -> if (moving[id] === cambio) forgetSettled(id) }
+        if (loaded) beforeSkips.forEach { (id, salto) -> if (skipping[id] === salto && series.none { it.id == id && salto.reached(it) }) skipping -= id }
         // Si la carga falla, los avisos ya programados se quedan como estaban.
         if (loaded) reschedule()
     }
@@ -146,6 +161,8 @@ class PlanningModel(
         // Antes de crear o emparejar nada: el cargo del día nuevo parecería por pagar.
         if (moving.isNotEmpty()) reloadCharges()
         for (id in moving.keys.toList()) quietly { finishMove(id) }
+        if (skipping.isNotEmpty()) reloadCharges()
+        for (id in skipping.keys.toList()) quietly { finishSkips(id) }
         val missing = PendingCharges.missing(series, charges, today())
         if (missing.isNotEmpty()) quietly {
             val created = service.createCharges(missing)
@@ -378,11 +395,21 @@ class PlanningModel(
         quietly { finishPendingMove(item.id) }
         // Otro dispositivo ha podido pagarlo: sin saberlo, en el día nuevo saldría por pagar. Si no se puede mirar, no se cambia.
         if (series.any { it.id == item.id && it.isOneOff && it.startDay != item.startDay }) readCharges()
+        // Uno anterior a medias se acaba antes: lo que dejara por saltar ya no sería del día viejo.
+        if (item.id in skipping) {
+            quietly {
+                readSeries()
+                readCharges()
+                finishSkips(item.id)
+            }
+        }
+        val salto = rememberSkips(item)
         val cambio = rememberMove(item)
         try {
             store(item)
         } finally {
             cambio?.guardando = false
+            salto?.guardando = false
         }
     }
 
@@ -395,6 +422,7 @@ class PlanningModel(
             // El cambio de día pudo llegar y perderse la respuesta: entonces ya se ve en el nuevo.
             if (item.id in moving) reloadCharges()
             quietly { finishMove(item.id) }
+            quietly { finishSkips(item.id) }
             reschedule()
             throw e
         }
@@ -407,6 +435,7 @@ class PlanningModel(
             moveCharge(saved)
         }
         quietly { finishMove(saved.id) }
+        quietly { finishSkips(saved.id) }
         forgetSettled(saved.id)
         reschedule()
     }
@@ -483,6 +512,55 @@ class PlanningModel(
         if (moved.status != ChargeStatus.Confirmed) put(service.updateCharge(moved, ChargeStatus.Confirmed, paid.transactionId))
         put(service.updateCharge(paid, ChargeStatus.Skipped, null))
         moving -= seriesId
+    }
+
+    /**
+     * Si [item] cambia de día un pago que se repite igual, apunta en [skipping] qué se salta ([DayChange]). Antes, vuelve a
+     * leer los cargos: otro dispositivo ha podido pagarlo. Si no se pueden leer, lanza y no se cambia.
+     */
+    private suspend fun rememberSkips(item: RecurringSeries): Salto? {
+        val old = series.firstOrNull { it.id == item.id } ?: return null
+        if (old.isOneOff || item.isOneOff || old.recurrence != item.recurrence || old.startDay == item.startDay) return null
+        readCharges()
+        val skips = DayChange.skips(old, item, charges, today()).takeIf { !it.isEmpty } ?: return null
+        return Salto(item.startsOn.take(10), item.recurrence, skips).also { skipping[item.id] = it }
+    }
+
+    /**
+     * Acaba el cambio de día de un pago que se repite: primero deja por pagar el día nuevo de lo que estaba por pagar, y
+     * después apunta y salta lo que toca. La base no deja apuntar uno saltado: se crea y después se salta. Mientras la serie no
+     * esté en el día nuevo, no hace nada. Si falla a mitad, lanza y sigue en [skipping]: cada paso se puede repetir, y mientras
+     * tanto sale un pago de más, nunca uno de menos.
+     */
+    private suspend fun finishSkips(seriesId: String) {
+        val salto = skipping[seriesId] ?: return
+        val item = series.firstOrNull { it.id == seriesId }
+        if (item == null) {
+            skipping -= seriesId
+            return
+        }
+        if (!salto.reached(item)) return
+        fun stored(day: LocalDate) = charges.firstOrNull { it.seriesId == seriesId && it.due == day }
+        for (charge in salto.skips.reopen.mapNotNull { id -> charges.firstOrNull { it.id == id } }) {
+            if (charge.status == ChargeStatus.Skipped) put(service.updateCharge(charge, ChargeStatus.Pending, null))
+        }
+        val new = (salto.skips.open + salto.skips.days).filter { stored(it) == null }.map { due ->
+            val amount = item.amountOn(due)
+            RecurringCharge(
+                householdId = item.householdId, seriesId = item.id, dueOn = due.toString(),
+                amountMinor = if (item.kind == RecurringKind.Income) amount else -amount,
+            )
+        }
+        if (new.isNotEmpty()) {
+            val created = service.createCharges(new)
+            // Si otro dispositivo creó alguno a la vez, se vuelven a leer.
+            if (created.size < new.size) readCharges() else turns.changed(::charges, charges + created)
+        }
+        val toSkip = salto.skips.days.map { stored(it) ?: throw AppError.Network } + salto.skips.charges.mapNotNull { id -> charges.firstOrNull { it.id == id } }
+        // Lo que otro dispositivo ya ha pagado o saltado no se toca.
+        for (charge in toSkip.filter { it.isPending }) put(service.updateCharge(charge, ChargeStatus.Skipped, null))
+        skipping -= seriesId
+        reschedule()
     }
 
     /** Quita de [moving] un pago que está en el día de su cargo. Solo con la serie recién leída o guardada. */
