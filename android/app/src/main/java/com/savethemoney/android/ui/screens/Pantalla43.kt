@@ -142,7 +142,7 @@ fun Pantalla43(nav: Nav) {
     val deshacer = finance.deshacer
     val reciente = deshacer.clave
     // El que se está deshaciendo: su casilla se vacía ya, sin esperar al dinero.
-    val quitando = reciente.takeIf { deshacer.ocupado }
+    val quitando = deshacer.deshaciendo
     val dinero = LocalDinero.current
     val action = rememberAction()
     val recarga = rememberAction()
@@ -403,8 +403,8 @@ private fun ListasDelMes(
         }
     }
     // Lo recién marcado no salta de lista: se ve cómo queda hecho donde se ha tocado. Lo recién deshecho, tampoco.
-    val porPagar = pagos.all.filter { it.isExpense && (it.isOpen || it.id == reciente || (it.status == PaymentStatus.Paid && estadoDe(it) != PaymentStatus.Paid)) }
-    val pagados = pagos.paid.filter { it.id != reciente && estadoDe(it) == PaymentStatus.Paid }
+    val porPagar = pagos.all.filter { it.isExpense && (it.isOpen || it.id == reciente || it.id == quitando || (it.status == PaymentStatus.Paid && estadoDe(it) != PaymentStatus.Paid)) }
+    val pagados = pagos.paid.filter { it.id != reciente && it.id != quitando && estadoDe(it) == PaymentStatus.Paid }
     if (porPagar.isEmpty() && pagados.isEmpty()) {
         Nota(stringResource(R.string.pagos_sin_pagos_este_mes))
     } else {
