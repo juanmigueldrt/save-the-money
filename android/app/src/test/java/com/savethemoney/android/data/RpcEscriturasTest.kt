@@ -1,5 +1,6 @@
 package com.savethemoney.android.data
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
@@ -75,15 +76,36 @@ class RpcEscriturasTest {
     fun lasClavesDeDevolverUnCargo() {
         val claves = claves("rpc_un_solo_paso")
         listOf(
-            RpcEscrituras.unpayCharge("x1", "m1", seen),
-            RpcEscrituras.unpayCharge("x1", null, null),
+            RpcEscrituras.unpayCharge("x1", "m1", seen, MovementOrigin.Created),
+            RpcEscrituras.unpayCharge("x1", null, null, null),
             RpcEscrituras.undoCharge("m1", seen),
             RpcEscrituras.relinkCharge("x1", "m1", MovementOrigin.Created, null),
             RpcEscrituras.relinkCharge("x1", null, null, -5_500),
         ).forEach { assertEquals(it.function, claves.getValue(it.function), it.params.keys) }
-        fun origen(origin: MovementOrigin?) = RpcEscrituras.relinkCharge("x1", "m1", origin, null).params["origin"]
-        assertEquals(listOf("created", "matched"), MovementOrigin.entries.map { origen(it)?.jsonPrimitive?.content })
-        assertEquals(JsonNull, origen(null))
+        for (llamada in listOf<(MovementOrigin?) -> RpcCall>({ RpcEscrituras.relinkCharge("x1", "m1", it, null) }, { RpcEscrituras.unpayCharge("x1", "m1", seen, it) })) {
+            assertEquals(listOf("created", "matched"), MovementOrigin.entries.map { llamada(it).params["origin"]?.jsonPrimitive?.content })
+            assertEquals(JsonNull, llamada(null).params["origin"])
+        }
+    }
+
+    /** `P0002` es aquí un cargo que ya no existe, no una invitación caducada. */
+    @Test
+    fun siElCargoYaNoExisteHaCambiado() = runBlocking {
+        val cambios = ChargeChanges { throw SupabaseBackend.postgresError("P0002", "") }
+        val llamadas = mapOf<String, suspend () -> Unit>(
+            "unpay" to { cambios.unpay("x1", "m1", seen, null) },
+            "undo" to { cambios.undo("m1", seen) },
+            "relink" to { cambios.relink("x1", "m1", null, null) },
+        )
+        for ((nombre, llama) in llamadas) {
+            val fallo = try {
+                llama()
+                null
+            } catch (e: AppError) {
+                e
+            }
+            assertEquals(nombre, AppError.MovementChanged, fallo)
+        }
     }
 
     /** Un parámetro sin valor va como `null` explícito, no se omite: las funciones de cambio no tienen valores por defecto. */

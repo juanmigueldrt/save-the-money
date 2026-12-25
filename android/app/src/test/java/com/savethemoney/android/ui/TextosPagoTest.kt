@@ -40,7 +40,7 @@ class TextosPagoTest {
         assertEquals("Viernes 18 · sin movimiento", textos(null, conMovimiento = false).fila("Viernes 18", null))
     }
 
-    private fun hoja(t: TextosPago, m: Movement? = null) = listOf(t.detalle, "${t.estado} ${t.conQue}", t.porQue, t.boton, t.pregunta, t.quePasa(m), t.si)
+    private fun hoja(t: TextosPago, m: Movement? = null) = listOf(t.detalle, "${t.estado} ${t.conQue}", t.porQue, t.boton, t.pregunta, t.quePasa(m, cubierto = false), t.si)
 
     @Test
     fun enUnGasto() {
@@ -66,6 +66,14 @@ class TextosPagoTest {
         // No se sabe quién lo apuntó: no se dice por qué, y nunca se borra.
         assertEquals(listOf(detalle, "Pagado con este movimiento", null, "No es este movimiento", pregunta, seQueda, pasar), hoja(textos(null), movimiento()))
         assertEquals("Pago del viernes 18 de diciembre · previsto 60,00 €", textos(null, previsto = 6_000).detalle)
+    }
+
+    /** Otro pago ya cubre su periodo: no hay «Deshacer», y se dice antes. */
+    @Test
+    fun siNoSePuedeDeshacerLoDiceLaPregunta() {
+        for (ingreso in listOf(false, true)) for (t in listOf(textos(MovementOrigin.Matched, ingreso), textos(MovementOrigin.Created, ingreso), textos(null, ingreso, conMovimiento = false))) {
+            assertEquals("${t.quePasa(movimiento(), cubierto = false)} No se puede deshacer.", t.quePasa(movimiento(), cubierto = true))
+        }
     }
 
     @Test
@@ -108,8 +116,8 @@ class TextosPagoTest {
             val como = if (ingreso) "cobrado" else "pagado"
             assertEquals("$que del viernes 18 de diciembre · •••• €", t.detalle)
             assertEquals("$que del viernes 18 de diciembre · importe oculto", leido(t.detalle))
-            assertEquals("También se borra su movimiento de •••• €, que la app apuntó al marcarlo como $como.", t.quePasa(movimiento()))
-            assertEquals("También se borra su movimiento de importe oculto, que la app apuntó al marcarlo como $como.", leido(t.quePasa(movimiento())))
+            assertEquals("También se borra su movimiento de •••• €, que la app apuntó al marcarlo como $como.", t.quePasa(movimiento(), cubierto = false))
+            assertEquals("También se borra su movimiento de importe oculto, que la app apuntó al marcarlo como $como.", leido(t.quePasa(movimiento(), cubierto = false)))
         }
         assertNull(textos(null).porQue)
     }

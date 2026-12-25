@@ -49,6 +49,7 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 
 - Editar, importar un CSV y borrar varios a la vez.
 - Lo que hoy pregunta antes de borrar para siempre.
+- Devolver un pago que cambió de día cuando otro pagado ya cubre su periodo: serían dos en el mismo, y el servidor no lo acepta. La pregunta lo dice antes.
 
 Borrar un movimiento ya se deshace, pero al revés: lo vuelve a apuntar con otro id. En orden: se apunta, se ponen sus rechazos para el id nuevo, se une otra vez con el pago que pagaba (`relink_recurring_charge`) y después se recarga y se empareja lo demás. «Reintentar» repite los pasos sin duplicar nada. Si otro dispositivo ya ha pagado ese cargo, el movimiento vuelve igual y el cargo se queda con el otro. Una transferencia y varios a la vez no se deshacen; la pregunta dice qué pagos vuelven a «por pagar».
 

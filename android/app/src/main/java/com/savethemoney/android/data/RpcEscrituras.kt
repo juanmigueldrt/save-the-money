@@ -158,12 +158,13 @@ internal object RpcEscrituras {
         },
     )
 
-    fun unpayCharge(chargeId: String, movementId: String?, seen: String?) = RpcCall(
+    fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = RpcCall(
         "unpay_recurring_charge",
         buildJsonObject {
             put("charge", chargeId)
             put("movement", movementId)
             put("seen", seen)
+            put("origin", Json.encodeToJsonElement(origin))
         },
     )
 

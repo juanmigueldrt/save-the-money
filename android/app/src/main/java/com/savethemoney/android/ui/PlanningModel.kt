@@ -337,11 +337,11 @@ class PlanningModel(
     }
 
     /**
-     * Devuelve a «por pagar» [charge], que se vio pagado con [movement]. Si falla la conexión se mira si llegó: entonces está hecho.
+     * Devuelve a «por pagar» [charge], que se vio pagado con [movement] y con el origen [origin]. Si falla la conexión se mira si llegó: entonces está hecho.
      */
-    internal suspend fun unpay(charge: RecurringCharge, movement: Movement?) {
+    internal suspend fun unpay(charge: RecurringCharge, movement: Movement?, origin: MovementOrigin?) {
         try {
-            put(service.unpayCharge(charge.id, charge.transactionId, movement?.updatedAt))
+            put(service.unpayCharge(charge.id, charge.transactionId, movement?.updatedAt, origin))
         } catch (e: AppError) {
             reloadCharges()
             if (e !is AppError.Network) throw e

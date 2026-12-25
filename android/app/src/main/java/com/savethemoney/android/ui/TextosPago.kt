@@ -61,8 +61,10 @@ class TextosPago(private val series: RecurringSeries, private val charge: Recurr
 
     val pregunta: String = texto(R.string.por_pagar_pregunta, R.string.por_pagar_pregunta_cobro, nombre)
 
-    /** Lo que pasa al decir que sí. [movement]: el que se borra, si [seBorra]. */
-    fun quePasa(movement: Movement?): String = when {
+    /** Lo que pasa al decir que sí. [movement]: el que se borra, si [seBorra]. [cubierto]: otro pago ya cubre su periodo, y no se puede deshacer. */
+    fun quePasa(movement: Movement?, cubierto: Boolean): String = if (cubierto) "${cambios(movement)} ${frases.texto(R.string.movimientos_no_se_puede_deshacer)}" else cambios(movement)
+
+    private fun cambios(movement: Movement?): String = when {
         seBorra -> texto(R.string.por_pagar_tambien_se_borra, R.string.por_pagar_tambien_se_borra_cobro, euros(movement?.amountMinor ?: charge.amountMinor))
         sinMovimiento -> frases.texto(R.string.por_pagar_no_se_borra_ni_cambia)
         else -> frases.texto(R.string.por_pagar_no_se_borra_nada)

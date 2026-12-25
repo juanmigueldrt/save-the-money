@@ -99,7 +99,7 @@ internal fun BoxScope.CapaPago(
     val vibra = recuerdaVibracion()
     if (pregunta) {
         DialogoConfirmar(
-            textos.pregunta, textos.quePasa(movement), textos.si, { pregunta = false },
+            textos.pregunta, textos.quePasa(movement, finance.planning.isCovered(charge)), textos.si, { pregunta = false },
             tipo = if (textos.seBorra) TipoBoton.Destructivo else TipoBoton.Primario, apilados = true,
         ) {
             vibra(Vibra.Leve)

@@ -2,7 +2,7 @@
   "description": "ORC-447 y ORC-490. Las funciones de 20261224090000_orc447_un_solo_paso.sql y 20261224130000_orc490_por_pagar.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandarán las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde las migraciones. Aparte de rpc_escrituras.json y rpc_paneles.json porque esas listas las exigen enteras las pruebas de las apps, que aún no llaman a estas. Lo lee supabase/tests/api/escrituras_idempotentes.py.",
   "functions": [
     { "name": "undo_recurring_charge", "keys": ["movement", "seen"] },
-    { "name": "unpay_recurring_charge", "keys": ["charge", "movement", "seen"] },
+    { "name": "unpay_recurring_charge", "keys": ["charge", "movement", "origin", "seen"] },
     { "name": "relink_recurring_charge", "keys": ["amount", "charge", "movement", "origin"] },
     { "name": "create_first_dashboard", "keys": ["dashboard", "household", "label", "widgets"] }
   ]

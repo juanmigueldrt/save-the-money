@@ -48,15 +48,16 @@ private suspend fun FinanceModel.devuelve(visto: RecurringCharge, movement: Move
     val aparta = setOfNotNull(visto.id, visto.transactionId, copia?.id)
     apartando(aparta) {
         cerrando(listOfNotNull(movement.takeIf { copia != null })) {
-            val charge = pagando.withLock { planning.current(visto).also { planning.unpay(it, movement) } }
+            val charge = pagando.withLock { planning.current(visto).also { planning.unpay(it, movement, visto.movementOrigin) } }
             if (copia != null && tappedMovement?.id == movement?.id) tappedMovement = null
             val dato = nombre(charge)
             val ingreso = esIngreso(charge)
             when (val queda = planning.returned(charge)) {
                 is PlanningModel.Returned.Open ->
                     deshacer.ofrece(if (ingreso) R.string.por_pagar_vuelve_por_cobrar else R.string.por_pagar_vuelve, dato, claveDevuelto(queda.id), aparta = aparta) { vuelveAPagar(charge, copia) }
+                // Sin «Deshacer»: serían dos pagados en el mismo periodo, y el servidor no lo acepta. La pregunta ya lo ha dicho.
                 is PlanningModel.Returned.Covered ->
-                    deshacer.ofrece(if (ingreso) R.string.por_pagar_ya_tiene_otro_cobro else R.string.por_pagar_ya_tiene_otro_pago, dato, otro = Fechas.fecha(queda.day, today()), aparta = aparta) { vuelveAPagar(charge, copia) }
+                    deshacer.avisa(if (ingreso) R.string.por_pagar_ya_tiene_otro_cobro else R.string.por_pagar_ya_tiene_otro_pago, dato, otro = Fechas.fecha(queda.day, today()))
             }
         }
     }

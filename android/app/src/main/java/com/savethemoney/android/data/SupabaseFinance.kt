@@ -546,19 +546,16 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateCharge(charge, status, transactionId), CHARGE).decodeSingle()
     }
 
-    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?) = changedCharges(RpcEscrituras.unpayCharge(chargeId, movementId, seen))
+    private val changes = ChargeChanges(::changedCharges)
 
-    override suspend fun undoCharge(movementId: String, seen: String?) = changedCharges(RpcEscrituras.undoCharge(movementId, seen))
+    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = changes.unpay(chargeId, movementId, seen, origin)
+
+    override suspend fun undoCharge(movementId: String, seen: String?) = changes.undo(movementId, seen)
 
     override suspend fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) =
-        changedCharges(RpcEscrituras.relinkCharge(chargeId, movementId, origin, amount))
+        changes.relink(chargeId, movementId, origin, amount)
 
-    /** Aquí «no existe» (`P0002`) es que otro dispositivo lo ha borrado, no una invitación caducada. */
-    private suspend fun changedCharges(call: RpcCall): List<RecurringCharge> = try {
-        backend.mapped { client.saved(call, CHARGE).decodeList() }
-    } catch (_: AppError.InvalidOrExpiredInvite) {
-        throw AppError.MovementChanged
-    }
+    private suspend fun changedCharges(call: RpcCall): List<RecurringCharge> = backend.mapped { client.saved(call, CHARGE).decodeList() }
 
     override suspend fun chargeRejections(householdId: String, movementId: String): List<ChargeRejection> = backend.mapped {
         client.from("recurring_charge_rejections").select(Columns.raw("household_id,series_id,due_on,transaction_id")) {
@@ -1022,3 +1019,19 @@ internal fun likeEscaped(text: String): String = buildString {
 
 /** Un valor entre comillas dobles para un filtro de PostgREST: dentro, `\` y `"` van con `\` delante. */
 internal fun postgrestQuoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+/** Las llamadas que devuelven un cargo a «por pagar» o lo vuelven a pagar (ORC-490). [send] habla con el servidor y traduce sus errores. */
+internal class ChargeChanges(private val send: suspend (RpcCall) -> List<RecurringCharge>) {
+    suspend fun unpay(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = changed(RpcEscrituras.unpayCharge(chargeId, movementId, seen, origin))
+
+    suspend fun undo(movementId: String, seen: String?) = changed(RpcEscrituras.undoCharge(movementId, seen))
+
+    suspend fun relink(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) = changed(RpcEscrituras.relinkCharge(chargeId, movementId, origin, amount))
+
+    /** Aquí «no existe» (`P0002`) es que otro dispositivo lo ha borrado, no una invitación caducada. */
+    private suspend fun changed(call: RpcCall): List<RecurringCharge> = try {
+        send(call)
+    } catch (_: AppError.InvalidOrExpiredInvite) {
+        throw AppError.MovementChanged
+    }
+}

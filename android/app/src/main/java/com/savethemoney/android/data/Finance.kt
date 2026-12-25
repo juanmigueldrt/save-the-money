@@ -442,12 +442,12 @@ interface FinanceService {
     suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?): RecurringCharge
 
     /**
-     * Devuelve a «por pagar» el cargo que se vio pagado con [movementId] (nulo: sin movimiento) en la versión [seen]. Si el
-     * movimiento lo apuntó la app se borra; si ya estaba se queda, y no se vuelven a unir. Repetirlo no hace nada más. Falla con
-     * [AppError.MovementChanged] si algo ha cambiado. Como las dos de abajo, devuelve los cargos que cambian
-     * (docs/decisiones/pagos.md, ORC-490).
+     * Devuelve a «por pagar» el cargo que se vio pagado con [movementId] (nulo: sin movimiento) en la versión [seen] y con el
+     * origen [origin]. Si el movimiento lo apuntó la app se borra; si ya estaba se queda, y no se vuelven a unir. Repetirlo no hace
+     * nada más. Falla con [AppError.MovementChanged] si algo ha cambiado, también el origen: de él depende si se borra. Como las dos
+     * de abajo, devuelve los cargos que cambian (docs/decisiones/pagos.md, ORC-490).
      */
-    suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?): List<RecurringCharge>
+    suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?): List<RecurringCharge>
 
     /** Lo mismo con el cargo que tenga [movementId]: «Deshacer» un pago recién marcado. Vacío si el movimiento ya no existe. */
     suspend fun undoCharge(movementId: String, seen: String?): List<RecurringCharge>
@@ -1278,10 +1278,10 @@ class InMemoryFinance(
     }
 
     /** Un cargo de [series] con lo previsto para ese día; nulo si ya lo tiene. */
-    private fun addCharge(series: RecurringSeries, due: LocalDate, status: ChargeStatus): RecurringCharge? {
+    private fun addCharge(series: RecurringSeries, due: LocalDate, status: ChargeStatus, version: String = nextVersion()): RecurringCharge? {
         if (charges.any { it.seriesId == series.id && it.due == due }) return null
         val amount = series.amountOn(due).let { if (series.kind == RecurringKind.Income) it else -it }
-        return RecurringCharge(id(), series.householdId, series.id, due.toString(), amount, status, updatedAt = nextVersion(), expectedMinor = amount).also {
+        return RecurringCharge(id(), series.householdId, series.id, due.toString(), amount, status, updatedAt = version, expectedMinor = amount).also {
             charges += it
             creators[it.id] = creators[series.id]
         }
@@ -1378,23 +1378,27 @@ class InMemoryFinance(
     private fun ChargeRejection.isOf(charge: RecurringCharge): Boolean =
         seriesId == charge.seriesId && series.firstOrNull { it.id == seriesId }?.let { DayChange.samePayment(it, LocalDate.parse(dueOn), charge.due) } == true
 
-    private fun put(charge: RecurringCharge) = charge.copy(updatedAt = nextVersion()).also { new -> charges.replaceAll { if (it.id == new.id) new else it } }
+    private fun put(charge: RecurringCharge, version: String = nextVersion()) = charge.copy(updatedAt = version).also { new -> charges.replaceAll { if (it.id == new.id) new else it } }
 
-    /** Deja [charge] por pagar, sin movimiento y con el previsto: en su día o, si ya no es del pago, en el nuevo. */
+    /**
+     * Deja [charge] por pagar, sin movimiento y con el previsto: en su día o, si ya no es del pago, en el nuevo. Los que cambian a la
+     * vez llevan la misma versión, como en el servidor: así se reconocen al repetirlo.
+     */
     private fun giveBack(charge: RecurringCharge): List<RecurringCharge> {
         val open = charge.copy(status = ChargeStatus.Pending, transactionId = null, movementOrigin = null, amountMinor = charge.planned)
         val item = series.firstOrNull { it.id == charge.seriesId } ?: return listOf(put(open))
         val where = DayChange.unpaid(item, charge, charges.filter { it.seriesId == charge.seriesId && it.id != charge.id }, today())
         if (where == DayChange.Unpaid.Stays) return listOf(put(open))
+        val version = nextVersion()
         val moved = (where as? DayChange.Unpaid.Moves)?.day?.let { day ->
             val there = charges.firstOrNull { it.seriesId == item.id && it.due == day }
             when {
-                there?.status == ChargeStatus.Skipped -> put(there.copy(status = ChargeStatus.Pending, amountMinor = there.planned))
-                there == null && !day.isAfter(today()) -> addCharge(item, day, ChargeStatus.Pending)
-                else -> null
+                there?.status == ChargeStatus.Skipped -> put(there.copy(status = ChargeStatus.Pending, amountMinor = there.planned), version)
+                there == null && !day.isAfter(today()) -> addCharge(item, day, ChargeStatus.Pending, version)
+                else -> there
             }
         }
-        return listOfNotNull(put(open.copy(status = ChargeStatus.Skipped)), moved)
+        return listOfNotNull(put(open.copy(status = ChargeStatus.Skipped), version), moved).sortedBy { it.due }
     }
 
     private suspend fun ownCharge(chargeId: String): RecurringCharge {
@@ -1403,15 +1407,19 @@ class InMemoryFinance(
         return charge
     }
 
-    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?): List<RecurringCharge> {
+    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?): List<RecurringCharge> {
         val charge = ownCharge(chargeId)
         val movement = movements.firstOrNull { it.id == movementId }
         if (charge.status != ChargeStatus.Confirmed) {
-            // Ya hecho: el movimiento se borró o quedó rechazado.
-            val done = charge.transactionId == null && (movement == null || rejections.any { it.transactionId == movementId && it.isOf(charge) })
-            return if (done) listOf(charge) else throw AppError.MovementChanged
+            // Ya hecho: el movimiento se borró o quedó rechazado para ese mismo día.
+            val done = movement == null || rejections.any { it.seriesId == charge.seriesId && it.dueOn == charge.dueOn && it.transactionId == movementId }
+            if (!done) throw AppError.MovementChanged
+            val item = series.firstOrNull { it.id == charge.seriesId }?.takeIf { charge.status == ChargeStatus.Skipped } ?: return listOf(charge)
+            // Lo mismo que la primera vez: también el del día nuevo, que cambió con él.
+            val moved = charges.filter { it.seriesId == item.id && it.isPending && it.updatedAt == charge.updatedAt && DayChange.samePayment(item, charge.due, it.due) }
+            return (moved + charge).sortedBy { it.due }
         }
-        if (charge.transactionId != movementId || movement?.updatedAt != seen) throw AppError.MovementChanged
+        if (charge.transactionId != movementId || movement?.updatedAt != seen || charge.movementOrigin != origin) throw AppError.MovementChanged
         return when {
             movement == null -> giveBack(charge)
             charge.movementOrigin == MovementOrigin.Created -> giveBack(charge).also { deleteMovement(movement.id) }
@@ -1423,7 +1431,7 @@ class InMemoryFinance(
         val movement = movements.firstOrNull { it.id == movementId } ?: return emptyList()
         if (!mine(movement.householdId)(movementId)) return emptyList()
         val charge = charges.firstOrNull { it.transactionId == movementId } ?: throw AppError.MovementChanged
-        return unpayCharge(charge.id, movementId, seen)
+        return unpayCharge(charge.id, movementId, seen, charge.movementOrigin)
     }
 
     override suspend fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?): List<RecurringCharge> {

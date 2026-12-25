@@ -141,9 +141,9 @@ class Deshacer {
     }
 
     /** Lo hecho, sin «Deshacer». También sustituye a lo anterior. */
-    fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null) {
+    fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null, otro: String? = null) {
         fallo = null
-        hecho = Hecho(texto, dato, clave, null)
+        hecho = Hecho(texto, dato, clave, null, otro)
     }
 
     fun olvida() {

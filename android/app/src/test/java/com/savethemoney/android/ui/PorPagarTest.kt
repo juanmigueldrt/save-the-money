@@ -55,7 +55,9 @@ class PorPagarTest {
             return dado
         }
 
-        override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?) = pasa("devolver") { real.unpayCharge(chargeId, movementId, seen) }
+        override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) =
+            pasa("devolver") { real.unpayCharge(chargeId, movementId, seen, origin) }
+
         override suspend fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) =
             pasa("unir") { real.relinkCharge(chargeId, movementId, origin, amount) }
 
@@ -161,6 +163,7 @@ class PorPagarTest {
                     else -> Unit
                 }
                 val antes = foto()
+                assertFalse("$caso: se puede deshacer, y la pregunta no dice lo contrario", finance.planning.isCovered(cargo))
                 val hecho = finance.pasaAPorPagar(cargo, visto)
 
                 if (movimiento == SuMovimiento.Cambiado) {
@@ -406,7 +409,7 @@ class PorPagarTest {
                     servidor.real.updateMovement(visto.copy(amountMinor = -6_500))
                 } else {
                     recibo(texto = "Otro recibo", id = "otro")
-                    val suelto = servidor.real.unpayCharge(cargo.id, visto.id, visto.updatedAt).single()
+                    val suelto = servidor.real.unpayCharge(cargo.id, visto.id, visto.updatedAt, cargo.movementOrigin).single()
                     servidor.real.updateCharge(suelto, ChargeStatus.Confirmed, "otro")
                 }
                 val antes = foto()
@@ -419,7 +422,70 @@ class PorPagarTest {
         }
     }
 
-    /** Cambió de día después de pagarse y su mes ya lo cubre otro pagado: no hay nada por pagar, y el aviso lo dice. */
+    /** Si se borra el movimiento depende del origen: con otro que el que decía la pregunta, no se toca nada. */
+    @Test
+    fun siHaCambiadoElOrigenNoSeTocaNada() = runBlocking {
+        for ((visto, ahora) in listOf(MovementOrigin.Matched to MovementOrigin.Created, MovementOrigin.Created to MovementOrigin.Matched, null to MovementOrigin.Created)) {
+            with(Casa().prepara(serie())) {
+                paga(visto)
+                val cargo = pagado()
+                servidor.real.relinkCharge(cargo.id, cargo.transactionId, ahora, null)
+                val antes = foto()
+                assertFalse("$visto, $ahora", devuelve(cargo))
+                assertEquals("$visto, $ahora", AppError.MovementChanged.message, deshacer.motivo)
+                assertEquals("$visto, $ahora", antes, foto())
+                assertEquals("se ha vuelto a leer", ahora, pagado().movementOrigin)
+            }
+        }
+    }
+
+    /** Pagado el 18 y pasado después al 20, donde queda un cargo saltado. [hace] recibe cómo se pide devolverlo y ese cargo nuevo. */
+    private fun pasadoAl20(origen: MovementOrigin, hace: suspend Casa.(pide: suspend (String?) -> List<RecurringCharge>, del20: RecurringCharge) -> Unit) = runBlocking {
+        with(Casa().prepara(serie())) {
+            paga(origen)
+            val cargo = pagado()
+            val visto = finance.movement(cargo.transactionId!!)!!
+            servidor.real.updateRecurring(finance.planning.series.single().copy(startsOn = "2026-12-20"))
+            val del20 = servidor.real.recurringCharges("h").single { it.dueOn == "2026-12-20" }
+            assertEquals(ChargeStatus.Skipped, del20.status)
+            hace({ servidor.real.unpayCharge(it ?: cargo.id, visto.id, visto.updatedAt, origen) }, del20)
+        }
+    }
+
+    private val losDos = listOf("2026-12-18" to ChargeStatus.Skipped, "2026-12-20" to ChargeStatus.Pending)
+
+    /** Como el servidor: también el cargo del día nuevo, aunque ya estuviera por pagar. */
+    @Test
+    fun alCambiarDeDiaVuelveTambienElCargoNuevoQueYaEstabaPorPagar() {
+        for (origen in MovementOrigin.entries) pasadoAl20(origen) { pide, del20 ->
+            servidor.real.updateCharge(del20, ChargeStatus.Pending, null)
+            assertEquals("$origen", losDos, pide(null).map { it.dueOn to it.status })
+        }
+    }
+
+    @Test
+    fun alRepetirloVuelvenLosDosCargosComoLaPrimeraVez() {
+        for (origen in MovementOrigin.entries) pasadoAl20(origen) { pide, _ ->
+            val primera = pide(null)
+            assertEquals("$origen", losDos, primera.map { it.dueOn to it.status })
+            assertEquals("$origen", primera, pide(null))
+        }
+    }
+
+    /** Separado del cargo del 18: pedirlo para el del 20 no es repetir lo mismo. */
+    @Test
+    fun soloEsUnaRepeticionConUnRechazoDeEseDia() = pasadoAl20(MovementOrigin.Matched) { pide, del20 ->
+        pide(null)
+        val fallo = try {
+            pide(del20.id)
+            null
+        } catch (e: AppError) {
+            e
+        }
+        assertEquals(AppError.MovementChanged, fallo)
+    }
+
+    /** Cambió de día después de pagarse y su mes ya lo cubre otro pagado: no hay nada por pagar, y el aviso lo dice. Sin «Deshacer». */
     @Test
     fun siYaLoCubreOtroElAvisoLoDice() = runBlocking {
         for ((tipo, texto) in listOf(
@@ -437,12 +503,13 @@ class PorPagarTest {
                     ?: servidor.real.createCharges(listOf(RecurringCharge(householdId = "h", seriesId = cargo.seriesId, dueOn = "2026-12-20", amountMinor = signo * 6_420L))).single()
                 servidor.real.updateCharge(nuevo, ChargeStatus.Confirmed, "otro")
                 finance.load()
-                assertTrue(devuelve(finance.planning.charges.single { it.id == cargo.id }))
+                val suyo = finance.planning.charges.single { it.id == cargo.id }
+                assertTrue("la pregunta dice que no se puede deshacer", finance.planning.isCovered(suyo))
+                assertTrue(devuelve(suyo))
                 assertEquals(texto, aviso())
                 assertEquals(listOf(20), pagos().map { it.due.dayOfMonth })
-                // Deshacerlo daría dos pagados en el mismo periodo: el servidor no lo acepta, y no se queda nada a medias.
-                assertFalse(deshacer.deshace())
-                assertEquals(Deshacer.Fallo.HaCambiado, deshacer.fallo)
+                // Deshacerlo daría dos pagados en el mismo periodo, y el servidor no lo acepta: no se ofrece.
+                assertFalse(deshacer.sePuede)
                 assertEquals("no se cobra dos veces", listOf("otro"), movimientos().map { it.id })
             }
         }
