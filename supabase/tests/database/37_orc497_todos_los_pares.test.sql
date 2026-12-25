@@ -100,6 +100,12 @@ declare
   pagado boolean;
   habia boolean;
   caso text;
+  fin date;
+  ab_todo date[];
+  de_todo date[];
+  dias_nuevos date[];
+  pagados date[];
+  con_cargo date[];
 begin
   foreach hoy in array hoyes loop
     perform pg_temp.hoy_del_servidor(hoy + desfase);
@@ -141,24 +147,35 @@ begin
                     select * into s from public.recurring_series where id = sid;
                     ch := pg_temp.cargos(sid);
                     p := private.period_start(least(a, b, c), unidad);
+                    fin := private.period_end(private.period_start(hoy + 62, unidad), unidad);
+                    -- Una vez por cambio, y por periodo solo se filtra.
+                    ab_todo := pg_temp.abiertos(s_antes, antes, p, fin, hoy);
+                    de_todo := pg_temp.abiertos(s, ch, p, fin, hoy);
+                    dias_nuevos := array(select private.series_days(s, p, fin));
+                    pagados := array(select key::date from jsonb_each_text(ch) where value = 'confirmed');
+                    con_cargo := array(select key::date from jsonb_each_text(antes));
                     while p <= hoy + 62 loop
                       q := private.period_end(p, unidad);
-                      ab := pg_temp.abiertos(s_antes, antes, p, q, hoy);
-                      de := pg_temp.abiertos(s, ch, p, q, hoy);
-                      pagado := exists (select 1 from jsonb_each_text(ch) where value = 'confirmed' and key::date between p and q);
-                      habia := exists (select 1 from unnest(ab) d where antes ? d::text)
-                               or exists (select 1 from private.series_days(s, p, q));
-                      caso := format('cada %s %s, hoy %s (servidor %s), desde %s, %s, pide %s, %s, periodo %s: antes %s, después %s',
-                                     cada, unidad, hoy, hoy + desfase, desde, array_to_string(cadena[1:i], ' -> '), pide, est,
-                                     p, ab, de);
-                      if cardinality(ab) > 0 and habia and cardinality(de) = 0 and not pagado then
-                        malos := malos || ('escondido: ' || caso);
-                      end if;
-                      if desfase = 0 and cardinality(de) > greatest(1, cardinality(ab)) then
-                        malos := malos || ('doble: ' || caso);
-                      end if;
-                      if desfase = 0 and pagado and cardinality(de) > 0 and cardinality(ab) = 0 then
-                        malos := malos || ('pagado y sale: ' || caso);
+                      ab := array(select d from unnest(ab_todo) d where d between p and q);
+                      de := array(select d from unnest(de_todo) d where d between p and q);
+                      pagado := exists (select 1 from unnest(pagados) d where d between p and q);
+                      habia := exists (select 1 from unnest(ab) d where d = any (con_cargo))
+                               or exists (select 1 from unnest(dias_nuevos) d where d between p and q);
+                      if (cardinality(ab) > 0 and habia and cardinality(de) = 0 and not pagado)
+                         or (desfase = 0 and cardinality(de) > greatest(1, cardinality(ab)))
+                         or (desfase = 0 and pagado and cardinality(de) > 0 and cardinality(ab) = 0) then
+                        caso := format('cada %s %s, hoy %s (servidor %s), desde %s, %s, pide %s, %s, periodo %s: antes %s, después %s',
+                                       cada, unidad, hoy, hoy + desfase, desde, array_to_string(cadena[1:i], ' -> '), pide, est,
+                                       p, ab, de);
+                        if cardinality(ab) > 0 and habia and cardinality(de) = 0 and not pagado then
+                          malos := malos || ('escondido: ' || caso);
+                        end if;
+                        if desfase = 0 and cardinality(de) > greatest(1, cardinality(ab)) then
+                          malos := malos || ('doble: ' || caso);
+                        end if;
+                        if desfase = 0 and pagado and cardinality(de) > 0 and cardinality(ab) = 0 then
+                          malos := malos || ('pagado y sale: ' || caso);
+                        end if;
                       end if;
                       p := q + 1;
                     end loop;
@@ -175,36 +192,41 @@ begin
   return malos;
 end;
 $$;
-
 create function pg_temp.prueba(cada integer, unidad public.recurrence_unit, dias date[], hoyes date[], desdes date[],
                                desfase integer, pides boolean[]) returns text[] language sql as $$
   select (pg_temp.fuerza_bruta((select id from hogar), '00000000-0000-0000-0000-00000000497c', cada, unidad, dias, hoyes,
                                desdes, desfase, pides))[1:3]
 $$;
 
-select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 5, 13, 20, 28]) d order by 1),
-                         array['2026-12-10', '2026-12-21']::date[], array['2026-11-01', '2026-11-15', '2026-12-01']::date[], 0, array[true]),
+do $$ begin raise notice 'Fuerza bruta del cambio de día: empieza a las %', clock_timestamp(); end $$;
+
+-- Seis días de dos meses (o de dos semanas y media), que cubren principio, mitad y final de periodo. La misma prueba con más días
+-- y más «hoy» y «Desde» está en DayChangeTest.kt; aquí, contra la base, cada caso cuesta unos milisegundos.
+select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 13, 28]) d order by 1),
+                         array['2026-12-10', '2026-12-21']::date[], array['2026-11-15', '2026-12-01']::date[], 0, array[true]),
   '{}'::text[], 'mensual, pidiendo confirmar: nada se esconde, nada sale dos veces y lo pagado no vuelve a salir');
 -- Sin pedir confirmar, «Desde» no cambia nada.
-select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 5, 13, 20, 28]) d order by 1),
-                         array['2026-12-10', '2026-12-21']::date[], array['2026-11-01']::date[], 0, array[false]),
+select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 13, 28]) d order by 1),
+                         array['2026-12-10', '2026-12-21']::date[], array['2026-12-01']::date[], 0, array[false]),
   '{}'::text[], 'mensual, sin pedir confirmar: lo que salía «Sin confirmar» sigue saliendo');
-select is(pg_temp.prueba(1, 'week', array(select '2026-12-07'::date + i from unnest(array[0, 1, 3, 6, 7, 10, 13, 14, 16]) i order by 1),
+select is(pg_temp.prueba(1, 'week', array(select '2026-12-07'::date + i from unnest(array[0, 3, 6, 7, 10, 14]) i order by 1),
                          array['2026-12-16', '2026-12-21']::date[], array['2026-12-01', '2026-12-10']::date[], 0, array[true]),
   '{}'::text[], 'semanal, pidiendo confirmar');
-select is(pg_temp.prueba(1, 'week', array(select '2026-12-07'::date + i from unnest(array[0, 1, 3, 6, 7, 10, 13, 14, 16]) i order by 1),
+select is(pg_temp.prueba(1, 'week', array(select '2026-12-07'::date + i from unnest(array[0, 3, 6, 7, 10, 14]) i order by 1),
                          array['2026-12-16', '2026-12-21']::date[], array['2026-12-01']::date[], 0, array[false]),
   '{}'::text[], 'semanal, sin pedir confirmar');
 select is(
   (select array_agg(m) from unnest(array[-1, 1]) desfase,
-     lateral unnest(pg_temp.prueba(1, 'month', array['2026-11-20', '2026-11-21', '2026-11-22', '2026-12-20', '2026-12-21', '2026-12-22']::date[],
+     lateral unnest(pg_temp.prueba(1, 'month', array['2026-11-21', '2026-12-20', '2026-12-21', '2026-12-22']::date[],
                                    array['2026-12-21']::date[], array['2026-12-01']::date[], desfase, array[true, false])) m),
   null, 'medianoche, mensual: con el servidor un día antes o después, no se esconde nada');
 select is(
   (select array_agg(m) from unnest(array[-1, 1]) desfase,
-     lateral unnest(pg_temp.prueba(1, 'week', array['2026-12-13', '2026-12-14', '2026-12-20', '2026-12-21', '2026-12-22']::date[],
+     lateral unnest(pg_temp.prueba(1, 'week', array['2026-12-14', '2026-12-20', '2026-12-21', '2026-12-22']::date[],
                                    array['2026-12-21']::date[], array['2026-12-01']::date[], desfase, array[true, false])) m),
   null, 'medianoche, semanal');
+
+do $$ begin raise notice 'Fuerza bruta del cambio de día: acaba a las %', clock_timestamp(); end $$;
 
 select * from finish();
 rollback;
