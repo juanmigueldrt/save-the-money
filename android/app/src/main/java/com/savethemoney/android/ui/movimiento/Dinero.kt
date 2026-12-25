@@ -71,10 +71,11 @@ data class Ruta(val de: Parada, val a: Parada, val vuelta: Parada = de) {
 
 /**
  * El viaje de [importe]. El mismo guardado se puede ver en varias pantallas: vale la primera de las [rutas] que tenga sus dos sitios
- * a la vista, y si no hay ninguna no viaja nada. [neutro], si no es gasto ni ingreso.
+ * a la vista, y si no hay ninguna no viaja nada. [neutro], si no es gasto ni ingreso. Sin [cifras], con un solo toque solo espera lo
+ * que pasa por [alLlegar].
  */
-data class Traslado(val importe: Long, val rutas: List<Ruta>, val neutro: Boolean = false) {
-    constructor(importe: Long, ruta: Ruta, neutro: Boolean = false) : this(importe, listOf(ruta), neutro)
+data class Traslado(val importe: Long, val rutas: List<Ruta>, val neutro: Boolean = false, val cifras: Boolean = true) {
+    constructor(importe: Long, ruta: Ruta, neutro: Boolean = false, cifras: Boolean = true) : this(importe, listOf(ruta), neutro, cifras)
 
     /** El de «Deshacer». */
     fun alReves() = copy(rutas = rutas.map(Ruta::alReves))
@@ -225,15 +226,15 @@ class Dinero(internal val scope: CoroutineScope) {
 
     /**
      * Un solo toque: la ficha sale ya y espera en el aire a que acabe [guarda]. Entonces baja y cambia todo. Si no se guarda, o no
-     * va [bien], vuelve a donde salió. Sin [cifras], solo espera lo que pasa por [alLlegar].
+     * va [bien], vuelve a donde salió.
      *
      * Vuelve en cuanto acaba [guarda], con lo guardado o con su error: la ficha termina por su cuenta. Hasta que llega, la pantalla
      * enseña lo de antes, así que quien la llama tiene que mirar en el modelo si lo que se toca ya está hecho.
      */
-    suspend fun <T> lleva(traslado: Traslado, cifras: Boolean = true, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T {
+    suspend fun <T> lleva(traslado: Traslado, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T {
         vuelo?.cancel()
         val ficha = prepara(traslado, null) ?: return guarda()
-        val espera = Espera(todo = true, traslado.huecos, cifras).apply { volando = true }
+        val espera = Espera(todo = true, traslado.huecos, traslado.cifras).apply { volando = true }
         val fin = CompletableDeferred<Boolean>()
         vuelo = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -315,8 +316,8 @@ class Dinero(internal val scope: CoroutineScope) {
     private companion object {
         const val LECTURA_MS = 500L
 
-        /** Lo que se espera a que los dos sitios estén a la vista. */
-        const val BUSCA_MS = 400L
+        /** Lo que se espera a que los dos sitios estén a la vista, ya con la pantalla puesta. Es poco: si no hay viaje, las cifras están paradas para nada. */
+        const val BUSCA_MS = 120L
         const val TOPE_MS = 3_000L
 
         /** Lo que tarda de sobra una fila en cerrarse. */
@@ -328,8 +329,8 @@ class Dinero(internal val scope: CoroutineScope) {
 val LocalDinero = staticCompositionLocalOf<Dinero?> { null }
 
 /** Lo mismo sin [CapaDinero], donde solo se guarda. */
-suspend fun <T> Dinero?.oLleva(traslado: Traslado, cifras: Boolean = true, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T =
-    if (this == null) guarda() else lleva(traslado, cifras, bien, guarda)
+suspend fun <T> Dinero?.oLleva(traslado: Traslado, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T =
+    if (this == null) guarda() else lleva(traslado, bien, guarda)
 
 suspend fun <T> Dinero?.oQuieta(guarda: suspend () -> T): T = if (this == null) guarda() else quieta(guarda)
 

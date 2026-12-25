@@ -40,8 +40,8 @@ class HaCambiado : Exception()
  * cerrar la app, al cerrar sesión y al cambiar de hogar, y sobrevive a girar el móvil.
  */
 class Deshacer {
-    /** Lo hecho: qué dice el aviso y cómo se deshace. Repetirlo después de deshecho no hace nada. */
-    private class Hecho(@param:StringRes val texto: Int, val dato: String?, val deshace: suspend () -> Unit) {
+    /** Lo hecho: qué dice el aviso y cómo se deshace, si se puede. Repetirlo después de deshecho no hace nada. */
+    private class Hecho(@param:StringRes val texto: Int, val dato: String?, val clave: String?, val deshace: (suspend () -> Unit)?) {
         var avisado = false
         var traslado: Traslado? = null
     }
@@ -76,6 +76,12 @@ class Deshacer {
     /** El nombre que lleva dentro [texto], si lleva alguno. */
     val dato: String? get() = hecho?.dato
 
+    /** De qué es lo último, para la pantalla que lo enseña de otra manera mientras se ve el aviso. */
+    val clave: String? get() = hecho?.clave
+
+    /** false: el aviso solo cuenta lo hecho. */
+    val sePuede: Boolean get() = hecho?.deshace != null
+
     /** El viaje que ha hecho el dinero al guardarlo: al deshacer va al revés. Se pone después de guardar. */
     var traslado: Traslado?
         get() = hecho?.traslado
@@ -90,9 +96,15 @@ class Deshacer {
     internal fun estrena(): Boolean = hecho?.let { !it.avisado.also { _ -> hecho?.avisado = true } } ?: false
 
     /** Un guardado nuevo sustituye al anterior: solo se deshace lo último. */
-    fun ofrece(@StringRes texto: Int, dato: String? = null, deshace: suspend () -> Unit) {
+    fun ofrece(@StringRes texto: Int, dato: String? = null, clave: String? = null, deshace: suspend () -> Unit) {
         fallo = null
-        hecho = Hecho(texto, dato, deshace)
+        hecho = Hecho(texto, dato, clave, deshace)
+    }
+
+    /** Lo hecho, sin «Deshacer». También sustituye a lo anterior. */
+    fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null) {
+        fallo = null
+        hecho = Hecho(texto, dato, clave, null)
     }
 
     fun olvida() {
@@ -103,11 +115,12 @@ class Deshacer {
     /** Termina aunque se salga de la pantalla. Si no se puede, [fallo] dice por qué; si es la conexión, se puede repetir. true si lo ha deshecho. */
     suspend fun deshace(): Boolean {
         val este = hecho ?: return false
+        val quita = este.deshace ?: return false
         if (ocupado) return false
         ocupado = true
         return escritura {
             val sale = try {
-                este.deshace()
+                quita()
                 null
             } catch (e: CancellationException) {
                 throw e
@@ -191,7 +204,7 @@ fun AvisoDeshacer(deshacer: Deshacer) {
     val scope = rememberCoroutineScope()
     val vibra = recuerdaVibracion()
     val fallo = deshacer.fallo
-    val duracion = duracionDeAviso(conBoton = fallo == null)
+    val duracion = duracionDeAviso(conBoton = fallo == null && deshacer.sePuede)
     LaunchedEffect(deshacer.senal, fallo, deshacer.ocupado) {
         if (deshacer.ocupado || fallo == Deshacer.Fallo.SinConexion || fallo == Deshacer.Fallo.Otro) return@LaunchedEffect
         delay(duracion)
@@ -210,7 +223,10 @@ fun AvisoDeshacer(deshacer: Deshacer) {
     }
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {
-            null -> deshacer.texto?.let { Snackbar(deshacer.dato?.let { dato -> stringResource(it, dato) } ?: stringResource(it), stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) }
+            null -> deshacer.texto?.let {
+                val texto = deshacer.dato?.let { dato -> stringResource(it, dato) } ?: stringResource(it)
+                if (deshacer.sePuede) Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) else Snackbar(texto, icon = Iconos.circleCheck)
+            }
             Deshacer.Fallo.HaCambiado -> Snackbar(stringResource(R.string.deshacer_ha_cambiado), icon = Iconos.circleAlert)
             Deshacer.Fallo.NoSePuede -> Snackbar(deshacer.motivo.orEmpty(), icon = Iconos.circleAlert)
             Deshacer.Fallo.SinConexion -> Snackbar(stringResource(R.string.deshacer_sin_conexion), stringResource(R.string.comun_reintentar), Iconos.circleAlert, toca)

@@ -26,8 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CalendarPayment
 import com.savethemoney.android.data.DayMark
 import com.savethemoney.android.data.PaymentCalendar
@@ -55,12 +56,12 @@ import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.startOfWeek
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.PaidCharge
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
@@ -72,7 +73,6 @@ import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
@@ -81,6 +81,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
+import com.savethemoney.android.ui.conVibracion
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
@@ -120,9 +121,6 @@ private sealed interface CapaPagos {
     data class Aviso(val pago: ScheduledPayment) : CapaPagos
 }
 
-/** Lo último que se ha marcado: se queda en su sitio de la lista mientras se ve el aviso. Sin [paid] no se puede deshacer. */
-private class Marcado(val id: String, val nombre: String, val importe: Long, val paid: PaidCharge?)
-
 /** 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. */
 @Composable
 fun Pantalla43(nav: Nav) {
@@ -135,10 +133,15 @@ fun Pantalla43(nav: Nav) {
     var paso by rememberSaveable { mutableIntStateOf(0) }
     var tocado by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var capa by remember { mutableStateOf<CapaPagos?>(null) }
-    var marcado by remember { mutableStateOf<Marcado?>(null) }
-    var enCurso by remember { mutableStateOf<String?>(null) }
+    // Cada pago se marca por su cuenta: se puede tocar otro sin esperar al primero.
+    val scope = rememberCoroutineScope()
+    val marcas = remember { mutableStateMapOf<String, Action>() }
+    val enCurso = marcas.filterValues { it.busy }.keys
+    // Lo último marcado se queda en su sitio de la lista mientras se ve su aviso.
+    val deshacer = finance.deshacer
+    val reciente = deshacer.clave
     // El que se está deshaciendo: su casilla se vacía ya, sin esperar al dinero.
-    var quitando by remember { mutableStateOf<String?>(null) }
+    val quitando = reciente.takeIf { deshacer.ocupado }
     val dinero = LocalDinero.current
     val action = rememberAction()
     val recarga = rememberAction()
@@ -163,26 +166,25 @@ fun Pantalla43(nav: Nav) {
         ancla = if (porMes) mes.plusMonths(n).let { if (it == YearMonth.from(hoy)) hoy else it.atDay(1) } else lunes.plusWeeks(n).let { if (it == hoy.startOfWeek) hoy else it }
         tocado = null
     }
-    fun paga(pago: ScheduledPayment, cuenta: String) = action.run {
-        enCurso = pago.id
+    fun paga(pago: ScheduledPayment, cuenta: String) = marcas.getOrPut(pago.id) { Action(scope) }.run {
         // Por semana, el día abierto no cambia al dejar de estar pendiente.
         if (!porMes) tocado = dia
-        try {
-            val paid = if (pago.isExpense) dinero.oLleva(trasladoDeRecibo(pago.amount), cifras = false) { finance.markPaid(pago, cuenta) } else finance.markPaid(pago, cuenta)
-            marcado = Marcado(pago.id, pago.series.trimmedName, pago.amount, paid)
-            vibra(Vibra.Exito)
-        } catch (e: AppError) {
-            vibra(Vibra.Error)
-            throw e
-        } finally {
-            enCurso = null
+        conVibracion(vibra) {
+            if (pago.isExpense) {
+                val traslado = trasladoDeRecibo(pago.amount)
+                dinero.oLleva(traslado) { finance.markPaid(pago, cuenta) }
+                // Si mientras tanto se ha marcado otro, «Deshacer» ya es del otro.
+                if (deshacer.clave == pago.id) deshacer.traslado = traslado
+            } else {
+                finance.markPaid(pago, cuenta)
+            }
         }
     }
     val marca: (ScheduledPayment) -> Unit = { pago ->
         val activas = finance.activeAccounts
         val cuenta = pago.series.accountId?.takeIf { id -> activas.any { it.id == id } } ?: activas.singleOrNull()?.id
         when {
-            action.busy || estadoDe(pago) == PaymentStatus.Paid -> Unit
+            pago.id in enCurso || pago.id == quitando || estadoDe(pago) == PaymentStatus.Paid -> Unit
             cuenta != null -> paga(pago, cuenta)
             activas.isEmpty() -> nav.go(Route.FormCuenta())
             else -> capa = CapaPagos.Cuenta(pago)
@@ -200,46 +202,14 @@ fun Pantalla43(nav: Nav) {
     }
     val nuevo = { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) }
 
-    val duracion = duracionDeAviso(conBoton = marcado?.paid != null || action.repetible)
-    LaunchedEffect(marcado, action.error) {
-        if (marcado != null || action.error != null) {
+    val conFallo = action.takeIf { it.error != null } ?: marcas.values.firstOrNull { it.error != null }
+    val duracion = duracionDeAviso(conBoton = conFallo?.repetible == true)
+    LaunchedEffect(conFallo, conFallo?.fallos) {
+        if (conFallo != null) {
             delay(duracion)
-            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
-            if (action.error != null) action.error = null else marcado = null
+            // Después vuelve a salir lo que hubiera: el fallo de otro pago o «Deshacer».
+            conFallo.error = null
         }
-    }
-    val aviso: (@Composable () -> Unit)? = when {
-        action.error != null -> {
-            { AvisoDeFallo(action) }
-        }
-        marcado != null -> {
-            {
-                marcado?.let { hecho ->
-                    val texto = stringResource(if (hecho.importe > 0) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado, hecho.nombre)
-                    val paid = hecho.paid
-                    if (paid == null) {
-                        Snackbar(texto, icon = Iconos.circleCheck)
-                    } else {
-                        Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
-                            action.run {
-                                quitando = hecho.id
-                                try {
-                                    if (hecho.importe > 0) finance.undoPaid(paid) else dinero.oLleva(trasladoDeRecibo(hecho.importe).alReves(), cifras = false) { finance.undoPaid(paid) }
-                                    vibra(Vibra.Leve)
-                                } catch (e: AppError) {
-                                    vibra(Vibra.Error)
-                                    throw e
-                                } finally {
-                                    quitando = null
-                                }
-                                marcado = null
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        else -> null
     }
 
     StmScreen(
@@ -254,7 +224,7 @@ fun Pantalla43(nav: Nav) {
             }
         },
         destino = Destino(Tab.Pagos, nav),
-        snackbar = aviso?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { it() } } },
+        snackbar = conFallo?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { AvisoDeFallo(it) } } },
         overlay = capa?.let { abierta ->
             {
                 val cierra = { capa = null }
@@ -300,7 +270,7 @@ fun Pantalla43(nav: Nav) {
                         } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
                             Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), nuevo)
                         } else {
-                            ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, quitando, estadoDe, marca, abreDia, nav)
+                            ListasDelMes(finance, pagos, otros, hoy, reciente, enCurso, quitando, estadoDe, marca, abreDia, nav)
                         }
                     }
                     StmCard {
@@ -405,7 +375,7 @@ private fun ListasDelMes(
     otros: List<CalendarPayment>,
     hoy: LocalDate,
     reciente: String?,
-    enCurso: String?,
+    enCurso: Set<String>,
     quitando: String?,
     estadoDe: (ScheduledPayment) -> PaymentStatus,
     onMarca: (ScheduledPayment) -> Unit,
@@ -440,7 +410,7 @@ private fun ListasDelMes(
             porPagar.forEachIndexed { i, p ->
                 key(p.id) {
                     if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                    FilaPagoDelMes(p, hoy, estadoDe(p), quitando == p.id, enCurso == p.id, onMarca) { onDia(p.due) }
+                    FilaPagoDelMes(p, hoy, estadoDe(p), quitando == p.id, p.id in enCurso, onMarca) { onDia(p.due) }
                 }
             }
         }
@@ -579,7 +549,7 @@ private fun DetalleDelDia(
     hoy: LocalDate,
     pagos: Payments,
     otros: List<CalendarPayment>,
-    enCurso: String?,
+    enCurso: Set<String>,
     estadoDe: (ScheduledPayment) -> PaymentStatus,
     onMarca: (ScheduledPayment) -> Unit,
     onRecordar: (ScheduledPayment) -> Unit,
@@ -589,7 +559,7 @@ private fun DetalleDelDia(
     val otrosDelDia = otros.filter { it.day == dia }
     Text(Fechas.diaSemana(dia), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
     if (delDia.isEmpty() && otrosDelDia.isEmpty()) Nota(stringResource(R.string.calendario_sin_pagos_este_dia))
-    delDia.forEach { pago -> key(pago.id) { TarjetaDePago(finance, pago, hoy, estadoDe(pago), enCurso == null, onMarca, onRecordar, nav) } }
+    delDia.forEach { pago -> key(pago.id) { TarjetaDePago(finance, pago, hoy, estadoDe(pago), pago.id !in enCurso, onMarca, onRecordar, nav) } }
     if (otrosDelDia.isNotEmpty()) {
         Lista(stringResource(R.string.pagos_tambien_previsto)) {
             otrosDelDia.forEachIndexed { i, p ->

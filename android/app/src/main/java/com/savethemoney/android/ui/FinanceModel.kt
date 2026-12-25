@@ -55,6 +55,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Lo que trae escrito la pantalla 07 (sale de su ruta): un movimiento a editar, una cuenta preelegida o una transferencia. */
 data class MovementForm(
@@ -693,18 +695,22 @@ class FinanceModel(
         deshacer.ofrece(texto, item.series.trimmedName) { undoPaid(PaidCharge(item.id, movimiento)) }
     }
 
-    /** Marca un pago fijo como pagado y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
+    /** Los pagos se marcan y se deshacen de uno en uno, aunque se toquen dos seguidos. */
+    private val pagando = Mutex()
+
+    /** Marca un pago fijo como pagado, con su «Deshacer», y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
     suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
-        // Su aviso, con su «Deshacer», lo enseña Pagos: el de lo anterior ya no vale.
-        planning.markPaid(payment, accountId).also {
-            deshacer.olvida()
+        pagando.withLock { planning.markPaid(payment, accountId) }.also { paid ->
+            val texto = if (payment.amount > 0) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado
+            val nombre = payment.series.trimmedName
+            if (paid == null) deshacer.avisa(texto, nombre, payment.id) else deshacer.ofrece(texto, nombre, payment.id) { undoPaid(paid) }
             reloadAll()
         }
     }
 
     /** «Deshacer» de [markPaid]. Si se queda a medias, al recargar se vuelven a emparejar el cargo y su movimiento. */
     suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
-        guardarYRecargar({ reloadAll() }) { planning.undo(paid) }
+        guardarYRecargar({ reloadAll() }) { pagando.withLock { planning.undo(paid) } }
     }
 
     companion object {
