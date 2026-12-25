@@ -402,6 +402,21 @@ class ConDeshacerTest {
         assertEquals(100_000L, finance.balance(cuenta))
     }
 
+    /** La pantalla se rehace antes de cerrarse y se vuelve a tocar «Comprar»: con el mismo id no se apunta nada más. */
+    @Test
+    fun repetirUnaCompraConSuCargoYSuPlanNoApuntaNadaMas() = runBlocking {
+        val cuenta = cuenta()
+        fondo()
+        val plan = InvestmentPlan("o1", "h", "f1", cuenta.id, 2_000, startsOn = "2027-01-21")
+        repeat(2) { assertTrue(finance.addTrade(operacion("o1"), TradeCash(cuenta.id, null, -2_000, "Compra de Fondo"), plan)) }
+        assertEquals(1, servidor.real.trades("h").size)
+        assertEquals(1, servidor.real.investmentPlans("h").size)
+        assertEquals(1, movimientos().size)
+        assertEquals(98_000L, finance.balance(cuenta))
+        assertEquals(1, finance.investments.trades.size)
+        assertEquals(1, finance.investments.plans.size)
+    }
+
     @Test
     fun siCambiaElPlanLaCompraTampocoSeDeshace() = runBlocking {
         fondo()

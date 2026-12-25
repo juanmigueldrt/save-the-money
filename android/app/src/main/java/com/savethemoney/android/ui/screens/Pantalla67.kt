@@ -58,7 +58,7 @@ fun Pantalla67(nav: Nav, holdingId: String) {
     var cuenta by rememberSaveable(h.id) { mutableStateOf(h.accountId) }
     var fecha by rememberSaveable { mutableStateOf(hoy) }
     var repetir by rememberSaveable { mutableStateOf(false) }
-    // Uno por compra: reintentar tras un fallo no la duplica. Se cambia al guardarla.
+    // Uno por compra: repetirla no la duplica. Solo cambia al vaciar el importe; mientras se vea lo escrito, sigue siendo esa compra.
     var idCompra by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var eligeCuenta by rememberSaveable { mutableStateOf(false) }
     var eligeFecha by remember { mutableStateOf(false) }
@@ -75,9 +75,9 @@ fun Pantalla67(nav: Nav, holdingId: String) {
         // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
         val mensual = if (repetir) InvestmentPlan(compra.id, h.householdId, h.id, cuenta, c.amount, startsOn = fecha.plusMonths(1).toString()) else null
         val completa = finance.addTrade(compra, cargo, mensual)
-        idCompra = UUID.randomUUID().toString()
         if (!completa) {
-            // La compra ya está entera: la pantalla sigue abierta pero no la repite. Si se cierra, se va con lo escrito a la vista.
+            // La compra ya está entera: la pantalla sigue abierta, vacía y con otro id, para la siguiente.
+            idCompra = UUID.randomUUID().toString()
             escrito = ""
             repetir = false
             noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))

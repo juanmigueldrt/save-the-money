@@ -133,6 +133,17 @@ class FormulariosTest {
         }
     }
 
+    /** Con lo escrito a la vista, un id nuevo apuntaría la compra otra vez si se vuelve a tocar «Comprar» (al girar el móvil antes de cerrarse, por ejemplo). */
+    @Test
+    fun elIdDeLaCompraSoloCambiaAlVaciarElImporte() {
+        val comprar = funciones.single { it.nombre == "Pantalla67" }.texto.substringAfter("fun comprar(").substringBefore("\n    }\n")
+        val cambio = "idCompra = UUID.randomUUID().toString()"
+        val siFaltaElPlan = comprar.substringAfter("if (!completa) {").substringBefore("\n        }\n")
+        assertEquals("solo cambia ahí", 1, comprar.split(cambio).size - 1)
+        assertTrue("cambia al quedarse abierta", cambio in siFaltaElPlan)
+        assertTrue("y a la vez se vacía", "escrito = \"\"" in siFaltaElPlan)
+    }
+
     /** Lo que va en una hoja o un diálogo pregunta también al cerrarla. */
     @Test
     fun lasHojasPreguntanAlCerrarse() {
