@@ -445,6 +445,78 @@ select count(*) as series,
 from public.recurring_series;
 ```
 
+### `20261224100000_orc494_dueno_que_se_va.sql`
+
+Deja sin dueño (`owner_id` nulo) las cuentas y los activos a nombre de alguien que ya no es miembro
+de ese hogar, si los creó otra persona. No cambia quién ve nada: eso es `created_by`.
+
+```sql
+-- Previa: apunta las dos cifras de a_nombre_de_quien_no_esta y los totales.
+select (select count(*) from public.accounts) as cuentas,
+       (select count(*) from public.holdings) as activos,
+       (select count(*) from public.accounts a
+         where a.owner_id is not null and a.created_by is distinct from a.owner_id
+           and not exists (select 1 from public.household_members m
+                            where m.household_id = a.household_id and m.user_id = a.owner_id)) as cuentas_a_nombre_de_quien_no_esta,
+       (select count(*) from public.holdings h
+         where h.owner_id is not null and h.created_by is distinct from h.owner_id
+           and not exists (select 1 from public.household_members m
+                            where m.household_id = h.household_id and m.user_id = h.owner_id)) as activos_a_nombre_de_quien_no_esta,
+       (select count(*) from public.accounts where owner_id is null) as cuentas_sin_dueno,
+       (select count(*) from public.holdings where owner_id is null) as activos_sin_dueno;
+-- Posterior: la misma consulta. cuentas y activos igual que antes; las dos a_nombre_de_quien_no_esta, 0;
+-- cuentas_sin_dueno y activos_sin_dueno, las de antes más las que estaban a nombre de quien no está.
+```
+
+### `20261224110000_orc465_importe_del_movimiento.sql`
+
+Añade `expected_minor` a `recurring_charges` con el importe guardado de cada cargo y pasa los cargos
+emparejados al importe de su movimiento, si tienen el mismo signo.
+
+```sql
+-- Previa: apunta los cinco valores.
+select (select count(*) from public.recurring_charges) as cargos,
+       (select count(*) from public.recurring_charges where status = 'confirmed') as pagados,
+       (select count(*) from public.recurring_charges c join public.transactions t on t.id = c.transaction_id
+         where c.status = 'confirmed' and c.amount_minor <> t.amount_minor
+           and sign(c.amount_minor) = sign(t.amount_minor)) as pagados_por_otro_importe,
+       (select coalesce(sum(amount_minor), 0) from public.recurring_charges where status <> 'confirmed') as suma_por_pagar,
+       (select max(updated_at) from public.recurring_charges) as ultima_version;
+-- Posterior: cargos y pagados igual que antes; pagados_por_otro_importe, 0; suma_por_pagar igual que antes;
+-- sin_previsto, 0; corregidos = pagados_por_otro_importe de la previa; y con_version_nueva = corregidos (la
+-- primera pasada no cambia la versión de ningún cargo), contando con <ultima_version> de la previa.
+select (select count(*) from public.recurring_charges) as cargos,
+       (select count(*) from public.recurring_charges where status = 'confirmed') as pagados,
+       (select count(*) from public.recurring_charges c join public.transactions t on t.id = c.transaction_id
+         where c.status = 'confirmed' and c.amount_minor <> t.amount_minor
+           and sign(c.amount_minor) = sign(t.amount_minor)) as pagados_por_otro_importe,
+       (select coalesce(sum(amount_minor), 0) from public.recurring_charges where status <> 'confirmed') as suma_por_pagar,
+       (select count(*) from public.recurring_charges where expected_minor is null) as sin_previsto,
+       (select count(*) from public.recurring_charges where status = 'confirmed' and amount_minor <> expected_minor) as corregidos,
+       (select count(*) from public.recurring_charges where updated_at > '<ultima_version>') as con_version_nueva;
+```
+
+**Volver atrás** (con una migración nueva, nunca editando esta). El previsto queda guardado, así que los
+cargos emparejados recuperan el importe de antes. Lo pagado a mano después de la migración por otro
+importe también pasa al previsto (antes guardaba el pagado): si eso importa, cuenta antes cuántos hay con
+`status = 'confirmed' and amount_minor <> expected_minor and updated_at >= <fecha de la migración>`.
+Esa cuenta mezcla lo pagado a mano con lo emparejado, porque los dos guardan igual el importe del movimiento
+y el previsto, así que solo da cuántos cargos como mucho perderían lo pagado.
+Antes de quitar la columna, `private.move_one_off_charge()` tiene que volver a ser la de
+`20261224090000_orc447_un_solo_paso.sql` (crea el cargo del día nuevo con `charge.amount_minor`): esta
+lee `expected_minor` y fallaría sin ella.
+
+```sql
+drop trigger transactions_charge_amount on public.transactions;
+drop trigger recurring_charges_amount on public.recurring_charges;
+drop function private.charge_follows_movement();
+drop function private.charge_amount();
+-- Aquí, create or replace function private.move_one_off_charge() con el cuerpo de 20261224090000.
+update public.recurring_charges set amount_minor = expected_minor
+where status = 'confirmed' and amount_minor <> expected_minor;
+alter table public.recurring_charges drop column expected_minor;
+```
+
 ## Necesita el dueño
 
 - **Confirmar el plan del proyecto real.** En Free no hay ninguna copia automática: cada despliegue

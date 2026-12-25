@@ -47,7 +47,7 @@ Exige un Mac con Xcode 16 o posterior y XcodeGen:
 - Pruebas de la app y de `STMData`.
 - Simulador de iPhone, vistas previas, capturas y firma.
 
-Un cambio de `App/`, `STMUI` o `STMData` hecho en Linux queda **sin compilar** hasta pasar por un Mac o por CI. Dilo en la entrega.
+Un cambio de `App/`, `STMUI` o `STMData` hecho en Linux queda **sin compilar** hasta pasar por un Mac. En un PR del dueño lo hace [su MacBook](pruebas-en-mac.md). Dilo en la entrega.
 
 ## Sólo el dueño
 
