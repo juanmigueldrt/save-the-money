@@ -206,8 +206,7 @@ object CreditCardCalculator {
      * @param transferCategories categorías de tipo transferencia: un positivo con una de ellas es un pago de la tarjeta.
      * @param truncated faltan movimientos de los extractos sin cobrar.
      *
-     * El cargo de un extracto cerrado está pagado si sus pagos ([paidFor]) suman ese cargo o más; si suman menos, sigue por pagar
-     * entero. Si no se sabe el cargo exacto (faltan movimientos o la compra de un aplazado), sigue por pagar.
+     * El cargo de un extracto cerrado está pagado si lo cubren sus pagos ([paidFor]); si suman menos, sigue por pagar entero. Si no se sabe el cargo exacto (faltan movimientos o la compra de un aplazado), sigue por pagar.
      */
     fun summary(
         terms: CreditCardTerms, balance: Long, movements: List<Movement>, installments: List<CardInstallment>,
@@ -269,14 +268,15 @@ object CreditCardCalculator {
         val unbilled = statements.filter { !it.isBefore(openStatement) }.sumOf { chargesIn(it) }
         // La cuota sale de la deuda que había antes de pagarla: con la de después saldría más baja, y un pago corto la cubriría.
         val cardPayments = mine.filter { isCardPayment(it, transferCategories) }
-        val paid = statements.associateWith { if (it.isBefore(openStatement)) paidFor(it, terms, cardPayments) else 0L }
+        val paid = statements.associateWith { if (it.isBefore(openStatement)) paidFor(it, terms, cardPayments) else Paid(0, emptyList()) }
         val isExact = unresolved.isEmpty() && !truncated
-        var revolving = max(0, max(0, paid.values.sum() - balance) - unbilled - deferredPending(firstUnpaid))
+        var revolving = max(0, max(0, paid.values.sumOf { it.sure } - balance) - unbilled - deferredPending(firstUnpaid))
         val payments = statements.map { statement ->
             val (fees, feeInterest) = installmentsDue(statement)
             val estimate = !statement.isBefore(openStatement)
             val already = paid.getValue(statement)
-            fun isPaid(amount: Long) = !estimate && isExact && amount in 1..already
+            // Las cuotas se repiten de un mes a otro: que coincida el importe no dice de cuál es.
+            fun isPaid(amount: Long) = isExact && already.covers(amount, exact = !terms.paymentMode.isRevolving)
             if (!terms.paymentMode.isRevolving) {
                 val normal = if (statement.isAfter(openStatement)) 0 else max(0, chargesIn(statement))
                 CardPayment(terms.paymentDate(statement), statement, normal + fees, normal, fees, feeInterest, estimate, isPaid(normal + fees))
@@ -287,7 +287,7 @@ object CreditCardCalculator {
                 val amount = step.payment + fees
                 val settled = isPaid(amount)
                 // Lo pagado de más, o lo que no llega a la cuota, también baja la deuda de los cargos siguientes.
-                revolving = max(0, step.remaining - if (settled) already - amount else already)
+                revolving = max(0, step.remaining - if (settled) already.sure - amount else already.sure)
                 CardPayment(terms.paymentDate(statement), statement, amount, step.payment, fees, step.interest + feeInterest, estimate, settled)
             }
         }
@@ -320,14 +320,24 @@ object CreditCardCalculator {
         )
     }
 
+    /** Pagos de un extracto cerrado: los que [sure] suman son suyos; los de [doubtful] pueden ser del cargo anterior. */
+    private class Paid(val sure: Long, val doubtful: List<Long>) {
+        /** Con [exact], también si uno dudoso es justo este cargo, solo o con lo seguro: otro importe puede ser el anterior. */
+        fun covers(amount: Long, exact: Boolean) = amount in 1..sure || (exact && amount > 0 && doubtful.any { it == amount || it + sure == amount })
+    }
+
     /**
-     * Lo pagado del extracto cerrado en [statement]: los pagos desde su cierre hasta [LATE_DAYS] días después de su cargo, sin
-     * los de antes de que pasen esos mismos días del cargo anterior, que pueden ser de ese. Así un pago cuenta para un solo extracto.
+     * Lo pagado del extracto cerrado en [statement], desde su cierre hasta [LATE_DAYS] días después de su cargo. Los días se cuentan
+     * desde el cargo anterior: hasta el [LATE_DAYS], el pago es de ese (adelantado, o cobrado tarde); hasta el [FORGOTTEN_DAYS]
+     * puede serlo, apuntado tarde; después es de este.
      */
-    private fun paidFor(statement: LocalDate, terms: CreditCardTerms, cardPayments: List<Movement>): Long {
-        val from = maxOf(statement, terms.paymentDate(statement.minusMonths(1)).plusDays(LATE_DAYS + 1))
+    private fun paidFor(statement: LocalDate, terms: CreditCardTerms, cardPayments: List<Movement>): Paid {
+        val previous = terms.paymentDate(statement.minusMonths(1))
         val through = terms.paymentDate(statement).plusDays(LATE_DAYS)
-        return cardPayments.filter { !it.day.isBefore(from) && !it.day.isAfter(through) }.sumOf { it.amountMinor }
+        val (sure, doubtful) = cardPayments
+            .filter { !it.day.isBefore(statement) && it.day.isAfter(previous.plusDays(LATE_DAYS)) && !it.day.isAfter(through) }
+            .partition { it.day.isAfter(previous.plusDays(FORGOTTEN_DAYS)) }
+        return Paid(sure.sumOf { it.amountMinor }, doubtful.map { it.amountMinor })
     }
 
     /** Cuántas cuotas de un aplazado quedan por cobrar. */
@@ -383,6 +393,9 @@ object CreditCardCalculator {
 
     /** Días que puede tardar el banco en pasar un cargo, por un fin de semana o un festivo. */
     private const val LATE_DAYS = 5L
+
+    /** Días que se puede tardar en apuntar el pago de un cargo sin que cuente para el siguiente. */
+    private const val FORGOTTEN_DAYS = 20L
 }
 
 /** Tarjeta con lo que hace falta para sus avisos. */

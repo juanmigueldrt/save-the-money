@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -28,8 +29,9 @@ class CargoPagadoTest {
     }
 
     /**
-     * Tres extractos seguidos, cada uno sin pagar, a medias o pagado por adelantado, su día o hasta 5 días tarde (fin de semana y
-     * festivos). Nunca sale pagado uno que no lo está, y el que se paga pasados los 5 días del cargo anterior siempre sale.
+     * Tres extractos seguidos con importes distintos, cada uno sin pagar, a medias o pagado por adelantado, su día, hasta 5 días
+     * tarde (fin de semana y festivos) o apuntado de 6 a 20 días tarde. Nunca sale pagado uno que no lo está, y el que se paga
+     * pasados los 5 días del cargo anterior siempre sale.
      */
     @Test fun nuncaSalePagadoUnCargoQueNoLoEsta() {
         var pagados = 0
@@ -41,11 +43,13 @@ class CargoPagadoTest {
                 2 -> cierre.plusDays(9)
                 3, 6 -> t.paymentDate(cierre)
                 4 -> t.paymentDate(cierre).plusDays(2)
-                else -> t.paymentDate(cierre).plusDays(5)
-            }?.takeIf { !it.isBefore(cierre) && !it.isAfter(t.paymentDate(cierre).plusDays(5)) }
+                5 -> t.paymentDate(cierre).plusDays(5)
+                7 -> t.paymentDate(cierre).plusDays(6)
+                else -> t.paymentDate(cierre).plusDays(20)
+            }?.takeIf { !it.isBefore(cierre) }
             for (importes in listOf(listOf(9_000L, 5_000L, 2_000L), listOf(2_000L, 5_000L, 9_000L))) {
                 val compras = cierres.zip(importes) { cierre, importe -> mueve(-importe, cierre.minusDays(3)) }
-                for (a in 0..6) for (b in 0..6) for (c in 0..6) {
+                for (a in 0..8) for (b in 0..8) for (c in 0..8) {
                     val opciones = listOf(a, b, c)
                     val pagos = cierres.indices.map { i ->
                         // La opción 6 es quedarse corto por un céntimo.
@@ -64,13 +68,15 @@ class CargoPagadoTest {
                         for (cargo in resumen(t, compras + hechos.filterNotNull(), hoy).payments) {
                             val i = cierres.indexOf(cargo.statement)
                             val pago = hechos.getOrNull(i)
-                            val texto = "$t hoy $hoy pagos $hechos cargo $cargo"
-                            if (cargo.isPaid) {
+                            val entero = pago != null && pago.amountMinor >= importes[i]
+                            val bien = if (cargo.isPaid) {
                                 pagados++
-                                assertTrue(texto, pago != null && pago.amountMinor >= importes[i] && !cargo.statement.isAfter(hoy))
-                            } else if (pago != null && pago.amountMinor >= importes[i] && !cargo.isEstimate) {
-                                assertFalse(texto, pago.day.isAfter(t.paymentDate(cargo.statement.minusMonths(1)).plusDays(5)))
+                                entero && !cargo.statement.isAfter(hoy)
+                            } else {
+                                !entero || cargo.isEstimate || !pago!!.day.isAfter(t.paymentDate(cargo.statement.minusMonths(1)).plusDays(5))
                             }
+                            // El texto solo se escribe si falla: son cientos de miles de casos.
+                            if (!bien) fail("$t hoy $hoy pagos $hechos cargo $cargo")
                         }
                     }
                 }

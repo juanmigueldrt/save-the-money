@@ -58,8 +58,12 @@ Los casos están en [day_change.json](../../testdata/vectors/day_change.json). L
 
 El cargo de un extracto cerrado está pagado cuando los pagos de la tarjeta (ingresos con categoría de transferencia) suman ese cargo o más. Pagado, no sale en la tarjeta, en los totales, en los avisos ni en «También previsto»; al borrar o deshacer el pago, vuelve.
 
-- Cuentan los pagos desde el cierre hasta 5 días después de su cargo. No cuentan los de antes de que pasen 5 días del cargo anterior: pueden ser ese, pagado por adelantado o cobrado tarde por un fin de semana. Así cada pago cuenta para un solo extracto.
+- Cuentan los pagos desde el cierre hasta 5 días después de su cargo, según los días que hayan pasado desde el cargo anterior:
+  - Hasta el día 5 no cuentan: son de ese, pagado por adelantado o cobrado tarde por un fin de semana.
+  - Del día 6 al 20 pueden ser de ese, apuntado tarde. Pagando todo a fin de mes, solo cuenta el que es justo este cargo, solo o sumado a lo pagado desde el día 21. Con cuota fija o pago mínimo no cuentan, porque la cuota se repite.
+  - Desde el día 21 cuentan. Quien paga pronto otro importe lo sigue viendo por pagar.
 - Si suman menos, el cargo sigue por pagar entero. Con cuota fija o pago mínimo, la cuota sale de la deuda de antes de pagarla.
+- Un pago devuelto por el banco, apuntado en negativo, no quita el pago: entra en el cargo siguiente.
 - En la duda sigue por pagar: el extracto abierto, un abono sin categoría o un cargo que no se sabe exacto porque faltan movimientos.
 
 Los casos están en `paidCharges`, en [card_installments.json](../../testdata/vectors/card_installments.json). Lo cumple Android (`CreditCards.kt`); iPhone y Mac están pendientes (ORC-487).
