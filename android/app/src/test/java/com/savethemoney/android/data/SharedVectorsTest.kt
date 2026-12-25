@@ -240,6 +240,28 @@ class SharedVectorsTest {
         }
     }
 
+    /** ORC-499: un cargo con su pago ya apuntado está pagado. */
+    @Test
+    fun cardPaidCharges() {
+        for (v in load("card_installments.json", "paidCharges")) {
+            val name = v.str("name")
+            val terms = CreditCardTerms(
+                accountId = "card", householdId = "home", creditLimit = 300_000,
+                statementDay = v.int("statementDay"), paymentDay = v.int("paymentDay"), paymentDelayMonths = v.int("paymentDelayMonths"),
+                paymentMode = CardPaymentMode.entries.first { it.name.equals(v.str("paymentMode"), ignoreCase = true) },
+                fixedPayment = v["fixedPayment"]?.jsonPrimitive?.long,
+            )
+            val movements = v["movements"]!!.jsonArray.mapIndexed { i, it ->
+                val category = if (it["payment"] != null) "transfer" else if (it["refund"] != null) "shopping" else null
+                Movement("m$i", "home", "card", category, it.str("day"), it.long("amount"), "Movimiento de prueba")
+            }
+            val s = CreditCardCalculator.summary(terms, movements.sumOf { it.amountMinor }, movements, emptyList(), setOf("transfer"), v.date("today"))
+            assertEquals(name, v["paid"]!!.jsonArray.map { it.jsonPrimitive.content }, s.payments.filter { it.isPaid }.map { it.due.toString() })
+            val expected = v["pending"]!!.jsonArray.map { "${it.str("due")} ${it.long("amount")}" }
+            assertEquals(name, expected, s.pending.take(expected.size).map { "${it.due} ${it.amount}" })
+        }
+    }
+
     @Test
     fun paymentCalendar() {
         for (v in load("payment_calendar.json")) {

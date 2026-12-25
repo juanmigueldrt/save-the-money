@@ -23,7 +23,7 @@ class PaymentCalendar(
             }
         }
         val card = cards.flatMap { (name, summary) ->
-            summary.payments.filter { it.amount > 0 && !it.due.isBefore(from) && !it.due.isAfter(through) }
+            summary.pending.filter { it.amount > 0 && !it.due.isBefore(from) && !it.due.isAfter(through) }
                 .map { CalendarPayment(it.due, name, -it.amount, "Tarjeta de crédito") }
         }
         val invest = plans.filter { !it.isPaused && !it.isArchived }.flatMap { p ->

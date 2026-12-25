@@ -138,6 +138,8 @@ data class CardPayment(
     val interest: Long,
     /** El ciclo aún está abierto: el importe puede subir con nuevas compras. */
     val isEstimate: Boolean,
+    /** Su pago ya está apuntado ([CreditCardCalculator.summary]): no se pide, ni se avisa, ni suma. */
+    val isPaid: Boolean = false,
 )
 
 data class Payoff(val months: Int, val interest: Long)
@@ -152,10 +154,11 @@ data class CreditCardSummary(
     val usedFraction: Double,
     val openStatement: LocalDate,
     val spentThisCycle: Long,
-    /** Próximos cargos, el primero es el siguiente. */
+    /** Cargos cuyo día no ha pasado, por fecha, también los que ya tienen su pago apuntado. Lo que falta por pagar está en [pending]. */
     val payments: List<CardPayment>,
     /** Deuda con intereses que queda tras el último extracto cerrado, sin los aplazados. */
     val revolvingBalance: Long,
+    /** Intereses de los cargos de [pending]. */
     val interestInPayments: Long,
     /** Sin compras nuevas: meses hasta pagar la deuda. Nulo si no hay deuda o la cuota no cubre los intereses. */
     val payoff: Payoff?,
@@ -177,7 +180,12 @@ data class CreditCardSummary(
      */
     val movementsTruncated: Boolean = false,
 ) {
-    val next: CardPayment? get() = payments.firstOrNull()
+    /** Los cargos por pagar; el primero es el próximo. */
+    val pending: List<CardPayment> get() = payments.filter { !it.isPaid }
+    val next: CardPayment? get() = pending.firstOrNull()
+
+    /** El pago de lo ya cerrado está apuntado: hasta el próximo cierre no hay nada que pagar. */
+    val isUpToDate: Boolean get() = payments.any { it.isPaid } && pending.none { !it.isEstimate && it.amount > 0 }
     val isOverAlert: Boolean get() = terms.alertPercent != null && usedFraction * 100 >= terms.alertPercent
 }
 
@@ -196,10 +204,14 @@ object CreditCardCalculator {
      * @param balance saldo actual de la cuenta de la tarjeta (negativo = se debe).
      * @param movements movimientos de la tarjeta: los de los extractos sin cobrar y la compra de cada aplazado, por antigua que sea.
      * @param transferCategories categorías de tipo transferencia: un positivo con una de ellas es un pago de la tarjeta.
+     * @param truncated faltan movimientos de los extractos sin cobrar.
+     *
+     * El cargo de un extracto cerrado está pagado si sus pagos ([paidFor]) suman ese cargo o más; si suman menos, sigue por pagar
+     * entero. Si no se sabe el cargo exacto (faltan movimientos o la compra de un aplazado), sigue por pagar.
      */
     fun summary(
         terms: CreditCardTerms, balance: Long, movements: List<Movement>, installments: List<CardInstallment>,
-        transferCategories: Set<String>, today: LocalDate, count: Int = 6,
+        transferCategories: Set<String>, today: LocalDate, count: Int = 6, truncated: Boolean = false,
     ): CreditCardSummary {
         val total = max(count, 1)
         val mine = movements.filter { it.accountId == terms.accountId }
@@ -248,33 +260,45 @@ object CreditCardCalculator {
         // Solo se avisa de los abonos que caen en un extracto sin cobrar: los anteriores ya no cambian ningún cargo.
         val firstStart = terms.cycleStart(firstUnpaid)
         val uncategorized = credits.filter { !it.day.isBefore(firstStart) }.map { it.id }
-        val deferredPending = plans.sumOf { (plan, movement) ->
-            val paid = max(0, min(plan.months, monthsBetween(terms.statementClosing(movement.day), firstUnpaid)))
+        fun deferredPending(from: LocalDate) = plans.sumOf { (plan, movement) ->
+            val paid = max(0, min(plan.months, monthsBetween(terms.statementClosing(movement.day), from)))
             amortization(-movement.amountMinor, plan.months, plan.rate).drop(paid).sumOf { it.principal }
         }
 
         // Deuda con intereses: lo que se debe menos lo que aún no ha entrado en un extracto.
         val unbilled = statements.filter { !it.isBefore(openStatement) }.sumOf { chargesIn(it) }
-        var revolving = max(0, used - unbilled - deferredPending)
-        val revolvingAtStart = revolving
+        // La cuota sale de la deuda que había antes de pagarla: con la de después saldría más baja, y un pago corto la cubriría.
+        val cardPayments = mine.filter { isCardPayment(it, transferCategories) }
+        val paid = statements.associateWith { if (it.isBefore(openStatement)) paidFor(it, terms, cardPayments) else 0L }
+        val isExact = unresolved.isEmpty() && !truncated
+        var revolving = max(0, max(0, paid.values.sum() - balance) - unbilled - deferredPending(firstUnpaid))
         val payments = statements.map { statement ->
             val (fees, feeInterest) = installmentsDue(statement)
             val estimate = !statement.isBefore(openStatement)
+            val already = paid.getValue(statement)
+            fun isPaid(amount: Long) = !estimate && isExact && amount in 1..already
             if (!terms.paymentMode.isRevolving) {
                 val normal = if (statement.isAfter(openStatement)) 0 else max(0, chargesIn(statement))
-                CardPayment(terms.paymentDate(statement), statement, normal + fees, normal, fees, feeInterest, estimate)
+                CardPayment(terms.paymentDate(statement), statement, normal + fees, normal, fees, feeInterest, estimate, isPaid(normal + fees))
             } else {
                 // El capital de los extractos ya cerrados está en `revolving`; los abiertos se van sumando.
                 if (estimate) revolving += max(0, chargesIn(statement))
                 val step = revolvingStep(revolving, terms)
-                revolving = step.remaining
-                CardPayment(terms.paymentDate(statement), statement, step.payment + fees, step.payment, fees, step.interest + feeInterest, estimate)
+                val amount = step.payment + fees
+                val settled = isPaid(amount)
+                // Lo pagado de más, o lo que no llega a la cuota, también baja la deuda de los cargos siguientes.
+                revolving = max(0, step.remaining - if (settled) already - amount else already)
+                CardPayment(terms.paymentDate(statement), statement, amount, step.payment, fees, step.interest + feeInterest, estimate, settled)
             }
         }
 
+        // Lo que se debe hoy, con esos pagos ya hechos.
+        val nextStatement = payments.firstOrNull { !it.isPaid }?.statement ?: statements.last().plusMonths(1)
+        val revolvingNow = max(0, used - unbilled - deferredPending(nextStatement))
+
         var payoff: Payoff? = null
-        if (terms.paymentMode.isRevolving && revolvingAtStart + spentThisCycle > 0) {
-            var capital = revolvingAtStart + max(0, spentThisCycle)
+        if (terms.paymentMode.isRevolving && revolvingNow + spentThisCycle > 0) {
+            var capital = revolvingNow + max(0, spentThisCycle)
             var interest = 0L
             var months = 0
             while (capital > 0 && months < MAX_PAYOFF) {
@@ -292,8 +316,18 @@ object CreditCardCalculator {
 
         return CreditCardSummary(
             terms, today, used, terms.creditLimit - used, used.toDouble() / max(terms.creditLimit, 1), openStatement, spentThisCycle,
-            payments, revolvingAtStart, payments.sumOf { it.interest }, payoff, unresolved, uncategorized,
+            payments, revolvingNow, payments.sumOf { if (it.isPaid) 0L else it.interest }, payoff, unresolved, uncategorized, truncated,
         )
+    }
+
+    /**
+     * Lo pagado del extracto cerrado en [statement]: los pagos desde su cierre hasta [LATE_DAYS] días después de su cargo, sin
+     * los de antes de que pasen esos mismos días del cargo anterior, que pueden ser de ese. Así un pago cuenta para un solo extracto.
+     */
+    private fun paidFor(statement: LocalDate, terms: CreditCardTerms, cardPayments: List<Movement>): Long {
+        val from = maxOf(statement, terms.paymentDate(statement.minusMonths(1)).plusDays(LATE_DAYS + 1))
+        val through = terms.paymentDate(statement).plusDays(LATE_DAYS)
+        return cardPayments.filter { !it.day.isBefore(from) && !it.day.isAfter(through) }.sumOf { it.amountMinor }
     }
 
     /** Cuántas cuotas de un aplazado quedan por cobrar. */
@@ -346,6 +380,9 @@ object CreditCardCalculator {
         ChronoUnit.MONTHS.between(YearMonth.from(from), YearMonth.from(to)).toInt()
 
     private const val MAX_PAYOFF = 600
+
+    /** Días que puede tardar el banco en pasar un cargo, por un fin de semana o un festivo. */
+    private const val LATE_DAYS = 5L
 }
 
 /** Tarjeta con lo que hace falta para sus avisos. */
@@ -363,7 +400,7 @@ object CardAlerts {
         for (card in cards) {
             val before = card.summary.terms.remindDaysBefore ?: continue
             for (payment in card.summary.payments.take(3)) {
-                if (payment.amount <= 0) continue
+                if (payment.amount <= 0 || payment.isPaid) continue
                 val fire = payment.due.minusDays(before.toLong())
                 if (fire.isBefore(today)) continue
                 val cuando = when (before) {

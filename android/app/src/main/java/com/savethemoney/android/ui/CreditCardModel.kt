@@ -136,7 +136,8 @@ class CreditCardModel(
             val t = terms[account.id] ?: return@mapNotNull null
             account.id to CreditCardCalculator.summary(
                 t, balances[account.id] ?: account.openingMinor, movements(account), installments, transferCategories, today(),
-            ).copy(movementsTruncated = account.id in truncatedAccounts)
+                truncated = account.id in truncatedAccounts,
+            )
         }.toMap()
         if (!rescheduling) return
         val cards = cardAccounts.mapNotNull { account ->

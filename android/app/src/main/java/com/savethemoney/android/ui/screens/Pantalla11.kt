@@ -236,7 +236,7 @@ private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel
 private fun Cargos(s: CreditCardSummary) {
     val resources = LocalResources.current
     // Los últimos sin nada que cobrar no dicen nada.
-    val cargos = s.payments.dropLastWhile { it.amount == 0L }.ifEmpty { s.payments.take(1) }
+    val cargos = s.pending.dropLastWhile { it.amount == 0L }.ifEmpty { s.pending.take(1) }
     Grupo(
         stringResource(R.string.panel_proximos_cargos),
         *cargos.map { p ->
@@ -266,7 +266,7 @@ private fun CosteDeAplazar(s: CreditCardSummary) {
         stringResource(R.string.tarjeta_lo_que_cuesta_aplazar),
         { FilaDato(stringResource(R.string.tarjeta_deuda_con_intereses), Money.format(s.revolvingBalance), stringResource(R.string.tarjeta_tin, tasa(s.terms.revolvingRate))) },
         if (cuota == null) null else ({ FilaDato(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) }),
-        { FilaDato(stringResource(R.string.tarjeta_intereses_en_cargos, s.payments.size)) { Importe(-s.interestInPayments) } },
+        { FilaDato(stringResource(R.string.tarjeta_intereses_en_cargos, s.pending.size)) { Importe(-s.interestInPayments) } },
         if (fin == null) null else ({
             FilaDato(stringResource(R.string.tarjeta_terminas_de_pagar_en), pluralStringResource(R.plurals.planes_meses, fin.months, fin.months), stringResource(R.string.tarjeta_sin_compras_nuevas))
         }),
@@ -333,7 +333,8 @@ private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -
                 }
             }
         },
-        { Boton(stringResource(R.string.tarjeta_apuntar_el_pago), onPagar, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) },
+        // Con el pago apuntado ya no hace falta: se cierra, y «Deshacer» lo abre otra vez.
+        if (s.isUpToDate) null else ({ Boton(stringResource(R.string.tarjeta_apuntar_el_pago), onPagar, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) }),
     )
     if (cargo > 0 && falta > 0) Alerta(stringResource(R.string.tarjeta_no_llega_para_el_proximo_cargo), stringResource(R.string.tarjeta_faltan, Money.format(falta)), error = true)
     Ayuda(stringResource(R.string.tarjeta_el_pago_se_apunta_como), Iconos.info)
@@ -374,7 +375,8 @@ private fun BoxScope.HojaPago(
     val hoy = finance.today()
     val dinero = LocalDinero.current
     val resources = LocalResources.current
-    val proximo = s?.next?.takeIf { it.amount > 0 }
+    // El de al abrirla: al apuntar el pago deja de ser el próximo, y la hoja aún se está cerrando.
+    val proximo = remember(s == null) { s?.next?.takeIf { it.amount > 0 } }
     val cuentas = finance.activeAccounts.filter { it.id != cuenta.id && !it.kind.isLiability }
     var importe by rememberSaveable { mutableStateOf(proximo?.let { Money.input(it.amount) }.orEmpty()) }
     var dia by rememberSaveable { mutableStateOf(proximo?.due?.takeIf { !it.isAfter(hoy) } ?: hoy) }

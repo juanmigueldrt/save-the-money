@@ -50,6 +50,16 @@ Lo pagado se guarda como un cargo saltado en el día nuevo. Todo lo que enseña,
 
 Los casos están en [day_change.json](../../testdata/vectors/day_change.json). Los prueban la base (`36_orc497_cambio_de_dia.test.sql`, con una copia del vector que pone al día `tools/vector_cambio_de_dia.py`, y la fuerza bruta en `37_orc497_todos_los_pares.test.sql`) y Android, cuyo servidor en memoria usa la misma regla (`DayChange.kt`, con la fuerza bruta en `DayChangeTest.kt` y el modelo en `CambioDeDiaTest.kt`). iPhone y Mac solo tienen que volver a leer los cargos después de cambiar el día: pendiente.
 
+## Cargos de tarjeta ya pagados
+
+El cargo de un extracto cerrado está pagado cuando los pagos de la tarjeta (ingresos con categoría de transferencia) suman ese cargo o más. Pagado, no sale en la tarjeta, en los totales, en los avisos ni en «También previsto»; al borrar o deshacer el pago, vuelve.
+
+- Cuentan los pagos desde el cierre hasta 5 días después de su cargo. No cuentan los de antes de que pasen 5 días del cargo anterior: pueden ser ese, pagado por adelantado o cobrado tarde por un fin de semana. Así cada pago cuenta para un solo extracto.
+- Si suman menos, el cargo sigue por pagar entero. Con cuota fija o pago mínimo, la cuota sale de la deuda de antes de pagarla.
+- En la duda sigue por pagar: el extracto abierto, un abono sin categoría o un cargo que no se sabe exacto porque faltan movimientos.
+
+Los casos están en `paidCharges`, en [card_installments.json](../../testdata/vectors/card_installments.json). Lo cumple Android (`CreditCards.kt`); iPhone y Mac están pendientes (ORC-487).
+
 ## PDF de pagos
 
 Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.
