@@ -64,7 +64,7 @@ Reglas:
 
 Se elimina. Hoy sólo se elige al crear una cuenta o un activo y no cambia quién lo ve. Con `shares` deja de tener sentido: «de quién es» es quien lo creó, y «compartida» es que tiene filas en `shares`.
 
-- Entrega 1: las apps dejan de enseñarlo y de enviarlo.
+- Entrega 1: las apps dejan de enseñarlo y de enviarlo. El dueño lo decidió el 24 de diciembre (ORC-448): se quitan «Compartir con el hogar» de la cuenta, «De quién es» del activo y el nombre o «Compartido» detrás de cada uno. Mientras no haya migración, al editar `owner_id` se queda como estaba y lo nuevo va con quien lo crea. Android lo cumple; iPhone y Mac, pendientes.
 - Entrega posterior: una migración borra la columna, cuando ya no quede ninguna versión instalada que la envíe.
 
 ## Riesgos
