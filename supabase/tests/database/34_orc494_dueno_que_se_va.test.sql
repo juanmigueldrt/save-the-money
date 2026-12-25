@@ -3,12 +3,13 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(22);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000494a', 'ana494@savethemoney.invalid', '{"username":"ana494"}'),
   ('00000000-0000-0000-0000-00000000494b', 'bruno494@savethemoney.invalid', '{"username":"bruno494"}'),
-  ('00000000-0000-0000-0000-00000000494c', 'carla494@savethemoney.invalid', '{"username":"carla494"}');
+  ('00000000-0000-0000-0000-00000000494c', 'carla494@savethemoney.invalid', '{"username":"carla494"}'),
+  ('00000000-0000-0000-0000-00000000494d', 'dana494@savethemoney.invalid', '{"username":"dana494"}');
 
 create function pg_temp.login(user_id uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
@@ -110,6 +111,44 @@ select lives_ok(
   $$ update public.accounts set name = 'Otra cuenta' where id = '00000000-0000-0000-0000-0000000494a2' $$,
   'y editar la cuenta'
 );
+
+-- Las filas que ya estaban así --------------------------------------------------------------------
+-- Entra Dana y Ana apunta una cuenta y un activo a su nombre.
+insert into invitaciones select 'dana', code from public.create_invite((select id from hogar));
+select pg_temp.login('00000000-0000-0000-0000-00000000494d');
+select public.accept_invite((select code from invitaciones where para = 'dana'));
+select pg_temp.login('00000000-0000-0000-0000-00000000494a');
+insert into public.accounts (id, household_id, name, owner_id) values
+  ('00000000-0000-0000-0000-0000000494a4', (select id from hogar), 'Cuenta a nombre de Dana', '00000000-0000-0000-0000-00000000494d');
+insert into public.holdings (id, household_id, name, owner_id) values
+  ('00000000-0000-0000-0000-0000000494b4', (select id from hogar), 'Activo a nombre de Dana', '00000000-0000-0000-0000-00000000494d');
+
+-- Como antes de la migración: Dana sale y lo suyo se queda a su nombre.
+select pg_temp.logout();
+alter table public.household_members disable trigger household_members_deleted;
+delete from public.household_members where user_id = '00000000-0000-0000-0000-00000000494d';
+alter table public.household_members enable trigger household_members_deleted;
+select is((select owner_id from public.accounts where id = '00000000-0000-0000-0000-0000000494a4'), '00000000-0000-0000-0000-00000000494d'::uuid,
+  'antes de la pasada, la cuenta sigue a nombre de Dana, que ya no está');
+
+-- La misma pasada que la migración.
+update public.accounts a set owner_id = null
+where a.owner_id is not null
+  and a.created_by is distinct from a.owner_id
+  and not exists (select 1 from public.household_members m where m.household_id = a.household_id and m.user_id = a.owner_id);
+update public.holdings h set owner_id = null
+where h.owner_id is not null
+  and h.created_by is distinct from h.owner_id
+  and not exists (select 1 from public.household_members m where m.household_id = h.household_id and m.user_id = h.owner_id);
+
+select is((select owner_id from public.accounts where id = '00000000-0000-0000-0000-0000000494a4'), null,
+  'la pasada deja sin dueño la cuenta de Ana a nombre de Dana');
+select is((select owner_id from public.holdings where id = '00000000-0000-0000-0000-0000000494b4'), null,
+  'y el activo');
+select is((select owner_id from public.holdings where id = '00000000-0000-0000-0000-0000000494c1'), '00000000-0000-0000-0000-00000000494c'::uuid,
+  'lo que Carla creó a su nombre no lo toca, aunque ya no esté');
+select is((select owner_id from public.accounts where id = '00000000-0000-0000-0000-0000000494a3'), '00000000-0000-0000-0000-00000000494a'::uuid,
+  'ni lo que está a nombre de Ana, que sigue');
 
 select pg_temp.logout();
 select ok(
