@@ -6,7 +6,7 @@ La pestaña Pagos y la tarjeta Pagos del panel enseñan los pagos fijos (`recurr
 
 | Estado | Cuándo |
 | --- | --- |
-| Pagado | El cargo está confirmado. Vale el importe del cargo, no el previsto. |
+| Pagado | El cargo está confirmado. Vale el importe del cargo, que es el de su movimiento, no el previsto. |
 | Vencido | Su día pasó y sigue pendiente. |
 | Vence | Le quedan de 0 a 6 días. |
 | Programado | Le quedan 7 días o más. |
@@ -21,6 +21,8 @@ La pestaña Pagos y la tarjeta Pagos del panel enseñan los pagos fijos (`recurr
 Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, que crea el movimiento. Antes de su día, el movimiento lleva la fecha de hoy; después, la del vencimiento. Repetirlo cuando ya estaba pagado con ese importe lo da por hecho, sin otro movimiento. Solo ofrece «Deshacer» si el movimiento es el de este pago: misma cuenta, día, importe y concepto, y no importado. Si otro dispositivo emparejó el cargo con otro movimiento, sale pagado y ese movimiento no se toca.
 
 «Deshacer» suelta primero el cargo y borra después el movimiento. Si lo segundo falla, la app los vuelve a emparejar; si no puede (un pago adelantado más de 5 días), recuerda el movimiento y lo borra antes de volver a pagarlo, también si entretanto cambia de día. Eso no sobrevive a cerrar la app: entonces el movimiento sigue en la lista y se borra a mano. Quitar ese resto pide una función del servidor que haga las dos cosas a la vez.
+
+Un cargo pagado lleva siempre el importe de su movimiento, si tiene el mismo signo que el previsto, y al volver a «por pagar» recupera el previsto (ORC-465). Lo hace la base con dos disparadores, igual al pagarlo a mano, al emparejarlo, si después cambia el importe del movimiento y con las apps sin actualizar. El previsto queda en `expected_minor`, que las apps no leen. Si cambia el importe de un cargo por pagar, ese es el nuevo previsto. Si se borra el movimiento, el cargo se queda como estaba (ORC-490).
 
 ## Pago de una vez
 
