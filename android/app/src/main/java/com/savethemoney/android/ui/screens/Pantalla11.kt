@@ -58,6 +58,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -212,7 +213,7 @@ private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel
     if (s.uncategorizedCredits.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_hay_abonos_sin_categoria_sin, s.uncategorizedCredits.size, s.uncategorizedCredits.size))
     if (s.unresolvedInstallments.isNotEmpty()) Alerta(pluralStringResource(R.plurals.tarjeta_no_se_han_podido_cargar_las, s.unresolvedInstallments.size, s.unresolvedInstallments.size), error = true)
     if (s.movementsTruncated) Alerta(stringResource(R.string.tarjeta_los_extractos_sin_cobrar_tienen, CreditCardModel.CYCLE_LIMIT), error = true)
-    StmCard { Uso(s, medida, recuerdaEntrada("tarjeta")) }
+    StmCard { Uso(s, medida, recuerdaEntrada("tarjeta", cosa = s.terms.accountId)) }
     Cargos(s)
     if (s.terms.paymentMode.isRevolving) CosteDeAplazar(s)
     Plazos(cuenta, s, finance, nav)

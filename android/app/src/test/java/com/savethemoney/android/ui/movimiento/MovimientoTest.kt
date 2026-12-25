@@ -3,11 +3,17 @@ package com.savethemoney.android.ui.movimiento
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -67,6 +73,50 @@ class MovimientoTest {
     fun loQueNoSeEntiendeEsComoSiNoHubieraEntradoNada() {
         guardado = "otra cosa"
         assertTrue(primera.falta("saldo", hoy))
+    }
+
+    @Test
+    fun loQueEsDeUnaCosaEntraUnaVezPorCadaUnaYNoSeGuarda() {
+        primera.apunta("cuenta", hoy, "a")
+        assertFalse(primera.falta("cuenta", hoy, "a"))
+        assertTrue("la segunda cuenta también entra", primera.falta("cuenta", hoy, "b"))
+        assertTrue("una meta con el mismo id no es la cuenta", primera.falta("meta", hoy, "a"))
+        assertNull("los ids no se guardan", guardado)
+        assertTrue(primera.falta("cuenta", hoy.plusDays(1), "a"))
+    }
+
+    @Test
+    fun alCerrarSesionSeOlvidaTodo() {
+        primera.apunta("saldo", hoy)
+        primera.apunta("cuenta", hoy, "a")
+        primera.olvida()
+        assertTrue(primera.falta("saldo", hoy))
+        assertTrue(primera.falta("cuenta", hoy, "a"))
+    }
+
+    /** Con «Quitar animaciones» el gráfico solo se funde. Aquí están quitadas: ver el `ValueAnimator` de pruebas. */
+    @Test
+    fun siElBloqueoCortaElFundidoAlVolverTermina() = runBlocking {
+        assertTrue(sinMovimiento())
+        val reloj = BroadcastFrameClock()
+        var ahora = 0L
+        suspend fun pasa(fotogramas: Int) = repeat(fotogramas) {
+            repeat(5) { yield() }
+            ahora += 16_000_000
+            reloj.sendFrame(ahora)
+            repeat(5) { yield() }
+        }
+        val entrada = Entrada(falta = true, Movimiento.GRAFICO_MS, Movimiento.curvaGrafico)
+        assertEquals("aún no ha entrado", 0f, entrada.tinta, 0f)
+        val corta = launch(reloj) { entrada.entra(3) }
+        pasa(4)
+        assertTrue("a medias: ${entrada.tinta}", entrada.tinta > 0f && entrada.tinta < 1f)
+        corta.cancelAndJoin()
+        val sigue = launch(reloj) { entrada.entra(3) }
+        pasa(12)
+        assertTrue(sigue.isCompleted)
+        assertEquals(1f, entrada.tinta, 0f)
+        assertEquals(1f, entrada.crece(2), 0f)
     }
 
     // Una pieza detrás de otra.

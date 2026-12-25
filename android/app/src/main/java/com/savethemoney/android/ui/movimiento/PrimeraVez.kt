@@ -19,13 +19,27 @@ import java.time.LocalDate
 
 /**
  * Qué gráficos han entrado ya hoy: cada uno se dibuja la primera vez del día y las demás ya está ahí. Se guarda en este
- * dispositivo, en un solo texto que caduca al cambiar de día.
+ * dispositivo, en un solo texto que caduca al cambiar de día. Los que son de una cosa (una cuenta, una meta) entran una vez por cada
+ * una, y eso solo está en memoria: su id no se guarda.
  */
 class PrimeraVez(private val lee: () -> String?, private val guarda: (String) -> Unit) {
-    fun falta(clave: String, hoy: LocalDate): Boolean = clave !in vistos(hoy)
+    private var dia: LocalDate? = null
+    private val cosas = HashSet<Pair<String, String>>()
 
-    fun apunta(clave: String, hoy: LocalDate) {
-        if (falta(clave, hoy)) guarda((listOf(hoy.toString()) + vistos(hoy) + clave).joinToString(SEPARA))
+    fun falta(clave: String, hoy: LocalDate, cosa: String? = null): Boolean = if (cosa == null) clave !in vistos(hoy) else dia != hoy || clave to cosa !in cosas
+
+    fun apunta(clave: String, hoy: LocalDate, cosa: String? = null) {
+        if (!falta(clave, hoy, cosa)) return
+        if (cosa == null) return guarda((listOf(hoy.toString()) + vistos(hoy) + clave).joinToString(SEPARA))
+        if (dia != hoy) cosas.clear()
+        dia = hoy
+        cosas += clave to cosa
+    }
+
+    /** Al cerrar sesión, también lo que solo está en memoria. */
+    fun olvida() {
+        cosas.clear()
+        guarda("")
     }
 
     private fun vistos(hoy: LocalDate): List<String> = lee().orEmpty().split(SEPARA).let { if (it.first() == hoy.toString()) it.drop(1) else emptyList() }
@@ -60,11 +74,12 @@ class Entrada internal constructor(internal val falta: Boolean, private val dura
 
     /** Si el bloqueo la corta a medias, al volver sigue desde donde estaba. */
     internal suspend fun entra(piezas: Int) {
-        if (reloj.value == FIN) return
+        if (reloj.value == FIN && opacidad.value == 1f) return
         val quieta = sinMovimiento()
-        if (quieta) opacidad.snapTo(0f)
+        // Con el reloj ya al final, solo le quedaba terminar de fundirse.
+        if (quieta && reloj.value != FIN) opacidad.snapTo(0f)
         pendiente = false
-        if (!quieta) {
+        if (!quieta && reloj.value != FIN) {
             val total = dura + (piezas - 1).coerceAtLeast(0) * Movimiento.ESCALON_MS + if (cola) Movimiento.NORMAL_MS else 0
             reloj.animateTo(total.toFloat(), tween((total - reloj.value).toInt().coerceAtLeast(0), easing = LinearEasing))
         }
@@ -80,18 +95,25 @@ class Entrada internal constructor(internal val falta: Boolean, private val dura
 
 /**
  * La entrada del gráfico [clave], de [piezas] que salen una detrás de otra. Solo se mueve la primera vez del día; hay que poner
- * [seVe] en lo que se dibuja, porque espera a estar en pantalla. [clave], sin nombres ni datos: se guarda. [cola], si al final sale
- * algo más.
+ * [seVe] en lo que se dibuja, porque espera a estar en pantalla. [clave], sin nombres ni datos: se guarda. [cosa], el id de lo que
+ * dibuja si hay varias iguales: entra una vez por cada una, y no se guarda. [cola], si al final sale algo más.
  */
 @Composable
-fun recuerdaEntrada(clave: String, piezas: Int = 1, dura: Int = Movimiento.GRAFICO_MS, curva: Easing = Movimiento.curvaGrafico, cola: Boolean = false): Entrada {
+fun recuerdaEntrada(
+    clave: String,
+    piezas: Int = 1,
+    dura: Int = Movimiento.GRAFICO_MS,
+    curva: Easing = Movimiento.curvaGrafico,
+    cola: Boolean = false,
+    cosa: String? = null,
+): Entrada {
     val hoy = LocalSession.current.finance?.today() ?: LocalDate.now()
-    val entrada = remember(clave) { Entrada(PrimeraVez.app?.falta(clave, hoy) == true, dura, curva, cola) }
+    val entrada = remember(clave, cosa) { Entrada(PrimeraVez.app?.falta(clave, hoy, cosa) == true, dura, curva, cola) }
     // Tapada por el bloqueo no la ve nadie: espera.
     val empieza = entrada.falta && entrada.aLaVista && !Bloqueo.app.bloqueada
     LaunchedEffect(entrada, empieza) {
         if (empieza) {
-            PrimeraVez.app?.apunta(clave, hoy)
+            PrimeraVez.app?.apunta(clave, hoy, cosa)
             entrada.entra(piezas)
         }
     }

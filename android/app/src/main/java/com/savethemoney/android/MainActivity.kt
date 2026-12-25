@@ -100,7 +100,8 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         com.savethemoney.android.ui.Vista.load(ajustes)
-        PrimeraVez.app = PrimeraVez({ ajustes.getString(PrimeraVez.CLAVE, null) }) { ajustes.edit { putString(PrimeraVez.CLAVE, it) } }
+        // Al girar el móvil se queda la que había: lo que solo está en memoria también ha entrado ya hoy.
+        if (PrimeraVez.app == null) PrimeraVez.app = PrimeraVez({ ajustes.getString(PrimeraVez.CLAVE, null) }) { ajustes.edit { putString(PrimeraVez.CLAVE, it) } }
         setContent {
             val prefs = remember { getSharedPreferences("ajustes", MODE_PRIVATE) }
             // Hasta que carga el perfil se usa el último tema, para que no parpadee al abrir.
@@ -246,6 +247,7 @@ class StmApp : android.app.Application() {
                 borrarExportados(this)
                 avisos.borrarTodo()
                 UltimoVisto.olvida()
+                PrimeraVez.app?.olvida()
                 // La clave lleva los ids de la persona y de sus hogares.
                 ajustes.edit {
                     ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) }

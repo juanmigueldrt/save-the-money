@@ -154,7 +154,7 @@ private fun Precio(h: Holding, inv: InvestmentModel, hoy: LocalDate, onApuntar: 
             GraficoLinea(
                 historia.map { it.second.enPuntos() },
                 deCifraACifra(InvestmentText.price(historia.first().second, h.currency), InvestmentText.price(historia.last().second, h.currency)), 80.dp,
-                entrada = recuerdaEntrada("activo"),
+                entrada = recuerdaEntrada("activo", cosa = h.id),
             )
         } else {
             Etiqueta(stringResource(R.string.activo_faltan_precios))

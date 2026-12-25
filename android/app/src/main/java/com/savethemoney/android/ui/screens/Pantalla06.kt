@@ -200,7 +200,7 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
         }
         if (lista != null) {
             val serie = monthEndBalances(saldo, lista, finance.today())
-            GraficoLinea(serie, deCifraACifra(Money.format(serie.first()), Money.format(serie.last())), 90.dp, entrada = recuerdaEntrada("cuenta"), clave = "cuenta:${account.id}")
+            GraficoLinea(serie, deCifraACifra(Money.format(serie.first()), Money.format(serie.last())), 90.dp, entrada = recuerdaEntrada("cuenta", cosa = account.id), clave = "cuenta:${account.id}")
             Text(stringResource(R.string.cuenta_ultimos_6_meses), style = StmType.micro, color = Stm.tokens.texto2)
         }
         when {

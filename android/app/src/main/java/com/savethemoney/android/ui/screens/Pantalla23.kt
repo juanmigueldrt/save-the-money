@@ -153,7 +153,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        Progress(p.fraction, entrada = recuerdaEntrada("meta"), clave = "meta:${goal.id}")
+        Progress(p.fraction, entrada = recuerdaEntrada("meta", cosa = goal.id), clave = "meta:${goal.id}")
         Spacer(Modifier.height(16.dp))
         StmCard {
             Text(stringResource(R.string.metas_proyeccion), style = StmType.titleMedium, color = c.onSurface)

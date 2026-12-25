@@ -235,7 +235,7 @@ private fun TuParte(p: CircleProgress, hoy: LocalDate, onAportar: () -> Unit) = 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.juntas_tu_parte), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
         Cifra(Money.format(p.put), StmType.cifraGrande, t.texto)
-        Progress(p.fraction, entrada = recuerdaEntrada("junta"), clave = "junta:${p.circle.id}")
+        Progress(p.fraction, entrada = recuerdaEntrada("junta", cosa = p.circle.id), clave = "junta:${p.circle.id}")
         DosDatos(
             uno = { Text(if (p.isComplete) stringResource(R.string.juntas_ya_esta_todo) else stringResource(R.string.panel_te_quedan_cuanto, Money.format(p.remaining)), it, style = StmType.detalleFuerte, color = t.texto) },
             otro = { Text(stringResource(R.string.metas_de, Money.format(p.target)), style = StmType.detalle, color = t.texto2) },
