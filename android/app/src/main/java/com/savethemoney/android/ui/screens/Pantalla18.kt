@@ -48,6 +48,7 @@ import com.savethemoney.android.ui.components.ColorBarra
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.EtiquetaGrafico
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
@@ -190,27 +191,34 @@ fun Pantalla18(nav: Nav) {
     }
 }
 
-/** Ingresos y gastos de los últimos seis meses, un par de barras por mes. TalkBack lee las cifras de cada mes. */
+/** Ingresos y gastos de los últimos seis meses, un par de barras por mes. Al tocar un mes salen sus cifras; al entrar, las del de ahora. */
 @Composable
 private fun SeisMeses(ingresos: SpendingReport, gastos: SpendingReport) = StmCard {
     val t = Stm.tokens
     val entra = ColorBarra(t.lima, t.texto)
     val sale = ColorBarra(t.acento)
+    val meses = ingresos.byMonth.zip(gastos.byMonth)
+    var elegido by rememberSaveable(meses.last().first.month.toString()) { mutableIntStateOf(meses.lastIndex) }
+    val (cobrado, gastado) = meses[elegido]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
             Text(stringResource(R.string.informes_ingresos_y_gastos), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
             Etiqueta(stringResource(R.string.informes_ultimos_6_meses))
         }
+        EtiquetaGrafico("${Fechas.mesTitulo(cobrado.month.atDay(1))} ${cobrado.month.year}", elegido, meses.size) {
+            CifraDeEtiqueta(cobrado.amount, stringResource(R.string.comparar_de_ingresos))
+            CifraDeEtiqueta(-gastado.amount, stringResource(R.string.comparar_de_gastos))
+        }
         BarrasComparadas(
-            ingresos.byMonth.zip(gastos.byMonth).map { (i, g) ->
+            meses.map { (i, g) ->
                 val dia = i.month.atDay(1)
                 GrupoDeBarras(
                     Fechas.mes(dia).take(3), listOf(i.amount to entra, g.amount to sale),
                     stringResource(R.string.informes_ingresos_gastos, Fechas.mesTitulo(dia), i.month.year, Money.format(i.amount), Money.format(g.amount)),
                 )
             },
-            Modifier.height(if (letraGrande()) 176.dp else 152.dp), entrada = recuerdaEntrada("informes.meses", ingresos.byMonth.size * 2),
-        )
+            Modifier.height(if (letraGrande()) 176.dp else 152.dp), elegido = elegido, entrada = recuerdaEntrada("informes.meses", meses.size * 2),
+        ) { elegido = it }
         LeyendaBarras(listOf(entra to stringResource(R.string.informes_ingresos), sale to stringResource(R.string.informes_gastos)))
     }
 }

@@ -151,18 +151,19 @@ private fun Grafico(c: Comparison, filtro: ComparisonFilter, textos: TextosCompa
         Text(textos.linea.conEuroPegado(), Modifier.seFunde(vista), style = StmType.detalle, color = t.texto2)
         EtiquetaGrafico(textos.nombre(elegido), elegido, c.groups.size) {
             if (!textos.haLlegado(elegido)) Text(stringResource(R.string.comparar_aun_no_ha_llegado), style = StmType.detalleFuerte, color = t.sobreContraste)
-            textos.cifras(elegido).forEach { (importe, que) ->
-                // Con la letra grande, el mes pasa entero a la línea de abajo.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Importe(importe, style = StmType.detalleFuerte, contraste = true)
-                    Text(que, style = StmType.micro, color = t.sobreContraste2)
-                }
-            }
+            textos.cifras(elegido).forEach { (importe, que) -> CifraDeEtiqueta(importe, que) }
         }
         val grupos = gruposComparados(c, filtro, textos)
         BarrasComparadas(grupos, Modifier.height(if (letraGrande()) 176.dp else 152.dp), elegido = elegido, entrada = recuerdaEntrada("comparar", cuantasBarras(grupos))) { elegido = it }
         LeyendaComparada(filtro, textos)
     }
+}
+
+/** Una cifra dentro de la etiqueta de un gráfico y qué es. Con la letra grande, lo segundo pasa entero a la línea de abajo. */
+@Composable
+internal fun CifraDeEtiqueta(importe: Long, que: String) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    Importe(importe, style = StmType.detalleFuerte, contraste = true)
+    Text(que, style = StmType.micro, color = Stm.tokens.sobreContraste2)
 }
 
 /** Una fila: qué es a la izquierda y las cifras a la derecha o, con la letra grande, debajo. */
