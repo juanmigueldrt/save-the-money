@@ -27,13 +27,19 @@ env:
 jobs:
   instalables:
     name: IPA y DMG
-    runs-on: macos-15
+    # Apple Silicon: así se comprueba que la app firmada ad hoc arranca donde más se usa.
+    runs-on: macos-14
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Xcode 16 o posterior y XcodeGen
         run: |
+          # El más nuevo que haya instalado, sin tocar el ajuste del Mac.
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >>"$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          uname -m
           xcodebuild -version
           version=$(xcodebuild -version | awk 'NR == 1 { print int($2) }')
           [ "$version" -ge 16 ] || { echo "::error::Hace falta Xcode 16 o posterior; hay $version"; exit 1; }
