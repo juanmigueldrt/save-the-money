@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountDraft
+import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.Movement
@@ -8,9 +9,11 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.TransferDraft
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -105,5 +108,37 @@ class ImporteDelMovimientoTest {
         val pago = delMes().all.single()
         assertNotEquals(PaymentStatus.Paid, pago.status)
         assertEquals("vuelve al previsto", -4500L, pago.amount)
+    }
+
+    @Test
+    fun cambiarLaOtraPataDeUnaTransferenciaCambiaElPago() = runBlocking {
+        val cuenta = seguro()
+        val ahorro = servidor.createAccount(AccountDraft("Ahorro"), "h")
+        finance.load()
+        val patas = servidor.addTransfer(
+            TransferDraft(
+                id = "traspaso", fromAccountId = cuenta, toAccountId = ahorro.id, bookedOn = LocalDate.of(2026, 12, 16),
+                amountMinor = 4600, fromDescription = "Seguro", toDescription = "Seguro",
+            ),
+            "h",
+        )
+        // El seguro se paga con la pata que sale de la cuenta.
+        servidor.updateCharge(servidor.recurringCharges("h").single(), ChargeStatus.Confirmed, patas.single { it.accountId == cuenta }.id)
+        finance.load()
+        assertEquals(-4600L, delMes().all.single().amount)
+
+        // Se cambia la otra pata, la que entra en el ahorro: la que paga cambia con ella, y el pago también.
+        finance.update(finance.recent.single { it.accountId == ahorro.id }.copy(amountMinor = 4700))
+        assertEquals(-4700L, delMes().all.single().amount)
+        assertEquals(servidor.recurringCharges("h"), finance.planning.charges)
+    }
+
+    @Test
+    fun borrarLaCuentaDelReciboLeeElCargo() = runBlocking {
+        reciboEmparejado()
+
+        finance.deleteAccount(finance.accounts.single())
+        assertNull("el cargo se queda sin movimiento, como en la base", servidor.recurringCharges("h").single().transactionId)
+        assertEquals("y la app lo lee con su versión nueva", servidor.recurringCharges("h"), finance.planning.charges)
     }
 }

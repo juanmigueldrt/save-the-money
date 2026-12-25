@@ -356,7 +356,8 @@ class FinanceModel(
 
     suspend fun deleteAccount(account: Account): Unit = escritura(::sinPantalla) {
         service.deleteAccount(account.id)
-        reloadAll()
+        // Sus movimientos caen con ella, y los cargos que pagaban cambian en el servidor.
+        reloadAll(conCargos = true)
         reloadReferences()
     }
 

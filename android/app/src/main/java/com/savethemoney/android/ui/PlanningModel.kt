@@ -272,7 +272,7 @@ class PlanningModel(
         movement.id
     }
 
-    /** Si ese movimiento es el que iba a crear [draft]. El importe del cargo no lo dice: al emparejarlo con uno importado no cambia. */
+    /** Si ese movimiento es el que iba a crear [draft]. El importe del cargo no lo dice: emparejado, lleva el del movimiento (ORC-465). */
     private suspend fun isOwn(movementId: String, draft: MovementDraft): Boolean {
         var own = false
         // Si no se puede leer no se sabe: mejor no ofrecer borrarlo.

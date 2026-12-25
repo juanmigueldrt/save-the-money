@@ -730,7 +730,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     override suspend fun deleteAccount(accountId: String) {
         accounts.firstOrNull { it.id == accountId }?.let { if (!mine(it.householdId)(accountId)) return }
         accounts.removeAll { it.id == accountId }
+        val gone = movements.filter { it.accountId == accountId }.map { it.id }.toSet()
         movements.removeAll { it.accountId == accountId }
+        // Sus movimientos caen con ella, y los cargos que pagaban se quedan sin movimiento.
+        unlinkCharges(gone)
         cards.removeAll { it.accountId == accountId }
         installments.removeAll { it.accountId == accountId }
         // Como `on delete set null` del servidor: lo que la usaba se queda sin cuenta y con versión nueva
@@ -877,9 +880,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         movements[i] = movement.copy(
             description = movement.description.trim(), payee = Payee.clean(movement.payee), updatedAt = nextVersion(), transferId = transferId,
         )
-        // Como el disparador del servidor (ORC-465): el cargo que paga sigue a su importe.
+        // Como el disparador del servidor (ORC-465): el cargo que paga sigue a su importe, también el de la otra pata.
+        val legs = if (transferId == null) setOf(movement.id) else movements.filter { it.transferId == transferId }.map { it.id }.toSet()
         charges.replaceAll { charge ->
-            val paid = if (charge.transactionId == movement.id) withMovementAmount(charge) else charge
+            val paid = if (charge.transactionId in legs) withMovementAmount(charge) else charge
             if (paid == charge) charge else paid.copy(updatedAt = nextVersion())
         }
         return movements[i]
