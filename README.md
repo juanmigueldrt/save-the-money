@@ -26,7 +26,7 @@ Jetpack Compose para Android, con Supabase de backend.
 | `testdata/vectors/` | Vectores de prueba compartidos por iOS y Android (ver abajo) |
 | `Config/` | Ajustes de compilación; los secretos van en `Secrets.xcconfig`, que git ignora |
 | `tools/mac/` | Pruebas de iPhone y Mac en el MacBook del dueño ([guía](docs/pruebas-en-mac.md)) |
-| `.github/workflows/` | CI (`ci.yml`), aplicación de migraciones (`deploy-db.yml`) y medición de carga, sólo a mano (`medicion.yml`) |
+| `.github/workflows/` | CI (`ci.yml`), aplicación de migraciones (`deploy-db.yml`), medición de carga, sólo a mano (`medicion.yml`), e IPA y DMG sin firma de Apple (`instalables.yml`, [guía](docs/instalables-sin-firma.md)) |
 
 ## Empezar en el Mac
 

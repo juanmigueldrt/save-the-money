@@ -1,0 +1,122 @@
+# Instalables sin firma de Apple: un IPA para instalar con sideload (AltStore, Sideloadly…) y un DMG
+# firmado ad hoc. Se compilan aquí, en un Mac de GitHub, y se suben como artefactos.
+# Guía: docs/instalables-sin-firma.md
+name: Instalables
+
+on:
+  workflow_dispatch:
+  # Hasta que esto esté en main, workflow_dispatch no aparece: se lanza con cada push a esta rama.
+  push:
+    branches: [instalables-sin-firma]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instalables-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Públicas: van dentro de la app y los datos los protege RLS. Nunca la clave secreta.
+  SUPABASE_HOST: mnistmgwiaqskkmqukkq.supabase.co
+  SUPABASE_PUBLICABLE: sb_publishable_GkF5NwgJiZKQlsSRjooyuQ_G54yqBNg
+  IDENTIFICADOR: com.savethemoney.app
+  VERSION: "0.9.0"
+  NUMERO: ${{ github.run_number }}
+
+jobs:
+  instalables:
+    name: IPA y DMG
+    # Apple Silicon: así se comprueba que la app firmada ad hoc arranca donde más se usa.
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Xcode 16 o posterior y XcodeGen
+        run: |
+          # El más nuevo que haya instalado, sin tocar el ajuste del Mac.
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >>"$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          uname -m
+          xcodebuild -version
+          version=$(xcodebuild -version | awk 'NR == 1 { print int($2) }')
+          [ "$version" -ge 16 ] || { echo "::error::Hace falta Xcode 16 o posterior; hay $version"; exit 1; }
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+
+      - name: Configuración de la nube, identificador y proyecto
+        run: |
+          # En xcconfig «//» empieza un comentario: la URL se escribe con «/$()/».
+          {
+            echo "SUPABASE_URL = https:/\$()/$SUPABASE_HOST"
+            echo "SUPABASE_ANON_KEY = $SUPABASE_PUBLICABLE"
+            echo "LOGO_DEV_TOKEN ="
+            echo "STM_BUNDLE_ID = $IDENTIFICADOR"
+            echo "DEVELOPMENT_TEAM ="
+          } >Config/Secrets.xcconfig
+          xcodegen generate
+          mkdir -p dist capturas
+
+      - name: Compilar para iPhone, sin firma
+        run: |
+          set -o pipefail
+          xcodebuild build -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$NUMERO" | tail -n 30
+
+      - name: Hacer el IPA y comprobarlo
+        run: |
+          app=build/ios/Build/Products/Release-iphoneos/SaveTheMoney.app
+          tools/instalables/comprobar-app.sh ios "$app"
+          rm -rf build/Payload && mkdir build/Payload
+          ditto "$app" build/Payload/SaveTheMoney.app
+          # zip guarda los permisos (el ejecutable sigue siéndolo) y los enlaces.
+          (cd build && zip -qry "../dist/SaveTheMoney-$VERSION-$NUMERO.ipa" Payload)
+          unzip -l "dist/SaveTheMoney-$VERSION-$NUMERO.ipa" | grep -q ' Payload/SaveTheMoney.app/SaveTheMoney$'
+          unzip -Z "dist/SaveTheMoney-$VERSION-$NUMERO.ipa" Payload/SaveTheMoney.app/SaveTheMoney | grep -q '^-rwx'
+          echo "IPA bien: $(du -h "dist/SaveTheMoney-$VERSION-$NUMERO.ipa" | cut -f 1)"
+
+      - name: Compilar para Mac (arm64 y x86_64), firmada ad hoc
+        run: |
+          set -o pipefail
+          # Con CODE_SIGN_IDENTITY=- Xcode firma ad hoc cada pieza y la app con sus entitlements.
+          xcodebuild build -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/mac \
+            ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$NUMERO" | tail -n 30
+
+      - name: Hacer el DMG y comprobarlo
+        run: |
+          app=build/mac/Build/Products/Release/SaveTheMoney.app
+          tools/instalables/comprobar-app.sh mac "$app"
+          rm -rf build/dmg && mkdir build/dmg
+          ditto "$app" build/dmg/SaveTheMoney.app
+          ln -s /Applications build/dmg/Aplicaciones
+          # hdiutil calcula a veces poco sitio con -srcfolder («No space left on device»): se le da el tamaño.
+          tamano=$(( $(du -sm build/dmg | cut -f 1) * 3 / 2 + 20 ))
+          hdiutil create -volname 'Save the Money' -srcfolder build/dmg -fs HFS+ -size "${tamano}m" -ov -format UDZO \
+            "dist/SaveTheMoney-$VERSION-$NUMERO.dmg"
+
+      - name: Abrir la app del DMG en este Mac
+        run: tools/instalables/abrir-en-mac.sh "dist/SaveTheMoney-$VERSION-$NUMERO.dmg" capturas/mac.png
+
+      - name: Abrir la app de iPhone en el simulador
+        run: tools/instalables/abrir-en-simulador.sh capturas/iphone.png
+
+      - name: Sumas SHA-256
+        run: |
+          cd dist
+          shasum -a 256 ./*.ipa ./*.dmg | sed 's| \./| |' | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: save-the-money-${{ env.VERSION }}-${{ env.NUMERO }}
+          path: |
+            dist/
+            capturas/
+          if-no-files-found: error
