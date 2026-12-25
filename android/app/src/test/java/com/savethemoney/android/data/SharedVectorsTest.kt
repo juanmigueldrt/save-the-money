@@ -360,7 +360,7 @@ class SharedVectorsTest {
                 introMinor = text("introAmount")?.toLong(), introCharges = text("introCharges")?.toInt(),
             )
         }
-        val list = SubscriptionList(series, file.date("today"))
+        val list = SubscriptionList(series, emptyList(), file.date("today"))
         for (v in load("subscriptions.json")) {
             fun ids(key: String) = v[key]!!.jsonArray.map { it.jsonPrimitive.content }
             assertEquals(v["ranking"]!!.jsonArray.map { r -> r.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }, list.ranking.map { "${it.series.id} ${it.monthly}" })
@@ -709,6 +709,18 @@ class SharedVectorsTest {
                 val expected = payments.jsonArray.map { p -> p.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }
                 assertEquals("$name: $month", expected, schedule.month(YearMonth.parse(month)).all.map { "${it.due} ${it.status.name.lowercase()}" })
             }
+            // El próximo es el primero de esos que sigue por pagar: ni uno de un periodo pagado, ni escondido (ORC-513).
+            val next = schedule.nextDue(after)
+            val open = v["shows"]!!.jsonObject.mapValues { (_, payments) ->
+                payments.jsonArray.filter { it.jsonArray[1].jsonPrimitive.content in listOf("due", "scheduled") }.map { LocalDate.parse(it.jsonArray[0].jsonPrimitive.content) }
+            }
+            open.values.flatten().minOrNull()?.let { first -> assertTrue("$name: el próximo es $next y falta el del $first", next != null && !next.isAfter(first)) }
+            open[next?.let { YearMonth.from(it).toString() }]?.let { shown -> assertTrue("$name: el próximo, $next, no está por pagar", next in shown) }
+            assertEquals("$name: panel", next?.takeIf { !it.isAfter(today.plusYears(1)) }, schedule.next?.due)
+            val list = SubscriptionList(listOf(after.copy(kind = RecurringKind.Subscription)), then, today)
+            (list.ranking + list.later).forEach { assertEquals("$name: suscripciones", next, it.next) }
+            val reminders = ReminderPlanner.plan(listOf(after.copy(remindDaysBefore = 0)), then, today).map { LocalDate.parse(it.fireOn) }
+            assertTrue("$name: avisa antes del próximo, $reminders", reminders.all { next != null && !it.isBefore(next) })
         }
     }
 }

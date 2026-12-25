@@ -131,7 +131,7 @@ class AvisosTest {
         val purchase = Movement("m", home, "card", null, "2026-10-10", -50_000, "Compra de prueba")
         val card = CreditCardCalculator.summary(CreditCardTerms("card", home, 300_000), -50_000, listOf(purchase), emptyList(), emptySet(), today)
         fun avisos() = mapOf(
-            "pagos fijos" to ReminderPlanner.plan(listOf(oferta), today),
+            "pagos fijos" to ReminderPlanner.plan(listOf(oferta), emptyList(), today),
             "inversiones" to InvestmentReminders.plan(listOf(plan), listOf(holding), today),
             "préstamos" to LoanReminders.plan(listOf(loan), today),
             // En la cuenta de pago hay menos que el cargo, y en negativo: el texto lleva dos importes.
@@ -199,7 +199,7 @@ class AvisosTest {
     @Test fun avisoDeHoyConLaHoraPasadaSeMuestraAlMomento() {
         // A las 10:00 se crea un pago que vence mañana con aviso un día antes: el aviso era hoy a las 9:00.
         val series = RecurringSeries("s", home, "Gimnasio", amountMinor = 3000, startsOn = "2026-11-27", remindDaysBefore = 1)
-        val planned = ReminderPlanner.plan(listOf(series), day(2026, 11, 26))
+        val planned = ReminderPlanner.plan(listOf(series), emptyList(), day(2026, 11, 26))
         val (now, later) = LocalNotifier.split(planned, emptySet(), LocalDateTime.of(2026, 11, 26, 10, 0))
         assertEquals(listOf("2026-11-26"), now.map { it.fireOn })
         assertEquals(listOf("2026-12-26"), later.map { it.fireOn })
@@ -237,7 +237,7 @@ class AvisosTest {
         val series = (0 until 60).map {
             RecurringSeries("s$it", home, "Pago de prueba", amountMinor = 1000, unit = RecurrenceUnit.Week, startsOn = today.toString())
         }
-        val recurring = ReminderPlanner.plan(series, today)
+        val recurring = ReminderPlanner.plan(series, emptyList(), today)
 
         val holding = Holding("h", home, "Fondo de prueba", price = BigDecimal.TEN)
         val plans = (0 until 20).map {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePicker
@@ -63,11 +62,9 @@ import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LineaFila
-import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.MerchantLogo
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
-import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
@@ -293,18 +290,6 @@ internal fun rememberMovimiento(id: String, finance: FinanceModel, ocupado: Bool
     val actual = finance.movement(id)
     if (actual != null || !(ocupado || seVa())) ultimo[0] = actual
     return ultimo[0]
-}
-
-/** Interruptor con texto y, si hace falta, una explicación debajo. */
-@Composable
-internal fun FilaInterruptor(label: String, nota: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        label, nota, supportingLines = 3,
-        trailing = {
-            Box(Modifier.width(40.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { StmSwitch(checked, onChange) }
-        },
-        onClick = { onChange(!checked) },
-    )
 }
 
 /** Lo que avisa la pregunta: [antes], qué pagos vuelven a «Por pagar» y que no se puede deshacer. Sigue igual mientras se borra. */

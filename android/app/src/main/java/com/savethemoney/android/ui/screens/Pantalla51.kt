@@ -49,12 +49,12 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Calculadora
+import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.LoQueFalta
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.recuerdaCampo
@@ -137,15 +137,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
                 // Sin fecha acordada no hay día del que avisar, y de lo devuelto no se avisa.
                 SeAbreSi(acordada != null && base?.isSettled != true) {
                     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val titulo = stringResource(R.string.prestado_recordarmelo)
-                            val cuando = stringResource(R.string.prestado_el_dia_antes)
-                            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
-                                Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-                                Text(cuando, style = StmType.detalle, color = Stm.tokens.texto2)
-                            }
-                            Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo. $cuando" }) { StmSwitch(recordar) { recordar = it } }
-                        }
+                        FilaCambia(stringResource(R.string.prestado_recordarmelo), recordar, stringResource(R.string.prestado_el_dia_antes), lado = 0.dp) { recordar = it }
                         // Todos los avisos con fecha dependen del mismo ajuste: sin decirlo, este no llegaría y no se sabría por qué.
                         if (recordar && !finance.planning.alertsEnabled) {
                             Text(stringResource(R.string.prestado_avisos_apagados), style = StmType.detalle, color = Stm.tokens.texto2)

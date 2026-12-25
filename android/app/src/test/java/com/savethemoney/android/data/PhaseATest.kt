@@ -148,7 +148,7 @@ class PhaseATest {
         val music = RecurringSeries("m", home, "Música", RecurringKind.Subscription, 1_199, startsOn = "2026-11-20", introMinor = 699, introCharges = 3)
         val gym = RecurringSeries("g", home, "Gimnasio", RecurringKind.Essential, 3_000, startsOn = "2026-01-05", endsOn = "2027-02-05")
         val pay = RecurringSeries("s", home, "Nómina", RecurringKind.Income, 200_000, startsOn = "2026-01-28")
-        val total = listOf(music, gym, pay).yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential), today)
+        val total = PaymentSchedule(listOf(music, gym, pay), emptyList(), today).yearlyTotal(setOf(RecurringKind.Subscription, RecurringKind.Essential))
         // Música: 3 × 6,99 + 9 × 11,99. Gimnasio: dic, ene, feb = 3 × 30.
         assertEquals(3 * 699L + 9 * 1_199L + 3 * 3_000L, total)
     }

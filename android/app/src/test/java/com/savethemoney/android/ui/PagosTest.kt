@@ -136,7 +136,7 @@ class PagosTest {
         assertEquals("lleva la fecha de hoy, no la de un día que no ha llegado", hoy, servidor.deEsteMes().single { it.id == paid.movementId }.day)
         assertEquals(-6420L, finance.balance(cuenta))
         assertEquals(PaymentStatus.Paid, delMes().single().status)
-        assertTrue("ya no está entre los próximos", finance.planning.upcoming.none { it.due == LocalDate.of(2026, 12, 23) })
+        assertTrue("ya no está entre los próximos", finance.planning.schedule.next?.due != LocalDate.of(2026, 12, 23))
 
         finance.undoPaid(paid)
         assertEquals(0L, finance.balance(cuenta))

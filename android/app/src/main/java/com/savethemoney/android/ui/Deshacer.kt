@@ -27,6 +27,7 @@ import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seVa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -51,7 +52,6 @@ class Deshacer {
         /** No se hizo: el botón es «Reintentar» y lo repite. */
         val pendiente: Boolean = false,
     ) {
-        var avisado = false
         var traslado: Traslado? = null
     }
 
@@ -118,23 +118,26 @@ class Deshacer {
     /** Cambia con cada guardado, para que su aviso dure lo suyo. */
     val senal: Any? get() = hecho
 
-    /** true la primera vez que sale el aviso de lo último: al girar el móvil sigue siendo el mismo. */
-    internal fun estrena(): Boolean = hecho?.let { !it.avisado.also { _ -> hecho?.avisado = true } } ?: false
+    /** TalkBack ya ha leído el aviso: en las demás pantallas sigue a la vista y se llega a él, pero no se vuelve a leer solo (ORC-513). */
+    internal var leido = false
 
     /** Un guardado nuevo sustituye al anterior: solo se deshace lo último. [aparta]: ver [apartados]. */
     fun ofrece(@StringRes texto: Int, dato: String? = null, clave: String? = null, otro: String? = null, aparta: Set<String> = emptySet(), deshace: suspend () -> Unit) {
+        leido = false
         fallo = null
         hecho = Hecho(texto, dato, clave, deshace, otro, aparta)
     }
 
     /** No se ha podido hacer, por la conexión: [texto] dice cómo queda y «Reintentar» llama a [repite]. No se va solo. */
     fun ofreceRepetir(@StringRes texto: Int, dato: String?, aparta: Set<String>, repite: suspend () -> Unit) {
+        leido = false
         fallo = null
         hecho = Hecho(texto, dato, null, repite, aparta = aparta, pendiente = true)
     }
 
     /** No se ha podido hacer, y repetirlo no lo arregla: el aviso dice [porQue]. */
     fun noSePuede(porQue: String) {
+        leido = false
         hecho = null
         motivo = porQue
         fallo = Fallo.NoSePuede
@@ -142,6 +145,7 @@ class Deshacer {
 
     /** Lo hecho, sin «Deshacer». También sustituye a lo anterior. */
     fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null, otro: String? = null) {
+        leido = false
         fallo = null
         hecho = Hecho(texto, dato, clave, null, otro)
     }
@@ -191,6 +195,7 @@ class Deshacer {
                 }
             } else if (hecho === este) {
                 if (sale == null || sale == Fallo.HaCambiado || sale == Fallo.NoSePuede) hecho = null
+                if (fallo != sale) leido = false
                 fallo = sale
             }
             sale == null
@@ -245,6 +250,9 @@ internal suspend fun <T : Any> Deshacer.cambia(
 /** El «Deshacer» del hogar abierto; nulo si no hay ninguno. */
 val LocalDeshacer = staticCompositionLocalOf<Deshacer?> { null }
 
+/** Lo que tiene que seguir el aviso en una pantalla para darlo por leído: más que el ✓ de un formulario que se cierra. */
+private const val LEIDO_MS = 1_500L
+
 /** El aviso de lo último que se ha guardado. Si no hay conexión para deshacerlo no se va solo. */
 @Composable
 fun AvisoDeshacer(deshacer: Deshacer) {
@@ -257,6 +265,14 @@ fun AvisoDeshacer(deshacer: Deshacer) {
         delay(duracion)
         deshacer.olvida()
     }
+    // Lo lee la primera pantalla en la que se queda un momento: la del formulario se cierra enseguida y puede cortarlo.
+    val seVa = seVa()
+    val lee = remember(deshacer.senal, fallo) { !deshacer.leido }
+    LaunchedEffect(deshacer.senal, fallo, seVa) {
+        if (seVa) return@LaunchedEffect
+        delay(LEIDO_MS)
+        deshacer.leido = true
+    }
     val dinero = LocalDinero.current
     val toca: () -> Unit = {
         // El aviso se va al deshacer, y la ficha tiene que llegar.
@@ -268,7 +284,7 @@ fun AvisoDeshacer(deshacer: Deshacer) {
             }
         }
     }
-    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Box(Modifier.semantics { if (lee && !seVa) liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {
             null -> deshacer.texto?.let {
                 val texto = stringResource(it, *listOfNotNull(deshacer.dato, deshacer.otro).toTypedArray())

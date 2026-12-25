@@ -48,8 +48,8 @@ class PlanningTest {
         assertEquals(599, s.amountOn(d("2027-02-08")))
         assertEquals(1_299, s.amountOn(d("2027-03-08")))
         assertEquals(d("2027-02-08"), s.introEndsOn)
-        assertEquals(599, s.monthlyAmount(d("2026-12-01")))
-        assertEquals(1_299, s.monthlyAmount(d("2027-02-09")))
+        assertEquals(599, s.monthlyAmount(s.nextDue(d("2026-12-01"))))
+        assertEquals(1_299, s.monthlyAmount(s.nextDue(d("2027-02-09"))))
     }
 
     @Test
@@ -64,7 +64,7 @@ class PlanningTest {
     @Test
     fun remindersSkipPastAndArchived() {
         val hoy = d("2026-11-08")
-        val plan = ReminderPlanner.plan(listOf(serie("2026-11-09").copy(remindDaysBefore = 2), serie("2026-11-20").copy(id = "a", archivedAt = "x")), hoy)
+        val plan = ReminderPlanner.plan(listOf(serie("2026-11-09").copy(remindDaysBefore = 2), serie("2026-11-20").copy(id = "a", archivedAt = "x")), emptyList(), hoy)
         // El del 9 tendría que haber avisado el 7: ya pasó. Quedan diciembre.
         assertEquals("2026-12-07", plan.first().fireOn)
         assertEquals("En 2 días: Pago", plan.first().title)
