@@ -7,7 +7,7 @@
 - Xcode 16 o posterior, abierto al menos una vez, y XcodeGen (`brew install xcodegen`).
 - Tu Apple ID puesto en Xcode, en Ajustes > Cuentas. Vale la cuenta gratuita.
 - 10 GB libres. Es una estimación hasta medirlo en el Mac.
-- La URL y la clave **publicable** de tu proyecto de Supabase. El programa las lee del `Config/Secrets.xcconfig` de tu copia del proyecto. Si no tienes copia, te las pregunta la primera vez y las guarda para las siguientes. Nunca la clave secreta (`service_role`).
+- La URL y la clave **publicable** de tu proyecto de Supabase en la nube. El programa las lee del `Config/Secrets.xcconfig` de tu copia del proyecto. Si no tienes copia, o la tuya apunta al Supabase local de desarrollo, está vacía o sólo tiene el ejemplo, dice que esa no sirve para instalar. Entonces usa lo que contestaste la otra vez o te las pregunta, y las guarda en su carpeta, sin tocar tu archivo. De tu archivo usa igualmente el identificador, el equipo y la clave de logo.dev. Nunca la clave secreta (`service_role`): con ella para.
 - Para el iPhone, el cable.
 
 ## La orden
@@ -15,7 +15,7 @@
 Abre Terminal en el Mac, conecta el iPhone por cable, desbloquéalo y pega esto:
 
 ```sh
-c=b04d7026b2f3e0510a61a67092a88cc272241416; s=0518972ef657e13bdca6de3625df4741e95ce07ea37f1e756cf603cf38f478b9; d=$(mktemp -d) &&
+c=0bc4794a437c68d623fc1d60d2bc5f7bba999915; s=7d7d820d2a0ec5b5ea527a0156ee7ae495e04da545c201de1055de98120fffdd; d=$(mktemp -d) &&
 curl -fsSL "https://raw.githubusercontent.com/juanmigueldrt/save-the-money/$c/tools/mac/empaquetar.sh" -o "$d/empaquetar.sh" &&
 echo "$s  $d/empaquetar.sh" | shasum -a 256 -c - && /bin/bash "$d/empaquetar.sh"
 ```
@@ -41,26 +41,31 @@ Es la que tiene el dueño. Según [Apple](https://developer.apple.com/support/co
 
 ## Con otras cuentas
 
+El programa lee de las preferencias de Xcode qué cuenta tienes. Si no la encuentra ahí, usa el `DEVELOPMENT_TEAM` de tu `Secrets.xcconfig` y, si no, el equipo de tu certificado «Apple Development» del llavero.
+
+- **No se sabe de qué tipo es.** Prueba a exportar el IPA de las dos formas y, con el iPhone conectado, lo instala por cable. No dice ni 7 días ni un año: dice la fecha en que caduca la firma, que lee del perfil que va dentro de la app. Con la cuenta gratuita y la de pago también dice esa fecha.
+
 - **De pago.** El IPA sale para los dispositivos dados de alta en tu equipo, con un año de validez. El DMG sale firmado con Developer ID. Se notariza si has guardado una vez tu acceso con `xcrun notarytool store-credentials SaveTheMoney`; si no, el programa te dice cómo.
-- **Sin cuenta en Xcode.** El DMG sale firmado sin identidad de Apple. Puede que la app no recuerde la sesión. El IPA no puede salir. El programa dice los pasos: poner tu Apple ID en Xcode, conectar el iPhone y repetir.
+- **No encuentra ninguna cuenta.** El DMG sale firmado sin identidad de Apple. Puede que la app no recuerde la sesión. El IPA no puede salir. El programa dice los pasos: comprobar que tu Apple ID está en Xcode, conectar el iPhone y repetir.
 
 ## Qué toca y qué no
 
 - Trabaja en `~/Library/SaveTheMoney-instalables`, con su propia copia de `main`. Si un corte la estropea, la vuelve a bajar. Sólo borra dentro de esa carpeta, y en Descargas sólo sus propios archivos a medias.
 - De tu copia del proyecto sólo lee `Config/Secrets.xcconfig`. No la cambia. Si tu carpeta personal es un repositorio de git, tampoco la toca.
-- No enseña la clave. Si la URL es local, o está vacía, o la clave es la secreta, para y lo dice: la app no sale en modo demostración sin avisar.
+- No enseña la clave. Si lo que contestas es una URL local o vacía, para y lo dice: la app no sale en modo demostración sin avisar.
 - **Identificador.** Si tu `Secrets.xcconfig` tiene un `STM_BUNDLE_ID` tuyo, usa ese. Si no, crea uno la primera vez y lo guarda. Así cada versión se instala encima de la anterior.
 - **Número.** Cada vez sube en uno (`CURRENT_PROJECT_VERSION`). La versión (`MARKETING_VERSION`) es la de `project.yml`.
 - Si lo cortas, para lo que esté compilando y no deja nada a medias. La vez siguiente empieza de cero.
 
 ## Para quien programa
 
-`tools/mac/empaquetar-simulado.sh` prueba el programa en Linux, con las herramientas de Apple simuladas. Cubre las tres cuentas, un corte a mitad de cada paso, falta de espacio, la configuración de la nube, el turno compartido con `probar.sh` y una carpeta personal que es un repositorio. Con `BASH_PRUEBA=<ruta>` usa otro bash, por ejemplo el 3.2.
+`tools/mac/empaquetar-simulado.sh` prueba el programa en Linux, con las herramientas de Apple simuladas. Cubre las cuentas gratuita, de pago, de tipo desconocido y no encontrada, un corte a mitad de cada paso, falta de espacio, la configuración de la nube, el turno compartido con `probar.sh` y una carpeta personal que es un repositorio. Con `BASH_PRUEBA=<ruta>` usa otro bash, por ejemplo el 3.2.
 
 No está comprobado en un Mac de verdad:
 
 - si la cuenta gratuita puede exportar el IPA de desarrollo;
-- dónde guarda Xcode 16 las cuentas, que el programa lee de sus preferencias;
+- dónde guarda Xcode 16 las cuentas y cómo marca la gratuita, que el programa lee de sus preferencias;
+- la lectura del equipo del certificado y de la caducidad del perfil con `security` y `openssl` de macOS;
 - la salida de `xcrun devicectl` y la instalación por cable;
 - la notarización;
 - si el IPA se puede arrastrar al iPhone en el Finder.
