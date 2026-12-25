@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -29,6 +28,8 @@ import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -57,10 +58,10 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val apertura = if (saldo.isBlank()) 0L else Money.entered(saldo) ?: throw AppError.InvalidInput(resources.getString(R.string.form_cuenta_el_saldo_inicial_no_es_un))
+        val apertura = if (saldo.isBlank()) 0L else Money.entered(saldo) ?: noVale(resources.getString(R.string.form_cuenta_el_saldo_inicial_no_es_un), "saldo")
         val dueno = if (compartir) null else editando?.ownerId ?: session.profile?.id
         val draft = AccountDraft(nombre, tipo, apertura, dueno, idCuenta)
-        draft.issue?.let { throw AppError.InvalidInput(it) }
+        draft.issue?.let { noVale(it, "nombre") }
         if (editando != null) {
             finance.updateAccount(
                 editando.copy(
@@ -72,16 +73,15 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
             val nueva = finance.createAccount(draft)
             if (predeterminada || !patrimonio) finance.updateAccount(nueva.copy(isDefault = predeterminada, includeInNetWorth = patrimonio))
         }
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (editando != null) R.string.form_cuenta_editar_cuenta else R.string.form_cuenta_nueva_cuenta), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, null, foco = editando == null)
+            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre), foco = editando == null)
             Text(stringResource(R.string.form_cuenta_tipo), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
             ChipRow(Modifier.fillMaxWidth()) {
                 AccountKind.entries.filter { !tarjetaFija || it == AccountKind.CreditCard }.forEach { t ->
@@ -91,7 +91,7 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
             if (tarjetaFija) Ayuda(stringResource(R.string.form_cuenta_una_tarjeta_de_credito_no_puede))
             CampoNombre(
                 stringResource(R.string.form_cuenta_saldo_inicial), saldo, { saldo = it },
-                stringResource(if (tipo.isLiability) R.string.form_cuenta_lo_que_debias else R.string.form_cuenta_lo_que_habia), null, dinero = true, cuentas = true,
+                stringResource(if (tipo.isLiability) R.string.form_cuenta_lo_que_debias else R.string.form_cuenta_lo_que_habia), action.falta("saldo", saldo), dinero = true, cuentas = true,
             )
             Grupo(
                 null,

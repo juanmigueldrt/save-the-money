@@ -1,7 +1,9 @@
 package com.savethemoney.android.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,25 +14,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.LocalSession
@@ -38,10 +53,24 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.Oscurece
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.encoge
+import com.savethemoney.android.ui.movimiento.funde
+import com.savethemoney.android.ui.movimiento.fundeSinMovimiento
+import com.savethemoney.android.ui.movimiento.mezcla
+import com.savethemoney.android.ui.movimiento.recorre
+import com.savethemoney.android.ui.movimiento.recuerdaPaso
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Los cuatro destinos de la barra. */
 enum class Tab(@param:StringRes val label: Int, val route: Route) {
@@ -65,10 +94,19 @@ class Destino(val tab: Tab, val nav: Nav)
 /** Lo que ocupa la barra por encima de los gestos del sistema: 56 de alto y 8 de aire debajo. */
 internal val ALTO_BARRA = 64.dp
 
-/** «Barra de navegación»: píldora con los destinos y, fuera, «+». Flota sobre el contenido; solo el destino abierto enseña su nombre. */
+/**
+ * «Barra de navegación»: píldora con los destinos y, fuera, «+», que gira hasta ser una ✕ con su hoja [abierta]. Flota sobre el
+ * contenido y solo el destino abierto enseña su nombre.
+ *
+ * Cada pantalla lleva la suya: al cambiar de destino se ven dos a la vez, así que la que se va mueve su pastilla al nuevo y la que
+ * llega la trae desde el anterior. Las dos hacen lo mismo y parece una sola.
+ */
 @Composable
-internal fun BarraNavegacion(activa: Tab, onSelect: (Tab) -> Unit, onAnadir: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BarraNavegacion(destino: Destino, abierta: Boolean, onAnadir: () -> Unit, modifier: Modifier = Modifier) {
     val t = Stm.tokens
+    val nav = destino.nav
+    val activa = nav.tab ?: destino.tab
+    val vibra = recuerdaVibracion()
     val pendientes = LocalSession.current.finance?.planning?.pending.orEmpty().isNotEmpty()
     BoxWithConstraints(modifier.fillMaxWidth().navigationBarsPadding()) {
         val estrecha = maxWidth < 400.dp
@@ -76,56 +114,133 @@ internal fun BarraNavegacion(activa: Tab, onSelect: (Tab) -> Unit, onAnadir: () 
             Modifier.fillMaxWidth().padding(horizontal = if (estrecha) 12.dp else 16.dp).padding(bottom = 8.dp).height(56.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
+            BoxWithConstraints(
                 Modifier.weight(1f).height(56.dp).shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte)
-                    .clip(StmShapes.completo).background(t.superficie).padding(4.dp).selectableGroup(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .clip(StmShapes.completo).background(t.superficie).padding(4.dp),
             ) {
-                Tab.entries.forEach { tab ->
-                    // El abierto se lleva lo que dejan los otros tres, que miden siempre 48.
-                    BotonDestino(
-                        tab, tab == activa, estrecha, avisa = tab == Tab.Movimientos && pendientes,
-                        if (tab == activa) Modifier.weight(1f, fill = false) else Modifier.size(48.dp),
-                    ) { onSelect(tab) }
+                Destinos(activa, nav.tabAnterior ?: activa, maxWidth, estrecha, pendientes) { tab ->
+                    if (tab != activa) vibra(Vibra.Seleccion)
+                    nav.tab(tab)
                 }
             }
+            val fuente = remember { MutableInteractionSource() }
+            val giro = recuerdaPaso(abierta, Movimiento.normal())
             Box(
-                Modifier.size(56.dp).shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte)
-                    .clip(StmShapes.completo).background(t.acento).tap(onClick = onAnadir),
+                Modifier.encoge(fuente).size(56.dp).shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte)
+                    .clip(StmShapes.completo).background(t.acento).tap(fuente = fuente, indicacion = Oscurece(StmShapes.completo, t.sobreAcento), onClick = onAnadir),
                 contentAlignment = Alignment.Center,
             ) {
-                StmIcon(Iconos.plus, t.sobreAcento, contentDescription = stringResource(R.string.comun_anadir))
+                StmIcon(
+                    Iconos.plus, t.sobreAcento, Modifier.fundeSinMovimiento(abierta).graphicsLayer { rotationZ = 45f * giro.value },
+                    contentDescription = stringResource(R.string.comun_anadir),
+                )
             }
         }
     }
 }
 
+/** Dónde cae cada destino, con cuánto está abierto cada uno (de 0 a 1) y lo que mide [abierto] del todo: `x` y ancho. */
+internal fun sitiosDeDestinos(total: Float, cerrado: Float, abierto: List<Float>, cuanto: List<Float>): List<Pair<Float, Float>> {
+    val anchos = abierto.mapIndexed { i, a -> mezcla(cerrado, a, cuanto[i]) }
+    val hueco = ((total - anchos.sum()) / (anchos.size - 1)).coerceAtLeast(0f)
+    var x = 0f
+    return anchos.map { ancho -> (x to ancho).also { x += ancho + hueco } }
+}
+
+/** Los destinos y la pastilla que va de uno a otro. Se abre en [activa]; al salir en la pantalla, viene [desde] el anterior. */
 @Composable
-private fun BotonDestino(tab: Tab, activo: Boolean, estrecha: Boolean, avisa: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Destinos(activa: Tab, desde: Tab, ancho: Dp, estrecha: Boolean, pendientes: Boolean, onSelect: (Tab) -> Unit) {
     val t = Stm.tokens
-    val nombre = stringResource(tab.label)
+    val densidad = LocalDensity.current
+    val medidor = rememberTextMeasurer()
     val lado = if (estrecha) 20.dp else 22.dp
-    val base = modifier.height(48.dp).clip(StmShapes.completo)
-    if (!activo) {
-        Box(base.tapSelect(false, Role.Tab, onClick), contentAlignment = Alignment.Center) {
-            StmIcon(tab.icono, t.texto, size = lado, contentDescription = if (avisa) stringResource(R.string.nav_con_pagos_por_confirmar, nombre) else nombre)
-            if (avisa) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 8.dp).size(8.dp).clip(CircleShape).background(t.error))
+    val margen = if (estrecha) 8.dp else 14.dp
+    val hueco = if (estrecha) 4.dp else 6.dp
+    // El abierto se lleva como mucho lo que dejan los otros tres, que miden siempre 48.
+    val sitioNombre = ancho - 48.dp * 3 - margen * 2 - lado - hueco
+    val nombres = Tab.entries.map { stringResource(it.label) }
+    val textos = remember(nombres, sitioNombre, densidad) { nombres.map { nombreQueCabe(it, medidor, densidad, sitioNombre) } }
+    val cuanto = remember { Tab.entries.map { Animatable(if (it == desde) 1f else 0f) } }
+    val letra = remember { Tab.entries.map { Animatable(if (it == desde) 1f else 0f) } }
+    Tab.entries.forEachIndexed { i, tab ->
+        LaunchedEffect(tab == activa) {
+            val a = if (tab == activa) 1f else 0f
+            launch { cuanto[i].recorre(a, Movimiento.normal()) }
+            // El nombre sale cuando la pastilla ya ha abierto algo de sitio.
+            if (tab == activa && letra[i].value < 1f && !sinMovimiento()) delay(80)
+            letra[i].funde(a, if (tab == activa) Movimiento.rapido() else Movimiento.toque())
         }
-        return
     }
-    Row(
-        base.widthIn(min = 48.dp).background(t.contraste).tapSelect(true, Role.Tab, onClick).padding(horizontal = if (estrecha) 8.dp else 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (estrecha) 4.dp else 6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+    Layout(
+        {
+            Box(Modifier.fundeSinMovimiento(activa).clip(StmShapes.completo).background(t.contraste))
+            Tab.entries.forEachIndexed { i, tab ->
+                val nombre = nombres[i]
+                val lee = if (tab == Tab.Movimientos && pendientes && tab != activa) stringResource(R.string.nav_con_pagos_por_confirmar, nombre) else nombre
+                BotonDestino(tab, tab == activa, lee, textos[i], tab == Tab.Movimientos && pendientes, { cuanto[i].value }, { letra[i].value }, lado, margen, hueco) { onSelect(tab) }
+            }
+        },
+        Modifier.fillMaxWidth().height(48.dp).selectableGroup(),
+    ) { piezas, limites ->
+        val alto = 48.dp.roundToPx()
+        val abiertos = textos.map { (margen * 2 + lado + hueco).toPx() + it.size.width }
+        val sitios = sitiosDeDestinos(limites.maxWidth.toFloat(), 48.dp.toPx(), abiertos, cuanto.map { it.value })
+        val suma = cuanto.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(0.001f)
+        val media = { dato: (Pair<Float, Float>) -> Float -> sitios.indices.sumOf { (cuanto[it].value * dato(sitios[it])).toDouble() }.toFloat() / suma }
+        val x = media { it.first }
+        val pastilla = piezas[0].measure(Constraints.fixed(media { it.second }.roundToInt().coerceAtLeast(0), alto))
+        val botones = piezas.drop(1).mapIndexed { i, p -> p.measure(Constraints.fixed(sitios[i].second.roundToInt().coerceAtLeast(0), alto)) }
+        layout(limites.maxWidth, alto) {
+            pastilla.place(x.roundToInt(), 0)
+            botones.forEachIndexed { i, b -> b.place(sitios[i].first.roundToInt(), 0) }
+        }
+    }
+}
+
+/** La barra no crece con la letra: el nombre se encoge hasta donde cabe y nunca baja de 11 dp. */
+private fun nombreQueCabe(nombre: String, medidor: TextMeasurer, densidad: Density, ancho: Dp): TextLayoutResult = with(densidad) {
+    val sitio = ancho.toPx().coerceAtLeast(1f)
+    val estilo = StmType.detalleFuerte
+    val entero = medidor.measure(nombre, estilo, softWrap = false, maxLines = 1)
+    if (entero.size.width <= sitio) return entero
+    val letra = (estilo.fontSize.toPx() * sitio / entero.size.width * 0.98f).coerceAtLeast(11.dp.toPx())
+    medidor.measure(nombre, estilo.copy(fontSize = letra.toSp()), TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = sitio.toInt()))
+}
+
+/** Un destino: su dibujo y, según lo abierto que está, su nombre detrás. [lee] es lo que dice TalkBack. */
+@Composable
+private fun BotonDestino(
+    tab: Tab,
+    activo: Boolean,
+    lee: String,
+    texto: TextLayoutResult,
+    avisa: Boolean,
+    cuanto: () -> Float,
+    letra: () -> Float,
+    lado: Dp,
+    margen: Dp,
+    hueco: Dp,
+    onClick: () -> Unit,
+) {
+    val t = Stm.tokens
+    val fuente = remember { MutableInteractionSource() }
+    Box(
+        Modifier.clip(StmShapes.completo).semantics { contentDescription = lee }
+            .tapSelect(activo, Role.Tab, fuente, Oscurece(StmShapes.completo, if (activo) t.sobreContraste else t.texto), onClick)
+            .drawBehind {
+                val x = (margen + lado + hueco).toPx()
+                drawText(texto, t.sobreContraste, Offset(x, (size.height - texto.size.height) / 2), alpha = letra())
+            },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        StmIcon(tab.icono, t.sobreContraste, size = lado)
-        // La barra no crece con la letra: el nombre sube hasta donde cabe y nunca baja de 11 dp.
-        val estilo = StmType.detalleFuerte
-        val minimo = with(LocalDensity.current) { 11.dp.toSp() }
-        BasicText(
-            nombre, Modifier.weight(1f, fill = false), style = estilo.copy(color = t.sobreContraste), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = if (minimo.value < estilo.fontSize.value) minimo else estilo.fontSize, maxFontSize = estilo.fontSize, stepSize = 0.5.sp),
-        )
+        Box(Modifier.offset { IntOffset(mezcla((48.dp - lado).toPx() / 2, margen.toPx(), cuanto()).roundToInt(), 0) }) {
+            // Dos dibujos del mismo icono: el negro se va mientras sale el de encima de la pastilla.
+            StmIcon(tab.icono, t.texto, Modifier.graphicsLayer { alpha = 1f - cuanto() }, size = lado)
+            StmIcon(tab.icono, t.sobreContraste, Modifier.graphicsLayer { alpha = cuanto() }, size = lado)
+        }
+        if (avisa) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 8.dp).graphicsLayer { alpha = 1f - cuanto() }.size(8.dp).clip(CircleShape).background(t.error))
+        }
     }
 }
 

@@ -28,7 +28,9 @@ sealed class AppError(override val message: String) : Exception(message) {
     )
     data object AlreadyMember : AppError("Ya formas parte de ese hogar.")
     data object Network : AppError("No hay conexión. Inténtalo de nuevo en un momento.")
-    class InvalidInput(text: String) : AppError(text)
+
+    /** Lo escrito no vale. [campo], el del formulario que hay que corregir, si se sabe. */
+    class InvalidInput(text: String, val campo: String? = null) : AppError(text)
 
     /**
      * Lo que se quería cambiar (un movimiento o cualquier otra fila con versión, ORC-142) ya no es lo que se leyó: otro

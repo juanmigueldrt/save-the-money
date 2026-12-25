@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.InvestmentText
 import com.savethemoney.android.data.InvestmentTrade
 import com.savethemoney.android.data.Money
@@ -27,6 +26,8 @@ import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import java.util.UUID
@@ -53,23 +54,22 @@ fun Pantalla41(nav: Nav, holdingId: String) {
     fun guardar() = action.run {
         val unidades = parseDecimal(cantidad)
         val valor = parseDecimal(precio, maxFractionDigits = 6)
-        if (unidades == null || valor == null) throw AppError.InvalidInput(resources.getString(R.string.vender_escribe_las_participaciones_y_el))
-        val fee = if (comision.isBlank()) 0L else Money.entered(comision)?.takeIf { it >= 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.vender_escribe_la_comision_con_numeros))
+        if (unidades == null || valor == null) noVale(resources.getString(R.string.vender_escribe_las_participaciones_y_el), if (unidades == null) "cantidad" else "precio")
+        val fee = if (comision.isBlank()) 0L else Money.entered(comision)?.takeIf { it >= 0 } ?: noVale(resources.getString(R.string.vender_escribe_la_comision_con_numeros), "comision")
         val trade = InvestmentTrade(idVenta, h.householdId, h.id, fecha.toString(), TradeSide.Sell, unidades, valor, fee)
         finance.addTrade(trade, cuenta?.let { TradeCash(it, null, trade.cashImpact, "Venta de ${h.trimmedName}") })
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.vender_vender_activo, h.trimmedName), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.vender_apuntar_venta), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.vender_apuntar_venta), accion = action, onClick = ::guardar) },
         overlay = if (!eligeCuenta) null else ({ HojaCuentas(stringResource(R.string.vender_ingresar_en), sinCuenta(), finance, cuenta, { cuenta = it }) { eligeCuenta = false } }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNumero(stringResource(R.string.activo_participaciones), cantidad, { cantidad = it }, stringResource(R.string.vender_tienes, InvestmentText.quantity(inv.position(h).quantity)), foco = true)
-            CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency)
-            CampoNombre(stringResource(R.string.vender_comision_opcional), comision, { comision = it }, null, null, dinero = true)
+            CampoNumero(stringResource(R.string.activo_participaciones), cantidad, { cantidad = it }, stringResource(R.string.vender_tienes, InvestmentText.quantity(inv.position(h).quantity)), foco = true, error = action.falta("cantidad", cantidad))
+            CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency, error = action.falta("precio", precio))
+            CampoNombre(stringResource(R.string.vender_comision_opcional), comision, { comision = it }, null, action.falta("comision", comision), dinero = true)
             Grupo(
                 null,
                 { FilaElegir(stringResource(R.string.comun_fecha), Fechas.largo(fecha, hoy)) { eligeFecha = true } },

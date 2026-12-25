@@ -2,15 +2,11 @@ package com.savethemoney.android.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -29,7 +25,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -37,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CircleCadence
 import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.CircleProgress
@@ -49,20 +43,27 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.BotonPaso
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.eligeOpcion
 import com.savethemoney.android.ui.components.tap
-import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
+import com.savethemoney.android.ui.movimiento.bordeDeOpcion
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
@@ -130,12 +131,14 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
     val ultimo = paso == PasoJunta.Orden || (paso == PasoJunta.Datos && !porTurnos)
     val seguir: () -> Unit = {
         action.run {
-            if (paso != PasoJunta.Tipo) borrador().issue?.let { throw AppError.InvalidInput(it) }
+            if (paso != PasoJunta.Tipo) borrador().let { b -> b.issue?.let { noVale(it, if (b.trimmedName.isEmpty()) "nombre" else if ((b.myTargetMinor ?: b.contributionMinor ?: 0) <= 0) "importe" else null) } }
             if (ultimo) {
                 val guardada = modelo.save(borrador())
-                nav.back()
-                // La recién creada se abre: lo siguiente es apuntar el primer aporte.
-                if (base == null) nav.go(Route.Junta(guardada.id))
+                action.cierra(nav) {
+                    nav.back()
+                    // La recién creada se abre: lo siguiente es apuntar el primer aporte.
+                    if (base == null) nav.go(Route.Junta(guardada.id))
+                }
             } else {
                 paso = PasoJunta.entries[paso.ordinal + 1]
             }
@@ -146,12 +149,8 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
         topBar = { CabeceraInterna(stringResource(if (base == null) R.string.juntas_nueva else if (orden) R.string.juntas_cambiar_el_orden else R.string.juntas_editar), atras) },
         bottomBar = {
             val texto = if (!ultimo) R.string.juntas_seguir else if (base == null) R.string.juntas_crear else R.string.comun_guardar
-            Boton(
-                stringResource(texto), seguir,
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = !action.busy,
-            )
+            PieAccion(stringResource(texto), accion = action, onClick = seguir)
         },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
         overlay = renombra?.let { i ->
             {
                 var quien by rememberSaveable(i) { mutableStateOf(turnos[i]) }
@@ -187,10 +186,10 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
                 PasoJunta.Tipo -> Tipo(kind) { kind = it }
                 PasoJunta.Datos -> {
                     if (!porTurnos) Pregunta(stringResource(R.string.juntas_que_pones_tu))
-                    CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, null)
+                    CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre))
                     CampoNombre(
                         stringResource(if (porTurnos) R.string.juntas_aporte_de_cada_persona else R.string.juntas_tu_parte), importe, { importe = it },
-                        if (porTurnos) null else stringResource(R.string.juntas_lo_que_pones_en_total), null, dinero = true,
+                        if (porTurnos) null else stringResource(R.string.juntas_lo_que_pones_en_total), action.falta("importe", importe), dinero = true,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(if (porTurnos) R.string.juntas_cada_cuanto else R.string.juntas_cada_cuanto_aportas), style = StmType.detalleFuerte, color = Stm.tokens.texto)
@@ -252,7 +251,7 @@ private fun Tipo(kind: CircleKind, onKind: (CircleKind) -> Unit) {
         Opcion(Iconos.repeat, stringResource(R.string.juntas_por_turnos), stringResource(R.string.juntas_por_turnos_detalle), !pot) { onKind(CircleKind.Rotating) }
     }
     StmCard {
-        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.seFunde(kind).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(if (pot) R.string.juntas_ejemplo_bote else R.string.juntas_ejemplo_turnos), style = StmType.cuerpoFuerte, color = t.texto)
             Text(stringResource(if (pot) R.string.juntas_ejemplo_bote_detalle else R.string.juntas_ejemplo_turnos_detalle), style = StmType.cuerpo, color = t.texto2)
         }
@@ -267,8 +266,8 @@ private fun Tipo(kind: CircleKind, onKind: (CircleKind) -> Unit) {
 private fun Opcion(icono: Icono, titulo: String, detalle: String, elegida: Boolean, onClick: () -> Unit) {
     val t = Stm.tokens
     Row(
-        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.superficie).border(if (elegida) 2.dp else 1.dp, if (elegida) t.texto else t.borde, StmShapes.interior)
-            .tapSelect(elegida, Role.RadioButton, onClick).padding(14.dp),
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.superficie).bordeDeOpcion(elegida)
+            .eligeOpcion(elegida, onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         IconoGrande(icono)
@@ -276,9 +275,7 @@ private fun Opcion(icono: Icono, titulo: String, detalle: String, elegida: Boole
             Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
             Text(detalle, style = StmType.detalle, color = t.texto2)
         }
-        Box(Modifier.size(24.dp).border(2.dp, if (elegida) t.texto else t.bordeControl, StmShapes.completo), contentAlignment = Alignment.Center) {
-            if (elegida) Box(Modifier.size(10.dp).clip(StmShapes.completo).background(t.texto))
-        }
+        PuntoDeOpcion(elegida)
     }
 }
 
@@ -292,15 +289,16 @@ private fun Personas(cuantas: Int?, puedeMenos: Boolean, onMenos: () -> Unit, on
             Text(stringResource(R.string.juntas_cuantas_personas), style = StmType.cuerpoFuerte, color = t.texto)
             Text(stringResource(if (cuantas == null) R.string.juntas_contigo_incluido_opcional else R.string.juntas_contigo_incluido), style = StmType.detalle, color = t.texto2)
         }
-        BotonIcono(Iconos.minus, stringResource(R.string.juntas_una_menos), onMenos, tipo = TipoBoton.Tarjeta, enabled = puedeMenos)
-        Text(
-            cuantas?.toString() ?: "–", Modifier.widthIn(min = 32.dp).semantics {
+        BotonPaso(Iconos.minus, stringResource(R.string.juntas_una_menos), TipoBoton.Tarjeta, onMenos.takeIf { puedeMenos })
+        CifraQueRueda(
+            cuantas?.toString() ?: "–", StmType.cifra.copy(textAlign = TextAlign.Center), t.texto,
+            Modifier.widthIn(min = 32.dp).semantics {
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = leido
             },
-            style = StmType.cifra, color = t.texto, textAlign = TextAlign.Center,
+            rapida = true,
         )
-        BotonIcono(Iconos.plus, stringResource(R.string.juntas_una_mas), onMas, tipo = TipoBoton.Tarjeta, enabled = cuantas == null || cuantas < SavingsCircle.PEOPLE.last)
+        BotonPaso(Iconos.plus, stringResource(R.string.juntas_una_mas), TipoBoton.Tarjeta, onMas.takeIf { cuantas == null || cuantas < SavingsCircle.PEOPLE.last })
     }
 }
 

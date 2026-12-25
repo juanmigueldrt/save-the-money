@@ -1,16 +1,12 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.PayFrequency
 import com.savethemoney.android.data.PaySchedule
 import com.savethemoney.android.ui.Fechas
@@ -42,13 +33,13 @@ import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.FilaPaso
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.components.eligeOpcion
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
-import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 
@@ -77,15 +68,14 @@ fun Pantalla44(nav: Nav) {
     )
     val guardar = {
         action.run {
-            schedule.issue?.let { throw AppError.InvalidInput(it) }
+            schedule.issue?.let { noVale(it) }
             budgets.save(schedule)
-            nav.back()
+            action.cierra(nav)
         }
     }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.dia_de_cobro_dia_de_cobro), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = guardar) },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.selectableGroup()) {
@@ -124,11 +114,9 @@ private fun FilaDia(@StringRes nombre: Int, dia: Int, dias: IntRange, onDia: (In
 
 @Composable
 private fun FilaRadio(texto: String, elegida: Boolean, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).tapSelect(elegida, Role.RadioButton, onClick).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    Modifier.fillMaxWidth().heightIn(min = 52.dp).eligeOpcion(elegida, onClick).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     val t = Stm.tokens
     Text(texto, Modifier.weight(1f), style = if (elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
-    Box(Modifier.size(24.dp).border(2.dp, if (elegida) t.texto else t.bordeControl, StmShapes.completo), contentAlignment = Alignment.Center) {
-        if (elegida) Box(Modifier.size(10.dp).background(t.texto, StmShapes.completo))
-    }
+    PuntoDeOpcion(elegida)
 }

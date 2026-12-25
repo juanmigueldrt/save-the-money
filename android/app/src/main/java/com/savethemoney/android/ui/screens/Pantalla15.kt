@@ -29,18 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Budget
 import com.savethemoney.android.data.BudgetCategory
 import com.savethemoney.android.data.BudgetGroup
@@ -59,13 +56,17 @@ import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaPaso
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.LoQueFalta
 import com.savethemoney.android.ui.components.PieAccion
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.traeSiFalta
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.rememberAction
@@ -93,14 +94,14 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
 
     fun guardar() = action.run {
         val previstos = if (income.isBlank()) 0L else Money.entered(income)?.takeIf { it >= 0 }
-            ?: throw AppError.InvalidInput(resources.getString(R.string.editar_presupuesto_los_ingresos_previstos_no_son_un))
+            ?: noVale(resources.getString(R.string.editar_presupuesto_los_ingresos_previstos_no_son_un), "ingresos")
         val leidos = limites.filterValues { it.isNotBlank() }.mapValues { (id, texto) ->
             Money.entered(texto)?.takeIf { it >= 0 }
-                ?: throw AppError.InvalidInput(resources.getString(R.string.editar_presupuesto_el_limite_no_es_valido, finance.category(id)?.name ?: resources.getString(R.string.editar_presupuesto_una_categoria)))
+                ?: noVale(resources.getString(R.string.editar_presupuesto_el_limite_no_es_valido, finance.category(id)?.name ?: resources.getString(R.string.editar_presupuesto_una_categoria)), id)
         }.filterValues { it > 0 }
         val (necesidades, deseos, ahorro) = partes
         budgets.save(inicial.copy(expectedIncome = previstos, template = BudgetTemplate(necesidades, deseos, ahorro), limits = leidos, carryOver = arrastre, warnPercent = aviso))
-        nav.back()
+        action.cierra(nav)
     }
     fun proponer() {
         val sugeridos = budgets.suggestedLimits(finance.categories)
@@ -117,11 +118,10 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
     if (!budgets.isLoaded) return SinCargar(stringResource(R.string.presupuesto_editar_presupuesto), budgets, action, nav)
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.presupuesto_editar_presupuesto), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy && suma == 100, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = suma == 100, accion = action, onClick = ::guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNombre(stringResource(R.string.editar_presupuesto_ingresos_previstos), income, { income = it }, stringResource(R.string.editar_presupuesto_vacio_usa_lo_que_entre), null, dinero = true)
+            CampoNombre(stringResource(R.string.editar_presupuesto_ingresos_previstos), income, { income = it }, stringResource(R.string.editar_presupuesto_vacio_usa_lo_que_entre), action.falta("ingresos", income), dinero = true)
             Grupo(
                 stringResource(R.string.editar_presupuesto_reparto),
                 *BudgetGroup.entries.mapIndexed { i, grupo ->
@@ -161,7 +161,7 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
             BudgetGroup.entries.forEach { grupo ->
                 val filas = gastos.filter { it.budgetGroup == grupo }
                 if (filas.isNotEmpty()) {
-                    Grupo(grupo.title, *filas.map { cat -> @Composable { FilaLimite(cat, limites[cat.id].orEmpty()) { limites[cat.id] = it } } }.toTypedArray())
+                    Grupo(grupo.title, *filas.map { cat -> @Composable { FilaLimite(cat, limites[cat.id].orEmpty(), action.falta(cat.id, limites[cat.id].orEmpty())) { limites[cat.id] = it } } }.toTypedArray())
                 }
             }
         }
@@ -189,31 +189,33 @@ internal fun SinCargar(titulo: String, budgets: BudgetModel, action: Action, nav
 
 /** Una categoría y su límite. Vacío, no tiene. */
 @Composable
-private fun FilaLimite(categoria: BudgetCategory, valor: String, onChange: (String) -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-) {
+private fun FilaLimite(categoria: BudgetCategory, valor: String, error: String?, onChange: (String) -> Unit) = Column(Modifier.traeSiFalta(error != null)) {
     val t = Stm.tokens
+    val borde by recuerdaColor(if (error != null) t.error else t.bordeControl)
     val lee = stringResource(R.string.editar_presupuesto_limite_de, categoria.name)
     val campo = @Composable { m: Modifier ->
         BasicTextField(
             valor, onChange, m.semantics { contentDescription = lee }, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(t.texto),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
             decorationBox = { dentro ->
-                Box(Modifier.heightIn(min = 48.dp).border(1.dp, t.bordeControl, StmShapes.interior).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.heightIn(min = 48.dp).border(if (error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
                     if (valor.isEmpty()) Text(stringResource(R.string.editar_presupuesto_sin_limite), Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2)
                     dentro()
                 }
             },
         )
     }
-    StmIcon(iconoCategoria(categoria), t.texto)
-    if (letraGrande()) {
-        Column(Modifier.weight(1f)) {
-            Text(categoria.name, style = StmType.cuerpo, color = t.texto)
-            campo(Modifier.fillMaxWidth())
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        StmIcon(iconoCategoria(categoria), t.texto)
+        if (letraGrande()) {
+            Column(Modifier.weight(1f)) {
+                Text(categoria.name, style = StmType.cuerpo, color = t.texto)
+                campo(Modifier.fillMaxWidth())
+            }
+        } else {
+            Text(categoria.name, Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
+            campo(Modifier.width(120.dp))
         }
-    } else {
-        Text(categoria.name, Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
-        campo(Modifier.width(120.dp))
     }
+    LoQueFalta(error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
 }

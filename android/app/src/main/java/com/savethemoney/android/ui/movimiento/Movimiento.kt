@@ -75,7 +75,12 @@ internal suspend fun <T, V : AnimationVector> Animatable<T, V>.funde(a: T, spec:
     aunSinMovimiento { animateTo(a, elegido) }
 }
 
-/** Un recorrido, una escala o un giro: con [spec] o, sin movimiento, directo al final. */
-internal suspend fun <T, V : AnimationVector> Animatable<T, V>.recorre(a: T, spec: FiniteAnimationSpec<T>) {
-    if (sinMovimiento()) snapTo(a) else animateTo(a, spec)
+/** Un recorrido, una escala o un giro: con [spec] o, sin movimiento, directo al final. [enCada], en cada paso. */
+internal suspend fun <T, V : AnimationVector> Animatable<T, V>.recorre(a: T, spec: FiniteAnimationSpec<T>, enCada: (Animatable<T, V>.() -> Unit)? = null) {
+    if (sinMovimiento()) {
+        snapTo(a)
+        enCada?.invoke(this)
+    } else {
+        animateTo(a, spec, block = enCada)
+    }
 }

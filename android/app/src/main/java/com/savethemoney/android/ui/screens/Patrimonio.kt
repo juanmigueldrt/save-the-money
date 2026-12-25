@@ -68,7 +68,7 @@ internal fun rememberContestada(action: Action): MutableState<Contestada?> {
 }
 
 /** Guarda la respuesta y deja a mano «Deshacer». [hecho], cuando ya está guardada. */
-internal fun Action.contesta(finance: FinanceModel, cuenta: Account, incluye: InvestmentBalance, estado: MutableState<Contestada?>, hecho: () -> Unit = {}) = run {
+internal fun Action.contesta(finance: FinanceModel, cuenta: Account, incluye: InvestmentBalance, estado: MutableState<Contestada?>, hecho: suspend () -> Unit = {}) = run {
     estado.value = null
     val guardada = finance.setBalanceIncludes(cuenta, incluye)
     estado.value = Contestada(guardada, cuenta.investmentBalance)

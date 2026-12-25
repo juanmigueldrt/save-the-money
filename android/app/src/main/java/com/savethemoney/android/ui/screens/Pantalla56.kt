@@ -2,29 +2,24 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.Boton
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import java.util.UUID
 
@@ -45,23 +40,17 @@ fun Pantalla56(nav: Nav, circleId: String) {
     val resources = LocalResources.current
     val guardar: () -> Unit = {
         action.run {
-            val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
+            val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
             modelo.contribute(id, junta, dinero, dia)
-            nav.back()
+            action.cierra(nav)
         }
     }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.juntas_aportar_a, junta.trimmedName), nav::back) },
-        bottomBar = {
-            Boton(
-                stringResource(R.string.comun_guardar), guardar,
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = !action.busy,
-            )
-        },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            CampoImporte(importe, { importe = it }, foco = propuesto == null)
+            CampoImporte(importe, { importe = it }, foco = propuesto == null, error = action.falta("importe", importe))
             CampoDia(stringResource(R.string.comun_fecha), Fechas.largo(dia, hoy)) { eligeFecha = true }
             Nota(stringResource(R.string.juntas_solo_lo_apunta))
         }

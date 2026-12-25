@@ -52,6 +52,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Accion
@@ -85,7 +86,6 @@ fun Pantalla50(nav: Nav) {
     val meDeben = modelo.book(LoanDirection.OwedToMe)
     val debo = modelo.book(LoanDirection.IOwe)
     val lado = elegido ?: if (meDeben.open.isEmpty() && debo.open.isNotEmpty()) LoanDirection.IOwe else LoanDirection.OwedToMe
-    val libro = if (lado == LoanDirection.OwedToMe) meDeben else debo
     var capa by remember { mutableStateOf<CapaPrestado?>(null) }
     var cambiaFecha by remember { mutableStateOf<Loan?>(null) }
     var devuelto by remember { mutableStateOf<Loan?>(null) }
@@ -177,7 +177,7 @@ fun Pantalla50(nav: Nav) {
                                             capa = null
                                             elegido = lado
                                             action.run { modelo.delete(prestamo) }
-                                        }, it, TipoBoton.Destructivo, enabled = !action.busy)
+                                        }, it, TipoBoton.Destructivo, accion = action)
                                     },
                                 )
                             },
@@ -192,54 +192,60 @@ fun Pantalla50(nav: Nav) {
                 listOf(stringResource(R.string.prestado_me_deben), stringResource(R.string.prestado_debo)), if (lado == LoanDirection.OwedToMe) 0 else 1,
                 { elegido = if (it == 0) LoanDirection.OwedToMe else LoanDirection.IOwe },
             )
-            if (!modelo.isLoaded) {
-                if (modelo.isLoading || recarga.busy) {
-                    CargandoPrestado()
-                } else {
-                    Recado(Iconos.circleAlert, stringResource(R.string.prestado_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
-                        recarga.run { finance.load() }
+            CambiaDeLado(if (lado == LoanDirection.OwedToMe) 0 else 1) { puesto ->
+                val suyo = if (puesto == 0) LoanDirection.OwedToMe else LoanDirection.IOwe
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) Lado@{
+                    val libro = if (puesto == 0) meDeben else debo
+                    if (!modelo.isLoaded) {
+                        if (modelo.isLoading || recarga.busy) {
+                            CargandoPrestado()
+                        } else {
+                            Recado(Iconos.circleAlert, stringResource(R.string.prestado_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+                                recarga.run { finance.load() }
+                            }
+                        }
+                        return@Lado
                     }
-                }
-                return@Column
-            }
-            AvisoDatosViejos(finance, modelo.error, recarga.busy) { recarga.run { finance.load() } }
-            if (libro.open.isEmpty() && libro.settled.isEmpty()) {
-                val frase = when {
-                    modelo.loans.isEmpty() -> R.string.prestado_nadie_debe_nada
-                    lado == LoanDirection.OwedToMe -> R.string.prestado_nadie_te_debe_nada
-                    else -> R.string.prestado_no_debes_nada
-                }
-                Recado(Iconos.handCoins, stringResource(frase), stringResource(R.string.prestado_apunta_lo_que_prestes), stringResource(R.string.prestado_apuntar), apuntar)
-                return@Column
-            }
-            Resumen(libro, hoy)
-            val abre = { prestamo: Loan -> capa = CapaPrestado.Acciones(prestamo.id) }
-            if (libro.open.isNotEmpty()) {
-                Lista(stringResource(if (libro.open.size == 1) R.string.prestado_pendiente else R.string.prestado_pendientes)) {
-                    libro.open.forEachIndexed { i, prestamo ->
-                        key(prestamo.id) {
-                            if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                            FilaPrestado(prestamo, hoy) { abre(prestamo) }
-                            // Lo vencido pide hacer algo: sus dos salidas van a la vista. En lo demás, al tocar la fila.
-                            if (prestamo.status(hoy) == LoanStatus.Overdue) {
-                                Box(Modifier.padding(bottom = 12.dp)) {
-                                    DosBotones(
-                                        Modifier.fillMaxWidth(),
-                                        { Boton(stringResource(yaDevuelto(prestamo)), { devuelve(prestamo) }, it, enabled = !action.busy) },
-                                        { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, enabled = !action.busy) },
-                                    )
+                    AvisoDatosViejos(finance, modelo.error, recarga.busy) { recarga.run { finance.load() } }
+                    if (libro.open.isEmpty() && libro.settled.isEmpty()) {
+                        val frase = when {
+                            modelo.loans.isEmpty() -> R.string.prestado_nadie_debe_nada
+                            suyo == LoanDirection.OwedToMe -> R.string.prestado_nadie_te_debe_nada
+                            else -> R.string.prestado_no_debes_nada
+                        }
+                        Recado(Iconos.handCoins, stringResource(frase), stringResource(R.string.prestado_apunta_lo_que_prestes), stringResource(R.string.prestado_apuntar), apuntar)
+                        return@Lado
+                    }
+                    Resumen(libro, hoy)
+                    val abre = { prestamo: Loan -> capa = CapaPrestado.Acciones(prestamo.id) }
+                    if (libro.open.isNotEmpty()) {
+                        Lista(stringResource(if (libro.open.size == 1) R.string.prestado_pendiente else R.string.prestado_pendientes)) {
+                            libro.open.forEachIndexed { i, prestamo ->
+                                key(prestamo.id) {
+                                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
+                                    FilaPrestado(prestamo, hoy) { abre(prestamo) }
+                                    // Lo vencido pide hacer algo: sus dos salidas van a la vista. En lo demás, al tocar la fila.
+                                    if (prestamo.status(hoy) == LoanStatus.Overdue) {
+                                        Box(Modifier.padding(bottom = 12.dp)) {
+                                            DosBotones(
+                                                Modifier.fillMaxWidth(),
+                                                { Boton(stringResource(yaDevuelto(prestamo)), { devuelve(prestamo) }, it, accion = action) },
+                                                { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
-            if (libro.settled.isNotEmpty()) {
-                Lista(stringResource(R.string.prestado_ya_devueltos)) {
-                    libro.settled.forEachIndexed { i, prestamo ->
-                        key(prestamo.id) {
-                            if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                            FilaPrestado(prestamo, hoy) { abre(prestamo) }
+                    if (libro.settled.isNotEmpty()) {
+                        Lista(stringResource(R.string.prestado_ya_devueltos)) {
+                            libro.settled.forEachIndexed { i, prestamo ->
+                                key(prestamo.id) {
+                                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
+                                    FilaPrestado(prestamo, hoy) { abre(prestamo) }
+                                }
+                            }
                         }
                     }
                 }

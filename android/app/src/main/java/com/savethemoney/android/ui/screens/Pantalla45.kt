@@ -1,7 +1,6 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,13 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.ExtraBudget
 import com.savethemoney.android.data.Money
@@ -41,10 +36,14 @@ import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tapToggle
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -79,22 +78,21 @@ fun Pantalla45(nav: Nav, extraId: String?) {
     val resources = LocalResources.current
     val guardar = {
         action.run {
-            val amount = Money.entered(limite)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.form_extra_escribe_un_limite_por_ejemplo_800))
+            val amount = Money.entered(limite)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.form_extra_escribe_un_limite_por_ejemplo_800), "limite")
             val updated = extra.copy(
                 name = nombre, limit = amount, startsOn = desde, endsOn = if (conFin) hasta else null,
                 categoryIds = categorias.sorted(), accountIds = cuentas.sorted(), isFavorite = favorito,
             )
-            updated.issue?.let { throw AppError.InvalidInput(it) }
+            updated.issue?.let { noVale(it, if (updated.trimmedName.length !in 1..60) "nombre" else null) }
             budgets.save(updated)
-            nav.back()
+            action.cierra(nav)
         }
     }
     val todas = stringResource(R.string.movimientos_todas)
     val cuantas = @Composable { n: Int -> if (n == 0) todas else pluralStringResource(R.plurals.form_extra_elegidas, n, n) }
     StmScreen(
         topBar = { CabeceraInterna(if (editando == null) stringResource(R.string.form_extra_nuevo_presupuesto_extra) else editando.name, nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = guardar) },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = guardar) },
         overlay = if (confirmar && editando != null) {
             {
                 DialogoConfirmar(stringResource(R.string.form_extra_borrar, editando.name), stringResource(R.string.form_extra_los_movimientos_no_se_borran), stringResource(R.string.comun_borrar), { confirmar = false }) {
@@ -116,8 +114,8 @@ fun Pantalla45(nav: Nav, extraId: String?) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNombre(stringResource(R.string.form_extra_nombre), nombre, { nombre = it }, null, null)
-            CampoNombre(stringResource(R.string.form_extra_limite), limite, { limite = it }, null, null, dinero = true)
+            CampoNombre(stringResource(R.string.form_extra_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre))
+            CampoNombre(stringResource(R.string.form_extra_limite), limite, { limite = it }, null, action.falta("limite", limite), dinero = true)
             Grupo(null, { FilaCambia(stringResource(R.string.form_extra_favorito), favorito) { favorito = it } })
             Grupo(
                 stringResource(R.string.movimientos_fechas),
@@ -131,7 +129,7 @@ fun Pantalla45(nav: Nav, extraId: String?) {
                 { FilaElegir(stringResource(R.string.form_extra_cuentas), cuantas(cuentas.size)) { selector = "cuentas" } },
             )
             if (editando != null) {
-                Boton(stringResource(R.string.form_extra_borrar_presupuesto_extra), { confirmar = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+                Boton(stringResource(R.string.form_extra_borrar_presupuesto_extra), { confirmar = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
             }
         }
     }
@@ -143,11 +141,15 @@ fun Pantalla45(nav: Nav, extraId: String?) {
 /** Hoja para marcar varias: cada toque marca o desmarca. */
 @Composable
 private fun BoxScope.HojaVarias(titulo: String, detalle: String, opciones: List<Pair<String, String>>, puestas: MutableList<String>, onDismiss: () -> Unit) = Hoja(titulo, onDismiss, detalle) {
+    val vibra = recuerdaVibracion()
     Column {
         opciones.forEach { (id, nombre) ->
             val puesta = id in puestas
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).tapToggle(puesta, Role.Checkbox) { si -> if (si) puestas += id else puestas -= id }.padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).tapToggle(puesta, Role.Checkbox) { si ->
+                    vibra(Vibra.Leve)
+                    if (si) puestas += id else puestas -= id
+                }.padding(vertical = 6.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 MarcaElegido(puesta)
@@ -155,5 +157,5 @@ private fun BoxScope.HojaVarias(titulo: String, detalle: String, opciones: List<
             }
         }
     }
-    Boton(stringResource(R.string.comun_aceptar), onDismiss, Modifier.fillMaxWidth())
+    Boton(stringResource(R.string.comun_aceptar), LocalCierraCapa.current ?: onDismiss, Modifier.fillMaxWidth())
 }

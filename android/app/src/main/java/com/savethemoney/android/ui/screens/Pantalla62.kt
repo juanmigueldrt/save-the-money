@@ -24,7 +24,9 @@ import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -40,28 +42,25 @@ fun Pantalla62(nav: Nav) {
     var repite by remember { mutableStateOf("") }
     val action = rememberAction()
     val form = ChangePasswordForm(actual, nueva, repite)
-    val noEsLaActual = action.error?.takeIf { it == AppError.WrongCurrentPassword.message }
     val cambia = {
         if (form.firstIssue == null) {
             action.run {
-                session.changePassword(form)
-                nav.back()
+                try {
+                    session.changePassword(form)
+                } catch (e: AppError.WrongCurrentPassword) {
+                    noVale(e.message, "actual")
+                }
+                action.cierra(nav)
             }
         }
     }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.mas_cambiar_la_contrasena), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.mas_cambiar_contrasena), enabled = form.firstIssue == null && !action.busy, onClick = cambia) },
-        snackbar = action.error?.takeIf { noEsLaActual == null }?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.mas_cambiar_contrasena), enabled = form.firstIssue == null, accion = action, onClick = cambia) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoNombre(
-                stringResource(R.string.mas_contrasena_actual), actual,
-                {
-                    actual = it
-                    action.error = null
-                },
-                null, noEsLaActual, foco = true, clave = true,
+                stringResource(R.string.mas_contrasena_actual), actual, { actual = it }, null, action.falta("actual", actual), foco = true, clave = true,
             )
             // Los avisos salen en cuanto se escribe en el campo, como al crear la cuenta.
             val corta = nueva.isNotEmpty() && nueva.length < SignUpForm.MIN_PASSWORD
@@ -89,25 +88,31 @@ fun Pantalla65(nav: Nav) {
     val session = LocalSession.current
     var clave by remember { mutableStateOf("") }
     val action = rememberAction()
-    // Solo el fallo de la contraseña va en su campo; los demás (sin conexión…) no son culpa de ella.
-    val claveMal = action.error?.takeIf { it == AppError.WrongCurrentPassword.message }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.mas_borrar_mi_cuenta), nav::back) },
         // Al terminar, la sesión pasa a «sin sesión» y la app vuelve a la entrada.
-        bottomBar = { PieAccion(stringResource(R.string.mas_borrar_mi_cuenta_para_siempre), enabled = clave.isNotEmpty() && !action.busy, tipo = TipoBoton.Destructivo) { action.run { session.deleteAccount(clave) } } },
-        snackbar = action.error?.takeIf { claveMal == null }?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = {
+            PieAccion(
+                stringResource(R.string.mas_borrar_mi_cuenta_para_siempre), enabled = clave.isNotEmpty(), accion = action, tipo = TipoBoton.Destructivo,
+                cargando = stringResource(R.string.comun_borrando),
+            ) {
+                action.run {
+                    try {
+                        session.deleteAccount(clave)
+                    } catch (e: AppError.WrongCurrentPassword) {
+                        // Solo este va en su campo; los demás (sin conexión…) no son culpa de la contraseña.
+                        noVale(e.message, "clave")
+                    }
+                }
+            }
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.mas_se_borran_tu_usuario), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
             Text(stringResource(R.string.mas_aviso_borrar_cuenta), style = StmType.cuerpo, color = Stm.tokens.texto2)
             Alerta(stringResource(R.string.mas_no_se_puede_deshacer), stringResource(R.string.mas_si_quieres_una_copia), error = true)
             CampoNombre(
-                stringResource(R.string.comun_contrasena), clave,
-                {
-                    clave = it
-                    action.error = null
-                },
-                null, claveMal, clave = true,
+                stringResource(R.string.comun_contrasena), clave, { clave = it }, null, action.falta("clave", clave), clave = true,
             )
         }
     }

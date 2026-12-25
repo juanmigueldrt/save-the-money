@@ -51,7 +51,7 @@ private fun HogarAnterior(quitado: RemovedHousehold) = StmCard {
                 withContext(Dispatchers.IO) { fichero.writeBytes(MovementsCsv.bytes(datos.movements, datos.accounts, datos.categories)) }
                 compartir(context, fichero, "text/csv")
             }
-        }, Modifier.fillMaxWidth(), icono = Iconos.download, enabled = !action.busy)
+        }, Modifier.fillMaxWidth(), icono = Iconos.download, accion = action, cargando = stringResource(R.string.comun_un_momento))
         action.error?.let { Alerta(it, error = true) }
     }
 }

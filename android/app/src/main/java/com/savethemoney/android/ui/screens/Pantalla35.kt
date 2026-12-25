@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
@@ -31,7 +30,9 @@ import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 
 /** Aportación o pago de una deuda. No está en el diseño: sigue el molde de los otros formularios y el de iOS. */
@@ -52,21 +53,25 @@ fun Pantalla35(nav: Nav, goalId: String) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
+        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
         planning.contribute(if (sacar) -dinero else dinero, goal, fecha, nota, idAportacion)
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = {
             TopBar(if (ahorro) stringResource(R.string.aportar_aportacion) else stringResource(R.string.aportar_pago_de_la_deuda), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
+                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text, accion = action)
             }
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        snackbar = action.fallo?.let { e -> { Snackbar(e) } },
     ) {
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FilledField(stringResource(R.string.comun_importe), amount, { amount = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
+            val sinImporte = action.falta("importe", amount)
+            FilledField(
+                stringResource(R.string.comun_importe), amount, { amount = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true,
+                supporting = sinImporte, error = sinImporte != null,
+            )
             if (ahorro) {
                 ListCard {
                     ListItem(stringResource(R.string.aportar_sacar_dinero_de_la_meta), trailing = { StmSwitch(sacar) { sacar = it } })

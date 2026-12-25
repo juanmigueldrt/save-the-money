@@ -47,6 +47,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
@@ -58,10 +59,12 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.haLlegadoA
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -366,25 +369,28 @@ private fun BoxScope.HojaPago(
         return
     }
     Hoja(stringResource(R.string.tarjeta_pago_de_la_tarjeta), onDismiss) {
-        CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, if (proximo == null) null else stringResource(R.string.tarjeta_es_el_proximo_cargo), null, dinero = true)
+        val cierra = LocalCierraCapa.current ?: onDismiss
+        CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, if (proximo == null) null else stringResource(R.string.tarjeta_es_el_proximo_cargo), action.falta("importe", importe), dinero = true)
         Column {
             FilaElegir(stringResource(R.string.tarjeta_dia), Fechas.largo(dia, hoy), lado = 0.dp) { eligeDia = true }
             LineaFila(0.dp)
-            FilaElegir(stringResource(R.string.movimientos_desde_2), finance.account(desde)?.name ?: stringResource(R.string.comun_elige_una_cuenta), lado = 0.dp) { eligeCuenta = true }
+            FilaElegir(stringResource(R.string.movimientos_desde_2), finance.account(desde)?.name ?: stringResource(R.string.comun_elige_una_cuenta), lado = 0.dp, error = action.falta("cuenta", desde)) { eligeCuenta = true }
         }
         Ayuda(stringResource(R.string.tarjeta_se_apuntan_dos))
-        action.error?.let { Alerta(it, error = true) }
+        FalloDe(action)
         Boton(
             stringResource(R.string.tarjeta_apuntar),
             {
                 action.run {
-                    val valor = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
-                    val origen = desde ?: throw AppError.InvalidInput(resources.getString(R.string.tarjeta_elige_la_cuenta))
-                    pago.apunta(finance, origen, cuenta, dia, valor)?.let(onYaGuardado)
-                    onDismiss()
+                    val valor = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
+                    val origen = desde ?: noVale(resources.getString(R.string.tarjeta_elige_la_cuenta), "cuenta")
+                    // Si lo guardado es otro pago, no hay ✓: se cierra y el aviso lo cuenta.
+                    val anterior = pago.apunta(finance, origen, cuenta, dia, valor)
+                    if (anterior != null) onYaGuardado(anterior) else action.yaEsta()
+                    cierra()
                 }
             },
-            Modifier.fillMaxWidth(), enabled = !action.busy,
+            Modifier.fillMaxWidth(), accion = action,
         )
     }
     if (eligeDia) SelectorFecha(dia, { dia = it }) { eligeDia = false }

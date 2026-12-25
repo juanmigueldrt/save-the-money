@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,12 +54,18 @@ import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Brand
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.delay
+
+/** Lo que dice «Copiado» antes de volver. */
+private const val COPIADO_MS = 2000L
 
 /** 29 Invitar: el QR y el código de una invitación, para compartirla o copiarla. */
 @Composable
@@ -69,7 +76,15 @@ fun Pantalla29(nav: Nav) {
     val resources = LocalResources.current
     val clipboard = LocalClipboardManager.current
     var intento by remember { mutableIntStateOf(0) }
+    val vibra = recuerdaVibracion()
+    var copias by remember { mutableIntStateOf(0) }
     var copiado by remember { mutableStateOf(false) }
+    LaunchedEffect(copias) {
+        if (copias == 0) return@LaunchedEffect
+        copiado = true
+        delay(COPIADO_MS)
+        copiado = false
+    }
     // Reutiliza la invitación pendiente si la hay; si no, pide una nueva al servidor.
     val carga by produceState<Result<HouseholdInvite?>?>(null, session.household?.id, intento) {
         value = null
@@ -93,8 +108,9 @@ fun Pantalla29(nav: Nav) {
                     val texto = stringResource(if (copiado) R.string.invitar_codigo_copiado else R.string.invitar_copiar_codigo)
                     Boton(texto, {
                         clipboard.setText(AnnotatedString(code.value))
-                        copiado = true
-                    }, m.anuncia(texto), TipoBoton.Secundario)
+                        vibra(Vibra.Leve)
+                        copias++
+                    }, m.anuncia(texto), TipoBoton.Secundario, listo = copiado)
                 },
             )
         }),

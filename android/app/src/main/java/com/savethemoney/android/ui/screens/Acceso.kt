@@ -15,10 +15,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.LocalSession
-import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.panel.Hoja
@@ -39,10 +39,10 @@ fun SinConexion(message: String) {
         Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(message, style = StmType.bodyLarge, color = c.onSurface, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Btn(stringResource(R.string.comun_reintentar), { action.run { session.start() } }, Modifier.fillMaxWidth(), large = true, enabled = !action.busy)
+            Btn(stringResource(R.string.comun_reintentar), { action.run { session.start() } }, Modifier.fillMaxWidth(), large = true, accion = action, cargando = stringResource(R.string.comun_un_momento))
             Spacer(Modifier.height(8.dp))
             // Salida por si el fallo no se arregla reintentando.
-            Btn(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, kind = BtnKind.Text, enabled = !action.busy)
+            Btn(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, kind = BtnKind.Text, accion = action, cargando = stringResource(R.string.comun_un_momento))
         }
     }
 }
@@ -56,8 +56,8 @@ fun BoxScope.UnirseDesdeEnlace() {
     val cierra = { session.pendingInvite = null }
     Hoja(stringResource(R.string.acceso_unirte_a_otro_hogar), cierra) {
         Text(stringResource(R.string.acceso_seguiras_tambien, session.household?.name.orEmpty()), style = StmType.cuerpo, color = Stm.tokens.texto2)
-        action.error?.let { Alerta(it, error = true) }
-        Boton(stringResource(R.string.acceso_unirme_con, codigoLegible(code.value)), { action.run { session.join(code) } }, Modifier.fillMaxWidth(), enabled = !action.busy)
+        FalloDe(action)
+        Boton(stringResource(R.string.acceso_unirme_con, codigoLegible(code.value)), { action.run { session.join(code) } }, Modifier.fillMaxWidth(), accion = action, cargando = stringResource(R.string.comun_un_momento))
         Boton(stringResource(R.string.acceso_ahora_no), cierra, Modifier.fillMaxWidth(), TipoBoton.Secundario)
     }
 }

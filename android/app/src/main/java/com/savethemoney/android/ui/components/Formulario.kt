@@ -53,8 +53,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.panel.anuncia
@@ -129,7 +135,7 @@ private fun ValorFila(valor: String) = Text(
     textAlign = if (LocalDensity.current.fontScale > LETRA_GRANDE) TextAlign.Start else TextAlign.End,
 )
 
-/** Fila que abre algo: un selector o una pantalla. [valor] es lo elegido; [cifra], si es un importe. */
+/** Fila que abre algo: un selector o una pantalla. [valor] es lo elegido; [cifra], si es un importe. Con [error], lo que falta sale debajo. */
 @Composable
 fun FilaElegir(
     nombre: String,
@@ -138,25 +144,38 @@ fun FilaElegir(
     icono: Icono? = null,
     lado: Dp = 16.dp,
     cifra: (@Composable () -> Unit)? = null,
+    error: String? = null,
     onClick: () -> Unit,
-) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)
-    val texto: (@Composable () -> Unit)? = if (valor == null) null else ({ ValorFila(valor) })
-    NombreYValor(nombre, detalle, cifra ?: texto)
-    StmIcon(Iconos.chevronRight, Stm.tokens.texto2, size = 18.dp)
+) = Column(Modifier.traeSiFalta(error != null)) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)
+        val texto: (@Composable () -> Unit)? = if (valor == null) null else ({ ValorFila(valor) })
+        NombreYValor(nombre, detalle, cifra ?: texto)
+        StmIcon(Iconos.chevronRight, Stm.tokens.texto2, size = 18.dp)
+    }
+    LoQueFalta(error, Modifier.padding(start = lado, end = lado, bottom = 8.dp))
 }
 
 /** Fila con interruptor: se pulsa entera. Sin [onChange] está apagada. */
 @Composable
-fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: Dp = 16.dp, onChange: ((Boolean) -> Unit)?) = Row(
-    Modifier.alpha(if (onChange != null) 1f else 0.4f).fillMaxWidth().heightIn(min = 56.dp).tapToggle(activo, Role.Switch, onChange).padding(horizontal = lado, vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    NombreYValor(nombre, detalle, null)
-    Box(Modifier.clearAndSetSemantics {}) { StmSwitch(activo) }
+fun FilaCambia(nombre: String, activo: Boolean, detalle: String? = null, lado: Dp = 16.dp, onChange: ((Boolean) -> Unit)?) {
+    val vibra = recuerdaVibracion()
+    Row(
+        Modifier.alpha(if (onChange != null) 1f else 0.4f).fillMaxWidth().heightIn(min = 56.dp)
+            .tapToggle(activo, Role.Switch, onChange?.let { cambia ->
+                {
+                    vibra(Vibra.Leve)
+                    cambia(it)
+                }
+            }).padding(horizontal = lado, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NombreYValor(nombre, detalle, null)
+        Box(Modifier.clearAndSetSemantics {}) { StmSwitch(activo) }
+    }
 }
 
 /** Fila que solo enseña un dato. */
@@ -169,17 +188,20 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 @Composable
 fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { ValorFila(valor) }
 
-/** Fila con − y +. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
+/** Fila con − y +, que siguen solos si se mantienen. El número rueda. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
 @Composable
 fun FilaPaso(nombre: String, valor: String, detalle: String? = null, onMenos: (() -> Unit)?, onMas: (() -> Unit)?) = FilaDato(nombre, detalle) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BotonIcono(Iconos.minus, "${stringResource(R.string.planes_menos)}, $nombre", { onMenos?.invoke() }, enabled = onMenos != null)
-        Text(valor, Modifier.widthIn(min = 48.dp).anuncia(valor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto, textAlign = TextAlign.Center)
-        BotonIcono(Iconos.plus, "${stringResource(R.string.planes_mas)}, $nombre", { onMas?.invoke() }, enabled = onMas != null)
+        BotonPaso(Iconos.minus, "${stringResource(R.string.planes_menos)}, $nombre", onPaso = onMenos)
+        CifraQueRueda(valor, StmType.cuerpoFuerte.copy(textAlign = TextAlign.Center), Stm.tokens.texto, Modifier.widthIn(min = 48.dp).anuncia(valor), rapida = true)
+        BotonPaso(Iconos.plus, "${stringResource(R.string.planes_mas)}, $nombre", onPaso = onMas)
     }
 }
 
-/** Fila en la que se escribe. [ejemplo] sale mientras está vacía; las [sugerencias], debajo mientras se escribe en ella. */
+/**
+ * Fila en la que se escribe. [ejemplo] sale mientras está vacía; las [sugerencias], debajo mientras se escribe en ella. Con [error],
+ * lo que falta abre su hueco debajo.
+ */
 @Composable
 fun FilaEscribir(
     nombre: String,
@@ -190,6 +212,7 @@ fun FilaEscribir(
     lineas: Int = 1,
     sugerencias: List<String> = emptyList(),
     onSugerencia: (String) -> Unit = onValueChange,
+    error: String? = null,
 ) {
     val t = Stm.tokens
     val grande = LocalDensity.current.fontScale > LETRA_GRANDE
@@ -223,7 +246,7 @@ fun FilaEscribir(
     }
     Column(
         // Tocar el nombre también lleva al campo. TalkBack ya llega a él directamente.
-        Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { pide.requestFocus() } }.padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().traeSiFalta(error != null).pointerInput(Unit) { detectTapGestures { pide.requestFocus() } }.padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (grande) {
@@ -237,6 +260,7 @@ fun FilaEscribir(
                 escribe(Modifier.weight(1f))
             }
         }
+        LoQueFalta(error)
         if (enfocado && sugerencias.isNotEmpty()) {
             ChipRow(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { sugerencias.forEach { s -> Chip(s, onClick = { onSugerencia(s) }) } }
         }
@@ -268,11 +292,36 @@ fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
     }
 }
 
-/** La acción fija de abajo en un formulario. Sube con el teclado. */
+/** Lo que le falta a un campo: abre su hueco debajo, en rojo. TalkBack lo lee al salir. */
 @Composable
-fun PieAccion(texto: String, enabled: Boolean = true, tipo: TipoBoton = TipoBoton.Primario, onClick: () -> Unit) = Boton(
-    texto, onClick, Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), tipo, enabled = enabled,
-)
+internal fun LoQueFalta(error: String?, modifier: Modifier = Modifier) = SeAbre(error, modifier) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp)) {
+        StmIcon(Iconos.circleAlert, Stm.tokens.error, size = 18.dp)
+        Text(it, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.error)
+    }
+}
+
+/** El fallo de [accion], que abre su hueco. El que es de un campo sale en el campo. */
+@Composable
+fun FalloDe(accion: Action, modifier: Modifier = Modifier) = SeAbre(accion.fallo, modifier) { Alerta(it, error = true) }
+
+/**
+ * La acción fija de abajo en un formulario. Sube con el teclado. Con [accion], dice cómo va y, si falla, el error sale encima; ver
+ * [Boton].
+ */
+@Composable
+fun PieAccion(
+    texto: String,
+    enabled: Boolean = true,
+    tipo: TipoBoton = TipoBoton.Primario,
+    accion: Action? = null,
+    cargando: String = stringResource(R.string.comun_guardando),
+    hecho: String = stringResource(R.string.comun_guardado),
+    onClick: () -> Unit,
+) = Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
+    if (accion != null) SeAbre(accion.fallo) { Box(Modifier.padding(bottom = 12.dp)) { Alerta(it, error = true) } }
+    Boton(texto, onClick, Modifier.fillMaxWidth(), tipo, enabled = enabled, accion = accion, cargando = cargando, hecho = hecho)
+}
 
 /** Una opción de [HojaElegir]. */
 class Eleccion(val texto: String, val elegida: Boolean, val onPick: () -> Unit)
@@ -280,12 +329,15 @@ class Eleccion(val texto: String, val elegida: Boolean, val onPick: () -> Unit)
 /** Hoja para elegir una opción, con la puesta marcada. */
 @Composable
 fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () -> Unit) = Hoja(titulo, onDismiss) {
+    val cierra = LocalCierraCapa.current ?: onDismiss
+    val vibra = recuerdaVibracion()
     Column(Modifier.selectableGroup()) {
         opciones.forEach { o ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).tapSelect(o.elegida, Role.RadioButton) {
+                    if (!o.elegida) vibra(Vibra.Seleccion)
                     o.onPick()
-                    onDismiss()
+                    cierra()
                 }.padding(vertical = 6.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
@@ -301,13 +353,14 @@ fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () 
 fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, onConfirm: () -> Unit) = StmDialog(
     titulo, texto, onDismiss = onDismiss,
     actions = {
+        val cierra = LocalCierraCapa.current ?: onDismiss
         if (LocalDensity.current.fontScale > LETRA_GRANDE) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.fillMaxWidth(), TipoBoton.Secundario)
+                Boton(stringResource(R.string.comun_cancelar), cierra, Modifier.fillMaxWidth(), TipoBoton.Secundario)
                 Boton(accion, onConfirm, Modifier.fillMaxWidth(), tipo)
             }
         } else {
-            Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
+            Boton(stringResource(R.string.comun_cancelar), cierra, Modifier.weight(1f), TipoBoton.Secundario)
             Boton(accion, onConfirm, Modifier.weight(1f), tipo)
         }
     },

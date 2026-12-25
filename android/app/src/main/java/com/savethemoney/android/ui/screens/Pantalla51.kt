@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,7 +42,6 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Loan
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.Money
@@ -53,14 +50,19 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Calculadora
+import com.savethemoney.android.ui.components.LoQueFalta
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.components.traeSiFalta
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -93,36 +95,30 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
 
     val guardar: () -> Unit = {
         action.run {
-            val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
+            val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
             val nuevo = base ?: Loan(id, finance.household.id, lado, persona, dinero, prestado.toString())
-            modelo.save(
-                nuevo.copy(
-                    direction = lado, person = persona, amountMinor = dinero, lentOn = prestado.toString(), dueOn = acordada?.toString(),
-                    remind = recordar && acordada != null,
-                ),
+            val listo = nuevo.copy(
+                direction = lado, person = persona, amountMinor = dinero, lentOn = prestado.toString(), dueOn = acordada?.toString(),
+                remind = recordar && acordada != null,
             )
-            nav.back()
+            if (listo.trimmedPerson.isEmpty()) noVale(listo.issue.orEmpty(), "persona")
+            modelo.save(listo)
+            action.cierra(nav)
         }
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (base == null) R.string.prestado_apuntar else R.string.prestado_editar), nav::back) },
-        bottomBar = {
-            Boton(
-                stringResource(R.string.comun_guardar), guardar,
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = !action.busy,
-            )
-        },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Segmented(
                 listOf(stringResource(R.string.prestado_me_deben), stringResource(R.string.prestado_debo)), if (lado == LoanDirection.OwedToMe) 0 else 1,
                 { lado = if (it == 0) LoanDirection.OwedToMe else LoanDirection.IOwe },
             )
-            CampoImporte(importe, { importe = it }, foco = base == null)
+            CampoImporte(importe, { importe = it }, foco = base == null, error = action.falta("importe", importe))
             CampoNombre(
-                stringResource(R.string.prestado_persona), persona, { persona = it }, stringResource(R.string.prestado_solo_la_ves_tu), null, icono = Iconos.user,
+                stringResource(R.string.prestado_persona), persona, { persona = it }, stringResource(R.string.prestado_solo_la_ves_tu), action.falta("persona", persona), icono = Iconos.user,
             )
             CampoDia(stringResource(R.string.prestado_fecha_del_prestamo), Fechas.largo(prestado, hoy)) { eligeFecha = CampoFecha.Prestado }
             Column {
@@ -153,9 +149,9 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
     }
 }
 
-/** El importe en grande, con su moneda detrás y la línea de debajo. También hace cuentas («12,50+3»). */
+/** El importe en grande, con su moneda detrás y la línea de debajo. También hace cuentas («12,50+3»). El [error], debajo. */
 @Composable
-internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: Boolean) {
+internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: Boolean, error: String? = null) {
     val t = Stm.tokens
     val etiqueta = stringResource(R.string.comun_importe)
     var enfocado by remember { mutableStateOf(false) }
@@ -164,7 +160,8 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
     if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val linea by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
+    Column(Modifier.traeSiFalta(error != null), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Box(Modifier.fillMaxWidth()) {
             if (valor.isEmpty()) Text(Money.format(0, options = Money.Display.Standard), Modifier.clearAndSetSemantics {}, style = StmType.cifraEnorme, color = t.texto2, maxLines = 1)
@@ -179,7 +176,8 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
             )
         }
-        Box(Modifier.fillMaxWidth().height(if (enfocado) 2.dp else 1.dp).background(if (enfocado) t.foco else t.bordeControl))
+        Box(Modifier.fillMaxWidth().height(if (enfocado || error != null) 2.dp else 1.dp).background(linea))
+        LoQueFalta(error)
         Calculadora(valor, onValueChange, enfocado)
     }
 }

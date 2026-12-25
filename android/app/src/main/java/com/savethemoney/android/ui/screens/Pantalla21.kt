@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Recurrence
@@ -57,7 +56,9 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -103,10 +104,9 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        fun falla(texto: String): Nothing = throw AppError.InvalidInput(texto)
-        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.comun_el_importe_no_es_valido))
+        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
         val conOferta = offer && !esIngreso && !unaVez
-        val oferta = if (conOferta) Money.entered(offerPrice)?.takeIf { it > 0 } ?: falla(resources.getString(R.string.form_pago_fijo_el_precio_de_oferta_no_es)) else null
+        val oferta = if (conOferta) Money.entered(offerPrice)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.form_pago_fijo_el_precio_de_oferta_no_es), "oferta") else null
         val item = (editando ?: RecurringSeries(idPago, planning.household.id, name, amountMinor = dinero, startsOn = fecha.toString())).copy(
             name = name, kind = tipos[kind], amountMinor = dinero, accountId = cuenta, categoryId = categoria,
             every = if (unaVez) 1 else cada.every, unit = if (unaVez) RecurrenceUnit.Month else cada.unit, startsOn = fecha.toString(),
@@ -118,17 +118,18 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             // Con fecha pasada también se pide confirmarlo: si no, no habría forma de marcarlo.
             if (unaVez && it.pendingDay?.isAfter(fecha) != false) it.copy(pendingFrom = fecha.toString()) else it
         }
+        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
         planning.save(item)
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = {
             TopBar(if (editando != null) stringResource(R.string.form_pago_fijo_editar_pago_fijo) else stringResource(R.string.form_pago_fijo_nuevo_pago_fijo), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
+                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text, accion = action)
             }
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        snackbar = action.fallo?.let { e -> { Snackbar(e) } },
         overlay = when {
             confirmar && editando != null -> {
                 {
@@ -203,13 +204,18 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     if (finance.category(categoria)?.kind != quiere) categoria = null
                 },
             )
-            FilledField(stringResource(R.string.comun_nombre), name, { name = it })
+            val sinNombre = action.falta("nombre", name)
+            FilledField(stringResource(R.string.comun_nombre), name, { name = it }, supporting = sinNombre, error = sinNombre != null)
             FilledField(
                 stringResource(R.string.icono_icono), stringResource(ICONOS_DE_PAGO.firstOrNull { it.simbolo == icono }?.nombre ?: R.string.icono_automatico),
                 trailing = StmIcons.arrowDropDown, onClick = { selector = "icono" },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledField(stringResource(R.string.comun_importe), amount, { amount = it }, Modifier.weight(1f), suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
+                val sinImporte = action.falta("importe", amount)
+                FilledField(
+                    stringResource(R.string.comun_importe), amount, { amount = it }, Modifier.weight(1f), suffix = "€", keyboard = KeyboardType.Decimal, calculator = true,
+                    supporting = sinImporte, error = sinImporte != null,
+                )
                 FilledField(stringResource(R.string.comun_cada), if (unaVez) stringResource(R.string.pagos_una_vez) else periodo(cada), modifier = Modifier.weight(1f), trailing = StmIcons.arrowDropDown, onClick = { selector = "cada" })
             }
             FilledField(
@@ -225,11 +231,12 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 }
                 if (offer) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val sinOferta = action.falta("oferta", offerPrice)
                         FilledField(
                             stringResource(R.string.form_pago_fijo_precio_de_oferta), offerPrice, { offerPrice = it }, Modifier.weight(1f),
-                            suffix = "€", keyboard = KeyboardType.Decimal, calculator = true,
+                            suffix = "€", keyboard = KeyboardType.Decimal, calculator = true, supporting = sinOferta, error = sinOferta != null,
                         )
-                        Stepper(pluralStringResource(R.plurals.form_pago_fijo_cargos, charges, charges), { charges = (charges - 1).coerceAtLeast(1) }, { charges = (charges + 1).coerceAtMost(36) })
+                        Stepper(pluralStringResource(R.plurals.form_pago_fijo_cargos, charges, charges), if (charges > 1) ({ charges-- }) else null, if (charges < 36) ({ charges++ }) else null)
                     }
                 }
             }
@@ -242,7 +249,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             if (remind) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.form_pago_fijo_cuando_avisar), Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
-                    Stepper(if (dias == 0) stringResource(R.string.form_pago_fijo_mismo_dia) else pluralStringResource(R.plurals.form_pago_fijo_dias, dias, dias), { dias = (dias - 1).coerceAtLeast(0) }, { dias = (dias + 1).coerceAtMost(14) })
+                    Stepper(if (dias == 0) stringResource(R.string.form_pago_fijo_mismo_dia) else pluralStringResource(R.plurals.form_pago_fijo_dias, dias, dias), if (dias > 0) ({ dias-- }) else null, if (dias < 14) ({ dias++ }) else null)
                 }
             }
             FilledField(stringResource(R.string.comun_cuenta), finance.account(cuenta)?.name ?: stringResource(R.string.form_pago_fijo_sin_cuenta), trailing = StmIcons.arrowDropDown, onClick = { selector = "cuenta" })

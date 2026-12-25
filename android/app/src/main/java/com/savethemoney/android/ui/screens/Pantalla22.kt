@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.components.recuerdaEntradaDeBloques
 import com.savethemoney.android.ui.components.turnosQueCaben
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.Celebra
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
@@ -88,24 +89,29 @@ fun Pantalla22(nav: Nav, juntas: Boolean = false) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             Segmented(listOf(stringResource(R.string.metas_metas), stringResource(R.string.juntas_juntas)), if (enJuntas) 1 else 0, { enJuntas = it == 1 })
-            val planning = finance.planning
-            val circles = finance.circles
-            val cargada = if (enJuntas) circles.isLoaded else planning.seriesLoaded
-            if (!cargada) {
-                if (recarga.busy || finance.isLoading || (enJuntas && circles.isLoading)) {
-                    CargandoAhorro()
-                } else {
-                    Recado(
-                        Iconos.circleAlert, stringResource(if (enJuntas) R.string.juntas_no_llegan else R.string.metas_no_llegan),
-                        stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), reintentar,
-                    )
-                }
-                return@Column
-            }
-            AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recarga.busy, reintentar)
-            if (enJuntas) Juntas(finance, nav, crear) else Metas(finance, nav, crear)
+            CambiaDeLado(if (enJuntas) 1 else 0) { puesto -> LoAhorrado(finance, nav, puesto == 1, recarga.busy, reintentar, crear) }
         }
     }
+}
+
+@Composable
+private fun LoAhorrado(finance: FinanceModel, nav: Nav, enJuntas: Boolean, recargando: Boolean, reintentar: () -> Unit, crear: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+    val planning = finance.planning
+    val circles = finance.circles
+    val cargada = if (enJuntas) circles.isLoaded else planning.seriesLoaded
+    if (!cargada) {
+        if (recargando || finance.isLoading || (enJuntas && circles.isLoading)) {
+            CargandoAhorro()
+        } else {
+            Recado(
+                Iconos.circleAlert, stringResource(if (enJuntas) R.string.juntas_no_llegan else R.string.metas_no_llegan),
+                stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), reintentar,
+            )
+        }
+        return@Column
+    }
+    AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recargando, reintentar)
+    if (enJuntas) Juntas(finance, nav, crear) else Metas(finance, nav, crear)
 }
 
 @Composable

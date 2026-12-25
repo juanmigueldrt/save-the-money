@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Goal
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
@@ -40,7 +39,9 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -86,26 +87,26 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        fun falla(texto: String): Nothing = throw AppError.InvalidInput(texto)
-        val meta = Money.entered(target)?.takeIf { it > 0 } ?: falla(if (deuda) resources.getString(R.string.form_meta_indica_cuanto_se_debia) else resources.getString(R.string.form_meta_indica_cuanto_quieres_juntar))
+        val meta = Money.entered(target)?.takeIf { it > 0 } ?: noVale(resources.getString(if (deuda) R.string.form_meta_indica_cuanto_se_debia else R.string.form_meta_indica_cuanto_quieres_juntar), "objetivo")
         // Un campo vacío es cero o nada; lo que no se entiende, se avisa.
-        val inicio = if (starting.isBlank()) 0 else Money.entered(starting) ?: falla(resources.getString(R.string.form_meta_algun_importe_no_es_valido))
-        val previsto = if (plan.isBlank()) null else Money.entered(plan) ?: falla(resources.getString(R.string.form_meta_algun_importe_no_es_valido))
+        val inicio = if (starting.isBlank()) 0 else Money.entered(starting) ?: noVale(resources.getString(R.string.form_meta_algun_importe_no_es_valido), "inicio")
+        val previsto = if (plan.isBlank()) null else Money.entered(plan) ?: noVale(resources.getString(R.string.form_meta_algun_importe_no_es_valido), "previsto")
         val item = (editando ?: Goal(idMeta, planning.household.id, name, targetMinor = meta)).copy(
             name = name, kind = if (deuda) GoalKind.Debt else GoalKind.Savings, targetMinor = meta, startingMinor = inicio,
             monthlyPlanMinor = previsto, targetOn = fecha?.toString(), accountId = cuenta,
         )
+        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
         planning.save(item)
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = {
             TopBar(if (editando != null) stringResource(R.string.form_meta_editar_meta) else stringResource(R.string.form_meta_nueva_meta), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
+                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text, accion = action)
             }
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        snackbar = action.fallo?.let { e -> { Snackbar(e) } },
         overlay = when {
             confirmar && editando != null -> {
                 {
@@ -142,12 +143,15 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     ) {
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Segmented(listOf(stringResource(R.string.form_meta_ahorro), stringResource(R.string.form_meta_pagar_deuda)), kind, { kind = it })
-            FilledField(stringResource(R.string.form_meta_nombre_de_la_meta), name, { name = it }, supporting = stringResource(R.string.form_meta_lo_veras_en_tu_lista_de))
+            val sinNombre = action.falta("nombre", name)
+            FilledField(
+                stringResource(R.string.form_meta_nombre_de_la_meta), name, { name = it },
+                supporting = sinNombre ?: stringResource(R.string.form_meta_lo_veras_en_tu_lista_de), error = sinNombre != null,
+            )
+            val sinObjetivo = if (invalid) stringResource(R.string.form_meta_escribe_un_importe_por_ejemplo_150) else action.falta("objetivo", target)
             FilledField(
                 if (deuda) stringResource(R.string.form_meta_cuanto_se_debia_al_empezar) else stringResource(R.string.form_meta_importe_objetivo), target, { target = it }, keyboard = KeyboardType.Decimal, calculator = true,
-                trailing = if (invalid) StmIcons.error else null,
-                supporting = if (invalid) stringResource(R.string.form_meta_escribe_un_importe_por_ejemplo_150) else null,
-                error = invalid,
+                trailing = if (sinObjetivo != null) StmIcons.error else null, supporting = sinObjetivo, error = sinObjetivo != null,
             )
             FilledField(
                 stringResource(R.string.form_meta_fecha_limite), limite?.let { "${Fechas.mesTitulo(it)} ${it.year}" } ?: stringResource(R.string.form_meta_sin_fecha),
@@ -168,8 +172,16 @@ fun Pantalla24(nav: Nav, goalId: String?) {
             }
             // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
             if (limite != null) Btn(stringResource(R.string.form_meta_quitar_la_fecha), { fecha = null }, kind = BtnKind.Text)
-            FilledField(if (deuda) stringResource(R.string.form_meta_lo_que_ya_has_pagado_opcional) else stringResource(R.string.form_meta_lo_que_ya_tienes_opcional), starting, { starting = it }, keyboard = KeyboardType.Decimal, calculator = true)
-            FilledField(stringResource(R.string.form_meta_aportacion_mensual_prevista), plan, { plan = it }, keyboard = KeyboardType.Decimal, calculator = true)
+            val malInicio = action.falta("inicio", starting)
+            FilledField(
+                stringResource(if (deuda) R.string.form_meta_lo_que_ya_has_pagado_opcional else R.string.form_meta_lo_que_ya_tienes_opcional), starting, { starting = it },
+                keyboard = KeyboardType.Decimal, calculator = true, supporting = malInicio, error = malInicio != null,
+            )
+            val malPrevisto = action.falta("previsto", plan)
+            FilledField(
+                stringResource(R.string.form_meta_aportacion_mensual_prevista), plan, { plan = it }, keyboard = KeyboardType.Decimal, calculator = true,
+                supporting = malPrevisto, error = malPrevisto != null,
+            )
             FilledField(stringResource(R.string.form_meta_cuenta_asociada), finance.account(cuenta)?.name ?: stringResource(R.string.form_meta_ninguna), trailing = StmIcons.arrowDropDown, onClick = { eligeCuenta = true })
             if (editando != null) {
                 Btn(

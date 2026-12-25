@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -73,6 +72,7 @@ import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CasillaRedonda
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -184,13 +184,7 @@ private fun EstadoMovimiento(icono: Icono, texto: String) = Row(horizontalArrang
 
 /** El círculo de una fila que se puede marcar. No se lee: la fila ya dice si está marcada. */
 @Composable
-internal fun MarcaElegido(elegido: Boolean) {
-    val t = Stm.tokens
-    Box(
-        Modifier.size(28.dp).clip(CircleShape).background(if (elegido) t.contraste else t.superficie).border(1.5.dp, if (elegido) t.contraste else t.bordeControl, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { if (elegido) StmIcon(Iconos.check, t.sobreContraste, size = 16.dp) }
-}
+internal fun MarcaElegido(elegido: Boolean) = CasillaRedonda(elegido, Stm.tokens.contraste, Stm.tokens.sobreContraste, lado = 28.dp)
 
 /**
  * Lo que se puede hacer con un movimiento. [cerrar] va antes de abrir otra pantalla y al terminar; [fuera], además, cuando

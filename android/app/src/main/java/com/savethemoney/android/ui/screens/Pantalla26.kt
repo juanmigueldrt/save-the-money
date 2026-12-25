@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.ChartRange
 import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.InvestmentText
@@ -35,11 +34,11 @@ import com.savethemoney.android.ui.InvestmentModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.GraficoLinea
@@ -48,9 +47,12 @@ import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -209,17 +211,19 @@ private fun BoxScope.HojaPrecio(h: Holding, inv: InvestmentModel, hoy: LocalDate
     var fecha by rememberSaveable { mutableStateOf(hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
     Hoja(stringResource(R.string.apuntar_precio_apuntar_precio), onDismiss) {
-        CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency, foco = true)
+        val cierra = LocalCierraCapa.current ?: onDismiss
+        CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency, foco = true, error = action.falta("precio", precio))
         FilaElegir(stringResource(R.string.comun_fecha), Fechas.largo(fecha, hoy), lado = 0.dp) { eligeFecha = true }
         Ayuda(stringResource(R.string.apuntar_precio_si_ya_habias_apuntado_un_precio))
-        action.error?.let { Alerta(it, error = true) }
+        FalloDe(action)
         Boton(stringResource(R.string.comun_guardar), {
             action.run {
-                val valor = parseDecimal(precio, maxFractionDigits = 6)?.takeIf { it.signum() > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.form_activo_escribe_el_precio_con_coma_para))
+                val valor = parseDecimal(precio, maxFractionDigits = 6)?.takeIf { it.signum() > 0 } ?: noVale(resources.getString(R.string.form_activo_escribe_el_precio_con_coma_para), "precio")
                 inv.recordPrice(valor, fecha, h)
-                onDismiss()
+                action.yaEsta()
+                cierra()
             }
-        }, Modifier.fillMaxWidth(), enabled = !action.busy)
+        }, Modifier.fillMaxWidth(), accion = action)
     }
     if (eligeFecha) SelectorFecha(fecha, { if (!it.isAfter(hoy)) fecha = it }) { eligeFecha = false }
 }

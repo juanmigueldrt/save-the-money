@@ -5,6 +5,7 @@ package com.savethemoney.android.ui.theme
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
+import com.savethemoney.android.ui.movimiento.Oscurece
 
 /** Colores del código QR: iguales en claro y en oscuro, para que cualquier cámara lo lea. */
 object Brand {
@@ -251,6 +253,8 @@ fun StmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
     val t = palette(dark, systemContrast(LocalContext.current))
     val c = remember(t) { StmColors(t) }
     CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
-        MaterialTheme(colorScheme = remember(dark, t) { scheme(dark, c, t) }, shapes = formas, typography = tipografia, content = content)
+        MaterialTheme(colorScheme = remember(dark, t) { scheme(dark, c, t) }, shapes = formas, typography = tipografia) {
+            CompositionLocalProvider(LocalIndication provides Oscurece(), content = content)
+        }
     }
 }

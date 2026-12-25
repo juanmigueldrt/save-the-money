@@ -61,7 +61,7 @@ fun Pantalla36(nav: Nav) {
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.pagos_del_mes_pdf_de_pagos), nav::back) },
         bottomBar = {
-            PieAccion(stringResource(R.string.pagos_del_mes_crear_pdf), enabled = bills?.lines.orEmpty().isNotEmpty() && !action.busy) {
+            PieAccion(stringResource(R.string.pagos_del_mes_crear_pdf), enabled = bills?.lines.orEmpty().isNotEmpty(), accion = action, cargando = stringResource(R.string.comun_un_momento)) {
                 if (bills != null) action.run {
                     val fichero = ficheroExportar(context, bills.fileName)
                     withContext(Dispatchers.IO) { escribirPdfPagos(bills, finance.household.name, hoy, fichero, resources) }
@@ -69,7 +69,6 @@ fun Pantalla36(nav: Nav) {
                 }
             }
         },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmentos(listOf(stringResource(R.string.pagos_del_mes_este_mes), stringResource(R.string.pagos_del_mes_el_mes_que_viene)), if (siguiente) 1 else 0) { siguiente = it == 1 }

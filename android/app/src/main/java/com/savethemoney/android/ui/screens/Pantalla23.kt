@@ -120,7 +120,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
                                 planning.delete(goal)
                                 nav.back()
                             }
-                        }, kind = BtnKind.Error, enabled = !action.busy)
+                        }, kind = BtnKind.Error, accion = action)
                     },
                 )
             }

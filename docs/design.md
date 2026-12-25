@@ -64,6 +64,8 @@ Las piezas están en `ui/movimiento/` y ya tienen en cuenta «Quitar animaciones
 - Un gráfico entra una vez al día (`recuerdaEntrada`). Su clave se guarda en el dispositivo: sin nombres ni ids.
 - Una cifra o una barra sale ya puesta y se mueve solo si cambia mientras se ve. Con `clave`, también al volver con «Atrás» de un formulario; eso está solo en memoria (`UltimoVisto`).
 - En una lista, cada fila con algo que se mueve necesita su `key`.
+- Un botón que guarda recibe su `accion` (`Boton`, `Btn`, `PieAccion`) en vez de apagarse: dice «Guardando…» si tarda, y su ✓ si la acción acaba con `cierra(nav)` o `yaEsta()`. Lo que falta se lanza con `noVale(texto, campo)` y sale en ese campo con `falta`.
+- Lo que va dentro de una hoja o un diálogo se cierra con `LocalCierraCapa`, para que salga con su animación.
 
 ## Revisar una pantalla
 

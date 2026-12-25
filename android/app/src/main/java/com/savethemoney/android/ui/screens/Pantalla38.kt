@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CreditScore
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
@@ -31,7 +30,9 @@ import com.savethemoney.android.ui.components.FilaEscribir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -54,18 +55,17 @@ fun Pantalla38(nav: Nav) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val valor = score.trim().toIntOrNull() ?: throw AppError.InvalidInput(resources.getString(R.string.apuntar_score_escribe_el_score_con_numeros))
+        val valor = score.trim().toIntOrNull() ?: noVale(resources.getString(R.string.apuntar_score_escribe_el_score_con_numeros), "score")
         tracking.add(CreditScore("", valor, escala, proveedor, fecha.toString(), nota))
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.apuntar_score_apuntar_score), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNumero(stringResource(R.string.apuntar_score_score), score, { score = it }, null, foco = true)
+            CampoNumero(stringResource(R.string.apuntar_score_score), score, { score = it }, null, foco = true, error = action.falta("score", score))
             Text(stringResource(R.string.apuntar_score_escala), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
             ChipRow(Modifier.fillMaxWidth()) {
                 // La del último apunte, aunque no sea de las habituales, también sale.

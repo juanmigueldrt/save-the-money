@@ -18,9 +18,17 @@ class Nav(stack: List<Route>) {
 
     val current: Route get() = stack.last()
 
+    /** El destino de la barra que hay abierto. */
+    val tab: Tab? get() = Tab.entries.firstOrNull { it.route == current }
+
+    /** El que había antes: de ahí sale la pastilla de la barra al llegar al nuevo. */
+    var tabAnterior: Tab? = null
+        private set
+
     /** Abre una pantalla encima de la actual. */
     fun go(route: Route) {
         UltimoVisto.volviendo = false
+        tabAnterior = tab
         stack = stack + route
     }
 
@@ -30,12 +38,14 @@ class Nav(stack: List<Route>) {
     /** Vacía la pila (p. ej. tras entrar o borrar datos). */
     fun reset(route: Route) {
         UltimoVisto.volviendo = false
+        tabAnterior = tab
         stack = listOf(route)
     }
 
     fun back() {
         if (stack.size <= 1) return
         UltimoVisto.volviendo = true
+        tabAnterior = tab
         stack = stack.dropLast(1)
     }
 

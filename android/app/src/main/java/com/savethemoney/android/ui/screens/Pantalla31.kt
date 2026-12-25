@@ -53,9 +53,12 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CambiaDeLado
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -68,7 +71,6 @@ import java.util.UUID
 fun Pantalla31(nav: Nav) {
     val finance = LocalSession.current.finance ?: return
     var ingresos by rememberSaveable { mutableStateOf(false) }
-    val lista = finance.categories(if (ingresos) CategoryKind.Income else CategoryKind.Expense)
     val nueva = { nav.go(Route.FormCategoria(ingreso = ingresos)) }
     StmScreen(
         topBar = {
@@ -78,18 +80,24 @@ fun Pantalla31(nav: Nav) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmentos(listOf(stringResource(R.string.categorias_gastos), stringResource(R.string.categorias_ingresos)), if (ingresos) 1 else 0) { ingresos = it == 1 }
-            if (lista.isEmpty()) {
-                EstadoPantalla(Iconos.tag, stringResource(R.string.categorias_no_hay), stringResource(R.string.categorias_crea_la_primera), stringResource(R.string.categorias_nueva_categoria), Iconos.plus, onClick = nueva)
-            }
-            val grupos = lista.groupBy { it.budgetGroup }
-            (BudgetGroup.entries + null).forEach { grupo ->
-                val filas = grupos[grupo] ?: return@forEach
-                Grupo(
-                    grupo?.title ?: if (ingresos) null else stringResource(R.string.categorias_sin_grupo),
-                    *filas.map { cat -> @Composable { FilaCategoria(cat) { nav.go(Route.FormCategoria(cat.id)) } } }.toTypedArray(),
-                )
-            }
+            CambiaDeLado(if (ingresos) 1 else 0) { puesto -> ListaDeCategorias(finance, puesto == 1, nueva) { nav.go(Route.FormCategoria(it)) } }
         }
+    }
+}
+
+@Composable
+private fun ListaDeCategorias(finance: FinanceModel, ingresos: Boolean, onNueva: () -> Unit, onAbre: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val lista = finance.categories(if (ingresos) CategoryKind.Income else CategoryKind.Expense)
+    if (lista.isEmpty()) {
+        EstadoPantalla(Iconos.tag, stringResource(R.string.categorias_no_hay), stringResource(R.string.categorias_crea_la_primera), stringResource(R.string.categorias_nueva_categoria), Iconos.plus, onClick = onNueva)
+    }
+    val grupos = lista.groupBy { it.budgetGroup }
+    (BudgetGroup.entries + null).forEach { grupo ->
+        val filas = grupos[grupo] ?: return@forEach
+        Grupo(
+            grupo?.title ?: if (ingresos) null else stringResource(R.string.categorias_sin_grupo),
+            *filas.map { cat -> @Composable { FilaCategoria(cat) { onAbre(cat.id) } } }.toTypedArray(),
+        )
     }
 }
 
@@ -142,10 +150,12 @@ fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (editando == null) R.string.categorias_nueva_categoria else R.string.categorias_editar_categoria), nav::back) },
         bottomBar = {
-            PieAccion(stringResource(R.string.comun_guardar), enabled = nombre.isNotBlank() && !action.busy) {
+            PieAccion(stringResource(R.string.comun_guardar), accion = action) {
                 action.run {
-                    finance.save(partida.copy(name = nombre, kind = tipo, budgetGroup = if (tipo == CategoryKind.Expense) grupo else null, icon = icono))
-                    nav.back()
+                    val nueva = partida.copy(name = nombre, kind = tipo, budgetGroup = if (tipo == CategoryKind.Expense) grupo else null, icon = icono)
+                    nueva.issue(finance.categories)?.let { noVale(it, "nombre") }
+                    finance.save(nueva)
+                    action.cierra(nav)
                 }
             }
         },
@@ -170,12 +180,7 @@ fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoNombre(
-                stringResource(R.string.comun_nombre), nombre,
-                {
-                    nombre = it
-                    action.error = null
-                },
-                null, action.error, foco = editando == null,
+                stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre), foco = editando == null,
             )
             if (editando == null) {
                 Segmentos(listOf(CategoryKind.Expense.title, CategoryKind.Income.title), if (tipo == CategoryKind.Income) 1 else 0) { tipo = if (it == 1) CategoryKind.Income else CategoryKind.Expense }
@@ -197,7 +202,7 @@ fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
                     repeat((5 - iconos.size % 5) % 5) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            if (editando != null) Boton(stringResource(R.string.categorias_borrar_categoria), { confirmar = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+            if (editando != null) Boton(stringResource(R.string.categorias_borrar_categoria), { confirmar = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
         }
     }
 }

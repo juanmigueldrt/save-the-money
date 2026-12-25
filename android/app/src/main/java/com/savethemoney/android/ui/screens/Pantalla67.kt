@@ -34,6 +34,7 @@ import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import java.math.BigDecimal
 import java.util.UUID
@@ -77,20 +78,19 @@ fun Pantalla67(nav: Nav, holdingId: String) {
                 // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
                 inv.save(InvestmentPlan(compra.id, h.householdId, h.id, cuenta, c.amount, startsOn = fecha.plusMonths(1).toString()))
             } catch (_: AppError) {
-                throw AppError.InvalidInput(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
+                noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
             }
         }
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.activo_comprar_2, h.trimmedName), nav::back) },
         bottomBar = {
             PieAccion(
-                calculo?.let { stringResource(R.string.activo_comprar_2, Money.format(it.total)) } ?: stringResource(R.string.cartera_comprar), enabled = calculo != null && !action.busy,
+                calculo?.let { stringResource(R.string.activo_comprar_2, Money.format(it.total)) } ?: stringResource(R.string.cartera_comprar), enabled = calculo != null, accion = action,
             ) { calculo?.let(::comprar) }
         },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
         overlay = if (!eligeCuenta) null else ({ HojaCuentas(stringResource(R.string.activo_desde), sinCuenta(), finance, cuenta, { cuenta = it }) { eligeCuenta = false } }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

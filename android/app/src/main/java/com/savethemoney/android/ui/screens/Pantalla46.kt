@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementDraft
@@ -35,12 +34,12 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Filas
 import com.savethemoney.android.ui.components.HojaElegir
@@ -52,9 +51,12 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -89,7 +91,7 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.movimientos_por_confirmar), nav::back) },
         destino = Destino(Tab.Movimientos, nav),
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        snackbar = action.error?.takeIf { form == null }?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
         overlay = form?.let { { HojaConfirmar(it, finance, action, cierra) } },
     ) {
         val pendientes = planning.pending
@@ -171,26 +173,33 @@ private fun BoxScope.HojaConfirmar(form: Confirmacion, finance: FinanceModel, ac
                 finance.categories(if (form.esIngreso) CategoryKind.Income else CategoryKind.Expense).map { x -> Eleccion(x.name, form.categoria == x.id) { form.categoria = x.id } },
         ) { selector = null }
         else -> Hoja(stringResource(R.string.confirmar_cargo_confirmar_x, nombre), onDismiss) {
+            val cierra = LocalCierraCapa.current ?: onDismiss
             CampoNombre(
-                stringResource(R.string.comun_importe), form.importe, { form.importe = it }, stringResource(R.string.confirmar_cargo_si_ha_cambiado), null, dinero = true,
+                stringResource(R.string.comun_importe), form.importe, { form.importe = it }, stringResource(R.string.confirmar_cargo_si_ha_cambiado), action.falta("importe", form.importe), dinero = true,
             )
             Column {
                 Filas(
                     0.dp,
                     { FilaElegir(stringResource(R.string.confirmar_cargo_dia), Fechas.largo(form.dia, finance.today()), lado = 0.dp) { form.eligeFecha = true } },
-                    { FilaElegir(stringResource(R.string.comun_cuenta), finance.account(form.cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta), lado = 0.dp) { selector = "cuenta" } },
+                    {
+                        FilaElegir(
+                            stringResource(R.string.comun_cuenta), finance.account(form.cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta), lado = 0.dp,
+                            error = action.falta("cuenta", form.cuenta),
+                        ) { selector = "cuenta" }
+                    },
                     { FilaElegir(stringResource(R.string.comun_categoria), finance.category(form.categoria)?.name ?: sinCategoria, lado = 0.dp) { selector = "categoria" } },
                 )
             }
-            action.error?.let { Alerta(it, error = true) }
+            FalloDe(action)
             Boton(stringResource(R.string.comun_confirmar), {
                 action.run {
-                    val dinero = Money.entered(form.importe)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.confirmar_cargo_escribe_el_importe_por_ejemplo_12))
-                    val cuenta = form.cuenta ?: throw AppError.InvalidInput(resources.getString(R.string.confirmar_cargo_elige_la_cuenta_del_cargo))
+                    val dinero = Money.entered(form.importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.confirmar_cargo_escribe_el_importe_por_ejemplo_12), "importe")
+                    val cuenta = form.cuenta ?: noVale(resources.getString(R.string.confirmar_cargo_elige_la_cuenta_del_cargo), "cuenta")
                     finance.confirm(form.item, MovementDraft(cuenta, form.categoria, form.dia, if (form.esIngreso) dinero else -dinero, nombre))
-                    onDismiss()
+                    action.yaEsta()
+                    cierra()
                 }
-            }, Modifier.fillMaxWidth(), enabled = !action.busy)
+            }, Modifier.fillMaxWidth(), accion = action)
         }
     }
 }

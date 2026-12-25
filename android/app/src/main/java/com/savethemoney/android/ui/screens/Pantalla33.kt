@@ -40,20 +40,20 @@ fun Pantalla33(nav: Nav) {
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.borrar_datos_empezar_de_cero), nav::back) },
         bottomBar = {
-            PieAccion(stringResource(R.string.borrar_datos_borrar_todo), enabled = escrito.trim().equals(palabra, ignoreCase = true) && !action.busy && !exporta.ocupado, tipo = TipoBoton.Destructivo) {
+            PieAccion(stringResource(R.string.borrar_datos_borrar_todo), enabled = escrito.trim().equals(palabra, ignoreCase = true) && !exporta.ocupado, accion = action, tipo = TipoBoton.Destructivo, cargando = stringResource(R.string.comun_borrando)) {
                 action.run {
                     finance.resetHousehold()
                     nav.reset(Route.Inicio)
                 }
             }
         },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } } ?: exporta.aviso(),
+        snackbar = exporta.aviso(),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.borrar_datos_se_borra_lo_que_creaste, finance.household.name), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
             Text(stringResource(R.string.borrar_datos_que_se_borra), style = StmType.cuerpo, color = Stm.tokens.texto2)
             Alerta(stringResource(R.string.mas_no_se_puede_deshacer), stringResource(R.string.mas_si_quieres_una_copia), error = true)
-            Boton(stringResource(R.string.borrar_datos_exportar_csv), exporta::crea, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.upload, enabled = !exporta.ocupado && !action.busy)
+            Boton(stringResource(R.string.borrar_datos_exportar_csv), exporta::crea, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.upload, enabled = !exporta.ocupado, accion = action)
             CampoNombre(stringResource(R.string.borrar_datos_escribe_para_confirmar, palabra), escrito, { escrito = it }, null, null)
         }
     }

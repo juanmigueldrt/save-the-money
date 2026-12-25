@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,8 +82,13 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.recuerdaColor
+import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
 import com.savethemoney.android.ui.theme.Dimens
@@ -100,6 +106,7 @@ internal fun Modifier.anuncia(texto: String) = semantics {
 @Composable
 fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
     BottomSheet(null, tieneCerrar = true, onDismiss = onDismiss) {
+        val cierra = LocalCierraCapa.current ?: onDismiss
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { paneTitle = titulo },
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -108,7 +115,7 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
                 Text(titulo, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
                 if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
             }
-            BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), onDismiss)
+            BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), cierra)
         }
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -419,9 +426,9 @@ fun CampoNombre(
     if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
-    val borde = if (error != null) t.error else if (enfocado) t.foco else t.bordeControl
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
+    val borde by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
+    Column(modifier.traeSiFalta(error != null)) {
+        Text(etiqueta, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(StmShapes.interior).background(t.superficie)
                 .border(if (enfocado || error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -447,9 +454,12 @@ fun CampoNombre(
                 visualTransformation = if (clave) PasswordVisualTransformation() else if (dinero) ConEuro else if (porcentaje) ConPorCiento else VisualTransformation.None,
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
             )
-            if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)
+            val falta = recuerdaPaso(error != null, soloTinta = true)
+            if (error != null || falta.value > 0f) StmIcon(Iconos.circleAlert, t.error, Modifier.graphicsLayer { alpha = falta.value }, size = 20.dp)
         }
-        (error ?: ayuda)?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalle, color = if (error != null) t.error else t.texto2) }
+        val debajo = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }
+        SeAbre(error) { Text(it, debajo, style = StmType.detalle, color = t.error) }
+        SeAbre(ayuda.takeIf { error == null }) { Text(it, debajo, style = StmType.detalle, color = t.texto2) }
         if (cuentas) Calculadora(valor, onValueChange, enfocado)
     }
 }

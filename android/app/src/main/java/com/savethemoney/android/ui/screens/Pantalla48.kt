@@ -1,15 +1,12 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -25,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -35,14 +31,17 @@ import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.ui.DashboardModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
-import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.components.eligeOpcion
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
+import com.savethemoney.android.ui.movimiento.bordeDeOpcion
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Miniatura
 import com.savethemoney.android.ui.panel.cuantasTarjetas
@@ -68,11 +67,10 @@ fun Pantalla48(nav: Nav) {
     val opciones = listOf(emptyList(), plantilla, panel.current.widgets)
     val crea: () -> Unit = {
         tocado = true
-        if (fallo == null) {
-            action.run {
-                panel.create(id, nombre, opciones[elegida])
-                nav.back()
-            }
+        action.run {
+            if (fallo != null) noVale(fallo, "nombre")
+            panel.create(id, nombre, opciones[elegida])
+            action.cierra(nav)
         }
     }
     StmScreen(
@@ -86,12 +84,8 @@ fun Pantalla48(nav: Nav) {
             }
         },
         bottomBar = {
-            Boton(
-                stringResource(R.string.panel_crear_panel), crea,
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), enabled = !action.busy,
-            )
+            PieAccion(stringResource(R.string.panel_crear_panel), accion = action, onClick = crea)
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoNombre(
@@ -100,7 +94,7 @@ fun Pantalla48(nav: Nav) {
                     nombre = it
                     tocado = true
                 },
-                stringResource(R.string.panel_hasta_letras, Dashboard.MAX_NAME), fallo.takeIf { tocado }, foco = true, onDone = crea,
+                stringResource(R.string.panel_hasta_letras, Dashboard.MAX_NAME), fallo.takeIf { tocado } ?: action.falta("nombre", nombre), foco = true, onDone = crea,
             )
             Text(stringResource(R.string.panel_empezar_con), Modifier.semantics { heading() }, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -117,8 +111,7 @@ private fun Plantilla(titulo: String, detalle: String, widgets: List<DashboardWi
     val t = Stm.tokens
     Row(
         Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.superficie)
-            .border(if (elegida) 2.dp else 1.dp, if (elegida) t.texto else t.borde, StmShapes.interior)
-            .tapSelect(elegida, Role.RadioButton, onClick).padding(12.dp),
+            .bordeDeOpcion(elegida).eligeOpcion(elegida, onClick).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (widgets != null) {
@@ -130,8 +123,6 @@ private fun Plantilla(titulo: String, detalle: String, widgets: List<DashboardWi
             Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
             Text(detalle, style = StmType.detalle, color = t.texto2)
         }
-        Box(Modifier.size(24.dp).border(2.dp, if (elegida) t.texto else t.bordeControl, StmShapes.completo), contentAlignment = Alignment.Center) {
-            if (elegida) Box(Modifier.size(10.dp).clip(StmShapes.completo).background(t.texto))
-        }
+        PuntoDeOpcion(elegida)
     }
 }

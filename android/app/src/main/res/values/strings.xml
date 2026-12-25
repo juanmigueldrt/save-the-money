@@ -24,6 +24,11 @@
     <string name="comun_editar">Editar</string>
     <string name="comun_fecha">Fecha</string>
     <string name="comun_elige_una_cuenta">Elige una cuenta</string>
+    <string name="comun_guardando">Guardando…</string>
+    <string name="comun_guardado">Guardado</string>
+    <string name="comun_borrando">Borrando…</string>
+    <string name="comun_un_momento">Un momento…</string>
+    <string name="comun_hecho">Hecho</string>
     <string name="comun_guardar">Guardar</string>
     <string name="comun_desarchivar">Desarchivar</string>
     <string name="comun_archivar">Archivar</string>

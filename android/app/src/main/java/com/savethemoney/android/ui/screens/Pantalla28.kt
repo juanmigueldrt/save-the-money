@@ -197,7 +197,7 @@ private fun Contenido(hogar: Household, datos: DatosHogar, yo: String?, session:
             }
         }
     } else {
-        Boton(stringResource(R.string.hogar_salir_del_hogar_2), { abrir(EnHogar.Salir) }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+        Boton(stringResource(R.string.hogar_salir_del_hogar_2), { abrir(EnHogar.Salir) }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
     }
 }
 
@@ -293,6 +293,7 @@ private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: S
     val guarda: () -> Unit = {
         action.run {
             onSave(texto)
+            action.yaEsta()
             onDismiss()
         }
     }
@@ -302,7 +303,7 @@ private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: S
             DosBotones(
                 Modifier.weight(1f),
                 { m -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) },
-                { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, enabled = !action.busy) },
+                { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, accion = action) },
             )
         },
     ) { CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = guarda) }

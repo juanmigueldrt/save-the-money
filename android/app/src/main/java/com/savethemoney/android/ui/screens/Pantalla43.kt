@@ -4,27 +4,22 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CalendarPayment
 import com.savethemoney.android.data.DayMark
 import com.savethemoney.android.data.PaymentCalendar
@@ -88,9 +83,11 @@ import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CasillaRedonda
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaSiTarda
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
@@ -161,6 +158,9 @@ fun Pantalla43(nav: Nav) {
         try {
             marcado = Marcado(pago.id, pago.series.trimmedName, !pago.isExpense, finance.markPaid(pago, cuenta))
             vibra(Vibra.Exito)
+        } catch (e: AppError) {
+            vibra(Vibra.Error)
+            throw e
         } finally {
             enCurso = null
         }
@@ -468,7 +468,7 @@ private fun FilaPagoDelMes(pago: ScheduledPayment, hoy: LocalDate, enCurso: Bool
     val grande = letraGrande()
     val pagado = pago.status == PaymentStatus.Paid
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Casilla(pagado, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
+        CasillaDePago(pagado, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
         Row(
             Modifier.weight(1f).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -506,29 +506,16 @@ private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick
     if (!grande) Importe(importe)
 }
 
-/** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Al marcarla, la lima crece desde el centro. */
+/** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Se marca al tocarla; si no se guarda, se vacía. */
 @Composable
-private fun Casilla(pagado: Boolean, enCurso: Boolean, nombre: String, onMarca: (() -> Unit)?) {
+private fun CasillaDePago(pagado: Boolean, enCurso: Boolean, nombre: String, onMarca: (() -> Unit)?) {
     val t = Stm.tokens
     val lee = stringResource(R.string.pagos_marcar_de, nombre)
-    val lleno by animateFloatAsState(if (pagado) 1f else 0f, tween(220), label = "pagado")
     Box(
         Modifier.size(Dimens.zonaTactil).clip(StmShapes.completo).tapToggle(pagado, Role.Checkbox, onMarca?.let { { _: Boolean -> it() } }).semantics { contentDescription = lee },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(32.dp).clip(StmShapes.completo).background(t.superficie).border(1.5.dp, if (pagado) t.texto else t.bordeControl, StmShapes.completo), contentAlignment = Alignment.Center) {
-            if (enCurso) {
-                CircularProgressIndicator(Modifier.size(16.dp), color = t.texto, strokeWidth = 2.dp)
-            } else if (lleno > 0f) {
-                Box(
-                    Modifier.fillMaxSize().padding(1.5.dp).graphicsLayer {
-                        scaleX = lleno
-                        scaleY = lleno
-                    }.clip(StmShapes.completo).background(t.lima),
-                    contentAlignment = Alignment.Center,
-                ) { StmIcon(Iconos.check, t.sobreLima, size = 18.dp) }
-            }
-        }
+        CasillaRedonda(pagado || enCurso, t.lima, t.sobreLima, gira = recuerdaSiTarda(enCurso))
     }
 }
 

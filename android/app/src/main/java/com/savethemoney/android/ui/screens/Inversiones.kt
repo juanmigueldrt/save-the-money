@@ -56,9 +56,9 @@ internal fun porcentaje(fraccion: Double): String = InvestmentText.percent(abs(f
 
 /** Un número con decimales: un precio (con su [moneda] en la etiqueta), unas participaciones o, con [porcentaje], una comisión. */
 @Composable
-internal fun CampoNumero(etiqueta: String, valor: String, onValueChange: (String) -> Unit, ayuda: String?, moneda: String? = null, porcentaje: Boolean = false, foco: Boolean = false) {
+internal fun CampoNumero(etiqueta: String, valor: String, onValueChange: (String) -> Unit, ayuda: String?, moneda: String? = null, porcentaje: Boolean = false, foco: Boolean = false, error: String? = null) {
     val nombre = if (moneda == null) etiqueta else stringResource(R.string.inversiones_en_moneda, etiqueta, if (moneda == "EUR") "€" else moneda)
-    CampoNombre(nombre, valor, onValueChange, ayuda, null, foco = foco, numero = !porcentaje, porcentaje = porcentaje)
+    CampoNombre(nombre, valor, onValueChange, ayuda, error, foco = foco, numero = !porcentaje, porcentaje = porcentaje)
 }
 
 /** Elegir una cuenta o [ninguna] (nulo). */

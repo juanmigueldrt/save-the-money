@@ -4,6 +4,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +42,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -53,8 +56,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -71,13 +76,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -85,9 +97,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -101,8 +115,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,23 +124,37 @@ import androidx.compose.ui.zIndex
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.Medida
+import com.savethemoney.android.ui.movimiento.Oscurece
+import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.aParte
+import com.savethemoney.android.ui.movimiento.encoge
+import com.savethemoney.android.ui.movimiento.mezcla
+import com.savethemoney.android.ui.movimiento.recuerdaCapa
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seVe
+import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
+import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import kotlinx.coroutines.flow.first
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
 // Los altos son mínimos, para que la letra grande no se corte.
@@ -158,9 +186,23 @@ fun StmIcon(
     }
 }
 
-/** Toque con onda que respeta la forma del elemento. */
-fun Modifier.tap(shape: Shape? = null, enabled: Boolean = true, role: Role = Role.Button, onClick: (() -> Unit)?): Modifier =
-    if (onClick == null) this else (if (shape != null) clip(shape) else this).clickable(enabled = enabled, role = role, onClick = onClick)
+/** Toque que se oscurece con la forma del elemento. [fuente], para quien además [encoge]. */
+fun Modifier.tap(
+    shape: Shape? = null,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    fuente: MutableInteractionSource? = null,
+    indicacion: Indication? = shape?.let { Oscurece(it) },
+    onClick: (() -> Unit)?,
+): Modifier {
+    if (onClick == null) return this
+    val forma = if (shape != null) clip(shape) else this
+    return if (fuente == null && indicacion == null) {
+        forma.clickable(enabled = enabled, role = role, onClick = onClick)
+    } else {
+        forma.clickable(fuente, indicacion ?: Oscurece(), enabled, role = role, onClick = onClick)
+    }
+}
 
 /** Interruptor o casilla: TalkBack anuncia «activado»/«desactivado»; sin [onChange] anuncia el estado pero no es pulsable. */
 fun Modifier.tapToggle(checked: Boolean, kind: Role, onChange: ((Boolean) -> Unit)?): Modifier =
@@ -175,14 +217,26 @@ fun Modifier.tapToggle(checked: Boolean, kind: Role, onChange: ((Boolean) -> Uni
 
 /** Opción de un grupo (chip, segmento, pestaña): TalkBack anuncia «seleccionado»; sin [onClick] no es pulsable. */
 fun Modifier.tapSelect(isSelected: Boolean, kind: Role, onClick: (() -> Unit)?): Modifier =
-    if (onClick == null) {
-        semantics {
-            role = kind
-            selected = isSelected
-        }
-    } else {
-        selectable(isSelected, role = kind, onClick = onClick)
+    if (onClick == null) soloElegido(isSelected, kind) else selectable(isSelected, role = kind, onClick = onClick)
+
+/** Lo mismo con su propia [fuente], para quien además [encoge], y cómo se oscurece. */
+fun Modifier.tapSelect(isSelected: Boolean, kind: Role, fuente: MutableInteractionSource, indicacion: Indication, onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) soloElegido(isSelected, kind) else selectable(isSelected, fuente, indicacion, role = kind, onClick = onClick)
+
+/** Una opción de varias, de las que llevan su punto: vibra al cambiar. */
+@Composable
+fun Modifier.eligeOpcion(elegida: Boolean, onClick: () -> Unit): Modifier {
+    val vibra = recuerdaVibracion()
+    return tapSelect(elegida, Role.RadioButton) {
+        if (!elegida) vibra(Vibra.Seleccion)
+        onClick()
     }
+}
+
+private fun Modifier.soloElegido(isSelected: Boolean, kind: Role) = semantics {
+    role = kind
+    selected = isSelected
+}
 
 // ───────────────────────── Estructura de pantalla ─────────────────────────
 
@@ -230,7 +284,7 @@ fun StmScreen(
                     }
                     if (fab != null || snackbar != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
                 }
-                if (destino != null) BarraNavegacion(destino.tab, destino.nav::tab, { anadiendo = true }, Modifier.align(Alignment.BottomCenter))
+                if (destino != null) BarraNavegacion(destino, creando, { anadiendo = true }, Modifier.align(Alignment.BottomCenter))
             }
             when {
                 bottomBar != null -> bottomBar()
@@ -288,14 +342,15 @@ fun LargeTitle(title: String, subtitle: String? = null, style: TextStyle = StmTy
 /** «Botón de icono» de 40 dp. */
 @Composable
 fun IconBtn(icon: Icono, onClick: (() -> Unit)?, tint: Color = Stm.colors.onSurfaceVariant, contentDescription: String? = null) {
-    Box(Modifier.size(40.dp).tap(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+    val fuente = remember { MutableInteractionSource() }
+    Box(Modifier.encoge(fuente).size(40.dp).tap(CircleShape, fuente = fuente, onClick = onClick), contentAlignment = Alignment.Center) {
         StmIcon(icon, tint, contentDescription = contentDescription)
     }
 }
 
 enum class BtnKind { Filled, Tonal, Outlined, Text, Error }
 
-/** «Botón»: naranja, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). */
+/** «Botón»: naranja, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). [accion], como en [Boton]. */
 @Composable
 fun Btn(
     label: String,
@@ -306,15 +361,24 @@ fun Btn(
     large: Boolean = false,
     color: Color? = null,
     enabled: Boolean = true,
+    accion: Action? = null,
+    cargando: String = stringResource(R.string.comun_guardando),
+    hecho: String = stringResource(R.string.comun_guardado),
 ) {
     val t = Stm.tokens
+    val marcha = recuerdaMarcha(accion)
+    val fuente = remember { MutableInteractionSource() }
     val (bg, fg) = when (kind) {
         BtnKind.Filled -> t.acento to t.sobreAcento
         BtnKind.Tonal -> t.relleno to t.texto
         BtnKind.Outlined, BtnKind.Text -> Color.Transparent to t.texto
         BtnKind.Error -> t.errorSuave to t.error
     }
-    val content = color ?: fg
+    // Uno de solo texto no tiene fondo que llenar de lima.
+    val lleno = marcha.hecho && kind != BtnKind.Text
+    val fondo by recuerdaColor(if (lleno) t.lima else bg)
+    val content = if (lleno) t.sobreLima else color ?: fg
+    val rotulo = if (marcha.carga) cargando else if (marcha.hecho) hecho else label
     val h = if (large) 56.dp else 40.dp
     val shape = RoundedCornerShape(h / 2)
     val pad = when {
@@ -325,21 +389,15 @@ fun Btn(
     }
     Row(
         // Desactivado: todo al 40 %.
-        modifier.alpha(if (enabled) 1f else 0.4f).heightIn(min = h).clip(shape).background(bg)
+        modifier.alpha(if (enabled) 1f else 0.4f).encoge(fuente).heightIn(min = h).clip(shape).drawBehind { drawRect(fondo) }
             .let { if (kind == BtnKind.Outlined) it.border(1.dp, t.bordeControl, shape) else it }
-            .tap(enabled = enabled, onClick = onClick)
+            .then(if (accion == null) Modifier else Modifier.anuncia(rotulo))
+            .tap(enabled = enabled && marcha.libre, fuente = fuente, indicacion = Oscurece(shape, content), onClick = onClick?.let { toca -> { marcha.toca(toca) } })
             .padding(start = pad, end = if (icon != null && kind != BtnKind.Text) 24.dp else pad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            StmIcon(icon, content, size = 18.dp)
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            label, style = StmType.cuerpoFuerte, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textDecoration = if (kind == BtnKind.Text) TextDecoration.Underline else null,
-        )
+        CaraDeBoton(marcha, rotulo, content, icon, subrayado = kind == BtnKind.Text, lineas = 1)
     }
 }
 
@@ -347,9 +405,10 @@ fun Btn(
 @Composable
 fun Fab(label: String, icon: Icono = StmIcons.add, onClick: (() -> Unit)?) {
     val shape = StmShapes.completo
+    val fuente = remember { MutableInteractionSource() }
     Row(
-        Modifier.heightIn(min = 56.dp).shadow(6.dp, shape).clip(shape).background(Stm.colors.primaryContainer)
-            .tap(onClick = onClick).padding(start = 16.dp, end = 20.dp),
+        Modifier.encoge(fuente).heightIn(min = 56.dp).shadow(6.dp, shape).clip(shape).background(Stm.colors.primaryContainer)
+            .tap(fuente = fuente, indicacion = Oscurece(shape, Stm.colors.onPrimaryContainer), onClick = onClick).padding(start = 16.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StmIcon(icon, Stm.colors.onPrimaryContainer)
@@ -360,7 +419,7 @@ fun Fab(label: String, icon: Icono = StmIcons.add, onClick: (() -> Unit)?) {
 
 // ───────────────────────── Selección ─────────────────────────
 
-/** «Chip» de filtro o de acción: píldora con borde; el elegido, en contraste y con ✓. */
+/** «Chip» de filtro o de acción: píldora con borde; el elegido se llena de contraste y su ✓ abre su hueco. */
 @Composable
 fun Chip(
     label: String,
@@ -371,26 +430,41 @@ fun Chip(
 ) {
     val t = Stm.tokens
     val shape = StmShapes.completo
-    val lead = if (selected) StmIcons.check else icon
     val vibra = recuerdaVibracion()
-    val content = if (selected) t.sobreContraste else labelColor
+    val fuente = remember { MutableInteractionSource() }
+    val tinta = recuerdaPaso(selected, soloTinta = true)
+    // Con icono, el hueco ya está abierto: el ✓ ocupa su sitio.
+    val hueco = recuerdaPaso(selected || icon != null)
+    val color = lerp(labelColor, t.sobreContraste, tinta.value)
     Row(
-        Modifier.heightIn(min = 32.dp).clip(shape).background(if (selected) t.contraste else t.superficie)
-            .let { if (selected) it else it.border(1.dp, t.bordeControl, shape) }
-            .tapSelect(selected, Role.Checkbox, onClick?.let { elige ->
+        Modifier.encoge(fuente).heightIn(min = 32.dp).clip(shape)
+            .drawBehind {
+                drawRect(lerp(t.superficie, t.contraste, tinta.value))
+                val linea = 1.dp.toPx()
+                val alto = size.height - linea
+                drawRoundRect(t.bordeControl, Offset(linea / 2, linea / 2), Size(size.width - linea, alto), CornerRadius(alto / 2), Stroke(linea), alpha = 1f - tinta.value)
+            }
+            .tapSelect(selected, Role.Checkbox, fuente, Oscurece(shape, color), onClick?.let { elige ->
                 {
                     vibra(Vibra.Seleccion)
                     elige()
                 }
             })
-            .padding(start = if (lead != null) 10.dp else 14.dp, end = 14.dp),
+            .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (lead != null) {
-            StmIcon(lead, content, size = 16.dp)
-            Spacer(Modifier.width(6.dp))
+        Box(
+            Modifier.layout { medible, _ ->
+                val pieza = medible.measure(Constraints())
+                val abierto = hueco.value.coerceIn(0f, 1f)
+                // Cerrado deja los 4 que faltan para el margen de 14.
+                val ancho = mezcla(4.dp.toPx(), pieza.width + 6.dp.toPx(), abierto).roundToInt()
+                layout(ancho, pieza.height) { pieza.place(0, 0) }
+            },
+        ) {
+            if (icon != null && !selected) StmIcon(icon, color, size = 16.dp) else StmIcon(StmIcons.check, color, Modifier.graphicsLayer { alpha = tinta.value }, size = 16.dp)
         }
-        Text(label, style = StmType.detalleFuerte, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = StmType.detalleFuerte, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -401,8 +475,8 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 }
 
 /**
- * «Segmentos»: el elegido es una pastilla con borde y en negrita. Con [hug], cada uno se ajusta a su texto. Con la letra grande,
- * si alguno no cabe en su parte del ancho, van uno debajo de otro.
+ * «Segmentos»: una pastilla con borde se desliza hasta el elegido, que va en negrita. Con [hug], cada uno se ajusta a su texto. Con
+ * la letra grande, si alguno no cabe en su parte del ancho, van uno debajo de otro.
  */
 @Composable
 fun Segmented(
@@ -414,11 +488,26 @@ fun Segmented(
 ) {
     val t = Stm.tokens
     val vibra = recuerdaVibracion()
+    val ultimo = (options.size - 1).coerceAtLeast(1)
+    val puesto = recuerdaMedida(selected.toFloat() / ultimo, spec = Movimiento.normal())
+    // Dónde ha caído cada opción: la pastilla va de una a otra.
+    val sitios = remember { mutableStateMapOf<Int, Rect>() }
+    val pastilla = { radio: Dp? ->
+        Modifier.drawBehind {
+            val x = puesto.valor * ultimo
+            val de = sitios[floor(x).toInt()] ?: return@drawBehind
+            val sitio = lerp(de, sitios[ceil(x).toInt()] ?: de, x - floor(x))
+            val esquina = CornerRadius(radio?.toPx() ?: (sitio.height / 2))
+            drawRoundRect(t.superficie, sitio.topLeft, sitio.size, esquina, alpha = puesto.tinta)
+            val linea = 1.dp.toPx()
+            val borde = sitio.deflate(linea / 2)
+            drawRoundRect(t.bordeControl, borde.topLeft, borde.size, esquina, Stroke(linea), alpha = puesto.tinta)
+        }
+    }
     val opcion = @Composable { i: Int, forma: Shape, sitio: Modifier ->
         val on = i == selected
         Box(
-            sitio.clip(forma)
-                .let { if (on) it.background(t.superficie).border(1.dp, t.bordeControl, forma) else it }
+            sitio.onPlaced { sitios[i] = it.boundsInParent() }.clip(forma)
                 .tapSelect(on, Role.RadioButton, onSelect?.let { elige ->
                     {
                         if (!on) vibra(Vibra.Seleccion)
@@ -436,13 +525,13 @@ fun Segmented(
     }
     if (!hug && !cabenAlLado(options)) {
         Column(
-            modifier.clip(StmShapes.interior).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
+            modifier.clip(StmShapes.interior).background(t.rellenoFuerte).padding(4.dp).then(pastilla(16.dp)).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) { options.indices.forEach { opcion(it, StmShapes.interior, Modifier.fillMaxWidth().heightIn(min = 48.dp)) } }
         return
     }
     Row(
-        modifier.height(IntrinsicSize.Min).heightIn(min = 40.dp).clip(StmShapes.completo).background(t.rellenoFuerte).padding(4.dp).selectableGroup(),
+        modifier.height(IntrinsicSize.Min).heightIn(min = 40.dp).clip(StmShapes.completo).background(t.rellenoFuerte).padding(4.dp).then(pastilla(null)).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) { options.indices.forEach { opcion(it, StmShapes.completo, (if (hug) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)).fillMaxHeight()) } }
 }
@@ -458,21 +547,39 @@ private fun cabenAlLado(opciones: List<String>): Boolean {
     return opciones.all { medidor.measure(it, StmType.detalleFuerte).size.width <= parte }
 }
 
-/** «Interruptor» de 52 × 32: cambia de lado, tamaño y relleno. */
+/** «Interruptor» de 52 × 32: el botón pasa al otro lado y crece, y el fondo se llena. No espera a que se guarde. */
 @Composable
 fun StmSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)? = null) {
-    val t = Stm.tokens
-    val borde = if (checked) t.sobreAcento else t.bordeControl
-    val knob = if (checked) 24.dp else 18.dp
+    val vibra = recuerdaVibracion()
     Box(
-        Modifier.size(52.dp, 48.dp).tapToggle(checked, Role.Switch, onChange),
+        Modifier.size(52.dp, 48.dp).tapToggle(checked, Role.Switch, onChange?.let { cambia ->
+            {
+                vibra(Vibra.Leve)
+                cambia(it)
+            }
+        }),
         contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(52.dp, 32.dp).clip(StmShapes.completo)
-                .background(if (checked) t.acento else t.superficie).border(2.dp, borde, StmShapes.completo),
-        ) {
-            Box(Modifier.align(Alignment.CenterStart).offset(x = if (checked) 24.dp else 7.dp).size(knob).clip(CircleShape).background(borde))
+    ) { DibujoInterruptor(checked) }
+}
+
+@Composable
+private fun DibujoInterruptor(puesto: Boolean) {
+    val t = Stm.tokens
+    val paso = recuerdaPaso(puesto, soloTinta = true)
+    Canvas(Modifier.size(52.dp, 32.dp)) {
+        val p = paso.value.coerceIn(0f, 1f)
+        val color = lerp(t.bordeControl, t.sobreAcento, p)
+        val linea = 2.dp.toPx()
+        drawRoundRect(lerp(t.superficie, t.acento, p), cornerRadius = CornerRadius(size.height / 2))
+        drawRoundRect(color, Offset(linea / 2, linea / 2), Size(size.width - linea, size.height - linea), CornerRadius((size.height - linea) / 2), Stroke(linea))
+        val boton = { donde: Float, alfa: Float ->
+            drawCircle(color, mezcla(9.dp.toPx(), 12.dp.toPx(), donde), Offset(mezcla(16.dp.toPx(), 36.dp.toPx(), donde), size.height / 2), alpha = alfa)
+        }
+        if (sinMovimiento()) {
+            boton(0f, 1f - p)
+            boton(1f, p)
+        } else {
+            boton(p, 1f)
         }
     }
 }
@@ -516,8 +623,8 @@ fun FilledField(
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
-    val accent = if (error) c.error else if (focused) Stm.tokens.foco else c.outline
-    Column(modifier) {
+    val accent by recuerdaColor(if (error) c.error else if (focused) Stm.tokens.foco else c.outline)
+    Column(modifier.traeSiFalta(error)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(StmShapes.interior)
                 .background(c.surfaceContainerLowest)
@@ -541,7 +648,7 @@ fun FilledField(
                 StmIcon(trailing, if (error) c.error else c.onSurfaceVariant)
             }
         }
-        if (supporting != null) Supporting(supporting, error)
+        SeAbre(supporting) { Supporting(it, error) }
         if (calculator && onValueChange != null) Calculadora(value, onValueChange, focused)
     }
 }
@@ -568,9 +675,9 @@ fun OutlinedField(
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     if (autoFocus && onValueChange != null) LaunchedEffect(Unit) { focus.requestFocus() }
-    val accent = if (error) c.error else if (focused) Stm.tokens.foco else c.outline
+    val accent by recuerdaColor(if (error) c.error else if (focused) Stm.tokens.foco else c.outline)
     val shape = StmShapes.interior
-    Column(modifier) {
+    Column(modifier.traeSiFalta(error)) {
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).border(BorderStroke(if (focused || error) 2.dp else 1.dp, accent), shape)
@@ -601,7 +708,7 @@ fun OutlinedField(
                 )
             }
         }
-        if (supporting != null) Supporting(supporting, error)
+        SeAbre(supporting) { Supporting(it, error) }
     }
 }
 
@@ -659,8 +766,16 @@ private fun TeclaCalculadora(simbolo: String, nombre: String, onClick: () -> Uni
 private fun Supporting(text: String, error: Boolean) {
     Text(
         text, style = StmType.bodySmall, color = if (error) Stm.colors.error else Stm.colors.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+        modifier = Modifier.semantics { if (error) liveRegion = LiveRegionMode.Polite }.padding(start = 16.dp, top = 4.dp),
     )
+}
+
+/** Al salir su error, la pantalla va hasta el campo si no se ve. */
+@Composable
+internal fun Modifier.traeSiFalta(error: Boolean): Modifier {
+    val sitio = remember { BringIntoViewRequester() }
+    LaunchedEffect(error) { if (error) sitio.bringIntoView() }
+    return bringIntoViewRequester(sitio)
 }
 
 // ───────────────────────── Contenedores y listas ─────────────────────────
@@ -675,7 +790,9 @@ fun StmCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = StmShapes.tarjeta
-    Column(modifier.clip(shape).background(color).tap(onClick = onClick).padding(padding), content = content)
+    val fuente = remember { MutableInteractionSource() }
+    val base = if (onClick == null) modifier else modifier.encoge(fuente)
+    Column(base.clip(shape).background(color).tap(fuente = fuente, indicacion = Oscurece(shape), onClick = onClick).padding(padding), content = content)
 }
 
 /** «Lista» agrupada en tarjeta, con 8 dp arriba y abajo. */
@@ -890,19 +1007,23 @@ fun Progress(
 
 // ───────────────────────── Capas ─────────────────────────
 
-/** «Velo» que cierra la capa al tocarlo o con Atrás. TalkBack lo lee «Cerrar», o se lo salta si la capa [tieneCerrar]. */
+/** «Velo» que cierra la [capa] al tocarlo o con Atrás. TalkBack lo lee «Cerrar», o se lo salta si la capa [tieneCerrar]. */
 @Composable
-fun BoxScope.Scrim(tieneCerrar: Boolean = false, onDismiss: () -> Unit) {
-    BackHandler(onBack = onDismiss)
+private fun BoxScope.Velo(capa: Capa, tieneCerrar: Boolean = false) {
+    BackHandler(onBack = capa::cierra)
+    val color = Stm.tokens.velo
     val cerrar = stringResource(R.string.panel_cerrar)
     Box(
-        Modifier.matchParentSize().zIndex(1f).background(Stm.tokens.velo)
+        Modifier.matchParentSize().zIndex(1f).drawBehind { drawRect(color, alpha = capa.velo) }
             .then(if (tieneCerrar) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = cerrar })
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = capa::cierra),
     )
 }
 
-/** «Hoja inferior» modal con asa, título y subtítulo. [tieneCerrar]: el contenido ya trae su botón «Cerrar». */
+/**
+ * «Hoja inferior» modal con asa, título y subtítulo. Sube desde abajo y se cierra tocando fuera, con Atrás o bajándola por el asa.
+ * [tieneCerrar]: el contenido ya trae su botón «Cerrar», que llama a [LocalCierraCapa] para que salga igual.
+ */
 @Composable
 fun BoxScope.BottomSheet(
     title: String?,
@@ -914,16 +1035,17 @@ fun BoxScope.BottomSheet(
     // La hoja no se pinta sobre el teclado: si sigue abierto, la tapa.
     val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.clearFocus() }
-    Scrim(tieneCerrar, onDismiss)
+    val capa = recuerdaCapa(onDismiss)
+    Velo(capa, tieneCerrar)
     val shape = StmShapes.hoja
     Column(
-        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().fillMaxWidth().shadow(8.dp, shape).clip(shape)
+        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().then(capa.hoja()).fillMaxWidth().shadow(8.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerLow)
             .pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(36.dp).then(capa.asa()), contentAlignment = Alignment.Center) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Stm.colors.outline))
         }
         if (title != null) {
@@ -935,7 +1057,7 @@ fun BoxScope.BottomSheet(
                 }
             }
         }
-        content()
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) { content() }
     }
 }
 
@@ -943,11 +1065,12 @@ fun BoxScope.BottomSheet(
 @Composable
 fun BoxScope.SelectorSheet(title: String, options: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
     BottomSheet(title, onDismiss = onDismiss) {
+        val cierra = LocalCierraCapa.current ?: onDismiss
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
             options.forEach { (label, pick) ->
                 ListItem(label, onClick = {
                     pick()
-                    onDismiss()
+                    cierra()
                 })
             }
         }
@@ -974,11 +1097,12 @@ fun BoxScope.StmDialog(
     actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Scrim(onDismiss = onDismiss)
+    val capa = recuerdaCapa(onDismiss)
+    Velo(capa)
     val shape = StmShapes.tarjeta
     Column(
         // Con el teclado abierto, el diálogo se centra en lo que queda.
-        Modifier.align(Alignment.Center).zIndex(2f).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
+        Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
             .pointerInput(Unit) { detectTapGestures {} }
             .padding(24.dp),
@@ -995,7 +1119,9 @@ fun BoxScope.StmDialog(
         }
         Column(Modifier.fillMaxWidth(), content = content)
         Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = actions)
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = actions)
+        }
     }
 }
 

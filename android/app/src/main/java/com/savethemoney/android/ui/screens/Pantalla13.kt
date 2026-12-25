@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
@@ -40,7 +39,9 @@ import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -78,15 +79,14 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
     StmScreen(
         topBar = { CabeceraInterna(titulo, nav::back) },
         bottomBar = {
-            PieAccion(if (plan == null) titulo else stringResource(R.string.comun_guardar), enabled = valida && !action.busy) {
+            PieAccion(if (plan == null) titulo else stringResource(R.string.comun_guardar), enabled = valida, accion = action) {
                 action.run {
-                    val tipo = interes ?: throw AppError.InvalidInput(resources.getString(R.string.aplazar_compra_revisa_el_interes))
+                    val tipo = interes ?: noVale(resources.getString(R.string.aplazar_compra_revisa_el_interes), "tin")
                     cards.deferPurchase(compra ?: return@run, meses, cuenta, tipo)
-                    nav.back()
+                    action.cierra(nav)
                 }
             }
         },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
         overlay = when {
             quitando && plan != null -> {
                 {
@@ -122,7 +122,7 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
             }
             CampoNombre(
                 stringResource(R.string.condiciones_tarjeta_interes_a_plazos), tin, { tin = it }, null,
-                if (interes == null) stringResource(R.string.condiciones_tarjeta_entre_0_y_60) else null, porcentaje = true,
+                if (interes == null) stringResource(R.string.condiciones_tarjeta_entre_0_y_60) else action.falta("tin", tin), porcentaje = true,
             )
             if (compra != null && interes != null) {
                 val importe = -compra.amountMinor
@@ -137,7 +137,7 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
             if (plan == null) {
                 Ayuda(stringResource(R.string.aplazar_compra_solo_del_extracto_abierto), Iconos.info)
             } else {
-                Boton(stringResource(R.string.aplazar_compra_quitar_los_plazos), { quitando = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+                Boton(stringResource(R.string.aplazar_compra_quitar_los_plazos), { quitando = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
             }
         }
     }

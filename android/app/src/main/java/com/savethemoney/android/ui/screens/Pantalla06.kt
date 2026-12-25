@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -46,6 +45,7 @@ import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.GraficoLinea
@@ -56,10 +56,14 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
-import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.components.eligeOpcion
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.Menu
@@ -169,7 +173,7 @@ fun Pantalla06(nav: Nav, accountId: String) {
                     Boton(stringResource(R.string.cuenta_actualizar_saldo), {
                         action.error = null
                         encima = EnCuenta.Ajuste
-                    }, m, TipoBoton.Tarjeta, enabled = !action.busy)
+                    }, m, TipoBoton.Tarjeta, accion = action)
                 },
                 { m -> Boton(stringResource(R.string.cuenta_transferir), { nav.go(Route.FormMovimiento(accountId = account.id, transfer = true)) }, m, TipoBoton.Tarjeta) },
             )
@@ -248,18 +252,20 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
     val id = rememberSaveable(actual) { UUID.randomUUID().toString() }
     val diferencia = Money.entered(real)?.let { it - actual }
     Hoja(stringResource(R.string.cuenta_actualizar_saldo), cerrar) {
+        val cierra = LocalCierraCapa.current ?: cerrar
         FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.format(actual)) }
-        CampoNombre(stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, null, foco = true, dinero = true, cuentas = true)
+        CampoNombre(stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, action.falta("saldo", real), foco = true, dinero = true, cuentas = true)
         if (diferencia != null) FilaDato(stringResource(R.string.cuenta_ajuste), lado = 0.dp) { Importe(diferencia) }
         Ayuda(stringResource(R.string.cuenta_se_apunta_un_movimiento_ajuste_de))
-        action.error?.let { Alerta(it, error = true) }
+        FalloDe(action)
         Boton(stringResource(R.string.comun_guardar), {
             action.run {
-                val valor = Money.entered(real) ?: throw AppError.InvalidInput(resources.getString(R.string.cuenta_escribe_el_saldo_por_ejemplo_1))
+                val valor = Money.entered(real) ?: noVale(resources.getString(R.string.cuenta_escribe_el_saldo_por_ejemplo_1), "saldo")
                 finance.adjustBalance(account, valor, id)
-                cerrar()
+                action.yaEsta()
+                cierra()
             }
-        }, Modifier.fillMaxWidth(), enabled = !action.busy)
+        }, Modifier.fillMaxWidth(), accion = action)
     }
 }
 
@@ -268,22 +274,32 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
 private fun BoxScope.HojaIncluye(finance: FinanceModel, account: Account, action: Action, contestada: MutableState<Contestada?>, cerrar: () -> Unit) {
     var elegido by rememberSaveable { mutableStateOf(account.investmentBalance) }
     Hoja(stringResource(R.string.cuenta_que_incluye_el_saldo), cerrar, "${account.name} · ${Money.format(finance.balance(account))}") {
+        val cierra = LocalCierraCapa.current ?: cerrar
         Column(Modifier.selectableGroup()) {
             OpcionIncluye(R.string.patrimonio_si_todo, R.string.cuenta_todo_detalle, elegido == InvestmentBalance.Everything) { elegido = InvestmentBalance.Everything }
             LineaFila(0.dp)
             OpcionIncluye(R.string.patrimonio_no_solo_efectivo, R.string.cuenta_solo_efectivo_detalle, elegido == InvestmentBalance.Cash) { elegido = InvestmentBalance.Cash }
         }
         Ayuda(stringResource(R.string.cuenta_se_guarda_en_tu_cuenta))
-        action.error?.let { Alerta(it, error = true) }
+        FalloDe(action)
         Boton(stringResource(R.string.comun_guardar), {
-            elegido?.let { if (it == account.investmentBalance) cerrar() else action.contesta(finance, account, it, contestada, cerrar) }
-        }, Modifier.fillMaxWidth(), enabled = elegido != null && !action.busy)
+            elegido?.let {
+                if (it == account.investmentBalance) {
+                    cierra()
+                } else {
+                    action.contesta(finance, account, it, contestada) {
+                        action.yaEsta()
+                        cierra()
+                    }
+                }
+            }
+        }, Modifier.fillMaxWidth(), enabled = elegido != null, accion = action)
     }
 }
 
 @Composable
 private fun OpcionIncluye(@StringRes nombre: Int, @StringRes detalle: Int, elegida: Boolean, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 64.dp).tapSelect(elegida, Role.RadioButton, onClick).padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).eligeOpcion(elegida, onClick).padding(vertical = 8.dp),
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     val t = Stm.tokens
@@ -291,5 +307,5 @@ private fun OpcionIncluye(@StringRes nombre: Int, @StringRes detalle: Int, elegi
         Text(stringResource(nombre), style = if (elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
         Text(stringResource(detalle), style = StmType.detalle, color = t.texto2)
     }
-    MarcaElegido(elegida)
+    PuntoDeOpcion(elegida)
 }

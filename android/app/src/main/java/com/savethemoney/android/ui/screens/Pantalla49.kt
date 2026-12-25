@@ -118,7 +118,7 @@ fun Pantalla49(nav: Nav) {
                                 Text(stringResource(R.string.mas_sesion_iniciada_como, yo.username), style = StmType.detalle, color = t.texto2)
                             }
                         }
-                        Boton(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.logOut, enabled = !action.busy)
+                        Boton(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.logOut, accion = action, cargando = stringResource(R.string.comun_un_momento))
                     }
                 }
             }

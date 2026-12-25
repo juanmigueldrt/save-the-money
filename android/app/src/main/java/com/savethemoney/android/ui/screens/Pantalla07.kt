@@ -1,7 +1,6 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,15 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.CardPurchase
 import com.savethemoney.android.data.CategoryKind
@@ -56,6 +52,7 @@ import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
@@ -64,10 +61,11 @@ import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.rememberAction
@@ -120,15 +118,14 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        fun falla(texto: String): Nothing = throw AppError.InvalidInput(texto)
-        val valor = Money.entered(importe)?.takeIf { it != 0L }?.let(::abs) ?: falla(resources.getString(R.string.form_movimiento_escribe_un_importe_por_ejemplo_12))
-        val origen = cuenta ?: falla(resources.getString(R.string.form_movimiento_elige_una_cuenta))
+        val valor = Money.entered(importe)?.takeIf { it != 0L }?.let(::abs) ?: noVale(resources.getString(R.string.form_movimiento_escribe_un_importe_por_ejemplo_12), "importe")
+        val origen = cuenta ?: noVale(resources.getString(R.string.form_movimiento_elige_una_cuenta), "cuenta")
         val nota = notas.trim().ifEmpty { null }
         val quien = Payee.clean(beneficiario)
         val marcas = MovementTags.normalize(etiquetas)
         if (tipo == 2) {
-            val hacia = destino ?: falla(resources.getString(R.string.form_movimiento_elige_la_cuenta_de_destino))
-            if (hacia == origen) falla(resources.getString(R.string.form_movimiento_elige_dos_cuentas_distintas))
+            val hacia = destino ?: noVale(resources.getString(R.string.form_movimiento_elige_la_cuenta_de_destino), "destino")
+            if (hacia == origen) noVale(resources.getString(R.string.form_movimiento_elige_dos_cuentas_distintas), "destino")
             val cat = finance.categories(CategoryKind.Transfer).firstOrNull()?.id
             val texto = concepto.ifBlank { "Transferencia" }
             finance.transfer(
@@ -141,7 +138,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 origen, categoria, fecha, if (tipo == 0) -valor else valor, concepto, nota,
                 excluded = excluido, payee = quien, tags = marcas, id = idMovimiento,
             )
-            draft.issue?.let(::falla)
+            draft.issue?.let { noVale(it, if (concepto.trim().length !in 1..200) "concepto" else null) }
             val editando = form.movement
             if (editando != null) {
                 val cambiado = editando.copy(
@@ -164,7 +161,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 finance.add(draft)
             }
         }
-        nav.back()
+        action.cierra(nav)
     }
 
     fun borrar(m: Movement) = action.run {
@@ -180,8 +177,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val esTransferencia = base?.transferId != null
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (form.movement != null) R.string.form_movimiento_editar_movimiento else R.string.form_movimiento_nuevo_movimiento), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
         overlay = when {
             parecidos.isNotEmpty() -> {
                 {
@@ -191,13 +187,13 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                             pluralStringResource(R.plurals.form_movimiento_hay_mas_con_el_concepto, parecidos.size, parecidos.size, MovementText.display(concepto), elegida?.name ?: sinCategoria),
                             style = StmType.cuerpo, color = Stm.tokens.texto2,
                         )
-                        action.error?.let { Alerta(it, error = true) }
+                        FalloDe(action)
                         Boton(stringResource(R.string.form_movimiento_cambiar_los_n, parecidos.size + 1), {
                             action.run {
                                 finance.update(parecidos.map { it.copy(categoryId = categoria) })
-                                nav.back()
+                                action.cierra(nav)
                             }
-                        }, Modifier.fillMaxWidth(), enabled = !action.busy)
+                        }, Modifier.fillMaxWidth(), accion = action)
                         Boton(stringResource(R.string.form_movimiento_solo_este), nav::back, Modifier.fillMaxWidth(), TipoBoton.Secundario)
                     }
                 }
@@ -243,7 +239,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                     if (kind != null && kind != CategoryKind.Transfer && kind != (if (nuevo == 1) CategoryKind.Income else CategoryKind.Expense)) categoria = null
                 })
             }
-            CampoImporte(importe, { importe = it }, foco = form.movement == null && importe.isEmpty())
+            CampoImporte(importe, { importe = it }, foco = form.movement == null && importe.isEmpty(), error = action.falta("importe", importe))
             val filaConcepto = @Composable {
                 FilaEscribir(stringResource(R.string.comun_concepto), concepto, { texto ->
                     concepto = MovementText.display(texto)
@@ -253,10 +249,12 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                         categoria = sugerida ?: if (categoria == autoCategoria) null else categoria
                         autoCategoria = sugerida
                     }
-                }, if (tipo == 2) opcional else stringResource(R.string.form_movimiento_que_es))
+                }, if (tipo == 2) opcional else stringResource(R.string.form_movimiento_que_es), error = action.falta("concepto", concepto))
             }
             val filaCuenta = @Composable {
-                FilaElegir(stringResource(if (tipo == 2) R.string.movimientos_desde_2 else R.string.comun_cuenta), finance.account(cuenta)?.name ?: eligeCuenta) { selector = "cuenta" }
+                FilaElegir(
+                    stringResource(if (tipo == 2) R.string.movimientos_desde_2 else R.string.comun_cuenta), finance.account(cuenta)?.name ?: eligeCuenta, error = action.falta("cuenta", cuenta),
+                ) { selector = "cuenta" }
             }
             val filaFecha = @Composable { FilaElegir(stringResource(R.string.comun_fecha), if (fecha == hoy) Fechas.dia(fecha, hoy) else Fechas.largo(fecha, hoy)) { eligeFecha = true } }
             val puestas = MovementTags.normalize(etiquetas)
@@ -275,7 +273,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             if (tipo == 2) {
                 Grupo(
                     null, filaCuenta,
-                    { FilaElegir(stringResource(R.string.movimientos_hacia_2), finance.account(destino)?.name ?: eligeCuenta) { selector = "destino" } },
+                    { FilaElegir(stringResource(R.string.movimientos_hacia_2), finance.account(destino)?.name ?: eligeCuenta, error = action.falta("destino", cuenta to destino)) { selector = "destino" } },
                     filaFecha, filaConcepto, filaEtiquetas, filaBeneficiario, filaNota,
                 )
                 Ayuda(stringResource(R.string.form_movimiento_se_apuntan_dos), Iconos.info)
@@ -312,7 +310,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             if (form.movement != null) {
                 Boton(stringResource(if (esTransferencia) R.string.form_movimiento_borrar_transferencia else R.string.form_movimiento_borrar), {
                     if (esTransferencia) confirmaBorrar = true else borrar(form.movement)
-                }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+                }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
             }
         }
     }

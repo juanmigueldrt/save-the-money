@@ -162,7 +162,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
                                             modelo.delete(junta)
                                             nav.back()
                                         }
-                                    }, it, TipoBoton.Destructivo, enabled = !action.busy)
+                                    }, it, TipoBoton.Destructivo, accion = action)
                                 },
                             )
                         },

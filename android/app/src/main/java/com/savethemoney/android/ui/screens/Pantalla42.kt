@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.InvestmentPlan
 import com.savethemoney.android.data.InvestmentText
 import com.savethemoney.android.data.Money
@@ -36,6 +35,8 @@ import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import java.util.UUID
@@ -79,19 +80,18 @@ fun Pantalla42(nav: Nav, planId: String?) {
     }
 
     fun guardar() = action.run {
-        if (activo == null) throw AppError.InvalidInput(resources.getString(R.string.form_plan_elige_un_activo))
-        val item = borrador ?: throw AppError.InvalidInput(resources.getString(R.string.form_plan_escribe_el_importe_y_la))
-        item.issue?.let { throw AppError.InvalidInput(it) }
+        if (activo == null) noVale(resources.getString(R.string.form_plan_elige_un_activo), "activo")
+        val item = borrador ?: noVale(resources.getString(R.string.form_plan_escribe_el_importe_y_la), if (Money.entered(importe) == null) "importe" else "rentabilidad")
+        item.issue?.let { noVale(it, if (item.amountMinor <= 0) "importe" else null) }
         inv.save(item)
-        nav.back()
+        action.cierra(nav)
     }
 
     val sinAviso = stringResource(R.string.form_plan_sin_aviso)
     val textoDeAviso = @Composable { dias: Int? -> if (dias == null) sinAviso else textoAviso(dias).replaceFirstChar(Char::uppercase) }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (editando == null) R.string.form_plan_nuevo_plan else R.string.form_plan_editar_plan), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
         overlay = encima?.let { que ->
             {
                 val cerrar = { encima = null }
@@ -129,7 +129,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val nombreActivo = inv.holding(activo)?.trimmedName ?: stringResource(R.string.form_plan_elige_uno)
             if (editando == null) {
-                Grupo(null, { FilaElegir(stringResource(R.string.activo_activo), nombreActivo) { encima = EnPlan.Activo } })
+                Grupo(null, { FilaElegir(stringResource(R.string.activo_activo), nombreActivo, error = action.falta("activo", activo)) { encima = EnPlan.Activo } })
             } else {
                 val ganancia = inv.holding(editando.holdingId)?.let(inv::position)?.gainFraction
                 val estado = if (editando.isPaused) stringResource(R.string.form_plan_en_pausa) else editando.nextDue(hoy)?.let { Fechas.dia(it, hoy) } ?: stringResource(R.string.form_plan_terminado)
@@ -141,7 +141,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
                     { FilaDato(stringResource(R.string.form_plan_rentabilidad_del_activo), ganancia?.let(InvestmentText::percent) ?: "—") },
                 )
             }
-            CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, null, null, foco = editando == null, dinero = true, cuentas = true)
+            CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, null, action.falta("importe", importe), foco = editando == null, dinero = true, cuentas = true)
             Grupo(
                 null,
                 { FilaElegir(stringResource(R.string.comun_cada), recurrencia.title) { encima = EnPlan.Cada } },
@@ -149,7 +149,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
                 { FilaElegir(stringResource(R.string.form_plan_primera_aportacion), Fechas.largo(inicio, hoy)) { eligeFecha = true } },
                 { FilaElegir(stringResource(R.string.form_plan_aviso), textoDeAviso(aviso)) { encima = EnPlan.Aviso } },
             )
-            CampoNumero(stringResource(R.string.form_plan_rentabilidad_anual_supuesta), rentabilidad, { rentabilidad = it }, null, porcentaje = true)
+            CampoNumero(stringResource(R.string.form_plan_rentabilidad_anual_supuesta), rentabilidad, { rentabilidad = it }, null, porcentaje = true, error = action.falta("rentabilidad", rentabilidad))
             borrador?.takeIf { it.issue == null }?.let { plan ->
                 Grupo(
                     stringResource(R.string.form_plan_si_se_cumple),
@@ -158,7 +158,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
                 )
             }
             Ayuda(stringResource(R.string.form_plan_es_una_cuenta_con_lo_que_supones))
-            if (editando != null) Boton(stringResource(R.string.form_plan_borrar_plan), { encima = EnPlan.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+            if (editando != null) Boton(stringResource(R.string.form_plan_borrar_plan), { encima = EnPlan.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
         }
     }
     if (eligeFecha) SelectorFecha(inicio, { inicio = it }) { eligeFecha = false }

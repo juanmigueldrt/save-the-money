@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.AssetClass
 import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.InvestmentKind
@@ -39,7 +38,9 @@ import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -75,8 +76,8 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val valor = if (precio.isBlank()) BigDecimal.ZERO else parseDecimal(precio, maxFractionDigits = 6) ?: throw AppError.InvalidInput(resources.getString(R.string.form_activo_escribe_el_precio_con_coma_para))
-        val tasa = if (comision.isBlank()) BigDecimal.ZERO else parseDecimal(comision, maxFractionDigits = 3) ?: throw AppError.InvalidInput(resources.getString(R.string.form_activo_escribe_la_comision_con_numeros_p))
+        val valor = if (precio.isBlank()) BigDecimal.ZERO else parseDecimal(precio, maxFractionDigits = 6) ?: noVale(resources.getString(R.string.form_activo_escribe_el_precio_con_coma_para), "precio")
+        val tasa = if (comision.isBlank()) BigDecimal.ZERO else parseDecimal(comision, maxFractionDigits = 3) ?: noVale(resources.getString(R.string.form_activo_escribe_la_comision_con_numeros_p), "comision")
         val hoy = finance.today()
         val cambiaPrecio = editando?.let { it.price.compareTo(valor) != 0 } ?: (valor.signum() > 0)
         val base = editando ?: Holding(
@@ -86,16 +87,15 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
             name = nombre, symbol = simbolo, kind = tipo, assetClass = clase, ownerId = dueno, accountId = cuenta, feeRate = tasa,
             note = nota.trim().ifEmpty { null },
         )
-        item.issue?.let { throw AppError.InvalidInput(it) }
+        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
         // Un precio nuevo también queda en el histórico, para el gráfico: va en la misma escritura que el activo.
         inv.save(item, price = valor.takeIf { cambiaPrecio && it.signum() > 0 }, priceDay = hoy)
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (editando == null) R.string.form_activo_nuevo_activo else R.string.form_activo_editar_activo), nav::back) },
-        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = !action.busy, onClick = ::guardar) },
-        snackbar = action.error?.let { e -> { AvisoAbajo(e) } },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
         overlay = encima?.let { que ->
             {
                 val cerrar = { encima = null }
@@ -124,7 +124,7 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, null, foco = editando == null)
+            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre), foco = editando == null)
             CampoNombre(stringResource(R.string.form_activo_ticker_o_isin_opcional), simbolo, { simbolo = it }, null, null)
             Text(stringResource(R.string.form_activo_tipo), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
             ChipRow(Modifier.fillMaxWidth()) {
@@ -135,8 +135,8 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
                     })
                 }
             }
-            CampoNumero(stringResource(R.string.form_activo_precio_actual_por_participacion), precio, { precio = it }, stringResource(R.string.form_activo_el_precio_lo_apuntas_tu_buscalo), editando?.currency ?: Region.CURRENCY)
-            CampoNumero(stringResource(R.string.form_activo_comision_de_compra), comision, { comision = it }, null, porcentaje = true)
+            CampoNumero(stringResource(R.string.form_activo_precio_actual_por_participacion), precio, { precio = it }, stringResource(R.string.form_activo_el_precio_lo_apuntas_tu_buscalo), editando?.currency ?: Region.CURRENCY, error = action.falta("precio", precio))
+            CampoNumero(stringResource(R.string.form_activo_comision_de_compra), comision, { comision = it }, null, porcentaje = true, error = action.falta("comision", comision))
             Grupo(
                 null,
                 { FilaElegir(stringResource(R.string.form_activo_clase), stringResource(clase.titulo)) { encima = EnActivo.Clase } },
@@ -151,8 +151,8 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
                         inv.save(editando.copy(archivedAt = if (editando.isArchived) null else Instant.now().toString()))
                         nav.back()
                     }
-                }, Modifier.fillMaxWidth(), TipoBoton.Tarjeta, enabled = !action.busy)
-                Boton(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { encima = EnActivo.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, enabled = !action.busy)
+                }, Modifier.fillMaxWidth(), TipoBoton.Tarjeta, accion = action)
+                Boton(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { encima = EnActivo.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
             }
         }
     }

@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.Change
 import com.savethemoney.android.data.Movement
@@ -82,7 +81,11 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.OpcionMenu
@@ -137,6 +140,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             finance.lastDeleted = null
         }
     }
+    val vibra = recuerdaVibracion()
     if (editando) return EditarVarios(finance, marcados, { editando = false }) { terminaSeleccion() }
 
     BackHandler(enabled = seleccionando) { terminaSeleccion() }
@@ -221,6 +225,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             when {
                 visibles.isNotEmpty() -> ListaMovimientos(visibles, finance, seleccion = if (seleccionando) elegidos else null) { m ->
                     if (seleccionando) {
+                        vibra(Vibra.Leve)
                         elegidos = if (m.id in elegidos) elegidos - m.id else elegidos + m.id
                     } else {
                         action.error = null
@@ -506,16 +511,16 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     StmScreen(
         topBar = { CabeceraInterna(pluralStringResource(R.plurals.movimientos_editar_movimientos, movimientos.size, movimientos.size), cerrar) },
         bottomBar = {
-            PieAccion(stringResource(R.string.comun_guardar), enabled = !edicion.isEmpty && !action.busy) {
+            PieAccion(stringResource(R.string.comun_guardar), enabled = !edicion.isEmpty, accion = action) {
                 action.run {
-                    MovementTags.issue(edicion.addTags)?.let { throw AppError.InvalidInput(it) }
+                    MovementTags.issue(edicion.addTags)?.let { noVale(it, "etiquetas") }
                     finance.update(edicion.changes(movimientos))
+                    action.yaEsta()
                     cerrar()
                     hecho()
                 }
             }
         },
-        snackbar = action.error?.let { e -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(e) } } },
         overlay = selector?.let { campo ->
             {
                 val cierra = { selector = null }
@@ -551,7 +556,7 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
                     val puestas = MovementTags.normalize(anadir)
                     FilaEscribir(
                         stringResource(R.string.comun_anadir), anadir, { anadir = it }, stringResource(R.string.movimientos_ninguna),
-                        sugerencias = finance.knownTags.filter { it !in puestas }.take(6), onSugerencia = { anadir = MovementTags.text(puestas + it) },
+                        sugerencias = finance.knownTags.filter { it !in puestas }.take(6), onSugerencia = { anadir = MovementTags.text(puestas + it) }, error = action.falta("etiquetas", anadir),
                     )
                 },
                 {
