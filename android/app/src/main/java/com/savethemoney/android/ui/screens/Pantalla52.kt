@@ -50,6 +50,11 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.asoma
+import com.savethemoney.android.ui.movimiento.luzLima
+import com.savethemoney.android.ui.movimiento.recuerdaLuz
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.esqueletoVisible
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
@@ -78,12 +83,14 @@ fun Pantalla52(nav: Nav) {
         },
         destino = Destino(Tab.Mas, nav),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+        val estado = if (!planning.seriesLoaded) "carga" else if (lista.isEmpty) "vacia" else "lista"
+        Column(Modifier.seFunde(estado, Movimiento.normal(), vista = "suscripciones"), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             if (!planning.seriesLoaded) {
-                if (finance.isLoading || recarga.busy) {
+                // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+                if (finance.isLoading && !recarga.busy) {
                     CargandoSuscripciones()
                 } else {
-                    Recado(Iconos.circleAlert, stringResource(R.string.suscripciones_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+                    Recado(Iconos.circleAlert, stringResource(R.string.suscripciones_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), recarga) {
                         recarga.run { finance.load() }
                     }
                 }
@@ -91,7 +98,7 @@ fun Pantalla52(nav: Nav) {
             }
             AvisoDatosViejos(finance, planning.error, recarga.busy) { recarga.run { finance.load() } }
             if (lista.isEmpty) {
-                Recado(Iconos.repeat, stringResource(R.string.suscripciones_ninguna), stringResource(R.string.suscripciones_anade_una), stringResource(R.string.suscripciones_anadir), nueva)
+                Recado(Iconos.repeat, stringResource(R.string.suscripciones_ninguna), stringResource(R.string.suscripciones_anade_una), stringResource(R.string.suscripciones_anadir), onClick = nueva)
                 return@Column
             }
             Total(lista)
@@ -105,7 +112,7 @@ fun Pantalla52(nav: Nav) {
                     elegidas.forEachIndexed { i, s ->
                         key(s.series.id) {
                             if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                            Fila(i + 1, s, icono(s), cicloYCobro(s, hoy)) { nav.go(Route.FormPagoFijo(s.series.id)) }
+                            Box(Modifier.luzLima(recuerdaLuz(s.series.id))) { Fila(i + 1, s, icono(s), cicloYCobro(s, hoy)) { nav.go(Route.FormPagoFijo(s.series.id)) } }
                         }
                     }
                 }
@@ -194,8 +201,8 @@ private fun Fila(puesto: Int?, s: Subscription, icono: Icono, detalle: String, o
 private fun CargandoSuscripciones() {
     if (!esqueletoVisible()) return
     val lee = stringResource(R.string.comun_cargando)
-    Box(Modifier.fillMaxWidth().height(112.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee })
-    StmCard {
+    Box(Modifier.asoma().fillMaxWidth().height(112.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee })
+    StmCard(Modifier.asoma().fillMaxWidth()) {
         repeat(5) {
             Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).height(20.dp).clip(StmShapes.grafico).background(Stm.tokens.rellenoFuerte))
         }

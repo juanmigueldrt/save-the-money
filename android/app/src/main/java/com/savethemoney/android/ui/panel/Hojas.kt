@@ -1,6 +1,12 @@
 package com.savethemoney.android.ui.panel
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,10 +107,14 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.movimiento.recorre
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.movimiento.sinToques
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
@@ -130,7 +140,7 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(titulo, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+                Text(titulo, Modifier.seFunde(titulo).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
                 if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
             }
             BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), cierra)
@@ -141,31 +151,82 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
         )
     }
 
-/** «Más opciones» de una tarjeta: todo lo que se hace arrastrando, sin arrastrar. */
+/**
+ * «Más opciones» de una tarjeta: todo lo que se hace arrastrando, sin arrastrar. «Pasar a otro panel» cambia la hoja por dentro y
+ * pregunta a cuál de los [destinos]. Si la tarjeta [yaNoEsta], la hoja se cierra.
+ */
 @Composable
 fun BoxScope.HojaTarjeta(
     titulo: String,
     widget: DashboardWidget,
     puesto: Int,
     total: Int,
-    hayOtroPanel: Boolean,
+    destinos: List<Dashboard>,
+    yaNoEsta: Boolean,
     onSize: (WidgetSize) -> Unit,
     onMove: (Int) -> Unit,
-    onPasar: () -> Unit,
+    onPasar: (Dashboard) -> Unit,
     onQuitar: () -> Unit,
     onDismiss: () -> Unit,
-) = Hoja(titulo, onDismiss, stringResource(R.string.panel_tarjeta_de, puesto + 1, total)) {
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidgetSize.entries.forEach { size -> OpcionTamano(size, size == widget.size, Modifier.weight(1f)) { onSize(size) } }
-    }
-    Column {
-        Accion(Iconos.arrowUp, stringResource(R.string.panel_mover_antes), if (puesto > 0) stringResource(R.string.panel_queda_la, puesto) else null, enabled = puesto > 0) { onMove(puesto - 1) }
-        Accion(
-            Iconos.arrowDown, stringResource(R.string.panel_mover_despues), if (puesto < total - 1) stringResource(R.string.panel_queda_la, puesto + 2) else null,
-            enabled = puesto < total - 1,
-        ) { onMove(puesto + 1) }
-        Accion(Iconos.layoutDashboard, stringResource(R.string.panel_pasar_a_otro_panel), if (hayOtroPanel) null else stringResource(R.string.panel_solo_tienes_un_panel), enabled = hayOtroPanel, onClick = onPasar)
-        Accion(Iconos.trash2, stringResource(R.string.panel_quitar_del_panel), color = Stm.tokens.error, onClick = onQuitar)
+) {
+    val vibra = recuerdaVibracion()
+    var eligiendo by remember { mutableStateOf(false) }
+    Hoja(
+        if (eligiendo) stringResource(R.string.panel_pasar_a_otro_panel) else titulo, onDismiss,
+        if (eligiendo) null else stringResource(R.string.panel_tarjeta_de, puesto + 1, total),
+    ) {
+        val cierra = LocalCierraCapa.current ?: onDismiss
+        LaunchedEffect(yaNoEsta) { if (yaNoEsta) cierra() }
+        // Mientras se cierra no se puede elegir otra vez.
+        var elegido by remember { mutableStateOf(false) }
+        AnimatedContent(
+            eligiendo,
+            transitionSpec = {
+                val quieto = sinMovimiento()
+                fadeIn(if (quieto) Movimiento.fundido() else Movimiento.rapido()) togetherWith fadeOut(if (quieto) Movimiento.fundido() else Movimiento.toque()) using
+                    SizeTransform { _, _ -> if (quieto) snap() else Movimiento.reacomodo() }
+            },
+            label = "hoja",
+        ) { aDonde ->
+            if (aDonde) {
+                Column {
+                    destinos.forEach { panel ->
+                        FilaPanel(
+                            panel, abierto = false,
+                            Modifier.tap(StmShapes.interior) {
+                                if (!elegido) {
+                                    elegido = true
+                                    vibra(Vibra.Seleccion)
+                                    onPasar(panel)
+                                    cierra()
+                                }
+                            },
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WidgetSize.entries.forEach { size ->
+                            OpcionTamano(size, size == widget.size, Modifier.weight(1f)) {
+                                if (size != widget.size) vibra(Vibra.Seleccion)
+                                onSize(size)
+                            }
+                        }
+                    }
+                    Column {
+                        Accion(Iconos.arrowUp, stringResource(R.string.panel_mover_antes), if (puesto > 0) stringResource(R.string.panel_queda_la, puesto) else null, enabled = puesto > 0) { onMove(puesto - 1) }
+                        Accion(
+                            Iconos.arrowDown, stringResource(R.string.panel_mover_despues), if (puesto < total - 1) stringResource(R.string.panel_queda_la, puesto + 2) else null,
+                            enabled = puesto < total - 1,
+                        ) { onMove(puesto + 1) }
+                        val hayOtro = destinos.isNotEmpty()
+                        Accion(Iconos.layoutDashboard, stringResource(R.string.panel_pasar_a_otro_panel), if (hayOtro) null else stringResource(R.string.panel_solo_tienes_un_panel), enabled = hayOtro) { eligiendo = true }
+                        Accion(Iconos.trash2, stringResource(R.string.panel_quitar_del_panel), color = Stm.tokens.error, onClick = onQuitar)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -205,15 +266,6 @@ internal fun Accion(icono: Icono, texto: String, detalle: String? = null, color:
     Text(texto, Modifier.weight(1f), style = StmType.cuerpo, color = color)
     if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
 }
-
-/** «Pasar a otro panel»: a cuál. */
-@Composable
-fun BoxScope.HojaDestino(paneles: List<Dashboard>, onPick: (Dashboard) -> Unit, onDismiss: () -> Unit) =
-    Hoja(stringResource(R.string.panel_pasar_a_otro_panel), onDismiss) {
-        Column {
-            paneles.forEach { panel -> FilaPanel(panel, abierto = false, Modifier.tap(StmShapes.interior) { onPick(panel) }) }
-        }
-    }
 
 /** «Mis paneles»: abrir otro, cambiarle el nombre, borrarlo o crear uno. Sin [puede], los paneles no han llegado y no se tocan. */
 @Composable
@@ -369,6 +421,16 @@ fun Modifier.menuAbierto(abierto: Boolean): Modifier {
 fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, onDismiss: () -> Unit) =
     Hoja(stringResource(R.string.panel_anadir_widget), onDismiss, stringResource(R.string.panel_puedes_poner_el_mismo_dos_veces)) {
         val t = Stm.tokens
+        val cierra = LocalCierraCapa.current ?: onDismiss
+        // Un segundo toque mientras se cierra pondría otra.
+        var puesta by remember { mutableStateOf(false) }
+        val pone = { kind: WidgetKind ->
+            if (!puesta) {
+                puesta = true
+                onAdd(kind)
+                cierra()
+            }
+        }
         var busca by rememberSaveable { mutableStateOf("") }
         val buscar = stringResource(R.string.comun_buscar)
         Row(
@@ -403,7 +465,7 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
                         }
                         if (ya && !grande) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
                     }
-                    BotonIcono(Iconos.plus, stringResource(R.string.panel_anadir_la, titulo), { onAdd(kind) }, tipo = if (ya) TipoBoton.Secundario else TipoBoton.Primario)
+                    BotonIcono(Iconos.plus, stringResource(R.string.panel_anadir_la, titulo), { pone(kind) }, tipo = if (ya) TipoBoton.Secundario else TipoBoton.Primario)
                 }
             }
             if (fichas.isEmpty()) Text(stringResource(R.string.panel_ninguna_se_llama_asi), Modifier.padding(vertical = 12.dp), style = StmType.cuerpo, color = t.texto2)

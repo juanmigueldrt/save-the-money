@@ -65,7 +65,7 @@ import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
-import com.savethemoney.android.ui.PantallaBloqueo
+import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.Session
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
                             CapaDinero(dinero)
                         }
                     }
-                    if (bloqueada) PantallaBloqueo(::pedirDesbloqueo)
+                    TapaBloqueo(bloqueada, ::pedirDesbloqueo)
                 }
             }
         }

@@ -4,10 +4,12 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,6 +42,8 @@ import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -145,9 +154,36 @@ class Bloqueo {
     }
 }
 
-/** Tapa la app bloqueada; el botón vuelve a lanzar el diálogo si se canceló. */
+/**
+ * Tapa la app en el acto al bloquearse y se va con un fundido al desbloquear. Lo que se funde es su dibujo, no la pantalla: la app
+ * ya se puede tocar y leer.
+ */
 @Composable
-fun PantallaBloqueo(desbloquear: () -> Unit) {
+fun TapaBloqueo(bloqueada: Boolean, desbloquear: () -> Unit) {
+    val dibujo = rememberGraphicsLayer()
+    val tinta = remember { Animatable(0f) }
+    LaunchedEffect(bloqueada) { if (bloqueada) tinta.snapTo(1f) else if (tinta.value > 0f) tinta.funde(0f, Movimiento.rapido()) }
+    if (bloqueada) {
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                dibujo.record { this@drawWithContent.drawContent() }
+                dibujo.alpha = 1f
+                drawLayer(dibujo)
+            },
+        ) { PantallaBloqueo(desbloquear) }
+    } else if (tinta.value > 0f) {
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                dibujo.alpha = tinta.value
+                drawLayer(dibujo)
+            },
+        )
+    }
+}
+
+/** La app bloqueada; el botón vuelve a lanzar el diálogo si se canceló. */
+@Composable
+private fun PantallaBloqueo(desbloquear: () -> Unit) {
     BackHandler {}
     Column(
         Modifier

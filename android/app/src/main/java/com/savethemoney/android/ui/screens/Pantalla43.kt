@@ -55,6 +55,7 @@ import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.startOfWeek
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -90,6 +91,7 @@ import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.alLlegar
+import com.savethemoney.android.ui.movimiento.asoma
 import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaSiTarda
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
@@ -283,9 +285,11 @@ fun Pantalla43(nav: Nav) {
                 tocado = null
             })
             AvisoDatosViejos(finance, finance.error ?: planning.error, recarga.busy) { recarga.run { finance.load() } }
-            when (datosPagos(finance)) {
-                EstadoTarjeta.Cargando -> CargandoPagos()
-                EstadoTarjeta.Error -> Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+            val estado = datosPagos(finance)
+            when {
+                estado == EstadoTarjeta.Cargando && !recarga.busy -> CargandoPagos()
+                // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+                estado == EstadoTarjeta.Cargando || estado == EstadoTarjeta.Error -> Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar), marcha = recarga) {
                     recarga.run { finance.load() }
                 }
                 else -> {
@@ -655,14 +659,14 @@ private fun TarjetaDePago(
     }
 }
 
-/** Vacío o con error: un dibujo, una frase y una sola acción. */
+/** Vacío o con error: un dibujo, una frase y una sola acción. Con [marcha], si tarda, el botón dice que está cargando. */
 @Composable
-internal fun Recado(icono: Icono, frase: String, detalle: String, accion: String, onClick: () -> Unit) = StmCard {
+internal fun Recado(icono: Icono, frase: String, detalle: String, accion: String, marcha: Action? = null, onClick: () -> Unit) = StmCard {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         IconoGrande(icono, 64.dp)
         Text(frase, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
         Text(detalle, style = StmType.cuerpo, color = Stm.tokens.texto2, textAlign = TextAlign.Center)
-        Boton(accion, onClick, Modifier.fillMaxWidth())
+        Boton(accion, onClick, Modifier.fillMaxWidth(), accion = marcha, cargando = stringResource(R.string.comun_cargando))
     }
 }
 
@@ -676,8 +680,8 @@ private fun CargandoPagos() {
     }
     if (!visible) return
     val lee = stringResource(R.string.comun_cargando)
-    Box(Modifier.fillMaxWidth().height(320.dp).clip(StmShapes.tarjeta).background(Stm.tokens.contraste).semantics { contentDescription = lee })
-    StmCard {
+    Box(Modifier.asoma().fillMaxWidth().height(320.dp).clip(StmShapes.tarjeta).background(Stm.tokens.contraste).semantics { contentDescription = lee })
+    StmCard(Modifier.asoma().fillMaxWidth()) {
         repeat(3) {
             Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).height(20.dp).clip(StmShapes.grafico).background(Stm.tokens.rellenoFuerte))
         }

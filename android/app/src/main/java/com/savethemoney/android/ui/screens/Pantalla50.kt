@@ -56,11 +56,13 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.alLlegar
 import com.savethemoney.android.ui.movimiento.oLleva
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.Hoja
@@ -187,13 +189,15 @@ fun Pantalla50(nav: Nav) {
             )
             CambiaDeLado(if (lado == LoanDirection.OwedToMe) 0 else 1) { puesto ->
                 val suyo = if (puesto == 0) LoanDirection.OwedToMe else LoanDirection.IOwe
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) Lado@{
-                    val libro = if (puesto == 0) meDeben else debo
+                val libro = if (puesto == 0) meDeben else debo
+                val estado = if (!modelo.isLoaded) "carga" else if (libro.open.isEmpty() && libro.settled.isEmpty()) "vacia" else "lista"
+                Column(Modifier.seFunde(estado, Movimiento.normal(), vista = "prestado:$suyo"), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) Lado@{
                     if (!modelo.isLoaded) {
-                        if (modelo.isLoading || recarga.busy) {
+                        // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+                        if (modelo.isLoading && !recarga.busy) {
                             CargandoPrestado()
                         } else {
-                            Recado(Iconos.circleAlert, stringResource(R.string.prestado_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+                            Recado(Iconos.circleAlert, stringResource(R.string.prestado_no_llegan), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), recarga) {
                                 recarga.run { finance.load() }
                             }
                         }
@@ -206,7 +210,7 @@ fun Pantalla50(nav: Nav) {
                             suyo == LoanDirection.OwedToMe -> R.string.prestado_nadie_te_debe_nada
                             else -> R.string.prestado_no_debes_nada
                         }
-                        Recado(Iconos.handCoins, stringResource(frase), stringResource(R.string.prestado_apunta_lo_que_prestes), stringResource(R.string.prestado_apuntar), apuntar)
+                        Recado(Iconos.handCoins, stringResource(frase), stringResource(R.string.prestado_apunta_lo_que_prestes), stringResource(R.string.prestado_apuntar), onClick = apuntar)
                         return@Lado
                     }
                     Resumen(libro, hoy)

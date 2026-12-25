@@ -32,6 +32,7 @@ import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -62,6 +63,7 @@ import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.SelloConseguido
+import com.savethemoney.android.ui.movimiento.asoma
 import com.savethemoney.android.ui.movimiento.haLlegadoA
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.movimiento.seFunde
@@ -92,28 +94,39 @@ fun Pantalla22(nav: Nav, juntas: Boolean = false) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             Segmented(listOf(stringResource(R.string.metas_metas), stringResource(R.string.juntas_juntas)), if (enJuntas) 1 else 0, { enJuntas = it == 1 })
-            CambiaDeLado(if (enJuntas) 1 else 0) { puesto -> LoAhorrado(finance, nav, puesto == 1, recarga.busy, reintentar, crear) }
+            CambiaDeLado(if (enJuntas) 1 else 0) { puesto -> LoAhorrado(finance, nav, puesto == 1, recarga, reintentar, crear) }
         }
     }
 }
 
 @Composable
-private fun LoAhorrado(finance: FinanceModel, nav: Nav, enJuntas: Boolean, recargando: Boolean, reintentar: () -> Unit, crear: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+private fun LoAhorrado(finance: FinanceModel, nav: Nav, enJuntas: Boolean, recarga: Action, reintentar: () -> Unit, crear: () -> Unit) {
+    val cargada = if (enJuntas) finance.circles.isLoaded else finance.planning.seriesLoaded
+    val vacia = if (enJuntas) finance.circles.active.isEmpty() && finance.circles.archived.isEmpty() else finance.planning.goals.isEmpty()
+    // El mensaje y la lista se cambian el uno por la otra.
+    val estado = if (!cargada) "carga" else if (vacia) "vacia" else "lista"
+    Column(Modifier.seFunde(estado, Movimiento.normal(), vista = if (enJuntas) "ahorro.juntas" else "ahorro.metas"), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+        Ahorrado(finance, nav, enJuntas, cargada, recarga, reintentar, crear)
+    }
+}
+
+@Composable
+private fun Ahorrado(finance: FinanceModel, nav: Nav, enJuntas: Boolean, cargada: Boolean, recarga: Action, reintentar: () -> Unit, crear: () -> Unit) {
     val planning = finance.planning
     val circles = finance.circles
-    val cargada = if (enJuntas) circles.isLoaded else planning.seriesLoaded
     if (!cargada) {
-        if (recargando || finance.isLoading || (enJuntas && circles.isLoading)) {
+        // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+        if (!recarga.busy && (finance.isLoading || (enJuntas && circles.isLoading))) {
             CargandoAhorro()
         } else {
             Recado(
                 Iconos.circleAlert, stringResource(if (enJuntas) R.string.juntas_no_llegan else R.string.metas_no_llegan),
-                stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), reintentar,
+                stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), recarga, reintentar,
             )
         }
-        return@Column
+        return
     }
-    AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recargando, reintentar)
+    AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recarga.busy, reintentar)
     if (enJuntas) Juntas(finance, nav, crear) else Metas(finance, nav, crear)
 }
 
@@ -123,7 +136,7 @@ private fun Metas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     val vivas = planning.progress
     val archivadas = planning.goals.filter { it.isArchived }.map(planning::progress)
     if (vivas.isEmpty() && archivadas.isEmpty()) {
-        Recado(Iconos.piggyBank, stringResource(R.string.metas_sin_metas_todavia), stringResource(R.string.metas_pon_un_objetivo), stringResource(R.string.metas_crear), onCrear)
+        Recado(Iconos.piggyBank, stringResource(R.string.metas_sin_metas_todavia), stringResource(R.string.metas_pon_un_objetivo), stringResource(R.string.metas_crear), onClick = onCrear)
         return
     }
     val ahorro = vivas.filter { it.goal.kind == GoalKind.Savings }
@@ -149,7 +162,7 @@ private fun Juntas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     val vivas = finance.circles.active
     val archivadas = finance.circles.archived
     if (vivas.isEmpty() && archivadas.isEmpty()) {
-        Recado(Iconos.users, stringResource(R.string.juntas_sin_juntas), stringResource(R.string.juntas_apunta_lo_que_pones), stringResource(R.string.juntas_crear), onCrear)
+        Recado(Iconos.users, stringResource(R.string.juntas_sin_juntas), stringResource(R.string.juntas_apunta_lo_que_pones), stringResource(R.string.juntas_crear), onClick = onCrear)
         return
     }
     val entrada = recuerdaEntradaDeBloques("ahorro.juntas")
@@ -341,7 +354,7 @@ private fun CargandoAhorro() {
     val lee = stringResource(R.string.comun_cargando)
     repeat(3) { i ->
         Box(
-            Modifier.fillMaxWidth().height(if (i == 0) 104.dp else 148.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie)
+            Modifier.asoma().fillMaxWidth().height(if (i == 0) 104.dp else 148.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie)
                 .semantics { if (i == 0) contentDescription = lee },
         )
     }

@@ -200,9 +200,9 @@ object Guardado {
     }
 }
 
-/** La señal de [luzLima] para la fila [id]: cambia cada vez que se guarda. */
+/** La señal de [luzLima] para la fila o la tarjeta [id]: cambia cada vez que se guarda. */
 @Composable
-private fun recuerdaLuz(id: Any): Any? {
+internal fun recuerdaLuz(id: Any): Any? {
     var luz by remember { mutableStateOf<Any?>(null) }
     val es = Guardado.es(id)
     LaunchedEffect(es) {

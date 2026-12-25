@@ -36,6 +36,8 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.escribirPdfPagos
 import com.savethemoney.android.ui.ficheroExportar
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosPdfPagos
 import com.savethemoney.android.ui.rememberAction
@@ -70,13 +72,14 @@ fun Pantalla36(nav: Nav) {
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.seFunde(bills == null, Movimiento.normal()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmentos(listOf(stringResource(R.string.pagos_del_mes_este_mes), stringResource(R.string.pagos_del_mes_el_mes_que_viene)), if (siguiente) 1 else 0) { siguiente = it == 1 }
             if (bills == null) {
-                if (estado == EstadoTarjeta.Cargando || recarga.busy) {
+                // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+                if (estado == EstadoTarjeta.Cargando && !recarga.busy) {
                     CargandoLista()
                 } else {
-                    Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar)) {
+                    Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar), recarga) {
                         recarga.run { finance.load() }
                     }
                 }

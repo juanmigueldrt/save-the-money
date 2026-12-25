@@ -125,14 +125,28 @@ internal fun recuerdaColor(color: Color, esperar: suspend () -> Unit = {}): Stat
     return tinte.asState()
 }
 
-/** Lo que se cambia entero por otra cosa: al cambiar [clave], lo nuevo sale con un fundido. Al entrar ya está. */
+/**
+ * Lo que se cambia entero por otra cosa: al cambiar [clave], lo nuevo sale con un fundido. Al entrar ya está, salvo que se vuelva a
+ * la pantalla y lo último que se vio en [vista] fuera otra cosa.
+ */
 @Composable
-fun Modifier.seFunde(clave: Any?, spec: FiniteAnimationSpec<Float> = Movimiento.rapido()): Modifier {
-    val anterior = remember { arrayOf(clave) }
+fun Modifier.seFunde(clave: Any?, spec: FiniteAnimationSpec<Float> = Movimiento.rapido(), vista: String? = null): Modifier {
+    val anterior = remember { arrayOf(UltimoVisto.textoAntes(vista) ?: clave) }
     // Empieza en cero ya al componer: si no, lo nuevo se vería entero un fotograma antes de fundirse.
     val tinta = remember(clave) { Animatable(if (anterior[0] == clave) 1f else 0f) }
-    SideEffect { anterior[0] = clave }
+    SideEffect {
+        anterior[0] = clave
+        UltimoVisto.apunta(vista, clave.toString())
+    }
     LaunchedEffect(tinta) { if (tinta.value < 1f) tinta.funde(1f, spec) }
+    return graphicsLayer { alpha = tinta.value }
+}
+
+/** Lo que sale después de esperar: entra con un fundido. */
+@Composable
+fun Modifier.asoma(): Modifier {
+    val tinta = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { tinta.funde(1f, Movimiento.rapido()) }
     return graphicsLayer { alpha = tinta.value }
 }
 

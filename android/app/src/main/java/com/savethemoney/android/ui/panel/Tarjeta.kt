@@ -1,7 +1,13 @@
 package com.savethemoney.android.ui.panel
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +71,9 @@ import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.asoma
+import com.savethemoney.android.ui.movimiento.recuerdaPaso
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -103,7 +112,7 @@ class Cara(
 
 /**
  * El marco de una tarjeta: fondo, borde de su estado y cabecera. Al editar, lo de dentro no se toca y la cabecera lleva los
- * [mandos]; al ver, tocarla entera abre su sección con [onOpen].
+ * [mandos]; al ver, tocarla entera abre su sección con [onOpen]. [llega]: sus datos acaban de llegar y entran con un fundido.
  */
 @Composable
 fun Tarjeta(
@@ -112,6 +121,7 @@ fun Tarjeta(
     modifier: Modifier = Modifier,
     mandos: Mandos? = null,
     arrastrando: Boolean = false,
+    llega: Boolean = false,
     onOpen: (() -> Unit)? = null,
 ) {
     val tono = marco.tono
@@ -120,6 +130,9 @@ fun Tarjeta(
     val foco by toque.collectIsFocusedAsState()
     val escala by animateFloatAsState(if (pulsada && !sinMovimiento()) 0.98f else 1f, Movimiento.toque(), label = "pulsar")
     val anillo = Stm.tokens.foco
+    val acento = Stm.tokens.acento
+    val editando = recuerdaPaso(mandos != null && !arrastrando, Movimiento.normal(), soloTinta = true)
+    val levantada = recuerdaPaso(arrastrando, soloTinta = true)
     val abre = onOpen.takeIf { mandos == null }
     Column(
         modifier.graphicsLayer {
@@ -134,8 +147,11 @@ fun Tarjeta(
             .clip(StmShapes.tarjeta).background(if (pulsada) tono.relleno else tono.fondo)
             .let {
                 when {
-                    arrastrando -> it.border(3.dp, Stm.tokens.acento, StmShapes.tarjeta)
-                    mandos != null -> it.bordeDePuntos(tono.borde, 1.5.dp, 6.dp, 4.dp)
+                    mandos != null || editando.value > 0f || levantada.value > 0f ->
+                        it.bordeDePuntos(tono.borde, 1.5.dp, 6.dp, 4.dp) { editando.value }.drawWithContent {
+                            drawContent()
+                            if (levantada.value > 0f) contorno(acento, 3.dp, alfa = levantada.value)
+                        }
                     pulsada -> it.border(2.dp, tono.texto, StmShapes.tarjeta)
                     else -> it
                 }
@@ -144,12 +160,32 @@ fun Tarjeta(
             // Al editar, TalkBack termina una tarjeta antes de pasar a la de al lado.
             .semantics { isTraversalGroup = mandos != null }
             .padding(Dimens.rellenoTarjeta),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Cabecera(cara, marco, mandos, abre != null)
-        cara.contenido(this)
+        // Con otro tamaño, o al llegar los datos, lo de dentro se funde con lo nuevo. Lo que se va se queda como estaba.
+        val clave = marco.size to cara.tipo
+        val vistas = remember { HashMap<Pair<WidgetSize, TipoCara>, Dentro>() }
+        vistas[clave] = Dentro(cara, marco)
+        AnimatedContent(
+            clave, Modifier.fillMaxWidth().let { if (marco.grande) it else it.weight(1f) }.let { if (llega) it.asoma() else it },
+            transitionSpec = {
+                val tamano = initialState.first != targetState.first
+                val sale: FiniteAnimationSpec<Float> = if (sinMovimiento()) Movimiento.fundido() else if (tamano) tween(80) else Movimiento.rapido()
+                val entra: FiniteAnimationSpec<Float> = if (sinMovimiento()) Movimiento.fundido() else if (tamano) tween(160, 80) else Movimiento.rapido()
+                fadeIn(entra) togetherWith fadeOut(sale) using null
+            },
+            label = "dentro",
+        ) { cual ->
+            val dentro = if (cual == clave) Dentro(cara, marco) else vistas.getValue(cual)
+            Column(Modifier.fillMaxWidth().let { if (dentro.marco.grande) it else it.fillMaxHeight() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.seFunde(mandos != null, Movimiento.normal())) { Cabecera(dentro.cara, dentro.marco, mandos, abre != null) }
+                dentro.cara.contenido(this)
+            }
+        }
     }
 }
+
+/** Lo que enseña una tarjeta y cómo le cabe. */
+private class Dentro(val cara: Cara, val marco: Marco)
 
 @Composable
 private fun Cabecera(cara: Cara, marco: Marco, mandos: Mandos?, abre: Boolean) {
@@ -259,7 +295,10 @@ fun esqueletoVisible(): Boolean {
 
 /** El color de las barras de «Cargando», sin moverse ni brillar. */
 @Composable
-private fun colorEsqueleto(tono: Tono): Color = if (esqueletoVisible()) tono.esqueleto else Color.Transparent
+private fun colorEsqueleto(tono: Tono): Color {
+    val tinta = recuerdaPaso(esqueletoVisible(), soloTinta = true)
+    return tono.esqueleto.copy(alpha = tono.esqueleto.alpha * tinta.value)
+}
 
 @Composable
 private fun Barra(color: Color, modifier: Modifier, alto: Dp) = Box(modifier.height(alto).clip(StmShapes.grafico).background(color))
@@ -408,17 +447,17 @@ val WidgetSize.leido: Int
         WidgetSize.Large -> R.string.panel_dos_por_dos
     }
 
-private fun Modifier.bordeDePuntos(color: Color, grosor: Dp, trazo: Dp, hueco: Dp) = drawWithContent {
+private fun Modifier.bordeDePuntos(color: Color, grosor: Dp, trazo: Dp, hueco: Dp, alfa: () -> Float = { 1f }) = drawWithContent {
     drawContent()
-    contorno(color, grosor, PathEffect.dashPathEffect(floatArrayOf(trazo.toPx(), hueco.toPx())))
+    contorno(color, grosor, PathEffect.dashPathEffect(floatArrayOf(trazo.toPx(), hueco.toPx())), alfa = alfa())
 }
 
 /** Contorno de la tarjeta: por dentro del borde o, con [fuera], a esa distancia por fuera. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.contorno(color: Color, grosor: Dp, trazos: PathEffect? = null, fuera: Dp = 0.dp) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.contorno(color: Color, grosor: Dp, trazos: PathEffect? = null, fuera: Dp = 0.dp, alfa: Float = 1f) {
     val linea = grosor.toPx()
     val margen = linea / 2 - fuera.toPx()
     drawRoundRect(
         color, Offset(margen, margen), Size(size.width - margen * 2, size.height - margen * 2),
-        CornerRadius(24.dp.toPx() - margen), Stroke(linea, pathEffect = trazos),
+        CornerRadius(24.dp.toPx() - margen), Stroke(linea, pathEffect = trazos), alfa,
     )
 }

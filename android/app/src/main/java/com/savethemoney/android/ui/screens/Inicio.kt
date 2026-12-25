@@ -2,6 +2,7 @@ package com.savethemoney.android.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +35,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -65,13 +72,17 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Guardado
 import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.SeAbreSi
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.DialogoBorrar
 import com.savethemoney.android.ui.panel.DialogoNombre
 import com.savethemoney.android.ui.panel.Entorno
 import com.savethemoney.android.ui.panel.HojaAnadir
-import com.savethemoney.android.ui.panel.HojaDestino
 import com.savethemoney.android.ui.panel.HojaPaneles
 import com.savethemoney.android.ui.panel.HojaTarjeta
 import com.savethemoney.android.ui.panel.LocalEsqueletoYa
@@ -95,6 +106,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -105,10 +117,15 @@ private sealed interface Capa {
     data object Paneles : Capa
     data object Anadir : Capa
     data class Tarjeta(val id: String) : Capa
-    data class Destino(val id: String) : Capa
     data class Nombre(val panel: Dashboard) : Capa
     data class Borrar(val panel: Dashboard) : Capa
 }
+
+/** Lo que hace falta debajo de la última tarjeta para que también se vea encima de su hoja. */
+private val HUECO_DE_HOJA = 360.dp
+
+/** Se ha visto el panel cargando: al llegar los datos, las tarjetas se funden con ellos. */
+private var cargaba = false
 
 /** 04 Inicio: el panel de tarjetas de cada persona, para verlo y para editarlo. */
 @Composable
@@ -122,6 +139,16 @@ fun Pantalla04(nav: Nav) {
     var capa by remember { mutableStateOf<Capa?>(null) }
     var arrastrando by remember { mutableStateOf(false) }
     val resources = LocalResources.current
+    val vibra = recuerdaVibracion()
+    val llega = remember { cargaba }
+    SideEffect { cargaba = false }
+
+    // Dónde queda la rejilla dentro de lo que se desplaza.
+    var contenido by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var rejilla by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val abierta = (capa as? Capa.Tarjeta)?.id
+    val margen = with(LocalDensity.current) { 8.dp.toPx() }
+    val huecoAlCerrar by animateDpAsState(if (abierta != null) HUECO_DE_HOJA else 0.dp, Movimiento.reacomodo(), label = "hueco")
 
     // Algo que ha salido bien y hay que decir.
     var hecho by remember { mutableStateOf<String?>(null) }
@@ -132,7 +159,7 @@ fun Pantalla04(nav: Nav) {
     BackHandler(enabled = panel.isEditing, onBack = listo)
     // La edición también acaba sola, al pasar la app a segundo plano: sus hojas ya no valen.
     LaunchedEffect(panel.isEditing) {
-        if (!panel.isEditing && (capa is Capa.Anadir || capa is Capa.Tarjeta || capa is Capa.Destino)) capa = null
+        if (!panel.isEditing && (capa is Capa.Anadir || capa is Capa.Tarjeta)) capa = null
     }
     BackHandler(enabled = capa != null) { capa = null }
     // Presupuesto comparte el periodo que se mira: aquí vale el actual.
@@ -168,10 +195,12 @@ fun Pantalla04(nav: Nav) {
     StmScreen(
         scrollState = scroll,
         topBar = {
-            if (panel.isEditing) CabeceraEdicion(panel.current.name, listo) else CabeceraPanel(panel, { capa = Capa.Paneles }) { capa = Capa.Nombre(panel.current) }
+            Box(Modifier.seFunde(panel.isEditing, Movimiento.normal())) {
+                if (panel.isEditing) CabeceraEdicion(panel.current.name, listo) else CabeceraPanel(panel, { capa = Capa.Paneles }) { capa = Capa.Nombre(panel.current) }
+            }
         },
-        destino = if (panel.isEditing) null else Destino(Tab.Panel, nav),
-        bottomBar = if (panel.isEditing) {
+        destino = Destino(Tab.Panel, nav),
+        acciones = if (panel.isEditing) {
             { BarraEdicion(panel) { capa = Capa.Anadir } }
         } else null,
         // El error al cambiar el nombre o al borrar sale en su diálogo.
@@ -179,7 +208,12 @@ fun Pantalla04(nav: Nav) {
             {
                 Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     if (conDeshacer) {
-                        Snackbar(it, stringResource(R.string.comun_deshacer), Iconos.circleCheck) { action.run { panel.undoMove() } }
+                        Snackbar(it, stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
+                            action.run {
+                                panel.undoMove()
+                                vibra(Vibra.Leve)
+                            }
+                        }
                     } else {
                         Snackbar(it, icon = Iconos.circleCheck.takeIf { _ -> it == hecho })
                     }
@@ -199,48 +233,75 @@ fun Pantalla04(nav: Nav) {
                     // La nueva va al final: se baja a verla.
                     scope.launch {
                         repeat(2) { withFrameNanos {} }
-                        scroll.animateScrollTo(scroll.maxValue)
+                        scroll.animateScrollTo(scroll.maxValue, Movimiento.reacomodo())
                     }
                 }, { scope.launch { scroll.scrollTo(0) } }) { action.run(it) }
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
-            if (panel.isEditing) {
-                Ayuda(stringResource(if (arrastrando) R.string.panel_suelta_la_tarjeta_en_el_hueco else R.string.panel_manten_pulsada_una_tarjeta))
-            } else {
-                Avisos(finance, panel, recarga.busy, { recarga.run { finance.load() } }) { recarga.run { panel.retry() } }
+        Column(Modifier.onGloballyPositioned { contenido = it }) {
+            SeAbreSi(panel.isEditing) {
+                val texto = stringResource(if (arrastrando) R.string.panel_suelta_la_tarjeta_en_el_hueco else R.string.panel_manten_pulsada_una_tarjeta)
+                Ayuda(texto, Modifier.padding(bottom = Dimens.separacion).seFunde(texto))
             }
-            if (panel.current.visible.isEmpty() && !panel.isEditing) {
-                PanelVacio(panel.canEdit, {
-                    panel.startEditing()
-                    capa = Capa.Anadir
-                }) {
-                    panel.startEditing()
-                    panel.fill(DashboardModel.starterWidgets())
+            Avisos(finance, panel, recarga.busy, { recarga.run { finance.load() } }) { recarga.run { panel.retry() } }
+            val vacio = panel.current.visible.isEmpty() && !panel.isEditing
+            Box(Modifier.onGloballyPositioned { rejilla = it }.seFunde(if (vacio) null else panel.current.id, Movimiento.normal())) {
+                if (vacio) {
+                    PanelVacio(panel.canEdit, {
+                        panel.startEditing()
+                        capa = Capa.Anadir
+                    }) {
+                        panel.startEditing()
+                        panel.fill(DashboardModel.starterWidgets())
+                    }
+                } else {
+                    val entorno = Entorno(finance, nav, panel.status == DashboardModel.Status.Loading) { recarga.run { finance.load() } }
+                    key(panel.current.id) {
+                        Rejilla(panel, scroll, entorno, llega, { arrastrando = it }, abierta, { alto ->
+                            // Con la hoja puesta, el panel se mueve para que la tarjeta se vea encima.
+                            val desde = contenido?.takeIf { it.isAttached }
+                            val hasta = rejilla?.takeIf { it.isAttached }
+                            if (desde != null && hasta != null) {
+                                scroll.animateScrollTo((desde.localPositionOf(hasta, Offset.Zero).y + alto - margen).roundToInt().coerceAtLeast(0), Movimiento.reacomodo())
+                            }
+                        }) { capa = Capa.Tarjeta(it) }
+                    }
                 }
-            } else {
-                val entorno = Entorno(finance, nav, panel.status == DashboardModel.Status.Loading) { recarga.run { finance.load() } }
-                Box(Modifier.seFunde(panel.current.id, Movimiento.normal())) { Rejilla(panel, scroll, entorno, { arrastrando = it }) { capa = Capa.Tarjeta(it) } }
             }
+            // Al cerrar la hoja se va poco a poco: el panel no da un salto.
+            Spacer(Modifier.height(if (abierta != null) HUECO_DE_HOJA else huecoAlCerrar.coerceAtLeast(0.dp)))
         }
     }
 }
 
 @Composable
-private fun Rejilla(panel: DashboardModel, scroll: ScrollState, entorno: Entorno, onDragging: (Boolean) -> Unit, onMenu: (String) -> Unit) =
-    RejillaPanel(panel.current.visible, scroll, if (panel.isEditing) panel::move else null, onDragging) { widget, grande, arrastrada, modifier ->
-        val kind = widget.known ?: return@RejillaPanel
-        val ficha = kind.ficha
-        val marco = marco(widget, panel.current.visible, grande)
-        val cara = kind.cara(marco, entorno)
-        Tarjeta(
-            cara, marco, modifier,
-            mandos = if (panel.isEditing) Mandos(stringResource(ficha.titulo)) { onMenu(widget.id) } else null,
-            arrastrando = arrastrada,
-            onOpen = { cara.abre?.let(entorno.nav::go) ?: ficha.abrir(entorno.nav) },
-        )
-    }
+private fun Rejilla(
+    panel: DashboardModel,
+    scroll: ScrollState,
+    entorno: Entorno,
+    llega: Boolean,
+    onDragging: (Boolean) -> Unit,
+    abierta: String?,
+    alCambiar: suspend (Float) -> Unit,
+    onMenu: (String) -> Unit,
+) = RejillaPanel(panel.current.visible, scroll, if (panel.isEditing) panel::move else null, onDragging, abierta, alCambiar) { widget, grande, arrastrada, modifier ->
+    val kind = widget.known ?: return@RejillaPanel
+    val ficha = kind.ficha
+    val visibles = panel.current.visible
+    // La que se quita ya no está entre las visibles: se apaga como estaba.
+    val ultimo = remember { arrayOfNulls<Marco>(1) }
+    val marco = ultimo[0].takeIf { visibles.none { it.id == widget.id } } ?: marco(widget, visibles, grande)
+    ultimo[0] = marco
+    val cara = kind.cara(marco, entorno)
+    Tarjeta(
+        cara, marco, modifier,
+        mandos = if (panel.isEditing) Mandos(stringResource(ficha.titulo)) { onMenu(widget.id) } else null,
+        arrastrando = arrastrada,
+        llega = llega,
+        onOpen = { cara.abre?.let(entorno.nav::go) ?: ficha.abrir(entorno.nav) },
+    )
+}
 
 /** El sitio de una tarjeta entre las [visibles] de su panel. */
 private fun marco(widget: DashboardWidget, visibles: List<DashboardWidget>, grande: Boolean): Marco {
@@ -260,6 +321,7 @@ fun PanelAbriendo(finance: FinanceModel?) {
     val scroll = rememberScrollState()
     // Se espera una vez por todas: si al llegar los paneles cambian las tarjetas, las barras no vuelven a apagarse.
     val visible = esqueletoVisible()
+    SideEffect { cargaba = true }
     StmScreen(
         scrollState = scroll,
         topBar = {
@@ -349,45 +411,57 @@ private fun CabeceraEdicion(nombre: String, onListo: () -> Unit) = Row(
 }
 
 @Composable
-private fun BarraEdicion(panel: DashboardModel, onAnadir: () -> Unit) = Row(
-    Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.weight(1f), icono = Iconos.plus)
-    BotonIcono(Iconos.undo2, stringResource(R.string.comun_deshacer), panel::undo, tipo = TipoBoton.Tarjeta, enabled = panel.canUndo)
+private fun BarraEdicion(panel: DashboardModel, onAnadir: () -> Unit) {
+    val vibra = recuerdaVibracion()
+    Row(
+        // Las tarjetas pasan por debajo.
+        Modifier.fillMaxWidth().background(Stm.colors.surface).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.weight(1f), icono = Iconos.plus)
+        BotonIcono(Iconos.undo2, stringResource(R.string.comun_deshacer), {
+            vibra(Vibra.Leve)
+            panel.undo()
+        }, tipo = TipoBoton.Tarjeta, enabled = panel.canUndo)
+    }
 }
 
 @Composable
-private fun Ayuda(texto: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Ayuda(texto: String, modifier: Modifier) = Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     StmIcon(Iconos.info, Stm.tokens.texto2, size = 18.dp)
     // Dos líneas siempre: si cambia de alto al arrastrar, salta toda la rejilla.
     Text(texto, Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2, minLines = 2)
 }
 
-/** Lo que hay que saber antes de mirar las cifras: que son viejas, que algo no está guardado o que están ocultas. */
+/** Lo que hay que saber antes de mirar las cifras: que son viejas, que algo no está guardado o que están ocultas. Al editar, nada. */
 @Composable
 private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolean, onRecargar: () -> Unit, onGuardar: () -> Unit) {
     val reintentar = stringResource(R.string.comun_reintentar)
     val fallo = finance.error
-    AvisoDatosViejos(finance, fallo, ocupado, onRecargar)
+    val viendo = !panel.isEditing
+    val hueco = Modifier.padding(bottom = Dimens.separacion)
+    AvisoDatosViejos(finance, fallo.takeIf { viendo }, ocupado, onRecargar, hueco)
     // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
-    val fallaPanel = panel.error.takeIf { panel.status == DashboardModel.Status.Failed }
-    if (fallaPanel != null && fallo == null) Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, fallaPanel), reintentar, !ocupado, onClick = onRecargar)
-    panel.unsaved?.reason?.let { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it.message), reintentar, !ocupado, onClick = onGuardar) }
-    if (Vista.incognito) Aviso(Iconos.eyeOff, stringResource(R.string.panel_importes_ocultos), stringResource(R.string.panel_mostrar), borde = false) { Vista.setIncognito(false) }
+    val fallaPanel = panel.error.takeIf { viendo && fallo == null && panel.status == DashboardModel.Status.Failed }
+    SeAbre(fallaPanel) { Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, it), reintentar, hueco, !ocupado, onClick = onRecargar) }
+    SeAbre(panel.unsaved?.reason?.message.takeIf { viendo }) { Aviso(Iconos.circleAlert, stringResource(R.string.panel_sin_guardar, it), reintentar, hueco, !ocupado, onClick = onGuardar) }
+    SeAbreSi(viendo && Vista.incognito) {
+        Aviso(Iconos.eyeOff, stringResource(R.string.panel_importes_ocultos), stringResource(R.string.panel_mostrar), hueco, borde = false) { Vista.setIncognito(false) }
+    }
 }
 
-/** La última recarga falló, con [fallo], y lo que se ve es de antes. Si nunca hubo datos no sale. */
+/** La última recarga falló, con [fallo], y lo que se ve es de antes. Si nunca hubo datos no sale. Se cierra al volver la conexión. */
 @Composable
-internal fun AvisoDatosViejos(finance: FinanceModel, fallo: String?, ocupado: Boolean, onRecargar: () -> Unit) {
-    val cuando = finance.loadedAt
-    if (fallo == null || cuando == null) return
-    val sinRed = fallo == AppError.Network.message
-    Aviso(
-        if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
-        if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$fallo ${stringResource(R.string.panel_datos_de, momento(cuando))}",
-        stringResource(R.string.comun_reintentar), !ocupado, onClick = onRecargar,
-    )
+internal fun AvisoDatosViejos(finance: FinanceModel, fallo: String?, ocupado: Boolean, onRecargar: () -> Unit, modifier: Modifier = Modifier) {
+    val viejos = finance.loadedAt?.let { cuando -> fallo?.let { it to cuando } }
+    SeAbre(viejos) { (porQue, cuando) ->
+        val sinRed = porQue == AppError.Network.message
+        Aviso(
+            if (sinRed) Iconos.wifiOff else Iconos.circleAlert,
+            if (sinRed) stringResource(R.string.panel_sin_conexion_datos_de, momento(cuando)) else "$porQue ${stringResource(R.string.panel_datos_de, momento(cuando))}",
+            stringResource(R.string.comun_reintentar), modifier, !ocupado, onClick = onRecargar,
+        )
+    }
 }
 
 /** «hoy a las 14:05» o «el 3 nov a las 14:05». */
@@ -398,10 +472,10 @@ private fun momento(t: LocalDateTime): String {
 }
 
 @Composable
-private fun Aviso(icono: Icono, texto: String, accion: String, enabled: Boolean = true, borde: Boolean = true, onClick: () -> Unit) {
+private fun Aviso(icono: Icono, texto: String, accion: String, modifier: Modifier = Modifier, enabled: Boolean = true, borde: Boolean = true, onClick: () -> Unit) {
     val t = Stm.tokens
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.zonaTactil).clip(StmShapes.interior).background(t.superficie)
+        modifier.fillMaxWidth().heightIn(min = Dimens.zonaTactil).clip(StmShapes.interior).background(t.superficie)
             .let { if (borde) it.border(1.dp, t.bordeControl, StmShapes.interior) else it }.padding(start = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -460,40 +534,32 @@ private fun BoxScope.CapaPanel(
             HojaAnadir(
                 visibles.mapNotNull { it.known }.toSet(),
                 onAdd = { kind ->
-                    cierra()
-                    if (panel.add(kind)) onAnadida() else panel.notice = lleno
+                    if (panel.add(kind)) {
+                        panel.current.visible.lastOrNull()?.let { Guardado.apunta(it.id) }
+                        onAnadida()
+                    } else {
+                        panel.notice = lleno
+                    }
                 },
                 onDismiss = cierra,
             )
         }
         is Capa.Tarjeta -> {
+            // Lo último que se vio de ella: al quitarla, la hoja se cierra como estaba.
+            val vista = remember(capa) { arrayOfNulls<Triple<DashboardWidget, Int, Int>>(1) }
             val puesto = visibles.indexOfFirst { it.id == capa.id }
-            val widget = visibles.getOrNull(puesto)
-            val kind = widget?.known
-            if (kind == null) {
-                LaunchedEffect(capa) { cierra() }
-                return
-            }
+            if (puesto >= 0) vista[0] = Triple(visibles[puesto], puesto, visibles.size)
+            val (widget, suyo, total) = vista[0] ?: return LaunchedEffect(capa) { cierra() }
             HojaTarjeta(
-                stringResource(kind.ficha.titulo), widget, puesto, visibles.size, hayOtroPanel = panel.all.size > 1,
+                widget.known?.let { stringResource(it.ficha.titulo) }.orEmpty(), widget, suyo, total,
+                destinos = panel.all.filter { it.id != panel.current.id }, yaNoEsta = puesto < 0,
                 onSize = { panel.resize(widget.id, it) },
                 onMove = { panel.move(widget.id, it) },
-                onPasar = { abre(Capa.Destino(widget.id)) },
-                onQuitar = {
-                    cierra()
-                    panel.remove(widget.id)
-                },
+                onPasar = { destino -> hace { panel.moveToPanel(widget.id, destino.id) } },
+                onQuitar = { panel.remove(widget.id) },
                 onDismiss = cierra,
             )
         }
-        is Capa.Destino -> HojaDestino(
-            panel.all.filter { it.id != panel.current.id },
-            onPick = { destino ->
-                cierra()
-                hace { panel.moveToPanel(capa.id, destino.id) }
-            },
-            onDismiss = cierra,
-        )
         is Capa.Borrar -> DialogoBorrar(
             capa.panel, ocupado, error,
             onDelete = {

@@ -58,6 +58,8 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.cuantasBarras
 import com.savethemoney.android.ui.conEuroPegado
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.asoma
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.EstadoTarjeta
@@ -108,7 +110,8 @@ fun Pantalla57(nav: Nav, inicial: ComparisonFilter) {
         },
         destino = Destino(Tab.Mas, nav),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
+        val cual = if (c != null) "lista" else if (estado == EstadoTarjeta.Vacia) "vacia" else "carga"
+        Column(Modifier.seFunde(cual, Movimiento.normal(), vista = "comparar"), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             when {
                 c != null -> {
                     AvisoDatosViejos(finance, finance.error ?: tracking.comparisonError, recarga.busy, reintenta)
@@ -120,12 +123,13 @@ fun Pantalla57(nav: Nav, inicial: ComparisonFilter) {
                     Grafico(c, filtro, textos)
                     if (filtro == ComparisonFilter.Both) Resumen(c, textos) else if (textos.comparado) DondeCambia(c.side(filtro), textos)
                 }
-                estado == EstadoTarjeta.Cargando || recarga.busy -> CargandoComparacion()
+                // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
+                estado == EstadoTarjeta.Cargando && !recarga.busy -> CargandoComparacion()
                 estado == EstadoTarjeta.Vacia -> Recado(
                     Iconos.chartColumn, stringResource(R.string.comparar_aun_no_hay), faltaUnMes(finance), stringResource(R.string.comparar_anadir_gasto),
                 ) { nav.go(Route.FormMovimiento()) }
                 else -> Recado(
-                    Iconos.circleAlert, stringResource(R.string.comparar_no_llega), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), reintenta,
+                    Iconos.circleAlert, stringResource(R.string.comparar_no_llega), stringResource(R.string.prestado_revisa_la_conexion), stringResource(R.string.comun_reintentar), recarga, reintenta,
                 )
             }
         }
@@ -216,8 +220,8 @@ private fun Resumen(c: Comparison, textos: TextosComparar) = Lista(textos.ahora.
 private fun CargandoComparacion() {
     if (!esqueletoVisible()) return
     val lee = stringResource(R.string.comun_cargando)
-    Box(Modifier.fillMaxWidth().height(300.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee })
-    StmCard {
+    Box(Modifier.asoma().fillMaxWidth().height(300.dp).clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee })
+    StmCard(Modifier.asoma().fillMaxWidth()) {
         repeat(3) {
             Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).height(20.dp).clip(StmShapes.grafico).background(Stm.tokens.rellenoFuerte))
         }

@@ -64,6 +64,7 @@ import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.TicQueSeDibuja
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.asoma
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.Hoja
@@ -432,7 +433,7 @@ fun CargandoLista() {
     val lee = stringResource(R.string.comun_cargando)
     val barra = Stm.tokens.rellenoFuerte
     Column(
-        Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee }.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.asoma().fillMaxWidth().clip(StmShapes.tarjeta).background(Stm.tokens.superficie).semantics { contentDescription = lee }.padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         repeat(5) {
             Row(Modifier.fillMaxWidth().height(60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
