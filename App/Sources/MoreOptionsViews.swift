@@ -2,8 +2,95 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Más opciones. En iPhone también da paso a lo que no cabe en la barra inferior.
+#if os(iOS)
+/// «Más»: las secciones que no están en la barra de navegación. Los ajustes, en el botón de arriba.
 struct MoreView: View {
+    let profile: Profile
+    let household: Household
+
+    @Environment(FinanceModel.self) private var finance
+    @Environment(PlanningModel.self) private var planning
+    @Environment(LoanModel.self) private var loans
+    @Environment(CircleModel.self) private var circles
+    @Environment(TrackingModel.self) private var tracking
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Spacing.s12) {
+                ForEach(AppSection.moreGroups, id: \.self) { SectionLinks(sections: $0, detail: detail, destination: screen) }
+            }
+            .pageLayout()
+        }
+        .background(Palette.fondo)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        // Solo sale en el botón «Atrás» de lo que se abre.
+        .navigationTitle(AppSection.more.title)
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: tracking.comparisonSource(finance)) { await tracking.loadComparison(tracking.comparisonSource(finance)) }
+    }
+
+    private var header: some View {
+        HStack(spacing: Spacing.s8) {
+            Text(AppSection.more.title).textStyle(.titulo).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Spacing.s8)
+            NavigationLink { screen(for: .settings) } label: { Label(AppSection.settings.title, systemImage: AppSection.settings.systemImage) }
+                .buttonStyle(CircleButtonStyle())
+        }
+        .padding(.horizontal, Spacing.s16)
+        .padding(.top, Spacing.s8)
+        .frame(minHeight: 56)
+        .background(Palette.fondo)
+    }
+
+    private func detail(_ section: AppSection) -> String {
+        switch section {
+        case .subscriptions: planning.subscriptions.summary(on: planning.day)
+        case .loans: loans.detail
+        case .goals: savings
+        case .compare: comparison
+        case .cashFlow: String(localized: "De dónde viene y a dónde va")
+        case .budget: String(localized: "Por categorías")
+        case .creditCards: String(localized: "Límites y próximos cargos")
+        case .netWorth: String(localized: "Lo que tienes y lo que debes")
+        case .household: String(localized: "Miembros e invitaciones")
+        default: ""
+        }
+    }
+
+    /// «2 metas · 2 juntas».
+    private var savings: String {
+        let goals = planning.goals.filter { !$0.isArchived }.count, shared = circles.active.count
+        let parts = [goals > 0 ? String(localized: "\(goals) metas") : nil, shared > 0 ? String(localized: "\(shared) juntas") : nil].compactMap { $0 }
+        return parts.isEmpty ? WidgetKind.savings.detail : parts.joined(separator: " · ")
+    }
+
+    /// «5 % más que en noviembre», si ya hay con qué comparar.
+    private var comparison: String {
+        guard case .ready(let comparison) = Comparison.state(tracking, finance: finance) else { return WidgetKind.compare.detail }
+        let short = ComparisonTexts(comparison: comparison, filter: .expense).short
+        return "\(short.amount) \(short.what)"
+    }
+
+    @ViewBuilder
+    private func screen(for section: AppSection) -> some View {
+        switch section {
+        case .subscriptions: SubscriptionsView()
+        case .loans: LoansView()
+        case .goals: SavingsView()
+        case .compare: CompareView()
+        case .cashFlow: CashFlowView()
+        case .budget: BudgetView()
+        case .creditCards: CreditCardsView()
+        case .netWorth: NetWorthView()
+        case .household: HouseholdView(profile: profile, household: household)
+        default: SettingsView(profile: profile, household: household)
+        }
+    }
+}
+#endif
+
+/// Ajustes: apariencia, avisos, categorías, datos y sesión.
+struct SettingsView: View {
     let profile: Profile
     let household: Household
 
@@ -12,6 +99,7 @@ struct MoreView: View {
     @Environment(PlanningModel.self) private var planning
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
+    @Environment(LoanModel.self) private var loans
     @AppStorage(LocalReminders.enabledKey) private var remindersEnabled = true
     @AppStorage(LocalBudgetAlerts.enabledKey) private var budgetAlertsEnabled = true
     @AppStorage(HabitSettings.logReminderKey) private var logReminder: HabitSettings.LogReminder = .off
@@ -25,62 +113,6 @@ struct MoreView: View {
 
     var body: some View {
         List {
-            #if os(iOS)
-            Section {
-                NavigationLink {
-                    HouseholdView(profile: profile, household: household)
-                } label: {
-                    Label("Hogar: \(household.name)", systemImage: AppSection.household.systemImage)
-                }
-                NavigationLink {
-                    CreditCardsView()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(AppSection.creditCards.title)
-                            Text("Próximo cargo, límite y compras a plazos")
-                                .font(Typography.footnote)
-                                .foregroundStyle(Palette.labelSecondary)
-                        }
-                    } icon: {
-                        Image(systemName: AppSection.creditCards.systemImage)
-                    }
-                }
-                NavigationLink {
-                    RecurringView()
-                } label: {
-                    Label(AppSection.subscriptions.title, systemImage: AppSection.subscriptions.systemImage)
-                }
-                NavigationLink {
-                    InvestmentsView()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(AppSection.investments.title)
-                            Text("Cartera y aportaciones automáticas")
-                                .font(Typography.footnote)
-                                .foregroundStyle(Palette.labelSecondary)
-                        }
-                    } icon: {
-                        Image(systemName: AppSection.investments.systemImage)
-                    }
-                }
-            }
-            Section("Seguimiento") {
-                ForEach([AppSection.netWorth, .reports, .creditScore]) { section in
-                    NavigationLink {
-                        switch section {
-                        case .netWorth: NetWorthView()
-                        case .reports: ReportsView()
-                        default: CreditScoreView()
-                        }
-                    } label: {
-                        Label(section.title, systemImage: section.systemImage)
-                    }
-                }
-            }
-            #endif
-
             Section {
                 Picker("Tema", selection: themeBinding) {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -106,18 +138,19 @@ struct MoreView: View {
             Section {
                 Toggle("Avisos de pagos fijos", isOn: $remindersEnabled)
                     .onChange(of: remindersEnabled) { _, _ in
-                        // Apaga (o vuelve a encender) todos: pagos fijos, tarjetas y aportaciones.
+                        // Apaga (o vuelve a encender) todos: pagos fijos, tarjetas, aportaciones y préstamos.
                         Task {
                             await planning.reschedule()
                             await investments.reschedule()
                             await cards.reschedule()
+                            await loans.reschedule()
                         }
                     }
                 Toggle("Avisos de límites del presupuesto", isOn: $budgetAlertsEnabled)
             } header: {
                 Text("Avisos")
             } footer: {
-                Text("Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta o aportación, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa.")
+                Text("Los lanza este dispositivo: antes de cada pago fijo, cargo de tarjeta, aportación o devolución de un préstamo, y cuando una categoría o grupo del presupuesto llega al 80 % o se pasa.")
             }
 
             Section {
@@ -141,7 +174,7 @@ struct MoreView: View {
                 NavigationLink {
                     CategoriesView()
                 } label: {
-                    Label("Categorías del hogar", systemImage: "tag")
+                    Label("Tus categorías", systemImage: "tag")
                 }
             }
 
@@ -170,7 +203,7 @@ struct MoreView: View {
                         .foregroundStyle(Palette.negativeText)
                 }
             } footer: {
-                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
+                Text("Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.")
             }
 
             Section {
@@ -184,7 +217,7 @@ struct MoreView: View {
             DeleteAccountSection()
         }
         .brandBackground()
-        .navigationTitle("Más opciones")
+        .navigationTitle("Ajustes")
         .sheet(isPresented: $resetting) { ResetHouseholdView(household: household) }
     }
 
@@ -246,8 +279,9 @@ enum ExportFiles {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    static func write(_ data: Data, named name: String) throws -> URL {
-        clear()
+    /// `keeping`: no borra lo que ya hay, para exportar dos ficheros a la vez.
+    static func write(_ data: Data, named name: String, keeping: Bool = false) throws -> URL {
+        if !keeping { clear() }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name)
         // En macOS escribir con protección completa falla (EPERM); allí sólo queda el borrado de la carpeta.

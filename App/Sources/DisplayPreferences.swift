@@ -2,7 +2,7 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Opciones de vista que se guardan en este dispositivo (Más opciones > Vista).
+/// Opciones de vista que se guardan en este dispositivo (Ajustes > Vista).
 enum DisplayPreferences {
     static let incognitoKey = "stm.display.incognito"
     static let roundKey = "stm.display.roundUnits"
@@ -19,16 +19,23 @@ enum DisplayPreferences {
 struct MoneyDisplayModifier: ViewModifier {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
     @AppStorage(DisplayPreferences.roundKey) private var round = false
+    @Environment(SessionModel.self) private var session
 
     func body(content: Content) -> some View {
         // Se aplica antes de pintar el contenido de esta pasada.
         DisplayPreferences.apply(incognito: incognito, round: round)
         return content
             .id("\(incognito)-\(round)")
+            .onChange(of: incognito) {
+                Task {
+                    // Los avisos llevan el importe escrito.
+                    if incognito { await LocalReminders.hideAmounts() } else { await session.models?.rescheduleLoaded() }
+                }
+            }
     }
 }
 
-/// Botón del ojo para el modo incógnito: en la barra del Resumen.
+/// Botón del ojo para el modo incógnito: en la barra del panel, en Mac.
 struct IncognitoButton: View {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
 
@@ -43,7 +50,7 @@ struct IncognitoButton: View {
     }
 }
 
-/// Sección «Vista» de Más opciones.
+/// Sección «Vista» de Ajustes.
 struct DisplayOptionsSection: View {
     @AppStorage(DisplayPreferences.incognitoKey) private var incognito = false
     @AppStorage(DisplayPreferences.roundKey) private var round = false
@@ -59,7 +66,7 @@ struct DisplayOptionsSection: View {
         } header: {
             Text("Vista")
         } footer: {
-            Text("Sólo en este dispositivo. El modo incógnito también se activa con el ojo del Resumen; los PDF y CSV llevan siempre los importes completos.")
+            Text("Sólo en este dispositivo. El modo incógnito también se activa desde el Panel; los PDF y CSV llevan siempre los importes completos.")
         }
     }
 }

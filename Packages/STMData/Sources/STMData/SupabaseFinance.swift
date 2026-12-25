@@ -246,6 +246,29 @@ extension SupabaseBackend: FinanceService {
 
     static let movementAmountColumns = "id,account_id,booked_on,amount_minor"
 
+    public func hasMovements(in householdId: UUID, before day: CalendarDay, transferCategoryIds: Set<UUID>) async throws -> Bool {
+        let rows: [[String: UUID]] = try await mapped {
+            try await client.from("transactions")
+                .select("id")
+                .eq("household_id", value: householdId.uuidString)
+                .eq("excluded", value: false)
+                .lt("booked_on", value: day.iso)
+                .or(Self.countedFilter(transferCategoryIds))
+                .limit(1)
+                .execute()
+                .value
+        }
+        return !rows.isEmpty
+    }
+
+    /// Lo que va dentro de `or=(…)` para dejar solo lo que cuenta en los informes: lo que tiene una categoría que no es de
+    /// transferencia y lo que no tiene ninguna, salvo las transferencias enlazadas. Lo sin categoría va aparte porque un
+    /// `not.in` descarta los nulos.
+    static func countedFilter(_ transferCategoryIds: Set<UUID>) -> String {
+        let ids = transferCategoryIds.map { $0.uuidString.lowercased() }.sorted().joined(separator: ",")
+        return "and(category_id.is.null,transfer_id.is.null)," + (ids.isEmpty ? "category_id.not.is.null" : "category_id.not.in.(\(ids))")
+    }
+
     private func download<Row: Decodable & Sendable & AccountAmount & Identifiable>(
         _ columns: String, in householdId: UUID
     ) async throws -> [Row] where Row.ID == UUID {
@@ -362,7 +385,7 @@ private struct BalanceRow: Decodable {
     }
 }
 
-private struct IdRow: Decodable {
+struct IdRow: Decodable {
     var id: UUID
 }
 

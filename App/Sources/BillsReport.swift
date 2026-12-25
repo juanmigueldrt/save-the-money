@@ -2,7 +2,7 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Cuentas a pagar del mes según los pagos fijos, con vista previa y PDF para compartir o imprimir.
+/// Los gastos del mes, los mismos que en Pagos, con vista previa y PDF para compartir o imprimir.
 struct BillsReportView: View {
     @Environment(SessionModel.self) private var session
     @Environment(FinanceModel.self) private var finance
@@ -11,16 +11,24 @@ struct BillsReportView: View {
     @State private var pdf: URL?
     @State private var error: String?
 
-    private var month: MonthKey { MonthKey(CalendarDay()).adding(months: monthOffset) }
-    private var bills: MonthlyBills { MonthlyBills(series: planning.series, month: month, accounts: finance.accounts) }
+    private var bills: MonthlyBills {
+        MonthlyBills(schedule: planning.schedule, month: MonthKey(planning.day).adding(months: monthOffset), accounts: finance.accounts)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 CapsuleSegmented(String(localized: "Mes"), selection: $monthOffset, options: [0, 1]) { $0 == 0 ? String(localized: "Este mes") : String(localized: "El mes que viene") }
 
-                BillsSummary(bills: bills, today: CalendarDay())
-                    .card()
+                // Sin los cargos, lo ya pagado parecería vencido.
+                if planning.isLoaded {
+                    BillsSummary(bills: bills, showsOpen: monthOffset == 0).card()
+                } else if let failure = planning.loadError {
+                    ErrorText(message: failure)
+                    Button("Reintentar") { Task { await planning.load() } }.buttonStyle(PillButtonStyle.secondary).disabled(planning.isLoading)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
 
                 if let pdf {
                     ShareLink(item: pdf) {
@@ -30,7 +38,7 @@ struct BillsReportView: View {
                 } else {
                     Button("Crear PDF") { makePDF() }
                         .buttonStyle(PrimaryButtonStyle())
-                        .disabled(bills.lines.isEmpty)
+                        .disabled(!planning.isLoaded || bills.lines.isEmpty)
                 }
                 ErrorText(message: error)
                 Text("Salen los cargos de suscripciones y gastos esenciales que tienes en Pagos fijos. El PDF se crea en este dispositivo.")
@@ -41,8 +49,7 @@ struct BillsReportView: View {
         }
         .background(Palette.bgGrouped)
         .navigationTitle("Pagos del mes")
-        .onChange(of: monthOffset) { _, _ in pdf = nil }
-        .onChange(of: planning.series) { _, _ in pdf = nil }
+        .onChange(of: bills) { _, _ in pdf = nil }
     }
 
     private func makePDF() {
@@ -50,7 +57,7 @@ struct BillsReportView: View {
         do {
             // El nombre del hogar abierto, al día aunque se haya cambiado después de crear los modelos.
             let name = if case .ready(_, let household) = session.state { household.name } else { finance.household.name }
-            pdf = try BillsPDF.render(bills, householdName: name, today: CalendarDay())
+            pdf = try BillsPDF.render(bills, householdName: name, today: planning.day)
         } catch {
             self.error = String(localized: "No se ha podido crear el PDF.")
         }
@@ -60,7 +67,8 @@ struct BillsReportView: View {
 /// Resumen en pantalla de lo que hay que pagar.
 struct BillsSummary: View {
     let bills: MonthlyBills
-    let today: CalendarDay
+    /// Lo que queda por pagar: solo en el mes en curso.
+    let showsOpen: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
@@ -68,8 +76,8 @@ struct BillsSummary: View {
             Text(bills.total.formatted())
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
-            if MonthKey(today) == bills.month {
-                Text("Quedan \(bills.pending(from: today).formatted()) por pagar")
+            if showsOpen {
+                Text("Quedan \(bills.open.formatted()) por pagar")
                     .font(Typography.subheadline)
                     .foregroundStyle(Palette.labelSecondary)
             }
@@ -87,9 +95,12 @@ struct BillsSummary: View {
                             .foregroundStyle(Palette.labelSecondary)
                     }
                     Spacer()
-                    Text(line.amount.formatted())
-                        .font(Typography.subheadlineEmphasis)
-                        .foregroundStyle(line.due < today ? Palette.labelSecondary : Palette.label)
+                    VStack(alignment: .trailing, spacing: Spacing.s8) {
+                        Text(line.amount.formatted())
+                            .font(Typography.subheadlineEmphasis)
+                            .foregroundStyle(Palette.label)
+                        PaymentStatusTag(status: line.status)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -123,7 +134,7 @@ struct BillsPDFPage: View {
                 ForEach(bills.lines) { line in
                     Divider().overlay(Palette.separator)
                     row(day: line.due.longTitle, name: line.name, account: line.accountName ?? "",
-                        amount: line.amount.formatted(), paid: "☐", header: false)
+                        amount: line.amount.formatted(), paid: line.status == .paid ? "checkmark.square" : "square", header: false)
                 }
             }
 
@@ -153,13 +164,14 @@ struct BillsPDFPage: View {
         .environment(\.colorScheme, .light)
     }
 
+    /// `paid`: el título de la columna o, en las filas, el símbolo de su casilla.
     private func row(day: String, name: String, account: String, amount: String, paid: String, header: Bool) -> some View {
         HStack(spacing: Spacing.s8) {
             Text(day).frame(width: 96, alignment: .leading)
             Text(name).frame(maxWidth: .infinity, alignment: .leading)
             Text(account).frame(width: 110, alignment: .leading)
             Text(amount).frame(width: 84, alignment: .trailing)
-            Text(paid).frame(width: 48, alignment: .center)
+            (header ? Text(paid) : Text(Image(systemName: paid))).frame(width: 48, alignment: .center)
         }
         .font(header ? Typography.footnote.weight(.medium) : Typography.subheadline)
         .foregroundStyle(header ? Palette.labelSecondary : Palette.label)

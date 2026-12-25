@@ -2,58 +2,69 @@ import SwiftUI
 import STMCore
 import STMUI
 
-/// Secciones de la app. En iPhone son pestañas; en Mac, la barra lateral.
+/// Secciones de la app. En iPhone, cuatro son pestañas y el resto se abre desde Más; en Mac, la barra lateral.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case summary, movements, creditCards, budget, cashFlow, netWorth, reports, subscriptions, goals, investments, creditScore, household, more
+    case summary, movements, creditCards, budget, cashFlow, netWorth, compare, reports, payments, subscriptions, loans, goals, investments, creditScore, household, settings
+    /// Solo en iPhone: da paso a lo que no es pestaña.
+    case more
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .summary: String(localized: "Resumen")
+        case .summary: String(localized: "Panel")
         case .movements: String(localized: "Movimientos")
         case .creditCards: String(localized: "Tarjetas")
         case .budget: String(localized: "Presupuesto")
-        case .cashFlow: String(localized: "Flujo")
+        case .cashFlow: String(localized: "Flujo de caja")
         case .netWorth: String(localized: "Patrimonio")
+        case .compare: String(localized: "Comparar")
         case .reports: String(localized: "Informes")
         case .creditScore: String(localized: "Score crediticio")
-        case .subscriptions: String(localized: "Pagos fijos")
-        case .goals: String(localized: "Metas")
+        case .payments: String(localized: "Pagos")
+        case .subscriptions: String(localized: "Suscripciones")
+        case .loans: String(localized: "Prestado")
+        case .goals: String(localized: "Ahorro")
         case .investments: String(localized: "Inversiones")
         case .household: String(localized: "Hogar")
-        case .more: String(localized: "Más opciones")
+        case .settings: String(localized: "Ajustes")
+        case .more: String(localized: "Más")
         }
     }
 
     var systemImage: String {
         switch self {
-        case .summary: "house"
-        case .movements: "list.bullet.rectangle"
+        case .summary: "square.grid.2x2"
+        case .movements: "arrow.left.arrow.right"
         case .creditCards: "creditcard"
         case .budget: "chart.pie"
-        case .cashFlow: "arrow.left.arrow.right"
+        case .cashFlow: "arrow.up.arrow.down"
         case .netWorth: "chart.line.uptrend.xyaxis"
+        case .compare: "chart.bar.xaxis"
         case .reports: "chart.bar.doc.horizontal"
         case .creditScore: "gauge.with.dots.needle.67percent"
+        case .payments: "calendar.badge.checkmark"
         case .subscriptions: "repeat"
+        case .loans: "eurosign.arrow.circlepath"
         case .goals: "flag"
         case .investments: "chart.line.uptrend.xyaxis.circle"
         case .household: "person.2"
-        case .more: "ellipsis.circle"
+        case .settings: "slider.horizontal.3"
+        case .more: "ellipsis"
         }
     }
 
-    /// Pestañas del iPhone: movimientos y patrimonio se abren desde el resumen; el resto, desde Más opciones.
-    static let phoneTabs: [AppSection] = [.summary, .budget, .cashFlow, .goals, .more]
+    /// Pestañas del iPhone.
+    static let phoneTabs: [AppSection] = [.summary, .movements, .payments, .more]
 
-    /// Barra lateral de Mac, agrupada como en el diseño.
-    static let sidebarGroups: [(title: String, sections: [AppSection])] = [
-        (String(localized: "Dinero"), [.summary, .movements, .creditCards, .budget, .cashFlow]),
-        (String(localized: "Seguimiento"), [.netWorth, .reports, .creditScore]),
-        (String(localized: "Planificación"), [.subscriptions, .goals, .investments]),
-        (String(localized: "Hogar"), [.household, .more])
-    ]
+    /// «Más» en iPhone, en sus dos tarjetas. Ajustes va en la cabecera.
+    static let moreGroups: [[AppSection]] = [[.subscriptions, .loans, .goals, .compare, .cashFlow], [.budget, .creditCards, .netWorth, .household]]
+
+    /// Se abren desde Patrimonio.
+    static let insideNetWorth: [AppSection] = [.investments, .reports, .creditScore]
+
+    /// Barra lateral de Mac. Ajustes va aparte, abajo.
+    static let sidebar: [AppSection] = [.summary, .movements, .payments] + moreGroups.joined()
 }
 
 struct RootView: View {
@@ -61,7 +72,7 @@ struct RootView: View {
     let household: Household
 
     @Environment(SessionModel.self) private var session
-    @State private var selection: AppSection? = {
+    @State private var selection: AppSection = {
         #if DEBUG
         if let section = ScreenshotMode.section { return section }
         #endif
@@ -73,15 +84,25 @@ struct RootView: View {
     @State private var tracking: TrackingModel
     @State private var investments: InvestmentModel
     @State private var cards: CreditCardModel
+    @State private var dashboards: DashboardModel
+    @State private var loans: LoanModel
+    @State private var circles: CircleModel
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
     @State private var router = QuickActionRouter.shared
     @State private var addingAccount = false
     @State private var importingCSV = false
+    @State private var creatingPanel = false
+    #if os(iOS)
+    /// «Añadir», desde «+», y el formulario de lo elegido.
+    @State private var adding: Adding?
+    @State private var stacks = Dictionary(uniqueKeysWithValues: AppSection.phoneTabs.map { ($0, TabStack()) })
+    #endif
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
-         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel) {
+         tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel,
+         circles: CircleModel) {
         self.profile = profile
         self.household = household
         _finance = State(initialValue: finance)
@@ -90,13 +111,22 @@ struct RootView: View {
         _tracking = State(initialValue: tracking)
         _investments = State(initialValue: investments)
         _cards = State(initialValue: cards)
+        _dashboards = State(initialValue: dashboards)
+        _loans = State(initialValue: loans)
+        _circles = State(initialValue: circles)
     }
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(iOS)
             if session.isDemo { DemoBanner() }
+            #endif
             // Modo incógnito y sin céntimos: al cambiar se vuelve a pintar el contenido (los modelos se conservan).
             content.modifier(MoneyDisplayModifier())
+            // En Mac va abajo: arriba empujaba la ventana por debajo de su barra y tapaba el principio de cada sección.
+            #if os(macOS)
+            if session.isDemo { DemoBanner() }
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 900, minHeight: 600)
@@ -104,6 +134,7 @@ struct RootView: View {
         // Las hojas de los menús van dentro de los .environment para recibir los modelos.
         .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil).id(newMovementForm) }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
+        .sheet(isPresented: $creatingPanel) { NewPanelView() }
         .sheet(isPresented: $importingCSV) {
             NavigationStack {
                 CSVImportView()
@@ -125,7 +156,14 @@ struct RootView: View {
         .environment(tracking)
         .environment(investments)
         .environment(cards)
+        .environment(dashboards)
+        .environment(loans)
+        .environment(circles)
         .task { await finance.load() }
+        // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
+        .task { await dashboards.load() }
+        .task { await loans.load() }
+        .task { await circles.load() }
         // También reprograma los avisos de pagos cada vez que se abre la app.
         .task { await planning.load() }
         // Reprograma también los avisos de las aportaciones automáticas.
@@ -151,6 +189,9 @@ struct RootView: View {
             // Cierra las otras hojas de esta pantalla y abre el formulario vacío, como gasto.
             addingAccount = false
             importingCSV = false
+            #if os(iOS)
+            adding = nil
+            #endif
             newMovementForm = UUID()
             addingMovement = true
         }
@@ -158,7 +199,7 @@ struct RootView: View {
 
     private var householdReload: HouseholdReload {
         HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                        cards: cards, tracking: tracking)
+                        cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
     }
 
     private var actions: AppActions {
@@ -172,7 +213,7 @@ struct RootView: View {
             show: { section in
                 #if os(iOS)
                 // En iPhone solo se puede saltar a las pestañas; lo demás está dentro de Más.
-                if AppSection.phoneTabs.contains(section) { selection = section }
+                selection = AppSection.phoneTabs.contains(section) ? section : .more
                 #else
                 selection = section
                 #endif
@@ -195,22 +236,11 @@ struct RootView: View {
         #endif
         #else
         NavigationSplitView {
-            List(selection: $selection) {
-                ForEach(AppSection.sidebarGroups, id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.sections) { section in
-                            Label(section.title, systemImage: section.systemImage)
-                                .tag(section)
-                                // Sin esto los iconos salen del color de énfasis del sistema, que no es del diseño.
-                                .listItemTint(.fixed(Palette.texto))
-                        }
-                    }
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            Sidebar(selection: $selection) { creatingPanel = true }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
             NavigationStack {
-                screen(for: selection ?? .summary)
+                screen(for: selection)
             }
             .id(selection)
         }
@@ -218,16 +248,29 @@ struct RootView: View {
     }
 
     #if os(iOS)
+    /// La barra del sistema se esconde: la del diseño flota encima y está también en lo que se abre desde cada pestaña.
     private var tabs: some View {
         TabView(selection: $selection) {
             ForEach(AppSection.phoneTabs) { section in
                 NavigationStack {
-                    screen(for: section)
+                    screen(for: section).background(TabStackReader(stack: stacks[section], bottomInset: dashboards.isEditing ? 0 : TabBar.height))
                 }
-                .tabItem { Label(section == .more ? String(localized: "Más") : section.title, systemImage: section.systemImage) }
-                .tag(Optional(section))
+                .toolbar(.hidden, for: .tabBar)
+                .tag(section)
             }
         }
+        .overlay(alignment: .bottom) {
+            if !dashboards.isEditing {
+                TabBar(selection: selection, hasPending: !planning.pending.isEmpty, select: select, add: { adding = .menu })
+                    // Al escribir se queda detrás del teclado, como la del sistema.
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+            }
+        }
+        .sheet(item: $adding) { AddingSheet(adding: $adding, step: $0) }
+    }
+
+    private func select(_ section: AppSection) {
+        if section == selection { stacks[section]?.popToRoot() } else { selection = section }
     }
     #endif
 
@@ -235,7 +278,7 @@ struct RootView: View {
     private func screen(for section: AppSection) -> some View {
         switch section {
         case .summary:
-            SummaryView()
+            PanelView(show: { selection = $0 }, reload: { await householdReload.reload() })
         case .movements:
             MovementsView()
         case .creditCards:
@@ -246,20 +289,32 @@ struct RootView: View {
             CashFlowView()
         case .netWorth:
             NetWorthView()
+        case .compare:
+            CompareView()
         case .reports:
             ReportsView()
         case .creditScore:
             CreditScoreView()
+        case .payments:
+            PaymentsView()
         case .subscriptions:
-            RecurringView()
+            SubscriptionsView()
+        case .loans:
+            LoansView()
         case .goals:
-            GoalsView()
+            SavingsView()
         case .investments:
             InvestmentsView()
         case .household:
             HouseholdView(profile: profile, household: household)
+        case .settings:
+            SettingsView(profile: profile, household: household)
         case .more:
+            #if os(iOS)
             MoreView(profile: profile, household: household)
+            #else
+            SettingsView(profile: profile, household: household)
+            #endif
         }
     }
 }
@@ -272,12 +327,18 @@ struct HouseholdReload {
     let investments: InvestmentModel
     let cards: CreditCardModel
     let tracking: TrackingModel
+    let dashboards: DashboardModel
+    let loans: LoanModel
+    let circles: CircleModel
 
     /// Recarga todo lo del hogar: lo que usan ⌘R («Actualizar») y «Empezar de cero». Sigue el orden de la carga
     /// de arranque: primero las cuentas y los movimientos, y después lo que depende de ellos.
     /// No se puede confiar en el cambio de `CreditCardModel.Inputs`: si la recarga no cambia nada, no se dispara.
     @MainActor
     func reload() async {
+        async let panels: Void = dashboards.load()
+        async let lent: Void = loans.load()
+        async let shared: Void = circles.load()
         await finance.load()
         await budgets.load()
         await budgets.checkAlerts(categories: finance.categories)
@@ -290,6 +351,9 @@ struct HouseholdReload {
         await tracking.loadSixMonths()
         await tracking.loadScores()
         await tracking.loadReport()
+        await panels
+        await lent
+        await shared
     }
 
     /// Borra la cuenta y recarga lo que la usaba (ver `reloadReferences`).
@@ -331,6 +395,9 @@ struct HouseholdReload {
                                             scores: services.creditScores),
                     investments: InvestmentModel(household: household, service: services.investments,
                                                  households: services.households),
-                    cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance))
+                    cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance),
+                    dashboards: DashboardModel(household: household, service: services.dashboards),
+                    loans: LoanModel(household: household, service: services.loans),
+                    circles: CircleModel(household: household, service: services.circles))
         .environment(SessionModel(services: services))
 }

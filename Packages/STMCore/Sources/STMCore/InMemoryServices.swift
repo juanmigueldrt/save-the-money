@@ -42,6 +42,10 @@ public actor InMemoryBackend: AuthService, HouseholdService {
     var planList: [InvestmentPlan] = []
     var creditCardList: [CreditCardTerms] = []
     var installmentList: [CardInstallment] = []
+    var dashboardList: [Dashboard] = []
+    var loanList: [Loan] = []
+    var circleList: [SavingsCircle] = []
+    var circleContributionList: [CircleContribution] = []
 
     public init(now: @escaping @Sendable () -> Date = { Date() }) {
         self.now = now
@@ -109,6 +113,8 @@ public actor InMemoryBackend: AuthService, HouseholdService {
         users[user] = nil
         currentUser = nil
     }
+
+    public func accountExists() async throws -> Bool { users[try requireUser()] != nil }
 
     public func signOut() async throws {
         try throwIfInjected(#function)
@@ -318,7 +324,10 @@ public actor InMemoryBackend: AuthService, HouseholdService {
         return RemovedHouseholdExport(
             accounts: financeAccounts.filter { $0.householdId == householdId && mine($0.id) },
             categories: financeCategories.filter { $0.householdId == householdId && mine($0.id) },
-            movements: financeMovements.filter { $0.householdId == householdId && mine($0.id) })
+            movements: financeMovements.filter { $0.householdId == householdId && mine($0.id) },
+            loans: loanList.filter { $0.householdId == householdId && mine($0.id) },
+            circles: circleList.filter { $0.householdId == householdId && mine($0.id) },
+            circleContributions: circleContributionList.filter { $0.householdId == householdId && mine($0.id) })
     }
 
     public func transferHousehold(_ householdId: UUID, to userId: UUID) async throws {

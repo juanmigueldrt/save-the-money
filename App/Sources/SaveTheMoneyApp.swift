@@ -5,6 +5,9 @@ import STMUI
 @main
 struct SaveTheMoneyApp: App {
     @State private var session: SessionModel
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(QuitDelegate.self) private var quit
+    #endif
 
     init() {
         // Antes de pintar nada, para que todo salga con la fuente del diseño.
@@ -31,6 +34,9 @@ struct SaveTheMoneyApp: App {
                 // La app está en español: fechas, meses de los gráficos y selectores, aunque el dispositivo no lo esté.
                 .environment(\.locale, AppRegion.locale)
                 .task {
+                    #if os(macOS)
+                    quit.session = session
+                    #endif
                     #if DEBUG
                     if ScreenshotMode.isActive { await ScreenshotMode.prepare(session); return }
                     #endif
@@ -47,6 +53,28 @@ struct SaveTheMoneyApp: App {
         #endif
     }
 }
+
+#if os(macOS)
+/// ⌘Q con el panel a medio editar: se guarda antes de cerrar, como «Listo».
+@MainActor
+final class QuitDelegate: NSObject, NSApplicationDelegate {
+    weak var session: SessionModel?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let dashboards = session?.models?.dashboards else { return .terminateNow }
+        Task {
+            await dashboards.saveOnLeave()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        // Sin conexión, cerrar no espera más: lo que no se haya guardado se pierde.
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+#endif
 
 /// Elige la pantalla según el estado de la sesión.
 struct AppRootView: View {
@@ -70,7 +98,8 @@ struct AppRootView: View {
                 if let models = session.models {
                     RootView(profile: profile, household: household,
                              finance: models.finance, budgets: models.budgets, planning: models.planning,
-                             tracking: models.tracking, investments: models.investments, cards: models.cards)
+                             tracking: models.tracking, investments: models.investments, cards: models.cards,
+                             dashboards: models.dashboards, loans: models.loans, circles: models.circles)
                         .environment(models.household)
                         // Otro hogar u otro día de inicio del mes: modelos nuevos, así que todo se vuelve a cargar.
                         .id("\(household.id)-\(household.monthStartDay)")
@@ -101,9 +130,12 @@ struct HouseholdModels {
     let tracking: TrackingModel
     let investments: InvestmentModel
     let cards: CreditCardModel
+    let dashboards: DashboardModel
+    let loans: LoanModel
+    let circles: CircleModel
     let household: HouseholdModel
 
-    init(household: Household, services: AppServices) {
+    init(household: Household, userId: UUID, services: AppServices) {
         householdId = household.id
         monthStartDay = household.monthStartDay
         finance = FinanceModel(household: household, service: services.finance)
@@ -119,7 +151,20 @@ struct HouseholdModels {
         cards = CreditCardModel(household: household, service: services.creditCards, finance: services.finance,
                                 reminders: services.isDemo ? NoReminders() : LocalReminders(),
                                 alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts())
+        dashboards = DashboardModel(household: household, service: services.dashboards,
+                                    openKey: LocalAccountData.openPanelPrefix + "\(userId.uuidString).\(household.id.uuidString)")
+        loans = LoanModel(household: household, service: services.loans,
+                          reminders: services.isDemo ? NoReminders() : LocalReminders())
+        circles = CircleModel(household: household, service: services.circles)
         self.household = HouseholdModel(householdId: household.id, service: services.households)
+    }
+
+    /// Vuelve a escribir los avisos con lo ya cargado. Lo que no ha llegado no se toca: sus avisos se perderían.
+    func rescheduleLoaded() async {
+        if planning.isLoaded { await planning.reschedule() }
+        if investments.isLoaded { await investments.reschedule() }
+        if cards.isLoaded { await cards.reschedule() }
+        if loans.isLoaded { await loans.reschedule() }
     }
 }
 

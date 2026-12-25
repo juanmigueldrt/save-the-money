@@ -68,8 +68,15 @@ struct NetWorthView: View {
                     projectionCard(projection)
                 }
 
-                accountsCard(title: String(localized: "Lo que tienes"), accounts: finance.activeAccounts.filter { !finance.balance(of: $0).isNegative })
-                accountsCard(title: String(localized: "Lo que debes"), accounts: finance.activeAccounts.filter { finance.balance(of: $0).isNegative })
+                AccountsCard()
+
+                SectionLinks(sections: AppSection.insideNetWorth, detail: detail) { section in
+                    switch section {
+                    case .investments: InvestmentsView()
+                    case .reports: ReportsView()
+                    default: CreditScoreView()
+                    }
+                }
 
                 Text("Se calcula con el saldo inicial de cada cuenta y sus movimientos. Las cuentas archivadas no cuentan.")
                     .font(Typography.footnote)
@@ -81,9 +88,18 @@ struct NetWorthView: View {
         .background(Palette.bgGrouped)
         .navigationTitle("Patrimonio")
         .task(id: finance.recent) { await tracking.loadHistory() }
+        .task { await tracking.loadScores() }
         .refreshable {
             await finance.load()
             await tracking.loadHistory()
+        }
+    }
+
+    private func detail(_ section: AppSection) -> String {
+        switch section {
+        case .investments: String(localized: "Cartera, compras y aportaciones")
+        case .reports: String(localized: "Por categoría, etiqueta o beneficiario")
+        default: tracking.latestScore.map { String(localized: "\($0.score) de \($0.maxScore) · \($0.rating.title)") } ?? String(localized: "Apunta el que te da tu banco")
         }
     }
 
@@ -134,20 +150,5 @@ struct NetWorthView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func accountsCard(title: String, accounts: [Account]) -> some View {
-        if !accounts.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.s16) {
-                Text(title)
-                    .titleFont(.title2)
-                    .foregroundStyle(Palette.label)
-                ForEach(accounts) { account in
-                    AccountRow(account: account, balance: finance.balance(of: account))
-                }
-            }
-            .card()
-        }
     }
 }

@@ -60,6 +60,15 @@ public struct SupabaseBackend: AuthService, HouseholdService {
         try? await client.auth.signOut(scope: .local)
     }
 
+    /// La sesión sigue valiendo un rato aunque se borre el usuario. Su fila de `profiles` se borra con él, y la propia siempre se puede leer.
+    public func accountExists() async throws -> Bool {
+        let id = try await userId()
+        let rows: [IdRow] = try await mapped {
+            try await client.from("profiles").select("id").eq("id", value: id.uuidString).execute().value
+        }
+        return !rows.isEmpty
+    }
+
     public func signOut() async throws {
         try await mapped { try await client.auth.signOut() }
     }

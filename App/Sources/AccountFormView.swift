@@ -17,6 +17,9 @@ struct AccountFormView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
+    @Environment(DashboardModel.self) private var dashboards
+    @Environment(LoanModel.self) private var loans
+    @Environment(CircleModel.self) private var circles
     @Environment(SessionModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -55,7 +58,7 @@ struct AccountFormView: View {
                     Toggle("Cuenta predeterminada", isOn: $isDefault)
                     Toggle("Contar en el patrimonio", isOn: $includeInNetWorth)
                 } footer: {
-                    Text("La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en el patrimonio neto.")
+                    Text("La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto.")
                 }
                 if let account {
                     Section {
@@ -74,7 +77,7 @@ struct AccountFormView: View {
             .confirmationDialog("¿Borrar esta cuenta?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar cuenta y movimientos", role: .destructive) { Task { await delete() } }
             } message: {
-                Text("Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer.")
+                Text("Se borran también todos sus movimientos. No se puede deshacer.")
             }
         }
         .frame(minWidth: 360, minHeight: 360)
@@ -144,7 +147,7 @@ struct AccountFormView: View {
         guard let account else { return }
         // Recarga también lo que usaba la cuenta: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                                 cards: cards, tracking: tracking)
+                                 cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
         if await reload.deleteAccount(account) { dismiss() } else { error = finance.error }
     }
 }

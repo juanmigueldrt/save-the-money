@@ -27,6 +27,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Btn
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Donut
 import com.savethemoney.android.ui.components.IconBtn
@@ -34,7 +35,6 @@ import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.LineChart
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Pill
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
@@ -73,7 +73,7 @@ fun Pantalla25(nav: Nav) {
                 IconBtn(StmIcons.add, { if (inv.activeHoldings.isEmpty()) nuevo() else eligiendo = true }, contentDescription = stringResource(R.string.cartera_comprar))
             }
         },
-        bottomBar = { NavBar(Tab.Mas, nav::tab) },
+        destino = Destino(Tab.Mas, nav),
         snackbar = inv.error?.let { e -> { Snackbar(e) } },
         overlay = if (eligiendo) {
             {

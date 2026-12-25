@@ -22,13 +22,20 @@ public enum MovementsCSV {
             ]
             lines.append(row.joined(separator: ";"))
         }
-        return lines.joined(separator: "\r\n") + "\r\n"
+        return text(lines)
     }
+
+    private static func text(_ lines: [String]) -> String { lines.joined(separator: "\r\n") + "\r\n" }
 
     /// Los bytes del fichero, con BOM para que Excel lo lea como UTF-8 (tildes y "€").
     public static func data(_ movements: [Movement], accounts: [Account], categories: [BudgetCategory]) -> Data {
-        Data([0xEF, 0xBB, 0xBF]) + Data(text(movements, accounts: accounts, categories: categories).utf8)
+        withBOM(text(movements, accounts: accounts, categories: categories))
     }
+
+    /// Lo mismo para otras filas, con sus campos ya preparados con `field`, `amountText` o `dayText`.
+    static func data(rows: [[String]]) -> Data { withBOM(text(rows.map { $0.joined(separator: ";") })) }
+
+    private static func withBOM(_ text: String) -> Data { Data([0xEF, 0xBB, 0xBF]) + Data(text.utf8) }
 
     public static func fileName(on day: CalendarDay = CalendarDay()) -> String {
         "movimientos-\(day.iso).csv"
@@ -58,8 +65,8 @@ public enum MovementsCSV {
     }
 }
 
-/// Lo que hay que pagar en un mes según los pagos fijos (suscripciones y gastos esenciales),
-/// para el PDF de "cuentas a pagar del mes".
+/// Los gastos de un mes para el PDF: los mismos que enseña Pagos (`PaymentSchedule.month`), con lo que arrastra el mes en
+/// curso. Los importes van en positivo.
 public struct MonthlyBills: Hashable, Sendable {
     public struct Line: Hashable, Sendable, Identifiable {
         public var name: String
@@ -67,47 +74,29 @@ public struct MonthlyBills: Hashable, Sendable {
         public var due: CalendarDay
         public var amount: Money
         public var accountName: String?
+        public var status: PaymentStatus
         public var id: String
-
-        public init(name: String, kind: RecurringKind, due: CalendarDay, amount: Money, accountName: String?, id: String) {
-            self.name = name
-            self.kind = kind
-            self.due = due
-            self.amount = amount
-            self.accountName = accountName
-            self.id = id
-        }
     }
 
     public var month: MonthKey
     public var lines: [Line]
+    /// Lo que queda por pagar; nunca más que `total`.
+    public var open: Money
 
-    public init(series: [RecurringSeries], month: MonthKey, accounts: [Account] = []) {
+    public init(schedule: PaymentSchedule, month: MonthKey, accounts: [Account] = []) {
+        let payments = schedule.month(month)
         self.month = month
-        let accountNames = Dictionary(accounts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let first = month.firstDay
-        let last = month.adding(months: 1).firstDay.adding(days: -1)
-        var lines: [Line] = []
-        for item in series where !item.isArchived && item.kind != .income {
-            for due in item.occurrences(from: first, through: last) {
-                lines.append(Line(name: item.trimmedName, kind: item.kind, due: due, amount: item.amount(on: due),
-                                  accountName: item.accountId.flatMap { accountNames[$0] },
-                                  id: "\(item.id.uuidString)-\(due.iso)"))
-            }
+        lines = payments.all.filter(\.isExpense).map { payment in
+            Line(name: payment.series.trimmedName, kind: payment.series.kind, due: payment.due, amount: -payment.amount,
+                 accountName: accounts.first { $0.id == payment.series.accountId }?.name, status: payment.status, id: payment.id)
         }
-        lines.sort { ($0.due, $0.name) < ($1.due, $1.name) }
-        self.lines = lines
+        open = -payments.openTotal
     }
 
     public var total: Money { lines.reduce(Money.zero) { $0 + $1.amount } }
 
     public func total(of kind: RecurringKind) -> Money {
         lines.filter { $0.kind == kind }.reduce(Money.zero) { $0 + $1.amount }
-    }
-
-    /// Lo que aún queda por pagar desde ese día (incluido).
-    public func pending(from today: CalendarDay) -> Money {
-        lines.filter { $0.due >= today }.reduce(Money.zero) { $0 + $1.amount }
     }
 
     public var fileName: String {

@@ -29,10 +29,10 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
-import com.savethemoney.android.ui.components.Fab
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -64,11 +64,12 @@ fun Pantalla22(nav: Nav) {
     }
     StmScreen(
         topBar = {
-            TopBar(null, navIcon = null)
+            TopBar(null, onNav = nav::back) {
+                IconBtn(StmIcons.add, ::nueva, contentDescription = stringResource(R.string.form_meta_nueva_meta))
+            }
             LargeTitle(stringResource(R.string.metas_metas), stringResource(R.string.metas_fija_metas_y_cumplelas))
         },
-        bottomBar = { NavBar(Tab.Metas, nav::tab) },
-        fab = { Fab(stringResource(R.string.form_meta_nueva_meta)) { nueva() } },
+        destino = Destino(Tab.Mas, nav),
         snackbar = planning.error?.let { e -> { Snackbar(e) } },
     ) {
         ChipRow {

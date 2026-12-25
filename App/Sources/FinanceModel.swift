@@ -17,6 +17,10 @@ final class FinanceModel: ServerModel {
     var isLoading = false
     /// La primera carga ya ha terminado (bien o mal). Antes, RootView no carga lo que depende de ella.
     private(set) var hasLoaded = false
+    /// Cuándo llegaron las cuentas y los movimientos que se ven; nil si aún no han llegado nunca.
+    private(set) var loadedAt: Date?
+    /// Por qué falló la última carga: lo que se ve es de antes. `error` puede ser de otra cosa, como un formulario.
+    private(set) var loadError: String?
     var error: String?
     @ObservationIgnored var turns = ReadTurns()
 
@@ -43,11 +47,6 @@ final class FinanceModel: ServerModel {
 
     var activeAccounts: [Account] { accounts.filter { !$0.isArchived } }
 
-    /// Suma de los saldos de las cuentas no archivadas.
-    var totalBalance: Money {
-        activeAccounts.reduce(Money.zero) { $0 + balance(of: $1) }
-    }
-
     func balance(of account: Account) -> Money {
         balances[account.id] ?? account.openingBalance
     }
@@ -63,7 +62,7 @@ final class FinanceModel: ServerModel {
         beginLoad()
         defer { endLoad() }
         let service = service, id = household.id, turn = nextTurn()
-        await perform(turn: turn) {
+        let succeeded = await perform(turn: turn) {
             async let accounts = service.accounts(in: id)
             async let balances = service.balances(in: id)
             async let categories = service.categories(in: id)
@@ -73,7 +72,9 @@ final class FinanceModel: ServerModel {
             store(loaded.1, in: \.balances, turn: turn)
             store(loaded.2, in: \.categories, turn: turn)
             store(loaded.3, in: \.recent, turn: turn)
+            store(Date(), in: \.loadedAt, turn: turn)
         }
+        store(succeeded ? nil : error, in: \.loadError, turn: turn)
         if !Task.isCancelled { hasLoaded = true }
         await reloadList()
     }
@@ -83,6 +84,9 @@ final class FinanceModel: ServerModel {
     func movements(of account: Account) async throws -> [Movement] {
         try await service.movements(in: household.id, accountId: account.id, limit: Self.recentLimit)
     }
+
+    /// Un movimiento tal como está en el servidor, aunque no esté entre los recientes; nil si ya no existe.
+    func movement(_ id: UUID) async throws -> Movement? { try await service.movements(in: household.id, ids: [id]).first }
 
     /// Enseña la lista de esa cuenta (nil: todas) con esa búsqueda. Si es otra lista empieza de cero; si es la misma,
     /// vuelve a cargar lo que ya se veía.

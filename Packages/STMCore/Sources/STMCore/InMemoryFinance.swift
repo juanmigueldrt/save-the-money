@@ -154,12 +154,13 @@ extension InMemoryBackend: FinanceService {
     /// Como el servidor: borra solo lo tuyo de ese hogar y te repone tus categorías de partida.
     public func resetHousehold(_ householdId: UUID) async throws {
         let user = try requireMember(of: householdId)
-        purgeData(of: user, in: householdId)
+        // Los paneles se quedan: son cómo quiere ver la app, no datos.
+        purgeData(of: user, in: householdId, withDashboards: false)
         seedCategories(in: householdId, for: user)
     }
 
     /// Borra todo lo que `user` creó en ese hogar, como `private.purge_member_data` en el servidor.
-    func purgeData(of user: UUID, in householdId: UUID) {
+    func purgeData(of user: UUID, in householdId: UUID, withDashboards: Bool = true) {
         let mine = { (id: UUID) in self.creators[id] == user }
         let holdingIds = Set(holdingList.filter { $0.householdId == householdId && mine($0.id) }.map(\.id))
         holdingPriceList.removeAll { holdingIds.contains($0.holdingId) }
@@ -179,6 +180,10 @@ extension InMemoryBackend: FinanceService {
         financeMovements.removeAll { $0.householdId == householdId && mine($0.id) }
         financeAccounts.removeAll { $0.householdId == householdId && mine($0.id) }
         financeCategories.removeAll { $0.householdId == householdId && mine($0.id) }
+        loanList.removeAll { $0.householdId == householdId && mine($0.id) }
+        circleList.removeAll { $0.householdId == householdId && mine($0.id) }
+        circleContributionList.removeAll { $0.householdId == householdId && mine($0.id) }
+        if withDashboards { dashboardList.removeAll { $0.householdId == householdId && mine($0.id) } }
     }
 
     public func movements(in householdId: UUID, accountId: UUID?, limit: Int) async throws -> [Movement] {

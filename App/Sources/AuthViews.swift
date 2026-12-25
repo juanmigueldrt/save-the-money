@@ -16,7 +16,7 @@ struct AuthFlowView: View {
                         Text("Save the Money")
                             .titleFont(.largeTitle)
                             .foregroundStyle(Palette.label)
-                        Text(showingSignUp ? "Crea tu cuenta para empezar." : "Tu presupuesto, compartido en casa.")
+                        Text(showingSignUp ? "Crea tu cuenta para empezar." : "Tu dinero, claro.")
                             .font(Typography.body)
                             .foregroundStyle(Palette.labelSecondary)
                     }

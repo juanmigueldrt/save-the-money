@@ -54,6 +54,12 @@ class BudgetModel(val household: Household, private val service: FinanceService,
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** El periodo que ya se ha cargado; nulo si aún no ha llegado ninguno. */
+    private var loadedPeriod by mutableStateOf<BudgetPeriod?>(null)
+
+    /** Hay datos del periodo en pantalla (no de otro que se veía antes). */
+    val isLoaded: Boolean get() = loadedPeriod == period
+
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
     private val turns = ReadTurns()
 
@@ -137,6 +143,7 @@ class BudgetModel(val household: Household, private val service: FinanceService,
                 turns.store(::previousBudget, latest, turn)
                 turns.store(::movements, rows, turn)
                 turns.store(::extraBudgets, extraList, turn)
+                turns.store(::loadedPeriod, target, turn)
             }
             turns.store(::error, null, turn)
         } catch (e: Exception) {

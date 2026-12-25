@@ -42,6 +42,15 @@ public struct Money: Hashable, Codable, Sendable {
         }
     }
 
+    /// Un texto ya escrito, con sus importes ocultos como los pone `formatted` en modo incógnito.
+    public static func hidingAmounts(in text: String) -> String {
+        text.replacingOccurrences(of: writtenAmount, with: "•••• $1", options: .regularExpression)
+    }
+
+    /// Un número con su símbolo o su código de moneda. Tres mayúsculas cualquiera no bastan: «Canal 24 HBO» no es un importe.
+    private static let writtenAmount = #"[+\x{2212}-]?\d[\d.]*(?:,\d+)?\s?((?:[A-Z]{2,3})?\p{Sc}|(?:"#
+        + Locale.commonISOCurrencyCodes.joined(separator: "|") + #")\b)"#
+
     private struct FormatterKey: Hashable {
         var locale: Locale
         var currency: String
@@ -146,7 +155,7 @@ extension Money {
     }
 }
 
-/// Cómo se enseñan los importes en la app (Más opciones > Vista).
+/// Cómo se enseñan los importes en la app (Ajustes > Vista).
 public struct MoneyDisplayOptions: Hashable, Sendable {
     /// Modo incógnito: todos los importes salen como "•••• €".
     public var hidesAmounts: Bool
@@ -166,7 +175,7 @@ extension Money {
     private static let displayLock = NSLock()
     nonisolated(unsafe) private static var storedDisplay = MoneyDisplayOptions.standard
 
-    /// Opciones de vista activas. La app las cambia desde Más opciones; por defecto, `.standard`.
+    /// Opciones de vista activas. La app las cambia desde Ajustes; por defecto, `.standard`.
     public static var display: MoneyDisplayOptions {
         get { displayLock.lock(); defer { displayLock.unlock() }; return storedDisplay }
         set { displayLock.lock(); storedDisplay = newValue; displayLock.unlock() }

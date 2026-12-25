@@ -13,6 +13,9 @@ struct ResetHouseholdView: View {
     @Environment(BudgetModel.self) private var budgets
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
+    @Environment(DashboardModel.self) private var dashboards
+    @Environment(LoanModel.self) private var loans
+    @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var confirmation = ""
     @State private var isWorking = false
@@ -29,7 +32,7 @@ struct ResetHouseholdView: View {
                         Text("Se borrará lo que creaste en «\(household.name)»")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
-                        Text("Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas e inversiones que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan.")
+                        Text("Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan.")
                             .font(Typography.subheadline)
                             .foregroundStyle(Palette.labelSecondary)
                         Text("No se puede deshacer. Si quieres guardar una copia, exporta antes el CSV.")
@@ -78,7 +81,7 @@ struct ResetHouseholdView: View {
         }
         // Lo mismo que ⌘R: el presupuesto y el resto se recargan aunque no hubiera movimientos que cambiaran.
         await HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                              cards: cards, tracking: tracking).reload()
+                              cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles).reload()
         dismiss()
     }
 }

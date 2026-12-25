@@ -14,6 +14,7 @@ import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
+import com.savethemoney.android.data.PaymentSchedule
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.PendingCharges
 import com.savethemoney.android.data.RecurringCharge
@@ -21,6 +22,7 @@ import com.savethemoney.android.data.Notifier
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ReminderPlanner
+import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.UpcomingCharge
 import com.savethemoney.android.data.upcoming
 import kotlinx.coroutines.CancellationException
@@ -29,6 +31,14 @@ import kotlinx.coroutines.coroutineScope
 import java.text.Collator
 import java.time.Instant
 import java.time.LocalDate
+
+/** Lo que deja [PlanningModel.markPaid], para poder deshacerlo. */
+data class PaidCharge(val chargeId: String, val movementId: String)
+
+/** Un cambio de día a medias: el cargo que tiene el movimiento y si su guardado sigue en marcha. Cada guardado apunta uno nuevo. */
+private class CambioDeDia(val chargeId: String) {
+    var guardando = true
+}
 
 /** Pagos recurrentes y metas del hogar abierto; al cambiar los pagos se reprograman los avisos (PlanningModel de iOS). */
 class PlanningModel(
@@ -49,11 +59,28 @@ class PlanningModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido. */
+    val hasPayments: Boolean get() = seriesLoaded && chargesLoaded
+    private var seriesLoaded by mutableStateOf(false)
+    private var chargesLoaded by mutableStateOf(false)
+
+    /** Movimientos (por cargo) que «Deshacer» tenía que borrar y quizá siguen ahí: se borran antes de volver a pagar ese cargo. */
+    private val undone = mutableMapOf<String, String>()
+
+    /** Pagos de una vez ya pagados que cambian de día, por serie, hasta que [finishMove] acabe. */
+    private val moving = mutableMapOf<String, CambioDeDia>()
+
     /** Qué lectura gana cuando dos se cruzan (ORC-144). */
     private val turns = ReadTurns()
 
     val activeSeries: List<RecurringSeries> get() = series.filter { !it.isArchived }
-    val upcoming: List<UpcomingCharge> get() = series.upcoming(today())
+    val upcoming: List<UpcomingCharge> get() = series.upcoming(today()).filter { (it.series.id to it.due) !in settled }
+
+    /** Los cargos ya confirmados o saltados, también antes de su día. */
+    private val settled: Set<Pair<String, LocalDate>> get() = charges.filter { !it.isPending }.map { it.seriesId to it.due }.toSet()
+
+    /** Los pagos fijos con su estado, para el calendario. */
+    val schedule: PaymentSchedule get() = PaymentSchedule(series, charges, today())
     fun goal(id: String): Goal? = goals.firstOrNull { it.id == id }
 
     val progress: List<GoalProgress> get() = goals.filter { !it.isArchived }.map(::progress)
@@ -62,7 +89,7 @@ class PlanningModel(
     fun contributions(goal: Goal) = contributions.filter { it.goalId == goal.id }
 
     /** Cargos que han llegado y esperan que los confirmes. */
-    val pending: List<PendingCharge> get() = PendingCharges.pending(charges, series)
+    val pending: List<PendingCharge> get() = PendingCharges.pending(charges, series).filter { !it.charge.due.isAfter(today()) }
 
     /** Próximo gasto fijo, para Inicio. */
     val nextExpense: UpcomingCharge? get() = upcoming.firstOrNull { it.series.kind != RecurringKind.Income }
@@ -70,6 +97,8 @@ class PlanningModel(
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() {
         val turn = turns.next()
+        // Con el guardado en marcha, esta lectura puede traer aún el día viejo: ese cambio no se olvida.
+        val before = moving.filterValues { !it.guardando }
         var loaded = false
         try {
             coroutineScope {
@@ -86,11 +115,17 @@ class PlanningModel(
             }
             turns.store(::error, null, turn)
             loaded = true
+            seriesLoaded = true
         } catch (e: Exception) {
             turns.fallaCarga(::error, turn, e)
         }
         // Aparte: si los cargos fallan, los pagos fijos y las metas se ven igual.
-        quietly { turns.store(::charges, service.recurringCharges(household.id), turn) }
+        quietly {
+            turns.store(::charges, service.recurringCharges(household.id), turn)
+            chargesLoaded = true
+        }
+        // Lo apuntado antes de esta lectura que no cambió de día: el guardado no llegó. Si se ha vuelto a guardar, es otro.
+        if (loaded) before.forEach { (id, cambio) -> if (moving[id] === cambio) forgetSettled(id) }
         // Si la carga falla, los avisos ya programados se quedan como estaban.
         if (loaded) reschedule()
     }
@@ -103,6 +138,9 @@ class PlanningModel(
      */
     suspend fun syncCharges(movements: List<Movement>) {
         if (series.isEmpty()) return
+        // Antes de crear o emparejar nada: el cargo del día nuevo parecería por pagar.
+        if (moving.isNotEmpty()) reloadCharges()
+        for (id in moving.keys.toList()) quietly { finishMove(id) }
         val missing = PendingCharges.missing(series, charges, today())
         if (missing.isNotEmpty()) quietly {
             val created = service.createCharges(missing)
@@ -115,11 +153,11 @@ class PlanningModel(
             }
         }
         var stale = false
-        for ((chargeId, movement) in PendingCharges.matches(charges, series, movements)) {
+        for ((chargeId, movement) in PendingCharges.matches(charges, series, movements, reserved = undone.entries.associate { it.value to it.key })) {
             val charge = charges.firstOrNull { it.id == chargeId } ?: continue
             try {
-                val saved = service.updateCharge(charge, ChargeStatus.Confirmed, movement)
-                turns.changed(::charges, charges.map { if (it.id == saved.id) saved else it })
+                put(service.updateCharge(charge, ChargeStatus.Confirmed, movement))
+                undone -= chargeId
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -128,6 +166,21 @@ class PlanningModel(
         }
         // Si alguno no se pudo enlazar (por ejemplo, otro dispositivo lo cambió antes), se vuelven a leer.
         if (stale) reloadCharges()
+        repairMoved()
+    }
+
+    /**
+     * Un [finishMove] cortado a la mitad, si además se cierra la app, deja el mismo movimiento en el cargo del día nuevo y en el del anterior: el que no es del
+     * día de su pago de una vez se salta. Nunca lanza.
+     */
+    private suspend fun repairMoved() {
+        for (item in series.filter { it.isOneOff }) {
+            val paid = charges.filter { it.seriesId == item.id && it.status == ChargeStatus.Confirmed && it.transactionId != null }
+            val current = paid.firstOrNull { it.due == item.startDay } ?: continue
+            for (old in paid.filter { it.id != current.id && it.transactionId == current.transactionId }) {
+                quietly { put(service.updateCharge(old, ChargeStatus.Skipped, null)) }
+            }
+        }
     }
 
     /** Nunca lanza: si no se pueden leer, se quedan los que había. */
@@ -143,10 +196,31 @@ class PlanningModel(
         turns.changed(::error, (e as? AppError)?.message ?: AppError.Unknown("app").message)
     }
 
-    /** Crea el movimiento del cargo, con el importe, día, cuenta y categoría que se hayan puesto. */
-    suspend fun confirm(item: PendingCharge, draft: MovementDraft): Movement = escritura(::sinPantalla) {
+    /** Un cargo que ya está cambiado en el servidor. */
+    private fun put(saved: RecurringCharge) = turns.changed(::charges, charges.map { if (it.id == saved.id) saved else it })
+
+    /**
+     * Crea el movimiento del cargo, con el importe, día, cuenta y categoría que se hayan puesto, y devuelve su id. Repetirlo sirve
+     * aunque el primer intento llegara y se perdiera la respuesta. Nulo si ya estaba pagado con otro movimiento (uno importado, por
+     * ejemplo): está hecho, pero ese movimiento no es de este pago y no se puede deshacer desde aquí.
+     */
+    suspend fun confirm(item: PendingCharge, draft: MovementDraft): String? = escritura(::sinPantalla) {
         draft.issue?.let { throw AppError.InvalidInput(it) }
-        val movement = service.confirmCharge(item.id, draft)
+        // Ya estaba pagado en otro día: al acabar el cambio, este cargo queda pagado con aquel movimiento.
+        if (finishPendingMove(item.series.id) && charges.any { it.id == item.id && it.status == ChargeStatus.Confirmed }) return@escritura null
+        // Si «Deshacer» se quedó a medias, su movimiento sigue contando: sin borrarlo, el pago saldría dos veces.
+        undone[item.id]?.let { service.deleteMovement(it) }
+        undone -= item.id
+        val movement = try {
+            service.confirmCharge(item.id, draft)
+        } catch (e: AppError) {
+            reloadCharges()
+            val now = charges.firstOrNull { it.id == item.id }
+            if (now == null || now.isPending) throw e
+            // Con otro importe, o saltado, lo cambió otro dispositivo.
+            val stored = now.transactionId?.takeIf { now.amountMinor == draft.amountMinor } ?: throw AppError.MovementChanged
+            return@escritura stored.takeIf { isOwn(it, draft) }
+        }
         turns.changed(
             ::charges,
             charges.map {
@@ -155,7 +229,67 @@ class PlanningModel(
         )
         // Confirmarlo cambia su versión en el servidor: se vuelven a leer.
         reloadCharges()
-        movement
+        movement.id
+    }
+
+    /** Si ese movimiento es el que iba a crear [draft]. El importe del cargo no lo dice: al emparejarlo con uno importado no cambia. */
+    private suspend fun isOwn(movementId: String, draft: MovementDraft): Boolean {
+        var own = false
+        // Si no se puede leer no se sabe: mejor no ofrecer borrarlo.
+        quietly {
+            own = service.movements(household.id, listOf(movementId)).any {
+                it.importHash == null && it.accountId == draft.accountId && it.day == draft.bookedOn &&
+                    it.amountMinor == draft.amountMinor && it.description == draft.description.trim()
+            }
+        }
+        return own
+    }
+
+    /**
+     * Marca un pago como pagado (o cobrado) desde [accountId], con el importe previsto. Si aún no había llegado su día, se apunta
+     * ahora su cargo y el movimiento lleva la fecha de hoy; si ya había pasado, la suya, como al confirmarlo. Nulo si queda pagado
+     * pero no hay nada que deshacer: su movimiento no es de este pago ([confirm]).
+     */
+    suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
+        val item = payment.series
+        fun stored() = charges.firstOrNull { it.seriesId == item.id && it.due == payment.due }
+        if (finishPendingMove(item.id) && stored()?.status == ChargeStatus.Confirmed) {
+            reschedule()
+            return@escritura null
+        }
+        if (stored() == null) {
+            val new = RecurringCharge(householdId = item.householdId, seriesId = item.id, dueOn = payment.due.toString(), amountMinor = payment.amount)
+            val created = service.createCharges(listOf(new))
+            // Vacío: otro dispositivo lo creó antes, y hay que leer el suyo.
+            if (created.isEmpty()) reloadCharges() else turns.changed(::charges, charges + created)
+        }
+        val charge = stored()?.takeIf { it.isPending } ?: throw AppError.MovementChanged
+        val draft = MovementDraft(accountId, item.categoryId, minOf(payment.due, today()), payment.amount, item.trimmedName)
+        val movementId = confirm(PendingCharge(charge, item), draft)
+        reschedule()
+        movementId?.let { PaidCharge(charge.id, it) }
+    }
+
+    /**
+     * Deshace [markPaid]: el cargo vuelve a estar pendiente y se borra su movimiento. Si se queda a medias, el movimiento queda
+     * apuntado en [undone] y [confirm] lo borra antes de volver a pagar.
+     */
+    suspend fun undo(paid: PaidCharge): Unit = escritura(::sinPantalla) {
+        val charge = charges.firstOrNull { it.id == paid.chargeId } ?: throw AppError.MovementChanged
+        if (charge.transactionId != null && charge.transactionId != paid.movementId) throw AppError.MovementChanged
+        undone[paid.chargeId] = paid.movementId
+        if (!charge.isPending) {
+            try {
+                put(service.updateCharge(charge, ChargeStatus.Pending, null))
+            } catch (e: AppError) {
+                reloadCharges()
+                // Pudo llegar y perderse la respuesta: entonces ya está pendiente.
+                if (charges.none { it.id == charge.id && it.isPending }) throw e
+            }
+        }
+        reschedule()
+        service.deleteMovement(paid.movementId)
+        undone -= paid.chargeId
     }
 
     /** Ese cargo no se ha cobrado (o no se va a cobrar). */
@@ -180,7 +314,9 @@ class PlanningModel(
     }
 
     private fun reschedule() {
-        notifier.replaceReminders(ReminderPlanner.plan(series, today()), ReminderPlanner.PREFIX)
+        // De lo que ya se pagó antes de su día no se avisa.
+        val done = settled.map { (id, due) -> ReminderPlanner.id(id, due) }.toSet()
+        notifier.replaceReminders(ReminderPlanner.plan(series, today()).filter { it.id !in done }, ReminderPlanner.PREFIX)
         rescheduleHabits()
     }
 
@@ -211,6 +347,17 @@ class PlanningModel(
      */
     suspend fun save(item: RecurringSeries): Unit = escritura(::sinPantalla) {
         item.issue?.let { throw AppError.InvalidInput(it) }
+        // Un cambio de día anterior se acaba antes de hacer otro.
+        quietly { finishPendingMove(item.id) }
+        val cambio = rememberMove(item)
+        try {
+            store(item)
+        } finally {
+            cambio?.guardando = false
+        }
+    }
+
+    private suspend fun store(item: RecurringSeries) {
         val saved = try {
             if (item.updatedAt == null) service.createRecurring(item) else service.updateRecurring(item)
         } catch (e: AppError) {
@@ -222,9 +369,80 @@ class PlanningModel(
             }
             throw e
         }
+        val before = series.firstOrNull { it.id == saved.id }
         val collator = Collator.getInstance(com.savethemoney.android.data.Region.locale)
         turns.changed(::series, (series.filter { it.id != saved.id } + saved).sortedWith(compareBy(collator) { it.trimmedName }))
+        if (saved.isOneOff && before != null && before.startDay != saved.startDay) {
+            moveCharge(saved)
+        }
+        quietly { finishMove(saved.id) }
+        forgetSettled(saved.id)
         reschedule()
+    }
+
+    /** Un pago de una vez cambia de día: el cargo que esperaba en el anterior se salta, para que no salga dos veces. Nunca lanza. */
+    private suspend fun moveCharge(item: RecurringSeries) {
+        for (charge in charges.filter { it.seriesId == item.id }) {
+            val status = when {
+                charge.isPending && charge.due != item.startDay -> ChargeStatus.Skipped
+                charge.status == ChargeStatus.Skipped && charge.due == item.startDay -> ChargeStatus.Pending
+                else -> continue
+            }
+            quietly {
+                val saved = service.updateCharge(charge, status, null)
+                turns.changed(::charges, charges.map { if (it.id == saved.id) saved else it })
+            }
+        }
+    }
+
+    /** Si [item] va a cambiar de día un pago de una vez ya pagado, lo apunta en [moving]. Antes de guardar: puede llegar y perderse la respuesta. */
+    private fun rememberMove(item: RecurringSeries): CambioDeDia? {
+        val old = series.firstOrNull { it.id == item.id } ?: return null
+        val chargeId = moving[old.id]?.chargeId ?: run {
+            if (!old.isOneOff || old.startDay == item.startDay) return null
+            charges.firstOrNull { it.seriesId == old.id && it.due == old.startDay && it.status == ChargeStatus.Confirmed }?.id ?: return null
+        }
+        return CambioDeDia(chargeId).also { moving[old.id] = it }
+    }
+
+    /**
+     * Si el pago de una vez que cambia de día ya estaba pagado, lo sigue estando en el nuevo, con su mismo movimiento. Si falla a
+     * mitad, lanza y sigue en [moving]: cada paso se puede repetir.
+     */
+    private suspend fun finishMove(seriesId: String) {
+        val paid = moving[seriesId]?.let { cambio -> charges.firstOrNull { it.id == cambio.chargeId } }
+        val item = series.firstOrNull { it.id == seriesId }
+        if (item == null || !item.isOneOff || paid?.status != ChargeStatus.Confirmed) {
+            moving -= seriesId
+            return
+        }
+        // Ya está en su día, o el cambio llegó y aún no se ha leído: lo quita [forgetSettled].
+        if (paid.due == item.startDay) return
+        fun stored() = charges.firstOrNull { it.seriesId == item.id && it.due == item.startDay }
+        if (stored() == null) {
+            val new = RecurringCharge(householdId = item.householdId, seriesId = item.id, dueOn = item.startDay.toString(), amountMinor = paid.amountMinor)
+            val created = service.createCharges(listOf(new))
+            // Vacío: ya estaba creado, y hay que leerlo.
+            if (created.isEmpty()) reloadCharges() else turns.changed(::charges, charges + created)
+        }
+        val moved = stored() ?: throw AppError.Network
+        if (moved.status != ChargeStatus.Confirmed) put(service.updateCharge(moved, ChargeStatus.Confirmed, paid.transactionId))
+        put(service.updateCharge(paid, ChargeStatus.Skipped, null))
+        moving -= seriesId
+    }
+
+    /** Quita de [moving] un pago que está en el día de su cargo pagado. Solo con la serie recién leída o guardada. */
+    private fun forgetSettled(seriesId: String) {
+        val paid = moving[seriesId]?.let { cambio -> charges.firstOrNull { it.id == cambio.chargeId } } ?: return
+        if (series.any { it.id == seriesId && it.startDay == paid.due }) moving -= seriesId
+    }
+
+    /** Acaba el cambio de día que [seriesId] tuviera a medias, con los cargos recién leídos. false si no había ninguno; lanza si no puede. */
+    private suspend fun finishPendingMove(seriesId: String): Boolean {
+        if (seriesId !in moving) return false
+        reloadCharges()
+        finishMove(seriesId)
+        return true
     }
 
     suspend fun setArchived(item: RecurringSeries, archived: Boolean) =
@@ -238,6 +456,7 @@ class PlanningModel(
 
     suspend fun delete(item: RecurringSeries): Unit = escritura(::sinPantalla) {
         service.deleteRecurring(item.id)
+        moving -= item.id
         turns.changed(::series, series.filter { it.id != item.id })
         turns.changed(::charges, charges.filter { it.seriesId != item.id })
         reschedule()

@@ -1,0 +1,427 @@
+package com.savethemoney.android.ui.panel
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.savethemoney.android.R
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Dashboard
+import com.savethemoney.android.data.DashboardWidget
+import com.savethemoney.android.data.WidgetKind
+import com.savethemoney.android.data.WidgetSize
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.BottomSheet
+import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.components.StmDialog
+import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.components.tapSelect
+import com.savethemoney.android.ui.icons.Icono
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.theme.Dimens
+import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
+import com.savethemoney.android.ui.theme.StmType
+
+/** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
+internal fun Modifier.anuncia(texto: String) = semantics {
+    liveRegion = LiveRegionMode.Polite
+    contentDescription = texto
+}
+
+/** Hoja del rediseño: título, línea de detalle y «Cerrar». Se desplaza si no cabe. TalkBack lee el [detalle] cuando cambia. */
+@Composable
+fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null, contenido: @Composable ColumnScope.() -> Unit) =
+    BottomSheet(null, tieneCerrar = true, onDismiss = onDismiss) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { paneTitle = titulo },
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+                if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
+            }
+            BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), onDismiss)
+        }
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = contenido,
+        )
+    }
+
+/** «Más opciones» de una tarjeta: todo lo que se hace arrastrando, sin arrastrar. */
+@Composable
+fun BoxScope.HojaTarjeta(
+    titulo: String,
+    widget: DashboardWidget,
+    puesto: Int,
+    total: Int,
+    hayOtroPanel: Boolean,
+    onSize: (WidgetSize) -> Unit,
+    onMove: (Int) -> Unit,
+    onPasar: () -> Unit,
+    onQuitar: () -> Unit,
+    onDismiss: () -> Unit,
+) = Hoja(titulo, onDismiss, stringResource(R.string.panel_tarjeta_de, puesto + 1, total)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WidgetSize.entries.forEach { size -> OpcionTamano(size, size == widget.size, Modifier.weight(1f)) { onSize(size) } }
+    }
+    Column {
+        Accion(Iconos.arrowUp, stringResource(R.string.panel_mover_antes), if (puesto > 0) stringResource(R.string.panel_queda_la, puesto) else null, enabled = puesto > 0) { onMove(puesto - 1) }
+        Accion(
+            Iconos.arrowDown, stringResource(R.string.panel_mover_despues), if (puesto < total - 1) stringResource(R.string.panel_queda_la, puesto + 2) else null,
+            enabled = puesto < total - 1,
+        ) { onMove(puesto + 1) }
+        Accion(Iconos.layoutDashboard, stringResource(R.string.panel_pasar_a_otro_panel), if (hayOtroPanel) null else stringResource(R.string.panel_solo_tienes_un_panel), enabled = hayOtroPanel, onClick = onPasar)
+        Accion(Iconos.trash2, stringResource(R.string.panel_quitar_del_panel), color = Stm.tokens.error, onClick = onQuitar)
+    }
+}
+
+@Composable
+private fun OpcionTamano(size: WidgetSize, elegido: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val t = Stm.tokens
+    val lee = stringResource(size.leido)
+    Column(
+        modifier.clip(StmShapes.interior).tapSelect(elegido, Role.RadioButton, onClick),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(StmShapes.interior).background(t.relleno)
+                .let { if (elegido) it.border(2.dp, t.texto, StmShapes.interior) else it },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(if (size.columns == 1) 20.dp else 44.dp, if (size.rows == 1) 20.dp else 44.dp)
+                    .clip(RoundedCornerShape(5.dp)).background(if (elegido) t.texto else t.bordeControl),
+            )
+        }
+        Text(
+            "${size.columns} × ${size.rows}" + if (elegido) " ✓" else "", Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = lee },
+            style = if (elegido) StmType.detalleFuerte else StmType.detalle, color = t.texto, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun Accion(icono: Icono, texto: String, detalle: String? = null, color: Color = Stm.tokens.texto, enabled: Boolean = true, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).heightIn(min = Dimens.zonaTactil).tap(enabled = enabled, onClick = onClick).padding(vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    StmIcon(icono, color, size = 20.dp)
+    Text(texto, Modifier.weight(1f), style = StmType.cuerpo, color = color)
+    if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+}
+
+/** «Pasar a otro panel»: a cuál. */
+@Composable
+fun BoxScope.HojaDestino(paneles: List<Dashboard>, onPick: (Dashboard) -> Unit, onDismiss: () -> Unit) =
+    Hoja(stringResource(R.string.panel_pasar_a_otro_panel), onDismiss) {
+        Column {
+            paneles.forEach { panel -> FilaPanel(panel, abierto = false, Modifier.tap(StmShapes.interior) { onPick(panel) }) }
+        }
+    }
+
+/** «Mis paneles»: abrir otro, cambiarle el nombre, borrarlo o crear uno. Sin [puede], los paneles no han llegado y no se tocan. */
+@Composable
+fun BoxScope.HojaPaneles(
+    paneles: List<Dashboard>,
+    abierto: String,
+    puede: Boolean,
+    onOpen: (Dashboard) -> Unit,
+    onRename: (Dashboard) -> Unit,
+    onDelete: (Dashboard) -> Unit,
+    onNew: () -> Unit,
+    onDismiss: () -> Unit,
+) =
+    Hoja(stringResource(R.string.panel_mis_paneles), onDismiss) {
+        // Cada fila lleva dentro su botón de opciones, así que su puesto se dice a mano. Con `selectableGroup`, Compose lo
+        // calcularía otra vez dentro de cada fila y TalkBack leería «1 de 5» en todas.
+        Column(Modifier.semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
+            paneles.forEachIndexed { i, panel ->
+                var menu by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilaPanel(
+                        panel, panel.id == abierto,
+                        Modifier.weight(1f).clip(StmShapes.interior).semantics { collectionItemInfo = CollectionItemInfo(i, 1, 0, 1) }
+                            .tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) },
+                    )
+                    Box {
+                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu))
+                        Menu(menu, { menu = false }) {
+                            OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre), puede) {
+                                menu = false
+                                onRename(panel)
+                            }
+                            val unico = paneles.size == 1
+                            OpcionMenu(
+                                Iconos.trash2, stringResource(R.string.panel_borrar_panel), puede && !unico, color = Stm.tokens.error,
+                                detalle = if (unico) stringResource(R.string.panel_es_el_unico_que_tienes) else null,
+                            ) {
+                                menu = false
+                                onDelete(panel)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Boton(stringResource(R.string.panel_nuevo_panel), onNew, Modifier.fillMaxWidth(), icono = Iconos.plus)
+    }
+
+@Composable
+private fun FilaPanel(panel: Dashboard, abierto: Boolean, modifier: Modifier) = Row(
+    modifier.heightIn(min = 68.dp).padding(vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Miniatura(panel.widgets, 52.dp, activa = abierto)
+    Column(Modifier.weight(1f)) {
+        Text(panel.name, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+        val cuantas = cuantasTarjetas(panel.visible.size)
+        Text(if (abierto) stringResource(R.string.panel_abierto, cuantas) else cuantas, style = StmType.detalle, color = Stm.tokens.texto2)
+    }
+    if (abierto) StmIcon(Iconos.check, Stm.tokens.texto, size = 24.dp)
+}
+
+@Composable
+fun cuantasTarjetas(n: Int): String = pluralStringResource(R.plurals.panel_widgets, n, n)
+
+/** «Menú de widget» del diseño, junto al botón que lo abre. */
+@Composable
+fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) = DropdownMenu(
+    expanded, onDismiss, Modifier.widthIn(min = 248.dp).padding(horizontal = 8.dp),
+    shape = StmShapes.tarjeta, containerColor = Stm.tokens.superficie, tonalElevation = 0.dp, shadowElevation = 12.dp, border = BorderStroke(1.dp, Stm.tokens.borde), content = contenido,
+)
+
+@Composable
+fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Color = Stm.tokens.texto, detalle: String? = null, onClick: () -> Unit) {
+    // Apagada, solo se atenúa la opción: el [detalle] dice por qué y tiene que leerse.
+    val tinta = if (enabled) color else Stm.tokens.texto
+    val apagada = Modifier.alpha(if (enabled) 1f else 0.4f)
+    DropdownMenuItem(
+        {
+            Column {
+                Text(texto, apagada, style = StmType.cuerpo, color = tinta)
+                if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+            }
+        },
+        onClick, Modifier.clip(StmShapes.interior),
+        leadingIcon = { StmIcon(icono, tinta, apagada, size = 20.dp) }, enabled = enabled,
+    )
+}
+
+/** Separa en un menú lo que no va con lo de arriba. */
+@Composable
+fun SeparadorMenu() = Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
+
+/** El borde del botón que tiene su menú abierto. */
+@Composable
+fun Modifier.menuAbierto(abierto: Boolean): Modifier = if (abierto) border(2.dp, Stm.tokens.texto, StmShapes.completo) else this
+
+/** «Añadir widget»: solo las tarjetas que esta versión sabe pintar. */
+@Composable
+fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, onDismiss: () -> Unit) =
+    Hoja(stringResource(R.string.panel_anadir_widget), onDismiss, stringResource(R.string.panel_puedes_poner_el_mismo_dos_veces)) {
+        val t = Stm.tokens
+        var busca by rememberSaveable { mutableStateOf("") }
+        val buscar = stringResource(R.string.comun_buscar)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dimens.zonaTactil).clip(StmShapes.completo).background(t.relleno).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StmIcon(Iconos.search, t.texto2, size = 20.dp)
+            Box(Modifier.weight(1f)) {
+                if (busca.isEmpty()) Text(buscar, Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2)
+                BasicTextField(
+                    busca, { busca = it }, Modifier.fillMaxWidth().semantics { contentDescription = buscar }, singleLine = true,
+                    textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                )
+            }
+        }
+        val fichas = WidgetKind.entries.map { Triple(it, stringResource(it.ficha.titulo), stringResource(it.ficha.detalle)) }
+            .filter { (_, titulo, detalle) -> busca.isBlank() || "$titulo $detalle".contains(busca.trim(), ignoreCase = true) }
+        Column {
+            fichas.forEach { (kind, titulo, detalle) ->
+                val ya = kind in puestas
+                val grande = LocalDensity.current.fontScale > LETRA_GRANDE
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconoGrande(kind.ficha.icono)
+                    Row(
+                        Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(titulo, style = StmType.cuerpoFuerte, color = t.texto)
+                            Text(detalle, style = StmType.detalle, color = t.texto2)
+                            if (ya && grande) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
+                        }
+                        if (ya && !grande) Text(stringResource(R.string.panel_ya_esta), style = StmType.detalle, color = t.texto2)
+                    }
+                    BotonIcono(Iconos.plus, stringResource(R.string.panel_anadir_la, titulo), { onAdd(kind) }, tipo = if (ya) TipoBoton.Secundario else TipoBoton.Primario)
+                }
+            }
+            if (fichas.isEmpty()) Text(stringResource(R.string.panel_ninguna_se_llama_asi), Modifier.padding(vertical = 12.dp), style = StmType.cuerpo, color = t.texto2)
+        }
+    }
+
+/** «Cambiar nombre». El [error] es el del servidor; el de la longitud sale mientras se escribe. */
+@Composable
+fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var nombre by rememberSaveable { mutableStateOf(inicial) }
+    val fallo = Dashboard.nameIssue(nombre)
+    val guarda: () -> Unit = { if (fallo == null && !ocupado) onSave(nombre) }
+    StmDialog(
+        stringResource(R.string.panel_cambiar_nombre), stringResource(R.string.panel_solo_lo_ves_tu), onDismiss = onDismiss,
+        actions = {
+            Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
+            Boton(stringResource(R.string.comun_guardar), guarda, Modifier.weight(1f), enabled = fallo == null && !ocupado)
+        },
+    ) {
+        CampoNombre(stringResource(R.string.panel_nombre_del_panel), nombre, { nombre = it }, null, error ?: fallo, Modifier.padding(top = 12.dp), foco = true, onDone = guarda)
+    }
+}
+
+/** «Borrar panel»: siempre pregunta. Si falla sigue abierto, dice por qué y deja reintentar. */
+@Composable
+fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val t = Stm.tokens
+    val cuantas = panel.visible.size
+    StmDialog(
+        stringResource(R.string.panel_borrar_este, panel.name),
+        if (cuantas == 0) stringResource(R.string.panel_borrar_aviso_vacio) else pluralStringResource(R.plurals.panel_borrar_aviso, cuantas, cuantas),
+        onDismiss = onDismiss,
+        actions = {
+            val cancelar = @Composable { m: Modifier -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) }
+            val borrar = @Composable { m: Modifier ->
+                Boton(stringResource(if (error == null) R.string.comun_borrar else R.string.comun_reintentar), onDelete, m, TipoBoton.Destructivo, enabled = !ocupado)
+            }
+            if (LocalDensity.current.fontScale > LETRA_GRANDE) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cancelar(Modifier.fillMaxWidth())
+                    borrar(Modifier.fillMaxWidth())
+                }
+            } else {
+                cancelar(Modifier.weight(1f))
+                borrar(Modifier.weight(1f))
+            }
+        },
+    ) {
+        if (error != null) {
+            Row(
+                Modifier.padding(top = 12.dp).fillMaxWidth().clip(StmShapes.interior).background(t.errorSuave).padding(horizontal = 14.dp, vertical = 12.dp)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StmIcon(Iconos.circleAlert, t.error, size = 20.dp)
+                val motivo = if (error == AppError.Network.message) stringResource(R.string.panel_revisa_la_conexion) else error
+                Text(stringResource(R.string.panel_no_se_ha_borrado, motivo), Modifier.weight(1f), style = StmType.detalleFuerte, color = t.error)
+            }
+        }
+    }
+}
+
+/** El nombre de un panel, con su etiqueta encima y la ayuda o el error debajo. */
+@Composable
+fun CampoNombre(
+    etiqueta: String,
+    valor: String,
+    onValueChange: (String) -> Unit,
+    ayuda: String?,
+    error: String?,
+    modifier: Modifier = Modifier,
+    foco: Boolean = false,
+    onDone: () -> Unit = {},
+) {
+    val t = Stm.tokens
+    var enfocado by remember { mutableStateOf(false) }
+    // El cursor empieza detrás de lo que ya hay escrito.
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
+    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val pide = remember { FocusRequester() }
+    if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
+    val borde = if (error != null) t.error else if (enfocado) t.foco else t.bordeControl
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(StmShapes.interior).background(t.superficie)
+                .border(if (enfocado || error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                campo,
+                {
+                    campo = it
+                    if (it.text != valor) onValueChange(it.text)
+                },
+                Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics { contentDescription = etiqueta },
+                singleLine = true, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone() }),
+            )
+            if (error != null) StmIcon(Iconos.circleAlert, t.error, size = 20.dp)
+        }
+        (error ?: ayuda)?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = StmType.detalle, color = if (error != null) t.error else t.texto2) }
+    }
+}

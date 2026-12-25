@@ -42,10 +42,10 @@ import com.savethemoney.android.data.SankeyLayout
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LargeTitle
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
@@ -76,12 +76,12 @@ fun Pantalla16(nav: Nav) {
     val titulo = if (months == 1) budgets.period.title else BudgetPeriod(rango.start, rango.endInclusive).title
     StmScreen(
         topBar = {
-            TopBar(null, navIcon = null) {
+            TopBar(null, onNav = nav::back) {
                 IconBtn(StmIcons.calendarMonth, { eligiendo = true }, contentDescription = stringResource(R.string.analisis_elegir_periodo))
             }
             LargeTitle(stringResource(R.string.flujo_flujo_de_caja), titulo)
         },
-        bottomBar = { NavBar(Tab.Flujo, nav::tab) },
+        destino = Destino(Tab.Mas, nav),
         snackbar = budgets.error?.let { e -> { Snackbar(e) } },
         overlay = if (eligiendo) {
             { SelectorPeriodos(budgets, { eligiendo = false }) }

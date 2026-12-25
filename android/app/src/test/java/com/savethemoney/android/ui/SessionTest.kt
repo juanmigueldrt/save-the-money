@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Backend
+import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InviteCode
@@ -10,11 +11,15 @@ import com.savethemoney.android.data.MONTH_START_DAY_OWNER_ONLY
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -480,5 +485,43 @@ class SessionTest {
 
         assertEquals(Session.State.SignedOut, session.state)
         assertNull(session.signOutNotice)
+    }
+
+    /** Al abrir la app se enseña el panel en «Cargando», pero las demás pantallas no se ven hasta que está todo. */
+    @Test
+    fun alAbrirSeVeQueCargaYLasFinanzasLleganEnteras() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        memory.createHousehold("Casa de prueba")
+        val llegan = CompletableDeferred<Unit>()
+        val real = InMemoryFinance(memory)
+        val lento = object : FinanceService by real {
+            override suspend fun accounts(householdId: String) = llegan.await().let { real.accounts(householdId) }
+        }
+        val session = Session(memory, lento, isDemo = true)
+        val arranque = launch { session.start() }
+        while (session.opening?.dashboards?.status != DashboardModel.Status.Ready) yield()
+
+        assertTrue(session.isOpening)
+        assertEquals(Session.State.Loading, session.state)
+        assertNull("aún no están enteras", session.finance)
+
+        // Si se corta a medias (la actividad se recrea), la siguiente vez se carga de nuevo.
+        arranque.cancelAndJoin()
+        assertNull(session.finance)
+        llegan.complete(Unit)
+        session.start()
+
+        assertTrue(session.state is Session.State.Ready)
+        assertNotNull(session.finance?.loadedAt)
+        assertNull(session.opening)
+    }
+
+    @Test
+    fun sinSesionNoSeEnsenaElPanel() = runBlocking {
+        val session = Session(InMemoryBackend(), InMemoryFinance(), isDemo = true)
+        session.start()
+        assertFalse(session.isOpening)
+        assertEquals(Session.State.SignedOut, session.state)
     }
 }

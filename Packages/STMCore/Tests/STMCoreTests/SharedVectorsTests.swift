@@ -49,6 +49,50 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    func testSubscriptions() throws {
+        struct File: Decodable { var today: String; var series: [Serie]; var vectors: [Vector] }
+        struct Serie: Decodable {
+            var id: String, name: String, kind: String?, amount: Int, every: Int?, unit: String?, startsOn: String, endsOn: String?
+            var introAmount: Int?, introCharges: Int?, archived: Bool?
+        }
+        struct Row: Decodable, Equatable {
+            var id: String, monthly: Int
+
+            init(id: String, monthly: Int) { (self.id, self.monthly) = (id, monthly) }
+
+            init(from decoder: Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                id = try c.decode(String.self)
+                monthly = try c.decode(Int.self)
+            }
+        }
+        struct Vector: Decodable {
+            var name: String, ranking: [Row], monthlyOnly: [String], yearlyOnly: [String], later: [String], monthly: Int, yearly: Int, next: String
+        }
+        let file: File = try load("subscriptions.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        let ids = Dictionary(uniqueKeysWithValues: file.series.map { ($0.id, UUID()) }), names = Dictionary(uniqueKeysWithValues: ids.map { ($1, $0) })
+        let series = try file.series.map { s in
+            RecurringSeries(id: ids[s.id]!, householdId: UUID(), name: s.name, kind: try XCTUnwrap(RecurringKind(rawValue: s.kind ?? "subscription")),
+                            amount: Money(minor: s.amount),
+                            recurrence: Recurrence(every: s.every ?? 1, unit: try XCTUnwrap(RecurrenceUnit(rawValue: s.unit ?? "month"))),
+                            startsOn: day(s.startsOn), endsOn: s.endsOn.map(day), archivedAt: s.archived == true ? Date() : nil,
+                            introAmount: s.introAmount.map { Money(minor: $0) }, introCharges: s.introCharges)
+        }
+        let list = SubscriptionList(series, today: day(file.today))
+        func found(_ rows: [Subscription]) -> [String] { rows.compactMap { names[$0.id] } }
+        for v in file.vectors {
+            XCTAssertEqual(list.ranking.map { Row(id: names[$0.id]!, monthly: $0.monthly.minor) }, v.ranking, v.name)
+            XCTAssertEqual(found(list.ranking(.monthly)), v.monthlyOnly, v.name)
+            XCTAssertEqual(found(list.ranking(.yearly)), v.yearlyOnly, v.name)
+            XCTAssertEqual(found(list.later), v.later, v.name)
+            XCTAssertEqual(list.monthly.minor, v.monthly, v.name)
+            XCTAssertEqual(list.monthly, series.monthlyTotal(of: .subscription, on: day(file.today)), "el mismo total que en Pagos fijos")
+            XCTAssertEqual(list.yearly.minor, v.yearly, v.name)
+            XCTAssertEqual(list.next.flatMap { names[$0.id] }, v.next, v.name)
+        }
+    }
+
     func testMoneyParsing() throws {
         struct File: Decodable { var vectors: [V] }
         struct V: Decodable { var input: String; var minor: Int? }
@@ -150,6 +194,7 @@ final class SharedVectorsTests: XCTestCase {
         struct File: Decodable { var current: [Case] }
         struct Case: Decodable {
             var name: String; var assets: Int; var liabilities: Int; var investments: Int; var net: Int; var unanswered: [String]
+            var inAccounts: Int?
         }
         struct Inputs: Decodable { var current: [NetWorthInput] }
         let file: File = try load("net_worth.json")
@@ -163,8 +208,26 @@ final class SharedVectorsTests: XCTestCase {
             XCTAssertEqual(point.liabilities.minor, v.liabilities, v.name)
             XCTAssertEqual(point.investments.minor, v.investments, v.name)
             XCTAssertEqual(point.net.minor, v.net, v.name)
+            // «Saldo total», y las cuentas que enseña debajo: suman lo mismo.
+            if let inAccounts = v.inAccounts { XCTAssertEqual(point.inAccounts.minor, inAccounts, v.name) }
+            let counted = NetWorth.inAccounts(d.accounts, balances: d.balances, holdings: d.holdings, trades: d.trades)
+            XCTAssertEqual(counted.reduce(Money.zero) { $0 + $1.balance }, point.inAccounts, v.name)
             XCTAssertEqual(NetWorth.unanswered(accounts: d.accounts, holdings: d.holdings, trades: d.trades).map(\.name),
                            v.unanswered, v.name)
+        }
+    }
+
+    func testGoalProgress() throws {
+        struct File: Decodable { var vectors: [Case] }
+        struct Case: Decodable { var name: String; var target: Int; var starting: Int; var contributions: [Int]; var saved: Int; var percent: Int }
+        let file: File = try load("goal_progress.json"), home = UUID()
+        XCTAssertFalse(file.vectors.isEmpty)
+        for v in file.vectors {
+            let goal = Goal(householdId: home, name: v.name, target: Money(minor: v.target), starting: Money(minor: v.starting))
+            let puts = v.contributions.map { GoalContribution(householdId: home, goalId: goal.id, amount: Money(minor: $0), madeOn: day("2026-12-01")) }
+            let progress = GoalProgress(goal: goal, contributions: puts, today: day("2026-12-21"))
+            XCTAssertEqual(progress.saved.minor, v.saved, v.name)
+            XCTAssertEqual(progress.percent, v.percent, v.name)
         }
     }
 
@@ -328,6 +391,80 @@ final class SharedVectorsTests: XCTestCase {
         }
     }
 
+    private struct Serie: Decodable {
+        var id: String; var kind: String; var amount: Int; var every: Int; var unit: String; var startsOn: String
+        var endsOn: String?; var pendingFrom: String?; var createsPending: Bool?; var archived: Bool?
+    }
+    private struct Charge: Decodable { var series: String; var due: String; var amount: Int; var status: String }
+    /// ["luz", "2026-11-23", -6420, "overdue"]
+    private struct Payment: Decodable, Equatable {
+        var series: String, due: String, amount: Int, status: String
+
+        init(series: String, due: String, amount: Int, status: String) {
+            (self.series, self.due, self.amount, self.status) = (series, due, amount, status)
+        }
+        init(from decoder: Decoder) throws {
+            var c = try decoder.unkeyedContainer()
+            series = try c.decode(String.self)
+            due = try c.decode(String.self)
+            amount = try c.decode(Int.self)
+            status = try c.decode(String.self)
+        }
+    }
+
+    private func schedule(_ series: [Serie], _ charges: [Charge], today: String) -> PaymentSchedule {
+        let home = UUID(), ids = Dictionary(uniqueKeysWithValues: series.map { ($0.id, UUID()) })
+        return PaymentSchedule(series: series.map { s in
+            RecurringSeries(id: ids[s.id]!, householdId: home, name: s.id, kind: RecurringKind(rawValue: s.kind)!, amount: Money(minor: s.amount),
+                            recurrence: Recurrence(every: s.every, unit: RecurrenceUnit(rawValue: s.unit)!), startsOn: day(s.startsOn),
+                            endsOn: s.endsOn.map(day), archivedAt: s.archived == true ? Date() : nil,
+                            createsPending: s.createsPending ?? true, pendingFrom: s.pendingFrom.map(day))
+        }, charges: charges.map {
+            RecurringCharge(householdId: home, seriesId: ids[$0.series]!, dueOn: day($0.due), amount: Money(minor: $0.amount),
+                            status: ChargeStatus(rawValue: $0.status)!)
+        }, today: day(today))
+    }
+
+    func testMonthlyBills() throws {
+        struct File: Decodable { var today: String; var series: [Serie]; var charges: [Charge]; var vectors: [Case] }
+        struct Case: Decodable {
+            var name: String; var month: String; var lines: [Payment]; var total: Int; var open: Int; var subscriptions: Int; var essentials: Int
+        }
+        let file: File = try load("monthly_bills.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        let schedule = schedule(file.series, file.charges, today: file.today)
+        for v in file.vectors {
+            let bills = MonthlyBills(schedule: schedule, month: MonthKey(day(v.month + "-01")))
+            XCTAssertEqual(bills.lines.map { Payment(series: $0.name, due: $0.due.iso, amount: $0.amount.minor, status: $0.status.rawValue) }, v.lines, v.name)
+            XCTAssertEqual(bills.total.minor, v.total, v.name)
+            XCTAssertEqual(bills.open.minor, v.open, v.name)
+            XCTAssertEqual(bills.total(of: .subscription).minor, v.subscriptions, v.name)
+            XCTAssertEqual(bills.total(of: .essential).minor, v.essentials, v.name)
+        }
+    }
+
+    func testPaymentStatus() throws {
+        struct File: Decodable { var today: String; var month: String; var vectors: [Case] }
+        struct Case: Decodable {
+            var name: String; var series: [Serie]; var charges: [Charge]; var payments: [Payment]
+            var openTotal: Int; var paidTotal: Int; var next: [String]?; var marks: [String: String]
+        }
+        let file: File = try load("payment_status.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        for v in file.vectors {
+            let schedule = schedule(v.series, v.charges, today: file.today)
+            let got = schedule.month(MonthKey(day(file.month + "-01")))
+            XCTAssertEqual(got.all.map { Payment(series: $0.series.name, due: $0.due.iso, amount: $0.amount.minor, status: $0.status.rawValue) }, v.payments, v.name)
+            XCTAssertEqual(got.openTotal.minor, v.openTotal, v.name)
+            XCTAssertEqual(got.paidTotal.minor, v.paidTotal, v.name)
+            // El próximo, aunque sea de otro mes.
+            XCTAssertEqual(schedule.next.map { [$0.series.name, $0.due.iso] }, v.next, v.name)
+            for (marked, mark) in v.marks {
+                XCTAssertEqual(got.mark(day(marked)).rawValue, mark, "\(v.name): \(marked)")
+            }
+        }
+    }
+
     func testBudgetPeriods() throws {
         struct File: Decodable { var vectors: [V] }
         struct V: Decodable {
@@ -374,6 +511,63 @@ final class SharedVectorsTests: XCTestCase {
             let previousReport = SpendingReport(movements: movements, categories: [], range: previous,
                                                 monthStartDay: file.monthStartDay)
             XCTAssertEqual(previousReport.total.minor, v.previousTotal, v.preset)
+        }
+    }
+
+    func testComparison() throws {
+        struct File: Decodable { var categories: [Categoria]; var vectors: [Caso] }
+        struct Categoria: Decodable { var id: String; var kind: CategoryKind }
+        struct Apunte: Decodable {
+            var day: String; var minor: Int; var category: String?; var account: String?; var transfer: String?; var excluded: Bool?
+        }
+        struct Grupo: Decodable { var range: [String]; var expense: Int?; var previousExpense: Int; var income: Int?; var previousIncome: Int }
+        struct Cambio: Decodable, Equatable { var category: String?; var minor: Int; var difference: Int }
+        struct Resto: Decodable, Equatable { var count: Int; var minor: Int; var difference: Int }
+        struct Lado: Decodable { var total: Int; var previousTotal: Int; var percent: Int?; var changes: [Cambio]; var others: Resto? }
+        struct Caso: Decodable {
+            var name: String; var span: String; var monthStartDay: Int; var today: String; var olderData: Bool?; var movements: [Apunte]
+            var range: [String]; var previousRange: [String]; var groups: [Grupo]; var expense: Lado; var income: Lado
+            var firstDay: String?; var data: String; var balance: String; var moreOutGroups: [Int]
+        }
+        let file: File = try load("comparison.json")
+        XCTAssertFalse(file.vectors.isEmpty)
+        let home = UUID()
+        let categories = file.categories.map { BudgetCategory(householdId: home, name: $0.id, kind: $0.kind) }
+        let names = Dictionary(uniqueKeysWithValues: categories.map { ($0.id.uuidString, $0.name) })
+        var ids: [String: UUID] = Dictionary(uniqueKeysWithValues: categories.map { ($0.name, $0.id) })
+        func id(_ key: String) -> UUID {
+            let known = ids[key] ?? UUID()
+            ids[key] = known
+            return known
+        }
+        func text(_ days: ClosedRange<CalendarDay>) -> [String] { [days.lowerBound.iso, days.upperBound.iso] }
+        for v in file.vectors {
+            let movements = v.movements.map { m in
+                Movement(householdId: home, accountId: id("cuenta/\(m.account ?? "")"), categoryId: m.category.map(id), bookedOn: day(m.day),
+                         amount: Money(minor: m.minor), description: "Movimiento", excluded: m.excluded ?? false, transferId: m.transfer.map(id))
+            }
+            let c = Comparison(movements: movements, categories: categories, today: day(v.today), span: try XCTUnwrap(ComparisonSpan(rawValue: v.span)),
+                               monthStartDay: v.monthStartDay, hasOlderData: v.olderData ?? false)
+            XCTAssertEqual(text(c.range), v.range, v.name)
+            XCTAssertEqual(text(c.previousRange), v.previousRange, v.name)
+            XCTAssertEqual(c.groups.map { text($0.days) }, v.groups.map(\.range), v.name)
+            func check(_ side: Comparison.Side, _ expected: Lado, _ current: [Int?], _ previous: [Int]) {
+                let name = "\(v.name), \(side.kind)"
+                XCTAssertEqual(side.current.map { $0?.minor }, current, name)
+                XCTAssertEqual(side.previous.map(\.minor), previous, name)
+                XCTAssertEqual(side.total.minor, expected.total, name)
+                XCTAssertEqual(side.previousTotal.minor, expected.previousTotal, name)
+                XCTAssertEqual(side.percent, expected.percent, name)
+                XCTAssertEqual(side.changes.map { Cambio(category: names[$0.id], minor: $0.amount.minor, difference: $0.difference.minor) },
+                               expected.changes, name)
+                XCTAssertEqual(side.others.map { Resto(count: $0.count, minor: $0.amount.minor, difference: $0.difference.minor) }, expected.others, name)
+            }
+            check(c.expense, v.expense, v.groups.map(\.expense), v.groups.map(\.previousExpense))
+            check(c.income, v.income, v.groups.map(\.income), v.groups.map(\.previousIncome))
+            XCTAssertEqual(c.firstDay?.iso, v.firstDay, v.name)
+            XCTAssertEqual(c.data.rawValue, v.data, v.name)
+            XCTAssertEqual(c.balance.rawValue, v.balance, v.name)
+            XCTAssertEqual(c.moreOutGroups, v.moreOutGroups, v.name)
         }
     }
 

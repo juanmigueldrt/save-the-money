@@ -5,23 +5,30 @@ import STMUI
 /// Suscripciones, gastos esenciales e ingresos fijos del hogar, con los próximos cargos.
 struct RecurringView: View {
     @Environment(PlanningModel.self) private var planning
+    @Environment(FinanceModel.self) private var finance
     @State private var editing: RecurringSeries?
     @State private var adding = false
+    @State private var search = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
-                totals.card()
-                upcomingCard.card()
-                ForEach(RecurringKind.allCases, id: \.self) { kind in
-                    kindCard(kind).card()
+                if search.isEmpty {
+                    totals.card()
+                    upcomingCard.card()
+                } else if found(planning.series).isEmpty {
+                    EmptyHint(text: String(localized: "Ningún pago fijo se llama así.")).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !planning.archivedSeries.isEmpty {
+                ForEach(RecurringKind.allCases, id: \.self) { kind in
+                    if search.isEmpty || !found(planning.series(of: kind)).isEmpty { kindCard(kind).card() }
+                }
+                let finished = found(planning.finishedSeries)
+                if !finished.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Archivados")
+                        Text("Archivados y terminados")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
-                        ForEach(planning.archivedSeries) { item in
+                        ForEach(finished) { item in
                             Button { editing = item } label: { RecurringRow(series: item) }
                                 .buttonStyle(.plain)
                         }
@@ -34,21 +41,30 @@ struct RecurringView: View {
         }
         .background(Palette.bgGrouped)
         .navigationTitle("Pagos fijos")
+        #if os(iOS)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Nombre del pago")
+        #else
+        .searchable(text: $search, prompt: "Nombre del pago")
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Nuevo pago fijo", systemImage: "plus") { adding = true }
+                Button("Nuevo pago", systemImage: "plus") { adding = true }
             }
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {
-                    PaymentCalendarView()
+                    BillsReportView()
                 } label: {
-                    Label("Calendario de pagos", systemImage: "calendar")
+                    Label("PDF de pagos del mes", systemImage: "doc.richtext")
                 }
             }
         }
         .refreshable { await planning.load() }
         .sheet(isPresented: $adding) { RecurringFormView(series: nil) }
         .sheet(item: $editing) { RecurringFormView(series: $0) }
+    }
+
+    private func found(_ series: [RecurringSeries]) -> [RecurringSeries] {
+        search.isEmpty ? series : series.filter { $0.name.localizedStandardContains(search) }
     }
 
     private var totals: some View {
@@ -89,7 +105,7 @@ struct RecurringView: View {
             }
             ForEach(planning.upcoming.prefix(12)) { charge in
                 HStack {
-                    Label(charge.series.trimmedName, systemImage: charge.series.kind.systemImage)
+                    Label(charge.series.trimmedName, systemImage: finance.systemImage(charge.series))
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.label)
                     Spacer()
@@ -112,7 +128,7 @@ struct RecurringView: View {
             Text(kind.pluralTitle)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
-            let items = planning.series(of: kind)
+            let items = found(planning.series(of: kind))
             if items.isEmpty {
                 EmptyHint(text: hint(for: kind))
             }
@@ -134,10 +150,11 @@ struct RecurringView: View {
 
 struct RecurringRow: View {
     let series: RecurringSeries
+    @Environment(FinanceModel.self) private var finance
 
     var body: some View {
         HStack(spacing: Spacing.s16) {
-            Image(systemName: series.kind.systemImage)
+            Image(systemName: finance.systemImage(series))
                 .foregroundStyle(Palette.accentText)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: Spacing.s8) {
@@ -171,12 +188,14 @@ struct RecurringRow: View {
     }
 
     private var detail: String {
-        var parts = [series.recurrence.title]
+        var parts = [series.frequencyTitle]
         if !series.isArchived, let next = series.nextDue(onOrAfter: CalendarDay()) {
             parts.append(String(localized: "próximo: \(next.shortText)"))
             if series.isIntro(on: next), let end = series.introEndsOn {
                 parts.append(String(localized: "oferta hasta \(end.shortText)"))
             }
+        } else if !series.isArchived {
+            parts.append(String(localized: "terminado"))
         }
         if series.remindDaysBefore != nil { parts.append(String(localized: "con aviso")) }
         return parts.joined(separator: " · ")
@@ -186,6 +205,8 @@ struct RecurringRow: View {
 /// Crear o editar un pago fijo.
 struct RecurringFormView: View {
     let series: RecurringSeries?
+    /// El tipo con el que sale uno nuevo.
+    var initialKind = RecurringKind.subscription
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
@@ -193,7 +214,8 @@ struct RecurringFormView: View {
     @State private var name = ""
     @State private var kind: RecurringKind = .subscription
     @State private var amount = ""
-    @State private var recurrence: Recurrence = .monthly
+    /// Nil: una sola vez.
+    @State private var recurrence: Recurrence? = .monthly
     @State private var startsOn = Date()
     @State private var hasEnd = false
     @State private var endsOn = Date()
@@ -205,6 +227,9 @@ struct RecurringFormView: View {
     @State private var reminds = true
     @State private var remindDays = 1
     @State private var createsPending = true
+    @State private var icon: String?
+    /// Lo ya guardado, si solo ha faltado el icono: al volver a guardar se sigue desde ahí.
+    @State private var stored: RecurringSeries?
     /// Identificador del pago fijo nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
     @State private var newSeriesId = UUID()
     @State private var error: String?
@@ -222,15 +247,19 @@ struct RecurringFormView: View {
                     TextField("Importe, p. ej. 9,99", text: $amount)
                         .decimalInput()
                     Picker("Frecuencia", selection: $recurrence) {
-                        ForEach(recurrenceOptions, id: \.self) { Text($0.title).tag($0) }
+                        // Una suscripción siempre se repite.
+                        if kind != .subscription { Text("Una vez").tag(Recurrence?.none) }
+                        ForEach(recurrenceOptions, id: \.self) { Text($0.title).tag(Optional($0)) }
                     }
-                    DatePicker(series == nil ? "Primer cargo" : "Desde", selection: $startsOn, displayedComponents: .date)
-                    Toggle("Tiene fecha de fin", isOn: $hasEnd)
-                    if hasEnd {
-                        DatePicker("Último cargo", selection: $endsOn, in: startsOn..., displayedComponents: .date)
+                    DatePicker(isOnce ? "Fecha" : series == nil ? "Primer cargo" : "Desde", selection: $startsOn, displayedComponents: .date)
+                    if !isOnce {
+                        Toggle("Tiene fecha de fin", isOn: $hasEnd)
+                        if hasEnd {
+                            DatePicker("Último cargo", selection: $endsOn, in: startsOn..., displayedComponents: .date)
+                        }
                     }
                 }
-                if kind != .income {
+                if kind != .income, !isOnce {
                     Section {
                         Toggle("Precio de oferta al principio", isOn: $hasIntro)
                         if hasIntro {
@@ -255,21 +284,26 @@ struct RecurringFormView: View {
                             Text($0.name).tag(Optional($0.id))
                         }
                     }
+                    // Uno que esta versión no conoce se ve como «Automático», pero no se pierde si no se toca.
+                    Picker("Icono", selection: Binding { icon.flatMap(PaymentSymbol.init(rawValue:)) } set: { icon = $0?.rawValue }) {
+                        Label("Automático", systemImage: finance.category(categoryId)?.icon ?? kind.systemImage).tag(PaymentSymbol?.none)
+                        ForEach(PaymentSymbol.allCases) { Label($0.title, systemImage: $0.rawValue).tag(Optional($0)) }
+                    }
                 } footer: {
-                    Text("Se comparte con todo el hogar.")
+                    Text("Solo lo ves tú.")
                 }
                 Section {
                     Toggle("Avisarme antes del cargo", isOn: $reminds)
                     if reminds {
-                        Stepper(remindText, value: $remindDays, in: 0...14)
+                        Stepper(RecurringSeries.reminderText(remindDays), value: $remindDays, in: 0...14)
                     }
                 } footer: {
-                    Text("El aviso lo lanza este dispositivo a las 9:00. Puedes apagar todos los avisos en Más opciones.")
+                    Text("El aviso lo lanza este dispositivo a las 9:00. Puedes apagar todos los avisos en Ajustes.")
                 }
                 Section {
                     Toggle("Apuntarlo como pendiente al llegar el día", isOn: $createsPending)
                 } footer: {
-                    Text("El día del cargo aparece en Resumen para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.")
+                    Text("El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.")
                 }
                 if let series {
                     Section {
@@ -283,7 +317,7 @@ struct RecurringFormView: View {
             }
             .formStyle(.grouped)
             .brandBackground()
-            .navigationTitle(series == nil ? "Nuevo pago fijo" : "Editar pago fijo")
+            .navigationTitle(series == nil ? "Nuevo pago" : "Editar pago fijo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Qué quieres hacer con este pago fijo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Dejar de pagarlo desde hoy") { Task { await endToday() } }
@@ -295,35 +329,35 @@ struct RecurringFormView: View {
         .frame(minWidth: 360, minHeight: 480)
         .onAppear(perform: fill)
         .onChange(of: kind) { _, newKind in
+            if newKind == .subscription, isOnce { recurrence = .monthly }
             // Una categoría de gasto no vale para un ingreso, y al revés.
             let wanted: CategoryKind = newKind == .income ? .income : .expense
             if let categoryId, finance.category(categoryId)?.kind != wanted { self.categoryId = nil }
         }
     }
 
+    private var isOnce: Bool { recurrence == nil }
+
     private var recurrenceOptions: [Recurrence] {
-        Recurrence.common.contains(recurrence) ? Recurrence.common : Recurrence.common + [recurrence]
+        guard let recurrence, !Recurrence.common.contains(recurrence) else { return Recurrence.common }
+        return Recurrence.common + [recurrence]
     }
 
     private var introText: String {
         String(localized: "Durante \(introCharges) cargos")
     }
 
-    private var remindText: String {
-        switch remindDays {
-        case 0: String(localized: "El mismo día")
-        default: String(localized: "\(remindDays) días antes")
-        }
-    }
-
     private func fill() {
-        guard let series else { return }
+        guard let series else {
+            kind = initialKind
+            return
+        }
         name = series.name
         kind = series.kind
         amount = series.amount.plainText
-        recurrence = series.recurrence
+        recurrence = series.isOneOff && series.kind != .subscription ? nil : series.recurrence
         startsOn = series.startsOn.date()
-        hasEnd = series.endsOn != nil
+        hasEnd = series.endsOn != nil && !isOnce
         endsOn = series.endsOn?.date() ?? Date()
         accountId = series.accountId
         reminds = series.remindDaysBefore != nil
@@ -333,6 +367,7 @@ struct RecurringFormView: View {
         introAmount = series.introAmount?.plainText ?? ""
         introCharges = series.introCharges ?? 3
         createsPending = series.createsPending
+        icon = series.icon
     }
 
     private func build() -> RecurringSeries? {
@@ -340,19 +375,22 @@ struct RecurringFormView: View {
             error = String(localized: "El importe no es válido.")
             return nil
         }
-        var item = series ?? RecurringSeries(id: newSeriesId, householdId: planning.household.id, name: name, amount: money,
+        var item = stored ?? series ?? RecurringSeries(id: newSeriesId, householdId: planning.household.id, name: name, amount: money,
                                               startsOn: CalendarDay(startsOn))
         item.name = name
         item.kind = kind
         item.amount = money
-        item.recurrence = recurrence
+        item.recurrence = recurrence ?? .monthly
         item.startsOn = CalendarDay(startsOn)
-        item.endsOn = hasEnd ? CalendarDay(endsOn) : nil
+        item.endsOn = isOnce ? item.startsOn : hasEnd ? CalendarDay(endsOn) : nil
+        // Con fecha pasada también se pide confirmarlo: si no, no habría forma de marcarlo.
+        if isOnce { item.pendingFrom = min(item.pendingFrom ?? item.startsOn, item.startsOn) }
         item.accountId = accountId
         item.categoryId = categoryId
         item.remindDaysBefore = reminds ? remindDays : nil
         item.createsPending = createsPending
-        if hasIntro && kind != .income {
+        item.icon = icon
+        if hasIntro, kind != .income, !isOnce {
             guard let intro = Money(entered: introAmount), intro.minor > 0 else {
                 error = String(localized: "El precio de oferta no es válido.")
                 return nil
@@ -371,7 +409,11 @@ struct RecurringFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        let isSaved = await planning.save(item)
+        error = planning.error
+        if isSaved, error == nil { return dismiss() }
+        // Guardado sin su icono: el formulario sigue abierto para decirlo.
+        if isSaved { stored = planning.series.first { $0.id == item.id } }
     }
 
     private func toggleArchive() async {
@@ -390,5 +432,12 @@ struct RecurringFormView: View {
     private func delete() async {
         guard let series else { return }
         if await planning.delete(series) { dismiss() } else { error = planning.error }
+    }
+}
+
+extension RecurringSeries {
+    /// «El mismo día», «2 días antes».
+    static func reminderText(_ days: Int) -> String {
+        days == 0 ? String(localized: "El mismo día") : String(localized: "\(days) días antes")
     }
 }

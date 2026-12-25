@@ -10,6 +10,28 @@
     " Es el último cargo con precio de oferta; después serán %@." : {
 
     },
+    ", el %lld/%lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : ", el %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    ", un %lld %% más que la semana anterior" : {
+
+    },
+    ", un %lld %% menos que la semana anterior" : {
+
+    },
+    "¿Has apuntado tus gastos?" : {
+
+    },
+    ". Lo que más: %@" : {
+
+    },
     "%@ %@ el %@.%@" : {
       "localizations" : {
         "es" : {
@@ -63,25 +85,6 @@
     "%lld minutos" : {
 
     },
-    ", el %lld/%lld" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : ", el %1$lld/%2$lld"
-          }
-        }
-      }
-    },
-    ", un %lld %% menos que la semana anterior" : {
-
-    },
-    ", un %lld %% más que la semana anterior" : {
-
-    },
-    ". Lo que más: %@" : {
-
-    },
     "1 minuto" : {
 
     },
@@ -109,13 +112,13 @@
     "Algún dato no es válido. Revisa el formulario." : {
 
     },
+    "Año-mes-día" : {
+
+    },
     "Apunta lo que has gastado hoy; es un momento." : {
 
     },
     "Automático" : {
-
-    },
-    "Año-mes-día" : {
 
     },
     "Bono" : {
@@ -184,22 +187,31 @@
     "Demasiados intentos seguidos. Inténtalo de nuevo más tarde." : {
 
     },
-    "Deseos" : {
+    "desde el principio" : {
 
     },
-    "Dos días al mes" : {
+    "Deseos" : {
 
     },
     "Día/mes/año" : {
 
     },
-    "ETF" : {
+    "Dos días al mes" : {
+
+    },
+    "el año pasado a estas alturas" : {
+
+    },
+    "el mes anterior" : {
 
     },
     "El mes del hogar puede empezar entre el día 1 y el 28." : {
 
     },
     "El mes pasado" : {
+
+    },
+    "el mes pasado a estas alturas" : {
 
     },
     "El nombre del hogar tiene que tener entre 1 y 80 letras." : {
@@ -218,6 +230,15 @@
 
     },
     "En %lld días" : {
+
+    },
+    "en 1 año" : {
+
+    },
+    "en 1 mes" : {
+
+    },
+    "en 6 meses" : {
 
     },
     "Eres el propietario. Antes de salir, haz propietario a otro miembro o quita a los demás." : {
@@ -259,6 +280,9 @@
     "Esto ya se guardó con otros datos. Cierra el formulario y revisa lo guardado antes de repetirlo." : {
 
     },
+    "ETF" : {
+
+    },
     "Excelente" : {
 
     },
@@ -296,7 +320,7 @@
     "Hoy" : {
 
     },
-    "Ingreso fijo" : {
+    "Ingreso" : {
 
     },
     "Ingresos" : {
@@ -336,6 +360,15 @@
         }
       }
     },
+    "los 3 meses anteriores" : {
+
+    },
+    "los 6 meses anteriores" : {
+
+    },
+    "los 12 meses anteriores" : {
+
+    },
     "Los días %lld y %lld" : {
       "localizations" : {
         "es" : {
@@ -347,6 +380,12 @@
       }
     },
     "Mañana" : {
+
+    },
+    "Mañana: %@ te devuelve" : {
+
+    },
+    "Mañana: devolver a %@" : {
 
     },
     "Mejorable" : {
@@ -418,6 +457,26 @@
     "Propietario" : {
 
     },
+    "Quedasteis en que devuelves %@ el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Quedasteis en que devuelves %1$@ el %2$@."
+          }
+        }
+      }
+    },
+    "Quedasteis en que te devuelve %@ el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Quedasteis en que te devuelve %1$@ el %2$@."
+          }
+        }
+      }
+    },
     "Recurrente" : {
 
     },
@@ -436,7 +495,7 @@
     "Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer." : {
 
     },
-    "Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones y pagos fijos. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Más opciones." : {
+    "Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones, pagos fijos, préstamos y juntas. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «Exportar CSV para Excel», en Ajustes." : {
 
     },
     "Se borrarán tu usuario y todo lo que has apuntado, en todos tus hogares. Un hogar en el que estés solo se borra; si eres el propietario de uno con más miembros, pasa al miembro más antiguo. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes." : {
@@ -482,10 +541,10 @@
     "Solo quien creó el hogar puede quitar a un miembro." : {
 
     },
-    "Suscripción" : {
+    "Sólo se puede aplazar una compra de esta tarjeta." : {
 
     },
-    "Sólo se puede aplazar una compra de esta tarjeta." : {
+    "Suscripción" : {
 
     },
     "Tarjeta de crédito" : {
@@ -523,6 +582,9 @@
     "Todos" : {
 
     },
+    "Tómate un minuto para repasar los gastos de la semana." : {
+
+    },
     "Transferencias" : {
 
     },
@@ -532,7 +594,22 @@
     "Tu sesión ha caducado. Vuelve a iniciar sesión." : {
 
     },
-    "Tómate un minuto para repasar los gastos de la semana." : {
+    "Últimos 3 meses" : {
+
+    },
+    "Últimos 6 meses" : {
+
+    },
+    "Últimos 12 meses" : {
+
+    },
+    "Últimos 30 días" : {
+
+    },
+    "Últimos 90 días" : {
+
+    },
+    "Una vez" : {
 
     },
     "Usa solo letras sin tilde, números, punto, guion o guion bajo." : {
@@ -554,54 +631,6 @@
 
     },
     "Ya no hay datos que exportar de ese hogar." : {
-
-    },
-    "desde el principio" : {
-
-    },
-    "el año pasado a estas alturas" : {
-
-    },
-    "el mes anterior" : {
-
-    },
-    "el mes pasado a estas alturas" : {
-
-    },
-    "en 1 año" : {
-
-    },
-    "en 1 mes" : {
-
-    },
-    "en 6 meses" : {
-
-    },
-    "los 12 meses anteriores" : {
-
-    },
-    "los 3 meses anteriores" : {
-
-    },
-    "los 6 meses anteriores" : {
-
-    },
-    "¿Has apuntado tus gastos?" : {
-
-    },
-    "Últimos 12 meses" : {
-
-    },
-    "Últimos 3 meses" : {
-
-    },
-    "Últimos 30 días" : {
-
-    },
-    "Últimos 6 meses" : {
-
-    },
-    "Últimos 90 días" : {
 
     }
   },

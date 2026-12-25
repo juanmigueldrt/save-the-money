@@ -1,0 +1,28 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/juntas.md. Integer cents. week = every 7 days, fortnight = every 14 days, month = same day counted from the start (a 31st falls on the last day of shorter months). percent rounds down. target is my_target (pot) or contribution x people (rotating); remaining never goes below 0. Pot: next is the first planned day from today on, skipping today when the latest contribution was made today, null when complete; suggested is the latest amount capped at what remains, null with no contributions or when complete. Rotating: turn is the turn under way from 1 (0 before the first day; the last one stays after it ends), ends is the day before the next turn, finished means the last turn has ended, payout is contribution x people, awaits means my day has come and it is not marked as received, due is contribution x turn minus what is put (never below 0), late is the part of it from turns already over, suggested is due, or one contribution when due is 0, capped at what remains. collector is who gets the money now.",
+  "today": "2026-12-21",
+  "vectors": [
+    {"name": "viaje", "kind": "pot", "cadence": "month", "starts": "2026-10-01", "my_target": 20000, "contributions": [["2026-10-01", 5000], ["2026-12-01", 2500], ["2026-11-01", 5000]],
+      "put": 12500, "remaining": 7500, "percent": 62, "suggested": 2500, "next": "2027-01-01"},
+    {"name": "dia 31 sin aportes", "kind": "pot", "cadence": "month", "starts": "2026-08-31", "my_target": 10000, "contributions": [],
+      "put": 0, "remaining": 10000, "percent": 0, "suggested": null, "next": "2026-12-31"},
+    {"name": "hoy ya aportado", "kind": "pot", "cadence": "week", "starts": "2026-12-07", "my_target": 4000, "contributions": [["2026-12-21", 3000]],
+      "put": 3000, "remaining": 1000, "percent": 75, "suggested": 1000, "next": "2026-12-28"},
+    {"name": "toca hoy", "kind": "pot", "cadence": "fortnight", "starts": "2026-12-07", "my_target": 4000, "contributions": [["2026-12-07", 1000]],
+      "put": 1000, "remaining": 3000, "percent": 25, "suggested": 1000, "next": "2026-12-21"},
+    {"name": "completa y de mas", "kind": "pot", "cadence": "month", "starts": "2026-10-01", "my_target": 3333, "contributions": [["2026-10-01", 3400]],
+      "put": 3400, "remaining": 0, "percent": 100, "suggested": null, "next": null},
+    {"name": "falta un centimo", "kind": "pot", "cadence": "month", "starts": "2027-02-10", "my_target": 10000, "contributions": [["2026-12-20", 9999]],
+      "put": 9999, "remaining": 1, "percent": 99, "suggested": 1, "next": "2027-02-10"},
+    {"name": "oficina", "kind": "rotating", "cadence": "month", "starts": "2026-10-05", "contribution": 5000, "turns": ["Iván", "Sara", "Nora", "Tú", "Pablo"], "my_turn": 4, "contributions": [["2026-10-05", 5000], ["2026-11-05", 5000]],
+      "put": 10000, "remaining": 15000, "percent": 40, "suggested": 5000, "payout": 25000, "turn": 3, "ends": "2027-01-04", "finished": false, "collector": "Nora", "my_day": "2027-01-05", "awaits": false, "due": 5000, "late": 0},
+    {"name": "con retraso", "kind": "rotating", "cadence": "fortnight", "starts": "2026-11-23", "contribution": 2000, "turns": ["Iván", "Tú", "Sara"], "my_turn": 2, "contributions": [],
+      "put": 0, "remaining": 6000, "percent": 0, "suggested": 6000, "payout": 6000, "turn": 3, "ends": "2027-01-03", "finished": false, "collector": "Sara", "my_day": "2026-12-07", "awaits": true, "due": 6000, "late": 4000},
+    {"name": "sin empezar", "kind": "rotating", "cadence": "week", "starts": "2027-01-04", "contribution": 1000, "turns": ["Tú", "Sara"], "my_turn": 1, "contributions": [],
+      "put": 0, "remaining": 2000, "percent": 0, "suggested": 1000, "payout": 2000, "turn": 0, "ends": null, "finished": false, "collector": null, "my_day": "2027-01-04", "awaits": false, "due": 0, "late": 0},
+    {"name": "acabada", "kind": "rotating", "cadence": "week", "starts": "2026-11-30", "contribution": 1000, "turns": ["Iván", "Sara", "Tú"], "my_turn": 3, "received": "2026-12-14", "contributions": [["2026-11-30", 1000], ["2026-12-07", 1000]],
+      "put": 2000, "remaining": 1000, "percent": 66, "suggested": 1000, "payout": 3000, "turn": 3, "ends": "2026-12-20", "finished": true, "collector": null, "my_day": "2026-12-14", "awaits": false, "due": 1000, "late": 1000},
+    {"name": "me toca hoy", "kind": "rotating", "cadence": "month", "starts": "2026-12-21", "contribution": 500, "turns": ["Tú", "Sara"], "my_turn": 1, "contributions": [["2026-12-21", 500]],
+      "put": 500, "remaining": 500, "percent": 50, "suggested": 500, "payout": 1000, "turn": 1, "ends": "2027-01-20", "finished": false, "collector": "Tú", "my_day": "2026-12-21", "awaits": true, "due": 0, "late": 0}
+  ]
+}

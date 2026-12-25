@@ -9,6 +9,7 @@ struct MovementsView: View {
     var account: Account?
 
     @Environment(FinanceModel.self) private var finance
+    @Environment(PlanningModel.self) private var planning
     @State private var filter = MovementFilter()
     @State private var customFrom = CalendarDay.gregorian.date(byAdding: .month, value: -1, to: Date()) ?? Date()
     @State private var customThrough = Date()
@@ -53,6 +54,11 @@ struct MovementsView: View {
     var body: some View {
         let days = MovementDay.group(filtered, categories: finance.categories)
         List {
+            // Buscando, filtrando o eligiendo varios, estorban.
+            if account == nil, !isFiltering, !selecting {
+                if !planning.pending.isEmpty { Section { PendingChargesCard() } }
+                Section { WeeklySummaryCard() }
+            }
             if filter.dates == .custom {
                 Section {
                     DatePicker("Desde", selection: $customFrom, displayedComponents: .date)
@@ -336,7 +342,7 @@ struct MovementsView: View {
 
     private var emptyText: String {
         filter.search.trimmingCharacters(in: .whitespaces).isEmpty
-            ? String(localized: "No hay movimientos. Apunta uno con + o importa un CSV desde Más opciones.")
+            ? String(localized: "No hay movimientos. Apunta uno con + o importa un CSV desde Ajustes.")
             : String(localized: "Nada coincide con la búsqueda.")
     }
 

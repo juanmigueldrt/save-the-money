@@ -352,5 +352,56 @@
         "M"
       ]
     }
-  ]
+  ],
+  "counted": {
+    "description": "ORC-428. Lo que cuenta en los informes, para saber si hay datos más antiguos que los cargados (Comparar). `filter` va dentro de or=(…). Sin categoría cuenta, salvo las transferencias enlazadas; con categoría, salvo las de transferencia. `matches` y `matchesWithoutTransferCategories` son las claves de estos `movements` que devuelve cada filtro.",
+    "transferCategoryId": "5E1D0000-0000-4000-8000-0000000000C1",
+    "expenseCategoryId": "5E1D0000-0000-4000-8000-0000000000C2",
+    "filter": "and(category_id.is.null,transfer_id.is.null),category_id.not.in.(5e1d0000-0000-4000-8000-0000000000c1)",
+    "filterWithoutTransferCategories": "and(category_id.is.null,transfer_id.is.null),category_id.not.is.null",
+    "movements": [
+      {
+        "key": "sin categoría",
+        "category": null,
+        "linked": false
+      },
+      {
+        "key": "sin categoría, enlazada",
+        "category": null,
+        "linked": true
+      },
+      {
+        "key": "gasto",
+        "category": "expense",
+        "linked": false
+      },
+      {
+        "key": "gasto, enlazada",
+        "category": "expense",
+        "linked": true
+      },
+      {
+        "key": "transferencia",
+        "category": "transfer",
+        "linked": false
+      },
+      {
+        "key": "transferencia, enlazada",
+        "category": "transfer",
+        "linked": true
+      }
+    ],
+    "matches": [
+      "sin categoría",
+      "gasto",
+      "gasto, enlazada"
+    ],
+    "matchesWithoutTransferCategories": [
+      "sin categoría",
+      "gasto",
+      "gasto, enlazada",
+      "transferencia",
+      "transferencia, enlazada"
+    ]
+  }
 }

@@ -6,12 +6,16 @@ public struct CapsuleSegmented<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [Value]
+    let minHeight: CGFloat
     let label: (Value) -> String
 
-    public init(_ title: String, selection: Binding<Value>, options: [Value], label: @escaping (Value) -> String) {
+    /// `minHeight`: en la barra de una ventana de Mac, donde no hay dedo, `ControlSize.small`.
+    public init(_ title: String, selection: Binding<Value>, options: [Value], minHeight: CGFloat = ControlSize.hitTarget,
+                label: @escaping (Value) -> String) {
         self.title = title
         _selection = selection
         self.options = options
+        self.minHeight = minHeight
         self.label = label
     }
 
@@ -41,7 +45,7 @@ public struct CapsuleSegmented<Value: Hashable>: View {
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, Spacing.s8)
-                        .frame(maxWidth: .infinity, minHeight: ControlSize.hitTarget - 4)
+                        .frame(maxWidth: .infinity, minHeight: minHeight - 4)
                         .background {
                             if isSelected {
                                 Capsule()

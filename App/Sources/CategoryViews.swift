@@ -32,7 +32,7 @@ struct CategoriesView: View {
             }
             Section {
             } footer: {
-                Text("Las categorías se comparten con todo el hogar. El grupo decide en qué parte del 50/30/20 cuenta cada gasto.")
+                Text("Solo tú ves tus categorías. El grupo decide en qué parte del 50/30/20 cuenta.")
             }
         }
         .brandBackground()
@@ -72,6 +72,9 @@ struct CategoryFormView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(CreditCardModel.self) private var cards
     @Environment(TrackingModel.self) private var tracking
+    @Environment(DashboardModel.self) private var dashboards
+    @Environment(LoanModel.self) private var loans
+    @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: CategoryKind = .expense
@@ -147,7 +150,7 @@ struct CategoryFormView: View {
             .confirmationDialog("¿Borrar esta categoría?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) { Task { await delete() } }
             } message: {
-                Text("Se borra para todo el hogar. Los movimientos se quedan sin categoría y su límite del presupuesto desaparece.")
+                Text("Los movimientos se quedan sin categoría. Su límite del presupuesto desaparece.")
             }
         }
         .frame(minWidth: 360, minHeight: 480)
@@ -176,7 +179,7 @@ struct CategoryFormView: View {
         guard let category else { return }
         // Recarga también lo que usaba la categoría: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
-                                 cards: cards, tracking: tracking)
+                                 cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
         if await reload.delete(category) { dismiss() } else { error = finance.error }
     }
 }

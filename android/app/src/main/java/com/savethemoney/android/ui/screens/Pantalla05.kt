@@ -52,9 +52,8 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
-import com.savethemoney.android.ui.components.Fab
+import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.NavBar
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.Snackbar
@@ -62,6 +61,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
@@ -99,9 +99,10 @@ fun Pantalla05(nav: Nav) {
         elegidos = emptySet()
     }
     val borrado = finance.lastDeleted
+    val duracion = duracionDeAviso(conBoton = true)
     LaunchedEffect(borrado) {
         if (borrado != null) {
-            delay(6_000)
+            delay(duracion)
             finance.lastDeleted = null
         }
     }
@@ -122,8 +123,9 @@ fun Pantalla05(nav: Nav) {
             }
             Spacer(Modifier.height(12.dp))
         },
-        bottomBar = {
-            if (seleccionando) {
+        destino = if (seleccionando) null else Destino(Tab.Movimientos, nav),
+        bottomBar = if (!seleccionando) null else {
+            {
                 BarraSeleccion(
                     marcados.size, todos = marcados.size == visibles.size && visibles.isNotEmpty(),
                     onTodos = { elegidos = if (marcados.size == visibles.size) emptySet() else visibles.map { it.id }.toSet() },
@@ -131,11 +133,8 @@ fun Pantalla05(nav: Nav) {
                     onEditar = { hoja = "masiva" },
                     onBorrar = { hoja = "borrar" },
                 )
-            } else {
-                NavBar(Tab.Inicio, nav::tab)
             }
         },
-        fab = if (seleccionando) null else { { Fab(stringResource(R.string.comun_anadir)) { nav.go(if (finance.activeAccounts.isEmpty()) Route.FormCuenta() else Route.FormMovimiento()) } } },
         snackbar = if (action.error != null) {
             { Snackbar(action.error!!) }
         } else if (!seleccionando && borrado != null) {
@@ -215,6 +214,15 @@ fun Pantalla05(nav: Nav) {
     ) {
         if (filtrando) {
             ResumenFiltro(visibles, finance) { finance.movementFilter = MovementFilter() }
+            Spacer(Modifier.height(16.dp))
+        }
+        // Estaban en Inicio: lo que espera confirmación y la semana pasada. Al buscar o seleccionar estorban.
+        if (!filtrando && !seleccionando) {
+            if (finance.planning.pending.isNotEmpty()) {
+                PendientesCard(finance, nav)
+                Spacer(Modifier.height(16.dp))
+            }
+            SemanaCard(finance, nav)
             Spacer(Modifier.height(16.dp))
         }
         if (visibles.isEmpty()) {

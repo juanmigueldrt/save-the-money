@@ -81,7 +81,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     if (route.movementId != null && movimiento == null) return NoEncontrado(nav)
     val form = remember { formularioMovimiento(finance, route, movimiento) }
     val base = remember { form.movement }
-    var tipo by rememberSaveable { mutableIntStateOf(if (form.transfer) 2 else if (base?.isExpense == false) 1 else 0) }
+    var tipo by rememberSaveable { mutableIntStateOf(if (form.transfer) 2 else if (base?.let { !it.isExpense } ?: route.income) 1 else 0) }
     var importe by rememberSaveable { mutableStateOf(base?.let { Money.input(abs(it.amountMinor)) } ?: form.amountMinor?.let(Money::input) ?: "") }
     var concepto by rememberSaveable { mutableStateOf(base?.description ?: form.description) }
     var categoria by rememberSaveable { mutableStateOf(base?.categoryId) }
