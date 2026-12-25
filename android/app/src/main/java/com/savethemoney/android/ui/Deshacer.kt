@@ -64,9 +64,14 @@ class Deshacer {
     var motivo by mutableStateOf<String?>(null)
         private set
 
+    /** Lo que se está deshaciendo, aunque mientras tanto se guarde otra cosa. */
+    private var enMarcha by mutableStateOf<Hecho?>(null)
+
     /** Mientras se deshace no se puede volver a tocar. */
-    var ocupado by mutableStateOf(false)
-        private set
+    val ocupado: Boolean get() = enMarcha != null
+
+    /** De qué es lo que se está deshaciendo. */
+    val deshaciendo: String? get() = enMarcha?.clave
 
     val hayAviso: Boolean get() = hecho != null || fallo != null
 
@@ -117,7 +122,7 @@ class Deshacer {
         val este = hecho ?: return false
         val quita = este.deshace ?: return false
         if (ocupado) return false
-        ocupado = true
+        enMarcha = este
         return escritura {
             val sale = try {
                 quita()
@@ -139,7 +144,7 @@ class Deshacer {
                 registrarError("Deshacer.deshace", e)
                 Fallo.Otro
             } finally {
-                ocupado = false
+                enMarcha = null
             }
             // Si mientras tanto se ha guardado otra cosa, el aviso ya es de esa.
             if (hecho === este) {

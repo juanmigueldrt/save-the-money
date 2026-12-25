@@ -228,20 +228,26 @@ class InvestmentModel(
         turns.store(::plans, newPlans, turn)
         val now = newTrades.firstOrNull { it.id == trade.id }
         if (UndoStep.created(trade.updatedAt, now != null, now?.updatedAt) == UndoStep.Changed) throw AppError.MovementChanged
-        if (plan != null) {
+        // Sin la operación, lo que falta por quitar es el resto: un plan que ha cambiado se queda ([undo]).
+        if (plan != null && now != null) {
             val nowPlan = newPlans.firstOrNull { it.id == plan.id }
             if (UndoStep.created(plan.updatedAt, nowPlan != null, nowPlan?.updatedAt) == UndoStep.Changed) throw AppError.MovementChanged
         }
         now?.deletionIssue(newTrades)?.let { throw AppError.InvalidInput(it) }
     }
 
-    /** Quita la operación y el plan que se acaban de guardar, en ese orden: si la operación ya no se puede quitar, el plan se queda. */
+    /** Quita la operación y el plan que se acaban de guardar, en ese orden: si la operación ya no se puede quitar, el plan se queda. Con ella ya quitada, un plan que ha cambiado también. */
     internal suspend fun undo(trade: InvestmentTrade, plan: InvestmentPlan?) {
         service.deleteUnchanged(UndoTable.Trades, trade.id, trade.updatedAt ?: throw AppError.MovementChanged)
         turns.changed(::trades, trades.filter { it.id != trade.id })
         if (plan != null) {
-            service.deleteUnchanged(UndoTable.Plans, plan.id, plan.updatedAt ?: throw AppError.MovementChanged)
-            turns.changed(::plans, plans.filter { it.id != plan.id })
+            try {
+                service.deleteUnchanged(UndoTable.Plans, plan.id, plan.updatedAt ?: throw AppError.MovementChanged)
+                turns.changed(::plans, plans.filter { it.id != plan.id })
+            } catch (_: AppError.MovementChanged) {
+                val turn = turns.next()
+                reloadAfterSave { turns.store(::plans, service.investmentPlans(household.id), turn) }
+            }
             reschedule()
         }
     }

@@ -56,6 +56,7 @@ class PagosTest {
         var lecturasDeCargos = 0
         var paraCambio: Parada? = null
         var paraLectura: Parada? = null
+        var paraBorrar: Parada? = null
 
         /** Como el servidor de ORC-447: al cambiar de día un pago de una vez, mueve también su cargo. */
         var mueveElCargo = false
@@ -88,7 +89,12 @@ class PagosTest {
             real.updateCharge(cargo, ChargeStatus.Skipped, null)
         }
 
-        override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
+        override suspend fun deleteMovement(movementId: String) {
+            paraBorrar?.espera()
+            if (fallaBorrar) throw AppError.Network
+            real.deleteMovement(movementId)
+        }
+
         override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
             lecturasDeCargos++
             return if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
@@ -183,6 +189,30 @@ class PagosTest {
         assertEquals(agua.id, finance.deshacer.clave)
         assertTrue(finance.deshacer.deshace())
         assertEquals(listOf(luz.id), delMes().filter { it.status == PaymentStatus.Paid }.map { it.id })
+    }
+
+    /** Se toca «Deshacer» en Luz con Agua a medio guardar: la casilla que se vacía es la de Luz, aunque lo último sea ya Agua. */
+    @Test
+    fun loQueSeDeshaceNoCambiaAlGuardarseOtro() = conLimite {
+        prepara(serie("Luz", "2026-12-19"), serie("Agua", "2026-12-20"))
+        val (luz, agua) = delMes().sortedBy { it.due }
+        finance.markPaid(luz, cuenta.id)
+        val borrado = Parada().also { servidor.paraBorrar = it }
+        val deshacer = finance.deshacer
+        val quita = launch { deshacer.deshace() }
+        borrado.llega.await()
+        val paga = launch { finance.markPaid(agua, cuenta.id) }
+        assertEquals(luz.id, deshacer.deshaciendo)
+
+        // Lo que hace el guardado de otro pago al acabar.
+        deshacer.ofrece(1, "Agua", agua.id) {}
+        assertEquals(agua.id to luz.id, deshacer.clave to deshacer.deshaciendo)
+        borrado.sigue.complete(Unit)
+        quita.join()
+        paga.join()
+        assertNull(deshacer.deshaciendo)
+        assertEquals(agua.id, deshacer.clave)
+        assertEquals(listOf(agua.id), delMes().filter { it.status == PaymentStatus.Paid }.map { it.id })
     }
 
     /** Otro dispositivo lo emparejó con un movimiento importado, igual en todo: está pagado, pero no se ofrece borrarlo. */

@@ -423,6 +423,27 @@ class ConDeshacerTest {
         assertEquals(1, servidor.real.investmentPlans("h").size)
     }
 
+    /** La operación ya se ha quitado: el plan de otro dispositivo se queda y su movimiento se va, también si hay que reintentar. */
+    @Test
+    fun siElPlanCambiaAMitadSeQuedaYElMovimientoSeVa() = runBlocking {
+        val cuenta = cuenta()
+        fondo()
+        val plan = InvestmentPlan("o1", "h", "f1", cuenta.id, 2_000, startsOn = "2027-01-21")
+        finance.addTrade(operacion("o1"), TradeCash(cuenta.id, null, -2_000, "Compra de Fondo"), plan)
+        servidor.rechaza = UndoTable.Plans
+        servidor.corta = UndoTable.Movements.name
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.SinConexion, deshacer.fallo)
+
+        servidor.real.updatePlan(servidor.real.investmentPlans("h").single().copy(amountMinor = 3_000))
+        assertTrue(deshacer.deshace())
+        assertTrue(servidor.real.trades("h").isEmpty())
+        assertTrue(movimientos().isEmpty())
+        assertEquals(3_000L, servidor.real.investmentPlans("h").single().amountMinor)
+        assertEquals(3_000L, finance.investments.plans.single().amountMinor)
+        assertFalse(deshacer.hayAviso)
+    }
+
     @Test
     fun siElPlanNoSeGuardaLaCompraSiYSePuedeDeshacer() = runBlocking {
         fondo()
