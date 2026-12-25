@@ -32,6 +32,20 @@ Es un pago fijo con `ends_on` igual a `starts_on`. Una suscripción siempre se r
 
 Lo pagado cuando la serie se repetía no cuenta como pago del de una vez.
 
+## Cambiar de día un pago que se repite
+
+Decisión del dueño, 24 de diciembre (ORC-491): cada periodo, un solo pago. Se aplica al guardar el cambio de día, si la serie se sigue repitiendo igual (mismos `every` y `unit`); si cambia cómo se repite no se salta nada, porque esconder un pago es peor que enseñar uno de más.
+
+- **Periodo:** la semana de lunes a domingo si se repite por semanas; el mes natural si se repite por meses o por años.
+- **Cargo del día viejo pagado:** se saltan los días nuevos de su periodo. Si se repite cada 2 semanas, cada 2 meses, por años o más, tapa también el día nuevo que cae antes que él a menos de medio intervalo: un pago no puede ser de un vencimiento posterior y dejar abierto el anterior. No vale para los de cada mes o cada semana, porque taparía un mes anterior sin pagar.
+- **Sin pagar:** se salta el viejo y queda el nuevo, como en un pago de una vez.
+- **Saltado:** el nuevo sale por pagar.
+- Un día nuevo posterior, en otro mes u otra semana, sale siempre.
+
+Se guarda el cargo del día nuevo como saltado. Todo lo que enseña, crea o avisa de un pago ya respeta los saltados, así que vale en otro dispositivo y con una app sin actualizar, y no necesita migración. La base no deja insertar un cargo ya saltado: el orden es guardar la serie, crear el cargo y saltarlo. Antes de guardar se vuelven a leer los cargos, por si lo pagó otro dispositivo; si no se puede, no se cambia. Si se corta, el pago sale por pagar (molesta, pero no esconde nada) y la app lo recuerda y lo acaba al volver a cargar. Eso no sobrevive a cerrar la app.
+
+Los casos están en [day_change.json](../../testdata/vectors/day_change.json). Lo cumple Android (`DayChange.kt` y `PlanningModel.kt`, con los cortes en `CambioDeDiaTest.kt`); iPhone y Mac están pendientes.
+
 ## PDF de pagos
 
 Salen los gastos que enseña Pagos en ese mes, con las mismas reglas: vale el importe del cargo, lo saltado no sale y el mes en curso arrastra lo vencido de antes. El total suma todas las filas; «Quedan por pagar», las que siguen abiertas. Lo pagado sale con su casilla marcada.

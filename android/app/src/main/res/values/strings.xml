@@ -657,7 +657,7 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="form_pago_fijo_si_dejas_de_pagarlo_se_guarda">Si dejas de pagarlo, se guarda con fecha de fin y no habrá más cargos ni avisos. Si lo borras, desaparece con sus cargos pendientes. Los movimientos ya apuntados no se tocan en ningún caso.</string>
-    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.</string>
+    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto. Si llega antes por CSV y está claro que es este pago, se empareja solo.</string>
     <plurals name="form_pago_fijo_cargos">
         <item quantity="one">%1$d cargo</item>
         <item quantity="many">%1$d cargos</item>
