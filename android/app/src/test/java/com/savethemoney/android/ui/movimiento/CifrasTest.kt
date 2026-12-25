@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Qué dígitos ruedan y hacia dónde. */
+/** Qué dígitos ruedan, hacia dónde y sobre qué medida. */
 class CifrasTest {
     /** «↑3<2» es un 3 que entra subiendo donde había un 2; «↓1<·», un 1 donde no había nada. */
     private fun rueda(viejo: String, nuevo: String): String? = when (val c = Cambio.entre(viejo, nuevo)) {
@@ -67,6 +67,30 @@ class CifrasTest {
     fun alOcultarOEnsenarSeFunden() {
         assertEquals("asoma", rueda("1.234,56 €", "•••• €"))
         assertEquals("asoma", rueda("•••• €", "1.234,56 €"))
+    }
+
+    @Test
+    fun siCambiaDosVecesSinMedirseNoRueda() {
+        val medidas = Medidas<String> { it }
+        medidas.mide("9,00 €")
+        medidas.mide("10,00 €")
+        assertEquals("9,00 €", medidas.viejo("9,00 €"))
+        assertEquals("10,00 €", medidas.nuevo("10,00 €"))
+        // Pasa por «1.000,00 €» sin llegar a medirse: lo último medido es más corto que el texto de partida.
+        medidas.mide("1.200,00 €")
+        assertNull(medidas.viejo("1.000,00 €"))
+        assertNull("aún sin medir", medidas.nuevo("1.300,00 €"))
+        // La siguiente vez ya se sabe de dónde sale.
+        medidas.mide("1.300,00 €")
+        assertEquals("1.200,00 €", medidas.viejo("1.200,00 €"))
+    }
+
+    @Test
+    fun alVolverSeMideLoUltimoQueSeVio() {
+        val medidas = Medidas<String> { it }
+        assertNull("sin medir el nuevo no hay cómo", medidas.viejo("9,00 €") { "9,00 €" })
+        medidas.mide("10,00 €")
+        assertEquals("9,00 €", medidas.viejo("9,00 €") { "9,00 €" })
     }
 
     @Test

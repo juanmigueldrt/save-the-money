@@ -84,25 +84,30 @@ private class Partes(m: MatchResult) {
     val decimales = coma..m.range.last
 }
 
-/** Lo que mide el texto ahora y lo que medía antes de cambiar. */
-private class Medidas {
-    var viejo: TextLayoutResult? = null
-        private set
-    var nuevo: TextLayoutResult? = null
-        private set
+/**
+ * Lo que mide el texto ahora y lo que medía antes de cambiar. Las casillas son puestos de un texto concreto, así que solo se da lo
+ * medido si es de ese: si ha cambiado dos veces sin medirse en medio, no lo es.
+ */
+internal class Medidas<T : Any>(private val texto: (T) -> String) {
+    private var antes: T? = null
+    private var ahora: T? = null
 
-    /** Al volver a la pantalla el viejo no se ha llegado a pintar: se mide [texto] con lo que mide el nuevo. */
-    fun viejo(texto: String, medidor: TextMeasurer?): TextLayoutResult? {
-        val como = nuevo?.layoutInput ?: return null
-        if (viejo == null && medidor != null) viejo = medidor.measure(texto, como.style, como.overflow, como.softWrap, como.maxLines, constraints = como.constraints)
-        return viejo
+    fun mide(r: T) {
+        if (ahora?.let(texto) != texto(r)) antes = ahora
+        ahora = r
     }
 
-    fun mide(r: TextLayoutResult) {
-        if (nuevo?.layoutInput?.text?.text != r.layoutInput.text.text) viejo = nuevo
-        nuevo = r
+    fun nuevo(de: String): T? = ahora?.takeIf { texto(it) == de }
+
+    /** Al volver a la pantalla el viejo no se ha llegado a pintar: lo mide [como], a partir del nuevo. */
+    fun viejo(de: String, como: ((T) -> T)? = null): T? {
+        if (antes == null && como != null) antes = ahora?.let(como)
+        return antes?.takeIf { texto(it) == de }
     }
 }
+
+private fun TextMeasurer.como(otro: TextLayoutResult, texto: String): TextLayoutResult =
+    with(otro.layoutInput) { measure(texto, style, overflow, softWrap, maxLines, constraints = constraints) }
 
 /**
  * Un texto con cifras. Al entrar sale ya puesto; si [texto] cambia mientras se ve, ruedan solo los dígitos que cambian, de una
@@ -124,7 +129,7 @@ fun CifraQueRueda(
     rapida: Boolean = false,
     clave: String? = null,
 ) {
-    val medidas = remember { Medidas() }
+    val medidas = remember { Medidas<TextLayoutResult> { it.layoutInput.text.text } }
     val medidor = if (clave == null) null else rememberTextMeasurer(cacheSize = 1)
     val anterior = remember { arrayOf(UltimoVisto.textoAntes(clave) ?: texto) }
     val desde = remember(texto) { anterior[0] }
@@ -143,8 +148,8 @@ fun CifraQueRueda(
         texto,
         modifier.drawWithContent {
             val p = avance.value
-            val nuevo = medidas.nuevo
-            val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde, medidor) else null
+            val nuevo = medidas.nuevo(texto)
+            val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde, medidor?.let { m -> { r: TextLayoutResult -> m.como(r, desde) } }) else null
             when {
                 cambio == null || p >= 1f || nuevo == null -> drawContent()
                 cambio == Cambio.Asoma -> drawText(nuevo, color, alpha = p)
