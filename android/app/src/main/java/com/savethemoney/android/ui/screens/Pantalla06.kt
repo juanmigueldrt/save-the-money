@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,7 @@ import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
@@ -222,7 +224,7 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
 private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
     // La lista de la cuenta va por páginas (ORC-85); la del gráfico es aparte.
     val suya = finance.list.accountId == account.id
-    val filas = if (suya) finance.list.rows.filter { it.id !in finance.borrando } else emptyList()
+    val filas = key(account.id) { alLlegar(if (suya) finance.list.rows.filter { it.id !in finance.borrando } else emptyList()) }
     SeAbre(filas.takeIf { it.isNotEmpty() }, deGolpe = true) { vistas ->
         ListaMovimientos(vistas, finance, "cuenta:${account.id}") { m ->
             finance.tappedMovement = m

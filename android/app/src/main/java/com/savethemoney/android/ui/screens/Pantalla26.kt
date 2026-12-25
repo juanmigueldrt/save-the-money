@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.alLlegar
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
@@ -74,7 +76,9 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
     val action = rememberAction()
     val h = rememberMientras(holdingId, action.busy, inv::holding) ?: return NoEncontrado(nav)
     val hoy = finance.today()
-    val p = inv.position(h)
+    // Al deshacer, lo que se va espera a que salga el dinero.
+    val p = key(h.id) { alLlegar(inv.position(h)) }
+    val operaciones = key(h.id) { alLlegar(inv.trades(h)) }
     var hojaPrecio by rememberSaveable { mutableStateOf(apuntaPrecio) }
     var borrando by remember { mutableStateOf<InvestmentTrade?>(null) }
     val conPrecio = h.price.signum() > 0
@@ -120,7 +124,6 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
             }
             if (!conPrecio) Ayuda(stringResource(R.string.activo_apunta_primero_el_precio_de_hoy), Iconos.info)
             Posicion(p)
-            val operaciones = inv.trades(h)
             SeAbre(operaciones.takeIf { it.isNotEmpty() }) { suyas ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     GrupoVivo(stringResource(R.string.activo_operaciones), suyas, { it.id }, "activo:${h.id}") { op ->

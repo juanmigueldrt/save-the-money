@@ -398,7 +398,7 @@ fun ColumnScope.Relleno() = Spacer(Modifier.weight(1f))
 /** Una cifra que encoge antes que cortarse, porque un importe a medias engaña. Si cambia mientras se ve, rueda. */
 @Composable
 fun Cifra(texto: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, clave: String? = null) =
-    CifraQueRueda(texto, style, color, modifier.fillMaxWidth(), minimo = StmType.detalle.fontSize, maxLines = 1, clave = clave)
+    CifraQueRueda(texto, style, color, modifier, minimo = StmType.detalle.fontSize, maxLines = 1, clave = clave)
 
 /** El nombre que lee TalkBack: «×» no siempre se lee. */
 val WidgetSize.leido: Int

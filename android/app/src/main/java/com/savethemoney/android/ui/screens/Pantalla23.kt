@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
@@ -68,7 +70,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
     val vibra = recuerdaVibracion()
     val goal = rememberMientras(goalId, action.busy, planning::goal) ?: return NoEncontrado(nav)
     val p = planning.progress(goal)
-    val aportes = planning.contributions(goal)
+    val aportes = key(goal.id) { alLlegar(planning.contributions(goal)) }
     val miembros by produceState(emptyList<HouseholdMember>(), planning.household.id) {
         value = runCatching { session.backend.members(planning.household.id) }.getOrDefault(emptyList())
     }
