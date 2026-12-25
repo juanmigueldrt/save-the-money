@@ -297,6 +297,30 @@ final class PagosTests: XCTestCase {
         try await sigueSiendoUnSoloPago("Matrícula", movimiento)
     }
 
+    /// Con la migración de ORC-447 el cargo ya ha cambiado de día al guardar: se ve al momento y la app no lo repite.
+    func testSiElServidorYaHaMovidoElCargoSeVeAlGuardar() async throws {
+        await red.mueveLosCargos()
+        try await prepara()
+        let movimiento = try await pagaYCambiaDeDia("Matrícula")
+        try await sigueSiendoUnSoloPago("Matrícula", movimiento)
+        let item = try XCTUnwrap(planning.series.first)
+        await planning.save(movida(item, a: dia(12, 22)))
+        XCTAssertEqual(try unico().due, dia(12, 22))
+        XCTAssertEqual(try unico().charge?.transactionId, movimiento)
+
+        // Y uno que esperaba confirmación.
+        try await setUp()
+        await red.mueveLosCargos()
+        try await prepara(serie("Matrícula", dia(12, 18), unaVez: true))
+        XCTAssertEqual(planning.pending.count, 1)
+        await planning.save(movida(try unico().series))
+        XCTAssertEqual(try unico().due, dia(12, 28))
+        XCTAssertTrue(planning.pending.isEmpty)
+        let veces = await red.veces
+        XCTAssertNil(veces[.cambiarCargo(.skipped)])
+        XCTAssertNil(planning.error)
+    }
+
     /// Los pasos del cambio en los que se puede cortar.
     private let pasosDelCambio = [ServidorCortado.Paso.crearCargo, .cambiarCargo(.confirmed), .cambiarCargo(.skipped)]
 
