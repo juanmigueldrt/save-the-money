@@ -53,6 +53,10 @@ class Cambios {
     fun deja() {
         dejado = true
     }
+
+    internal fun vuelve() {
+        dejado = false
+    }
 }
 
 /**
@@ -69,6 +73,9 @@ class SinGuardar {
 
     /** Con [capa], solo cuentan los formularios de esa hoja o ese diálogo. */
     fun hayCambios(capa: Any? = null): Boolean = abiertos(capa).isNotEmpty()
+
+    /** Hay un formulario a la vista, con algo escrito o sin nada. */
+    val hayFormulario: Boolean get() = formularios.isNotEmpty()
 
     /** Si se guarda con la pregunta puesta, ya no hay nada que preguntar. */
     val preguntando: Boolean get() = pregunta?.let { hayCambios(it.capa) } == true
@@ -104,6 +111,9 @@ class SinGuardar {
         abiertos(esta.capa).forEach(Cambios::deja)
         esta.salir()
     }
+
+    /** La hoja o el diálogo [capa] no se ha ido al cerrarlo: lo escrito sigue ahí y vuelve a contar. */
+    internal fun vuelve(capa: Any) = formularios.filter { it.capa === capa }.forEach(Cambios::vuelve)
 
     /** Lo escrito ya está guardado o no hace falta. La pantalla que se va aún se ve un momento, y ya no tiene que preguntar. */
     fun deja() {

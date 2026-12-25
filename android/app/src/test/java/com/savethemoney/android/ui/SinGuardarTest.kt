@@ -206,6 +206,34 @@ class SinGuardarTest {
         espera { cerrada() == 1 }
     }
 
+    /** Si quien la abrió la deja puesta, lo escrito sigue ahí: «Salir» no vale para la próxima vez. */
+    @Test
+    fun siLaHojaSigueAbiertaTrasSalirVuelveAPreguntar() = conHoja { capa, cerrada ->
+        val esta = formulario("", "12", capa)
+        capa.cierra()
+        sinGuardar.acepta()
+        espera { cerrada() == 1 && esta.hay }
+        capa.cierra()
+        assertTrue(sinGuardar.preguntando)
+        assertEquals(1, cerrada())
+    }
+
+    /** La invitación a otro hogar espera a que no quede ninguno, aunque no tenga nada escrito. */
+    @Test
+    fun unFormularioCuentaMientrasEsteALaVista() {
+        assertFalse(sinGuardar.hayFormulario)
+        val vacio = formulario("", "")
+        assertFalse(sinGuardar.hayCambios())
+        assertTrue(sinGuardar.hayFormulario)
+        sinGuardar.quita(vacio)
+        val escrito = formulario("", "Luz")
+        sinGuardar.sal {}
+        sinGuardar.sigue()
+        assertTrue("tras «Seguir aquí»", sinGuardar.hayFormulario)
+        sinGuardar.quita(escrito)
+        assertFalse(sinGuardar.hayFormulario)
+    }
+
     /** Elegir una categoría desde un formulario a medias no es salir de él. */
     @Test
     fun cerrarUnaHojaDeEleccionNoPregunta() = conHoja { capa, cerrada ->

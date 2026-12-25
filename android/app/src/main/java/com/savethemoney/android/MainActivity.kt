@@ -39,12 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusProperties
@@ -338,13 +335,10 @@ fun App() {
     PreguntaSinGuardar(nav.sinGuardar)
 }
 
-/** Con algo escrito sin guardar se pregunta antes de enseñarla. Si se sigue en el formulario, la invitación espera a que se guarde o se cierre. */
+/** Nunca sale encima de un formulario: espera a que se guarde o se cierre. */
 @Composable
 private fun BoxScope.InvitacionDeEnlace(session: Session, sinGuardar: SinGuardar) {
-    val codigo = session.pendingInvite?.value ?: return
-    var vista by remember(codigo) { mutableStateOf(false) }
-    LaunchedEffect(codigo) { sinGuardar.sal { vista = true } }
-    if (vista || !sinGuardar.hayCambios()) UnirseDesdeEnlace()
+    if (session.pendingInvite != null && !sinGuardar.hayFormulario) UnirseDesdeEnlace()
 }
 
 /** Lo que se ve: con otro [hogar], la misma ruta es otra pantalla y ninguna cifra rueda desde las del anterior. */
