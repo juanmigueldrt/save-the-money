@@ -94,7 +94,7 @@ fun Pantalla48(nav: Nav) {
                     nombre = it
                     tocado = true
                 },
-                stringResource(R.string.panel_hasta_letras, Dashboard.MAX_NAME), fallo.takeIf { tocado } ?: action.falta("nombre", nombre), foco = true, onDone = crea,
+                stringResource(R.string.panel_hasta_letras, Dashboard.MAX_NAME), fallo.takeIf { tocado } ?: action.falta("nombre", nombre), foco = true, onDone = { action.conTecla(crea) },
             )
             Text(stringResource(R.string.panel_empezar_con), Modifier.semantics { heading() }, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

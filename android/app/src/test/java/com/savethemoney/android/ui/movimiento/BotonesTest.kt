@@ -47,6 +47,32 @@ class BotonesTest {
     }
 
     @Test
+    fun guardarConLaTeclaLoEnsenaElBoton() = runBlocking {
+        val sigue = CompletableDeferred<Unit>()
+        var veces = 0
+        val action = Action(this)
+        val guarda = {
+            action.run {
+                veces++
+                sigue.await()
+            }
+        }
+        action.conTecla(guarda)
+        assertTrue(action.busy)
+        assertTrue("el botón lo recoge", action.porTecla)
+        action.porTecla = false
+        action.conTecla(guarda)
+        assertFalse("otra vez mientras guarda no hace nada", action.porTecla)
+        sigue.complete(Unit)
+        yield()
+        yield()
+        assertEquals(1, veces)
+        // Si lo escrito no deja ni intentarlo, tampoco hay nada que enseñar.
+        action.conTecla { }
+        assertFalse(action.porTecla)
+    }
+
+    @Test
     fun sinRedSePuedeRepetir() = runBlocking {
         var veces = 0
         val action = Action(this)

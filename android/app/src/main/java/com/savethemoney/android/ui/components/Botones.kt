@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +78,7 @@ private enum class CaraBoton { Texto, Carga, Hecho }
  * pulsar hasta que acaba.
  */
 @Stable
-internal class MarchaDeBoton(private val accion: Action?) {
+internal class MarchaDeBoton(private val accion: Action?, private val conTecla: Boolean = false) {
     private var mio by mutableStateOf(false)
     private var cara by mutableStateOf(CaraBoton.Texto)
 
@@ -95,6 +96,13 @@ internal class MarchaDeBoton(private val accion: Action?) {
     internal fun Sigue() {
         if (accion == null) return
         val vibra = recuerdaVibracion()
+        // Antes de mirar la fase: si falla enseguida, el botón ya es suyo y vibra.
+        if (conTecla && accion.porTecla) {
+            SideEffect {
+                mio = true
+                accion.porTecla = false
+            }
+        }
         val fase = when {
             !mio -> null
             accion.hecho -> CaraBoton.Hecho
@@ -123,7 +131,7 @@ internal class MarchaDeBoton(private val accion: Action?) {
 }
 
 @Composable
-internal fun recuerdaMarcha(accion: Action?): MarchaDeBoton = remember(accion) { MarchaDeBoton(accion) }.also { it.Sigue() }
+internal fun recuerdaMarcha(accion: Action?, conTecla: Boolean = false): MarchaDeBoton = remember(accion, conTecla) { MarchaDeBoton(accion, conTecla) }.also { it.Sigue() }
 
 /** El texto de un botón o, mientras guarda, su giro y luego su ✓. */
 @Composable
@@ -146,7 +154,7 @@ internal fun RowScope.CaraDeBoton(marcha: MarchaDeBoton, rotulo: String, color: 
 /**
  * «Botón»: crece en alto si la letra grande necesita otra línea, así que el texto nunca se corta. Con [accion], mientras corre no se
  * puede pulsar: si tarda dice [cargando] y, si la acción llega a su ✓, se llena de lima y dice [hecho].
- * [listo] dibuja un ✓ delante del texto y ya está, para lo que se hace al momento.
+ * [conTecla] es el que hace lo mismo que «Hecho» en el teclado (ver [Action.conTecla]). [listo] dibuja un ✓ delante del texto y ya está, para lo que se hace al momento.
  */
 @Composable
 fun Boton(
@@ -160,9 +168,10 @@ fun Boton(
     cargando: String = stringResource(R.string.comun_guardando),
     hecho: String = stringResource(R.string.comun_guardado),
     listo: Boolean = false,
+    conTecla: Boolean = false,
 ) {
     val t = Stm.tokens
-    val marcha = recuerdaMarcha(accion)
+    val marcha = recuerdaMarcha(accion, conTecla)
     val (fondo, tintaTipo) = tipo.colores()
     val relleno by recuerdaColor(if (marcha.hecho) t.lima else fondo)
     val color = if (marcha.hecho) t.sobreLima else tintaTipo

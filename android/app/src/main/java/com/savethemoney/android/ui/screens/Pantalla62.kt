@@ -75,7 +75,7 @@ fun Pantalla62(nav: Nav) {
             )
             CampoNombre(
                 stringResource(R.string.mas_repite_la_nueva), repite, { repite = it }, null,
-                if (repite.isNotEmpty() && repite != nueva) stringResource(R.string.crear_cuenta_las_contrasenas_no_coinciden) else null, clave = true, onDone = cambia,
+                if (repite.isNotEmpty() && repite != nueva) stringResource(R.string.crear_cuenta_las_contrasenas_no_coinciden) else null, clave = true, onDone = { action.conTecla(cambia) },
             )
             Ayuda(stringResource(R.string.mas_al_cambiarla), Iconos.info)
         }

@@ -48,6 +48,9 @@ class Action(private val scope: CoroutineScope) {
     /** Si el último fallo no es de lo escrito: repetir lo mismo puede salir bien. */
     var repetible by mutableStateOf(false)
         private set
+
+    /** Se ha guardado con «Hecho», en el teclado: el botón que lo hace también lo enseña, como si se hubiera tocado. */
+    internal var porTecla by mutableStateOf(false)
     private var cierra = false
     private var ultimo: (suspend () -> Unit)? = null
 
@@ -80,6 +83,13 @@ class Action(private val scope: CoroutineScope) {
                 if (!cierra) hecho = false
             }
         }
+    }
+
+    /** «Hecho» en el teclado: lo mismo que tocar el botón de [guarda]. */
+    fun conTecla(guarda: () -> Unit) {
+        if (busy) return
+        guarda()
+        porTecla = busy
     }
 
     private fun falla(e: AppError) {

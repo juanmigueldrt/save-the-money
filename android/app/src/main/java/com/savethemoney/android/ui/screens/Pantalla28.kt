@@ -303,8 +303,8 @@ private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: S
             DosBotones(
                 Modifier.weight(1f),
                 { m -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) },
-                { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, accion = action) },
+                { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, accion = action, conTecla = true) },
             )
         },
-    ) { CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = guarda) }
+    ) { CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = { action.conTecla(guarda) }) }
 }

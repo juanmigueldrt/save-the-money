@@ -323,7 +323,7 @@ fun PieAccion(
     onClick: () -> Unit,
 ) = Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
     if (accion != null) SeAbre(accion.fallo) { Box(Modifier.padding(bottom = 12.dp)) { Alerta(it, error = true) } }
-    Boton(texto, onClick, Modifier.fillMaxWidth(), tipo, enabled = enabled, accion = accion, cargando = cargando, hecho = hecho)
+    Boton(texto, onClick, Modifier.fillMaxWidth(), tipo, enabled = enabled, accion = accion, cargando = cargando, hecho = hecho, conTecla = true)
 }
 
 /** Una opción de [HojaElegir]. */
