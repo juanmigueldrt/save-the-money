@@ -79,6 +79,30 @@ class CambioDeDiaTest {
         assertEquals(listOf(5 to PaymentStatus.Paid), delMes(otro))
     }
 
+    /** Pagado el 5 y movido al 28, que aún no ha llegado: el próximo es el de enero en todas partes (ORC-513). */
+    @Test
+    fun pagadoYMovidoNoSaleEnProximos() = runBlocking {
+        prepara(pagado = true)
+        finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", kind = RecurringKind.Subscription))
+        val enero = LocalDate.of(2027, 1, 28)
+        val agenda = finance.planning.schedule
+        assertEquals(enero, agenda.nextDue(finance.planning.series.single()))
+        assertEquals(enero, agenda.next?.due)
+        assertEquals(enero, finance.planning.subscriptions.next?.next)
+        assertEquals("de enero a noviembre: el de diciembre ya está pagado", 11 * 6420L, agenda.yearlyTotal(setOf(RecurringKind.Subscription)))
+        assertEquals("Total al mes no cambia por pagarlo", 6420L, agenda.monthlyTotal(RecurringKind.Subscription))
+    }
+
+    @Test
+    fun sinPagarYMovidoSiSaleEnProximos() = runBlocking {
+        prepara(pagado = false)
+        finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", kind = RecurringKind.Subscription))
+        val dia = LocalDate.of(2026, 12, 28)
+        assertEquals(dia, finance.planning.schedule.nextDue(finance.planning.series.single()))
+        assertEquals(dia, finance.planning.subscriptions.next?.next)
+        assertEquals(12 * 6420L, finance.planning.schedule.yearlyTotal(setOf(RecurringKind.Subscription)))
+    }
+
     @Test
     fun sinPagarQuedaSoloElNuevo() = runBlocking {
         prepara(pagado = false)

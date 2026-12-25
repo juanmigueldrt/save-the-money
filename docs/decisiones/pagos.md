@@ -48,7 +48,9 @@ Decisión del dueño, 24 de diciembre (ORC-491): cada periodo, un solo pago. Se 
 
 Con eso, después de cada cambio, un periodo que tenía algo por pagar lo sigue enseñando, nunca enseña dos y, si ya está pagado, no enseña ninguno. Lo comprueba una prueba por fuerza bruta con todos los pares de días de dos meses o de varias semanas, dos cambios seguidos, sin pagar, pagado y saltado, pidiendo confirmación y sin pedirla. Sin pedirla, «enseñar» incluye salir «Sin confirmar».
 
-Lo pagado se guarda como un cargo saltado en el día nuevo. Todo lo que enseña, crea o avisa de un pago ya respeta los saltados.
+Lo pagado se guarda como un cargo saltado en el día nuevo. Todo lo que enseña, crea o avisa de un pago tiene que respetar los saltados.
+
+**El próximo cargo (ORC-513).** Es el primero desde hoy que no está pagado ni saltado. En Android sale siempre de `PaymentSchedule` (`nextDue`): Pagos fijos, el panel, Suscripciones, los avisos y los totales al mes y de los próximos 12 meses, que ya no cuentan lo pagado por adelantado. `RecurringSeries.nextDue` solo mira el calendario y no vale para enseñar nada. La excepción es el presupuesto flexible: aparta los pagos fijos de todo el periodo, pagados o no. iPhone y Mac lo respetan en «Próximos cargos», el calendario y los avisos; en la fila de cada pago fijo, en Suscripciones y en los totales, **pendiente**.
 
 **Lo hace el servidor (ORC-497).** Un disparador de `recurring_series` (`20261224120000_orc497_cambio_de_dia.sql`) pone al día los cargos en la misma transacción que guarda el cambio de día: todo o nada, con los cargos de la serie bloqueados para que otro dispositivo no los pague a mitad, y vale con cualquier app, también sin actualizar. Si falla, el cambio de día no se guarda. «Hoy» es el día en UTC del servidor: cerca de medianoche puede no ser el del teléfono, y entonces apunta un día antes o después, pero no esconde nada. Las apps no tienen regla propia: después de guardar el cambio vuelven a leer los cargos. Si esa lectura falla, sale un pago de más hasta la siguiente carga.
 

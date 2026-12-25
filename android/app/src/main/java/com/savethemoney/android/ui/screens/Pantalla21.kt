@@ -48,13 +48,13 @@ import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.ListItemCambia
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.falta
@@ -235,10 +235,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             )
             if (!esIngreso && !unaVez) Column {
                 ListCard {
-                    ListItem(
-                        stringResource(R.string.form_pago_fijo_precio_de_oferta_al_principio), stringResource(R.string.form_pago_fijo_por_ejemplo_3_meses_a_5),
-                        trailing = { StmSwitch(offer) { offer = it } },
-                    )
+                    ListItemCambia(stringResource(R.string.form_pago_fijo_precio_de_oferta_al_principio), offer, stringResource(R.string.form_pago_fijo_por_ejemplo_3_meses_a_5)) { offer = it }
                 }
                 SeAbreSi(offer) {
                     Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -255,7 +252,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 ListCard {
                     ListItem(stringResource(R.string.form_pago_fijo_solo_lo_ves_tu))
                     Divider(inset = 16.dp)
-                    ListItem(stringResource(R.string.form_pago_fijo_avisarme, textoAviso(dias)), trailing = { StmSwitch(remind) { remind = it } })
+                    ListItemCambia(stringResource(R.string.form_pago_fijo_avisarme, textoAviso(dias)), remind) { remind = it }
                 }
                 // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
                 SeAbreSi(remind) {
@@ -268,17 +265,14 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             FilledField(stringResource(R.string.comun_cuenta), finance.account(cuenta)?.name ?: stringResource(R.string.form_pago_fijo_sin_cuenta), trailing = StmIcons.arrowDropDown, onClick = { selector = "cuenta" })
             FilledField(stringResource(R.string.comun_categoria), finance.category(categoria)?.name ?: stringResource(R.string.comun_sin_categoria), trailing = StmIcons.arrowDropDown, onClick = { selector = "categoria" })
             ListCard {
-                ListItem(
-                    stringResource(R.string.form_pago_fijo_apuntarlo_como_pendiente_al_llegar),
-                    stringResource(R.string.form_pago_fijo_el_dia_del_cargo_aparece_en),
-                    supportingLines = Int.MAX_VALUE,
-                    headlineLines = 2,
-                    trailing = { StmSwitch(pendiente) { pendiente = it } },
-                )
+                ListItemCambia(
+                    stringResource(R.string.form_pago_fijo_apuntarlo_como_pendiente_al_llegar), pendiente, stringResource(R.string.form_pago_fijo_el_dia_del_cargo_aparece_en),
+                    supportingLines = Int.MAX_VALUE, headlineLines = 2,
+                ) { pendiente = it }
             }
             if (!unaVez) Column {
                 ListCard {
-                    ListItem(stringResource(R.string.form_pago_fijo_tiene_fecha_de_fin), trailing = { StmSwitch(conFin) { conFin = it } })
+                    ListItemCambia(stringResource(R.string.form_pago_fijo_tiene_fecha_de_fin), conFin) { conFin = it }
                 }
                 SeAbreSi(conFin) {
                     FilledField(
