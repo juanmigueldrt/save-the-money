@@ -167,6 +167,24 @@ class PagosTest {
         assertEquals(-6420L, servidor.real.balances("h")[cuenta.id])
     }
 
+    /** Se tocan dos casillas sin esperar a que se guarde la primera: se marcan las dos y «Deshacer» es de la última. */
+    @Test
+    fun dosPagosSeguidosSeMarcanLosDos() = conLimite {
+        prepara(serie("Luz", "2026-12-19"), serie("Agua", "2026-12-20"))
+        val (luz, agua) = delMes().sortedBy { it.due }
+        val primero = launch { finance.markPaid(luz, cuenta.id) }
+        val segundo = launch { finance.markPaid(agua, cuenta.id) }
+        primero.join()
+        segundo.join()
+        assertTrue(delMes().all { it.status == PaymentStatus.Paid })
+        assertEquals(2, servidor.deEsteMes().size)
+
+        assertEquals("Agua", finance.deshacer.dato)
+        assertEquals(agua.id, finance.deshacer.clave)
+        assertTrue(finance.deshacer.deshace())
+        assertEquals(listOf(luz.id), delMes().filter { it.status == PaymentStatus.Paid }.map { it.id })
+    }
+
     /** Otro dispositivo lo emparejó con un movimiento importado, igual en todo: está pagado, pero no se ofrece borrarlo. */
     @Test
     fun siYaLoEmparejoUnoImportadoNoSePuedeDeshacer() = runBlocking {
@@ -177,6 +195,7 @@ class PagosTest {
         assertEquals("lo empareja el otro dispositivo", ChargeStatus.Confirmed, cargos().single().status)
 
         assertNull(finance.markPaid(visto, cuenta.id))
+        assertEquals("se dice, pero sin «Deshacer»", "Luz" to false, finance.deshacer.dato to finance.deshacer.sePuede)
         assertEquals(PaymentStatus.Paid, delMes().single().status)
         assertEquals("huella", servidor.deEsteMes().single().importHash)
         assertEquals(-6420L, finance.balance(cuenta))

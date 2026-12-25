@@ -29,7 +29,7 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 | Prestar, «Me deben» y «Debo» | Un préstamo | Se borra con su versión. Si ya se dio por devuelto o se editó, ha cambiado |
 | Te lo devuelven, «Ya lo devolví» | `settled_on` | Vuelve a estar vacío, con `update_loan` y la versión que dejó el guardado |
 | Pagar un recibo y confirmar un cargo | Un movimiento y el cargo confirmado | Como ya está en [pagos.md](pagos.md) |
-| Comprar o vender una inversión | Una operación y, si se eligió cuenta, su movimiento (`trade_id`). Al comprar, quizá un plan mensual | El plan, la operación y el movimiento, cada uno con su versión |
+| Comprar o vender una inversión | Una operación y, si se eligió cuenta, su movimiento (`trade_id`). Al comprar, quizá un plan mensual | La operación, el plan y el movimiento, cada uno con su versión. Si la operación cambia justo antes de borrarla, el plan se queda |
 | Archivar y recuperar: cuenta, tarjeta, pago fijo, meta, junta e inversión | `archived_at` | Vuelve a como estaba, con el `update_*` de su tabla y la versión que dejó el guardado |
 
 ### Detalles que se olvidan fácil
@@ -59,7 +59,7 @@ Ninguno impide programarlo. Los cuatro se cierran con funciones del servidor que
 | Transferencia y pago de tarjeta | `delete_transfer` no recibe versiones. Si otro dispositivo cambia una parte entre la lectura y el borrado, se borra con ese cambio | Una función que reciba las dos versiones |
 | Compra a plazos | Lo mismo, solo si en ese instante cambian los plazos. El movimiento sí va con su versión | La misma idea, con la versión del aplazado |
 | Compra que se repite | Son dos borrados. Si se corta y se cierra la app, queda el gasto sin repetirse. Está a la vista y se borra a mano | Una función que borre los dos |
-| Inversión con cuenta | Son dos o tres borrados. Si se corta y se cierra la app, queda el movimiento sin su operación. Está a la vista y se borra a mano | Una función que borre la operación, su movimiento y su plan |
+| Inversión con cuenta | Son dos o tres borrados. Si se corta y se cierra la app, queda el movimiento, y quizá el plan, sin su operación. Están a la vista y se borran a mano | Una función que borre la operación, su movimiento y su plan |
 
 Soltar un pago fijo emparejado y borrar el movimiento son también dos pasos. Si se corta y se cierra la app, la próxima carga los puede volver a emparejar, y el movimiento sigue en la lista. Es el mismo hueco que ya tiene «Deshacer» en Pagos (ORC-447).
 

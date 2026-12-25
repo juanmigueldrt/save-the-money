@@ -235,15 +235,15 @@ class InvestmentModel(
         now?.deletionIssue(newTrades)?.let { throw AppError.InvalidInput(it) }
     }
 
-    /** Quita el plan y la operación que se acaban de guardar, en ese orden. */
+    /** Quita la operación y el plan que se acaban de guardar, en ese orden: si la operación ya no se puede quitar, el plan se queda. */
     internal suspend fun undo(trade: InvestmentTrade, plan: InvestmentPlan?) {
+        service.deleteUnchanged(UndoTable.Trades, trade.id, trade.updatedAt ?: throw AppError.MovementChanged)
+        turns.changed(::trades, trades.filter { it.id != trade.id })
         if (plan != null) {
             service.deleteUnchanged(UndoTable.Plans, plan.id, plan.updatedAt ?: throw AppError.MovementChanged)
             turns.changed(::plans, plans.filter { it.id != plan.id })
             reschedule()
         }
-        service.deleteUnchanged(UndoTable.Trades, trade.id, trade.updatedAt ?: throw AppError.MovementChanged)
-        turns.changed(::trades, trades.filter { it.id != trade.id })
     }
 
     suspend fun setPaused(paused: Boolean, plan: InvestmentPlan) = save(plan.copy(pausedAt = if (paused) Instant.now().toString() else null))

@@ -23,6 +23,7 @@ import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.movimiento.oLleva
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -160,6 +161,16 @@ class TrasladosTest {
             dinero
         }
         assertFalse(dinero.esperaTodo)
+        assertTrue(dinero.fichas.isEmpty())
+    }
+
+    /** Tras un formulario, si no hay viaje las cifras cambian poco después de llegar la pantalla. */
+    @Test
+    fun siNoHayViajeLasCifrasNoEsperanMas() = runBlocking(Reloj) {
+        val dinero = Dinero(this)
+        dinero.suelta(trasladoEntreCuentas(10_000, "a", "b"))
+        assertTrue(dinero.esperanLasCifras)
+        withTimeout(1_000) { while (dinero.esperanLasCifras) delay(5) }
         assertTrue(dinero.fichas.isEmpty())
     }
 

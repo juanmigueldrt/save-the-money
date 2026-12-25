@@ -45,6 +45,9 @@ class ConDeshacerTest {
         var corta: String? = null
         var pierde: String? = null
 
+        /** Otro dispositivo cambia esa fila justo antes de borrarla. */
+        var rechaza: UndoTable? = null
+
         private suspend fun <T> pasa(que: String, hace: suspend () -> T): T {
             if (corta == que) {
                 corta = null
@@ -58,7 +61,9 @@ class ConDeshacerTest {
             return dado
         }
 
-        override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) = pasa(table.name) { real.deleteUnchanged(table, id, seen) }
+        override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) =
+            if (table == rechaza) throw AppError.MovementChanged else pasa(table.name) { real.deleteUnchanged(table, id, seen) }
+
         override suspend fun deleteTransfer(transferId: String) = pasa("transferencia") { real.deleteTransfer(transferId) }
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) = pasa("cargo") { real.updateCharge(charge, status, transactionId) }
         override suspend fun deleteContribution(contributionId: String) = pasa("aportacion") { real.deleteContribution(contributionId) }
@@ -384,7 +389,7 @@ class ConDeshacerTest {
         assertEquals(1, movimientos().size)
 
         // Cortado en cada paso, sigue por donde se quedó.
-        for (paso in listOf(UndoTable.Plans, UndoTable.Trades, UndoTable.Movements)) {
+        for (paso in listOf(UndoTable.Trades, UndoTable.Plans, UndoTable.Movements)) {
             servidor.corta = paso.name
             assertFalse(deshacer.deshace())
             assertEquals(Deshacer.Fallo.SinConexion, deshacer.fallo)
@@ -405,6 +410,17 @@ class ConDeshacerTest {
         assertFalse(deshacer.deshace())
         assertEquals(Deshacer.Fallo.HaCambiado, deshacer.fallo)
         assertEquals(1, servidor.real.trades("h").size)
+    }
+
+    @Test
+    fun siLaCompraCambiaAlBorrarlaElPlanSeQueda() = runBlocking {
+        fondo()
+        finance.addTrade(operacion("o1"), null, InvestmentPlan("o1", "h", "f1", null, 2_000, startsOn = "2027-01-21"))
+        servidor.rechaza = UndoTable.Trades
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.HaCambiado, deshacer.fallo)
+        assertEquals(1, servidor.real.trades("h").size)
+        assertEquals(1, servidor.real.investmentPlans("h").size)
     }
 
     @Test

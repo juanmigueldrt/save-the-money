@@ -106,7 +106,7 @@ internal fun trasladoDePago(importe: Long, tarjeta: String) =
 
 /** D12: de «Por pagar» a «Pagado». */
 internal fun trasladoDeRecibo(importe: Long) =
-    Traslado(importe, Ruta(Parada(Cifras.PAGOS_POR_PAGAR, Lado.Izquierda), Parada(Cifras.PAGOS_PAGADO, Lado.Izquierda)))
+    Traslado(importe, Ruta(Parada(Cifras.PAGOS_POR_PAGAR, Lado.Izquierda), Parada(Cifras.PAGOS_PAGADO, Lado.Izquierda)), cifras = false)
 
 /** D13: la compra sube de su fila a «Valor» y la venta baja de «Valor» a la suya. Nulo en otra moneda: la ficha va en euros. */
 internal fun trasladoDeOperacion(op: InvestmentTrade, moneda: String): Traslado? {
