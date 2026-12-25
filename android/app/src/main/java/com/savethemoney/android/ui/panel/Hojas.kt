@@ -164,6 +164,7 @@ fun BoxScope.HojaTarjeta(
     total: Int,
     destinos: List<Dashboard>,
     yaNoEsta: Boolean,
+    ocupado: Boolean,
     onSize: (WidgetSize) -> Unit,
     onMove: (Int) -> Unit,
     onPasar: (Dashboard) -> Unit,
@@ -193,7 +194,8 @@ fun BoxScope.HojaTarjeta(
                         FilaPanel(
                             panel, abierto = false,
                             Modifier.tap(StmShapes.interior) {
-                                if (listo && !elegido) {
+                                // Con otra cosa a medias no se pasaría: la hoja sigue abierta para repetirlo.
+                                if (listo && !elegido && !ocupado) {
                                     elegido = true
                                     vibra(Vibra.Seleccion)
                                     onPasar(panel)

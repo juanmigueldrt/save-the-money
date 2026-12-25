@@ -137,6 +137,7 @@ fun Pantalla04(nav: Nav) {
     val panel = finance.dashboards
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
+    val ajuste = remember(scroll) { SinEmpujar(scroll) }
     val action = rememberAction()
     val recarga = rememberAction()
     var capa by remember { mutableStateOf<Capa?>(null) }
@@ -210,6 +211,7 @@ fun Pantalla04(nav: Nav) {
     }
     StmScreen(
         scrollState = scroll,
+        alMedir = ajuste::aplica,
         topBar = {
             Box(Modifier.seFunde(panel.isEditing, Movimiento.normal())) {
                 if (panel.isEditing) CabeceraEdicion(panel.current.name, listo) else CabeceraPanel(panel, { capa = Capa.Paneles }) { capa = Capa.Nombre(panel.current) }
@@ -257,7 +259,7 @@ fun Pantalla04(nav: Nav) {
         },
     ) {
         Column(Modifier.onGloballyPositioned { contenido = it }) {
-            Column(Modifier.sinEmpujar(scroll)) {
+            Column(Modifier.sinEmpujar(ajuste)) {
                 SeAbreSi(panel.isEditing) {
                     val texto = stringResource(if (arrastrando) R.string.panel_suelta_la_tarjeta_en_el_hueco else R.string.panel_manten_pulsada_una_tarjeta)
                     Ayuda(texto, Modifier.padding(bottom = Dimens.separacion).seFunde(texto))
@@ -294,17 +296,36 @@ fun Pantalla04(nav: Nav) {
     }
 }
 
-/** Lo de arriba del panel puede crecer o encoger: si se ha bajado, el desplazamiento lo compensa y lo que se está mirando no se mueve. */
-@Composable
-private fun Modifier.sinEmpujar(scroll: ScrollState): Modifier {
-    val antes = remember { intArrayOf(-1) }
-    return layout { medible, limites ->
-        val pieza = medible.measure(limites)
-        val cambio = if (antes[0] < 0) 0 else pieza.height - antes[0]
-        antes[0] = pieza.height
-        // Al medir, antes de que se coloque: así no se ve ni un fotograma movido. Y sin volver a medir cada vez que se desplaza.
-        if (cambio != 0) Snapshot.withoutReadObservation { if (scroll.value > 0) scroll.dispatchRawDelta(cambio.toFloat()) }
-        layout(pieza.width, pieza.height) { pieza.place(0, 0) }
+/**
+ * Lo de arriba del panel puede crecer o encoger: si se ha bajado, el desplazamiento lo compensa y lo que se está mirando no se mueve.
+ * [mide] lo apunta y [aplica] lo hace con todo medido: antes, el desplazamiento no sabe aún hasta dónde puede llegar.
+ */
+private class SinEmpujar(private val scroll: ScrollState) {
+    private var alto = -1
+    private var destino: Int? = null
+
+    fun mide(nuevo: Int) {
+        val cambio = if (alto < 0) 0 else nuevo - alto
+        alto = nuevo
+        // Sin apuntarse a los cambios del desplazamiento: no hay que volver a medir cada vez que se mueve.
+        if (cambio != 0) Snapshot.withoutReadObservation { if (scroll.value > 0) destino = (destino ?: scroll.value) + cambio }
+    }
+
+    fun aplica() {
+        val a = destino ?: return
+        destino = null
+        // Al medir puede haberse recortado ya: se va al sitio, no se suma.
+        Snapshot.withoutReadObservation { scroll.dispatchRawDelta((a - scroll.value).toFloat()) }
+    }
+}
+
+private fun Modifier.sinEmpujar(ajuste: SinEmpujar): Modifier = layout { medible, limites ->
+    val pieza = medible.measure(limites)
+    ajuste.mide(pieza.height)
+    layout(pieza.width, pieza.height) {
+        // Si el alto total no ha cambiado, la pantalla no se ha vuelto a medir y sigue pendiente.
+        ajuste.aplica()
+        pieza.place(0, 0)
     }
 }
 
@@ -584,7 +605,7 @@ private fun BoxScope.CapaPanel(
             val (widget, suyo, total) = vista[0] ?: return LaunchedEffect(capa) { cierra() }
             HojaTarjeta(
                 widget.known?.let { stringResource(it.ficha.titulo) }.orEmpty(), widget, suyo, total,
-                destinos = panel.all.filter { it.id != panel.current.id }, yaNoEsta = puesto < 0,
+                destinos = panel.all.filter { it.id != panel.current.id }, yaNoEsta = puesto < 0, ocupado = ocupado,
                 onSize = { panel.resize(widget.id, it) },
                 onMove = { panel.move(widget.id, it) },
                 onPasar = { destino -> hace { panel.moveToPanel(widget.id, destino.id) } },

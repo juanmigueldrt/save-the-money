@@ -257,7 +257,8 @@ private fun Modifier.soloElegido(isSelected: Boolean, kind: Role) = semantics {
  * Pantalla completa: barra superior, contenido desplazable, barra de navegación, FAB y capas
  * (hojas, diálogos, snackbar). El fondo es `surface`. Con [destino], la barra de navegación flota sobre
  * el contenido y su «+» abre «Añadir»; [bottomBar] es para las barras propias de una pantalla. Con [acciones], la de navegación baja
- * y sube esta en su sitio.
+ * y sube esta en su sitio. [alMedir] corre con el contenido ya medido y sin colocar: lo que mueva entonces [scrollState] se ve en el
+ * mismo fotograma.
  */
 @Composable
 fun StmScreen(
@@ -269,6 +270,7 @@ fun StmScreen(
     snackbar: (@Composable () -> Unit)? = null,
     scroll: Boolean = true,
     scrollState: ScrollState = rememberScrollState(),
+    alMedir: () -> Unit = {},
     contentPadding: Dp = 16.dp,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -288,7 +290,7 @@ fun StmScreen(
         Column(Modifier.fillMaxSize().let { if (overlay != null || creando) it.clearAndSetSemantics {} else it }) {
             Column(Modifier.entraYSale().statusBarsPadding(), content = topBar)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.verticalScroll(scrollState) else it }
+                val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.trasMedir(alMedir).verticalScroll(scrollState) else it }
                 Column(body.padding(horizontal = contentPadding)) {
                     Spacer(Modifier.height(4.dp))
                     content()
@@ -320,6 +322,12 @@ fun StmScreen(
         if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
         if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
     }
+}
+
+private fun Modifier.trasMedir(hace: () -> Unit) = layout { medible, limites ->
+    val pieza = medible.measure(limites)
+    hace()
+    layout(pieza.width, pieza.height) { pieza.place(0, 0) }
 }
 
 /** La barra de [navegacion] y, mientras las haya, la de [acciones]: una baja y la otra sube en su sitio. */
