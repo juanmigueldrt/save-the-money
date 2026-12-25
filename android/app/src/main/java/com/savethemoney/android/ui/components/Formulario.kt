@@ -47,15 +47,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AvisoDeCampo
 import com.savethemoney.android.ui.icons.Icono
@@ -234,24 +234,20 @@ fun FilaEscribir(
     sugerencias: List<String> = emptyList(),
     onSugerencia: (String) -> Unit = onValueChange,
     error: String? = null,
+    /** Se ve y se guarda en mayúsculas, como el concepto de un movimiento. */
+    mayusculas: Boolean = false,
 ) {
     val t = Stm.tokens
     val grande = LocalDensity.current.fontScale > LETRA_GRANDE
     var enfocado by remember { mutableStateOf(false) }
-    // El cursor empieza detrás de lo que ya hay escrito.
-    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
-    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val escrito = recuerdaCampo(valor, if (mayusculas) MovementText::display else ({ it }))
     val pide = remember { FocusRequester() }
     val lado = if (grande) TextAlign.Start else TextAlign.End
     val escribe = @Composable { m: Modifier ->
         Box(m, contentAlignment = if (grande) Alignment.CenterStart else Alignment.CenterEnd) {
             if (valor.isEmpty()) Text(ejemplo, Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2, textAlign = lado)
             BasicTextField(
-                campo,
-                {
-                    campo = it
-                    if (it.text != valor) onValueChange(it.text)
-                },
+                escrito.campo, { escrito.escribe(it)?.let(onValueChange) },
                 Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }
                     .semantics {
                         contentDescription = if (detalle == null) nombre else "$nombre. $detalle"
@@ -259,6 +255,7 @@ fun FilaEscribir(
                     },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = lado), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default),
+                visualTransformation = if (mayusculas) EnMayusculas else VisualTransformation.None,
             )
         }
     }

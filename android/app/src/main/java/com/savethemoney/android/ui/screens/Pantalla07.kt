@@ -259,14 +259,14 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             CampoImporte(importe, { importe = it }, foco = form.movement == null && importe.isEmpty(), error = action.falta("importe", importe))
             val filaConcepto = @Composable {
                 FilaEscribir(stringResource(R.string.comun_concepto), concepto, { texto ->
-                    concepto = MovementText.display(texto)
+                    concepto = texto
                     // Comercio conocido o concepto ya usado: pone la categoría sola si no la elegiste a mano.
                     if (tipo == 0 && (categoria == null || categoria == autoCategoria)) {
                         val sugerida = MerchantDirectory.suggestedCategory(concepto, true, finance.categories, CategoryLearner(finance.recent))?.id
                         categoria = sugerida ?: if (categoria == autoCategoria) null else categoria
                         autoCategoria = sugerida
                     }
-                }, if (tipo == 2) opcional else stringResource(R.string.form_movimiento_que_es), error = action.falta("concepto", concepto))
+                }, if (tipo == 2) opcional else stringResource(R.string.form_movimiento_que_es), error = action.falta("concepto", concepto), mayusculas = true)
             }
             val filaCuenta = @Composable {
                 FilaElegir(

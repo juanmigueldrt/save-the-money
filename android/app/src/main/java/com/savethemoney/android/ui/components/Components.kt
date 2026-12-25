@@ -113,11 +113,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -778,11 +776,9 @@ private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboar
     if (onValueChange == null) {
         Text(value, Modifier.seFunde(value), style = StmType.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
-        // TextFieldValue para que el cursor empiece al final del texto, como en el diseño
-        var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-        if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+        val escrito = recuerdaCampo(value)
         BasicTextField(
-            field, { field = it; if (it.text != value) onValueChange(it.text) }, modifier.fillMaxWidth(), singleLine = true,
+            escrito.campo, { escrito.escribe(it)?.let(onValueChange) }, modifier.fillMaxWidth(), singleLine = true,
             textStyle = StmType.bodyLarge.copy(color = c.onSurface),
             cursorBrush = SolidColor(c.primary),
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
