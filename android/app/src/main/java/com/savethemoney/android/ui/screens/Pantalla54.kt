@@ -205,7 +205,8 @@ fun Pantalla54(nav: Nav, circleId: String) {
                 // De lima a negra, con el mismo hueco.
                 Box(Modifier.animateContentSize(Movimiento.reacomodo()).seFunde(p.awaitsPayout)) {
                     if (p.awaitsPayout) {
-                        TeTocaCobrar(p, enabled = !action.busy) {
+                        // Guardado, el botón sigue a la vista hasta que llega el dinero.
+                        TeTocaCobrar(p, enabled = !action.busy && modelo.progress(junta).awaitsPayout) {
                             action.run {
                                 conVibracion(vibra) {
                                     val traslado = trasladoDeCobro(p)

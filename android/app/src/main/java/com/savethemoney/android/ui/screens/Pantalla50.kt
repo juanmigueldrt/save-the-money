@@ -106,7 +106,8 @@ fun Pantalla50(nav: Nav) {
 
     val alDevolver: (Loan) -> Unit = { prestamo ->
         elegido = lado
-        action.run {
+        // Guardado, la fila sigue en «Pendientes» hasta que llega el dinero.
+        if (modelo.loan(prestamo.id)?.isSettled == false) action.run {
             conVibracion(vibra) {
                 // Sale del total: lo contrario que al prestarlo.
                 val traslado = trasladoDePrestamo(prestamo).alReves()

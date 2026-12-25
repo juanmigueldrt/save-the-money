@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui
 
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Rect
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountDraft
@@ -20,6 +21,7 @@ import com.savethemoney.android.ui.movimiento.LO_ESCRITO
 import com.savethemoney.android.ui.movimiento.Sitio
 import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.movimiento.oLleva
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,6 +120,73 @@ class TrasladosTest {
         val esperaba = dinero.oLleva(trasladoEntreCuentas(10_000, "a", "b")) { dinero.esperanLasCifras }
         assertFalse(esperaba)
         assertTrue(dinero.fichas.isEmpty())
+    }
+
+    /** Un reloj de fotogramas, que en las pruebas no hay pantalla. */
+    private object Reloj : MonotonicFrameClock {
+        private var ahora = 0L
+
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            delay(1)
+            ahora += 16_000_000
+            return onFrame(ahora)
+        }
+    }
+
+    private fun Dinero.conSusDosSitios() = apply {
+        pon(Cifras.fila("a"), Sitio { Rect(0f, 0f, 10f, 10f) })
+        pon(Cifras.fila("b"), Sitio { Rect(0f, 90f, 10f, 100f) })
+    }
+
+    @Test
+    fun loGuardadoSeSabeYaYLasCifrasEsperanAlDinero() {
+        val dinero = runBlocking(Reloj) {
+            val dinero = Dinero(this).conSusDosSitios()
+            assertEquals(7, dinero.lleva(trasladoEntreCuentas(10_000, "a", "b")) { 7 })
+            assertTrue("la ficha sigue en el aire", dinero.esperanLasCifras && dinero.esperaTodo)
+            dinero
+        }
+        assertFalse(dinero.esperaTodo)
+        assertTrue(dinero.fichas.isEmpty())
+    }
+
+    @Test
+    fun siNoSeGuardaElErrorNoEsperaALaFicha() {
+        val dinero = runBlocking(Reloj) {
+            val dinero = Dinero(this).conSusDosSitios()
+            val fallo = resultado { dinero.lleva<Unit>(trasladoEntreCuentas(10_000, "a", "b")) { throw AppError.Network } }
+            assertEquals(AppError.Network, fallo.exceptionOrNull())
+            assertTrue("la ficha aún tiene que volver", dinero.fichas.isNotEmpty())
+            dinero
+        }
+        assertFalse(dinero.esperaTodo)
+        assertTrue(dinero.fichas.isEmpty())
+    }
+
+    @Test
+    fun unViajeNuevoCortaElAnterior() {
+        val dinero = runBlocking(Reloj) {
+            val dinero = Dinero(this).conSusDosSitios()
+            dinero.suelta(trasladoEntreCuentas(10_000, "a", "b"))
+            assertTrue(dinero.esperanLasCifras)
+            dinero.lleva(trasladoEntreCuentas(10_000, "b", "a")) { delay(300) }
+            assertEquals("solo queda la de vuelta", listOf(Cifras.fila("b")), dinero.fichas.map { it.de.clave })
+            dinero
+        }
+        assertFalse(dinero.esperanLasCifras)
+    }
+
+    @Test
+    fun unaFilaQueSeCierraNoSeLlevaElSitioDeLaNueva() = runBlocking {
+        val dinero = Dinero(this)
+        val vieja = Sitio { Rect(0f, 0f, 10f, 10f) }
+        val nueva = Sitio { Rect(0f, 90f, 10f, 100f) }
+        dinero.pon("fila", vieja)
+        dinero.pon("fila", nueva)
+        dinero.pon("fila", vieja)
+        assertEquals("vale la última en llegar", 90f, dinero.donde("fila")?.top)
+        dinero.quita("fila", vieja)
+        assertEquals(90f, dinero.donde("fila")?.top)
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,11 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.components.Importe
-import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -104,8 +108,7 @@ internal class Ficha(val importe: Long, val neutro: Boolean, val de: Parada, val
 }
 
 /** Lo que espera a que llegue el dinero: las cifras y, con [todo], también las filas y lo demás que cambie. */
-private class Espera(val todo: Boolean, val huecos: Set<String>, cifras: Boolean = true) {
-    var cifras by mutableStateOf(cifras)
+private class Espera(val todo: Boolean, val huecos: Set<String>, val cifras: Boolean = true) {
     var volando = false
 }
 
@@ -124,7 +127,14 @@ internal class Sitio(private val caja: (() -> Rect?)? = null) {
  */
 @Stable
 class Dinero(internal val scope: CoroutineScope) {
-    private val sitios = HashMap<String, Sitio>()
+    /** Una fila que pasa de una lista a otra está un momento en las dos: vale la que ha llegado la última. */
+    private val sitios = HashMap<String, MutableList<Sitio>>()
+
+    /** Cambia cuando se mueve algún sitio con una ficha en el aire, para que la ficha vaya con él. */
+    private var movidos by mutableIntStateOf(0)
+
+    /** El último viaje. Uno nuevo lo corta: no se cruzan dos fichas. */
+    private var vuelo: Job? = null
     internal var fichas by mutableStateOf(emptyList<Ficha>())
         private set
     private var esperas by mutableStateOf(emptyList<Espera>())
@@ -141,15 +151,21 @@ class Dinero(internal val scope: CoroutineScope) {
     internal fun falta(clave: String): Boolean = clave in idos || esperas.any { clave in it.huecos }
 
     internal fun pon(clave: String, sitio: Sitio) {
-        sitios[clave] = sitio
+        val suyos = sitios.getOrPut(clave) { mutableListOf() }
+        if (sitio !in suyos) suyos += sitio
+        if (fichas.isNotEmpty()) movidos++
     }
 
-    /** Solo si es el suyo: al cambiar de pantalla, el de la nueva puede haber llegado antes de irse este. */
     internal fun quita(clave: String, sitio: Sitio) {
-        if (sitios[clave] === sitio) sitios.remove(clave)
+        val suyos = sitios[clave] ?: return
+        suyos -= sitio
+        if (suyos.isEmpty()) sitios -= clave
     }
 
-    internal fun donde(clave: String): Rect? = sitios[clave]?.mide()
+    internal fun donde(clave: String): Rect? = sitios[clave]?.asReversed()?.firstNotNullOfOrNull { it.mide() }
+
+    /** Lo mismo, para la ficha que ya está en el aire: se vuelve a mirar si el sitio se mueve. */
+    internal fun sigue(clave: String): Rect? = movidos.let { donde(clave) }
 
     /** Vuelve cuando las cifras ya pueden cambiar. */
     internal suspend fun llegada() {
@@ -174,9 +190,11 @@ class Dinero(internal val scope: CoroutineScope) {
         // El formulario ya no estará: se apunta de dónde sale lo escrito en él.
         val escrito = donde(LO_ESCRITO)
         val espera = Espera(todo, traslado.huecos)
-        esperas = esperas + espera
-        scope.launch {
+        vuelo?.cancel()
+        // Sin pasar por la cola: las cifras se quedan quietas desde ya.
+        vuelo = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                esperas = esperas + espera
                 delay(Movimiento.NORMAL_MS.toLong())
                 espera.volando = true
                 val ficha = withTimeoutOrNull(BUSCA_MS) {
@@ -207,32 +225,45 @@ class Dinero(internal val scope: CoroutineScope) {
 
     /**
      * Un solo toque: la ficha sale ya y espera en el aire a que acabe [guarda]. Entonces baja y cambia todo. Si no se guarda, o no
-     * va [bien], vuelve a donde salió y el error sigue su camino. Sin [cifras], solo espera lo que pasa por [alLlegar].
+     * va [bien], vuelve a donde salió. Sin [cifras], solo espera lo que pasa por [alLlegar].
+     *
+     * Vuelve en cuanto acaba [guarda], con lo guardado o con su error: la ficha termina por su cuenta. Hasta que llega, la pantalla
+     * enseña lo de antes, así que quien la llama tiene que mirar en el modelo si lo que se toca ya está hecho.
      */
     suspend fun <T> lleva(traslado: Traslado, cifras: Boolean = true, bien: (T) -> Boolean = { true }, guarda: suspend () -> T): T {
+        vuelo?.cancel()
         val ficha = prepara(traslado, null) ?: return guarda()
         val espera = Espera(todo = true, traslado.huecos, cifras).apply { volando = true }
-        esperas = esperas + espera
-        try {
-            return vuela(ficha) {
-                val guardado = coroutineScope {
-                    launch { ficha.ve() }
-                    // Con la conexión muy lenta, las cifras no se quedan paradas: puede que se esté mirando otra cosa.
-                    val tope = launch {
-                        delay(TOPE_MS)
-                        espera.cifras = false
-                    }
-                    resultado { guarda() }.also { tope.cancel() }
-                }
-                if (guardado.isFailure || !bien(guardado.getOrThrow())) {
-                    if (!sinMovimiento()) ficha.camino.animateTo(0f, Movimiento.reacomodo())
-                } else if (ficha.de.hueco) {
-                    seVa(ficha.de.clave)
-                }
-                guardado.getOrThrow()
+        val fin = CompletableDeferred<Boolean>()
+        vuelo = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                esperas = esperas + espera
+                vuela(ficha) { aterriza(ficha, fin) }
+            } finally {
+                esperas = esperas - espera
             }
+        }
+        try {
+            return guarda().also { fin.complete(bien(it)) }
         } finally {
-            esperas = esperas - espera
+            // Si ya ha acabado bien, no cambia nada.
+            fin.complete(false)
+        }
+    }
+
+    /** Va, espera a [fin] y baja o vuelve. Con la conexión muy lenta se apaga: la pantalla no se queda parada, que puede que se mire otra cosa. */
+    private suspend fun aterriza(ficha: Ficha, fin: Deferred<Boolean>) = coroutineScope {
+        val ida = launch { ficha.ve() }
+        val bien = withTimeoutOrNull(TOPE_MS) { fin.await() }
+        if (bien == null) {
+            ida.cancel()
+            return@coroutineScope
+        }
+        ida.join()
+        if (!bien) {
+            if (!sinMovimiento()) ficha.camino.animateTo(0f, Movimiento.reacomodo())
+        } else if (ficha.de.hueco && ficha in fichas) {
+            seVa(ficha.de.clave)
         }
     }
 
@@ -353,8 +384,8 @@ fun CapaDinero(dinero: Dinero) {
                             val medida = IntSize(pieza.width, pieza.height)
                             val camino = ficha.camino.value
                             // Si un sitio deja de verse a mitad de viaje, cuenta el último en el que estaba.
-                            dinero.donde(ficha.de.clave)?.let { ficha.sale = it }
-                            dinero.donde(ficha.a.clave)?.let { ficha.llega = it }
+                            dinero.sigue(ficha.de.clave)?.let { ficha.sale = it }
+                            dinero.sigue(ficha.a.clave)?.let { ficha.llega = it }
                             fun esquina(sitio: Rect, parada: Parada) =
                                 esquinaDeFicha(sitio.translate(-origen), medida, limites.maxWidth, parada.lado, dp) + if (parada.debajo) Offset(0f, 48 * dp) else Offset.Zero
                             pieza.place(lerp(esquina(ficha.sale, ficha.de), esquina(ficha.llega, ficha.a), camino).round())
