@@ -76,7 +76,9 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     val idActivo = rememberSaveable { UUID.randomUUID().toString() }
     val resources = LocalResources.current
 
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
+        Holding("", "", nombre).issue?.let { noVale(it, "nombre") }
         val valor = if (precio.isBlank()) BigDecimal.ZERO else parseDecimal(precio, maxFractionDigits = 6) ?: noVale(resources.getString(R.string.form_activo_escribe_el_precio_con_coma_para), "precio")
         val tasa = if (comision.isBlank()) BigDecimal.ZERO else parseDecimal(comision, maxFractionDigits = 3) ?: noVale(resources.getString(R.string.form_activo_escribe_la_comision_con_numeros_p), "comision")
         val hoy = finance.today()
@@ -88,7 +90,7 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
             name = nombre, symbol = simbolo, kind = tipo, assetClass = clase, ownerId = dueno, accountId = cuenta, feeRate = tasa,
             note = nota.trim().ifEmpty { null },
         )
-        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
+        item.issue?.let { noVale(it) }
         // Un precio nuevo también queda en el histórico, para el gráfico: va en la misma escritura que el activo.
         inv.save(item, price = valor.takeIf { cambiaPrecio && it.signum() > 0 }, priceDay = hoy)
         action.cierra(nav)

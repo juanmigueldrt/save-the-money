@@ -86,7 +86,9 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     }
     val resources = LocalResources.current
 
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
+        Goal("", "", name, targetMinor = 1).issue?.let { noVale(it, "nombre") }
         val meta = Money.entered(target)?.takeIf { it > 0 } ?: noVale(resources.getString(if (deuda) R.string.form_meta_indica_cuanto_se_debia else R.string.form_meta_indica_cuanto_quieres_juntar), "objetivo")
         // Un campo vacío es cero o nada; lo que no se entiende, se avisa.
         val inicio = if (starting.isBlank()) 0 else Money.entered(starting) ?: noVale(resources.getString(R.string.form_meta_algun_importe_no_es_valido), "inicio")
@@ -95,7 +97,7 @@ fun Pantalla24(nav: Nav, goalId: String?) {
             name = name, kind = if (deuda) GoalKind.Debt else GoalKind.Savings, targetMinor = meta, startingMinor = inicio,
             monthlyPlanMinor = previsto, targetOn = fecha?.toString(), accountId = cuenta,
         )
-        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
+        item.issue?.let { noVale(it) }
         planning.save(item)
         action.cierra(nav)
     }

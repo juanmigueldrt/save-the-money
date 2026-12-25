@@ -76,14 +76,16 @@ fun Pantalla45(nav: Nav, extraId: String?) {
     var selector by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf(false) }
     val resources = LocalResources.current
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     val guardar = {
         action.run {
+            ExtraBudget("", "", nombre, limit = 1, startsOn = desde).issue?.let { noVale(it, "nombre") }
             val amount = Money.entered(limite)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.form_extra_escribe_un_limite_por_ejemplo_800), "limite")
             val updated = extra.copy(
                 name = nombre, limit = amount, startsOn = desde, endsOn = if (conFin) hasta else null,
                 categoryIds = categorias.sorted(), accountIds = cuentas.sorted(), isFavorite = favorito,
             )
-            updated.issue?.let { noVale(it, if (updated.trimmedName.length !in 1..60) "nombre" else null) }
+            updated.issue?.let { noVale(it) }
             budgets.save(updated)
             action.cierra(nav)
         }

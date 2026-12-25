@@ -57,12 +57,13 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     val tarjetaFija = editando?.kind == AccountKind.CreditCard
     val resources = LocalResources.current
 
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
+        AccountDraft(nombre, tipo).issue?.let { noVale(it, "nombre") }
         val apertura = if (saldo.isBlank()) 0L else Money.entered(saldo) ?: noVale(resources.getString(R.string.form_cuenta_el_saldo_inicial_no_es_un), "saldo")
         // Quién la ve lo decide quien la crea (`created_by`): al editar se queda como estaba; una nueva es de quien la crea.
         val dueno = if (editando != null) editando.ownerId else session.profile?.id
         val draft = AccountDraft(nombre, tipo, apertura, dueno, idCuenta)
-        draft.issue?.let { noVale(it, "nombre") }
         if (editando != null) {
             finance.updateAccount(
                 editando.copy(

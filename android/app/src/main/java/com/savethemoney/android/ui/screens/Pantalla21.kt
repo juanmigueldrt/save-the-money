@@ -103,7 +103,9 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     val tipoCategoria = if (esIngreso) CategoryKind.Income else CategoryKind.Expense
     val resources = LocalResources.current
 
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
+        RecurringSeries("", "", name, amountMinor = 1, startsOn = fecha.toString()).issue?.let { noVale(it, "nombre") }
         val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
         val conOferta = offer && !esIngreso && !unaVez
         val oferta = if (conOferta) Money.entered(offerPrice)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.form_pago_fijo_el_precio_de_oferta_no_es), "oferta") else null
@@ -118,7 +120,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
             // Con fecha pasada también se pide confirmarlo: si no, no habría forma de marcarlo.
             if (unaVez && it.pendingDay?.isAfter(fecha) != false) it.copy(pendingFrom = fecha.toString()) else it
         }
-        item.issue?.let { noVale(it, if (item.trimmedName.length !in 1..60) "nombre" else null) }
+        item.issue?.let { noVale(it) }
         planning.save(item)
         action.cierra(nav)
     }

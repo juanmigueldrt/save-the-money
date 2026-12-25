@@ -117,8 +117,11 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val elegida = finance.category(categoria)
     val resources = LocalResources.current
 
+    // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     fun guardar() = action.run {
         val valor = Money.entered(importe)?.takeIf { it != 0L }?.let(::abs) ?: noVale(resources.getString(R.string.form_movimiento_escribe_un_importe_por_ejemplo_12), "importe")
+        // Una transferencia puede ir sin concepto, y ahí va debajo de las cuentas.
+        if (tipo != 2) MovementDraft("", null, fecha, valor, concepto).issue?.let { noVale(it, "concepto") }
         val origen = cuenta ?: noVale(resources.getString(R.string.form_movimiento_elige_una_cuenta), "cuenta")
         val nota = notas.trim().ifEmpty { null }
         val quien = Payee.clean(beneficiario)
@@ -138,7 +141,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 origen, categoria, fecha, if (tipo == 0) -valor else valor, concepto, nota,
                 excluded = excluido, payee = quien, tags = marcas, id = idMovimiento,
             )
-            draft.issue?.let { noVale(it, if (concepto.trim().length !in 1..200) "concepto" else null) }
+            draft.issue?.let { noVale(it) }
             val editando = form.movement
             if (editando != null) {
                 val cambiado = editando.copy(
