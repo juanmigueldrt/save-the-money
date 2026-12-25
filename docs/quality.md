@@ -2,10 +2,15 @@
 
 ## Qué comprueba CI
 
-`ci.yml` ejecuta seis trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
+`ci.yml` ejecuta cinco trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
 
 - **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py` y `escrituras_idempotentes.py`.
-- **App** ejecuta también `swift test --package-path Packages/STMData` y `swift test --package-path Packages/STMUI` (el contraste de los colores). Para iPhone sólo se compila; las pruebas corren en Mac.
+
+## Qué comprueba el MacBook del dueño
+
+El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (el contraste de los colores), y pruebas de la app en un iPhone simulado y en Mac. Sólo prueba `main` y los PR del dueño, no los de Dependabot. Detalle: [pruebas-en-mac.md](pruebas-en-mac.md).
+
+## Mediciones
 
 `medicion.yml` mide la carga con datos inventados y sólo se lanza a mano.
 
@@ -21,7 +26,7 @@
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |
 | Cualquiera | gitleaks sobre el historial y sobre los archivos |
 
-Si no puedes ejecutar una, dilo en la entrega. CI la cubre cuando haya PR, pero hasta entonces está pendiente.
+Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando haya PR, pero hasta entonces está pendiente.
 
 ## Reglas
 
