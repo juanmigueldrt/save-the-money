@@ -105,6 +105,7 @@ import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.movimiento.recorre
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
+import com.savethemoney.android.ui.movimiento.sinToques
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
 import com.savethemoney.android.ui.theme.Dimens
@@ -310,7 +311,7 @@ fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable Column
                 scaleY = escala.value
                 transformOrigin = TransformOrigin(1f - (24.dp.toPx() / size.width).coerceAtMost(1f), if (sitio.encima) 1f else 0f)
             }.shadow(12.dp, StmShapes.tarjeta).clip(StmShapes.tarjeta).background(t.superficie).border(1.dp, t.borde, StmShapes.tarjeta)
-                .widthIn(min = 248.dp).width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(8.dp),
+                .then(if (expanded) Modifier else Modifier.sinToques()).widthIn(min = 248.dp).width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(8.dp),
             content = contenido,
         )
     }

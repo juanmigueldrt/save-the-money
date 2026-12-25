@@ -82,7 +82,7 @@ fun <T : Any> SeAbre(
 }
 
 /** Lo que se está cerrando ya no se toca: un segundo toque repetiría lo que lo ha cerrado. */
-private fun Modifier.sinToques() = pointerInput(Unit) {
+internal fun Modifier.sinToques() = pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
