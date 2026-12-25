@@ -646,16 +646,22 @@ class SharedVectorsTest {
         val today = file.date("today")
         for (v in load("day_change.json")) {
             val name = v.str("name")
+            val amount = v["amount"]?.jsonPrimitive?.long ?: 1000
             fun series(s: JsonElement) = RecurringSeries(
-                "pago", "home", "pago", RecurringKind.Essential, 1000, every = s.int("every"),
+                "pago", "home", "pago", RecurringKind.Essential, amount, every = s.int("every"),
                 unit = RecurrenceUnit.entries.first { it.name.equals(s.str("unit"), ignoreCase = true) },
-                startsOn = s.str("startsOn"), pendingFrom = v.str("pendingFrom"),
+                startsOn = s.str("startsOn"), endsOn = v["endsOn"]?.jsonPrimitive?.content,
+                archivedAt = v["archivedAt"]?.jsonPrimitive?.content, introMinor = v["introAmount"]?.jsonPrimitive?.long,
+                introCharges = v["introCharges"]?.jsonPrimitive?.int, pendingFrom = v.str("pendingFrom"),
                 createsPending = v["createsPending"]?.jsonPrimitive?.content != "false",
             )
             val before = series(v["before"]!!)
             val after = series(v["after"]!!)
             val charges = v["charges"]!!.jsonArray.map { c ->
-                RecurringCharge(c.str("due"), "home", "pago", c.str("due"), -1000, ChargeStatus.entries.first { it.name.equals(c.str("status"), ignoreCase = true) })
+                RecurringCharge(
+                    c.str("due"), "home", "pago", c.str("due"), c["amount"]?.jsonPrimitive?.long ?: -amount,
+                    ChargeStatus.entries.first { it.name.equals(c.str("status"), ignoreCase = true) },
+                )
             }
             val skips = DayChange.skips(before, after, charges, today)
             fun days(key: String) = v[key]!!.jsonArray.map { it.jsonPrimitive.content }
@@ -663,11 +669,15 @@ class SharedVectorsTest {
             assertEquals("$name: openDays", days("openDays"), skips.open.map { it.toString() })
             assertEquals("$name: skipDays", days("skipDays"), skips.days.map { it.toString() })
             assertEquals("$name: skipCharges", days("skipCharges").sorted(), skips.charges.sorted())
-            // En el orden en que se guardan: primero lo que queda por pagar, después lo que se salta.
+            // En el orden en que se guardan: primero lo que queda por pagar, después lo que se salta. Lo que vuelve a estar
+            // pendiente lleva su importe; lo nuevo, el precio de su día en el calendario nuevo (un gasto).
             val then = charges.map { if (it.id in skips.reopen) it.copy(status = ChargeStatus.Pending) else it }
                 .map { if (it.id in skips.charges) it.copy(status = ChargeStatus.Skipped) else it } +
-                skips.open.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -1000) } +
-                skips.days.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -1000, ChargeStatus.Skipped) }
+                skips.open.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -after.amountOn(it)) } +
+                skips.days.map { RecurringCharge(it.toString(), "home", "pago", it.toString(), -after.amountOn(it), ChargeStatus.Skipped) }
+            for ((day, expected) in v["amounts"]?.jsonObject ?: emptyMap()) {
+                assertEquals("$name: importe del $day", expected.jsonPrimitive.long, then.firstOrNull { it.dueOn == day }?.amountMinor)
+            }
             val schedule = PaymentSchedule(listOf(after), then, today)
             for ((month, payments) in v["shows"]!!.jsonObject) {
                 val expected = payments.jsonArray.map { p -> p.jsonArray.joinToString(" ") { it.jsonPrimitive.content } }
