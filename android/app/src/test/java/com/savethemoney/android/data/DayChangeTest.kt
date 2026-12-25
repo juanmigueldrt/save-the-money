@@ -8,12 +8,16 @@ import java.time.temporal.TemporalAdjusters
 
 /**
  * Por fuerza bruta (ORC-491): todos los pares de días de dos meses (o de semanas), dos cambios seguidos, sin pagar, pagado y
- * saltado. Después de cada cambio, en cada periodo: lo que tenía algo por pagar lo sigue enseñando (si tiene día nuevo o se
- * queda el viejo), nunca enseña dos, y si ya está pagado no enseña ninguno. Los casos uno a uno están en `day_change.json`.
+ * saltado, pidiendo confirmar y sin pedirlo. Después de cada cambio, en cada periodo: lo que tenía algo por pagar lo sigue
+ * enseñando (si tiene día nuevo o se queda el viejo), nunca enseña dos, y si ya está pagado no enseña ninguno. Sin pedir
+ * confirmar, lo ya pasado sin cargo cuenta como enseñado: sale «Sin confirmar». Los casos uno a uno están en `day_change.json`;
+ * la misma prueba, contra la base, en `37_orc497_todos_los_pares.test.sql`.
  */
 class DayChangeTest {
-    private fun serie(day: LocalDate, unit: RecurrenceUnit, desde: LocalDate) =
-        RecurringSeries("pago", "home", "pago", RecurringKind.Essential, 1000, unit = unit, startsOn = day.toString(), pendingFrom = desde.toString())
+    private fun serie(day: LocalDate, unit: RecurrenceUnit, desde: LocalDate, pide: Boolean) = RecurringSeries(
+        "pago", "home", "pago", RecurringKind.Essential, 1000, unit = unit, startsOn = day.toString(), createsPending = pide,
+        pendingFrom = desde.toString(),
+    )
 
     private fun periodStart(day: LocalDate, unit: RecurrenceUnit) =
         if (unit == RecurrenceUnit.Week) day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) else day.withDayOfMonth(1)
@@ -41,10 +45,16 @@ class DayChangeTest {
         return result
     }
 
-    /** Lo que sale por pagar entre dos días: cargos pendientes y días sin cargo que no han llegado o piden confirmarse. */
+    /**
+     * Lo que sale por pagar entre dos días: cargos pendientes y días sin cargo que no han llegado o piden confirmarse. Si la serie
+     * no pide confirmar, también los ya pasados de los últimos días que se miran, que salen «Sin confirmar».
+     */
     private fun abiertos(s: RecurringSeries, ch: Map<LocalDate, ChargeStatus>, desde: LocalDate, hasta: LocalDate, hoy: LocalDate): List<LocalDate> {
         val cargos = ch.filter { (d, e) -> e == ChargeStatus.Pending && !d.isBefore(desde) && !d.isAfter(hasta) }.keys
-        val sinCargo = s.occurrences(desde, hasta).filter { it !in ch && (!it.isBefore(hoy) || PendingCharges.asks(s, it, hoy)) }
+        val mirados = maxOf(s.startDay, hoy.minusDays(PendingCharges.LOOKBACK_DAYS))
+        val sinCargo = s.occurrences(desde, hasta).filter {
+            it !in ch && (!it.isBefore(hoy) || PendingCharges.asks(s, it, hoy) || (!s.createsPending && !it.isBefore(mirados)))
+        }
         return (cargos + sinCargo).sorted()
     }
 
@@ -53,15 +63,21 @@ class DayChangeTest {
         for (hoy in hoyes) for (desde in desdes) for (a in dias) for (b in dias) for (c in dias) {
             val cadena = listOf(a, b, c)
             if (a == b || b == c) continue
-            for (estado in listOf(ChargeStatus.Pending, ChargeStatus.Confirmed, ChargeStatus.Skipped)) {
-                var s = serie(a, unit, desde)
+            for (pide in listOf(true, false)) for (estado in listOf(null, ChargeStatus.Pending, ChargeStatus.Confirmed, ChargeStatus.Skipped)) {
+                // Pidiendo confirmar, los cargos los apunta la app al cargar: sin ninguno no hay caso.
+                if (pide && estado == null) continue
+                var s = serie(a, unit, desde, pide)
                 var ch = sync(s, emptyMap(), hoy)
-                if (estado != ChargeStatus.Pending) {
+                if (pide && estado != ChargeStatus.Pending) {
                     val ultimo = ch.filterValues { it == ChargeStatus.Pending }.keys.maxOrNull() ?: continue
+                    ch = ch + (ultimo to estado!!)
+                } else if (!pide && estado != null) {
+                    // Sin pedir confirmar, el cargo lo apunta quien lo paga, lo salta o lo pedía antes.
+                    val ultimo = s.occurrences(a, hoy).maxOrNull() ?: continue
                     ch = ch + (ultimo to estado)
                 }
                 for ((i, sig) in cadena.drop(1).withIndex()) {
-                    val nueva = serie(sig, unit, desde)
+                    val nueva = serie(sig, unit, desde, pide)
                     val antes = ch
                     val sAntes = s
                     ch = sync(nueva, cambia(s, nueva, ch, hoy), hoy)
@@ -73,7 +89,8 @@ class DayChangeTest {
                         val de = abiertos(s, ch, p, q, hoy)
                         val pagado = ch.any { (d, e) -> e == ChargeStatus.Confirmed && !d.isBefore(p) && !d.isAfter(q) }
                         val habia = ab.filter { it in antes }.ifEmpty { s.occurrences(p, q) }
-                        val caso = "$unit hoy $hoy desde $desde ${cadena.take(i + 2).joinToString(" -> ")} $estado periodo $p: antes $ab, después $de"
+                        val pasos = cadena.take(i + 2).joinToString(" -> ")
+                        val caso = "$unit hoy $hoy desde $desde $pasos pide $pide $estado periodo $p: antes $ab, después $de"
                         if (ab.isNotEmpty() && habia.isNotEmpty() && de.isEmpty() && !pagado) malos += "escondido: $caso"
                         if (de.size > maxOf(1, ab.size)) malos += "doble: $caso"
                         if (pagado && de.isNotEmpty() && ab.isEmpty()) malos += "pagado y sale: $caso"

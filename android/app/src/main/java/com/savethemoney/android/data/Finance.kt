@@ -3,6 +3,7 @@ package com.savethemoney.android.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.math.sign
 
@@ -553,7 +554,11 @@ interface FinanceService {
  * Con `backend` (la demo), cada miembro ve y toca solo lo que ha creado, como el RLS del servidor.
  * shortcut: sin `backend` (pruebas de una sola persona) no comprueba quién eres ni que seas del hogar.
  */
-class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
+class InMemoryFinance(
+    private val backend: Backend? = null,
+    /** El «hoy» del servidor, en UTC: lo usa el cambio de día de un pago que se repite (ORC-497). */
+    private val today: () -> LocalDate = { LocalDate.now(ZoneOffset.UTC) },
+) : FinanceService {
     init {
         // Salir de un hogar, o que se acabe el plazo de quien fue quitado, borra datos de aquí (ORC-56).
         (backend as? InMemoryBackend)?.finance = this
@@ -1196,7 +1201,38 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         checkReferences(mine(stored.householdId), series.accountId, series.categoryId)
         val saved = series.copy(name = series.trimmedName, icon = stored.icon, updatedAt = nextVersion())
         this.series.replaceAll { if (it.id == series.id) saved else it }
+        changeDay(stored, saved)
         return saved
+    }
+
+    /**
+     * Como el disparador `recurring_series_change_day` del servidor (ORC-497): al cambiar de día un pago que se repite, en el
+     * mismo guardado, [DayChange] pone al día sus cargos.
+     */
+    private fun changeDay(before: RecurringSeries, after: RecurringSeries) {
+        val skips = DayChange.skips(before, after, charges.filter { it.seriesId == after.id }, today())
+        if (skips.isEmpty) return
+        charges.replaceAll {
+            if (it.id in skips.reopen && it.status == ChargeStatus.Skipped) {
+                it.copy(status = ChargeStatus.Pending, amountMinor = expected[it.id] ?: it.amountMinor, updatedAt = nextVersion())
+            } else {
+                it
+            }
+        }
+        fun add(due: LocalDate, status: ChargeStatus) {
+            if (charges.any { it.seriesId == after.id && it.due == due }) return
+            val amount = after.amountOn(due)
+            val charge = RecurringCharge(
+                id(), after.householdId, after.id, due.toString(), if (after.kind == RecurringKind.Income) amount else -amount, status,
+                updatedAt = nextVersion(),
+            )
+            charges += charge
+            creators[charge.id] = creators[after.id]
+            expected[charge.id] = charge.amountMinor
+        }
+        skips.open.forEach { add(it, ChargeStatus.Pending) }
+        skips.days.forEach { add(it, ChargeStatus.Skipped) }
+        charges.replaceAll { if (it.id in skips.charges && it.isPending) it.copy(status = ChargeStatus.Skipped, updatedAt = nextVersion()) else it }
     }
 
     override suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries {

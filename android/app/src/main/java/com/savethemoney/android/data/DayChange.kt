@@ -45,10 +45,13 @@ object DayChange {
             }
         }
         val paidPeriods = own.filter { it.status == ChargeStatus.Confirmed }.map { periodStart(it.due, unit) }.toSet()
-        // Lo que estaba por pagar antes del cambio, con cargo o sin él.
+        // Lo que estaba por pagar antes del cambio, con cargo o sin él. Sin pedir confirmar, lo ya pasado sale «Sin confirmar»:
+        // también se muda, si es de los últimos días que se miran.
         val upTo = after.recurrence.occurrence(2, today)
+        fun shown(day: LocalDate) = !day.isBefore(today) || PendingCharges.asks(before, day, today) ||
+            (!before.createsPending && !before.isArchived && !day.isBefore(maxOf(before.startDay, today.minusDays(PendingCharges.LOOKBACK_DAYS))))
         val pending = old.filter { it.isPending }.map { it.due } +
-            before.occurrences(before.startDay, upTo).filter { it !in byDay && !isNew(it) && (!it.isBefore(today) || PendingCharges.asks(before, it, today)) }
+            before.occurrences(before.startDay, upTo).filter { it !in byDay && !isNew(it) && shown(it) }
         val skip = covered.filter { status[it] == ChargeStatus.Pending }.toMutableList()
         val reopen = mutableListOf<String>()
         val open = mutableListOf<LocalDate>()

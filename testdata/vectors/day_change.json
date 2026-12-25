@@ -1,5 +1,5 @@
 {
-  "_source": "Worked out from docs/decisiones/pagos.md (ORC-491), checked with a brute-force copy of the rule. A repeating payment changes day and keeps every and unit; if every or unit change, nothing changes. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. Paid: in a period where an old charge is paid, the new days of that period are skipped; if the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Unpaid: what was due before the change, with a charge or without one (an old pending charge, or a day of the old schedule up to two intervals after today that has come or that the series asks to confirm), moves to its new day: the uncovered new day of its own period or, if none and the payment repeats every 2 weeks, every 2 months, yearly or more, the uncovered one less than half an interval before or after. If its period has a paid charge, the old pending one is skipped and nothing moves. The new day has to stay due: a skipped charge goes back to pending (reopenCharges) and a day that has come without a charge gets a pending one (openDays), only if the series asks for confirmation (createsPending, true unless given) or the old day already had its pending charge; otherwise it stays «past»; only then is the old pending charge skipped (skipCharges). If there is no new day, the old one stays. skipDays: covered new days without a charge, stored as skipped. Charges are listed by day. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense; pendingFrom as given.",
+  "_source": "Worked out from docs/decisiones/pagos.md (ORC-491), checked with a brute-force copy of the rule. A repeating payment changes day and keeps every and unit; if every or unit change, nothing changes. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. Paid: in a period where an old charge is paid, the new days of that period are skipped; if the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Unpaid: what was due before the change, with a charge or without one (an old pending charge, or a day of the old schedule up to two intervals after today that has not come yet, that the series asks to confirm or, if the series does not ask, that came in the last 62 days, which Payments shows as «past»), moves to its new day: the uncovered new day of its own period or, if none and the payment repeats every 2 weeks, every 2 months, yearly or more, the uncovered one less than half an interval before or after. If its period has a paid charge, the old pending one is skipped and nothing moves. The new day has to stay due: a skipped charge goes back to pending (reopenCharges) and a day that has come without a charge gets a pending one (openDays), only if the series asks for confirmation (createsPending, true unless given) or the old day already had its pending charge; otherwise it stays «past»; only then is the old pending charge skipped (skipCharges). If there is no new day, the old one stays. skipDays: covered new days without a charge, stored as skipped. Charges are listed by day. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense; pendingFrom as given.",
   "today": "2026-12-21",
   "vectors": [
     {
@@ -279,6 +279,19 @@
       "skipDays": [],
       "skipCharges": ["2026-11-28"],
       "shows": {"2026-11": [["2026-11-10", "overdue"]], "2026-12": [["2026-11-10", "overdue"], ["2026-12-10", "past"]]}
+    },
+    {
+      "name": "Sin «Apuntarlo como pendiente», el 2 de diciembre saltado, pasa al 5 y vuelve al 2: el 5, «Sin confirmar», se muda al 2",
+      "before": {"startsOn": "2026-11-05", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-02", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-11-01",
+      "createsPending": false,
+      "charges": [{"due": "2026-12-02", "status": "skipped"}],
+      "reopenCharges": ["2026-12-02"],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [["2026-11-02", "past"]], "2026-12": [["2026-12-02", "overdue"]]}
     }
   ]
 }
