@@ -650,6 +650,7 @@ class SharedVectorsTest {
                 "pago", "home", "pago", RecurringKind.Essential, 1000, every = s.int("every"),
                 unit = RecurrenceUnit.entries.first { it.name.equals(s.str("unit"), ignoreCase = true) },
                 startsOn = s.str("startsOn"), pendingFrom = v.str("pendingFrom"),
+                createsPending = v["createsPending"]?.jsonPrimitive?.content != "false",
             )
             val before = series(v["before"]!!)
             val after = series(v["after"]!!)

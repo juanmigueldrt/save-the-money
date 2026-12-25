@@ -64,7 +64,8 @@ object DayChange {
                     reopen += byDay.getValue(target).id
                     status[target] = ChargeStatus.Pending
                 }
-                status[target] == null && !target.isAfter(today) -> {
+                // Uno que ya ha llegado solo se apunta si la serie pide confirmarlo o el viejo ya tenía su cargo: si no, «Sin confirmar».
+                status[target] == null && !target.isAfter(today) && (after.createsPending || status[day] == ChargeStatus.Pending) -> {
                     open += target
                     status[target] = ChargeStatus.Pending
                 }
