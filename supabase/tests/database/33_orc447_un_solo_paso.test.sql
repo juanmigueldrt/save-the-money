@@ -5,6 +5,10 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(38);
 
+-- ORC-497: el cambio de día mira «hoy» en el servidor. Se fija aquí, solo dentro de esta transacción,
+-- para que los casos no cambien con la fecha en que se pasa la prueba.
+create or replace function private.utc_today() returns date language sql stable set search_path = '' as $$ select '2026-12-25'::date $$;
+
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000447a', 'ana447@savethemoney.invalid', '{"username":"ana447"}'),
   ('00000000-0000-0000-0000-00000000447b', 'bruno447@savethemoney.invalid', '{"username":"bruno447"}');
@@ -152,7 +156,9 @@ select is(pg_temp.cargos('gas'), '12-10 confirmed -3000 con', 'sin cambiar de d�
 select pg_temp.pago('cuota', '2026-12-10', 2000, 'confirmed');
 update public.recurring_series set ends_on = null where id = pg_temp.id('cuota');
 update public.recurring_series set starts_on = '2026-12-15' where id = pg_temp.id('cuota');
-select is(pg_temp.cargos('cuota'), '12-10 confirmed -2000 con', 'en uno que se repite, lo pagado se queda en su día');
+-- Desde ORC-497, el día nuevo de ese mes queda saltado: ese mes ya se pagó y no vuelve a pedirse.
+select is(pg_temp.cargos('cuota'), '12-10 confirmed -2000 con, 12-15 skipped -2000 sin',
+  'en uno que se repite, lo pagado se queda en su día y ese mes no se pide otra vez');
 
 -- El día nuevo ya se pagó cuando se repetía: son dos pagos y se quedan los dos.
 update public.recurring_series set starts_on = '2027-01-10', ends_on = '2027-01-10' where id = pg_temp.id('cuota');
@@ -161,7 +167,8 @@ select id, pg_temp.id('cuota'), '2027-01-10', -2000 from hogar;
 select public.confirm_recurring_charge(c.id, pg_temp.id('cuenta'), '2027-01-10', -2000, null, 'cuota')
 from public.recurring_charges c where c.series_id = pg_temp.id('cuota') and c.status = 'pending';
 select pg_temp.mover('cuota', '2026-12-10', 2000);
-select is(pg_temp.cargos('cuota'), '12-10 confirmed -2000 con, 01-10 confirmed -2000 con', 'dos pagos de verdad no se juntan en uno');
+select is(pg_temp.cargos('cuota'), '12-10 confirmed -2000 con, 12-15 skipped -2000 sin, 01-10 confirmed -2000 con',
+  'dos pagos de verdad no se juntan en uno');
 
 -- El primer panel ----------------------------------------------------------------------------------------------------
 select is(
