@@ -18,7 +18,9 @@ import com.savethemoney.android.ui.screens.pagoDeTarjeta
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.LocalDate
 
 class TarjetasTest {
@@ -37,74 +39,162 @@ class TarjetasTest {
         assertEquals(listOf("transferencias", "transferencias"), pago.legs.map { it.categoryId })
     }
 
-    /** Llega al servidor, pero no la respuesta; se cierra la hoja, se abre otra vez y se repite. */
-    @Test
-    fun repetirElPagoTrasPerderLaRespuestaNoLoApuntaDosVeces() = runBlocking {
+    /** La hoja del pago con el servidor en memoria. [pierde]: el pago llega, pero no la respuesta. */
+    private inner class Hoja {
         val memoria = InMemoryFinance()
-        var pierde = true
-        val service = object : FinanceService by memoria {
+        var pierde = false
+        private val service = object : FinanceService by memoria {
             override suspend fun addTransfer(draft: TransferDraft, householdId: String): List<Movement> {
                 val patas = memoria.addTransfer(draft, householdId)
                 return if (pierde) throw AppError.Network else patas
             }
         }
         val model = FinanceModel(Household("h", "Casa"), service, { hoy })
-        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
-        val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
-        model.load()
-        suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }
+        lateinit var nomina: Account
+        lateinit var tarjeta: Account
+        var pago = PagoDeTarjeta()
 
-        val pago = PagoDeTarjeta()
-        val falla = runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }.exceptionOrNull()
-        assertEquals(AppError.Network, falla)
-        pierde = false
+        suspend fun abre() = apply {
+            nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
+            tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
+            model.load()
+        }
 
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
-        assertEquals(listOf(28_016L), pagos())
+        suspend fun apunta(importe: Long = 28_016, dia: LocalDate = hoy) = pago.apunta(model, nomina.id, tarjeta, dia, importe)
 
-        // Guardado, el siguiente es otro pago.
-        pago.apunta(model, nomina.id, tarjeta, hoy, 28_016)
-        assertEquals(listOf(28_016L, 28_016L), pagos())
+        suspend fun sinRespuesta() {
+            pierde = true
+            assertEquals(AppError.Network, runCatching { apunta() }.exceptionOrNull())
+            pierde = false
+        }
+
+        /** Android rehace la pantalla: solo queda lo que se guardó de ella. */
+        fun rehace() {
+            pago = PagoDeTarjeta.Saver.restore(with(PagoDeTarjeta.Saver) { cabeTodo.save(pago) }!!)!!
+        }
+
+        fun cierra() = pago.siguiente()
+
+        suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }.sorted()
+    }
+
+    private val cabeTodo = object : SaverScope {
+        override fun canBeSaved(value: Any) = true
+    }
+
+    /** Guardado, la pantalla se rehace antes de cerrarse la hoja, que vuelve rellena. */
+    @Test
+    fun repetirElPagoConLaPantallaRehechaNoLoApuntaDosVeces() = runBlocking {
+        with(Hoja().abre()) {
+            assertNull(apunta())
+            rehace()
+            assertNull(apunta())
+            assertEquals(listOf(28_016L), pagos())
+
+            // La marca también ha vuelto: al cerrarla, el siguiente es otro.
+            rehace()
+            cierra()
+            apunta()
+            assertEquals(listOf(28_016L, 28_016L), pagos())
+        }
+    }
+
+    /** Lo mismo, pero cambiando el importe o el día antes de volver a tocar. */
+    @Test
+    fun cambiarElPagoConLaPantallaRehechaAvisaDelAnterior() = runBlocking {
+        for ((importe, dia) in listOf(5_000L to hoy, 28_016L to hoy.minusDays(1))) {
+            with(Hoja().abre()) {
+                apunta()
+                rehace()
+                val anterior = apunta(importe, dia)?.movimiento
+                assertEquals(28_016L to hoy.toString(), anterior?.amountMinor to anterior?.bookedOn)
+                assertEquals(listOf(28_016L), pagos())
+            }
+        }
+    }
+
+    /** Llega al servidor, pero no la respuesta; se cierra la hoja, se abre otra vez y se repite. */
+    @Test
+    fun repetirElPagoTrasPerderLaRespuestaNoLoApuntaDosVeces() = runBlocking {
+        with(Hoja().abre()) {
+            val id = pago.id
+            sinRespuesta()
+            cierra()
+            rehace()
+            assertEquals("sin guardar, cerrar no lo cambia", id, pago.id)
+            apunta()
+            assertEquals(listOf(28_016L), pagos())
+        }
+    }
+
+    @Test
+    fun otroPagoIgualElMismoDiaSeApunta() = runBlocking {
+        with(Hoja().abre()) {
+            apunta()
+            cierra()
+            apunta()
+            assertEquals(listOf(28_016L, 28_016L), pagos())
+        }
+    }
+
+    @Test
+    fun trasDeshacerElPagoSePuedeRepetir() = runBlocking {
+        with(Hoja().abre()) {
+            apunta()
+            cierra()
+            assertTrue(model.deshacer.deshace())
+            assertEquals(emptyList<Long>(), pagos())
+            apunta()
+            assertEquals(listOf(28_016L), pagos())
+        }
     }
 
     /** Se guardó sin que llegara la respuesta y se corrige el importe: no se apunta otro, se devuelve el guardado para cambiar ese. */
     @Test
     fun corregirElImporteTrasPerderLaRespuestaAcabaConUnSoloPago() = runBlocking {
-        val memoria = InMemoryFinance()
-        var pierde = true
-        val service = object : FinanceService by memoria {
-            override suspend fun addTransfer(draft: TransferDraft, householdId: String): List<Movement> {
-                val patas = memoria.addTransfer(draft, householdId)
-                return if (pierde) throw AppError.Network else patas
-            }
+        with(Hoja().abre()) {
+            sinRespuesta()
+
+            val anterior = apunta(5_000)?.movimiento
+            assertEquals("la corrección no apunta un segundo pago", listOf(28_016L), pagos())
+            assertEquals(28_016L to tarjeta.id, anterior?.amountMinor to anterior?.accountId)
+            assertEquals("el guardado ya cuenta", 28_016L, model.balance(tarjeta))
+
+            // Tampoco si la hoja vuelve antes de cerrarse.
+            rehace()
+            assertEquals(anterior?.id, apunta(5_000)?.movimiento?.id)
+            assertEquals(listOf(28_016L), pagos())
+
+            // «Ver» lleva a ese movimiento: corregirlo ahí cambia las dos patas y sigue habiendo un solo pago.
+            model.update(anterior!!.copy(amountMinor = 5_000))
+            assertEquals(listOf(5_000L), pagos())
+            assertEquals(95_000L, model.balance(nomina))
+
+            // Cuenta como guardado: cerrada la hoja, el siguiente es otro.
+            cierra()
+            assertNull(apunta(7_000))
+            assertEquals(listOf(5_000L, 7_000L), pagos())
         }
-        val model = FinanceModel(Household("h", "Casa"), service, { hoy })
-        val nomina = memoria.createAccount(AccountDraft("Nómina", openingMinor = 100_000), "h")
-        val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")
-        model.load()
-        suspend fun pagos() = memoria.movements("h", tarjeta.id, 100).map { it.amountMinor }.sorted()
+    }
 
-        val pago = PagoDeTarjeta()
-        runCatching { pago.apunta(model, nomina.id, tarjeta, hoy, 28_016) }
-        pierde = false
-
-        val anterior = pago.apunta(model, nomina.id, tarjeta, hoy, 5_000)?.movimiento
-        assertEquals("la corrección no apunta un segundo pago", listOf(28_016L), pagos())
-        assertEquals(28_016L to tarjeta.id, anterior?.amountMinor to anterior?.accountId)
-        assertEquals("el guardado ya cuenta", 28_016L, model.balance(tarjeta))
-
-        // «Ver» lleva a ese movimiento: corregirlo ahí cambia las dos patas y sigue habiendo un solo pago.
-        model.update(anterior!!.copy(amountMinor = 5_000))
-        assertEquals(listOf(5_000L), pagos())
-        assertEquals(95_000L, model.balance(nomina))
+    /**
+     * Sin animación o de golpe, la hoja deja de estar: ahí se pasa al siguiente, no en el botón que la cierra. Y si el pago acaba de
+     * guardarse después, al abrirla otra vez.
+     */
+    @Test
+    fun seCierreComoSeCierreElSiguienteEsOtroPago() {
+        val codigo = File("src/main/java/com/savethemoney/android/ui/screens/Pantalla11.kt").readText()
+        val hoja = codigo.substringAfter("fun BoxScope.HojaPago(").substringBefore("\n}\n")
+        val alIrse = hoja.indexOf("DisposableEffect(pago) { onDispose(pago::siguiente) }")
+        assertTrue("al quitarse la hoja", alIrse >= 0)
+        assertTrue("también al elegir la cuenta, que es la misma hoja", alIrse < hoja.indexOf("if (eligeCuenta)"))
+        assertTrue("al abrirla", Regex("""pago\.siguiente\(\)\s+encima = Encima\.Pago""").containsMatchIn(codigo))
+        assertEquals("no se abre en otro sitio", 1, codigo.split("encima = Encima.Pago").size - 1)
     }
 
     /** Mientras se edita llega lo que se cambió en otro dispositivo: se guarda sobre lo que se abrió y sale el aviso. */
     @Test
     fun lasCondicionesNoPisanLasQueLlegaronMientrasSeEditaban() = runBlocking {
-        val cabeTodo = object : SaverScope {
-            override fun canBeSaved(value: Any) = true
-        }
         val memoria = InMemoryFinance()
         val model = FinanceModel(Household("h", "Casa"), memoria, { hoy })
         val tarjeta = memoria.createAccount(AccountDraft("Tarjeta", AccountKind.CreditCard), "h")

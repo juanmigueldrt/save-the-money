@@ -127,4 +127,10 @@ class TextosPagoTest {
         assertEquals("menos 55,00 €", leido(Money.format(-5_500)))
         assertEquals("55,00 €", leido(Money.format(5_500)))
     }
+
+    /** «29,90 €» quedaba con la cifra al final de una línea y el «€» en la otra. */
+    @Test
+    fun unImporteNoSeParteEntreDosLineas() {
+        assertEquals("Se borra su movimiento de 29,90\u00A0€, y quedan ••••\u00A0€.", sinPartir("Se borra su movimiento de 29,90 €, y quedan •••• €."))
+    }
 }

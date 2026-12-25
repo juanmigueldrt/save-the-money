@@ -66,6 +66,9 @@ class Nav(stack: List<Route>) {
         }
     }
 
+    /** Sale de los formularios abiertos y deja lo que había antes, preguntando si se pierde algo. [antes], cuando ya se van. */
+    fun cierraFormularios(antes: () -> Unit) = sinGuardar.cierraFormularios({ if (canGoBack) back() else reset(Route.Inicio) }, antes)
+
     /** Hace [salida] con lo escrito ya guardado, o cuando ya no hace falta: no pregunta. */
     fun sinPreguntar(salida: () -> Unit) {
         sinGuardar.deja()

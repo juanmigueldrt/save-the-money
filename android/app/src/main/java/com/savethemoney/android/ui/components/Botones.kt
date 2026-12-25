@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -45,7 +46,6 @@ import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
-import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -86,6 +86,13 @@ internal class MarchaDeBoton(private val accion: Action?, private val conTecla: 
     val carga: Boolean get() = cara == CaraBoton.Carga
     val hecho: Boolean get() = cara == CaraBoton.Hecho
     val clave: Any get() = cara
+
+    /** Lo que lee TalkBack al cambiar el botón. En reposo, nada: su texto ya se lee al llegar a él. */
+    fun dice(cargando: String, hecho: String): String? = when (cara) {
+        CaraBoton.Texto -> null
+        CaraBoton.Carga -> cargando
+        CaraBoton.Hecho -> hecho
+    }
 
     fun toca(onClick: () -> Unit) {
         onClick()
@@ -133,6 +140,16 @@ internal class MarchaDeBoton(private val accion: Action?, private val conTecla: 
 @Composable
 internal fun recuerdaMarcha(accion: Action?, conTecla: Boolean = false): MarchaDeBoton = remember(accion, conTecla) { MarchaDeBoton(accion, conTecla) }.also { it.Sigue() }
 
+/** TalkBack lee [dice] una vez, cuando cambia. Una región viva lo repetiría cada vez que se mueve algo dentro, como el giro. */
+@Composable
+internal fun LeeAlCambiar(dice: String?) {
+    val vista = LocalView.current
+    LaunchedEffect(dice) {
+        @Suppress("DEPRECATION")
+        if (dice != null) vista.announceForAccessibility(dice)
+    }
+}
+
 /** El texto de un botón o, mientras guarda, su giro y luego su ✓. */
 @Composable
 internal fun RowScope.CaraDeBoton(marcha: MarchaDeBoton, rotulo: String, color: Color, icono: Icono?, subrayado: Boolean = false, lineas: Int = Int.MAX_VALUE, listo: Boolean = false) = Row(
@@ -177,11 +194,12 @@ fun Boton(
     val color = if (marcha.hecho) t.sobreLima else tintaTipo
     val apagado = recuerdaPaso(!enabled, soloTinta = true)
     val fuente = remember { MutableInteractionSource() }
-    val rotulo = if (marcha.carga) cargando else if (marcha.hecho) hecho else texto
+    val dice = marcha.dice(cargando, hecho)
+    val rotulo = dice ?: texto
+    LeeAlCambiar(dice)
     Row(
         modifier.graphicsLayer { alpha = 1f - 0.6f * apagado.value }.encoge(fuente).heightIn(min = Dimens.zonaTactil).clip(StmShapes.completo)
             .drawBehind { drawRect(relleno) }
-            .then(if (accion == null) Modifier else Modifier.anuncia(rotulo))
             .tap(enabled = enabled && marcha.libre, fuente = fuente, indicacion = Oscurece(StmShapes.completo, color)) { marcha.toca(onClick) }
             .padding(start = if (icono != null) 16.dp else 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,

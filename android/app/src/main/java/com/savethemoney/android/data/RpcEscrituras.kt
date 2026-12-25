@@ -325,6 +325,17 @@ internal object RpcEscrituras {
         },
     )
 
+    /** Sin `place`: el primero va el primero. */
+    fun createFirstDashboard(dashboard: Dashboard) = RpcCall(
+        "create_first_dashboard",
+        buildJsonObject {
+            put("dashboard", dashboard.id)
+            put("household", dashboard.householdId)
+            put("label", dashboard.trimmedName)
+            put("widgets", dashboard.widgetList())
+        },
+    )
+
     /** Solo el nombre: con `place` nulo, el servidor deja la posición que había. */
     fun renameDashboard(dashboard: Dashboard) = RpcCall(
         "update_dashboard",

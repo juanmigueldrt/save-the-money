@@ -25,6 +25,9 @@ class DashboardModelTest {
         var pierdeRespuesta = false
         var escrituras = 0
 
+        /** Lo que hace otro dispositivo justo antes de que llegue la siguiente alta. */
+        var antesDelAlta: (suspend () -> Unit)? = null
+
         private suspend fun <T> escribe(block: suspend () -> T): T {
             falla?.let { throw it }
             escrituras++
@@ -33,8 +36,15 @@ class DashboardModelTest {
             return saved
         }
 
+        private suspend fun crea(block: suspend () -> Dashboard): Dashboard {
+            antesDelAlta?.also { antesDelAlta = null }?.invoke()
+            return escribe(block)
+        }
+
         override suspend fun dashboards(householdId: String): List<Dashboard> = falla?.let { throw it } ?: real.dashboards(householdId)
-        override suspend fun createDashboard(dashboard: Dashboard) = escribe { real.createDashboard(dashboard) }
+        override suspend fun createDashboard(dashboard: Dashboard) = crea { real.createDashboard(dashboard) }
+        override suspend fun createFirstDashboard(dashboard: Dashboard) = crea { real.createFirstDashboard(dashboard) }
+
         override suspend fun renameDashboard(dashboard: Dashboard) = escribe { real.renameDashboard(dashboard) }
         override suspend fun saveDashboardWidgets(dashboard: Dashboard) = escribe { real.saveDashboardWidgets(dashboard) }
         override suspend fun deleteDashboard(id: String) = escribe { real.deleteDashboard(id) }
@@ -240,6 +250,106 @@ class DashboardModelTest {
         assertEquals(AppError.MovementChanged.message, otro.notice)
         assertEquals(1, guardados().size)
         assertEquals(guardados(), otro.all)
+    }
+
+    /** El otro lo crea cuando este ya ha mirado que no hay ninguno. */
+    @Test
+    fun siElOtroCreaElPrimeroALaVezSoloQuedaElSuyo() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        servidor.antesDelAlta = { servidor.real.createFirstDashboard(Dashboard("d1", "h", "Diario", widgets = listOf(DashboardWidget(WidgetKind.Cards, WidgetSize.Small)))) }
+        m.finishEditing()
+        assertEquals(listOf("d1"), guardados().map { it.id })
+        assertEquals("con las tarjetas del otro", guardados(), m.all)
+        assertEquals(listOf("cards"), m.kinds())
+        assertEquals(AppError.MovementChanged.message, m.notice)
+        assertNull(m.unsaved)
+
+        // Lo siguiente se guarda ya en el del otro.
+        m.startEditing()
+        m.add(WidgetKind.Budget)
+        m.finishEditing()
+        assertEquals(listOf("cards", "budget"), guardados().single().widgets.map { it.kind })
+    }
+
+    /** Al crear otro panel, el de partida sobra si el otro dispositivo se ha adelantado: queda el suyo y el nuevo. */
+    @Test
+    fun crearCuandoElOtroSeAdelantaNoGuardaElDePartida() = runBlocking {
+        val m = modelo()
+        m.load()
+        servidor.antesDelAlta = { servidor.real.createFirstDashboard(Dashboard("d1", "h", "Diario")) }
+        m.create("n1", "Viaje", emptyList())
+        assertEquals(listOf("d1", "n1"), guardados().map { it.id })
+        assertEquals(listOf(0, 1), guardados().map { it.position })
+        assertEquals("n1", m.current.id)
+        assertNull("no había nada sin guardar", m.notice)
+    }
+
+    /** Se pierde la respuesta del alta y se repite igual: es el mismo panel. */
+    @Test
+    fun repetirElPrimerPanelTrasPerderLaRespuestaNoCreaOtro() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        val editado = m.kinds()
+        servidor.pierdeRespuesta = true
+        m.finishEditing()
+        val id = guardados().single().id
+        assertEquals(AppError.Network, m.unsaved?.reason)
+        servidor.pierdeRespuesta = false
+        m.retry()
+        assertEquals(id, guardados().single().id)
+        assertEquals(editado, guardados().single().widgets.map { it.kind })
+        assertNull(m.unsaved)
+        assertNull(m.notice)
+        assertEquals("listo para seguir editando", guardados(), m.all)
+    }
+
+    @Test
+    fun sinConexionElPrimerPanelEsperaYSeGuardaDespues() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.startEditing()
+        m.remove(m.ids()[0])
+        val editado = m.kinds()
+        servidor.falla = AppError.Network
+        m.finishEditing()
+        m.retry()
+        assertEquals(editado, m.kinds())
+        assertEquals(AppError.Network, m.unsaved?.reason)
+        assertEquals(AppError.Network, fallo { m.create("n1", "Viaje", emptyList()) })
+        assertEquals(emptyList<Dashboard>(), guardados())
+
+        servidor.falla = null
+        m.retry()
+        assertEquals(editado, guardados().single().widgets.map { it.kind })
+        assertNull(m.unsaved)
+    }
+
+    /** Se ve el de partida, sin guardarlo solo; al cambiarlo se crea, también si este dispositivo ya lo había creado antes. */
+    @Test
+    fun quienBorroTodosSusPanelesVuelveAlDePartida() = runBlocking {
+        val m = modelo()
+        m.load()
+        m.create("n1", "Viaje", emptyList())
+        val (diario, viaje) = guardados()
+        // Aquí se borra uno y, en otro dispositivo, el que quedaba.
+        m.delete(viaje.id)
+        servidor.real.deleteDashboard(diario.id)
+        for (abierto in listOf(m, modelo())) {
+            abierto.load()
+            assertEquals(DashboardModel.STARTER_NAME, abierto.current.name)
+            assertEquals("abrir la app no lo vuelve a crear", emptyList<Dashboard>(), guardados())
+        }
+        m.startEditing()
+        m.remove(m.ids()[0])
+        m.finishEditing()
+        assertEquals(listOf("payments", "budget", "cards"), guardados().single().widgets.map { it.kind })
+        assertNull(m.unsaved)
+        assertNull(m.notice)
     }
 
     @Test

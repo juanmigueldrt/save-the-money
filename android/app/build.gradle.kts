@@ -32,7 +32,7 @@ fun rawLocal(key: String) = findProperty(key) as String? ?: localProps.getProper
 
 // Código de versión derivado de versionName (MAYOR.MENOR.PARCHE → MMmmpp, 0.8.0 → 800): cada versión nueva lo sube.
 // shortcut: MENOR y PARCHE deben ser menores de 100, si no el código se solapa; subir el esquema cuando haga falta.
-val appVersionName = "0.8.0"
+val appVersionName = "0.9.0"
 val appVersionCode = appVersionName.split(".").map { it.toInt() }.let { (mayor, menor, parche) -> mayor * 10000 + menor * 100 + parche }
 
 android {

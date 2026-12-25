@@ -8,10 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -169,10 +170,16 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                resumen != null -> Detalle(cuenta, alLlegar(resumen), finance, nav) {
-                    action.error = null
-                    yaGuardado = null
-                    encima = Encima.Pago
+                resumen != null -> {
+                    // A la vez: el saldo nuevo con el cargo que se acaba de pagar diría que no llega.
+                    val (visto, saldo) = alLlegar(resumen to finance.account(resumen.terms.payFromAccountId)?.let(finance::balance))
+                    Detalle(cuenta, visto, saldo, finance, nav) {
+                        action.error = null
+                        yaGuardado = null
+                        // Por si acabó de guardarse con la hoja ya cerrada.
+                        pago.siguiente()
+                        encima = Encima.Pago
+                    }
                 }
                 !cards.isLoaded -> TarjetasSinCargar(finance)
                 else -> EstadoPantalla(
@@ -206,7 +213,7 @@ private fun rememberTarjeta(id: String?, cards: CreditCardModel, ocupado: Boolea
 }
 
 @Composable
-private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel, nav: Nav, onPagar: () -> Unit) {
+private fun Detalle(cuenta: Account, s: CreditCardSummary, saldo: Long?, finance: FinanceModel, nav: Nav, onPagar: () -> Unit) {
     val resources = LocalResources.current
     val proximo = s.next
     val cierre = stringResource(R.string.tarjeta_el_extracto_se_cierra, fechaLarga(s.openStatement, resources))
@@ -230,7 +237,7 @@ private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel
     Cargos(s)
     if (s.terms.paymentMode.isRevolving) CosteDeAplazar(s)
     Plazos(cuenta, s, finance, nav)
-    PagaDesde(s, finance, onPagar)
+    PagaDesde(s, saldo, finance, onPagar)
     ExtractoAbierto(cuenta, s, finance, nav)
 }
 
@@ -318,10 +325,10 @@ private fun Plazos(cuenta: Account, s: CreditCardSummary, finance: FinanceModel,
     }
 }
 
+/** [saldo], el de la cuenta de la que se paga. */
 @Composable
-private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -> Unit) {
+private fun PagaDesde(s: CreditCardSummary, saldo: Long?, finance: FinanceModel, onPagar: () -> Unit) {
     val origen = finance.account(s.terms.payFromAccountId)
-    val saldo = origen?.let(finance::balance)
     val cargo = s.next?.amount ?: 0
     val falta = if (saldo == null) 0 else cargo - saldo
     Grupo(
@@ -386,7 +393,9 @@ private fun BoxScope.HojaPago(
     var desde by rememberSaveable { mutableStateOf(s?.terms?.payFromAccountId?.takeIf { origen -> cuentas.any { it.id == origen } }) }
     var eligeCuenta by rememberSaveable { mutableStateOf(false) }
     var eligeDia by remember { mutableStateOf(false) }
-    val cambios = recuerdaCambios(importe, dia, desde, accion = action)
+    val cambios = recuerdaCambios(importe, dia, desde, accion = action, cierra = onDismiss)
+    // Se cierre como se cierre. Al girar el móvil también pasa por aquí, pero el pago ya se ha guardado con su marca.
+    DisposableEffect(pago) { onDispose(pago::siguiente) }
     if (eligeCuenta) {
         HojaElegir(stringResource(R.string.movimientos_desde_2), cuentas.map { a -> Eleccion(a.name, a.id == desde) { desde = a.id } }) { eligeCuenta = false }
         return
@@ -435,12 +444,14 @@ private fun BoxScope.HojaPago(
 }
 
 /**
- * El pago que se está apuntando. Su id solo cambia cuando ya está guardado: repetirlo tras un fallo de red no lo apunta dos
- * veces. Si se perdió la respuesta y ahora se manda otro importe o día, el servidor contesta que ese id ya está guardado con
- * otros datos: el pago anterior sí entró. Casi siempre se está corrigiendo ese, así que no se apunta otro: se devuelve el
- * guardado para cambiarlo. El siguiente que se escriba ya es otro pago.
+ * El pago que se está apuntando. Mientras se vea lo escrito, su id es el mismo: repetirlo no lo apunta dos veces, tampoco si Android
+ * rehace la pantalla con el pago ya guardado y la hoja sin cerrar. Al cerrarla, [siguiente] pone otro id si se guardó; si no, sigue
+ * siendo el mismo pago.
+ *
+ * Si se perdió la respuesta y ahora se manda otro importe o día, el servidor contesta que ese id ya está guardado con otros datos: el
+ * pago anterior sí entró. Casi siempre se está corrigiendo ese, así que no se apunta otro: se devuelve el guardado para cambiarlo.
  */
-internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString()) {
+internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString(), private var guardado: Boolean = false) {
     var id = id
         private set
 
@@ -449,17 +460,23 @@ internal class PagoDeTarjeta(id: String = UUID.randomUUID().toString()) {
             finance.transfer(pagoDeTarjeta(id, desde, tarjeta, finance.categories(CategoryKind.Transfer).firstOrNull()?.id, dia, importe))
         } catch (e: AppError) {
             if (e.message != TransferDraft.STORED_WITH_OTHER_DATA) throw e
-            val guardado = id
-            id = UUID.randomUUID().toString()
+            guardado = true
             // Sin conexión no se puede leer cuál es, pero que entró ya se sabe.
-            return PagoAnterior(resultado { finance.movements(tarjeta) }.getOrNull()?.firstOrNull { it.transferId == guardado })
+            return PagoAnterior(resultado { finance.movements(tarjeta) }.getOrNull()?.firstOrNull { it.transferId == id })
         }
-        id = UUID.randomUUID().toString()
+        guardado = true
         return null
     }
 
+    /** La hoja se ha cerrado: si el pago se guardó, el que se escriba después ya es otro. */
+    fun siguiente() {
+        if (!guardado) return
+        id = UUID.randomUUID().toString()
+        guardado = false
+    }
+
     companion object {
-        val Saver = Saver<PagoDeTarjeta, String>(save = { it.id }, restore = { PagoDeTarjeta(it) })
+        val Saver = listSaver<PagoDeTarjeta, Any>(save = { listOf(it.id, it.guardado) }, restore = { PagoDeTarjeta(it[0] as String, it[1] as Boolean) })
     }
 }
 

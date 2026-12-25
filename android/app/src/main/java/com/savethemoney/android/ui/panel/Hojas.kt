@@ -79,12 +79,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -116,6 +114,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.conLector
+import com.savethemoney.android.ui.components.recuerdaCampo
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.components.traeSiFalta
@@ -514,7 +513,7 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
 @Composable
 fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var nombre by rememberSaveable { mutableStateOf(inicial) }
-    val cambios = recuerdaCambios(nombre)
+    val cambios = recuerdaCambios(nombre, ocupado = ocupado, cierra = onDismiss)
     val fallo = Dashboard.nameIssue(nombre)
     val guarda: () -> Unit = { if (fallo == null && !ocupado) onSave(nombre) }
     StmDialog(
@@ -596,9 +595,7 @@ fun CampoNombre(
     val t = Stm.tokens
     val avisa = aviso.takeIf { error == null }
     var enfocado by remember { mutableStateOf(false) }
-    // El cursor empieza detrás de lo que ya hay escrito.
-    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
-    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val escrito = recuerdaCampo(valor)
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val borde by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
@@ -613,11 +610,7 @@ fun CampoNombre(
         ) {
             if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
             BasicTextField(
-                campo,
-                {
-                    campo = it
-                    if (it.text != valor) onValueChange(it.text)
-                },
+                escrito.campo, { escrito.escribe(it)?.let(onValueChange) },
                 Modifier.weight(1f).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
                     contentDescription = etiqueta
                     campoMal(error)

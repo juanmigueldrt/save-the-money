@@ -92,7 +92,7 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
     var elegido by remember { mutableStateOf(abierto) }
     // Abierta solo para ese cargo, cerrar la hoja es volver.
     val cierra: () -> Unit = { if (abierto == null) elegido = null else nav.back() }
-    val form = elegido?.let { rememberConfirmacion(it, finance, action) }
+    val form = elegido?.let { rememberConfirmacion(it, finance, action, cierra) }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.movimientos_por_confirmar), nav::back) },
         destino = Destino(Tab.Movimientos, nav),
@@ -158,13 +158,13 @@ private class Confirmacion(
 }
 
 @Composable
-private fun rememberConfirmacion(item: PendingCharge, finance: FinanceModel, action: Action): Confirmacion {
+private fun rememberConfirmacion(item: PendingCharge, finance: FinanceModel, action: Action, cierra: () -> Unit): Confirmacion {
     val importe = rememberSaveable(item.id) { mutableStateOf(Money.input(abs(item.charge.amountMinor))) }
     val dia = rememberSaveable(item.id) { mutableStateOf(item.charge.due) }
     val cuenta = rememberSaveable(item.id) { mutableStateOf(item.series.accountId ?: finance.activeAccounts.firstOrNull { it.isDefault }?.id) }
     val categoria = rememberSaveable(item.id) { mutableStateOf(item.series.categoryId) }
     // Aquí y no en la hoja, que se cambia por otra al elegir la cuenta o la categoría.
-    val cambios = recuerdaCambios(importe.value, dia.value, cuenta.value, categoria.value, accion = action, clave = item.id)
+    val cambios = recuerdaCambios(importe.value, dia.value, cuenta.value, categoria.value, accion = action, clave = item.id, cierra = cierra)
     return remember(item.id) { Confirmacion(item, importe, dia, cuenta, categoria, cambios) }
 }
 

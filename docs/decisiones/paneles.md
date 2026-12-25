@@ -20,7 +20,7 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 | Para | Función | Notas |
 | --- | --- | --- |
 | Crear un panel (vacío, desde una plantilla o como copia) | `create_dashboard(dashboard, household, label, place, widgets)` | El panel y sus módulos en una sola transacción. Repetirlo devuelve lo guardado sin tocar los módulos; con otro nombre u otro hogar, `STM01`. |
-| Crear el primero (ORC-447; las apps aún no la usan) | `create_first_dashboard(dashboard, household, label, widgets)` | Solo si la persona no tiene ninguno en ese hogar; si tiene, devuelve el primero sin tocarlo. |
+| Crear el primero (ORC-447; iPhone y Mac aún no la usan) | `create_first_dashboard(dashboard, household, label, widgets)` | Solo si la persona no tiene ninguno en ese hogar; si tiene, devuelve el primero sin tocarlo. |
 | Renombrar o mover en «Mis paneles» | `update_dashboard(dashboard, seen, label, place)` | `place` nulo deja la posición. `STM05` si cambió. |
 | Añadir, quitar, reordenar o cambiar el tamaño | `save_dashboard_widgets(dashboard, seen, widgets)` | Sustituye la lista entera. `STM05` si otro dispositivo guardó antes: la app recarga y avisa. |
 | Pasar un módulo a otro panel | `save_dashboard_widgets` del panel de destino con el módulo dentro | El módulo sale del panel de origen, que cambia de versión. |
@@ -51,7 +51,11 @@ Una app que recibe un tipo que no conoce **lo salta** sin fallar y sin borrarlo:
 
 ## Primer uso
 
-Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia, después de volver a mirar si ya hay alguno. Así dos dispositivos que se abren a la vez no crean dos «Diario». Si guardan en el mismo instante aún pueden salir dos; uno se borra a mano. Lo cierra `create_first_dashboard`, cuando esté en la base real y las apps la usen.
+Nadie tiene paneles al principio. La app enseña el panel de partida sin guardarlo, y sólo lo crea en el servidor cuando la persona lo cambia. Quien ha borrado todos los suyos vuelve a ver el de partida, igual.
+
+Android lo crea con `create_first_dashboard`: aunque dos dispositivos guarden a la vez, sólo queda un «Diario». El segundo lee el del otro, descarta su cambio y avisa. Al crear un panel nuevo, si el otro se ha adelantado, el de partida no se guarda y se crea sólo el nuevo.
+
+iPhone y Mac vuelven a mirar si hay alguno y llaman a `create_dashboard`: si dos dispositivos guardan en el mismo instante aún pueden salir dos, y uno se borra a mano. Lo cierra usar la misma función.
 
 ## Al salir del hogar o empezar de cero
 

@@ -51,12 +51,12 @@ import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.LeeAlCambiar
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
-import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Brand
 import com.savethemoney.android.ui.theme.Stm
@@ -106,11 +106,12 @@ fun Pantalla29(nav: Nav) {
                 },
                 { m ->
                     val texto = stringResource(if (copiado) R.string.invitar_codigo_copiado else R.string.invitar_copiar_codigo)
+                    LeeAlCambiar(texto.takeIf { copiado })
                     Boton(texto, {
                         clipboard.setText(AnnotatedString(code.value))
                         vibra(Vibra.Leve)
                         copias++
-                    }, m.anuncia(texto), TipoBoton.Secundario, listo = copiado)
+                    }, m, TipoBoton.Secundario, listo = copiado)
                 },
             )
         }),

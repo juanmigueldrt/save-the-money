@@ -61,6 +61,7 @@ class Capa internal constructor(
             withFrameNanos {}
             saliendo = false
             bajada = 0f
+            sinGuardar?.vuelve(this@Capa)
             entra()
         }
     }

@@ -47,15 +47,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AvisoDeCampo
 import com.savethemoney.android.ui.icons.Icono
@@ -234,24 +235,20 @@ fun FilaEscribir(
     sugerencias: List<String> = emptyList(),
     onSugerencia: (String) -> Unit = onValueChange,
     error: String? = null,
+    /** Se ve y se guarda en mayúsculas, como el concepto de un movimiento. */
+    mayusculas: Boolean = false,
 ) {
     val t = Stm.tokens
     val grande = LocalDensity.current.fontScale > LETRA_GRANDE
     var enfocado by remember { mutableStateOf(false) }
-    // El cursor empieza detrás de lo que ya hay escrito.
-    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
-    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val escrito = recuerdaCampo(valor, if (mayusculas) MovementText::display else ({ it }))
     val pide = remember { FocusRequester() }
     val lado = if (grande) TextAlign.Start else TextAlign.End
     val escribe = @Composable { m: Modifier ->
         Box(m, contentAlignment = if (grande) Alignment.CenterStart else Alignment.CenterEnd) {
             if (valor.isEmpty()) Text(ejemplo, Modifier.clearAndSetSemantics {}, style = StmType.cuerpo, color = t.texto2, textAlign = lado)
             BasicTextField(
-                campo,
-                {
-                    campo = it
-                    if (it.text != valor) onValueChange(it.text)
-                },
+                escrito.campo, { escrito.escribe(it)?.let(onValueChange) },
                 Modifier.fillMaxWidth().focusRequester(pide).onFocusChanged { enfocado = it.isFocused }
                     .semantics {
                         contentDescription = if (detalle == null) nombre else "$nombre. $detalle"
@@ -259,6 +256,7 @@ fun FilaEscribir(
                     },
                 singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = lado), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (lineas == 1) ImeAction.Done else ImeAction.Default),
+                visualTransformation = if (mayusculas) EnMayusculas else VisualTransformation.None,
             )
         }
     }
@@ -406,6 +404,16 @@ fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () 
 private const val VER_TIC_MS = 160L
 
 /**
+ * Qué parte de [ancho] se lleva cada botón, según lo que necesita su palabra más larga: la mitad cada uno y, si a uno no le basta, en
+ * proporción. Nulo si ni así caben, y van uno debajo del otro.
+ */
+internal fun repartoDeBotones(no: Float, si: Float, ancho: Float): Pair<Float, Float>? = when {
+    maxOf(no, si) <= ancho / 2 -> 1f to 1f
+    no + si <= ancho -> no to si
+    else -> null
+}
+
+/**
  * Pregunta antes de algo que no se deshace. Con la letra grande, un botón debajo del otro. Con [marcha], la acción que lanza
  * [onConfirm], la pregunta sigue abierta mientras tanto: dice [haciendo] y [hecho] y, si falla, el motivo, con «Reintentar».
  */
@@ -414,18 +422,30 @@ fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onD
     titulo, texto, onDismiss = onDismiss,
     actions = {
         val cierra = LocalCierraCapa.current ?: onDismiss
+        val reparto = if (apilados || LocalDensity.current.fontScale > LETRA_GRANDE) {
+            null
+        } else {
+            val medidor = rememberTextMeasurer()
+            val densidad = LocalDensity.current
+            // La palabra más larga, con el relleno del botón. El giro y el ✓ van delante del texto.
+            fun necesita(texto: String, dibujo: Boolean = false) = with(densidad) {
+                texto.split(' ').maxOf { medidor.measure(it, StmType.cuerpoFuerte).size.width }.toDp().value + 42 + if (dibujo) 28 else 0
+            }
+            val delSi = listOfNotNull(necesita(accion), marcha?.let { necesita(haciendo, true) }, marcha?.let { necesita(hecho, true) }).max()
+            repartoDeBotones(necesita(cancelar), delSi, (ANCHO_DIALOGO - 2 * RELLENO_DIALOGO - 8).toFloat())
+        }
         val si = @Composable { m: Modifier ->
             Boton(if (marcha?.error == null) accion else stringResource(R.string.comun_reintentar), onConfirm, m, tipo, accion = marcha, cargando = haciendo, hecho = hecho)
         }
         val no = @Composable { m: Modifier -> Boton(cancelar, cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
-        if (apilados || LocalDensity.current.fontScale > LETRA_GRANDE) {
+        if (reparto == null) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 no(Modifier.fillMaxWidth())
                 si(Modifier.fillMaxWidth())
             }
         } else {
-            no(Modifier.weight(1f))
-            si(Modifier.weight(1f))
+            no(Modifier.weight(reparto.first))
+            si(Modifier.weight(reparto.second))
         }
     },
 ) {

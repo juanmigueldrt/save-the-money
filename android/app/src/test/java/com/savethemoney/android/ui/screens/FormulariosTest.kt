@@ -60,7 +60,7 @@ class FormulariosTest {
 
     private class Funcion(val nombre: String, val texto: String) {
         /** Los argumentos de cada `recuerdaCambios`, sin la acción ni la clave. */
-        val cambios = Regex("""(?m)recuerdaCambios\((.*)\)$""").findAll(texto).map { it.groupValues[1].replace(Regex(""", (accion|clave) = .*"""), "") }.toList()
+        val cambios = Regex("""(?m)recuerdaCambios\((.*)\)$""").findAll(texto).map { it.groupValues[1].replace(Regex(""", (accion|clave|ocupado|cierra) = .*"""), "") }.toList()
 
         /** Lo que recuerda y puede cambiar. */
         val estados = Regex("""va[rl] (\w+)(?: by| =) remember(?:Saveable)?(?:\([^\n]*?\))? \{ mutable\w+""").findAll(texto).map { it.groupValues[1] }.toList()
@@ -119,6 +119,29 @@ class FormulariosTest {
             cambios.mira(foto(campos), foto(campos.mapIndexed { j, c -> if (j == i) "otro" else c }), null)
             assertTrue("$nombre: ${campos[i]}", cambios.hay)
         }
+    }
+
+    /** Un enlace cierra el formulario que haya. El que no ocupa toda la pantalla dice cómo; volver atrás se llevaría también la de debajo. */
+    @Test
+    fun soloElDeTodaLaPantallaSeCierraVolviendoAtras() {
+        val llamada = Regex("""(?m)recuerdaCambios\((.*)\)$""")
+        funciones.forEach { f ->
+            llamada.findAll(f.texto).forEach { m ->
+                val dentro = f.texto.substring(0, m.range.first).endsWith("val cambios = ") || f.nombre == "EditarVarios"
+                assertEquals(f.nombre, dentro, ", cierra = " in m.groupValues[1])
+            }
+        }
+    }
+
+    /** Con lo escrito a la vista, un id nuevo apuntaría la compra otra vez si se vuelve a tocar «Comprar» (al girar el móvil antes de cerrarse, por ejemplo). */
+    @Test
+    fun elIdDeLaCompraSoloCambiaAlVaciarElImporte() {
+        val comprar = funciones.single { it.nombre == "Pantalla67" }.texto.substringAfter("fun comprar(").substringBefore("\n    }\n")
+        val cambio = "idCompra = UUID.randomUUID().toString()"
+        val siFaltaElPlan = comprar.substringAfter("if (!completa) {").substringBefore("\n        }\n")
+        assertEquals("solo cambia ahí", 1, comprar.split(cambio).size - 1)
+        assertTrue("cambia al quedarse abierta", cambio in siFaltaElPlan)
+        assertTrue("y a la vez se vacía", "escrito = \"\"" in siFaltaElPlan)
     }
 
     /** Lo que va en una hoja o un diálogo pregunta también al cerrarla. */

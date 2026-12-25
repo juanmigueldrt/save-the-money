@@ -34,6 +34,16 @@ class RpcPanelesTest {
     }
 
     @Test
+    fun lasClavesDelPrimerPanel() {
+        val f = Json.parseToJsonElement(File("../../testdata/vectors/rpc_un_solo_paso.json").readText()).jsonObject.getValue("functions").jsonArray
+            .map { it.jsonObject }.single { it.getValue("name").jsonPrimitive.content == "create_first_dashboard" }
+        val call = RpcEscrituras.createFirstDashboard(panel)
+        assertEquals("create_first_dashboard", call.function)
+        assertEquals(f.getValue("keys").jsonArray.map { it.jsonPrimitive.content }.toSet(), call.params.keys)
+        assertEquals(JsonPrimitive("Casa"), call.params["label"])
+    }
+
+    @Test
     fun lasTarjetasVanEnOrdenConSusAjustesTambienLasDesconocidas() {
         val sent = RpcEscrituras.saveDashboardWidgets(panel).params.getValue("widgets").jsonArray.map { it.jsonObject }
         val keys = vector.getValue("widget_keys").jsonArray.map { it.jsonPrimitive.content }.toSet()

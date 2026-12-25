@@ -39,12 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusProperties
@@ -71,7 +69,6 @@ import com.savethemoney.android.ui.LocalSinGuardar
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
 import com.savethemoney.android.ui.PreguntaSinGuardar
-import com.savethemoney.android.ui.SinGuardar
 import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
@@ -108,7 +105,12 @@ class MainActivity : ComponentActivity() {
         session = (application as StmApp).session()
         // Antes de pintar nada y de abrir el enlace: si el bloqueo está activado, la app sale ya bloqueada.
         Bloqueo.app.load(getSharedPreferences("ajustes", MODE_PRIVATE), Bloqueo.seguro(this))
-        handleLink(intent)
+        if (savedInstanceState == null) {
+            handleLink(intent)
+        } else if (session.pendingInvite == null) {
+            // Al recrearse, el enlace con que se abrió ya se ha atendido. Si Android cerró la app con él en espera, sigue esperando.
+            savedInstanceState.getString(INVITACION)?.let(InviteCode::parse)?.let { session.invitacion.llega(it, yaPreguntada = true) }
+        }
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         com.savethemoney.android.ui.Vista.load(ajustes)
         // Al girar el móvil se queda la que había: lo que solo está en memoria también ha entrado ya hoy.
@@ -212,6 +214,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(INVITACION, session.pendingInvite?.value)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleLink(intent)
@@ -225,6 +232,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val INVITACION = "invitacion"
 private const val PANEL_ABIERTO = "panel_abierto_"
 private const val HOGAR_ABIERTO = "hogar_abierto_"
 
@@ -332,19 +340,21 @@ fun App() {
                 ) { ScreenFor(vista.ruta, nav) }
             }
             // Un enlace de invitación con un hogar ya abierto: nunca se une solo, pregunta antes.
-            if (session.state is Session.State.Ready) InvitacionDeEnlace(session, nav.sinGuardar)
+            if (session.state is Session.State.Ready) InvitacionDeEnlace(session, nav)
         }
     }
     PreguntaSinGuardar(nav.sinGuardar)
 }
 
-/** Con algo escrito sin guardar se pregunta antes de enseñarla. Si se sigue en el formulario, la invitación espera a que se guarde o se cierre. */
+/** Nunca se une solo ni sale encima de un formulario: antes se cierra, como dice [Invitacion]. */
 @Composable
-private fun BoxScope.InvitacionDeEnlace(session: Session, sinGuardar: SinGuardar) {
-    val codigo = session.pendingInvite?.value ?: return
-    var vista by remember(codigo) { mutableStateOf(false) }
-    LaunchedEffect(codigo) { sinGuardar.sal { vista = true } }
-    if (vista || !sinGuardar.hayCambios()) UnirseDesdeEnlace()
+private fun BoxScope.InvitacionDeEnlace(session: Session, nav: Nav) {
+    val invitacion = session.invitacion
+    LaunchedEffect(invitacion, nav) {
+        snapshotFlow { Triple(invitacion.paso(nav.sinGuardar, Bloqueo.app.bloqueada), invitacion.codigo, nav.sinGuardar.vivos) }
+            .collect { invitacion.mira(nav, Bloqueo.app.bloqueada) }
+    }
+    if (invitacion.sale) UnirseDesdeEnlace()
 }
 
 /** Lo que se ve: con otro [hogar], la misma ruta es otra pantalla y ninguna cifra rueda desde las del anterior. */

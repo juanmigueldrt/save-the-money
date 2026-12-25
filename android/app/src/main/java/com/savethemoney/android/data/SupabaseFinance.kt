@@ -358,6 +358,11 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         savedDashboard(RpcEscrituras.createDashboard(dashboard), dashboard)
     }
 
+    override suspend fun createFirstDashboard(dashboard: Dashboard): Dashboard = backend.mapped {
+        dashboard.issue?.let(::fail)
+        savedDashboard(RpcEscrituras.createFirstDashboard(dashboard), dashboard)
+    }
+
     override suspend fun renameDashboard(dashboard: Dashboard): Dashboard = backend.mapped {
         dashboard.issue?.let(::fail)
         savedDashboard(RpcEscrituras.renameDashboard(dashboard), dashboard)

@@ -33,11 +33,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -59,6 +57,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.campoMal
+import com.savethemoney.android.ui.components.recuerdaCampo
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
@@ -168,9 +167,7 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
     val t = Stm.tokens
     val etiqueta = stringResource(R.string.comun_importe)
     var enfocado by remember { mutableStateOf(false) }
-    // El cursor empieza detrás de lo que ya hay escrito.
-    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
-    if (campo.text != valor) campo = TextFieldValue(valor, TextRange(valor.length))
+    val escrito = recuerdaCampo(valor)
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val linea by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
@@ -179,11 +176,7 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
         Box(Modifier.fillMaxWidth()) {
             if (valor.isEmpty()) Text(Money.format(0, options = Money.Display.Standard), Modifier.clearAndSetSemantics {}, style = StmType.cifraEnorme, color = t.texto2, maxLines = 1)
             BasicTextField(
-                campo,
-                {
-                    campo = it
-                    if (it.text != valor) onValueChange(it.text)
-                },
+                escrito.campo, { escrito.escribe(it)?.let(onValueChange) },
                 Modifier.fillMaxWidth().sitioDelDinero(LO_ESCRITO).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
                     contentDescription = etiqueta
                     campoMal(error)

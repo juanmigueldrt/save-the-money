@@ -4,7 +4,9 @@ import com.savethemoney.android.data.AppError
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.MarchaDeBoton
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.repartoDeBotones
 import com.savethemoney.android.ui.components.sitiosDeDestinos
 import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.noVale
@@ -17,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** Lo que los botones, las hojas y la barra deciden sin pantalla. */
 class BotonesTest {
@@ -119,6 +122,25 @@ class BotonesTest {
             nav.back()
         }
         assertEquals(Route.Movimientos, nav.current)
+    }
+
+    /** Una región viva lo repetía mientras giraba, y lo leía también en reposo. */
+    @Test
+    fun enReposoElBotonNoDiceNada() {
+        assertNull(MarchaDeBoton(null).dice("Guardando…", "Guardado"))
+        listOf("Botones.kt", "Components.kt").forEach {
+            assertFalse(it, "anuncia(rotulo)" in File("src/main/java/com/savethemoney/android/ui/components/$it").readText())
+        }
+    }
+
+    /** «Borrando…», con su giro, no cabe en la mitad del diálogo. */
+    @Test
+    fun ningunaPalabraDeUnBotonSeParte() {
+        assertEquals(1f to 1f, repartoDeBotones(106f, 95f, 256f))
+        val (no, si) = repartoDeBotones(106f, 146f, 256f)!!
+        assertTrue(256f * no / (no + si) >= 106f)
+        assertTrue(256f * si / (no + si) >= 146f)
+        assertNull("uno debajo del otro", repartoDeBotones(120f, 170f, 256f))
     }
 
     @Test

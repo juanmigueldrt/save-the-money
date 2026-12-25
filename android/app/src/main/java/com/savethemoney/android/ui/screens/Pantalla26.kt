@@ -223,7 +223,7 @@ private fun BoxScope.HojaPrecio(h: Holding, inv: InvestmentModel, hoy: LocalDate
     var precio by rememberSaveable { mutableStateOf(h.price.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var fecha by rememberSaveable { mutableStateOf(hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
-    val cambios = recuerdaCambios(precio, fecha, accion = action)
+    val cambios = recuerdaCambios(precio, fecha, accion = action, cierra = onDismiss)
     Hoja(stringResource(R.string.apuntar_precio_apuntar_precio), onDismiss) {
         cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: onDismiss
