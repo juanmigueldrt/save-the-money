@@ -92,4 +92,5 @@ Si `main` sigue exigiendo «MacBook (iOS y macOS)», sin el programa nada podrá
 
 - El Mac prueba STMCore, STMData y STMUI, y pasa las pruebas de la app en un iPhone simulado y en el Mac. Los pasos y sus argumentos están en `tools/mac/probar.sh`. El Mac ejecuta la versión instalada, no la del pull request.
 - `tools/mac/probar-simulado.sh` prueba la lógica en Linux, con las herramientas de Apple simuladas.
+- `tools/mac/empaquetar.sh`, que hace el DMG y el IPA ([guía](instalables-en-mac.md)), usa el mismo turno: nunca compilan los dos a la vez. Las versiones de este programa anteriores a ella no lo respetan; para que lo haga, se instala otra vez.
 - Los pull requests de Dependabot no reciben este estado. Si uno interesa, el dueño lo fusiona con su permiso de administrador o lleva el cambio a una rama suya, que sí se prueba.

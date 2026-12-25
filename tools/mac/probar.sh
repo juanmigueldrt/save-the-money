@@ -437,8 +437,8 @@ terminar() {
 
 coger_turno() {
   if ! mkdir "$TURNO" 2>/dev/null; then
-    # El turno de un proceso que ya no existe (corte de luz, reinicio) no cuenta.
-    if ps -p "$(cat "$TURNO/pid" 2>/dev/null || echo 0)" -o command= 2>/dev/null | grep -q 'probar\.sh ronda'; then
+    # El turno de un proceso que ya no existe (corte de luz, reinicio) no cuenta. empaquetar.sh también lo usa.
+    if ps -p "$(cat "$TURNO/pid" 2>/dev/null || echo 0)" -o command= 2>/dev/null | grep -qE 'probar\.sh ronda|empaquetar\.sh'; then
       return 1
     fi
     # Lo que se estaba compilando puede haber quedado a medias.
