@@ -45,7 +45,6 @@ data class Account(
     @SerialName("balance_includes") val balanceIncludes: String? = null,
 ) {
     val isArchived: Boolean get() = archivedAt != null
-    val isShared: Boolean get() = ownerId == null
 
     /** Un valor que esta versión no conoce cuenta como sin contestar: no se infla el patrimonio. */
     val investmentBalance: InvestmentBalance? get() = InvestmentBalance.entries.firstOrNull { it.wire == balanceIncludes }
