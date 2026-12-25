@@ -221,7 +221,7 @@ fun Pantalla50(nav: Nav) {
                                         DosBotones(
                                             Modifier.fillMaxWidth(),
                                             { Boton(stringResource(yaDevuelto(prestamo)), { alDevolver(prestamo) }, it, accion = action) },
-                                            { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
+                                            { Boton(stringResource(R.string.prestado_cambiar_fecha), { if (modelo.loan(prestamo.id)?.isSettled == false) cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
                                         )
                                     }
                                 }
