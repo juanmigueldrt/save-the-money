@@ -125,7 +125,7 @@ fun <T : Any> FilasVivas(
         val hoy = ahora.toMap()
         partida.map { antes -> id(antes).let { it to (hoy[it] ?: antes) } }
     }
-    SideEffect { if (alDia) UltimoVisto.apunta(lista, items) }
+    SideEffect { if (alDia) UltimoVisto.apuntaLista(lista, items) }
 
     var cerradas by remember { mutableStateOf(0) }
     val estado = remember(lista) { EstadoFilas<T>() }

@@ -46,7 +46,7 @@ object UltimoVisto {
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> lista(clave: String?): List<T>? = if (volviendo && clave != null) listas[clave] as List<T>? else null
 
-    fun <T : Any> apunta(clave: String?, filas: List<T>) {
+    fun <T : Any> apuntaLista(clave: String?, filas: List<T>) {
         if (clave != null) listas[clave] = filas
     }
 
