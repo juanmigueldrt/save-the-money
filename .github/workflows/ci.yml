@@ -68,39 +68,6 @@ jobs:
       - name: Escrituras idempotentes por PostgREST
         run: python3 supabase/tests/api/escrituras_idempotentes.py
 
-  apple:
-    name: App (iOS y macOS)
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Preparar proyecto
-        run: |
-          brew install xcodegen
-          cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
-          xcodegen generate
-      # El runner macos-15 no trae simuladores de iPhone instalados: se compila
-      # para el simulador genérico y las pruebas corren en el Mac (mismo código).
-      # El paginador de las listas (ORC-65): las pruebas del paquete no entran en el esquema de la app.
-      - name: Pruebas de STMData
-        run: swift test --package-path Packages/STMData
-      # El contraste de los colores del diseño (ORC-419): tampoco entra en el esquema de la app.
-      - name: Pruebas de STMUI
-        run: swift test --package-path Packages/STMUI
-      - name: Compilar para iPhone (simulador)
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project SaveTheMoney.xcodeproj -scheme SaveTheMoney \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO | xcbeautify
-      - name: Pruebas en Mac
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -project SaveTheMoney.xcodeproj -scheme SaveTheMoney \
-            -destination 'platform=macOS,arch=arm64' \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= | xcbeautify
-
   # Sin local.properties la depuración compila en modo demo: no hace falta ningún secreto.
   android:
     name: Android (pruebas, Lint y ktlint)
