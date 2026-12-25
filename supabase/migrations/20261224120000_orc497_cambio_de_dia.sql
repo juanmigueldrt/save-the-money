@@ -193,7 +193,8 @@ begin
 
   -- Lo que estaba por pagar antes del cambio, con cargo o sin él: un cargo viejo pendiente, o un día del calendario de antes
   -- (hasta dos intervalos después de hoy) sin cargo que no ha llegado, que la serie pedía confirmar o, si no lo pide, que es
-  -- de los últimos 62 días.
+  -- de los últimos 62 días. Un pago archivado, antes o después del cambio, solo enseña los cargos que ya tiene: sus días sin
+  -- cargo no cuentan, hayan llegado o no.
   pending_days := array(
     select x.d from (
       select r.due_on as d from public.recurring_charges r
@@ -203,10 +204,11 @@ begin
       select d from private.series_days(old, old.starts_on, private.recurrence_day(new.every, new.unit, 2, today)) d
       where not estado ? d::text
         and not exists (select 1 from private.series_days(new, d, d))
+        and old.archived_at is null and new.archived_at is null
         and (d >= today
-             or (old.archived_at is null and old.creates_pending and d >= greatest(old.starts_on, old.pending_from, today - 62))
+             or (old.creates_pending and d >= greatest(old.starts_on, old.pending_from, today - 62))
              -- Sin pedir confirmar, lo ya pasado sale «Sin confirmar»: también se muda, si es de los últimos 62 días.
-             or (old.archived_at is null and not old.creates_pending and d >= greatest(old.starts_on, today - 62)))
+             or (not old.creates_pending and d >= greatest(old.starts_on, today - 62)))
     ) x
     order by x.d);
 
@@ -221,6 +223,8 @@ begin
     end if;
     target := private.day_change_target(new, day, covered);
     continue when target is null;
+    -- Archivado, nadie apunta el día nuevo al llegar: si aún no ha llegado y no tiene cargo, el viejo se queda donde está.
+    continue when new.archived_at is not null and target > today and not estado ? target::text;
     -- Su día nuevo tiene que quedar por pagar; solo después se salta el viejo.
     if estado ->> target::text = 'skipped' then
       reopen := reopen || (ids ->> target::text)::uuid;
