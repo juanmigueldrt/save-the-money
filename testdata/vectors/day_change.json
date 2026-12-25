@@ -398,6 +398,81 @@
       "skipDays": [],
       "skipCharges": [],
       "shows": {"2026-11": [["2026-11-10", "past"]], "2026-12": [["2026-12-10", "overdue"]], "2027-01": [["2027-01-10", "scheduled"]]}
+    },
+    {
+      "name": "Sin archivar, sin cargos, del 28 al 10: el 28 de noviembre ya pasado y el 28 de diciembre se mudan al 10, vencidos",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-11-01",
+      "charges": [],
+      "reopenCharges": [],
+      "openDays": ["2026-11-10", "2026-12-10"],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [["2026-11-10", "overdue"]], "2026-12": [["2026-11-10", "overdue"], ["2026-12-10", "overdue"]]}
+    },
+    {
+      "name": "Lo mismo, archivado: no se debía nada y no aparece nada",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "archivedAt": "2026-12-15T10:00:00Z",
+      "pendingFrom": "2026-11-01",
+      "charges": [],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [], "2026-12": []}
+    },
+    {
+      "name": "Sin archivar, el 10 de diciembre por pagar, del 10 al 28: se salta el 10 y el 28 sale al llegar",
+      "before": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-10", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": ["2026-12-10"],
+      "shows": {"2026-11": [["2026-11-28", "past"]], "2026-12": [["2026-12-28", "scheduled"]]}
+    },
+    {
+      "name": "Lo mismo, archivado: nadie apuntaría el 28, así que el 10 se queda por pagar",
+      "before": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "archivedAt": "2026-12-15T10:00:00Z",
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-12-10", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [], "2026-12": [["2026-12-10", "overdue"]]}
+    },
+    {
+      "name": "Sin archivar, el 28 de noviembre por pagar, del 28 al 10: se muda al 10 de noviembre, y el 28 de diciembre al 10 de diciembre",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-11-01",
+      "charges": [{"due": "2026-11-28", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": ["2026-11-10", "2026-12-10"],
+      "skipDays": [],
+      "skipCharges": ["2026-11-28"],
+      "shows": {"2026-11": [["2026-11-10", "overdue"]], "2026-12": [["2026-11-10", "overdue"], ["2026-12-10", "overdue"]]}
+    },
+    {
+      "name": "Lo mismo, archivado: el 28 de noviembre se muda al 10 de noviembre, que ya ha llegado; el 28 de diciembre no tenía cargo y no cuenta",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "archivedAt": "2026-12-15T10:00:00Z",
+      "pendingFrom": "2026-11-01",
+      "charges": [{"due": "2026-11-28", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": ["2026-11-10"],
+      "skipDays": [],
+      "skipCharges": ["2026-11-28"],
+      "shows": {"2026-11": [["2026-11-10", "overdue"]], "2026-12": [["2026-11-10", "overdue"]]}
     }
   ]
 }
