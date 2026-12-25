@@ -62,4 +62,23 @@ class MedidaTest {
         nav.reset(Route.Inicio)
         assertNull(UltimoVisto.antes("barra"))
     }
+
+    /** En Prestado, el total y la lista que lo lleva dentro se llaman igual. Se vuelve con el dinero en camino. */
+    @Test
+    fun unaCifraYSuListaSePuedenLlamarIgual() {
+        val importe = "120,00 €"
+        val apuntaCifra = { UltimoVisto.apunta("prestado:IOwe", importe) }
+        val apuntaLista = { UltimoVisto.apuntaVista("prestado:IOwe", "lista") }
+        for (orden in listOf(listOf(apuntaCifra, apuntaLista), listOf(apuntaLista, apuntaCifra))) {
+            UltimoVisto.olvida()
+            orden.forEach { it() }
+            UltimoVisto.volviendo = true
+            val antes = cifraAlEntrar("60,00 €", "prestado:IOwe")
+            assertEquals("la cifra espera con el importe de antes", importe, cifraPuesta("60,00 €", antes, espera = true))
+            assertEquals("la lista no se funde", "lista", alEntrar("lista", "prestado:IOwe"))
+            assertEquals("si ha cambiado, sí", "lista", alEntrar("vacia", "prestado:IOwe"))
+        }
+        UltimoVisto.olvida()
+        assertEquals("se olvida con lo demás", "vacia", alEntrar("vacia", "prestado:IOwe"))
+    }
 }

@@ -109,6 +109,12 @@ internal class Medidas<T : Any>(private val texto: (T) -> String) {
 private fun TextMeasurer.como(otro: TextLayoutResult, texto: String): TextLayoutResult =
     with(otro.layoutInput) { measure(texto, style, overflow, softWrap, maxLines, constraints = constraints) }
 
+/** De qué texto sale una cifra al crearse. */
+internal fun cifraAlEntrar(texto: String, clave: String?): String = UltimoVisto.textoAntes(clave) ?: texto
+
+/** Lo que enseña una cifra: la de antes mientras [espera] al dinero. Ocultar los importes no espera a nada. */
+internal fun cifraPuesta(texto: String, antes: String, espera: Boolean): String = if (espera && (Money.HIDDEN in texto) == (Money.HIDDEN in antes)) antes else texto
+
 /**
  * Un texto con cifras. Al entrar sale ya puesto; si [texto] cambia mientras se ve, ruedan solo los dígitos que cambian, de una
  * vez y sin pasar por los de en medio. Si con ellos cambian las palabras, sale el nuevo y ya está. Con los importes ocultos no
@@ -131,10 +137,9 @@ fun CifraQueRueda(
 ) {
     val medidas = remember { Medidas<TextLayoutResult> { it.layoutInput.text.text } }
     val medidor = if (clave == null) null else rememberTextMeasurer(cacheSize = 1)
-    val anterior = remember { arrayOf(UltimoVisto.textoAntes(clave) ?: texto) }
+    val anterior = remember { arrayOf(cifraAlEntrar(texto, clave)) }
     val espera = !rapida && LocalDinero.current?.esperanLasCifras == true
-    // Ocultar los importes no espera a nada.
-    val puesto = if (espera && (Money.HIDDEN in texto) == (Money.HIDDEN in anterior[0])) anterior[0] else texto
+    val puesto = cifraPuesta(texto, anterior[0], espera)
     val desde = remember(puesto) { anterior[0] }
     val cambio = remember(puesto) { Cambio.entre(desde, puesto) }
     // Empieza en cero ya al componer: así el texto nuevo no se ve quieto ni un fotograma antes de rodar.

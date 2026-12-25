@@ -27,6 +27,9 @@ object UltimoVisto {
     private val textos = HashMap<String, String>()
     private val listas = HashMap<String, List<Any>>()
 
+    /** Aparte de [textos]: una cifra y lo que la rodea se pueden llamar igual, y la cifra enseña lo suyo tal cual. */
+    private val vistas = HashMap<String, String>()
+
     /** Si a la pantalla de ahora se ha llegado con «Atrás». */
     var volviendo = false
 
@@ -40,6 +43,13 @@ object UltimoVisto {
 
     fun apunta(clave: String?, texto: String) {
         if (clave != null) textos[clave] = texto
+    }
+
+    /** Qué enseñaba [seFunde]. */
+    fun vistaAntes(vista: String?): String? = if (volviendo && vista != null) vistas[vista] else null
+
+    fun apuntaVista(vista: String?, clave: String) {
+        if (vista != null) vistas[vista] = clave
     }
 
     /** Las filas que tenía una lista. La clave es de una sola lista, así que son siempre del mismo tipo. */
@@ -58,6 +68,7 @@ object UltimoVisto {
         valores.clear()
         textos.clear()
         listas.clear()
+        vistas.clear()
     }
 }
 
@@ -125,18 +136,21 @@ internal fun recuerdaColor(color: Color, esperar: suspend () -> Unit = {}): Stat
     return tinte.asState()
 }
 
+/** De qué sale [seFunde] al crearse: si es otra cosa que [clave], se funde. */
+internal fun alEntrar(clave: Any?, vista: String?): Any? = UltimoVisto.vistaAntes(vista) ?: clave
+
 /**
  * Lo que se cambia entero por otra cosa: al cambiar [clave], lo nuevo sale con un fundido. Al entrar ya está, salvo que se vuelva a
  * la pantalla y lo último que se vio en [vista] fuera otra cosa.
  */
 @Composable
 fun Modifier.seFunde(clave: Any?, spec: FiniteAnimationSpec<Float> = Movimiento.rapido(), vista: String? = null): Modifier {
-    val anterior = remember { arrayOf(UltimoVisto.textoAntes(vista) ?: clave) }
+    val anterior = remember { arrayOf(alEntrar(clave, vista)) }
     // Empieza en cero ya al componer: si no, lo nuevo se vería entero un fotograma antes de fundirse.
     val tinta = remember(clave) { Animatable(if (anterior[0] == clave) 1f else 0f) }
     SideEffect {
         anterior[0] = clave
-        UltimoVisto.apunta(vista, clave.toString())
+        UltimoVisto.apuntaVista(vista, clave.toString())
     }
     LaunchedEffect(tinta) { if (tinta.value < 1f) tinta.funde(1f, spec) }
     return graphicsLayer { alpha = tinta.value }
