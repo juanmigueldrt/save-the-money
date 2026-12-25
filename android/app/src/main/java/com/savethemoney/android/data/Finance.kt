@@ -527,6 +527,12 @@ interface FinanceService {
      */
     suspend fun createDashboard(dashboard: Dashboard): Dashboard
 
+    /**
+     * Crea el primer panel (RPC `create_first_dashboard`), solo si la persona no tiene ninguno en ese hogar. Si tiene, no crea nada y
+     * devuelve el primero: con otro id es de otro dispositivo, y sus tarjetas hay que leerlas; con el mismo, es el de un intento anterior.
+     */
+    suspend fun createFirstDashboard(dashboard: Dashboard): Dashboard
+
     /** Cambia el nombre si el panel sigue en la versión leída; si no, [AppError.MovementChanged]. */
     suspend fun renameDashboard(dashboard: Dashboard): Dashboard
 
@@ -1087,6 +1093,12 @@ class InMemoryFinance(
             dashboards += it
             creators[it.id] = user
         }
+    }
+
+    override suspend fun createFirstDashboard(dashboard: Dashboard): Dashboard {
+        creator(dashboard.householdId)
+        dashboard.issue?.let(::fail)
+        return dashboards(dashboard.householdId).firstOrNull() ?: createDashboard(dashboard.copy(position = 0))
     }
 
     private suspend fun changeDashboard(dashboard: Dashboard, change: (Dashboard) -> Dashboard): Dashboard {

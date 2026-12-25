@@ -295,13 +295,23 @@ class DashboardModel(private val household: Household, private val service: Fina
         Dashboard.nameIssue(name)?.let { throw AppError.InvalidInput(it) }
         writing.withLock {
             requireTables()
-            if (saved.isEmpty()) load()
-            if (saved.isEmpty()) persist(all.first())
+            if (saved.isEmpty()) saveStarter()
             // Cada tarjeta copiada es otra: con el mismo id, el servidor la quitaría del panel de donde sale.
             val copies = widgets.map { it.copy(id = UUID.randomUUID().toString()) }
             persist(Dashboard(id, household.id, name.trim(), minOf(MAX_POSITION, saved.maxOf { it.position } + 1), copies))
         }
         open(id)
+    }
+
+    /** Guarda el de partida, con sus cambios, antes de crear otro. Si otro dispositivo ya creó los suyos, sobra: se sigue con esos. */
+    private suspend fun saveStarter() {
+        val pending = starter.id in unsavedById
+        try {
+            persist(all.first())
+        } catch (e: AppError.MovementChanged) {
+            if (saved.isEmpty()) throw e
+            if (pending) notice = LOST_CHANGES
+        }
     }
 
     /**
@@ -334,9 +344,7 @@ class DashboardModel(private val household: Household, private val service: Fina
     private suspend fun persist(panel: Dashboard) {
         requireTables()
         val firstTime = panel.id == starter.id && panel.updatedAt == null
-        // Se mira otra vez justo antes de crearlo: si no, cada dispositivo crearía su «Diario».
-        if (firstTime && saved.isEmpty()) load()
-        // Otro dispositivo creó los suyos mientras tanto: el de partida ya no pinta nada.
+        // Ya se ha leído que otro dispositivo creó los suyos: el de partida ya no pinta nada.
         if (firstTime && saved.isNotEmpty() && stored(panel.id) == null) {
             discard(panel.id)
             throw AppError.MovementChanged
@@ -347,7 +355,10 @@ class DashboardModel(private val household: Household, private val service: Fina
                     service.saveDashboardWidgets(panel)
                 } else {
                     val again = !attempted.add(panel.id)
-                    val created = service.createDashboard(panel)
+                    // El primero lo decide el servidor: dos dispositivos a la vez no crean dos «Diario» (ORC-447).
+                    val created = if (firstTime) service.createFirstDashboard(panel) else service.createDashboard(panel)
+                    // Ya había uno: el de otro dispositivo, o este con otro nombre. [recovering] lee lo que hay.
+                    if (created.id != panel.id || created.name != panel.trimmedName) throw AppError.MovementChanged
                     // Repetir el alta devuelve lo guardado sin tocar sus tarjetas, y pueden haber cambiado desde el primer intento.
                     if (again) service.saveDashboardWidgets(created.copy(widgets = panel.widgets)) else created
                 }
