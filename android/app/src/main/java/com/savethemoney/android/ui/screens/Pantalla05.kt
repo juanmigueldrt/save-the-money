@@ -479,7 +479,7 @@ private fun CabeceraSeleccion(cuantos: Int, todos: Boolean, onCerrar: () -> Unit
 private fun BarraSeleccion(enabled: Boolean, onRevisado: () -> Unit, onEditar: () -> Unit, onBorrar: () -> Unit) {
     val t = Stm.tokens
     Row(
-        Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().alpha(if (enabled) 1f else 0.4f)
+        Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth()
             .shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte).clip(StmShapes.completo).background(t.superficie).padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         listOf(
@@ -489,7 +489,8 @@ private fun BarraSeleccion(enabled: Boolean, onRevisado: () -> Unit, onEditar: (
         ).forEach { (icono, texto, onClick) ->
             val color = if (icono == Iconos.trash2) t.error else t.texto
             Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).tap(StmShapes.completo, enabled, onClick = onClick), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+                // Solo se apagan los botones: con la barra entera se vería la lista por debajo.
+                Modifier.weight(1f).heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.4f).tap(StmShapes.completo, enabled, onClick = onClick), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 StmIcon(icono, color, size = 20.dp)
                 Text(stringResource(texto), style = StmType.detalleFuerte, color = color, textAlign = TextAlign.Center)

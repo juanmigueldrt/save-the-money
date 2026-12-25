@@ -93,5 +93,8 @@ class TextosPago(private val series: RecurringSeries, private val charge: Recurr
     }
 }
 
+/** Cada importe con su «€» en la misma línea. */
+internal fun sinPartir(texto: String): String = texto.replace(" €", "\u00A0€")
+
 /** Como lo lee TalkBack: el signo con su nombre y, con los importes ocultos, «importe oculto» en lugar de la cifra. */
 internal fun leido(texto: String): String = texto.replace(Regex("[+${Money.MINUS}]?${Money.HIDDEN}(\\s€)?"), "importe oculto").replace("${Money.MINUS}", "menos ")

@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -403,6 +404,16 @@ fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () 
 private const val VER_TIC_MS = 160L
 
 /**
+ * Qué parte de [ancho] se lleva cada botón, según lo que necesita su palabra más larga: la mitad cada uno y, si a uno no le basta, en
+ * proporción. Nulo si ni así caben, y van uno debajo del otro.
+ */
+internal fun repartoDeBotones(no: Float, si: Float, ancho: Float): Pair<Float, Float>? = when {
+    maxOf(no, si) <= ancho / 2 -> 1f to 1f
+    no + si <= ancho -> no to si
+    else -> null
+}
+
+/**
  * Pregunta antes de algo que no se deshace. Con la letra grande, un botón debajo del otro. Con [marcha], la acción que lanza
  * [onConfirm], la pregunta sigue abierta mientras tanto: dice [haciendo] y [hecho] y, si falla, el motivo, con «Reintentar».
  */
@@ -411,18 +422,30 @@ fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onD
     titulo, texto, onDismiss = onDismiss,
     actions = {
         val cierra = LocalCierraCapa.current ?: onDismiss
+        val reparto = if (apilados || LocalDensity.current.fontScale > LETRA_GRANDE) {
+            null
+        } else {
+            val medidor = rememberTextMeasurer()
+            val densidad = LocalDensity.current
+            // La palabra más larga, con el relleno del botón. El giro y el ✓ van delante del texto.
+            fun necesita(texto: String, dibujo: Boolean = false) = with(densidad) {
+                texto.split(' ').maxOf { medidor.measure(it, StmType.cuerpoFuerte).size.width }.toDp().value + 42 + if (dibujo) 28 else 0
+            }
+            val delSi = listOfNotNull(necesita(accion), marcha?.let { necesita(haciendo, true) }, marcha?.let { necesita(hecho, true) }).max()
+            repartoDeBotones(necesita(cancelar), delSi, (ANCHO_DIALOGO - 2 * RELLENO_DIALOGO - 8).toFloat())
+        }
         val si = @Composable { m: Modifier ->
             Boton(if (marcha?.error == null) accion else stringResource(R.string.comun_reintentar), onConfirm, m, tipo, accion = marcha, cargando = haciendo, hecho = hecho)
         }
         val no = @Composable { m: Modifier -> Boton(cancelar, cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
-        if (apilados || LocalDensity.current.fontScale > LETRA_GRANDE) {
+        if (reparto == null) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 no(Modifier.fillMaxWidth())
                 si(Modifier.fillMaxWidth())
             }
         } else {
-            no(Modifier.weight(1f))
-            si(Modifier.weight(1f))
+            no(Modifier.weight(reparto.first))
+            si(Modifier.weight(reparto.second))
         }
     },
 ) {

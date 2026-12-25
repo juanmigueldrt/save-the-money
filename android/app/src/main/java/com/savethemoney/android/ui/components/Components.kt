@@ -100,6 +100,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -108,6 +109,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -124,6 +126,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.zIndex
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
@@ -159,7 +162,7 @@ import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.seVe
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
-import com.savethemoney.android.ui.panel.anuncia
+import com.savethemoney.android.ui.sinPartir
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -435,7 +438,9 @@ fun Btn(
     val lleno = marcha.hecho && kind != BtnKind.Text
     val fondo by recuerdaColor(if (lleno) t.lima else bg)
     val content = if (lleno) t.sobreLima else color ?: fg
-    val rotulo = if (marcha.carga) cargando else if (marcha.hecho) hecho else label
+    val dice = marcha.dice(cargando, hecho)
+    val rotulo = dice ?: label
+    LeeAlCambiar(dice)
     val h = if (large) 56.dp else 40.dp
     val shape = RoundedCornerShape(h / 2)
     val pad = when {
@@ -448,7 +453,6 @@ fun Btn(
         // Desactivado: todo al 40 %.
         modifier.alpha(if (enabled) 1f else 0.4f).encoge(fuente).heightIn(min = h).clip(shape).drawBehind { drawRect(fondo) }
             .let { if (kind == BtnKind.Outlined) it.border(1.dp, t.bordeControl, shape) else it }
-            .then(if (accion == null) Modifier else Modifier.anuncia(rotulo))
             .tap(enabled = enabled && marcha.libre, fuente = fuente, indicacion = Oscurece(shape, content), onClick = onClick?.let { toca -> { marcha.toca(toca) } })
             .padding(start = pad, end = if (icon != null && kind != BtnKind.Text) 24.dp else pad),
         horizontalArrangement = Arrangement.Center,
@@ -853,6 +857,10 @@ internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null):
 /** Compose avisa a TalkBack de los cambios cada 100 ms: soltar y volver a coger el foco antes no se notaría. */
 private const val SUELTA_FOCO_MS = 200L
 
+/** En dp. */
+internal const val ANCHO_DIALOGO = 312
+internal const val RELLENO_DIALOGO = 24
+
 /** Lleva el foco de TalkBack al campo, aunque ya tenga el del teclado: hay que soltarlo, y que se note, para que vuelva. */
 internal suspend fun FocusRequester.vuelve(foco: FocusManager) {
     foco.clearFocus()
@@ -1190,12 +1198,15 @@ fun BoxScope.StmDialog(
     val capa = recuerdaCapa(onDismiss, Movimiento.rapido())
     Velo(capa)
     val shape = StmShapes.tarjeta
+    // Al abrirse, TalkBack lee el título. En su propia ventana ya lee el de la ventana.
+    val ventana = LocalView.current.parent is DialogWindowProvider
     Column(
         // Con el teclado abierto, el diálogo se centra en lo que queda.
-        Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(312.dp).shadow(6.dp, shape).clip(shape)
+        Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(ANCHO_DIALOGO.dp).shadow(6.dp, shape).clip(shape)
             .background(Stm.colors.surfaceContainerHigh)
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(24.dp),
+            .then(if (ventana) Modifier else Modifier.semantics { paneTitle = title })
+            .padding(RELLENO_DIALOGO.dp),
         horizontalAlignment = if (icon != null) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         if (icon != null) {
@@ -1205,7 +1216,7 @@ fun BoxScope.StmDialog(
         Text(title, style = StmType.headlineSmall, color = Stm.colors.onSurface, textAlign = if (icon != null) TextAlign.Center else TextAlign.Start)
         if (text != null) {
             Spacer(Modifier.height(16.dp))
-            Text(text, Modifier.fillMaxWidth().semantics { contentDescription = leido(text) }, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
+            Text(sinPartir(text), Modifier.fillMaxWidth().semantics { contentDescription = leido(text) }, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
         }
         CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) {
             Column(Modifier.fillMaxWidth(), content = content)
