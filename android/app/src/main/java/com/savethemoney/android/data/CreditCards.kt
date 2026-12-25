@@ -184,7 +184,7 @@ data class CreditCardSummary(
     val pending: List<CardPayment> get() = payments.filter { !it.isPaid }
     val next: CardPayment? get() = pending.firstOrNull()
 
-    /** El pago de lo ya cerrado está apuntado: hasta el próximo cierre no hay nada que pagar. */
+    /** El pago de lo ya cerrado está apuntado: no hay nada que pagar. Vale hasta el día de ese cargo; después, sale el siguiente. */
     val isUpToDate: Boolean get() = payments.any { it.isPaid } && pending.none { !it.isEstimate && it.amount > 0 }
     val isOverAlert: Boolean get() = terms.alertPercent != null && usedFraction * 100 >= terms.alertPercent
 }
@@ -264,6 +264,17 @@ object CreditCardCalculator {
             amortization(-movement.amountMinor, plan.months, plan.rate).drop(paid).sumOf { it.principal }
         }
 
+        /** Lo que queda por pagar de lo cerrado hasta [statement], según el saldo. */
+        fun owedThrough(statement: LocalDate): Long {
+            val later = statements.filter { it.isAfter(statement) }.sumOf { chargesIn(it) }
+            // El pago de una cuota lleva su interés, y el saldo no lo tiene apuntado.
+            val interest = plans.sumOf { (plan, movement) ->
+                val billed = (monthsBetween(terms.statementClosing(movement.day), statement) + 1).coerceIn(0, plan.months)
+                amortization(-movement.amountMinor, plan.months, plan.rate).take(billed).sumOf { it.interest }
+            }
+            return -balance - later - deferredPending(statement.plusMonths(1)) + interest
+        }
+
         // Deuda con intereses: lo que se debe menos lo que aún no ha entrado en un extracto.
         val unbilled = statements.filter { !it.isBefore(openStatement) }.sumOf { chargesIn(it) }
         // La cuota sale de la deuda que había antes de pagarla: con la de después saldría más baja, y un pago corto la cubriría.
@@ -275,8 +286,9 @@ object CreditCardCalculator {
             val (fees, feeInterest) = installmentsDue(statement)
             val estimate = !statement.isBefore(openStatement)
             val already = paid.getValue(statement)
-            // Las cuotas se repiten de un mes a otro: que coincida el importe no dice de cuál es.
-            fun isPaid(amount: Long) = isExact && already.covers(amount, exact = !terms.paymentMode.isRevolving)
+            // Con cuota fija o pago mínimo queda deuda después de pagar: el saldo no dice de qué mes es un pago dudoso.
+            fun isPaid(amount: Long) = isExact &&
+                (amount in 1..already.sure || (!terms.paymentMode.isRevolving && already.covers(amount, owedThrough(statement))))
             if (!terms.paymentMode.isRevolving) {
                 val normal = if (statement.isAfter(openStatement)) 0 else max(0, chargesIn(statement))
                 CardPayment(terms.paymentDate(statement), statement, normal + fees, normal, fees, feeInterest, estimate, isPaid(normal + fees))
@@ -322,8 +334,11 @@ object CreditCardCalculator {
 
     /** Pagos de un extracto cerrado: los que [sure] suman son suyos; los de [doubtful] pueden ser del cargo anterior. */
     private class Paid(val sure: Long, val doubtful: List<Long>) {
-        /** Con [exact], también si uno dudoso es justo este cargo, solo o con lo seguro: otro importe puede ser el anterior. */
-        fun covers(amount: Long, exact: Boolean) = amount in 1..sure || (exact && amount > 0 && doubtful.any { it == amount || it + sure == amount })
+        /**
+         * Si uno dudoso es justo este cargo, solo o con lo seguro: otro importe puede ser el anterior. Si de lo cerrado aún se debe
+         * ([owed]) la mitad de ese pago o más, también era el anterior, del mismo importe.
+         */
+        fun covers(amount: Long, owed: Long) = amount > 0 && doubtful.any { (it == amount || it + sure == amount) && 2 * owed < it }
     }
 
     /**

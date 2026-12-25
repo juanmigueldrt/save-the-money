@@ -60,7 +60,7 @@ El cargo de un extracto cerrado está pagado cuando los pagos de la tarjeta (ing
 
 - Cuentan los pagos desde el cierre hasta 5 días después de su cargo, según los días que hayan pasado desde el cargo anterior:
   - Hasta el día 5 no cuentan: son de ese, pagado por adelantado o cobrado tarde por un fin de semana.
-  - Del día 6 al 20 pueden ser de ese, apuntado tarde. Pagando todo a fin de mes, solo cuenta el que es justo este cargo, solo o sumado a lo pagado desde el día 21. Con cuota fija o pago mínimo no cuentan, porque la cuota se repite.
+  - Del día 6 al 20 pueden ser de ese, apuntado tarde. Pagando todo a fin de mes, solo cuenta el que es justo este cargo, solo o sumado a lo pagado desde el día 21, y salvo que el saldo diga que de lo cerrado aún se debe la mitad de ese pago o más: entonces era del anterior, del mismo importe. Si falta por apuntar el pago de un cargo anterior, uno pagado pronto puede seguir por pagar. Queda un límite: con el mismo importe, el anterior apuntado en esos días y este pagado a medias por más de la mitad, sale pagado. Con cuota fija o pago mínimo no cuentan, porque la cuota se repite.
   - Desde el día 21 cuentan. Quien paga pronto otro importe lo sigue viendo por pagar.
 - Si suman menos, el cargo sigue por pagar entero. Con cuota fija o pago mínimo, la cuota sale de la deuda de antes de pagarla.
 - Un pago devuelto por el banco, apuntado en negativo, no quita el pago: entra en el cargo siguiente.

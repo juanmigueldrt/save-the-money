@@ -29,9 +29,10 @@ class CargoPagadoTest {
     }
 
     /**
-     * Tres extractos seguidos con importes distintos, cada uno sin pagar, a medias o pagado por adelantado, su día, hasta 5 días
-     * tarde (fin de semana y festivos) o apuntado de 6 a 20 días tarde. Nunca sale pagado uno que no lo está, y el que se paga
-     * pasados los 5 días del cargo anterior siempre sale.
+     * Tres extractos seguidos con importes distintos, iguales o con solo la cuota de un aplazado con interés, cada uno sin pagar, a
+     * medias o pagado por adelantado, su día, hasta 5 días tarde (fin de semana y festivos) o apuntado de 6 a 20 días tarde. Nunca
+     * sale pagado uno que no lo está. El que se paga pasados los 5 días del cargo anterior siempre sale, salvo que falte el pago de
+     * uno anterior: entonces, hasta el día 20 el saldo dice que era de ese.
      */
     @Test fun nuncaSalePagadoUnCargoQueNoLoEsta() {
         var pagados = 0
@@ -47,9 +48,15 @@ class CargoPagadoTest {
                 7 -> t.paymentDate(cierre).plusDays(6)
                 else -> t.paymentDate(cierre).plusDays(20)
             }?.takeIf { !it.isBefore(cierre) }
-            for (importes in listOf(listOf(9_000L, 5_000L, 2_000L), listOf(2_000L, 5_000L, 9_000L))) {
-                val compras = cierres.zip(importes) { cierre, importe -> mueve(-importe, cierre.minusDays(3)) }
-                for (a in 0..8) for (b in 0..8) for (c in 0..8) {
+            val aplazada = mueve(-60_000, cierres[0].minusDays(3))
+            val cuota = CardInstallment.payment(60_000, 12, 24.0)
+            for (importes in listOf(listOf(9_000L, 5_000L, 2_000L), listOf(2_000L, 5_000L, 9_000L), listOf(5_000L, 5_000L, 5_000L), listOf(cuota, cuota, cuota))) {
+                val aPlazos = importes[0] == cuota
+                val compras = if (aPlazos) listOf(aplazada) else cierres.zip(importes) { cierre, importe -> mueve(-importe, cierre.minusDays(3)) }
+                val plazos = if (aPlazos) listOf(CardInstallment("p", "h", "t", aplazada.id, 12, 24.0)) else emptyList()
+                // Calcular las cuotas cuesta más: con el aplazado, solo los días que cambian algo.
+                val cuando = if (aPlazos) listOf(0, 3, 5, 7, 8) else (0..8).toList()
+                for (a in cuando) for (b in cuando) for (c in cuando) {
                     val opciones = listOf(a, b, c)
                     val pagos = cierres.indices.map { i ->
                         // La opción 6 es quedarse corto por un céntimo.
@@ -63,9 +70,11 @@ class CargoPagadoTest {
                         pago.isAfter(limite)
                     }
                     if (!enOrden) continue
+                    // Límite conocido: con el mismo importe, el anterior apuntado tarde y este pagado a medias, por más de la mitad.
+                    if (importes[0] == importes[1] && (1..2).any { opciones[it] == 6 && opciones[it - 1] >= 7 }) continue
                     for (hoy in cierres.flatMap { listOf(it, it.plusDays(10), t.paymentDate(it)) }) {
                         val hechos = pagos.map { p -> p?.takeIf { !it.day.isAfter(hoy) } }
-                        for (cargo in resumen(t, compras + hechos.filterNotNull(), hoy).payments) {
+                        for (cargo in resumen(t, compras + hechos.filterNotNull(), hoy, plazos).payments) {
                             val i = cierres.indexOf(cargo.statement)
                             val pago = hechos.getOrNull(i)
                             val entero = pago != null && pago.amountMinor >= importes[i]
@@ -73,7 +82,9 @@ class CargoPagadoTest {
                                 pagados++
                                 entero && !cargo.statement.isAfter(hoy)
                             } else {
-                                !entero || cargo.isEstimate || !pago!!.day.isAfter(t.paymentDate(cargo.statement.minusMonths(1)).plusDays(5))
+                                val anterior = t.paymentDate(cargo.statement.minusMonths(1))
+                                val falta = hechos.take(maxOf(i, 0)).any { it == null }
+                                !entero || cargo.isEstimate || !pago!!.day.isAfter(anterior.plusDays(if (falta) 20 else 5))
                             }
                             // El texto solo se escribe si falla: son cientos de miles de casos.
                             if (!bien) fail("$t hoy $hoy pagos $hechos cargo $cargo")

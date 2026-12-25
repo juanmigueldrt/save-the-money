@@ -336,7 +336,8 @@ private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -
         // Con el pago apuntado ya no hace falta: se cierra, y «Deshacer» lo abre otra vez.
         if (s.isUpToDate) null else ({ Boton(stringResource(R.string.tarjeta_apuntar_el_pago), onPagar, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) }),
     )
-    if (cargo > 0 && falta > 0) Alerta(stringResource(R.string.tarjeta_no_llega_para_el_proximo_cargo), stringResource(R.string.tarjeta_faltan, Money.format(falta)), error = true)
+    // Recién pagado, el próximo cargo es el del extracto abierto: aún no se avisa.
+    if (!s.isUpToDate && cargo > 0 && falta > 0) Alerta(stringResource(R.string.tarjeta_no_llega_para_el_proximo_cargo), stringResource(R.string.tarjeta_faltan, Money.format(falta)), error = true)
     Ayuda(stringResource(R.string.tarjeta_el_pago_se_apunta_como), Iconos.info)
 }
 

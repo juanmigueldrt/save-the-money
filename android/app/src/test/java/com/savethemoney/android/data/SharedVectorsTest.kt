@@ -255,7 +255,11 @@ class SharedVectorsTest {
                 val category = if (it["payment"] != null) "transfer" else if (it["refund"] != null) "shopping" else null
                 Movement("m$i", "home", "card", category, it.str("day"), it.long("amount"), "Movimiento de prueba")
             }
-            val s = CreditCardCalculator.summary(terms, movements.sumOf { it.amountMinor }, movements, emptyList(), setOf("transfer"), v.date("today"))
+            // `movement` es la posición de la compra en `movements`.
+            val plans = v["installments"]?.jsonArray.orEmpty().mapIndexed { i, it ->
+                CardInstallment("plan$i", "home", "card", "m${it.int("movement")}", it.int("months"), it["rate"]!!.jsonPrimitive.double)
+            }
+            val s = CreditCardCalculator.summary(terms, movements.sumOf { it.amountMinor }, movements, plans, setOf("transfer"), v.date("today"))
             assertEquals(name, v["paid"]!!.jsonArray.map { it.jsonPrimitive.content }, s.payments.filter { it.isPaid }.map { it.due.toString() })
             val expected = v["pending"]!!.jsonArray.map { "${it.str("due")} ${it.long("amount")}" }
             assertEquals(name, expected, s.pending.take(expected.size).map { "${it.due} ${it.amount}" })
