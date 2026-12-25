@@ -31,6 +31,7 @@ import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -45,6 +46,7 @@ fun Pantalla02(nav: Nav) {
     var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    recuerdaCambios(name, user, password, repeat, accion = action)
     val form = SignUpForm(user, name, password, repeat)
     // Los avisos salen en cuanto se escribe en el campo, como en el diseño.
     val userIssue = if (user.isEmpty()) null else Username.parse(user).exceptionOrNull()?.message ?: action.falta("usuario", user)

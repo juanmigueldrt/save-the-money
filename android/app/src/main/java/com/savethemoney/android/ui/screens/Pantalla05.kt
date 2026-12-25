@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
+import com.savethemoney.android.ui.LocalSinGuardar
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
@@ -93,6 +94,7 @@ import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.menuAbierto
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -504,6 +506,7 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     var excluido by remember { mutableStateOf<Boolean?>(null) }
     var selector by remember { mutableStateOf<String?>(null) }
     var eligeFecha by remember { mutableStateOf(false) }
+    recuerdaCambios(cambiaFecha, fecha, cambiaCategoria, categoria, cambiaCuenta, cuenta, cambiaBeneficiario, beneficiario, anadir, quitar, revisado, excluido, accion = action)
     val edicion = MovementBulkEdit(
         bookedOn = if (cambiaFecha) fecha else null,
         categoryId = if (cambiaCategoria) Change.Set(categoria) else Change.Keep,
@@ -517,9 +520,11 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     val opcionesRevisado = listOf(null to noCambiar, true to stringResource(R.string.movimientos_marcar_revisados), false to stringResource(R.string.acciones_movimiento_marcar_sin_revisar))
     val opcionesExcluido = listOf(null to noCambiar, true to stringResource(R.string.movimientos_excluir), false to stringResource(R.string.movimientos_volver_a_contar))
     val usadas = MovementTags.all(movimientos)
-    BackHandler(onBack = cerrar)
+    val sinGuardar = LocalSinGuardar.current
+    val salir: () -> Unit = { sinGuardar?.sal(salir = cerrar) ?: cerrar() }
+    BackHandler(onBack = salir)
     StmScreen(
-        topBar = { CabeceraInterna(pluralStringResource(R.plurals.movimientos_editar_movimientos, movimientos.size, movimientos.size), cerrar) },
+        topBar = { CabeceraInterna(pluralStringResource(R.plurals.movimientos_editar_movimientos, movimientos.size, movimientos.size), salir) },
         bottomBar = {
             PieAccion(stringResource(R.string.comun_guardar), enabled = !edicion.isEmpty, accion = action) {
                 action.run {

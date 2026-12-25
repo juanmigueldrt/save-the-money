@@ -39,6 +39,7 @@ La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros 
 - Cada fila es de quien la creó (`created_by`) dentro de un hogar. RLS lo aplica en el servidor.
 - El usuario entra con nombre de usuario; el correo es sintético y no recibe mensajes (`supabase/config.toml`).
 - Las altas y los cambios de formularios van por funciones SQL idempotentes.
+- En Android, salir de un formulario con algo sin guardar pregunta antes. Lo hace `ui/SinGuardar.kt` para todos; cada formulario solo dice sus campos con `recuerdaCambios`, y `FormulariosTest` tiene la lista.
 - Un trabajo diario de `pg_cron` borra los datos de los miembros quitados cuando vence su plazo.
 
 ## Migraciones

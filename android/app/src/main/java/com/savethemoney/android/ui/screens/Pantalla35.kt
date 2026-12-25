@@ -39,6 +39,7 @@ import com.savethemoney.android.ui.movimiento.LO_ESCRITO
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.trasladoAMeta
 
@@ -56,6 +57,7 @@ fun Pantalla35(nav: Nav, goalId: String) {
     // Identificador de la aportación, uno por formulario: reintentarla con el mismo no la apunta dos veces.
     val idAportacion = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val action = rememberAction()
+    recuerdaCambios(amount, sacar, fecha, nota, accion = action)
     val viaje = LocalDinero.current
     val ahorro = goal.kind == GoalKind.Savings
     val resources = LocalResources.current

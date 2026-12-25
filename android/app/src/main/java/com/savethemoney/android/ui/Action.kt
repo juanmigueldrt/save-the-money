@@ -45,6 +45,10 @@ class Action(private val scope: CoroutineScope) {
     var hecho by mutableStateOf(false)
         private set
 
+    /** Cuántas veces se ha guardado. */
+    internal var guardados by mutableIntStateOf(0)
+        private set
+
     /** Si el último fallo no es de lo escrito: repetir lo mismo puede salir bien. */
     var repetible by mutableStateOf(false)
         private set
@@ -109,6 +113,7 @@ class Action(private val scope: CoroutineScope) {
     suspend fun yaEsta() {
         cierra = true
         hecho = true
+        guardados++
         delay(HECHO_MS)
     }
 
@@ -116,7 +121,7 @@ class Action(private val scope: CoroutineScope) {
     suspend fun cierra(nav: Nav, luego: () -> Unit = nav::back) {
         val aqui = nav.stack
         yaEsta()
-        if (nav.stack === aqui) luego()
+        if (nav.stack === aqui) nav.sinPreguntar(luego)
     }
 }
 
@@ -124,7 +129,7 @@ class Action(private val scope: CoroutineScope) {
 suspend fun Nav.trasGuardar(guarda: suspend () -> Unit, luego: () -> Unit = ::back) {
     val aqui = stack
     guarda()
-    if (stack === aqui) luego()
+    if (stack === aqui) sinPreguntar(luego)
 }
 
 /** Lo escrito no vale: no se guarda y se dice en su [campo], si es de uno. */

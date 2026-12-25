@@ -37,6 +37,7 @@ import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -63,11 +64,13 @@ import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Guardado
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.movimiento.bordeDeOpcion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -114,6 +117,7 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
     var eligeFecha by remember { mutableStateOf(false) }
     var renombra by rememberSaveable { mutableStateOf<Int?>(null) }
     val action = rememberAction()
+    recuerdaCambios(kind, nombre, importe, cadencia, empieza, personas, turnos, mio, accion = action, clave = base)
     val porTurnos = kind == CircleKind.Rotating
 
     /** La junta como quedaría ahora. */
@@ -157,6 +161,7 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
         overlay = renombra?.let { i ->
             {
                 var quien by rememberSaveable(i) { mutableStateOf(turnos[i]) }
+                val cambios = recuerdaCambios(quien, clave = i)
                 val cierra = { renombra = null }
                 val guarda: () -> Unit = {
                     if (quien.isNotBlank()) {
@@ -169,11 +174,12 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
                     actions = {
                         DosBotones(
                             Modifier.weight(1f),
-                            { Boton(stringResource(R.string.comun_cancelar), cierra, it, TipoBoton.Secundario) },
+                            { Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: cierra, it, TipoBoton.Secundario) },
                             { Boton(stringResource(R.string.comun_guardar), guarda, it, enabled = quien.isNotBlank()) },
                         )
                     },
                 ) {
+                    cambios.EnEstaCapa()
                     CampoNombre(
                         stringResource(R.string.comun_nombre), quien, { quien = it }, stringResource(R.string.juntas_no_se_avisa), null, Modifier.padding(top = 12.dp), foco = true, onDone = guarda,
                     )

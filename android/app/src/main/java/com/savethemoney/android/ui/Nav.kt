@@ -18,6 +18,9 @@ class Nav(stack: List<Route>) {
     var stack by mutableStateOf(stack)
         private set
 
+    /** Lo que hay escrito sin guardar: [go], [tab] y [back] preguntan antes de perderlo. */
+    val sinGuardar = SinGuardar()
+
     val current: Route get() = stack.last()
 
     /** El destino de la barra que hay abierto. */
@@ -32,7 +35,7 @@ class Nav(stack: List<Route>) {
         private set
 
     /** Abre una pantalla encima de la actual. */
-    fun go(route: Route) {
+    fun go(route: Route) = sinGuardar.sal {
         UltimoVisto.volviendo = false
         Guardado.olvida()
         lado = 1
@@ -41,10 +44,11 @@ class Nav(stack: List<Route>) {
     }
 
     /** Cambia de pestaña: la pila empieza en la raíz de esa pestaña. */
-    fun tab(tab: Tab) = reset(tab.route)
+    fun tab(tab: Tab) = sinGuardar.sal { reset(tab.route) }
 
-    /** Vacía la pila (p. ej. tras entrar o borrar datos). */
+    /** Vacía la pila (p. ej. tras entrar o borrar datos). No pregunta. */
     fun reset(route: Route) {
+        sinGuardar.deja()
         UltimoVisto.volviendo = false
         Guardado.olvida()
         lado = 0
@@ -54,10 +58,18 @@ class Nav(stack: List<Route>) {
 
     fun back() {
         if (stack.size <= 1) return
-        UltimoVisto.volviendo = true
-        lado = -1
-        tabAnterior = tab
-        stack = stack.dropLast(1)
+        sinGuardar.sal {
+            UltimoVisto.volviendo = true
+            lado = -1
+            tabAnterior = tab
+            stack = stack.dropLast(1)
+        }
+    }
+
+    /** Hace [salida] con lo escrito ya guardado, o cuando ya no hace falta: no pregunta. */
+    fun sinPreguntar(salida: () -> Unit) {
+        sinGuardar.deja()
+        salida()
     }
 
     val canGoBack: Boolean get() = stack.size > 1

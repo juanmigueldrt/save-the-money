@@ -32,7 +32,9 @@ import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -59,6 +61,7 @@ import com.savethemoney.android.ui.conVibracion
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -73,6 +76,7 @@ import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.cuandoVence
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -117,7 +121,8 @@ fun Pantalla54(nav: Nav, circleId: String) {
         }
     }
     val aviso: (@Composable () -> Unit)? = when {
-        action.error != null -> {
+        // Con la nota abierta, el fallo sale en ella.
+        action.error != null && capa != CapaJunta.Nota -> {
             { AvisoDeFallo(action) }
         }
         borrado != null -> {
@@ -178,9 +183,12 @@ fun Pantalla54(nav: Nav, circleId: String) {
                             action.cierra(nav)
                         }
                     }
-                    CapaJunta.Nota -> DialogoNota(junta, cierra) { texto ->
-                        capa = null
-                        action.run { modelo.save(junta.copy(note = texto)) }
+                    CapaJunta.Nota -> DialogoNota(junta, action, cierra) { texto ->
+                        action.run {
+                            modelo.save(junta.copy(note = texto))
+                            action.yaEsta()
+                            capa = null
+                        }
                     }
                     // Si el aporte se borra en otro dispositivo con su hoja abierta, la hoja se va con él.
                     is CapaJunta.Aporte -> p.contributions.firstOrNull { it.id == abierta.id }?.let { aporte ->
@@ -427,19 +435,21 @@ private fun TuNota(junta: SavingsCircle, onEditar: () -> Unit) = StmCard {
 }
 
 @Composable
-private fun BoxScope.DialogoNota(junta: SavingsCircle, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun BoxScope.DialogoNota(junta: SavingsCircle, action: Action, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(junta.note.orEmpty()) }
+    val cambios = recuerdaCambios(texto, accion = action)
     val fallo = if (texto.trim().length > SavingsCircle.MAX_NOTE) junta.copy(note = texto).issue else null
     StmDialog(
         stringResource(R.string.juntas_tu_nota), onDismiss = onDismiss,
         actions = {
             DosBotones(
                 Modifier.weight(1f),
-                { Boton(stringResource(R.string.comun_cancelar), onDismiss, it, TipoBoton.Secundario) },
-                { Boton(stringResource(R.string.comun_guardar), { onSave(texto) }, it, enabled = fallo == null) },
+                { Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: onDismiss, it, TipoBoton.Secundario) },
+                { Boton(stringResource(R.string.comun_guardar), { onSave(texto) }, it, enabled = fallo == null, accion = action) },
             )
         },
     ) {
-        CampoNombre(stringResource(R.string.juntas_tu_nota), texto, { texto = it }, stringResource(R.string.juntas_solo_la_ves_tu), fallo, Modifier.padding(top = 12.dp), foco = true, lineas = 6)
+        cambios.EnEstaCapa()
+        CampoNombre(stringResource(R.string.juntas_tu_nota), texto, { texto = it }, stringResource(R.string.juntas_solo_la_ves_tu), fallo ?: action.error, Modifier.padding(top = 12.dp), foco = true, lineas = 6)
     }
 }

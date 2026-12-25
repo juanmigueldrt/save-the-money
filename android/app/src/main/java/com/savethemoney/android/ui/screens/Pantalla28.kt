@@ -37,6 +37,7 @@ import com.savethemoney.android.data.MONTH_START_DAYS
 import com.savethemoney.android.data.MemberRole
 import com.savethemoney.android.data.RemovedHousehold
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -63,9 +64,11 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Dimens
@@ -291,6 +294,7 @@ private fun BoxScope.CapaDeHogar(abierta: EnHogar, hogar: Household, soloYo: Boo
 @Composable
 private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: String, action: Action, onDismiss: () -> Unit, onSave: suspend (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(inicial) }
+    val cambios = recuerdaCambios(texto, accion = action)
     val guarda: () -> Unit = {
         action.run {
             onSave(texto)
@@ -303,9 +307,12 @@ private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: S
         actions = {
             DosBotones(
                 Modifier.weight(1f),
-                { m -> Boton(stringResource(R.string.comun_cancelar), onDismiss, m, TipoBoton.Secundario) },
+                { m -> Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: onDismiss, m, TipoBoton.Secundario) },
                 { m -> Boton(stringResource(R.string.comun_guardar), guarda, m, accion = action, conTecla = true) },
             )
         },
-    ) { CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = { action.conTecla(guarda) }) }
+    ) {
+        cambios.EnEstaCapa()
+        CampoNombre(stringResource(R.string.comun_nombre), texto, { texto = it }, null, action.error, Modifier.padding(top = 12.dp), foco = true, onDone = { action.conTecla(guarda) })
+    }
 }

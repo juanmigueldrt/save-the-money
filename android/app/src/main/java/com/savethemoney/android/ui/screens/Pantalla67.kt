@@ -36,6 +36,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.trasladoDeOperacion
 import java.math.BigDecimal
@@ -61,6 +62,7 @@ fun Pantalla67(nav: Nav, holdingId: String) {
     var idCompra by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var eligeCuenta by rememberSaveable { mutableStateOf(false) }
     var eligeFecha by remember { mutableStateOf(false) }
+    recuerdaCambios(porCantidad, escrito, comision, cuenta, fecha, repetir, accion = action, clave = idCompra)
     val tasa = if (comision.isBlank()) BigDecimal.ZERO else parseDecimal(comision, maxFractionDigits = 3)
     val calculo = tasa?.let { t ->
         if (porCantidad) parseDecimal(escrito)?.let { BuyQuote.byQuantity(it, h.price, t) } else Money.entered(escrito)?.let { BuyQuote.byAmount(it, h.price, t) }

@@ -36,6 +36,7 @@ import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.monthEndBalances
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -76,6 +77,7 @@ import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.menuAbierto
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -260,10 +262,12 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
     val resources = LocalResources.current
     val actual = finance.balance(account)
     var real by rememberSaveable { mutableStateOf("") }
+    val cambios = recuerdaCambios(real, accion = action)
     // Uno por saldo de partida: si se pierde la respuesta, repetirlo sigue siendo el mismo ajuste.
     val id = rememberSaveable(actual) { UUID.randomUUID().toString() }
     val diferencia = Money.entered(real)?.let { it - actual }
     Hoja(stringResource(R.string.cuenta_actualizar_saldo), cerrar) {
+        cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: cerrar
         FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.format(actual)) }
         CampoNombre(stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, action.falta("saldo", real), foco = true, dinero = true, cuentas = true)
@@ -285,7 +289,9 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
 @Composable
 private fun BoxScope.HojaIncluye(finance: FinanceModel, account: Account, action: Action, contestada: MutableState<Contestada?>, cerrar: () -> Unit) {
     var elegido by rememberSaveable { mutableStateOf(account.investmentBalance) }
+    val cambios = recuerdaCambios(elegido, accion = action)
     Hoja(stringResource(R.string.cuenta_que_incluye_el_saldo), cerrar, "${account.name} · ${Money.format(finance.balance(account))}") {
+        cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: cerrar
         Column(Modifier.selectableGroup()) {
             OpcionIncluye(R.string.patrimonio_si_todo, R.string.cuenta_todo_detalle, elegido == InvestmentBalance.Everything) { elegido = InvestmentBalance.Everything }

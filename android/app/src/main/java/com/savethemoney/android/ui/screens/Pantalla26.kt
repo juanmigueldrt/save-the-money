@@ -31,6 +31,7 @@ import com.savethemoney.android.data.Region
 import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.InvestmentModel
 import com.savethemoney.android.ui.LocalSession
@@ -61,6 +62,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -221,7 +223,9 @@ private fun BoxScope.HojaPrecio(h: Holding, inv: InvestmentModel, hoy: LocalDate
     var precio by rememberSaveable { mutableStateOf(h.price.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var fecha by rememberSaveable { mutableStateOf(hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
+    val cambios = recuerdaCambios(precio, fecha, accion = action)
     Hoja(stringResource(R.string.apuntar_precio_apuntar_precio), onDismiss) {
+        cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: onDismiss
         CampoNumero(stringResource(R.string.apuntar_precio_precio_por_participacion), precio, { precio = it }, null, h.currency, foco = true, error = action.falta("precio", precio))
         FilaElegir(stringResource(R.string.comun_fecha), Fechas.largo(fecha, hoy), lado = 0.dp) { eligeFecha = true }

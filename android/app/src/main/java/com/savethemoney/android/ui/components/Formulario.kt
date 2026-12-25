@@ -386,14 +386,14 @@ private const val VER_TIC_MS = 160L
  * [onConfirm], la pregunta sigue abierta mientras tanto: dice [haciendo] y [hecho] y, si falla, el motivo, con «Reintentar».
  */
 @Composable
-fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, marcha: Action? = null, haciendo: String = stringResource(R.string.comun_borrando), hecho: String = stringResource(R.string.comun_borrado), onConfirm: () -> Unit) = StmDialog(
+fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, marcha: Action? = null, haciendo: String = stringResource(R.string.comun_borrando), hecho: String = stringResource(R.string.comun_borrado), cancelar: String = stringResource(R.string.comun_cancelar), onConfirm: () -> Unit) = StmDialog(
     titulo, texto, onDismiss = onDismiss,
     actions = {
         val cierra = LocalCierraCapa.current ?: onDismiss
         val si = @Composable { m: Modifier ->
             Boton(if (marcha?.error == null) accion else stringResource(R.string.comun_reintentar), onConfirm, m, tipo, accion = marcha, cargando = haciendo, hecho = hecho)
         }
-        val no = @Composable { m: Modifier -> Boton(stringResource(R.string.comun_cancelar), cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
+        val no = @Composable { m: Modifier -> Boton(cancelar, cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
         if (LocalDensity.current.fontScale > LETRA_GRANDE) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 no(Modifier.fillMaxWidth())

@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -51,6 +52,7 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     var predeterminada by rememberSaveable { mutableStateOf(editando?.isDefault ?: false) }
     var patrimonio by rememberSaveable { mutableStateOf(editando?.includeInNetWorth ?: true) }
     val action = rememberAction()
+    recuerdaCambios(nombre, tipo, saldo, predeterminada, patrimonio, accion = action)
     // Identificador de la cuenta nueva, uno por formulario: reintentar el alta con el mismo no crea otra.
     val idCuenta = rememberSaveable { UUID.randomUUID().toString() }
     // Una tarjeta ya creada no puede cambiar de tipo (el servidor también lo rechaza).

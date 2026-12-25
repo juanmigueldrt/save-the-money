@@ -43,6 +43,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -63,6 +64,7 @@ fun Pantalla03(nav: Nav) {
     val propuesto = if (persona.isEmpty()) "" else stringResource(R.string.tu_hogar_casa_de, persona)
     var nombre by rememberSaveable { mutableStateOf(propuesto) }
     var code by rememberSaveable { mutableStateOf(session.pendingInvite?.value.orEmpty()) }
+    recuerdaCambios(nombre, code.takeIf { it != session.pendingInvite?.value })
     val parsed = InviteCode.parse(code)
     DisposableEffect(session) { onDispose { session.forgetAccountResult() } }
     // El del QR o el de un enlace que llega con la pantalla ya abierta.

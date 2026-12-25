@@ -72,6 +72,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.anuncia
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -119,6 +120,7 @@ fun Pantalla15(nav: Nav, deCero: Boolean = false) {
     LaunchedEffect(Unit) { if (!budgets.isLoaded) budgets.load() }
     // Hasta que llega lo guardado no se puede editar: se escribiría encima de un presupuesto que ya existe.
     if (!budgets.isLoaded) return SinCargar(stringResource(R.string.presupuesto_editar_presupuesto), budgets, action, nav)
+    recuerdaCambios(income, partes, limites.filterValues { it.isNotBlank() }.toSortedMap(), arrastre, aviso, accion = action, clave = inicial.period to budgets.isLoaded)
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.presupuesto_editar_presupuesto), nav::back) },
         bottomBar = { PieAccion(stringResource(R.string.comun_guardar), enabled = suma == 100, accion = action, onClick = ::guardar) },

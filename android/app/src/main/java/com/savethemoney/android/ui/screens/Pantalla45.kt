@@ -46,6 +46,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -75,6 +76,7 @@ fun Pantalla45(nav: Nav, extraId: String?) {
     var eligeFecha by remember { mutableStateOf<String?>(null) }
     var selector by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf(false) }
+    recuerdaCambios(nombre, limite, desde, conFin, hasta, categorias.sorted(), cuentas.sorted(), favorito, accion = action)
     val resources = LocalResources.current
     // Los campos se comprueban en el orden en que se ven: se avisa del primero.
     val guardar = {

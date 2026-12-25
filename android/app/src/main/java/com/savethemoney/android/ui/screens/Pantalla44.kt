@@ -38,6 +38,7 @@ import com.savethemoney.android.ui.components.eligeOpcion
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -63,6 +64,7 @@ fun Pantalla44(nav: Nav) {
     var dia2 by rememberSaveable { mutableStateOf(actual.day2 ?: maxOf(15, actual.day1 + 1)) }
     var ancla by rememberSaveable { mutableStateOf(actual.anchor ?: hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
+    recuerdaCambios(frecuencia, dia1, dia2, ancla, accion = action)
     val schedule = PaySchedule(
         frecuencia, dia1, if (frecuencia == PayFrequency.TwiceMonthly) dia2 else null, if (frecuencia.usesAnchor) ancla else null,
     )

@@ -1960,4 +1960,10 @@
         <item quantity="many">%1$d widgets</item>
         <item quantity="other">%1$d widgets</item>
     </plurals>
+
+    <!-- sin_guardar -->
+    <string name="sin_guardar_salir_sin_guardar">¿Salir sin guardar?</string>
+    <string name="sin_guardar_se_pierde">Se pierde lo que no has guardado.</string>
+    <string name="sin_guardar_seguir_aqui">Seguir aquí</string>
+    <string name="sin_guardar_salir">Salir</string>
 </resources>

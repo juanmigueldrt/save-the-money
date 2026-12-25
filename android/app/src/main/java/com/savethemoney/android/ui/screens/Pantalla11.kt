@@ -35,6 +35,7 @@ import com.savethemoney.android.data.TransferDraft
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.CreditCardModel
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
@@ -76,6 +77,7 @@ import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.resultado
 import com.savethemoney.android.ui.theme.Stm
@@ -384,11 +386,13 @@ private fun BoxScope.HojaPago(
     var desde by rememberSaveable { mutableStateOf(s?.terms?.payFromAccountId?.takeIf { origen -> cuentas.any { it.id == origen } }) }
     var eligeCuenta by rememberSaveable { mutableStateOf(false) }
     var eligeDia by remember { mutableStateOf(false) }
+    val cambios = recuerdaCambios(importe, dia, desde, accion = action)
     if (eligeCuenta) {
         HojaElegir(stringResource(R.string.movimientos_desde_2), cuentas.map { a -> Eleccion(a.name, a.id == desde) { desde = a.id } }) { eligeCuenta = false }
         return
     }
     Hoja(stringResource(R.string.tarjeta_pago_de_la_tarjeta), onDismiss) {
+        cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: onDismiss
         CampoNombre(stringResource(R.string.comun_importe), importe, { importe = it }, if (proximo == null) null else stringResource(R.string.tarjeta_es_el_proximo_cargo), action.falta("importe", importe), dinero = true)
         Column {
@@ -408,7 +412,12 @@ private fun BoxScope.HojaPago(
                     dinero.oQuieta {
                         // Si lo guardado es otro pago, no hay ✓: se cierra y el aviso lo cuenta.
                         val anterior = pago.apunta(finance, origen, cuenta, dia, valor)
-                        if (anterior != null) onYaGuardado(anterior) else action.yaEsta()
+                        if (anterior != null) {
+                            cambios.deja()
+                            onYaGuardado(anterior)
+                        } else {
+                            action.yaEsta()
+                        }
                         cierra()
                         // Desde otra cuenta no hay de dónde salga: la de la pantalla es la de las condiciones.
                         if (anterior == null && origen == s?.terms?.payFromAccountId) {

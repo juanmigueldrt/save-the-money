@@ -34,6 +34,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -52,6 +53,7 @@ fun Pantalla38(nav: Nav) {
     var nota by rememberSaveable { mutableStateOf("") }
     var eligeFecha by remember { mutableStateOf(false) }
     val action = rememberAction()
+    recuerdaCambios(score, escala, proveedor, fecha, nota, accion = action)
     val resources = LocalResources.current
 
     fun guardar() = action.run {

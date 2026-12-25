@@ -90,6 +90,7 @@ import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.Bloqueo
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
@@ -116,6 +117,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.movimiento.sinToques
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
 import com.savethemoney.android.ui.theme.Dimens
@@ -493,15 +495,17 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
 @Composable
 fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var nombre by rememberSaveable { mutableStateOf(inicial) }
+    val cambios = recuerdaCambios(nombre)
     val fallo = Dashboard.nameIssue(nombre)
     val guarda: () -> Unit = { if (fallo == null && !ocupado) onSave(nombre) }
     StmDialog(
         stringResource(R.string.panel_cambiar_nombre), stringResource(R.string.panel_solo_lo_ves_tu), onDismiss = onDismiss,
         actions = {
-            Boton(stringResource(R.string.comun_cancelar), onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
+            Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
             Boton(stringResource(R.string.comun_guardar), guarda, Modifier.weight(1f), enabled = fallo == null && !ocupado)
         },
     ) {
+        cambios.EnEstaCapa()
         CampoNombre(stringResource(R.string.panel_nombre_del_panel), nombre, { nombre = it }, null, error ?: fallo, Modifier.padding(top = 12.dp), foco = true, onDone = guarda)
     }
 }

@@ -31,6 +31,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.trasladoDeOperacion
 import java.util.UUID
@@ -52,6 +53,7 @@ fun Pantalla41(nav: Nav, holdingId: String) {
     // Uno por formulario: reintentar tras un fallo no duplica la venta.
     val idVenta = rememberSaveable { UUID.randomUUID().toString() }
     val action = rememberAction()
+    recuerdaCambios(cantidad, precio, comision, fecha, cuenta, accion = action)
     val viaje = LocalDinero.current
     val resources = LocalResources.current
 

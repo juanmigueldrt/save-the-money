@@ -138,6 +138,7 @@ import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.LocalCapa
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.LocalPaso
 import com.savethemoney.android.ui.movimiento.Medida
@@ -1143,7 +1144,7 @@ fun BoxScope.BottomSheet(
                 }
             }
         }
-        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) { content() }
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) { content() }
     }
 }
 
@@ -1203,9 +1204,9 @@ fun BoxScope.StmDialog(
             Spacer(Modifier.height(16.dp))
             Text(text, Modifier.fillMaxWidth(), style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
         }
-        Column(Modifier.fillMaxWidth(), content = content)
-        Spacer(Modifier.height(24.dp))
-        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) {
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) {
+            Column(Modifier.fillMaxWidth(), content = content)
+            Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = actions)
         }
     }
