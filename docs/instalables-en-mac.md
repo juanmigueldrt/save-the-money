@@ -15,7 +15,7 @@
 Abre Terminal en el Mac, conecta el iPhone por cable, desbloquéalo y pega esto:
 
 ```sh
-c=0bc4794a437c68d623fc1d60d2bc5f7bba999915; s=7d7d820d2a0ec5b5ea527a0156ee7ae495e04da545c201de1055de98120fffdd; d=$(mktemp -d) &&
+c=6e4b14f2d071b8457418e94ce6b9f86c17ea3b7a; s=576d90e7f3d78f02bb9184221094b905de8ca621da121ff7d002c011a6c3d5af; d=$(mktemp -d) &&
 curl -fsSL "https://raw.githubusercontent.com/juanmigueldrt/save-the-money/$c/tools/mac/empaquetar.sh" -o "$d/empaquetar.sh" &&
 echo "$s  $d/empaquetar.sh" | shasum -a 256 -c - && /bin/bash "$d/empaquetar.sh"
 ```
@@ -50,16 +50,18 @@ El programa lee de las preferencias de Xcode qué cuenta tienes. Si no la encuen
 
 ## Qué toca y qué no
 
-- Trabaja en `~/Library/SaveTheMoney-instalables`, con su propia copia de `main`. Si un corte la estropea, la vuelve a bajar. Sólo borra dentro de esa carpeta, y en Descargas sólo sus propios archivos a medias.
+- Trabaja en `~/Library/SaveTheMoney-instalables`, con su propia copia de `main`. Si la bajada falla con una copia anterior, por ejemplo tras un corte de luz, la borra y la baja de cero una vez. Si vuelve a fallar, para con lo que dice git. Sólo borra dentro de esa carpeta, y en Descargas sólo sus propios archivos a medias.
 - De tu copia del proyecto sólo lee `Config/Secrets.xcconfig`. No la cambia. Si tu carpeta personal es un repositorio de git, tampoco la toca.
 - No enseña la clave. Si lo que contestas es una URL local o vacía, para y lo dice: la app no sale en modo demostración sin avisar.
 - **Identificador.** Si tu `Secrets.xcconfig` tiene un `STM_BUNDLE_ID` tuyo, usa ese. Si no, crea uno la primera vez y lo guarda. Así cada versión se instala encima de la anterior.
-- **Número.** Cada vez sube en uno (`CURRENT_PROJECT_VERSION`). La versión (`MARKETING_VERSION`) es la de `project.yml`.
+- **Número.** Cada vez sube en uno (`CURRENT_PROJECT_VERSION`), desde el más alto que haya en `Descargas/Save the Money`, aunque se borre la carpeta de trabajo. Nunca sustituye un archivo que ya esté. La versión (`MARKETING_VERSION`) es la de `project.yml`.
 - Si lo cortas, para lo que esté compilando y no deja nada a medias. La vez siguiente empieza de cero.
+- El DMG va a Descargas en cuanto está hecho, antes de empezar con el iPhone. Si no se puede copiar, dice por qué (sin permiso, sin espacio, ya hay uno con ese nombre) y dónde ha quedado.
+- Los pasos con el iPhone tienen tope: buscarlo, 1 minuto; compilar, 30; instalar, 10. Si el iPhone está bloqueado y no responde, compila sin él e instala lo que pueda. Al final te pide que lo desbloquees y repitas.
 
 ## Para quien programa
 
-`tools/mac/empaquetar-simulado.sh` prueba el programa en Linux, con las herramientas de Apple simuladas. Cubre las cuentas gratuita, de pago, de tipo desconocido y no encontrada, un corte a mitad de cada paso, falta de espacio, la configuración de la nube, el turno compartido con `probar.sh` y una carpeta personal que es un repositorio. Con `BASH_PRUEBA=<ruta>` usa otro bash, por ejemplo el 3.2.
+`tools/mac/empaquetar-simulado.sh` prueba el programa en Linux, con las herramientas de Apple simuladas. Cubre las cuentas gratuita, de pago, de tipo desconocido y no encontrada, un corte a mitad de cada paso, una copia con `index.lock`, un iPhone que no responde, Descargas sin permiso o sin espacio, el número tras borrar la carpeta de trabajo, falta de espacio, la configuración de la nube, el turno compartido con `probar.sh` y una carpeta personal que es un repositorio. Con `BASH_PRUEBA=<ruta>` usa otro bash, por ejemplo el 3.2.
 
 No está comprobado en un Mac de verdad:
 
