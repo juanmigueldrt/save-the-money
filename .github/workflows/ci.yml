@@ -55,6 +55,9 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.0.0
+      # ORC-497: la prueba del cambio de día lleva una copia de testdata/vectors/day_change.json.
+      - name: Copia del vector del cambio de día
+        run: python3 tools/vector_cambio_de_dia.py --check
       # Base de datos, auth, PostgREST y Kong: lo justo para probar la API REST como la usan las apps.
       - run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: supabase test db
