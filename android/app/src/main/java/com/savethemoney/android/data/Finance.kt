@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.sign
 
 // Finance.swift y FinanceService de STMCore, con los mismos nombres de columna que Supabase.
 
@@ -876,6 +877,11 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         movements[i] = movement.copy(
             description = movement.description.trim(), payee = Payee.clean(movement.payee), updatedAt = nextVersion(), transferId = transferId,
         )
+        // Como el disparador del servidor (ORC-465): el cargo que paga sigue a su importe.
+        charges.replaceAll { charge ->
+            val paid = if (charge.transactionId == movement.id) withMovementAmount(charge) else charge
+            if (paid == charge) charge else paid.copy(updatedAt = nextVersion())
+        }
         return movements[i]
     }
 
@@ -1197,6 +1203,20 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
 
     private val charges = mutableListOf<RecurringCharge>()
 
+    /** El importe previsto de cada cargo, como `expected_minor` en el servidor (ORC-465). */
+    private val expected = mutableMapOf<String, Long>()
+
+    /**
+     * Como el disparador del servidor (ORC-465): un cargo pagado lleva el importe de su movimiento si tiene el mismo signo que
+     * el previsto; si no, el previsto.
+     */
+    private fun withMovementAmount(charge: RecurringCharge): RecurringCharge {
+        if (charge.status != ChargeStatus.Confirmed || charge.transactionId == null) return charge
+        val paid = movements.firstOrNull { it.id == charge.transactionId }?.amountMinor ?: return charge
+        val planned = expected[charge.id] ?: charge.amountMinor
+        return charge.copy(amountMinor = if (paid.sign == planned.sign) paid else planned)
+    }
+
     override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
         val mine = mine(householdId)
         return charges.filter { it.householdId == householdId && mine(it.id) }.sortedByDescending { it.dueOn }
@@ -1212,7 +1232,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         return charges.distinctBy { it.seriesId to it.dueOn }
             .filter { new -> this.charges.none { it.seriesId == new.seriesId && it.dueOn == new.dueOn } }
             .map { it.copy(id = id(), status = ChargeStatus.Pending, transactionId = null, updatedAt = nextVersion()) }
-            .onEach { creators[it.id] = users.getValue(it.householdId) }
+            .onEach {
+                creators[it.id] = users.getValue(it.householdId)
+                expected[it.id] = it.amountMinor
+            }
             .also { this.charges += it }
     }
 
@@ -1228,15 +1251,18 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             creators[it.id] = user
         }
         // Como el servidor: confirmarlo cambia la fila, y con ella su versión.
-        charges[i] = charges[i].copy(
-            status = ChargeStatus.Confirmed, transactionId = movement.id, amountMinor = movement.amountMinor, updatedAt = nextVersion(),
+        charges[i] = withMovementAmount(
+            charges[i].copy(status = ChargeStatus.Confirmed, transactionId = movement.id, amountMinor = movement.amountMinor, updatedAt = nextVersion()),
         )
         return movement
     }
 
     override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?): RecurringCharge {
         val stored = requireCurrent(charges.firstOrNull { it.id == charge.id }, charge.id, { it.householdId }, { it.updatedAt }, charge.updatedAt)
-        val saved = stored.copy(status = status, transactionId = if (status == ChargeStatus.Pending) null else transactionId, updatedAt = nextVersion())
+        val changed = stored.copy(status = status, transactionId = if (status == ChargeStatus.Pending) null else transactionId, updatedAt = nextVersion())
+        // Al volver a «por pagar», el previsto; pagado, el de su movimiento.
+        val back = status == ChargeStatus.Pending && !stored.isPending
+        val saved = withMovementAmount(if (back) changed.copy(amountMinor = expected[stored.id] ?: stored.amountMinor) else changed)
         charges.replaceAll { if (it.id == saved.id) saved else it }
         return saved
     }
