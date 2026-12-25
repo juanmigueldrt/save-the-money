@@ -75,11 +75,13 @@ fun Pantalla67(nav: Nav, holdingId: String) {
         // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
         val mensual = if (repetir) InvestmentPlan(compra.id, h.householdId, h.id, cuenta, c.amount, startsOn = fecha.plusMonths(1).toString()) else null
         val completa = finance.addTrade(compra, cargo, mensual)
-        // La compra ya está entera: si lo que queda falla, la pantalla sigue abierta pero no la repite.
         idCompra = UUID.randomUUID().toString()
-        escrito = ""
-        repetir = false
-        if (!completa) noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
+        if (!completa) {
+            // La compra ya está entera: la pantalla sigue abierta pero no la repite. Si se cierra, se va con lo escrito a la vista.
+            escrito = ""
+            repetir = false
+            noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
+        }
         action.cierraConDinero(nav, finance, viaje, trasladoDeOperacion(compra, h.currency))
     }
 

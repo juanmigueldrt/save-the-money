@@ -169,10 +169,14 @@ fun Pantalla11(nav: Nav, cardId: String?) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                resumen != null -> Detalle(cuenta, alLlegar(resumen), finance, nav) {
-                    action.error = null
-                    yaGuardado = null
-                    encima = Encima.Pago
+                resumen != null -> {
+                    // A la vez: el saldo nuevo con el cargo que se acaba de pagar diría que no llega.
+                    val (visto, saldo) = alLlegar(resumen to finance.account(resumen.terms.payFromAccountId)?.let(finance::balance))
+                    Detalle(cuenta, visto, saldo, finance, nav) {
+                        action.error = null
+                        yaGuardado = null
+                        encima = Encima.Pago
+                    }
                 }
                 !cards.isLoaded -> TarjetasSinCargar(finance)
                 else -> EstadoPantalla(
@@ -206,7 +210,7 @@ private fun rememberTarjeta(id: String?, cards: CreditCardModel, ocupado: Boolea
 }
 
 @Composable
-private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel, nav: Nav, onPagar: () -> Unit) {
+private fun Detalle(cuenta: Account, s: CreditCardSummary, saldo: Long?, finance: FinanceModel, nav: Nav, onPagar: () -> Unit) {
     val resources = LocalResources.current
     val proximo = s.next
     val cierre = stringResource(R.string.tarjeta_el_extracto_se_cierra, fechaLarga(s.openStatement, resources))
@@ -230,7 +234,7 @@ private fun Detalle(cuenta: Account, s: CreditCardSummary, finance: FinanceModel
     Cargos(s)
     if (s.terms.paymentMode.isRevolving) CosteDeAplazar(s)
     Plazos(cuenta, s, finance, nav)
-    PagaDesde(s, finance, onPagar)
+    PagaDesde(s, saldo, finance, onPagar)
     ExtractoAbierto(cuenta, s, finance, nav)
 }
 
@@ -318,10 +322,10 @@ private fun Plazos(cuenta: Account, s: CreditCardSummary, finance: FinanceModel,
     }
 }
 
+/** [saldo], el de la cuenta de la que se paga. */
 @Composable
-private fun PagaDesde(s: CreditCardSummary, finance: FinanceModel, onPagar: () -> Unit) {
+private fun PagaDesde(s: CreditCardSummary, saldo: Long?, finance: FinanceModel, onPagar: () -> Unit) {
     val origen = finance.account(s.terms.payFromAccountId)
-    val saldo = origen?.let(finance::balance)
     val cargo = s.next?.amount ?: 0
     val falta = if (saldo == null) 0 else cargo - saldo
     Grupo(
