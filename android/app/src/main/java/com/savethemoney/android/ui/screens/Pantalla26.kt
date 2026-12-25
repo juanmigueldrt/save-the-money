@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.ChartRange
@@ -129,7 +128,7 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
                             stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
                             detalle = Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
                             cifra = {
-                                Text(dinero(abs(op.cashImpact), h.currency), Modifier.sitioDelDinero(Cifras.operacion(op.id)), style = StmType.cuerpoFuerte, color = Stm.tokens.texto, textAlign = TextAlign.End)
+                                Text(dinero(abs(op.cashImpact), h.currency), Modifier.sitioDelDinero(Cifras.operacion(op.id)), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
                             },
                         ) { borrando = op }
                     }
