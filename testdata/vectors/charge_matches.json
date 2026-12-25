@@ -1,0 +1,420 @@
+{
+  "_source": "Worked out by hand from ORC-457. Same account (unless the payment has none), same sign and at most 5 days apart. For each movement, look at which payments its text (description and payee) names: the ones with most of their words in it and, on a tie, those with a similar amount (same sign, up to 25 % off). The same amount matches unless the movement names another payment of a similar amount and not this one. A similar amount only matches if it names this payment and no other. If several movements fit: the one naming the payment, then the closest day, then the earlier one. Exact amounts are handed out first for every payment and similar ones afterwards, by due date and then by name. When in doubt there is no match and the payment stays unconfirmed. Payments looked at: not archived and not ended more than 5 days before the movement, with or without a pending charge; also archived ones with a pending charge at most 5 days from the movement; plus always the one being matched; counted per payment, not per charge. Words: both texts are folded (no accents, lower case) and split on anything that is not a letter or digit; under 3 letters do not count, and neither do payment words made only of digits or in ignoredWords. Two words are the same if equal, with the plural «s» or «es» on either side, or if the payment word has 6 letters or more and the movement word starts with it. In «vectors» the movement is one day after the charge. In «several», matches lists [payment, movement] by position and the rest stay unconfirmed. Optional fields of a payment: account («a» by default, null for none), pending (false: no charge yet), ends, archived, series (same label: two charges of one payment). Of a movement: account. reserved lists [movement, payment]: that movement can only go back to that payment. Integer cents. Invented data.",
+  "ignoredWords": [
+    "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde",
+    "hasta", "entre", "sobre", "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura",
+    "facturas", "adeudo", "adeudos", "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales", "compra",
+    "compras", "tarjeta", "tarjetas", "transferencia", "transferencias", "bizum", "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre", "ene", "feb", "mar", "abr", "may",
+    "jun", "jul", "ago", "sep", "sept", "oct", "nov", "dic", "mes", "meses", "ano", "anos",
+    "trimestre", "trimestres", "trimestral", "trimestrales", "semestre", "semestres", "semestral", "semestrales", "anualidad", "anualidades", "movil", "moviles",
+    "tarj", "transf", "internet", "online", "com", "www"
+  ],
+  "vectors": [
+    {"payment": "Comunidad de propietarios del portal", "amount": -98765, "movement": "Reparación de la caldera del edificio", "movementAmount": -123456, "matches": false},
+    {"payment": "Gas", "amount": -6000, "movement": "Gasolinera Norte", "movementAmount": -5500, "matches": false},
+    {"payment": "Recibo de la luz", "amount": -6000, "movement": "RECIBO AGUA", "movementAmount": -5500, "matches": false},
+    {"payment": "Plataforma vídeo", "amount": -1299, "movement": "PLATAFORMA VIDEO SL", "movementAmount": -1399, "matches": true},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIOS NORTE", "movementAmount": -3200, "matches": true},
+    {"payment": "Plataforma vídeo", "amount": -1299, "movement": "COMPRA", "movementAmount": -1299, "matches": true},
+    {"payment": "Clases de inglés", "amount": -4000, "movement": "CLASE 12/2026", "movementAmount": -4200, "matches": true},
+    {"payment": "Alquileres", "amount": -70000, "movement": "ALQUILER DICIEMBRE", "movementAmount": -71000, "matches": true},
+    {"payment": "Recibo de la luz", "amount": -6000, "movement": "RECIBO LUZ-DICIEMBRE", "movementAmount": -5500, "matches": true},
+    {"payment": "Gas", "amount": -6000, "movement": "ADEUDO", "payee": "Gas Norte", "movementAmount": -5500, "matches": true},
+    {"payment": "Cuota mensual", "amount": -3000, "movement": "CUOTA MENSUAL", "movementAmount": -3200, "matches": false},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -3751, "matches": false},
+    {"payment": "Matrícula 2026", "amount": -30000, "movement": "RECIBO SEGURO 2026", "movementAmount": -28000, "matches": false},
+    {"payment": "Tarjeta de transporte", "amount": -2000, "movement": "COMPRA TARJETA 1234 SUPERMERCADO", "movementAmount": -2200, "matches": false},
+    {"payment": "Matrícula septiembre", "amount": -30000, "movement": "RECIBO AGUA SEPTIEMBRE", "movementAmount": -28000, "matches": false},
+    {"payment": "Gas", "amount": -6000, "movement": "TALLER GA 1234", "movementAmount": -5500, "matches": false},
+    {"payment": "Móvil", "amount": -2000, "movement": "PAGO MOVIL EN MERCADO CENTRAL", "movementAmount": -2100, "matches": false},
+    {"payment": "Internet", "amount": -3000, "movement": "COMPRA INTERNET EN ROPA NORTE", "movementAmount": -2800, "matches": false},
+    {"payment": "Dominio.com", "amount": -1200, "movement": "LIBROS.COM", "movementAmount": -1100, "matches": false},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -3750, "matches": true},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -2250, "matches": true},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE", "movementAmount": -2249, "matches": false},
+    {"payment": "Plataforma vídeo", "amount": -1299, "movement": "PLATAFORMA.COM", "movementAmount": -1399, "matches": true},
+    {"payment": "Gimnasio", "amount": -3000, "movement": "GIMNASIO NORTE DEVOLUCION", "movementAmount": 3000, "matches": false},
+    {"payment": "Disney+", "amount": -899, "movement": "DISNEYPLUS", "movementAmount": -999, "matches": true},
+    {"payment": "Gas", "amount": -6000, "movement": "GASOLINERA NORTE", "movementAmount": -5500, "matches": false},
+    {"payment": "Agua", "amount": -3000, "movement": "AGUACATES DEL SUR", "movementAmount": -2800, "matches": false},
+    {"payment": "Nómina", "amount": 150000, "movement": "TRANSFERENCIA NOMINA NORTE SL", "movementAmount": 152000, "matches": true}
+  ],
+  "several": [
+    {
+      "name": "El importe exacto de un pago no se lo lleva otro anterior parecido",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR", "amount": -4500, "on": "2026-12-03"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Con los dos movimientos, cada pago con el suyo",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR", "amount": -4500, "on": "2026-12-03"},
+        {"text": "SEGURO COCHE", "amount": -5200, "on": "2026-12-04"}
+      ],
+      "matches": [[0, 1], [1, 0]]
+    },
+    {
+      "name": "Palabra común, el movimiento dice hogar",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-03"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Palabra común, no dice cuál",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO NORTE", "amount": -4800, "on": "2026-12-02"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Palabra común, el otro cuesta otra cosa",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro de vida", "amount": -1200, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO NORTE", "amount": -5200, "on": "2026-12-02"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "El otro pago aún no tiene cargo",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03", "pending": false}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-01"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "El otro pago es anual y cuesta otra cosa",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -18000, "due": "2026-12-03", "pending": false}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-01"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Mismo importe, pero es de otro pago",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"},
+        {"name": "Agua", "amount": -5500, "due": "2026-12-06"}
+      ],
+      "movements": [
+        {"text": "RECIBO AGUA", "amount": -6000, "on": "2026-12-05"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Dos del mismo importe, solo llega uno",
+      "payments": [
+        {"name": "Plataforma vídeo", "amount": -999, "due": "2026-12-01"},
+        {"name": "Plataforma música", "amount": -999, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "MUSICA NORTE", "amount": -999, "on": "2026-12-02"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Dos del mismo importe, cruzados por fecha",
+      "payments": [
+        {"name": "Plataforma vídeo", "amount": -999, "due": "2026-12-01"},
+        {"name": "Plataforma música", "amount": -999, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "MUSICA NORTE", "amount": -999, "on": "2026-12-02"},
+        {"text": "VIDEO NORTE", "amount": -999, "on": "2026-12-04"}
+      ],
+      "matches": [[0, 1], [1, 0]]
+    },
+    {
+      "name": "Dos del mismo importe y texto que vale para los dos",
+      "payments": [
+        {"name": "Colegio Ana", "amount": -10000, "due": "2026-12-01"},
+        {"name": "Colegio Luis", "amount": -10000, "due": "2026-12-01"}
+      ],
+      "movements": [
+        {"text": "COLEGIO NORTE", "amount": -10000, "on": "2026-12-01"},
+        {"text": "COLEGIO NORTE", "amount": -10000, "on": "2026-12-02"}
+      ],
+      "matches": [[0, 0], [1, 1]]
+    },
+    {
+      "name": "Mismo importe; la palabra de otro pago que cuesta otra cosa no estorba",
+      "payments": [
+        {"name": "Alquiler", "amount": -70000, "due": "2026-12-01"},
+        {"name": "Seguro de la casa", "amount": -2500, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "TRANSFERENCIA LUCIA CASA", "amount": -70000, "on": "2026-12-01"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Un pago terminado hace meses no estorba",
+      "payments": [
+        {"name": "Dentista", "amount": -6000, "due": "2026-12-05"},
+        {"name": "Dentista de Luis", "amount": -6000, "due": "2026-03-05", "pending": false, "ends": "2026-03-05"}
+      ],
+      "movements": [
+        {"text": "DENTISTA CENTRO", "amount": -6500, "on": "2026-12-05"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Uno archivado no estorba",
+      "payments": [
+        {"name": "Gimnasio nuevo", "amount": -3000, "due": "2026-12-05"},
+        {"name": "Gimnasio viejo", "amount": -3000, "due": "2026-12-05", "pending": false, "archived": true}
+      ],
+      "movements": [
+        {"text": "GIMNASIO NORTE", "amount": -3200, "on": "2026-12-05"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Con dos del mismo importe, el que lo nombra",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"}
+      ],
+      "movements": [
+        {"text": "RECIBO 0049", "amount": -6000, "on": "2026-12-05"},
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-07"}
+      ],
+      "matches": [[0, 1]]
+    },
+    {
+      "name": "Ventana: 5 días sí",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"}
+      ],
+      "movements": [
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-10"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Ventana: 6 días no",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"}
+      ],
+      "movements": [
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-11"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Otra cuenta no",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"}
+      ],
+      "movements": [
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-05", "account": "b"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Sin cuenta, cualquiera",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05", "account": null}
+      ],
+      "movements": [
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-05", "account": "b"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Misma distancia: el anterior",
+      "payments": [
+        {"name": "Luz", "amount": -6000, "due": "2026-12-05"}
+      ],
+      "movements": [
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-07"},
+        {"text": "RECIBO LUZ", "amount": -6000, "on": "2026-12-03"}
+      ],
+      "matches": [[0, 1]]
+    },
+    {
+      "name": "Apartado para otro pago",
+      "payments": [
+        {"name": "Dentista", "amount": -6420, "due": "2026-12-18"},
+        {"name": "Seguro", "amount": -6420, "due": "2026-12-30"}
+      ],
+      "movements": [
+        {"text": "Seguro", "amount": -6420, "on": "2026-12-21"}
+      ],
+      "reserved": [[0, 1]],
+      "matches": []
+    },
+    {
+      "name": "Apartado, su propio pago",
+      "payments": [
+        {"name": "Dentista", "amount": -6420, "due": "2026-12-18"},
+        {"name": "Seguro", "amount": -6420, "due": "2026-12-24"}
+      ],
+      "movements": [
+        {"text": "Seguro", "amount": -6420, "on": "2026-12-21"}
+      ],
+      "reserved": [[0, 1]],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Mismo importe y otro concepto, como ahora",
+      "payments": [
+        {"name": "Dentista", "amount": -6420, "due": "2026-12-18"}
+      ],
+      "movements": [
+        {"text": "Clínica", "amount": -6420, "on": "2026-12-14"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Dos cargos pendientes del mismo pago: no se estorban",
+      "payments": [
+        {"name": "Clases de inglés", "amount": -4000, "due": "2026-12-01", "series": "x"},
+        {"name": "Clases de inglés", "amount": -4000, "due": "2026-12-08", "series": "x"}
+      ],
+      "movements": [
+        {"text": "CLASE INGLES", "amount": -4200, "on": "2026-12-03"},
+        {"text": "CLASE INGLES", "amount": -4200, "on": "2026-12-09"}
+      ],
+      "matches": [[0, 0], [1, 1]]
+    },
+    {
+      "name": "Dos pagos con el mismo nombre y un importe parecido: en duda",
+      "payments": [
+        {"name": "Colegio", "amount": -10000, "due": "2026-12-01"},
+        {"name": "Colegio", "amount": -12000, "due": "2026-12-01"}
+      ],
+      "movements": [
+        {"text": "COLEGIO NORTE", "amount": -10500, "on": "2026-12-01"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Dos pagos con el mismo nombre y el importe exacto de uno",
+      "payments": [
+        {"name": "Colegio", "amount": -10000, "due": "2026-12-01"},
+        {"name": "Colegio", "amount": -12000, "due": "2026-12-01"}
+      ],
+      "movements": [
+        {"text": "COLEGIO NORTE", "amount": -12000, "on": "2026-12-01"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Uno es parte del nombre del otro, y cuesta otra cosa",
+      "payments": [
+        {"name": "Netflix", "amount": -1299, "due": "2026-12-01"},
+        {"name": "Netflix mamá", "amount": -599, "due": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "NETFLIX.COM", "amount": -1399, "on": "2026-12-01"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Nombra a los dos, pero más a uno",
+      "payments": [
+        {"name": "Préstamo coche", "amount": -20000, "due": "2026-12-01"},
+        {"name": "Seguro coche", "amount": -19000, "due": "2026-12-02"}
+      ],
+      "movements": [
+        {"text": "SEGURO COCHE NORTE", "amount": -19500, "on": "2026-12-01"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Un pago de la misma palabra y otro sitio",
+      "payments": [
+        {"name": "Préstamo coche", "amount": -20000, "due": "2026-12-01"},
+        {"name": "Seguro coche", "amount": -19000, "due": "2026-12-02"}
+      ],
+      "movements": [
+        {"text": "TALLER COCHE", "amount": -21000, "on": "2026-12-01"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Cargos del mismo día: por orden de nombre",
+      "payments": [
+        {"name": "Colegio Luis", "amount": -10000, "due": "2026-12-01"},
+        {"name": "Colegio Ana", "amount": -10000, "due": "2026-12-01"}
+      ],
+      "movements": [
+        {"text": "COLEGIO NORTE", "amount": -10000, "on": "2026-12-01"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Un pago que terminó 5 días antes todavía cuenta",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-08"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03", "pending": false, "ends": "2026-12-03"}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-08"}
+      ],
+      "matches": []
+    },
+    {
+      "name": "Y uno que terminó 6 días antes ya no",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-08"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-02", "pending": false, "ends": "2026-12-02"}
+      ],
+      "movements": [
+        {"text": "SEGURO NORTE", "amount": -4600, "on": "2026-12-08"}
+      ],
+      "matches": [[0, 0]]
+    },
+    {
+      "name": "Uno archivado con un cargo pendiente cercano cuenta",
+      "payments": [
+        {"name": "Seguro del coche", "amount": -5000, "due": "2026-12-01"},
+        {"name": "Seguro del hogar", "amount": -4500, "due": "2026-12-03", "archived": true}
+      ],
+      "movements": [
+        {"text": "SEGURO HOGAR NORTE", "amount": -4600, "on": "2026-12-03"}
+      ],
+      "matches": [[1, 0]]
+    },
+    {
+      "name": "Y con un cargo pendiente lejano, no",
+      "payments": [
+        {"name": "Gimnasio nuevo", "amount": -3000, "due": "2026-12-05"},
+        {"name": "Gimnasio viejo", "amount": -3000, "due": "2026-10-05", "archived": true}
+      ],
+      "movements": [
+        {"text": "GIMNASIO NORTE", "amount": -3200, "on": "2026-12-05"}
+      ],
+      "matches": [[0, 0]]
+    }
+  ]
+}

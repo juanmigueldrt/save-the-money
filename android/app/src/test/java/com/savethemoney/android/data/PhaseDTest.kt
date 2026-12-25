@@ -4,11 +4,18 @@ import com.savethemoney.android.ui.PlanningModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.File
 import java.time.LocalDate
+import kotlin.math.abs
 
 /** Fase D, como PhaseDTests de iOS: cargos pendientes, emparejar con lo importado, resumen semanal y avisos de hábito. Datos inventados. */
 class PhaseDTest {
@@ -73,6 +80,50 @@ class PhaseDTest {
         val linked = pending.copy(status = ChargeStatus.Confirmed, transactionId = exact.id)
         val next = charge(item, day(2026, 11, 6))
         assertTrue(PendingCharges.matches(listOf(linked, next), listOf(item), listOf(exact)).isEmpty())
+    }
+
+    /** Un pago del vector: el importe lleva signo, y positivo es un ingreso. */
+    private fun vectorSeries(name: String, amount: Long, due: LocalDate) =
+        series(name, abs(amount), due, kind = if (amount > 0) RecurringKind.Income else RecurringKind.Subscription)
+
+    /** Los casos de `testdata/vectors/charge_matches.json`: qué movimiento es de verdad el de un pago (ORC-457). */
+    @Test
+    fun matchesFollowSharedVectors() {
+        val file = Json.parseToJsonElement(File("../../testdata/vectors/charge_matches.json").readText()).jsonObject
+        assertEquals(file.getValue("ignoredWords").jsonArray.map { it.jsonPrimitive.content }.toSet(), PendingCharges.IGNORED_WORDS)
+        val due = day(2026, 12, 19)
+        for (case in file.getValue("vectors").jsonArray.map { it.jsonObject }) {
+            fun text(key: String) = case.getValue(key).jsonPrimitive.content
+            val item = vectorSeries(text("payment"), text("amount").toLong(), due)
+            val pending = charge(item, due, text("amount").toLong())
+            val movement = movement(text("movementAmount").toLong(), due.plusDays(1), text("movement")).copy(payee = case["payee"]?.jsonPrimitive?.content)
+            val found = PendingCharges.matches(listOf(pending), listOf(item), listOf(movement)).map { it.second }
+            assertEquals("${text("payment")} con ${text("movement")}", if (text("matches").toBoolean()) listOf(movement.id) else emptyList<String>(), found)
+        }
+        for (case in file.getValue("several").jsonArray.map { it.jsonObject }) {
+            fun rows(key: String) = case[key]?.jsonArray.orEmpty().map { row -> row.jsonObject.mapValues { it.value.jsonPrimitive.contentOrNull } }
+            fun pairs(key: String) = case[key]?.jsonArray.orEmpty().map { pair -> pair.jsonArray.map { it.jsonPrimitive.int } }
+            val known = mutableMapOf<String, RecurringSeries>()
+            val pays = rows("payments").map { p ->
+                val due = LocalDate.parse(p.getValue("due"))
+                val amount = p.getValue("amount")!!.toLong()
+                val item = vectorSeries(p.getValue("name")!!, amount, due).copy(
+                    accountId = if ("account" in p) p["account"] else account,
+                    endsOn = p["ends"],
+                    archivedAt = if (p["archived"] == "true") "2026-11-01T00:00:00Z" else null,
+                )
+                val shared = p["series"]?.let { known.getOrPut(it) { item } } ?: item
+                Triple(shared, charge(shared, due, amount), p["pending"] != "false")
+            }
+            val moves = rows("movements").map {
+                movement(it.getValue("amount")!!.toLong(), LocalDate.parse(it.getValue("on")), it.getValue("text")!!, it["account"] ?: account)
+            }
+            val expected = pairs("matches").map { (payment, movement) -> pays[payment].second.id to moves[movement].id }
+            val reserved = pairs("reserved").associate { (movement, payment) -> moves[movement].id to pays[payment].second.id }
+            val charges = pays.filter { it.third }.map { it.second }
+            val found = PendingCharges.matches(charges, pays.map { it.first }.distinct(), moves, reserved)
+            assertEquals(case.getValue("name").jsonPrimitive.content, expected.toSet(), found.toSet())
+        }
     }
 
     @Test
