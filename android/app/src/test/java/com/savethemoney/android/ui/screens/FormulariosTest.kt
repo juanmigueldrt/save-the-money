@@ -12,7 +12,7 @@ import java.io.File
  * si falta una de las dos cosas, falla.
  */
 class FormulariosTest {
-    /** Cada formulario y lo que recuerda sin ser un campo: qué hay abierto encima, en qué paso está o lo que pone la app sola. */
+    /** Cada formulario y lo que recuerda sin ser un campo: qué hay abierto encima, en qué paso está o lo que pone la app sola (un id, por ejemplo). */
     private val formularios: Map<String, Set<String>> = mapOf(
         "DialogoNombre" to emptySet(),
         "Pantalla02" to emptySet(),
@@ -46,7 +46,7 @@ class FormulariosTest {
         "Pantalla55" to setOf("paso", "eligeFecha", "renombra"),
         "Pantalla56" to setOf("eligeFecha"),
         "Pantalla62" to emptySet(),
-        "Pantalla67" to setOf("eligeCuenta", "eligeFecha"),
+        "Pantalla67" to setOf("idCompra", "eligeCuenta", "eligeFecha"),
     )
 
     /** Se escribe, pero no hay nada que guardar. */
