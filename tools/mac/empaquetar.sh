@@ -22,12 +22,17 @@ XCODE=${STM_EMPAQUETAR_XCODE:-/Applications/Xcode.app}
 NOTARIO=${STM_NOTARIO_PERFIL:-SaveTheMoney} # perfil de `xcrun notarytool store-credentials`
 MINIMO_GB=10                                # estimación, sin medir en un Mac
 LATIDO=${STM_EMPAQUETAR_LATIDO:-5}
+# Topes, en segundos, de los pasos con el iPhone: bloqueado o sin responder, Xcode puede esperar sin fin.
+TOPE_LISTA=${STM_EMPAQUETAR_TOPE_LISTA:-60}
+TOPE_COMPILAR=${STM_EMPAQUETAR_TOPE_COMPILAR:-1800}
+TOPE_INSTALAR=${STM_EMPAQUETAR_TOPE_INSTALAR:-600}
 
 export PATH="${STM_EMPAQUETAR_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export GIT_TERMINAL_PROMPT=0 GIT_CEILING_DIRECTORIES="$TRABAJO"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR DEVELOPER_DIR
 
-CLAVE='' HIJO='' TURNO_ANTES='' TURNO_MIO='' PROPIO=''
+CLAVE='' HIJO='' TURNO_ANTES='' TURNO_MIO='' PROPIO='' TOPE=''
+DMG_EN_SALIDA='' IPA_EN_SALIDA='' DMG_FALLO='' IPA_FALLO='' IPHONE_AVISO=''
 LOGO='' IDENTIFICADOR_SUYO='' EQUIPO_SUYO='' IPA='' DMG='' INSTALADA='' INSTALADA_NOTA='' IPHONE_NOTA='' MAC_NOTA=''
 
 decir() { echo "$*"; }
@@ -334,9 +339,34 @@ paso() { # nombre orden…
   (cd "$donde" && "$@") </dev/null >"$REGISTROS/$nombre.log" 2>&1 &
   HIJO=$!
   set +m
+  # Con TOPE puesto, se para entero si se pasa. macOS no trae `timeout`: se cuentan segundos.
+  if [ -n "$TOPE" ]; then
+    local pasados=0
+    while kill -0 "$HIJO" 2>/dev/null; do
+      if [ "$pasados" -ge "$TOPE" ]; then
+        kill -TERM -- "-$HIJO" 2>/dev/null
+        sleep 1
+        kill -KILL -- "-$HIJO" 2>/dev/null
+        wait "$HIJO" 2>/dev/null
+        HIJO=''
+        echo "Se ha pasado del tope de $TOPE segundos." >>"$REGISTROS/$nombre.log"
+        return 124
+      fi
+      sleep 1
+      pasados=$((pasados + 1))
+    done
+  fi
   wait "$HIJO" || salida=$?
   HIJO=''
   return "$salida"
+}
+
+# Una línea que dice por qué ha fallado un paso: la primera de error, o la última del registro.
+causa() { # nombre
+  local linea
+  linea=$(grep -E 'error:|fatal:|failed|FAILED|tope de' "$REGISTROS/$1.log" 2>/dev/null | head -n 1)
+  [ -n "$linea" ] || linea=$(grep . "$REGISTROS/$1.log" 2>/dev/null | tail -n 1)
+  echo "${linea:-no ha dejado nada en el registro}" | ocultar | sed 's/^[[:space:]]*//'
 }
 
 explicar() { # nombre → las líneas del error
@@ -357,6 +387,22 @@ bajar_main() {
   git_copia -c credential.helper= fetch -q --depth 1 "https://github.com/$REPO.git" main &&
     git_copia checkout -q --force --detach FETCH_HEAD &&
     git_copia clean -ffdxq
+}
+
+# Un corte a mitad puede dejar la copia inservible (p. ej. con .git/index.lock): se borra y se baja de cero, una vez.
+bajar_con_reintento() {
+  local paso_final='Bajar main' existia=''
+  { [ -e "$COPIA" ] || [ -L "$COPIA" ]; } && existia=1
+  if ! paso 'Bajar main' bajar_main; then
+    if [ -n "$existia" ]; then
+      decir "  La copia anterior no sirve: se borra y se baja de cero."
+      rm -rf "$COPIA"
+      paso_final='Bajar main de cero'
+      paso "$paso_final" bajar_main && return 0
+    fi
+    explicar "$paso_final"
+    parar "No se ha podido bajar main de GitHub. Git dice: $(causa "$paso_final")"
+  fi
 }
 
 preparar_proyecto() {
@@ -471,10 +517,18 @@ hacer_mac() {
 
 # --- El iPhone -----------------------------------------------------------
 
-# El primer iPhone conectado y emparejado: «udid identificador nombre». Vacío si no hay.
+# Deja en $ARCHIVOS/iphone el primer iPhone conectado y emparejado: «udid identificador nombre». Vacío si no hay.
 iphone_conectado() {
-  local json="$ARCHIVOS/dispositivos.json"
-  xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1 || return 0
+  local json="$ARCHIVOS/dispositivos.json" salida=0
+  TOPE=$TOPE_LISTA
+  : >"$ARCHIVOS/iphone"
+  paso 'Buscar el iPhone' xcrun devicectl list devices --json-output "$json" || salida=$?
+  TOPE=''
+  if [ "$salida" = 124 ]; then
+    IPHONE_AVISO="el iPhone no ha respondido en $TOPE_LISTA segundos. Desbloquéalo y vuelve a ejecutar esto"
+    return 0
+  fi
+  [ "$salida" = 0 ] || return 0
   perl -MJSON::PP -0777 -ne '
     my $d = eval { decode_json($_) } or exit;
     for my $x (@{ $d->{result}{devices} || [] }) {
@@ -483,7 +537,7 @@ iphone_conectado() {
       next unless ($c->{transportType} // "") eq "wired" || ($c->{tunnelState} // "") eq "connected";
       print join(" ", $h->{udid} // "", $x->{identifier} // "", $x->{deviceProperties}{name} // "iPhone"), "\n";
       last;
-    }' "$json"
+    }' "$json" >"$ARCHIVOS/iphone"
 }
 
 hacer_iphone() {
@@ -493,20 +547,40 @@ hacer_iphone() {
     IPHONE_NOTA="no encuentro ninguna cuenta de Apple en Xcode, y sin ella no se puede firmar una app de iPhone"
     return 1
   fi
-  IPHONE=$(iphone_conectado)
+  decir "Ahora el iPhone: tenlo conectado por cable y desbloqueado hasta que acabe."
+  iphone_conectado
+  IPHONE=$(cat "$ARCHIVOS/iphone")
   if [ -n "$IPHONE" ]; then
     # Con el iPhone conectado, Xcode lo da de alta en tu equipo si hace falta.
     destino="platform=iOS,id=$(echo "$IPHONE" | cut -d ' ' -f 1)"
     registro=-allowProvisioningDeviceRegistration
     decir "  iPhone conectado: $(echo "$IPHONE" | cut -d ' ' -f 3-)."
   fi
+  local compilado=0 nombre='Compilar para iPhone'
+  [ -z "$IPHONE" ] || TOPE=$TOPE_COMPILAR
   # shellcheck disable=SC2086 # $registro puede estar vacío
-  if ! archivar iphone "$destino" 'Compilar para iPhone' -allowProvisioningUpdates $registro \
-    DEVELOPMENT_TEAM="$EQUIPO" CODE_SIGN_STYLE=Automatic; then
-    if grep -qE '[Nn]o devices|has no devices|[Rr]egister a device|no devices registered' "$REGISTROS/Compilar para iPhone.log"; then
+  archivar iphone "$destino" "$nombre" -allowProvisioningUpdates $registro \
+    DEVELOPMENT_TEAM="$EQUIPO" CODE_SIGN_STYLE=Automatic || compilado=$?
+  TOPE=''
+  # Con el destino del iPhone puede fallar o quedarse esperando a que se desbloquee: una vez más, sin él.
+  if [ "$compilado" != 0 ] && [ -n "$IPHONE" ]; then
+    if [ "$compilado" = 124 ]; then
+      IPHONE_AVISO="el iPhone no ha respondido mientras se compilaba. Desbloquéalo y vuelve a ejecutar esto"
+      decir "  El iPhone no responde: se compila sin él."
+    else
+      decir "  Con el iPhone como destino no ha salido: se compila sin él."
+    fi
+    rm -rf "$ARCHIVOS/iphone.xcarchive"
+    nombre='Compilar para iPhone sin el iPhone'
+    compilado=0
+    archivar iphone 'generic/platform=iOS' "$nombre" -allowProvisioningUpdates \
+      DEVELOPMENT_TEAM="$EQUIPO" CODE_SIGN_STYLE=Automatic || compilado=$?
+  fi
+  if [ "$compilado" != 0 ]; then
+    if grep -qE '[Nn]o devices|has no devices|[Rr]egister a device|no devices registered' "$REGISTROS/$nombre.log"; then
       IPHONE_NOTA="tu equipo de Apple aún no conoce tu iPhone. Conéctalo por cable, desbloquéalo y vuelve a ejecutar esto"
     else
-      explicar 'Compilar para iPhone'
+      explicar "$nombre"
       IPHONE_NOTA="no se ha podido compilar ni firmar la app de iPhone"
     fi
     return 1
@@ -535,8 +609,15 @@ hacer_iphone() {
 
   # Con la cuenta gratuita, o si no se sabe cuál es, o si no hay IPA, se instala directamente en el iPhone conectado.
   if [ -n "$IPHONE" ] && { [ "$CUENTA" != pago ] || [ -z "$IPA" ]; }; then
-    if paso 'Instalar en el iPhone' xcrun devicectl device install app --device "$(echo "$IPHONE" | cut -d ' ' -f 2)" "$(app_de iphone)"; then
+    local instalado=0
+    TOPE=$TOPE_INSTALAR
+    paso 'Instalar en el iPhone' xcrun devicectl device install app --device "$(echo "$IPHONE" | cut -d ' ' -f 2)" "$(app_de iphone)" ||
+      instalado=$?
+    TOPE=''
+    if [ "$instalado" = 0 ]; then
       INSTALADA=$(echo "$IPHONE" | cut -d ' ' -f 3-)
+    elif [ "$instalado" = 124 ]; then
+      INSTALADA_NOTA="el iPhone no ha respondido en $TOPE_INSTALAR segundos. Desbloquéalo, déjalo con la pantalla encendida y vuelve a ejecutar esto"
     else
       explicar 'Instalar en el iPhone'
       INSTALADA_NOTA="no se ha podido instalar en el iPhone. Mira en el iPhone los pasos de abajo y vuelve a ejecutarlo"
@@ -560,9 +641,39 @@ caducidad() { # app | ipa
 
 # --- Entregar -------------------------------------------------------------
 
+# El número más alto usado: el guardado o el de los archivos de la carpeta de salida, aunque se borre la de trabajo.
+numero_mas_alto() {
+  { cat "$TRABAJO/numero" 2>/dev/null
+    ls "$SALIDA" 2>/dev/null | sed -n -E 's/^Save the Money .* \(([0-9]+)\)\.(dmg|ipa)$/\1/p'
+    echo 0
+  } | grep -E '^[0-9]+$' | sort -n | tail -n 1
+}
+
+# Copia a Descargas sin sustituir nunca un archivo que ya esté. Si no puede, deja el motivo en ENTREGA_FALLO.
 entregar() { # archivo nombre-final
-  local parcial="$SALIDA/.parcial-$$-$2"
-  cp -R "$1" "$parcial" && mv -f "$parcial" "$SALIDA/$2"
+  local parcial="$SALIDA/.parcial-$$-$2" libre tamano error
+  ENTREGA_FALLO=''
+  if ! mkdir -p "$SALIDA" 2>/dev/null || [ ! -d "$SALIDA" ]; then
+    ENTREGA_FALLO="no se puede crear la carpeta $SALIDA"
+  elif [ ! -w "$SALIDA" ]; then
+    ENTREGA_FALLO="no hay permiso para escribir en $SALIDA"
+  elif [ -e "$SALIDA/$2" ]; then
+    ENTREGA_FALLO="ya hay un archivo «$2» en $SALIDA, y no se sustituye"
+  else
+    libre=$(df -Pk "$SALIDA" 2>/dev/null | awk 'NR == 2 { for (i = 2; i <= NF; i++) if ($i ~ /%$/) n = $(i - 1) } END { print n + 0 }')
+    tamano=$(du -sk "$1" 2>/dev/null | awk '{ print $1 + 0 }')
+    if [ "${libre:-0}" -lt "${tamano:-0}" ]; then
+      ENTREGA_FALLO="no queda espacio en el disco de Descargas (hacen falta $tamano KB y hay $libre)"
+    elif ! error=$(cp -R "$1" "$parcial" 2>&1); then
+      rm -rf "$parcial"
+      ENTREGA_FALLO="no se ha podido copiar ($(echo "$error" | head -n 1))"
+    elif ! mv -n "$parcial" "$SALIDA/$2" 2>/dev/null || [ -e "$parcial" ]; then
+      rm -rf "$parcial"
+      ENTREGA_FALLO="ya hay un archivo «$2» en $SALIDA, y no se sustituye"
+    fi
+  fi
+  [ -z "$ENTREGA_FALLO" ] || ENTREGA_FALLO="$ENTREGA_FALLO. El archivo ha quedado en $1; cópialo antes de volver a ejecutar esto"
+  [ -z "$ENTREGA_FALLO" ]
 }
 
 version_de_macos() { sw_vers -productVersion 2>/dev/null | cut -d . -f 1; }
@@ -649,35 +760,42 @@ main() {
   esac
   decir "Identificador de la app: $IDENTIFICADOR."
 
-  paso 'Bajar main' bajar_main || { explicar 'Bajar main'; parar "No se ha podido bajar main de GitHub. ¿Hay internet?"; }
+  bajar_con_reintento
   version=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\} *$/\1/p' "$COPIA/project.yml" | head -n 1)
-  NUMERO=$(($(cat "$TRABAJO/numero" 2>/dev/null || echo 0) + 1))
+  NUMERO=$(($(numero_mas_alto) + 1))
   echo "$NUMERO" >"$TRABAJO/numero"
   NOMBRE="Save the Money ${version:-0} ($NUMERO)"
   decir "Versión: ${version:-0} ($NUMERO), de main en $(git_copia rev-parse --short HEAD)."
   preparar_proyecto || { explicar 'Preparar el proyecto'; parar "XcodeGen no ha podido generar el proyecto."; }
 
   hacer_mac
+  # El DMG va a Descargas en cuanto está hecho: nada de lo que pase con el iPhone lo deja sin él.
+  if [ -n "$DMG" ]; then
+    if entregar "$DMG" "$NOMBRE.dmg"; then DMG_EN_SALIDA=1; else DMG_FALLO=$ENTREGA_FALLO; fi
+  fi
   hacer_iphone
-
-  mkdir -p "$SALIDA"
-  [ -z "$DMG" ] || entregar "$DMG" "$NOMBRE.dmg" || DMG=''
-  [ -z "$IPA" ] || entregar "$IPA" "$NOMBRE.ipa" || IPA=''
-  [ -z "$DMG" ] && [ -z "$IPA" ] && [ -z "$INSTALADA" ] && parar "${MAC_NOTA:-}${IPHONE_NOTA:+. iPhone: $IPHONE_NOTA}."
-  open "$SALIDA" 2>/dev/null
+  if [ -n "$IPA" ]; then
+    if entregar "$IPA" "$NOMBRE.ipa"; then IPA_EN_SALIDA=1; else IPA_FALLO=$ENTREGA_FALLO; fi
+  fi
+  [ -n "$DMG$IPA$INSTALADA" ] || parar "${MAC_NOTA:-}${IPHONE_NOTA:+. iPhone: $IPHONE_NOTA}."
+  [ -z "$DMG_EN_SALIDA$IPA_EN_SALIDA" ] || open "$SALIDA" 2>/dev/null
 
   echo
   [ -z "$DMG" ] || contar_mac
   contar_iphone
   [ -z "$INSTALADA" ] || decir "Instalada en el iPhone «$INSTALADA»."
   [ -z "${INSTALADA_NOTA:-}" ] || decir "iPhone: $INSTALADA_NOTA."
+  [ -z "$IPHONE_AVISO" ] || decir "iPhone: $IPHONE_AVISO."
   echo
   local fin="En $SALIDA:"
-  if [ -n "$DMG" ]; then
+  if [ -n "$DMG_EN_SALIDA" ]; then
     fin="$fin sale el DMG"
     [ "$MAC_FIRMA" = notarizada ] || fin="$fin (sin notarizar)"
+  elif [ -n "$DMG_FALLO" ]; then fin="$fin NO está el DMG: $DMG_FALLO"
   else fin="$fin NO sale el DMG (${MAC_NOTA:-error})"; fi
-  if [ -n "$IPA" ]; then fin="$fin y sale el IPA."; else fin="$fin; NO sale el IPA: ${IPHONE_NOTA:-error}."; fi
+  if [ -n "$IPA_EN_SALIDA" ]; then fin="$fin y sale el IPA."
+  elif [ -n "$IPA_FALLO" ]; then fin="$fin; NO está el IPA: $IPA_FALLO."
+  else fin="$fin; NO sale el IPA: ${IPHONE_NOTA:-error}."; fi
   [ -z "$INSTALADA" ] || [ -n "$IPA" ] || fin="$fin En su lugar, la app está instalada en el iPhone."
   decir "$fin"
 }

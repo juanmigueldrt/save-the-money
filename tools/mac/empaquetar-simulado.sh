@@ -4,7 +4,7 @@
 # Sin grupo, los ejecuta todos a la vez. Con BASH_PRUEBA=<ruta> se usa otro bash, p. ej. el 3.2.
 set -u
 grupos='gratis gratis-exporta gratis-sin-iphone pago pago-sin-notario sin-cuenta tipos sin-preferencias preguntas nube espacio
-  cortes cortes-pago corte-en-seco candado casa'
+  cortes cortes-pago corte-en-seco candado casa bajar iphone-bloqueado descargas numero'
 
 if [ $# = 0 ]; then
   salidas=$(mktemp -d)
@@ -77,6 +77,14 @@ buscado=-archivePath siguiente=0; archivo=$(argumento "$@")
 if [ "$1" = archive ]; then
   buscado=-destination siguiente=0; destino=$(argumento "$@")
   case $destino in *macOS*) que=mac ;; *) que=iphone ;; esac
+  if [ "$que" = iphone ]; then
+    [ -e "$S/salida-al-iphone" ] || ls "$HOME/Downloads/Save the Money" >"$S/salida-al-iphone"
+    case $destino in
+      *id=*)
+        lento archivo-iphone-id
+        [ ! -e "$S/destino-falla" ] || { echo 'xcodebuild: error: Unable to find a destination matching the provided destination specifier'; exit 70; } ;;
+    esac
+  fi
   lento "archivo-$que"
   grep STM_BUNDLE_ID Config/Secrets.xcconfig >>"$S/identificadores"
   for a in "$@"; do case $a in CURRENT_PROJECT_VERSION=*) echo "${a#*=}" >>"$S/numeros" ;; esac; done
@@ -125,6 +133,7 @@ cat >"$S/bin/xcrun" <<'XCRUN'
 echo "xcrun $*" >>"$S/ejecutado"
 case "$1 $2 $3" in
   'devicectl list devices')
+    lento lista
     if [ -e "$S/iphone" ]; then
       echo '{"result":{"devices":[{"identifier":"AAAA-CORE","deviceProperties":{"name":"iPhone de Inventada"},
         "hardwareProperties":{"platform":"iOS","udid":"00008110-INVENTADO"},
@@ -196,6 +205,7 @@ cat >"$S/bin/df" <<'DF'
 #!/bin/sh
 libre=50000000
 [ -e "$S/lleno" ] && libre=5000000
+case "$*" in *Downloads*) [ -e "$S/lleno-descargas" ] && libre=0 ;; esac
 echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
 echo "/dev/disk3s5 482797652 400000000 $libre 90% /System/Volumes/Data"
 DF
@@ -563,6 +573,80 @@ casa() {
   (cd "$copia/Config" && "$bash_prueba" "$aqui/empaquetar.sh" </dev/null >"$S/salida" 2>&1); codigo=$?
   es "desde su copia: la encuentra" "0 sí" "$codigo $(tiene "$S/salida" 'de tu copia')"
   es "y no la toca" "" "$(git -C "$copia" status --porcelain)"
+}
+
+# Un corte de luz a mitad de la bajada deja .git/index.lock: la vez siguiente se baja de cero.
+bajar() {
+  empaquetar "$copia"
+  touch "$trabajo/repo/.git/index.lock"
+  limpiar; empaquetar "$copia"
+  es "copia con index.lock: se baja de cero y sale" "0 sí sí" \
+    "$codigo $(tiene "$S/salida" 'se baja de cero') $(tiene "$S/salida" 'sale el DMG')"
+  # Si falla otra vez, para con lo que dice git, sin suponer que no hay internet.
+  mv "$tmp/github" "$tmp/otro"
+  limpiar; empaquetar "$copia"
+  es "no se puede bajar: lo intenta de cero una vez y para" "1 sí" "$codigo $(tiene "$S/salida" 'se baja de cero')"
+  es "y dice lo que dice git, no «¿Hay internet?»" "sí no" \
+    "$(tiene "$S/salida" 'Git dice: fatal:') $(tiene "$S/salida" 'Hay internet')"
+  rm -rf "$trabajo/repo"; limpiar; empaquetar "$copia"
+  es "sin copia anterior: no repite, y dice lo de git" "1 no sí" \
+    "$codigo $(tiene "$S/salida" 'se baja de cero') $(tiene "$S/salida" 'Git dice: fatal:')"
+  mv "$tmp/otro" "$tmp/github"
+}
+
+# Un iPhone bloqueado deja a Xcode esperando: el DMG ya está en Descargas y los pasos del iPhone tienen tope.
+iphone-bloqueado() {
+  touch "$S/iphone" "$S/lento-archivo-iphone-id" "$S/lento-instalar"
+  export STM_EMPAQUETAR_TOPE_COMPILAR=2 STM_EMPAQUETAR_TOPE_INSTALAR=2 STM_EMPAQUETAR_TOPE_LISTA=2
+  empaquetar "$copia"
+  es "el DMG está en Descargas antes de tocar el iPhone" sí "$(tiene "$S/salida-al-iphone" '(1).dmg')"
+  es "avisa de tener el iPhone desbloqueado" sí "$(tiene "$S/salida" 'tenlo conectado por cable y desbloqueado')"
+  es "se pasa del tope: compila sin el iPhone" sí "$(tiene "$S/ejecutado" 'archive.*generic/platform=iOS')"
+  es "no queda Xcode esperando" no "$(kill -0 "$(cat "$S/pid-lento")" 2>/dev/null && echo sí || echo no)"
+  es "la instalación también tiene tope, y dice que lo desbloquee" "sí sí" \
+    "$(tiene "$S/salida" 'no ha respondido en 2 segundos. Desbloquéalo, déjalo') $(tiene "$S/salida" 'Desbloquéalo')"
+  es "sale bien, con el DMG" "0 sí" "$codigo $(hay "$salida/Save the Money 0.3.0 (1).dmg")"
+  rm "$S/lento-archivo-iphone-id" "$S/lento-instalar"
+  # Con el destino del iPhone falla: una vez más con el genérico.
+  touch "$S/destino-falla"; limpiar; empaquetar "$copia"
+  es "falla con el destino del iPhone: prueba con el genérico" "0 sí" "$codigo $(tiene "$S/ejecutado" 'archive.*generic/platform=iOS')"
+  rm "$S/destino-falla"
+  # devicectl no responde.
+  touch "$S/lento-lista"; limpiar; empaquetar "$copia"
+  es "buscar el iPhone tiene tope y lo dice" "0 sí sí" \
+    "$codigo $(tiene "$S/salida" 'iPhone no ha respondido en 2 segundos') $(hay "$salida/Save the Money 0.3.0 (3).dmg")"
+  rm "$S/lento-lista"
+}
+
+# No se puede copiar a Descargas: dice el motivo de verdad y dónde ha quedado.
+descargas() {
+  chmod 555 "$salida"
+  empaquetar "$copia"
+  chmod 755 "$salida"
+  es "sin permiso: lo dice" sí "$(ultima | grep -q 'NO está el DMG: no hay permiso para escribir' && echo sí || echo no)"
+  es "y dónde ha quedado" sí "$(ultima | grep -q "ha quedado en $trabajo/archivos/Save the Money 0.3.0 (1).dmg" && echo sí || echo no)"
+  es "y no habla de Developer ID" no "$(ultima | grep -q 'Developer ID' && echo sí || echo no)"
+  es "y el archivo está ahí" sí "$(hay "$trabajo/archivos/Save the Money 0.3.0 (1).dmg")"
+  touch "$S/lleno-descargas"; limpiar; empaquetar "$copia"; rm "$S/lleno-descargas"
+  es "sin espacio en Descargas: lo dice" sí "$(ultima | grep -q 'NO está el DMG: no queda espacio' && echo sí || echo no)"
+}
+
+# El número no vuelve atrás aunque se borre la carpeta de trabajo, y nunca se pisa un archivo.
+numero() {
+  empaquetar "$copia"
+  cp "$salida/Save the Money 0.3.0 (1).dmg" "$tmp/primero"
+  rm -rf "$trabajo"
+  limpiar; empaquetar "$copia"
+  es "sin la carpeta de trabajo, sigue desde el más alto de Descargas" "2 2" "$(tr '\n' ' ' <"$S/numeros" | sed 's/ $//')"
+  es "el anterior sigue igual" "$(cksum <"$tmp/primero")" "$(cksum <"$salida/Save the Money 0.3.0 (1).dmg")"
+  # Alguien deja un archivo con el mismo nombre mientras se hace: no se sustituye.
+  printf '#!/bin/sh\necho ajeno >"$HOME/Downloads/Save the Money/Save the Money 0.3.0 (3).dmg"\n' >"$S/bin/ajeno"; chmod +x "$S/bin/ajeno"
+  mv "$S/bin/hdiutil" "$S/bin/hdiutil-real"
+  printf '#!/bin/sh\najeno\nexec hdiutil-real "$@"\n' >"$S/bin/hdiutil"; chmod +x "$S/bin/hdiutil"
+  limpiar; empaquetar "$copia"
+  es "un archivo con el mismo nombre no se sustituye" "ajeno sí" \
+    "$(cat "$salida/Save the Money 0.3.0 (3).dmg") $(ultima | grep -q 'ya hay un archivo' && echo sí || echo no)"
+  mv "$S/bin/hdiutil-real" "$S/bin/hdiutil"
 }
 
 case $1 in
