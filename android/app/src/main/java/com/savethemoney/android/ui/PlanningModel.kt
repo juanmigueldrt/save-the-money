@@ -154,12 +154,13 @@ class PlanningModel(
 
     /**
      * Apunta los cargos que han llegado y empareja los pendientes con movimientos ya apuntados
-     * (del CSV o a mano), para que no se dupliquen. Se llama cada vez que cambian los movimientos. Nunca lanza.
+     * (del CSV o a mano), para que no se dupliquen. Se llama cada vez que cambian los movimientos. Con [reread], los vuelve a
+     * leer antes. Nunca lanza.
      */
-    suspend fun syncCharges(movements: List<Movement>) {
+    suspend fun syncCharges(movements: List<Movement>, reread: Boolean = false) {
         if (series.isEmpty()) return
         // Antes de crear o emparejar nada: el cargo del día nuevo parecería por pagar.
-        if (moving.isNotEmpty()) reloadCharges()
+        if (reread || moving.isNotEmpty()) reloadCharges()
         for (id in moving.keys.toList()) quietly { finishMove(id) }
         if (skipping.isNotEmpty()) reloadCharges()
         for (id in skipping.keys.toList()) quietly { finishSkips(id) }

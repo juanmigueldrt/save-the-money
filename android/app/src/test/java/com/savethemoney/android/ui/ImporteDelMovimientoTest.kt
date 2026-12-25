@@ -3,12 +3,14 @@ package com.savethemoney.android.ui
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -20,6 +22,27 @@ class ImporteDelMovimientoTest {
     private val finance = FinanceModel(Household("h", "Casa"), servidor, today = { hoy })
 
     private fun delMes() = finance.planning.schedule.month(YearMonth.of(2026, 12))
+
+    /** Un seguro previsto en 45 € el día 15 y su cuenta. */
+    private suspend fun seguro(): String {
+        val cuenta = servidor.createAccount(AccountDraft("Cuenta"), "h")
+        servidor.createRecurring(
+            RecurringSeries(
+                "seguro", "h", "Seguro del hogar", RecurringKind.Essential, 4500, accountId = cuenta.id,
+                startsOn = "2026-12-15", pendingFrom = "2026-12-01",
+            ),
+        )
+        return cuenta.id
+    }
+
+    /** El recibo de 46 € ya emparejado con el cargo. */
+    private suspend fun reciboEmparejado(): Movement {
+        val cuenta = seguro()
+        val recibo = servidor.addMovement(MovementDraft(cuenta, null, LocalDate.of(2026, 12, 16), -4600, "SEGURO HOGAR"), "h")
+        finance.load()
+        assertEquals(-4600L, delMes().all.single().amount)
+        return finance.recent.single { it.id == recibo.id }
+    }
 
     @Test
     fun pagadoSumaLoQueSalioDeLaCuenta() = runBlocking {
@@ -43,5 +66,44 @@ class ImporteDelMovimientoTest {
         finance.load()
         assertEquals(-4700L, delMes().all.single().amount)
         assertEquals(finance.balance(cuenta), delMes().paidTotal)
+    }
+
+    @Test
+    fun cambiarElReciboEnLaAppCambiaElPagoSinRecargar() = runBlocking {
+        val recibo = reciboEmparejado()
+        val cargo = finance.planning.charges.single()
+
+        finance.update(recibo.copy(amountMinor = -4700))
+        assertEquals("Pagos lee el cargo que ha cambiado el servidor", -4700L, delMes().all.single().amount)
+        assertEquals(servidor.recurringCharges("h"), finance.planning.charges)
+
+        // Con la versión al día, «Deshacer» no dice que ha cambiado en otro dispositivo, y vuelve al previsto.
+        finance.undoPaid(PaidCharge(cargo.id, recibo.id))
+        val pago = delMes().all.single()
+        assertNotEquals(PaymentStatus.Paid, pago.status)
+        assertEquals(-4500L, pago.amount)
+    }
+
+    @Test
+    fun borrarElReciboEnLaAppLeeElCargo() = runBlocking {
+        val recibo = reciboEmparejado()
+
+        finance.delete(recibo)
+        assertEquals("el cargo, con la versión que ha dejado el servidor", servidor.recurringCharges("h"), finance.planning.charges)
+    }
+
+    @Test
+    fun deshacerUnPagoAManoPorOtroImporteVuelveAlPrevisto() = runBlocking {
+        val cuenta = seguro()
+        finance.load()
+        val item = finance.planning.pending.single()
+
+        val movimiento = finance.planning.confirm(item, MovementDraft(cuenta, null, LocalDate.of(2026, 12, 16), -4600, "Seguro del hogar"))
+        assertEquals("pagado por lo que salió de la cuenta", -4600L, delMes().all.single().amount)
+
+        finance.undoPaid(PaidCharge(item.id, requireNotNull(movimiento)))
+        val pago = delMes().all.single()
+        assertNotEquals(PaymentStatus.Paid, pago.status)
+        assertEquals("vuelve al previsto", -4500L, pago.amount)
     }
 }

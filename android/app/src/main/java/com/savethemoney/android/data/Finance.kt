@@ -903,6 +903,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         movements.firstOrNull { it.id == movementId }?.let { if (!mine(it.householdId)(movementId)) return }
         movements.removeAll { it.id == movementId }
         installments.removeAll { it.movementId == movementId }
+        unlinkCharges(setOf(movementId))
     }
 
     override suspend fun deleteTransfer(transferId: String) {
@@ -912,6 +913,12 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         val ids = legs.map { it.id }.toSet()
         movements.removeAll { it.id in ids }
         installments.removeAll { it.movementId in ids }
+        unlinkCharges(ids)
+    }
+
+    /** Como `on delete set null` en el servidor: el cargo que pagaba se queda sin movimiento, y con versión nueva. */
+    private fun unlinkCharges(ids: Set<String>) {
+        charges.replaceAll { if (it.transactionId in ids) it.copy(transactionId = null, updatedAt = nextVersion()) else it }
     }
 
     override suspend fun importMovements(drafts: List<MovementDraft>, householdId: String): ImportResult {
