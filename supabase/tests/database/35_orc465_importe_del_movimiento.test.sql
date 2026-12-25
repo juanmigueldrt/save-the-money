@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000465a', 'ana465@savethemoney.invalid', '{"username":"ana465"}'),
@@ -114,6 +114,25 @@ update public.recurring_charges set status = 'skipped' where due_on = '2026-11-0
 update public.recurring_charges set status = 'pending' where due_on = '2026-11-05';
 select pg_temp.logout();
 select is(pg_temp.cargo('2026-11-05'), 'pending -5000 -5000', 'saltarlo y volver a «por pagar» lo deja igual');
+
+-- Un pago de una vez pagado por otro importe que cambia de día ------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-00000000465a');
+with s as (insert into public.recurring_series (household_id, name, kind, amount_minor, account_id, starts_on, ends_on)
+           values (pg_temp.id('hogar'), 'Revisión del coche', 'essential', 4500, pg_temp.id('cuenta'), '2026-12-10', '2026-12-10')
+           returning id)
+insert into ids select 'una vez', id from s;
+insert into public.recurring_charges (household_id, series_id, due_on, amount_minor)
+values (pg_temp.id('hogar'), pg_temp.id('una vez'), '2026-12-10', -4500);
+insert into ids select 'pago de una vez', public.confirm_recurring_charge(
+  (select id from public.recurring_charges where due_on = '2026-12-10'), pg_temp.id('cuenta'), '2026-12-10', -4600, null, 'Revisión');
+update public.recurring_series set starts_on = '2026-12-12', ends_on = '2026-12-12' where id = pg_temp.id('una vez');
+select pg_temp.logout();
+select is(pg_temp.cargo('2026-12-12'), 'confirmed -4600 -4500', 'en su día nuevo sigue pagado por 46 €, con el previsto del viejo');
+
+select pg_temp.login('00000000-0000-0000-0000-00000000465a');
+select public.undo_recurring_charge(pg_temp.id('pago de una vez'));
+select pg_temp.logout();
+select is(pg_temp.cargo('2026-12-12'), 'pending -4500 -4500', 'y al volver a «por pagar», el previsto');
 
 -- Permisos ----------------------------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-00000000465a');

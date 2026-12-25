@@ -13,6 +13,7 @@
 --   * Al volver a «por pagar», recupera el previsto. Si cambia el importe de un cargo que está por pagar, el previsto
 --     pasa a ser ese.
 --   * Un cargo confirmado cuyo movimiento se borra se queda como está (eso es ORC-490).
+--   * Al cambiar de día un pago de una vez ya pagado (ORC-447), el cargo del día nuevo se lleva el previsto del viejo.
 --
 -- Son disparadores y no cambios en cada función, para que valga con todas (también undo_recurring_charge, ORC-447) y con
 -- las apps sin actualizar. Las apps leen columnas con nombre: la nueva no les llega. Decisión: docs/decisiones/pagos.md.
@@ -96,3 +97,48 @@ update public.recurring_charges c set amount_minor = t.amount_minor
 from public.transactions t
 where t.id = c.transaction_id and c.status = 'confirmed'
   and c.amount_minor <> t.amount_minor and sign(c.amount_minor) = sign(t.amount_minor);
+
+-- 4. Cambiar de día un pago de una vez ya pagado --------------------------------------------------------------------
+
+-- La de 20261224090000_orc447_un_solo_paso.sql, con un cambio: el cargo del día nuevo se crea con el previsto del viejo y no
+-- con lo pagado, que charge_amount guardaría como previsto. Al confirmarlo a continuación lleva el importe de su movimiento.
+-- Corre con los permisos de quien llama, que no puede escribir expected_minor: por eso va en amount_minor.
+create or replace function private.move_one_off_charge()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  charge public.recurring_charges;
+begin
+  select c.* into charge from public.recurring_charges c
+  where c.series_id = new.id and c.due_on = old.starts_on and c.status <> 'skipped'
+  for update;
+
+  if charge.status = 'confirmed' then
+    insert into public.recurring_charges (household_id, series_id, due_on, amount_minor)
+    values (new.household_id, new.id, new.starts_on, charge.expected_minor)
+    on conflict (series_id, due_on) do nothing;
+
+    update public.recurring_charges c
+    set status = 'confirmed', transaction_id = charge.transaction_id, amount_minor = charge.amount_minor
+    where c.series_id = new.id and c.due_on = new.starts_on and c.status <> 'confirmed';
+    -- El día nuevo ya tenía otro pago, de cuando la serie se repetía: son dos pagos de verdad y se quedan los dos.
+    if not found then
+      return null;
+    end if;
+  else
+    -- Sin pagar: el cargo del día nuevo lo crea la app cuando toca, con el importe de ahora. Uno saltado lo impediría.
+    delete from public.recurring_charges c
+    where c.series_id = new.id and c.due_on = new.starts_on and c.status = 'skipped';
+  end if;
+
+  update public.recurring_charges c
+  set status = 'skipped', transaction_id = null
+  where c.id = charge.id;
+  return null;
+end;
+$$;
+
+revoke all on function private.move_one_off_charge() from public, anon, authenticated;

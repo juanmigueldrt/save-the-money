@@ -497,12 +497,16 @@ select (select count(*) from public.recurring_charges) as cargos,
 cargos emparejados recuperan el importe de antes. Lo pagado a mano después de la migración por otro
 importe también pasa al previsto (antes guardaba el pagado): si eso importa, cuenta antes cuántos hay con
 `status = 'confirmed' and amount_minor <> expected_minor and updated_at >= <fecha de la migración>`.
+Antes de quitar la columna, `private.move_one_off_charge()` tiene que volver a ser la de
+`20261224090000_orc447_un_solo_paso.sql` (crea el cargo del día nuevo con `charge.amount_minor`): esta
+lee `expected_minor` y fallaría sin ella.
 
 ```sql
 drop trigger transactions_charge_amount on public.transactions;
 drop trigger recurring_charges_amount on public.recurring_charges;
 drop function private.charge_follows_movement();
 drop function private.charge_amount();
+-- Aquí, create or replace function private.move_one_off_charge() con el cuerpo de 20261224090000.
 update public.recurring_charges set amount_minor = expected_minor
 where status = 'confirmed' and amount_minor <> expected_minor;
 alter table public.recurring_charges drop column expected_minor;
