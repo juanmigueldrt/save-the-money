@@ -17,6 +17,7 @@ import com.savethemoney.android.data.Profile
 import com.savethemoney.android.data.RemovedHousehold
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -190,9 +191,12 @@ class Session(
                 if (state == State.Loading) opening = model
                 model.load()
                 if (cuenta != quien) return
+                // Ahora y no al pedirlo: mientras cargaba, la pantalla de antes seguía apuntando lo que enseñaba.
+                if (finance?.household?.id != next.household.id) UltimoVisto.olvida()
                 finance = model
             }
         } else {
+            UltimoVisto.olvida()
             finance = null
         }
         opening = null

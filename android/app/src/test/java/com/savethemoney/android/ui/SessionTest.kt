@@ -12,6 +12,7 @@ import com.savethemoney.android.data.MONTH_START_DAY_OWNER_ONLY
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -266,7 +267,7 @@ class SessionTest {
     // ORC-112: día de inicio del mes, nombre visible, elegir hogar y unirse con un hogar abierto.
 
     /** Ana tiene su hogar y entra además en el de Bea con una invitación de Bea. El hogar elegido se guarda en [elegidos]. */
-    private suspend fun anaConDosHogares(memory: InMemoryBackend, finance: InMemoryFinance, elegidos: MutableMap<String, String>): Session {
+    private suspend fun anaConDosHogares(memory: InMemoryBackend, finance: FinanceService, elegidos: MutableMap<String, String>): Session {
         memory.signUp(Username.parse("bea").getOrThrow(), "secreto123", null)
         val deBea = memory.createHousehold("Casa de Bea")
         val invite = memory.createInvite(deBea.id)
@@ -372,6 +373,42 @@ class SessionTest {
         val otra = Session(memory, finance, isDemo = true, hogarElegido = { elegidos[it] })
         otra.refresh()
         assertEquals(deAna.id, otra.household?.id)
+    }
+
+    /** Volver con «Atrás» tras cambiar de hogar: ninguna cifra ni barra sale de la del otro. */
+    @Test
+    fun alCambiarDeHogarSeOlvidaLoQueSeVeia() = runBlocking {
+        val memory = InMemoryBackend()
+        val real = InMemoryFinance(memory)
+        var cargando: String? = null
+        val finance = object : FinanceService by real {
+            // Mientras carga el nuevo, la pantalla del anterior sigue ahí y apunta lo que enseña.
+            override suspend fun accounts(householdId: String) = real.accounts(householdId).also {
+                if (householdId == cargando) {
+                    UltimoVisto.apunta("score", "700")
+                    UltimoVisto.apunta("presupuesto:necesidades", listOf(0.4f))
+                }
+            }
+        }
+        val session = anaConDosHogares(memory, finance, mutableMapOf())
+        val deBea = session.household!!
+        UltimoVisto.volviendo = true
+        try {
+            UltimoVisto.apunta("score", "700")
+            session.refresh()
+            assertEquals("recargar el mismo no lo olvida", "700", UltimoVisto.textoAntes("score"))
+
+            val deAna = session.households.first { it.id != deBea.id }
+            cargando = deAna.id
+            session.open(deAna)
+
+            assertEquals(deAna.id, session.household?.id)
+            assertNull(UltimoVisto.textoAntes("score"))
+            assertNull(UltimoVisto.antes("presupuesto:necesidades"))
+        } finally {
+            UltimoVisto.volviendo = false
+            UltimoVisto.olvida()
+        }
     }
 
     /** ORC-56: si no se puede pedir la lista de hogares de los que te han quitado, se entra igual; al cerrar sesión se borra. */
