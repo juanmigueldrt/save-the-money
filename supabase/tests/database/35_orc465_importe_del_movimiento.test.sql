@@ -108,7 +108,7 @@ select pg_temp.login('00000000-0000-0000-0000-00000000465a');
 update public.transactions set amount_minor = -4800 where id = pg_temp.id('recibo de octubre');
 delete from public.transactions where id = pg_temp.id('recibo de octubre');
 select pg_temp.logout();
-select is(pg_temp.cargo('2026-10-05'), 'confirmed -4800 -4500', 'si se borra el movimiento, el cargo se queda como estaba (ORC-490)');
+select is(pg_temp.cargo('2026-10-05'), 'pending -4500 -4500', 'si se borra el movimiento, el cargo vuelve a «por pagar» con el previsto (ORC-490)');
 select is((select transaction_id from public.recurring_charges where due_on = '2026-10-05'), null, 'ya sin movimiento');
 
 -- Un cargo por pagar que cambia de importe --------------------------------------------------------
@@ -138,7 +138,8 @@ select pg_temp.logout();
 select is(pg_temp.cargo('2026-12-12'), 'confirmed -4600 -4500', 'en su día nuevo sigue pagado por 46 €, con el previsto del viejo');
 
 select pg_temp.login('00000000-0000-0000-0000-00000000465a');
-select public.undo_recurring_charge(pg_temp.id('pago de una vez'));
+select public.undo_recurring_charge(pg_temp.id('pago de una vez'),
+  (select updated_at from public.transactions where id = pg_temp.id('pago de una vez')));
 select pg_temp.logout();
 select is(pg_temp.cargo('2026-12-12'), 'pending -4500 -4500', 'y al volver a «por pagar», el previsto');
 

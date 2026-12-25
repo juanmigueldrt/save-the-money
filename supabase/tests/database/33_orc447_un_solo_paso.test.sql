@@ -35,6 +35,11 @@ select public.accept_invite((select code from invitacion));
 
 create function pg_temp.id(which text) returns uuid language sql as $$ select id from ids where name = which $$;
 
+-- «Deshacer» con la versión del movimiento que se ve, como las apps desde ORC-490.
+create function pg_temp.deshacer(mov uuid) returns setof public.recurring_charges language sql as $$
+  select * from public.undo_recurring_charge(mov, (select t.updated_at from public.transactions t where t.id = mov))
+$$;
+
 -- Los cargos de un pago, por día: «día estado importe con/sin movimiento».
 create function pg_temp.cargos(which text) returns text language sql as $$
   select string_agg(format('%s %s %s %s', to_char(due_on, 'MM-DD'), status, amount_minor,
@@ -89,28 +94,28 @@ select pg_temp.pago('luz', '2026-12-05', 6000, 'confirmed');
 select is(pg_temp.cargos('luz'), '12-05 confirmed -6000 con', 'la luz está pagada');
 
 select pg_temp.login('00000000-0000-0000-0000-00000000447b');
-select is((select count(*)::int from public.undo_recurring_charge(pg_temp.id('mov luz'))), 0, 'Bruno no puede deshacer un pago de Ana');
+select is((select count(*)::int from pg_temp.deshacer(pg_temp.id('mov luz'))), 0, 'Bruno no puede deshacer un pago de Ana');
 select pg_temp.login('00000000-0000-0000-0000-00000000447a');
 select is(pg_temp.cargos('luz'), '12-05 confirmed -6000 con', 'que sigue pagado');
 
-select is((select format('%s %s', status, transaction_id is null) from public.undo_recurring_charge(pg_temp.id('mov luz'))),
+select is((select format('%s %s', status, transaction_id is null) from pg_temp.deshacer(pg_temp.id('mov luz'))),
   'pending t', 'Ana lo deshace y recibe el cargo, otra vez por pagar');
 select is((select count(*)::int from public.transactions), 0, 'su movimiento ya no existe');
 select is((select sum(balance_minor)::int from public.account_balances), 0, 'ni cuenta en el saldo');
-select is((select count(*)::int from public.undo_recurring_charge(pg_temp.id('mov luz'))), 0, 'repetirlo no falla ni hace nada');
+select is((select count(*)::int from pg_temp.deshacer(pg_temp.id('mov luz'))), 0, 'repetirlo no falla ni hace nada');
 select is(pg_temp.cargos('luz'), '12-05 pending -6000 sin', 'el cargo sigue por pagar');
 
 -- Se vuelve a pagar: deshacer el pago de antes no toca el de ahora.
 update ids set id = public.confirm_recurring_charge((select id from public.recurring_charges where series_id = pg_temp.id('luz')),
                                                     pg_temp.id('cuenta'), '2026-12-05', -6100, null, 'luz')
 where name = 'mov luz';
-select is((select count(*)::int from public.undo_recurring_charge(gen_random_uuid())), 0, 'deshacer un movimiento que no existe no hace nada');
+select is((select count(*)::int from pg_temp.deshacer(gen_random_uuid())), 0, 'deshacer un movimiento que no existe no hace nada');
 select is(pg_temp.cargos('luz'), '12-05 confirmed -6100 con', 'y el pago nuevo se queda');
 
 insert into ids select 'suelto', gen_random_uuid();
 insert into public.transactions (id, household_id, account_id, booked_on, amount_minor, description)
 select pg_temp.id('suelto'), id, pg_temp.id('cuenta'), '2026-12-05', -500, 'Café de prueba' from hogar;
-select throws_ok($$ select public.undo_recurring_charge(pg_temp.id('suelto')) $$, 'STM05', null,
+select throws_ok($$ select pg_temp.deshacer(pg_temp.id('suelto')) $$, 'STM05', null,
   'un movimiento que no es de ningún pago no se borra');
 select is((select count(*)::int from public.transactions where id = pg_temp.id('suelto')), 1, 'y sigue ahí');
 
@@ -122,7 +127,7 @@ select is((select transaction_id from public.recurring_charges where series_id =
   pg_temp.id('mov seguro'), 'con su mismo movimiento');
 select lives_ok($$ select pg_temp.mover('seguro', '2026-12-22', 10000) $$, 'vuelve al primer día');
 select is(pg_temp.cargos('seguro'), '12-22 confirmed -10000 con, 12-28 skipped -10000 sin', 'pagado allí, una sola vez');
-select is((select status from public.undo_recurring_charge(pg_temp.id('mov seguro'))), 'pending',
+select is((select status from pg_temp.deshacer(pg_temp.id('mov seguro'))), 'pending',
   'y se deshace con el mismo movimiento aunque haya cambiado de día');
 select is(pg_temp.cargos('seguro'), '12-22 pending -10000 sin, 12-28 skipped -10000 sin', 'el día anterior sigue saltado');
 

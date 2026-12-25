@@ -646,13 +646,14 @@ select is(
   '2026-11-05 {"2026-12-05": "pending", "2026-12-20": "skipped"}', 'Bruno no cambia el pago de Ana ni sus cargos');
 
 -- Permisos -----------------------------------------------------------------------------------------------------
+-- Desde ORC-490, las piezas que solo calculan las pueden llamar las funciones que corren con los permisos de quien llama.
 select is(
-  (select count(*)::int from pg_proc p
+  (select string_agg(p.proname, ' ' order by p.proname) from pg_proc p
    where p.pronamespace = 'private'::regnamespace
      and p.proname in ('utc_today', 'recurrence_day', 'series_days', 'series_amount_on', 'period_start', 'period_end',
                        'close_before', 'day_change_target', 'change_recurring_day')
-     and has_function_privilege('authenticated', p.oid, 'execute')),
-  0, 'nadie puede llamar a las funciones de la regla: solo el disparador');
+     and not has_function_privilege('authenticated', p.oid, 'execute')),
+  'change_recurring_day', 'nadie puede llamar al disparador; las piezas de la regla solo calculan');
 select is(
   (select prosecdef::text || ' ' || array_to_string(proconfig, ',') from pg_proc
    where oid = 'private.change_recurring_day()'::regprocedure),

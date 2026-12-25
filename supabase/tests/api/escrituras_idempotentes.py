@@ -14,8 +14,8 @@ Para cada tabla comprueba:
   5. el mismo cambio con la versión antigua falla con STM05.
 PostgREST devuelve el SQLSTATE en el campo `code` del error.
 
-Al final, las dos funciones de ORC-447 (testdata/vectors/rpc_un_solo_paso.json), con varias peticiones a la vez: es lo que
-las pruebas de base de datos, que van en una sola sesión, no pueden ver.
+Al final, las funciones de ORC-447 y ORC-490 (testdata/vectors/rpc_un_solo_paso.json), con varias peticiones a la vez: es lo
+que las pruebas de base de datos, que van en una sola sesión, no pueden ver.
 
 Los intereses de la tarjeta y del aplazado van como texto en las altas (así los manda iOS) y como número en los cambios
 (así los manda Android).
@@ -281,12 +281,57 @@ movements = count("transactions")
 paid = must("pagar el cargo", *call("POST", "/rest/v1/rpc/confirm_recurring_charge", token=token, body={
     "charge": charge["id"], "account": account["account"], "booked": "2026-12-05", "amount": -80000, "category": None,
     "label": "Alquiler de prueba"}))
-answers = at_once("undo_recurring_charge", [{"movement": paid}] * 4)
+
+
+def movement(movement_id):
+    """El movimiento como lo lee la app: su updated_at va tal cual llegó."""
+    return must("leer el movimiento", *call("GET", "/rest/v1/transactions", [("select", "*"), ("id", f"eq.{movement_id}")],
+                                            token=token))[0]
+
+
+def charge_now(charge_id):
+    row = must("leer el cargo", *call("GET", "/rest/v1/recurring_charges", [("select", "*"), ("id", f"eq.{charge_id}")],
+                                      token=token))[0]
+    return f"{row['status']} {row['transaction_id']} {row['movement_origin']}"
+
+
+undo = {"movement": paid, "seen": movement(paid)["updated_at"]}
+answers = at_once("undo_recurring_charge", [undo] * 4)
 check("deshacer un pago: de cuatro peticiones a la vez, una lo hace y ninguna falla",
-      shown("undo_recurring_charge", {"movement": paid}), ["HTTP 200, 0 filas"] * 3 + ["HTTP 200, 1 fila"],
+      shown("undo_recurring_charge", undo), ["HTTP 200, 0 filas"] * 3 + ["HTTP 200, 1 fila"],
       sorted(outcome(*answer) for answer in answers))
 check("deshacer un pago: su movimiento ya no existe", "GET /rest/v1/transactions antes de pagar y después de deshacer",
       movements, count("transactions"))
+
+# ORC-490: devolver a «por pagar» un pago emparejado con un movimiento que ya estaba, desde dos móviles a la vez.
+bank = must("apuntar el movimiento del banco", *call("POST", "/rest/v1/transactions", token=token,
+                                                    prefer="return=representation", body={
+    "household_id": HOME, "account_id": account["account"], "booked_on": "2026-12-04", "amount_minor": -80000,
+    "description": "Transferencia de prueba"}))[0]["id"]
+must("emparejar el cargo", *call("PATCH", "/rest/v1/recurring_charges", [("id", f"eq.{charge['id']}")], token=token,
+                                body={"status": "confirmed", "transaction_id": bank}))
+check("emparejar: el cargo queda pagado con un movimiento que ya estaba", f"GET /rest/v1/recurring_charges?id=eq.{charge['id']}",
+      f"confirmed {bank} matched", charge_now(charge["id"]))
+movements = count("transactions")
+unpay = {"charge": charge["id"], "movement": bank, "seen": movement(bank)["updated_at"]}
+answers = at_once("unpay_recurring_charge", [unpay] * 4)
+check("por pagar: de cuatro peticiones a la vez ninguna falla y todas reciben el cargo",
+      shown("unpay_recurring_charge", unpay), ["HTTP 200, 1 fila"] * 4, sorted(outcome(*answer) for answer in answers))
+check("por pagar: el cargo queda pendiente y sin movimiento", f"GET /rest/v1/recurring_charges?id=eq.{charge['id']}",
+      "pending None None", charge_now(charge["id"]))
+check("por pagar: el movimiento que ya estaba se queda", "GET /rest/v1/transactions antes y después", movements,
+      count("transactions"))
+code, body = call("PATCH", "/rest/v1/recurring_charges", [("id", f"eq.{charge['id']}")], token=token,
+                  body={"status": "confirmed", "transaction_id": bank})
+check("por pagar: volver a unirlos falla con STM09", f"PATCH /rest/v1/recurring_charges?id=eq.{charge['id']}", "STM09",
+      sqlstate(code, body))
+
+relink = {"charge": charge["id"], "movement": bank, "origin": "matched", "amount": None}
+answers = at_once("relink_recurring_charge", [relink] * 4)
+check("deshacer el «por pagar»: de cuatro peticiones a la vez ninguna falla", shown("relink_recurring_charge", relink),
+      ["HTTP 200, 1 fila"] * 4, sorted(outcome(*answer) for answer in answers))
+check("deshacer el «por pagar»: el cargo vuelve a estar pagado con el mismo movimiento",
+      f"GET /rest/v1/recurring_charges?id=eq.{charge['id']}", f"confirmed {bank} matched", charge_now(charge["id"]))
 
 firsts = [{"dashboard": new_id(), "household": HOME, "label": "Diario",
            "widgets": [{"id": new_id(), "kind": "total_balance", "size": "2x1", "settings": {}}]} for _ in range(8)]
