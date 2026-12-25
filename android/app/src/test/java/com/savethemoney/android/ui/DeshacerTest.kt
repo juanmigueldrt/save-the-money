@@ -26,9 +26,12 @@ class DeshacerTest {
         /** Lo que se guarda llega, pero su respuesta se pierde. */
         var pierdeRespuesta = false
 
+        /** Se guarda, pero no se puede volver a leer. */
+        var sinLeer = false
+
         private fun <T> responde(valor: T): T = if (pierdeRespuesta) throw AppError.Network else valor
         override suspend fun accounts(householdId: String): List<Account> = if (sinRed) throw AppError.Network else real.accounts(householdId)
-        override suspend fun goals(householdId: String): List<Goal> = if (sinRed) throw AppError.Network else real.goals(householdId)
+        override suspend fun goals(householdId: String): List<Goal> = if (sinRed || sinLeer) throw AppError.Network else real.goals(householdId)
         override suspend fun updateGoal(goal: Goal): Goal = if (sinRed) throw AppError.Network else responde(real.updateGoal(goal))
         override suspend fun addMovement(draft: MovementDraft, householdId: String) = responde(real.addMovement(draft, householdId))
     }
@@ -131,6 +134,27 @@ class DeshacerTest {
         servidor.pierdeRespuesta = true
         assertTrue("al volver a leer ya está deshecho", deshacer.deshace())
         assertFalse(meta.isArchived)
+    }
+
+    /** El servidor rechaza la versión porque ya está deshecho, y no se puede leer: no es que lo haya cambiado otro. */
+    @Test
+    fun sinPoderLeerNoDiceQueHaCambiado() = runBlocking {
+        conMeta()
+        finance.cambiaArchivado(meta)
+        servidor.pierdeRespuesta = true
+        servidor.sinLeer = true
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.SinConexion, deshacer.fallo)
+
+        servidor.pierdeRespuesta = false
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.SinConexion, deshacer.fallo)
+        assertNotNull("se puede repetir", deshacer.texto)
+
+        servidor.sinLeer = false
+        assertTrue(deshacer.deshace())
+        assertFalse(meta.isArchived)
+        assertFalse(deshacer.hayAviso)
     }
 
     @Test

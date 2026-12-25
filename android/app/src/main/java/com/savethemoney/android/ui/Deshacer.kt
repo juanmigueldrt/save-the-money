@@ -173,7 +173,9 @@ internal suspend fun <T : Any> Deshacer.cambia(
             when (UndoStep.changed(version(guardada), hay != null, hay?.let(version), hay != null && comoAntes(hay))) {
                 UndoStep.Done -> Unit
                 UndoStep.Changed -> throw HaCambiado()
-                UndoStep.Undo -> throw if (e is AppError.MovementChanged) HaCambiado() else e
+                // El servidor dice que ha cambiado y lo cargado sigue igual: tampoco se ha podido leer. No se sabe qué hay, y puede
+                // que ya esté deshecho: «Reintentar» lo vuelve a mirar.
+                UndoStep.Undo -> throw if (e is AppError.MovementChanged) AppError.Network else e
             }
         }
         Guardado.olvida()

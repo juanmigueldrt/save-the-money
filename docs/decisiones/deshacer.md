@@ -9,7 +9,7 @@ Reglas de ORC-486, iguales en Android, iPhone y Mac. Las escribe primero Android
 3. **La comprobación va también dentro del borrado.** Una fila con `updated_at` se borra con `id = … and updated_at = …` y se piden las filas borradas. Si no vuelve ninguna, se lee: si ya no está, está deshecho; si está, ha cambiado.
 4. **Repetirlo no borra dos veces.** Una fila creada que ya no existe cuenta como deshecha. Un cambio de estado que ya está como antes, también.
 5. **Sin conexión no se deshace.** El aviso lo dice, con «Reintentar», que sigue por donde se quedó. Ese aviso no se va solo.
-6. **Si se pierde la respuesta,** «Reintentar» vuelve a mirar y aplica la regla 4.
+6. **Si se pierde la respuesta,** «Reintentar» vuelve a mirar y aplica la regla 4. Si el servidor rechaza la versión y tampoco se puede leer qué hay, no se dice que ha cambiado: es un fallo de conexión, con «Reintentar».
 7. **Solo lo último.** Hay un aviso cada vez: un guardado nuevo sustituye al anterior. Se ofrece el mismo tiempo que los demás avisos con botón y se olvida al cerrar la app, al cerrar sesión y al cambiar de hogar. Sobrevive a girar el móvil.
 8. **Mientras se deshace no se puede volver a tocar,** y termina aunque se salga de la pantalla. Después se recargan saldos, movimientos y avisos programados.
 
