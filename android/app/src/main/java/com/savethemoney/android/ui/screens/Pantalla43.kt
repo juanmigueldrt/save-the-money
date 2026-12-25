@@ -514,13 +514,10 @@ private fun FilaPagoDelMes(
     val lee = if (conQue == null) null else "${pago.series.trimmedName}. ${fecha.replace(" · ", ", ")}. ${leido(Money.format(pago.amount))}. ${stringResource(R.string.pagos_pagado)}."
     val ver = verConQue(ingreso = false)
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (pagada && lee != null) {
-            Box(Modifier.size(Dimens.zonaTactil).clearAndSetSemantics {}.clip(StmShapes.completo).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-                CasillaRedonda(true, Stm.tokens.lima, Stm.tokens.sobreLima)
-            }
-        } else {
-            CasillaDePago(estado == PaymentStatus.Paid && !quitando, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
-        }
+        CasillaDePago(
+            estado == PaymentStatus.Paid && !quitando, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null,
+            abre = onClick.takeIf { pagada && lee != null },
+        )
         val fila = if (lee == null) Modifier.weight(1f).tap(StmShapes.interior, onClick = onClick) else {
             Modifier.weight(1f).semantics {
                 contentDescription = lee
@@ -563,13 +560,17 @@ private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick
     if (!grande) Importe(importe)
 }
 
-/** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Se marca al tocarla; si no se guarda, se vacía. */
+/** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Se marca al tocarla; si no se guarda, se vacía. Con [abre] hace eso y no se lee. */
 @Composable
-private fun CasillaDePago(pagado: Boolean, enCurso: Boolean, nombre: String, onMarca: (() -> Unit)?) {
+private fun CasillaDePago(pagado: Boolean, enCurso: Boolean, nombre: String, onMarca: (() -> Unit)?, abre: (() -> Unit)? = null) {
     val t = Stm.tokens
     val lee = stringResource(R.string.pagos_marcar_de, nombre)
+    val base = Modifier.size(Dimens.zonaTactil)
+    val zona = if (abre != null) base.clearAndSetSemantics {}.clip(StmShapes.completo).tap(onClick = abre) else {
+        base.clip(StmShapes.completo).tapToggle(pagado, Role.Checkbox, onMarca?.let { { _: Boolean -> it() } }).semantics { contentDescription = lee }
+    }
     Box(
-        Modifier.size(Dimens.zonaTactil).clip(StmShapes.completo).tapToggle(pagado, Role.Checkbox, onMarca?.let { { _: Boolean -> it() } }).semantics { contentDescription = lee },
+        zona,
         contentAlignment = Alignment.Center,
     ) {
         CasillaRedonda(pagado || enCurso, t.lima, t.sobreLima, gira = recuerdaSiTarda(enCurso))

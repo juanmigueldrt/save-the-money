@@ -34,7 +34,7 @@ class TextosPagoTest {
     @Test
     fun laFila() {
         val t = textos(MovementOrigin.Matched)
-        assertEquals("Viernes 18 · con Floristería El Patio", t.fila("Viernes 18", movimiento()))
+        assertEquals("Viernes 18 · con FLORISTERÍA EL PATIO", t.fila("Viernes 18", movimiento()))
         assertEquals("Viernes 18", t.fila("Viernes 18", movimiento("COMUNIDAD ")))
         assertEquals("sin cargar, solo el día", "Viernes 18", t.fila("Viernes 18", null))
         assertEquals("Viernes 18 · sin movimiento", textos(null, conMovimiento = false).fila("Viernes 18", null))
@@ -93,8 +93,8 @@ class TextosPagoTest {
     fun enElDiaYEnElMovimiento() {
         val t = textos(MovementOrigin.Matched)
         assertEquals("Pagado con", t.pagadoCon)
-        assertEquals("Floristería El Patio, sábado 19", t.movimiento(movimiento()))
-        assertEquals("Floristería El Patio, hoy", t.movimiento(movimiento(dia = "2026-12-21")))
+        assertEquals("FLORISTERÍA EL PATIO, sábado 19", t.movimiento(movimiento()))
+        assertEquals("FLORISTERÍA EL PATIO, hoy", t.movimiento(movimiento(dia = "2026-12-21")))
         assertEquals("de otro mes, con su mes", "Sábado, 28 de noviembre", t.cuando(movimiento(dia = "2026-11-28")))
         assertEquals("Es el pago de Comunidad" to "Del viernes 18 de diciembre", t.esElPago to t.delDia)
     }
