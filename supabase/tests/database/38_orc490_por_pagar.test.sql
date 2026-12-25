@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(96);
+select plan(115);
 
 -- «Hoy» fijo, para que los días nuevos que ya han llegado no dependan de cuándo se ejecute.
 create or replace function private.utc_today() returns date language sql stable set search_path = '' as $$ select '2026-12-25'::date $$;
@@ -13,7 +13,8 @@ create or replace function private.utc_today() returns date language sql stable 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000490a', 'ana490@savethemoney.invalid', '{"username":"ana490"}'),
   ('00000000-0000-0000-0000-00000000490b', 'bruno490@savethemoney.invalid', '{"username":"bruno490"}'),
-  ('00000000-0000-0000-0000-00000000490c', 'carla490@savethemoney.invalid', '{"username":"carla490"}');
+  ('00000000-0000-0000-0000-00000000490c', 'carla490@savethemoney.invalid', '{"username":"carla490"}'),
+  ('00000000-0000-0000-0000-00000000490d', 'dani490@savethemoney.invalid', '{"username":"dani490"}');
 
 create function pg_temp.login(user_id uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
@@ -22,6 +23,7 @@ $$;
 create function pg_temp.ana() returns void language sql as $$ select pg_temp.login('00000000-0000-0000-0000-00000000490a') $$;
 create function pg_temp.bruno() returns void language sql as $$ select pg_temp.login('00000000-0000-0000-0000-00000000490b') $$;
 create function pg_temp.carla() returns void language sql as $$ select pg_temp.login('00000000-0000-0000-0000-00000000490c') $$;
+create function pg_temp.dani() returns void language sql as $$ select pg_temp.login('00000000-0000-0000-0000-00000000490d') $$;
 create function pg_temp.logout() returns void language sql as $$
   select set_config('role', 'postgres', true),
          set_config('request.jwt.claims', '', true);
@@ -45,6 +47,11 @@ insert into ids select 'cuenta de bruno', id from a;
 with t as (insert into public.transactions (household_id, account_id, booked_on, amount_minor, description)
            values (pg_temp.id('hogar'), pg_temp.id('cuenta de bruno'), '2026-12-05', -80000, 'Alquiler de Bruno') returning id)
 insert into ids select 'mov de bruno', id from t;
+select pg_temp.ana();
+create temp table invitacion_de_dani on commit drop as select * from public.create_invite(pg_temp.id('hogar'));
+grant select on invitacion_de_dani to authenticated;
+select pg_temp.dani();
+select public.accept_invite((select code from invitacion_de_dani));
 select pg_temp.carla();
 insert into ids select 'hogar de carla', id from public.create_household('Casa de Carla 490');
 
@@ -98,10 +105,12 @@ create function pg_temp.rechazos(pago text) returns text language sql as $$
   where r.series_id = pg_temp.id(pago)
 $$;
 
--- Devolver a «por pagar» como la app: con el movimiento con el que lo ve y su versión. Devuelve «MM-DD estado, …».
+-- Devolver a «por pagar» como la app: con el movimiento con el que lo ve, su versión y el origen que tiene el cargo. Devuelve
+-- «MM-DD estado, …».
 create function pg_temp.por_pagar(pago text, dia date, movimiento text) returns text language sql as $$
   select string_agg(format('%s %s', to_char(due_on, 'MM-DD'), status), ', ' order by due_on)
-  from public.unpay_recurring_charge(pg_temp.cargo_id(pago, dia), pg_temp.id(movimiento), pg_temp.version(movimiento))
+  from public.unpay_recurring_charge(pg_temp.cargo_id(pago, dia), pg_temp.id(movimiento), pg_temp.version(movimiento),
+                                     (select movement_origin from public.recurring_charges where id = pg_temp.cargo_id(pago, dia)))
 $$;
 
 create function pg_temp.volver(pago text, dia date, movimiento text, origen text, importe bigint default null) returns text
@@ -143,21 +152,34 @@ select throws_ok($$ update public.recurring_charges set movement_origin = 'creat
   '42501', null, 'las apps no escriben el origen');
 
 -- «No está pagado»: el movimiento lo apuntó la app ------------------------------------------------------------------
+select throws_ok($$ select public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-09-05'), pg_temp.id('apuntado sep'),
+                                                         pg_temp.version('apuntado sep'), 'matched') $$,
+  'STM05', null, 'si la app lo vio emparejado y lo apuntó ella, STM05');
+select ok(pg_temp.existe('apuntado sep'), 'y no se borra el movimiento');
+select is(pg_temp.cargo('alquiler', '2026-09-05'), 'confirmed -81000 -80000 created con', 'ni se suelta');
+select throws_ok($$ select public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-09-05'), pg_temp.id('apuntado sep'),
+                                                         pg_temp.version('apuntado sep'), 'otro') $$,
+  '22023', null, 'un origen que no existe, 22023');
 select is(pg_temp.por_pagar('alquiler', '2026-09-05', 'apuntado sep'), '09-05 pending', 'devuelve el cargo, por pagar');
 select is(pg_temp.cargo('alquiler', '2026-09-05'), 'pending -80000 -80000 - sin', 'sin movimiento y con el previsto');
 select ok(not pg_temp.existe('apuntado sep'), 'y el movimiento que apuntó la app se borra');
 select is(pg_temp.rechazos('alquiler'), 'ninguno', 'no queda ningún rechazo');
-select is((select count(*)::int from public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-09-05'), pg_temp.id('apuntado sep'), null)),
-  1, 'repetirlo devuelve el cargo como quedó');
+select is((select count(*)::int from public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-09-05'), pg_temp.id('apuntado sep'),
+                                                                   null, 'created')),
+  1, 'repetirlo, con el origen que leyó la app, devuelve el cargo como quedó');
 select is(pg_temp.cargo('alquiler', '2026-09-05'), 'pending -80000 -80000 - sin', 'y no hace nada más');
 
 -- «No es este movimiento»: ya estaba -------------------------------------------------------------------------------
 select throws_ok($$ select public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-10-05'), pg_temp.id('banco oct'),
-                                                         pg_temp.version('banco oct') - interval '1 second') $$,
+                                                         pg_temp.version('banco oct') - interval '1 second', 'matched') $$,
   'STM05', null, 'con otra versión del movimiento, STM05');
 select throws_ok($$ select public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-10-05'), pg_temp.id('banco nov'),
-                                                         pg_temp.version('banco nov')) $$,
+                                                         pg_temp.version('banco nov'), 'matched') $$,
   'STM05', null, 'con otro movimiento del que lo paga, STM05');
+select throws_ok($$ select public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-10-05'), pg_temp.id('banco oct'),
+                                                         pg_temp.version('banco oct'), 'created') $$,
+  'STM05', null, 'si la app cree que lo apuntó ella y estaba emparejado, STM05');
+select ok(pg_temp.existe('banco oct') and pg_temp.rechazos('alquiler') = 'ninguno', 'y no se borra ni se rechaza el movimiento');
 select is(pg_temp.cargo('alquiler', '2026-10-05'), 'confirmed -80000 -80000 matched con', 'y no se suelta nada');
 
 select is(pg_temp.por_pagar('alquiler', '2026-10-05', 'banco oct'), '10-05 pending', 'vuelve a «por pagar»');
@@ -168,7 +190,9 @@ select is((select sum(amount_minor)::int from public.transactions where account_
 select is(pg_temp.rechazos('alquiler'), '10-05 banco oct', 'queda rechazado para ese cargo');
 select is((select count(*)::int from public.recurring_charge_rejections
            where created_by = '00000000-0000-0000-0000-00000000490a' and household_id = pg_temp.id('hogar')), 1, 'a nombre de Ana');
-select is(pg_temp.por_pagar('alquiler', '2026-10-05', 'banco oct'), '10-05 pending', 'repetirlo devuelve el cargo');
+select is((select string_agg(status::text, ', ') from public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-10-05'),
+             pg_temp.id('banco oct'), pg_temp.version('banco oct'), 'matched')),
+  'pending', 'repetirlo, con el origen que leyó la app, devuelve el cargo');
 
 select throws_ok($$ select pg_temp.emparejar('alquiler', '2026-10-05', 'banco oct') $$, 'STM09', null,
   'volver a emparejarlos falla con STM09');
@@ -249,7 +273,7 @@ select throws_ok($$ select public.relink_recurring_charge(pg_temp.cargo_id('alqu
 
 -- «Pagado, sin movimiento».
 select is((select string_agg(status::text || ' ' || amount_minor, ', ')
-           from public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-12-05'), null, null)),
+           from public.unpay_recurring_charge(pg_temp.cargo_id('alquiler', '2026-12-05'), null, null, null)),
   'pending -80000', '«Pagado, sin movimiento» vuelve a «por pagar» con el previsto');
 select is((select string_agg(status::text || ' ' || amount_minor, ', ')
            from public.relink_recurring_charge(pg_temp.cargo_id('alquiler', '2026-12-05'), null, null, -79000)),
@@ -299,7 +323,8 @@ select is(pg_temp.por_pagar('luz', '2026-12-10', 'luz dic'), '12-10 skipped, 12-
   '«No está pagado»: sale por pagar en su día nuevo y el viejo se salta');
 select ok(not pg_temp.existe('luz dic'), 'y el movimiento se borra');
 select is(pg_temp.cargo('luz', '2026-12-15'), 'pending -6000 -6000 - sin', 'el día nuevo, con el importe del pago');
-select is(pg_temp.por_pagar('luz', '2026-12-10', 'luz dic'), '12-10 skipped', 'repetirlo no apunta otro');
+select is(pg_temp.por_pagar('luz', '2026-12-10', 'luz dic'), '12-10 skipped, 12-15 pending',
+  'repetirlo devuelve lo mismo, también el día nuevo, y no apunta otro');
 select pg_temp.mov('luz dic', '2026-12-10', -6000);
 select is(pg_temp.volver('luz', '2026-12-10', 'luz dic', 'created'), '12-10 confirmed, 12-15 skipped',
   '«Deshacer»: vuelve a su día y el nuevo se salta otra vez');
@@ -350,6 +375,77 @@ select is((select string_agg(format('%s %s %s', to_char(due_on, 'MM-DD'), status
            from public.recurring_charges where series_id = pg_temp.id('gas')),
   '12-08 skipped t, 12-12 pending t', 'borrado sin sesión: sale en su día nuevo, a nombre de Ana');
 
+-- Emparejado y cambiado de día: repetirlo devuelve también el día nuevo.
+select pg_temp.ana();
+select pg_temp.pago('teléfono', '2026-11-10', 2500, array['2026-11-10', '2026-12-10']::date[]);
+select pg_temp.mov('recibo tel', '2026-12-09', -2500);
+select pg_temp.emparejar('teléfono', '2026-12-10', 'recibo tel');
+update public.recurring_series set starts_on = '2026-11-16' where id = pg_temp.id('teléfono');
+select is(pg_temp.por_pagar('teléfono', '2026-12-10', 'recibo tel'), '12-10 skipped, 12-16 pending',
+  'emparejado y cambiado de día: sale por pagar en su día nuevo');
+select is(pg_temp.por_pagar('teléfono', '2026-12-10', 'recibo tel'), '12-10 skipped, 12-16 pending',
+  'repetirlo con el movimiento que se quedó devuelve lo mismo');
+
+-- Un pago de una vez que apuntó la app y cambia de día sigue apuntado por la app.
+select pg_temp.pago('dentista', '2026-12-09', 6000, array['2026-12-09']::date[], 1, 'month', '2026-12-09');
+insert into ids select 'dentista dic', public.confirm_recurring_charge(pg_temp.cargo_id('dentista', '2026-12-09'),
+  pg_temp.id('cuenta'), '2026-12-09', -6000, null, 'Dentista');
+update public.recurring_series set starts_on = '2026-12-11', ends_on = '2026-12-11' where id = pg_temp.id('dentista');
+select is(pg_temp.cargo('dentista', '2026-12-11'), 'confirmed -6000 -6000 created con',
+  'un pago de una vez que cambia de día lleva el origen de su movimiento');
+select is(pg_temp.por_pagar('dentista', '2026-12-11', 'dentista dic'), '12-11 pending', 'y «No está pagado»…');
+select ok(not pg_temp.existe('dentista dic'), '…borra el movimiento que apuntó la app');
+
+-- Un cargo de otro pago unido al mismo movimiento no hereda su origen.
+select pg_temp.pago('comunidad', '2026-12-02', 7000, array['2026-12-02']::date[]);
+select pg_temp.pago('derrama', '2026-12-02', 7000, array['2026-12-02']::date[]);
+insert into ids select 'comunidad dic', public.confirm_recurring_charge(pg_temp.cargo_id('comunidad', '2026-12-02'),
+  pg_temp.id('cuenta'), '2026-12-02', -7000, null, 'Comunidad');
+select pg_temp.emparejar('derrama', '2026-12-02', 'comunidad dic');
+select is(pg_temp.cargo('derrama', '2026-12-02'), 'confirmed -7000 -7000 matched con',
+  'un cargo de otro pago unido al mismo movimiento queda emparejado');
+select is(pg_temp.por_pagar('derrama', '2026-12-02', 'comunidad dic'), '12-02 pending', 'y su «por pagar»…');
+select ok(pg_temp.existe('comunidad dic'), '…no borra el movimiento con el que se pagó el otro');
+select is(pg_temp.cargo('comunidad', '2026-12-02'), 'confirmed -7000 -7000 created con', 'que sigue pagado');
+
+-- Borrar una persona o un hogar no devuelve sus cargos, en el orden en que se borren sus filas. Las cuentas se borran antes
+-- que los movimientos, por el orden de sus claves ajenas; aquí se cambia ese orden (se vuelve a crear la clave de las
+-- cuentas, que pasa a ir después) para que no dependa de él.
+create function pg_temp.pagado_y_cambiado(hogar text, cuenta text, pago text) returns void language plpgsql as $$
+begin
+  with s as (insert into public.recurring_series (household_id, name, kind, amount_minor, account_id, starts_on)
+             values (pg_temp.id(hogar), pago, 'essential', 1000, pg_temp.id(cuenta), '2026-12-04') returning id)
+  insert into ids select pago, id from s;
+  insert into public.recurring_charges (household_id, series_id, due_on, amount_minor)
+  values (pg_temp.id(hogar), pg_temp.id(pago), '2026-12-04', -1000);
+  insert into ids select pago || ' mov', public.confirm_recurring_charge(pg_temp.cargo_id(pago, '2026-12-04'),
+    pg_temp.id(cuenta), '2026-12-04', -1000, null, pago);
+  update public.recurring_series set starts_on = '2026-12-14' where id = pg_temp.id(pago);
+  delete from public.recurring_charges where series_id = pg_temp.id(pago) and due_on = '2026-12-14';
+end;
+$$;
+select pg_temp.dani();
+with a as (insert into public.accounts (household_id, name) values (pg_temp.id('hogar'), 'Cuenta de Dani') returning id)
+insert into ids select 'cuenta de dani', id from a;
+select pg_temp.pagado_y_cambiado('hogar', 'cuenta de dani', 'pago de dani');
+select pg_temp.carla();
+with a as (insert into public.accounts (household_id, name) values (pg_temp.id('hogar de carla'), 'Cuenta de Carla') returning id)
+insert into ids select 'cuenta de carla', id from a;
+select pg_temp.pagado_y_cambiado('hogar de carla', 'cuenta de carla', 'pago de carla');
+select pg_temp.logout();
+alter table public.accounts drop constraint accounts_created_by_fkey,
+  add constraint accounts_created_by_fkey foreign key (created_by) references auth.users (id) on delete cascade;
+alter table public.accounts drop constraint accounts_household_id_fkey,
+  add constraint accounts_household_id_fkey foreign key (household_id) references public.households (id) on delete cascade;
+select lives_ok($$ delete from auth.users where id = '00000000-0000-0000-0000-00000000490d' $$,
+  'se borra a Dani, con un pago cambiado de día y pagado con movimiento');
+select is((select count(*)::int from public.recurring_charges where series_id = pg_temp.id('pago de dani')), 0,
+  'y sus cargos se van con él, sin apuntar el día nuevo');
+select lives_ok($$ delete from public.households where id = pg_temp.id('hogar de carla') $$,
+  'se borra el hogar de Carla, con un pago cambiado de día y pagado con movimiento');
+select is((select count(*)::int from public.recurring_charges where household_id = pg_temp.id('hogar de carla')), 0,
+  'y sus cargos se van con él');
+
 -- Ida y vuelta: todas las combinaciones -------------------------------------------------------------------------------
 -- Origen (apuntado, emparejado, de antes de ORC-490, sin movimiento) × día (el de siempre, cambiado) × repetir «No está
 -- pagado». Después de «No está pagado»: cargo por pagar en su día; movimiento borrado si y solo si lo apuntó la app;
@@ -397,7 +493,7 @@ begin
 
         for i in 1..veces loop
           if origen = 'sin' then
-            perform public.unpay_recurring_charge(pg_temp.cargo_id(nombre, '2026-12-05'), null, null);
+            perform public.unpay_recurring_charge(pg_temp.cargo_id(nombre, '2026-12-05'), null, null, null);
           else
             perform pg_temp.por_pagar(nombre, '2026-12-05', mov);
           end if;
@@ -442,9 +538,9 @@ select is(pg_temp.ida_y_vuelta(), '16 combinaciones', '«No está pagado» y su 
 -- Aislamiento -----------------------------------------------------------------------------------------------------------
 select pg_temp.bruno();
 select is((select count(*)::int from public.recurring_charge_rejections), 0, 'Bruno, del mismo hogar, no ve los rechazos de Ana');
-select throws_ok($$ select public.unpay_recurring_charge(pg_temp.id('cargo oct'), pg_temp.id('banco oct'), now()) $$,
+select throws_ok($$ select public.unpay_recurring_charge(pg_temp.id('cargo oct'), pg_temp.id('banco oct'), now(), 'matched') $$,
   'P0002', null, 'ni devuelve a «por pagar» un pago de Ana');
-select throws_ok($$ select public.unpay_recurring_charge(pg_temp.id('cargo oct'), null, null) $$,
+select throws_ok($$ select public.unpay_recurring_charge(pg_temp.id('cargo oct'), null, null, null) $$,
   'P0002', null, 'tampoco sin movimiento');
 select throws_ok($$ select public.relink_recurring_charge(pg_temp.id('cargo oct'), pg_temp.id('mov de bruno'), 'matched', null) $$,
   'P0002', null, 'ni lo une con un movimiento suyo');
@@ -455,7 +551,7 @@ select throws_ok($$ insert into public.recurring_charge_rejections (household_id
 delete from public.recurring_charge_rejections;
 select pg_temp.logout();
 select is(pg_temp.cargo('alquiler', '2026-10-05'), 'confirmed -80000 -80000 matched con', 'el pago de Ana sigue igual');
-select is((select count(*)::int from public.recurring_charge_rejections where created_by = '00000000-0000-0000-0000-00000000490a'), 3,
+select is((select count(*)::int from public.recurring_charge_rejections where created_by = '00000000-0000-0000-0000-00000000490a'), 5,
   'y Bruno no ha borrado ninguno de sus rechazos');
 
 select pg_temp.ana();

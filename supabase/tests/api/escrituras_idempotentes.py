@@ -313,7 +313,7 @@ must("emparejar el cargo", *call("PATCH", "/rest/v1/recurring_charges", [("id", 
 check("emparejar: el cargo queda pagado con un movimiento que ya estaba", f"GET /rest/v1/recurring_charges?id=eq.{charge['id']}",
       f"confirmed {bank} matched", charge_now(charge["id"]))
 movements = count("transactions")
-unpay = {"charge": charge["id"], "movement": bank, "seen": movement(bank)["updated_at"]}
+unpay = {"charge": charge["id"], "movement": bank, "seen": movement(bank)["updated_at"], "origin": "matched"}
 answers = at_once("unpay_recurring_charge", [unpay] * 4)
 check("por pagar: de cuatro peticiones a la vez ninguna falla y todas reciben el cargo",
       shown("unpay_recurring_charge", unpay), ["HTTP 200, 1 fila"] * 4, sorted(outcome(*answer) for answer in answers))
@@ -332,6 +332,36 @@ check("deshacer el «por pagar»: de cuatro peticiones a la vez ninguna falla", 
       ["HTTP 200, 1 fila"] * 4, sorted(outcome(*answer) for answer in answers))
 check("deshacer el «por pagar»: el cargo vuelve a estar pagado con el mismo movimiento",
       f"GET /rest/v1/recurring_charges?id=eq.{charge['id']}", f"confirmed {bank} matched", charge_now(charge["id"]))
+
+# ORC-490: dos «por pagar» a la vez de la misma serie, con sus cargos fuera de día, que salen por pagar en el mismo día nuevo.
+# Un pago cada cuatro meses (15 de agosto, 15 de diciembre): los cargos del 20 de octubre y del 10 de noviembre van los dos al
+# 15 de diciembre, y ninguno tapa al otro. Sin bloquear la serie en exclusiva, los dos apuntarían ese día y uno fallaría con
+# 23505. Tres veces, para que coincidan.
+def charges_of(series_id):
+    rows = must("leer los cargos", *call("GET", "/rest/v1/recurring_charges", [("select", "due_on,status"),
+                                          ("series_id", f"eq.{series_id}"), ("order", "due_on")], token=token))
+    return ", ".join(f"{row['due_on']} {row['status']}" for row in rows)
+
+
+for round in range(3):
+    spaced = {**series, "series": new_id(), "label": f"Seguro de prueba {round + 1}", "amount": 30000, "step": 4,
+              "starts": "2026-08-15"}
+    must("crear el pago cada cuatro meses", *rpc("create_recurring_series", spaced))
+    bodies = []
+    for day in ("2026-10-20", "2026-11-10"):
+        out_of_day = must("crear el cargo fuera de día", *call("POST", "/rest/v1/recurring_charges", token=token,
+                                                             prefer="return=representation", body={
+            "household_id": HOME, "series_id": spaced["series"], "due_on": day, "amount_minor": -30000}))[0]
+        paid = must("pagar el cargo fuera de día", *call("POST", "/rest/v1/rpc/confirm_recurring_charge", token=token, body={
+            "charge": out_of_day["id"], "account": account["account"], "booked": day, "amount": -30000, "category": None,
+            "label": "Seguro de prueba"}))
+        bodies.append({"charge": out_of_day["id"], "movement": paid, "seen": movement(paid)["updated_at"], "origin": "created"})
+    answers = at_once("unpay_recurring_charge", bodies)
+    check(f"por pagar a la vez, misma serie y mismo día nuevo ({round + 1}): ninguna falla y cada una recibe su cargo y el nuevo",
+          shown("unpay_recurring_charge", bodies[0]), ["HTTP 200, 2 filas"] * 2, sorted(outcome(*answer) for answer in answers))
+    check(f"por pagar a la vez, misma serie y mismo día nuevo ({round + 1}): los dos saltados y el día nuevo por pagar, una vez",
+          f"GET /rest/v1/recurring_charges?series_id=eq.{spaced['series']}",
+          "2026-10-20 skipped, 2026-11-10 skipped, 2026-12-15 pending", charges_of(spaced["series"]))
 
 firsts = [{"dashboard": new_id(), "household": HOME, "label": "Diario",
            "widgets": [{"id": new_id(), "kind": "total_balance", "size": "2x1", "settings": {}}]} for _ in range(8)]

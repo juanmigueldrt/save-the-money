@@ -72,7 +72,7 @@ revoke all on function private.rejection_applies(public.recurring_series, date, 
 
 -- Antes de cada alta o cambio de un cargo: rechaza el enlace con un movimiento rechazado para ese pago (STM09), y apunta de
 -- dónde salió el movimiento. Por cualquier camino: update_recurring_charge, un update directo, una app sin actualizar.
--- confirm_recurring_charge y relink_recurring_charge dicen el origen con stm.link_origin («movimiento:origen»), que solo
+-- confirm_recurring_charge y relink_recurring_charge dicen el origen con stm.link_origin («cargo:movimiento:origen»), que solo
 -- ponen ellas: PostgREST no deja a un cliente poner variables de la sesión.
 create function private.charge_link()
 returns trigger
@@ -90,8 +90,8 @@ begin
   end if;
   -- El mismo movimiento: se queda su origen, salvo que relink_recurring_charge diga otro (ver allí).
   if tg_op = 'UPDATE' and new.transaction_id is not distinct from old.transaction_id then
-    if said is not null and split_part(said, ':', 1) = new.transaction_id::text then
-      new.movement_origin := nullif(split_part(said, ':', 2), 'unknown');
+    if said = new.id::text || ':' || new.transaction_id::text || ':' || split_part(said, ':', 3) then
+      new.movement_origin := nullif(split_part(said, ':', 3), 'unknown');
     else
       new.movement_origin := old.movement_origin;
     end if;
@@ -105,12 +105,13 @@ begin
     raise exception 'Ese movimiento no es de este pago' using errcode = 'STM09';
   end if;
 
-  if said is not null and split_part(said, ':', 1) = new.transaction_id::text then
-    new.movement_origin := nullif(split_part(said, ':', 2), 'unknown');
+  if said = new.id::text || ':' || new.transaction_id::text || ':' || split_part(said, ':', 3) then
+    new.movement_origin := nullif(split_part(said, ':', 3), 'unknown');
   else
-    -- El mismo movimiento en otro cargo (un pago de una vez que cambia de día, ORC-447): lleva su origen.
+    -- El mismo movimiento en otro cargo del mismo pago (uno de una vez que cambia de día, ORC-447): lleva su origen. En un
+    -- cargo de otro pago es emparejado: si no, su «por pagar» borraría el movimiento con el que se pagó el primero.
     select c.movement_origin into origin from public.recurring_charges c
-    where c.transaction_id = new.transaction_id and c.id <> new.id
+    where c.transaction_id = new.transaction_id and c.series_id = new.series_id and c.id <> new.id
     limit 1;
     new.movement_origin := case when found then origin else 'matched' end;
   end if;
@@ -152,7 +153,7 @@ begin
   values (item.household_id, account, category, booked, amount, label)
   returning id into movement;
 
-  perform set_config('stm.link_origin', movement::text || ':created', true);
+  perform set_config('stm.link_origin', charge::text || ':' || movement::text || ':created', true);
   update public.recurring_charges
     set status = 'confirmed', transaction_id = movement, amount_minor = amount
     where id = charge;
@@ -307,7 +308,9 @@ end;
 $$;
 
 -- Bloquea la serie de un cargo, si se repite: primero la serie y después los cargos, como el cambio de día (ORC-497). La de
--- un pago de una vez no, porque su disparador (ORC-447) bloquea después el movimiento.
+-- un pago de una vez no, porque su disparador (ORC-447) bloquea después el movimiento. En exclusiva («for no key update»,
+-- como el update del cambio de día): dos «por pagar» a la vez de cargos fuera de día de la misma serie pueden querer apuntar
+-- el mismo día nuevo, y con «for share» chocarían (23505). Las altas de cargos solo la bloquean «for key share» y no esperan.
 create function private.lock_charge_series(charge uuid)
 returns void
 language plpgsql
@@ -318,7 +321,7 @@ begin
   perform 1 from public.recurring_series s
   where s.id = (select c.series_id from public.recurring_charges c where c.id = charge)
     and s.ends_on is distinct from s.starts_on
-  for share;
+  for no key update;
 end;
 $$;
 
@@ -357,7 +360,8 @@ as $$
 declare
   charge uuid;
 begin
-  if not exists (select 1 from public.accounts a where a.id = old.account_id)
+  if not exists (select 1 from public.households h where h.id = old.household_id)
+     or not exists (select 1 from public.accounts a where a.id = old.account_id)
      or (old.created_by is not null and not exists (select 1 from auth.users u where u.id = old.created_by)) then
     return old;
   end if;
@@ -378,8 +382,9 @@ create trigger transactions_charge_back before delete on public.transactions
 
 -- 5. Las funciones de las apps ------------------------------------------------------------------------------------
 
--- Devolver a «por pagar». movement: con el que la persona lo vio pagado (nulo si sin movimiento); seen: su updated_at.
-create function public.unpay_recurring_charge(charge uuid, movement uuid, seen timestamptz)
+-- Devolver a «por pagar». movement: con el que la persona lo vio pagado (nulo si sin movimiento); seen: su updated_at; origin:
+-- el movement_origin que leyó en el cargo. Lo que se borra depende del origen, así que tiene que ser el que vio la persona.
+create function public.unpay_recurring_charge(charge uuid, movement uuid, seen timestamptz, origin text)
 returns setof public.recurring_charges
 language plpgsql
 security invoker
@@ -390,6 +395,10 @@ declare
   c public.recurring_charges;
   opened uuid;
 begin
+  if origin is not null and origin not in ('created', 'matched') then
+    raise exception 'Origen no válido' using errcode = '22023';
+  end if;
+
   -- Primero el movimiento, después la serie y después el cargo, como un borrado directo y el cambio de día.
   if movement is not null then
     select * into m from public.transactions t where t.id = movement for update;
@@ -401,19 +410,28 @@ begin
   perform private.lock_charge_series(c.id);
   select * into c from public.recurring_charges r where r.id = charge for update;
 
-  -- Ya está hecho (se repite la petición): por pagar o saltado, sin movimiento, y el movimiento borrado o rechazado.
+  -- Ya está hecho (se repite la petición): por pagar o saltado, sin movimiento, y el movimiento borrado o rechazado. Devuelve
+  -- lo mismo que la primera vez: si se saltó al mudarse, también el cargo del día nuevo, que está por pagar en su mismo
+  -- periodo o cerca (donde lo busca el cambio de día) y cambió en la misma transacción, así que lleva su mismo updated_at.
   if c.status <> 'confirmed' then
     if movement is null or m.id is null
        or exists (select 1 from public.recurring_charge_rejections r
                   where r.series_id = c.series_id and r.due_on = c.due_on and r.transaction_id = movement) then
-      return query select * from public.recurring_charges r where r.id = c.id;
+      return query select r.* from public.recurring_charges r
+        where r.id = c.id
+           or (c.status = 'skipped' and r.series_id = c.series_id and r.status = 'pending' and r.updated_at = c.updated_at
+               and exists (select 1 from public.recurring_series s
+                           where s.id = c.series_id and private.rejection_applies(s, c.due_on, r.due_on)))
+        order by r.due_on;
       return;
     end if;
     raise exception 'El pago ha cambiado desde que se leyó' using errcode = 'STM05';
   end if;
 
-  -- Ya no es lo que vio la persona: otro movimiento, o el mismo cambiado.
-  if c.transaction_id is distinct from movement or (movement is not null and (m.id is null or m.updated_at is distinct from seen)) then
+  -- Ya no es lo que vio la persona: otro movimiento, el mismo cambiado, u otro origen (otro dispositivo deshizo y, entre
+  -- apuntar otra vez el movimiento y unirlo, este lo emparejó: la versión del movimiento no cambia).
+  if c.transaction_id is distinct from movement or c.movement_origin is distinct from origin
+     or (movement is not null and (m.id is null or m.updated_at is distinct from seen)) then
     raise exception 'El pago ha cambiado desde que se leyó' using errcode = 'STM05';
   end if;
 
@@ -433,8 +451,9 @@ begin
 end;
 $$;
 
--- «Deshacer» un pago recién marcado: lo mismo, con el cargo que tiene ese movimiento. Lo busca por el movimiento porque el
--- pago puede haber cambiado de día en otro dispositivo. Si el movimiento ya no existe, no hace nada y no devuelve filas.
+-- «Deshacer» un pago recién marcado: lo mismo, con el cargo que tiene ese movimiento y el origen que tiene. Lo busca por el
+-- movimiento porque el pago puede haber cambiado de día en otro dispositivo. Si el movimiento ya no existe, no hace nada y no
+-- devuelve filas.
 drop function public.undo_recurring_charge(uuid);
 
 create function public.undo_recurring_charge(movement uuid, seen timestamptz)
@@ -445,16 +464,18 @@ set search_path = ''
 as $$
 declare
   charge uuid;
+  origin text;
 begin
   perform 1 from public.transactions t where t.id = movement for update;
   if not found then
     return;
   end if;
-  select c.id into charge from public.recurring_charges c where c.transaction_id = movement order by c.due_on limit 1;
+  select c.id, c.movement_origin into charge, origin from public.recurring_charges c
+  where c.transaction_id = movement order by c.due_on limit 1;
   if charge is null then
     raise exception 'El pago ha cambiado desde que se leyó' using errcode = 'STM05';
   end if;
-  return query select * from public.unpay_recurring_charge(charge, movement, seen);
+  return query select * from public.unpay_recurring_charge(charge, movement, seen, origin);
 end;
 $$;
 
@@ -497,7 +518,7 @@ begin
       -- Ya hecho, o entre apuntar otra vez el movimiento y llamar aquí otro dispositivo lo emparejó con ese mismo: queda
       -- con el origen que tenía.
       if movement is not null and c.movement_origin is distinct from origin then
-        perform set_config('stm.link_origin', movement::text || ':' || coalesce(origin, 'unknown'), true);
+        perform set_config('stm.link_origin', c.id::text || ':' || movement::text || ':' || coalesce(origin, 'unknown'), true);
         update public.recurring_charges r set transaction_id = movement where r.id = c.id;
       end if;
       return query select * from public.recurring_charges r where r.id = c.id;
@@ -511,7 +532,7 @@ begin
     using public.recurring_series s
     where s.id = c.series_id and r.series_id = c.series_id and r.transaction_id = movement
       and private.rejection_applies(s, r.due_on, c.due_on);
-    perform set_config('stm.link_origin', movement::text || ':' || coalesce(origin, 'unknown'), true);
+    perform set_config('stm.link_origin', c.id::text || ':' || movement::text || ':' || coalesce(origin, 'unknown'), true);
     update public.recurring_charges r set status = 'confirmed', transaction_id = movement where r.id = c.id;
   else
     update public.recurring_charges r set status = 'confirmed', amount_minor = amount where r.id = c.id;
@@ -521,8 +542,8 @@ begin
 end;
 $$;
 
-revoke all on function public.unpay_recurring_charge(uuid, uuid, timestamptz) from public, anon;
-grant execute on function public.unpay_recurring_charge(uuid, uuid, timestamptz) to authenticated;
+revoke all on function public.unpay_recurring_charge(uuid, uuid, timestamptz, text) from public, anon;
+grant execute on function public.unpay_recurring_charge(uuid, uuid, timestamptz, text) to authenticated;
 revoke all on function public.undo_recurring_charge(uuid, timestamptz) from public, anon;
 grant execute on function public.undo_recurring_charge(uuid, timestamptz) to authenticated;
 revoke all on function public.relink_recurring_charge(uuid, uuid, text, bigint) from public, anon;
