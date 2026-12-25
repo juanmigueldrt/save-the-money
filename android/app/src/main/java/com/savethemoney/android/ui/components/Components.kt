@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -128,6 +130,8 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.AvisoDeshacer
+import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
@@ -135,6 +139,7 @@ import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.LocalPaso
 import com.savethemoney.android.ui.movimiento.Medida
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.Oscurece
@@ -142,12 +147,14 @@ import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.aParte
 import com.savethemoney.android.ui.movimiento.encoge
+import com.savethemoney.android.ui.movimiento.entraYSale
 import com.savethemoney.android.ui.movimiento.mezcla
 import com.savethemoney.android.ui.movimiento.recuerdaCapa
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.seVe
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
@@ -249,13 +256,15 @@ private fun Modifier.soloElegido(isSelected: Boolean, kind: Role) = semantics {
 /**
  * Pantalla completa: barra superior, contenido desplazable, barra de navegación, FAB y capas
  * (hojas, diálogos, snackbar). El fondo es `surface`. Con [destino], la barra de navegación flota sobre
- * el contenido y su «+» abre «Añadir»; [bottomBar] es para las barras propias de una pantalla.
+ * el contenido y su «+» abre «Añadir»; [bottomBar] es para las barras propias de una pantalla. Con [acciones], la de navegación baja
+ * y sube esta en su sitio.
  */
 @Composable
 fun StmScreen(
     topBar: @Composable ColumnScope.() -> Unit = {},
     destino: Destino? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    acciones: (@Composable () -> Unit)? = null,
     fab: (@Composable () -> Unit)? = null,
     snackbar: (@Composable () -> Unit)? = null,
     scroll: Boolean = true,
@@ -267,12 +276,19 @@ fun StmScreen(
     var anadiendo by remember { mutableStateOf(false) }
     val creando = anadiendo && destino != null
     BackHandler(enabled = creando) { anadiendo = false }
-    Box(Modifier.fillMaxSize().background(Stm.colors.surface)) {
+    val paso = LocalPaso.current
+    val yaHabiaBarra = remember { paso?.conBarra?.get(0) == true }
+    LaunchedEffect(destino != null) { paso?.conBarra?.set(0, destino != null) }
+    // Lo que se dice abajo espera a que se cierre lo que hay encima, que dice lo suyo.
+    val deshacer = LocalDeshacer.current?.takeIf { it.hayAviso }
+    val aviso = if (overlay != null) null else snackbar ?: deshacer?.let { { AvisoDeshacer(it) } }
+    // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
+    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
         // Con una hoja o un diálogo encima, TalkBack no lee lo de debajo.
         Column(Modifier.fillMaxSize().let { if (overlay != null || creando) it.clearAndSetSemantics {} else it }) {
-            Column(Modifier.statusBarsPadding(), content = topBar)
+            Column(Modifier.entraYSale().statusBarsPadding(), content = topBar)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val body = Modifier.fillMaxSize().let { if (scroll) it.verticalScroll(scrollState) else it }
+                val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.verticalScroll(scrollState) else it }
                 Column(body.padding(horizontal = contentPadding)) {
                     Spacer(Modifier.height(4.dp))
                     content()
@@ -282,23 +298,49 @@ fun StmScreen(
                     if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
                 }
                 val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
-                Column(Modifier.align(Alignment.BottomEnd).then(sobreBarra).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
+                Column(Modifier.align(Alignment.BottomEnd).entraYSale(quieta = true).then(sobreBarra).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
                     fab?.invoke()
-                    if (snackbar != null) {
+                    if (aviso != null) {
                         Spacer(Modifier.height(12.dp))
-                        snackbar()
+                        aviso()
                     }
-                    if (fab != null || snackbar != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
+                    if (fab != null || aviso != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
                 }
-                if (destino != null) BarraNavegacion(destino, creando, { anadiendo = true }, Modifier.align(Alignment.BottomCenter))
+                if (destino != null) {
+                    DosBarras(acciones, Modifier.align(Alignment.BottomCenter).entraYSale(quieta = true, yaEstaba = yaHabiaBarra)) {
+                        BarraNavegacion(destino, creando, { anadiendo = true })
+                    }
+                }
             }
             when {
-                bottomBar != null -> bottomBar()
+                bottomBar != null -> Box(Modifier.entraYSale()) { bottomBar() }
                 destino == null -> Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
         }
-        overlay?.invoke(this)
-        if (creando) HojaCrear(destino.nav) { anadiendo = false }
+        if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
+        if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
+    }
+}
+
+/** La barra de [navegacion] y, mientras las haya, la de [acciones]: una baja y la otra sube en su sitio. */
+@Composable
+private fun DosBarras(acciones: (@Composable () -> Unit)?, modifier: Modifier, navegacion: @Composable () -> Unit) {
+    val cambio = recuerdaPaso(acciones != null, Movimiento.normal(), soloTinta = true)
+    // No es estado: solo se lee mientras se va.
+    val ultimas = remember { arrayOf(acciones) }
+    if (acciones != null) ultimas[0] = acciones
+    val soloNavegacion by remember { derivedStateOf { cambio.value == 0f } }
+    val soloAcciones by remember { derivedStateOf { cambio.value == 1f } }
+    val baja = { cuanto: () -> Float ->
+        Modifier.graphicsLayer {
+            alpha = 1f - cuanto()
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+            translationY = if (sinMovimiento()) 0f else 90.dp.toPx() * cuanto()
+        }
+    }
+    Box(modifier.fillMaxWidth()) {
+        if (acciones == null || !soloAcciones) Box(Modifier.zIndex(if (acciones == null) 1f else 0f).then(baja { cambio.value })) { navegacion() }
+        if (acciones != null || !soloNavegacion) Box(baja { 1f - cambio.value }) { ultimas[0]?.invoke() }
     }
 }
 
@@ -723,7 +765,7 @@ fun OutlinedField(
 private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboard: KeyboardType, password: Boolean, modifier: Modifier) {
     val c = Stm.colors
     if (onValueChange == null) {
-        Text(value, style = StmType.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, Modifier.seFunde(value), style = StmType.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
         // TextFieldValue para que el cursor empiece al final del texto, como en el diseño
         var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
@@ -1133,7 +1175,7 @@ fun BoxScope.StmDialog(
     actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val capa = recuerdaCapa(onDismiss)
+    val capa = recuerdaCapa(onDismiss, Movimiento.rapido())
     Velo(capa)
     val shape = StmShapes.tarjeta
     Column(

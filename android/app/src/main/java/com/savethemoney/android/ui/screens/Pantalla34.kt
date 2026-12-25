@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -11,6 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.MovementText
@@ -38,6 +42,7 @@ fun Pantalla34(nav: Nav, movementId: String) {
     val hoy = finance.today()
     StmScreen(
         topBar = { CabeceraInterna(MovementText.display(m.description), nav::back) },
+        snackbar = action.error?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { AvisoDeFallo(action) } } },
         overlay = if (confirmaTransferencia) {
             { DialogoBorrarTransferencia(m, finance, action, { confirmaTransferencia = false }, nav::back) }
         } else null,

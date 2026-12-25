@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,6 +65,8 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.DialogoBorrar
 import com.savethemoney.android.ui.panel.DialogoNombre
 import com.savethemoney.android.ui.panel.Entorno
@@ -218,7 +221,7 @@ fun Pantalla04(nav: Nav) {
                 }
             } else {
                 val entorno = Entorno(finance, nav, panel.status == DashboardModel.Status.Loading) { recarga.run { finance.load() } }
-                Rejilla(panel, scroll, entorno, { arrastrando = it }) { capa = Capa.Tarjeta(it) }
+                Box(Modifier.seFunde(panel.current.id, Movimiento.normal())) { Rejilla(panel, scroll, entorno, { arrastrando = it }) { capa = Capa.Tarjeta(it) } }
             }
         }
     }
@@ -301,7 +304,9 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 TituloSinPartir(
-                    panel.current.name, StmType.titulo, Stm.tokens.texto, Modifier.weight(1f, fill = false), Modifier.semantics { heading() }, maxLines = 2,
+                    panel.current.name, StmType.titulo, Stm.tokens.texto,
+                    // La flecha acompaña al nombre si el del otro panel es más largo o más corto.
+                    Modifier.weight(1f, fill = false).animateContentSize(Movimiento.normal()), Modifier.seFunde(panel.current.id, Movimiento.normal()).semantics { heading() }, maxLines = 2,
                 )
                 StmIcon(Iconos.chevronDown, Stm.tokens.texto, size = 24.dp, contentDescription = stringResource(R.string.panel_elegir_panel))
             }

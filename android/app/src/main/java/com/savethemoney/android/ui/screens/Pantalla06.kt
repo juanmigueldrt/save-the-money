@@ -109,7 +109,7 @@ fun Pantalla06(nav: Nav, accountId: String) {
                     account, enabled = !action.busy, onImportar = { nav.go(Route.ImportarCsv(account.id)) },
                     onArchivar = {
                         action.run {
-                            finance.updateAccount(account.copy(archivedAt = if (account.isArchived) null else Instant.now().toString()))
+                            finance.cambiaArchivado(account)
                             if (!account.isArchived) nav.back()
                         }
                     },
@@ -139,11 +139,10 @@ fun Pantalla06(nav: Nav, accountId: String) {
             }
             EnCuenta.Borrar -> {
                 {
-                    DialogoConfirmar(stringResource(R.string.cuenta_borrar_esta_cuenta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null }) {
-                        encima = null
+                    DialogoConfirmar(stringResource(R.string.cuenta_borrar_esta_cuenta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null }, marcha = action) {
                         action.run {
                             finance.deleteAccount(account)
-                            nav.back()
+                            action.cierra(nav)
                         }
                     }
                 }
@@ -215,9 +214,9 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
 private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
     // La lista de la cuenta va por páginas (ORC-85); la del gráfico es aparte.
     val suya = finance.list.accountId == account.id
-    val filas = if (suya) finance.list.rows else emptyList()
+    val filas = if (suya) finance.list.rows.filter { it.id !in finance.borrando } else emptyList()
     when {
-        filas.isNotEmpty() -> ListaMovimientos(filas, finance) { m ->
+        filas.isNotEmpty() -> ListaMovimientos(filas, finance, "cuenta:${account.id}") { m ->
             finance.tappedMovement = m
             nav.go(Route.DetalleMovimiento(m.id))
         }

@@ -247,29 +247,30 @@ private fun BoxScope.CapaDeHogar(abierta: EnHogar, hogar: Household, soloYo: Boo
             }
         }
         is EnHogar.Traspasar -> DialogoConfirmar(
-            stringResource(R.string.hogar_hacer_propietario_a, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_traspasar), stringResource(R.string.comun_aceptar), cierra, TipoBoton.Primario,
+            stringResource(R.string.hogar_hacer_propietario_a, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_traspasar), stringResource(R.string.comun_aceptar), cierra, TipoBoton.Primario, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action,
         ) {
-            cierra()
             action.run {
                 session.backend.transferHousehold(hogar.id, abierta.miembro.profile.id)
                 recargar()
+                action.yaEsta()
+                cierra()
             }
         }
         is EnHogar.Quitar -> DialogoConfirmar(
-            stringResource(R.string.hogar_quitar_a_del_hogar, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_quitar_miembro, RemovedHousehold.EXPORT_DAYS), stringResource(R.string.hogar_quitar), cierra,
+            stringResource(R.string.hogar_quitar_a_del_hogar, abierta.miembro.profile.name), stringResource(R.string.hogar_aviso_quitar_miembro, RemovedHousehold.EXPORT_DAYS), stringResource(R.string.hogar_quitar), cierra, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action,
         ) {
-            cierra()
             action.run {
                 session.backend.removeMember(hogar.id, abierta.miembro.profile.id)
                 recargar()
+                action.yaEsta()
+                cierra()
             }
         }
         EnHogar.Salir -> DialogoConfirmar(
             stringResource(R.string.hogar_salir_de, hogar.name),
             stringResource(R.string.hogar_aviso_salir) + if (soloYo) " " + stringResource(R.string.hogar_aviso_ultimo_miembro) else "",
-            stringResource(R.string.hogar_salir_y_borrar), cierra,
+            stringResource(R.string.hogar_salir_y_borrar), cierra, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action,
         ) {
-            cierra()
             action.run { session.leaveHousehold(hogar) }
         }
         EnHogar.NombreDelHogar -> DialogoEscribir(stringResource(R.string.hogar_nombre_del_hogar), stringResource(R.string.hogar_lo_veran_todos_los_miembros), hogar.name, action, cierra) { session.renameHousehold(hogar, it) }

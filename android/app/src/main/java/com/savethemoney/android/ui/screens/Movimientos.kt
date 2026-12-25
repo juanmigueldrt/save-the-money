@@ -73,6 +73,14 @@ import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.SeAbreSi
+import com.savethemoney.android.ui.movimiento.TicQueSeDibuja
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.Accion
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -106,25 +114,28 @@ internal fun PieLista(finance: FinanceModel) {
     }
 }
 
-/** Movimientos agrupados por día («Hoy», «Ayer», «Sábado, 19 de diciembre») con lo que suma cada día, sin transferencias. */
+/**
+ * Movimientos agrupados por día («Hoy», «Ayer», «Sábado, 19 de diciembre») con lo que suma cada día, sin transferencias. Las filas y
+ * los días se abren y se cierran en su sitio; [lista] distingue esta lista de las demás al volver de un formulario.
+ */
 @Composable
 internal fun ListaMovimientos(
     items: List<Movement>,
     finance: FinanceModel,
+    lista: String,
     /** En modo «Seleccionar», los elegidos; nulo fuera de ese modo. */
     seleccion: Set<String>? = null,
     onClick: (Movement) -> Unit,
-) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+) {
     val t = Stm.tokens
-    MovementDay.group(items, finance.categories).forEach { (dia, delDia, total) ->
+    FilasVivas(MovementDay.group(items, finance.categories), { it.day }, lista = lista, hueco = 12.dp) { (dia, delDia, total) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                if (total != 0L) Text(Money.format(total, signed = true), style = StmType.detalle, color = t.texto2)
+                if (total != 0L) CifraQueRueda(Money.format(total, signed = true), StmType.detalle, t.texto2)
             }
             StmCard(padding = 0.dp) {
-                delDia.forEachIndexed { i, m ->
-                    if (i > 0) LineaFila()
+                FilasVivas(delDia, { it.id }, lista = "$lista:$dia", separador = { LineaFila() }) { m ->
                     FilaMovimiento(m, finance, elegido = seleccion?.contains(m.id), onClick = { onClick(m) })
                 }
             }
@@ -148,16 +159,24 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
         m.payee,
         m.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" },
     )
+    // Lo que ya estaba al salir la fila no se vuelve a dibujar.
+    val yaRevisado = remember { m.isReviewed }
+    val aplazado = finance.cards.installment(m) != null
     val importe = @Composable {
-        Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End) {
             // Una transferencia no es gasto ni ingreso, y lo excluido no cuenta.
-            if (m.excluded) {
-                Text(Money.format(m.amountMinor, signed = true), style = StmType.cuerpoFuerte, color = t.texto2)
-                EstadoMovimiento(Iconos.eyeOff, stringResource(R.string.movimientos_excluido))
-            } else {
-                Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde))
+            Box(Modifier.seFunde(m.excluded)) {
+                if (m.excluded) {
+                    CifraQueRueda(Money.format(m.amountMinor, signed = true), StmType.cuerpoFuerte, t.texto2)
+                } else {
+                    Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde), rueda = true)
+                }
             }
-            if (m.isReviewed) EstadoMovimiento(Iconos.check, stringResource(R.string.movimientos_revisado))
+            SeAbreSi(m.excluded) { EstadoMovimiento(stringResource(R.string.movimientos_excluido)) { StmIcon(Iconos.eyeOff, t.texto2, size = 14.dp) } }
+            SeAbreSi(m.isReviewed) {
+                EstadoMovimiento(stringResource(R.string.movimientos_revisado)) { TicQueSeDibuja(true, t.texto2, size = 14.dp, estrena = !yaRevisado) }
+            }
+            SeAbreSi(aplazado) { EstadoMovimiento(stringResource(R.string.form_movimiento_a_plazos)) { StmIcon(Iconos.calendarDays, t.texto2, size = 14.dp) } }
         }
     }
     val base = Modifier.fillMaxWidth().heightIn(min = 64.dp)
@@ -165,7 +184,9 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
         (if (elegido == null) base.tap(onClick = onClick) else base.tapToggle(elegido, Role.Checkbox) { onClick() }).padding(horizontal = 16.dp, vertical = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        if (elegido == null) MerchantLogo(m.description, iconoCategoria(cat), t.relleno, t.texto, 44.dp) else MarcaElegido(elegido)
+        Box(Modifier.seFunde(elegido == null)) {
+            if (elegido == null) MerchantLogo(m.description, iconoCategoria(cat), t.relleno, t.texto, 44.dp) else MarcaElegido(elegido)
+        }
         Column(Modifier.weight(1f)) {
             val lineas = if (grande) Int.MAX_VALUE else 1
             Text(MovementText.display(m.description), style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis)
@@ -177,8 +198,10 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
 }
 
 @Composable
-private fun EstadoMovimiento(icono: Icono, texto: String) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    StmIcon(icono, Stm.tokens.texto2, size = 14.dp)
+private fun EstadoMovimiento(texto: String, icono: @Composable () -> Unit) = Row(
+    Modifier.padding(top = 2.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+) {
+    icono()
     Text(texto, style = StmType.micro, color = Stm.tokens.texto2)
 }
 
@@ -187,16 +210,19 @@ private fun EstadoMovimiento(icono: Icono, texto: String) = Row(horizontalArrang
 internal fun MarcaElegido(elegido: Boolean) = CasillaRedonda(elegido, Stm.tokens.contraste, Stm.tokens.sobreContraste, lado = 28.dp)
 
 /**
- * Lo que se puede hacer con un movimiento. [cerrar] va antes de abrir otra pantalla y al terminar; [fuera], además, cuando
- * ya no es este el que toca ver: se ha borrado o se ha hecho una copia.
+ * Lo que se puede hacer con un movimiento. La hoja se cierra al elegir, y el cambio se ve en la lista; [fuera], además, cuando ya
+ * no es este el que toca ver: se ha borrado o se ha hecho una copia.
  */
 @Composable
 internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, action: Action, cerrar: () -> Unit, fuera: () -> Unit = {}, onBorrarTransferencia: () -> Unit) = Column {
     // El de la copia: si «Duplicar» se repite tras un fallo de red, no se apunta dos veces.
     val idCopia = rememberSaveable(m.id) { UUID.randomUUID().toString() }
-    fun cambia(cambio: MovementBulkEdit) = action.run {
-        finance.update(cambio.changes(listOf(m)))
-        cerrar()
+    val baja = LocalCierraCapa.current ?: cerrar
+    val vibra = recuerdaVibracion()
+    fun cambia(cambio: MovementBulkEdit) {
+        baja()
+        vibra(Vibra.Leve)
+        action.run { finance.update(cambio.changes(listOf(m))) }
     }
     Accion(Iconos.pencil, stringResource(R.string.comun_editar)) {
         cerrar()
@@ -212,9 +238,10 @@ internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, 
     // Duplicar una pata apuntaría solo un lado de la transferencia.
     if (m.transferId == null) {
         Accion(Iconos.copy, stringResource(R.string.detalle_movimiento_duplicar)) {
+            baja()
             action.run {
                 finance.add(m.toDraft().copy(importHash = null, id = idCopia))
-                cerrar()
+                vibra(Vibra.Exito)
                 fuera()
             }
         }
@@ -230,14 +257,14 @@ internal fun AccionesDeMovimiento(m: Movement, finance: FinanceModel, nav: Nav, 
             onBorrarTransferencia()
         } else {
             // La lista enseña «Deshacer», se borre desde donde se borre.
+            baja()
+            vibra(Vibra.Leve)
             action.run {
                 finance.delete(m)
-                cerrar()
                 fuera()
             }
         }
     }
-    action.error?.let { Alerta(it, error = true) }
 }
 
 /** «Pagar a plazos» solo se ofrece en un gasto de una tarjeta en uso. Si esa compra no se puede aplazar, lo explica su pantalla. */
@@ -271,11 +298,12 @@ internal fun FilaInterruptor(label: String, nota: String?, checked: Boolean, onC
 /** Antes de borrar una pata de transferencia: avisa de que se borran las dos. */
 @Composable
 internal fun BoxScope.DialogoBorrarTransferencia(m: Movement, finance: FinanceModel, action: Action, onDismiss: () -> Unit, onDeleted: () -> Unit) = DialogoConfirmar(
-    stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), onDismiss,
+    stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), onDismiss, marcha = action,
 ) {
-    onDismiss()
     action.run {
         finance.delete(m)
+        action.yaEsta()
+        onDismiss()
         onDeleted()
     }
 }

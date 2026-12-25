@@ -88,6 +88,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.theme.Stm
@@ -224,40 +225,42 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (revisando) {
-                FilasCsv(filas, revision, { e.revision = it }, marcas, finance) { tocada = it }
-                if (tarjetas.size > 1 && ImportMark.Card in marcas.values) {
-                    Grupo(null, {
-                        FilaDestino(R.string.importar_csv_tarjeta_de_las_compras, finance.account(e.tarjeta)?.name ?: stringResource(R.string.importar_csv_elige_una_tarjeta), e.empezada) { selector = "tarjeta" }
-                    })
+        CambiaDeLado(if (revisando) 1 else 0) { puesto ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (puesto == 1) {
+                    FilasCsv(filas, revision, { e.revision = it }, marcas, finance) { tocada = it }
+                    if (tarjetas.size > 1 && ImportMark.Card in marcas.values) {
+                        Grupo(null, {
+                            FilaDestino(R.string.importar_csv_tarjeta_de_las_compras, finance.account(e.tarjeta)?.name ?: stringResource(R.string.importar_csv_elige_una_tarjeta), e.empezada) { selector = "tarjeta" }
+                        })
+                    }
+                } else {
+                    Grupo(
+                        null,
+                        {
+                            val archivo = e.nombre
+                            if (archivo == null) {
+                                FilaElegir(stringResource(R.string.importar_csv_elegir_archivo_csv), icono = Iconos.fileText, onClick = abrir)
+                            } else {
+                                FilaArchivo(archivo, if (e.formatoGuardado) stringResource(R.string.importar_csv_columnas_como_la_ultima_vez_con) else null, abrir, ::quitar)
+                            }
+                        },
+                        {
+                            if (finance.activeAccounts.isEmpty()) {
+                                FilaElegir(stringResource(R.string.importar_csv_crear_una_cuenta), icono = Iconos.plus) { nav.go(Route.FormCuenta()) }
+                            } else {
+                                FilaDestino(R.string.comun_cuenta, finance.account(cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta), e.empezada) { selector = "cuenta" }
+                            }
+                        },
+                    )
+                    e.aviso?.let { Alerta(it, error = true) }
+                    // Con otras columnas las filas ya guardadas no se reconocerían y entrarían otra vez.
+                    if (t != null && !e.empezada) {
+                        if (m == null) Alerta(stringResource(R.string.importar_csv_no_he_reconocido_las_columnas_de), stringResource(R.string.importar_csv_si_las_columnas_salen_mal_prueba), error = true)
+                        ColumnasCsv(t, m, { e.mapeo = it }) { selector = it }
+                    }
+                    Ayuda(stringResource(R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
                 }
-            } else {
-                Grupo(
-                    null,
-                    {
-                        val archivo = e.nombre
-                        if (archivo == null) {
-                            FilaElegir(stringResource(R.string.importar_csv_elegir_archivo_csv), icono = Iconos.fileText, onClick = abrir)
-                        } else {
-                            FilaArchivo(archivo, if (e.formatoGuardado) stringResource(R.string.importar_csv_columnas_como_la_ultima_vez_con) else null, abrir, ::quitar)
-                        }
-                    },
-                    {
-                        if (finance.activeAccounts.isEmpty()) {
-                            FilaElegir(stringResource(R.string.importar_csv_crear_una_cuenta), icono = Iconos.plus) { nav.go(Route.FormCuenta()) }
-                        } else {
-                            FilaDestino(R.string.comun_cuenta, finance.account(cuenta)?.name ?: stringResource(R.string.comun_elige_una_cuenta), e.empezada) { selector = "cuenta" }
-                        }
-                    },
-                )
-                e.aviso?.let { Alerta(it, error = true) }
-                // Con otras columnas las filas ya guardadas no se reconocerían y entrarían otra vez.
-                if (t != null && !e.empezada) {
-                    if (m == null) Alerta(stringResource(R.string.importar_csv_no_he_reconocido_las_columnas_de), stringResource(R.string.importar_csv_si_las_columnas_salen_mal_prueba), error = true)
-                    ColumnasCsv(t, m, { e.mapeo = it }) { selector = it }
-                }
-                Ayuda(stringResource(R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
             }
         }
     }

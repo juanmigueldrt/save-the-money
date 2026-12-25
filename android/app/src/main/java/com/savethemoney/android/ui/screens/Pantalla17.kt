@@ -124,7 +124,14 @@ fun Pantalla17(nav: Nav) {
                     Prevision(finance)
                     Tambien(finance, nav)
                     val cuantas = finance.archivedAccounts.size
-                    if (cuantas > 0) Grupo(null, { FilaElegir(stringResource(R.string.patrimonio_cuentas_archivadas), "$cuantas") { archivadas = true } })
+                    if (cuantas > 0) {
+                        Grupo(null, {
+                            FilaElegir(
+                                stringResource(R.string.patrimonio_cuentas_archivadas),
+                                cifra = { CifraQueRueda("$cuantas", StmType.cuerpoFuerte, Stm.tokens.texto, clave = "patrimonio.archivadas") },
+                            ) { archivadas = true }
+                        })
+                    }
                     Ayuda(stringResource(R.string.patrimonio_suma_tus_cuentas))
                 }
             }
@@ -170,31 +177,54 @@ private fun Neto(finance: FinanceModel, rango: Int, onRango: (Int) -> Unit) = St
 private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
     val hoy = finance.netWorth
     val (debes, tienes) = finance.activeAccounts.partition { a -> finance.balance(a).let { it < 0 || (it == 0L && a.kind.isLiability) } }
-    val fila = { a: Account ->
-        @Composable {
-            val noSuma = porQueNoSuma(a, finance)
-            FilaConIcono(
-                iconoCuenta(a.kind), a.name, noSuma ?: if (a.isDefault) stringResource(R.string.patrimonio_predeterminada) else null,
-                onClick = { nav.go(if (a.kind == AccountKind.CreditCard) Route.Tarjeta(a.id) else Route.Cuenta(a.id)) },
-            ) { CifraFila(Money.format(abs(finance.balance(a))), apagada = noSuma != null) }
-        }
+    val filaCuenta = @Composable { a: Account ->
+        val noSuma = porQueNoSuma(a, finance)
+        FilaConIcono(
+            iconoCuenta(a.kind), a.name, noSuma ?: if (a.isDefault) stringResource(R.string.patrimonio_predeterminada) else null,
+            onClick = { nav.go(if (a.kind == AccountKind.CreditCard) Route.Tarjeta(a.id) else Route.Cuenta(a.id)) },
+        ) { CifraFila(Money.format(abs(finance.balance(a))), apagada = noSuma != null) }
     }
     val activos = if (hoy == null) emptyList() else NetWorth.countedHoldings(finance.accounts, finance.investments.holdings, finance.investments.trades)
-    GrupoConTotal(
-        stringResource(R.string.patrimonio_lo_que_tienes), hoy?.let { Money.format(it.assets) } ?: "—",
+    val filas = buildList {
         // La misma cifra que la tarjeta «Saldo total» del panel, que abre esta pantalla. Sin inversiones repetiría la del título.
-        if (hoy == null || hoy.investments <= 0) null else ({ FilaDato(stringResource(R.string.patrimonio_en_tus_cuentas), Money.format(hoy.inAccounts)) }),
-        *tienes.map(fila).toTypedArray(),
-        if (activos.isEmpty()) null else ({
-            val cuantos = pluralStringResource(R.plurals.patrimonio_activos, activos.size, activos.size)
-            val donde = activos.map { finance.account(it.accountId) }.distinct().singleOrNull()
-            FilaConIcono(
-                Iconos.chartColumn, stringResource(R.string.patrimonio_inversiones), if (donde == null) cuantos else stringResource(R.string.patrimonio_activos_en, cuantos, donde.name),
-                onClick = { nav.go(Route.Cartera) },
-            ) { CifraFila(Money.format(hoy?.investments ?: 0)) }
-        }),
-    )
-    if (debes.isNotEmpty()) GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", *debes.map(fila).toTypedArray())
+        if (hoy != null && hoy.investments > 0) add(FilaPatrimonio.EnCuentas)
+        tienes.forEach { add(FilaPatrimonio.Cuenta(it)) }
+        if (activos.isNotEmpty()) add(FilaPatrimonio.Inversiones)
+    }
+    GrupoConTotal(stringResource(R.string.patrimonio_lo_que_tienes), hoy?.let { Money.format(it.assets) } ?: "—", filas, { it.id }, "patrimonio.tienes") { fila ->
+        when (fila) {
+            FilaPatrimonio.EnCuentas -> FilaDato(stringResource(R.string.patrimonio_en_tus_cuentas)) {
+                CifraQueRueda(Money.format(hoy?.inAccounts ?: 0), StmType.cuerpoFuerte, Stm.tokens.texto, clave = "patrimonio.cuentas")
+            }
+            is FilaPatrimonio.Cuenta -> filaCuenta(fila.cuenta)
+            FilaPatrimonio.Inversiones -> {
+                val cuantos = pluralStringResource(R.plurals.patrimonio_activos, activos.size, activos.size)
+                val donde = activos.map { finance.account(it.accountId) }.distinct().singleOrNull()
+                FilaConIcono(
+                    Iconos.chartColumn, stringResource(R.string.patrimonio_inversiones), if (donde == null) cuantos else stringResource(R.string.patrimonio_activos_en, cuantos, donde.name),
+                    onClick = { nav.go(Route.Cartera) },
+                ) { CifraFila(Money.format(hoy?.investments ?: 0)) }
+            }
+        }
+    }
+    if (debes.isNotEmpty()) GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", debes, { it.id }, "patrimonio.debes") { filaCuenta(it) }
+}
+
+/** Las filas de «Lo que tienes». */
+private sealed interface FilaPatrimonio {
+    val id: String
+
+    data object EnCuentas : FilaPatrimonio {
+        override val id = "cuentas"
+    }
+
+    data class Cuenta(val cuenta: Account) : FilaPatrimonio {
+        override val id get() = cuenta.id
+    }
+
+    data object Inversiones : FilaPatrimonio {
+        override val id = "inversiones"
+    }
 }
 
 /** «A final de año». En diciembre o sin historia no hay nada que predecir. */

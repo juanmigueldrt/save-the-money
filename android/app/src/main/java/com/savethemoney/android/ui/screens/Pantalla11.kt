@@ -108,7 +108,7 @@ fun Pantalla11(nav: Nav, cardId: String?) {
                     enabled = !action.busy,
                     onArchivar = {
                         action.run {
-                            finance.updateAccount(cuenta.copy(archivedAt = Instant.now().toString()))
+                            finance.cambiaArchivado(cuenta)
                             nav.back()
                         }
                     },
@@ -142,12 +142,11 @@ fun Pantalla11(nav: Nav, cardId: String?) {
             Encima.Borrar -> {
                 {
                     DialogoConfirmar(
-                        stringResource(R.string.tarjetas_borrar_esta_tarjeta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null },
+                        stringResource(R.string.tarjetas_borrar_esta_tarjeta), stringResource(R.string.cuenta_se_borran_tambien_todos_sus), stringResource(R.string.comun_borrar), { encima = null }, marcha = action,
                     ) {
-                        encima = null
                         action.run {
                             finance.deleteAccount(cuenta)
-                            nav.back()
+                            action.cierra(nav)
                         }
                     }
                 }

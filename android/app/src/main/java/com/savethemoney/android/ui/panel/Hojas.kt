@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui.panel
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,11 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -65,7 +72,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Dashboard
@@ -87,7 +101,10 @@ import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
+import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.funde
+import com.savethemoney.android.ui.movimiento.recorre
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.screens.ConEuro
@@ -96,6 +113,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.launch
 
 /** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
 internal fun Modifier.anuncia(texto: String) = semantics {
@@ -263,12 +281,57 @@ private fun FilaPanel(panel: Dashboard, abierto: Boolean, modifier: Modifier) = 
 @Composable
 fun cuantasTarjetas(n: Int): String = pluralStringResource(R.plurals.panel_widgets, n, n)
 
-/** «Menú de widget» del diseño, junto al botón que lo abre. */
+/** «Menú de widget» del diseño: crece desde la esquina del botón que lo abre, y al cerrarse se apaga antes de irse. */
 @Composable
-fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) = DropdownMenu(
-    expanded, onDismiss, Modifier.widthIn(min = 248.dp).padding(horizontal = 8.dp),
-    shape = StmShapes.tarjeta, containerColor = Stm.tokens.superficie, tonalElevation = 0.dp, shadowElevation = 12.dp, border = BorderStroke(1.dp, Stm.tokens.borde), content = contenido,
-)
+fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+    val t = Stm.tokens
+    val tinta = remember { Animatable(0f) }
+    val escala = remember { Animatable(MENU_CERRADO) }
+    var puesto by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            puesto = true
+            launch { escala.recorre(1f, Movimiento.rapido()) }
+            tinta.funde(1f, Movimiento.rapido())
+        } else {
+            tinta.funde(0f, Movimiento.toque())
+            escala.snapTo(MENU_CERRADO)
+            puesto = false
+        }
+    }
+    if (!expanded && !puesto) return
+    val separa = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val sitio = remember(separa) { BajoSuBoton(separa) }
+    Popup(sitio, onDismiss, PopupProperties(focusable = expanded)) {
+        Column(
+            Modifier.graphicsLayer {
+                alpha = tinta.value
+                // Así no se recorta la sombra mientras se funde.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                scaleX = escala.value
+                scaleY = escala.value
+                transformOrigin = TransformOrigin(1f - (24.dp.toPx() / size.width).coerceAtMost(1f), if (sitio.encima) 1f else 0f)
+            }.shadow(12.dp, StmShapes.tarjeta).clip(StmShapes.tarjeta).background(t.superficie).border(1.dp, t.borde, StmShapes.tarjeta)
+                .widthIn(min = 248.dp).width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(8.dp),
+            content = contenido,
+        )
+    }
+}
+
+private const val MENU_CERRADO = 0.92f
+
+/** Debajo del botón y pegado a su derecha; si no cabe, encima. */
+private class BajoSuBoton(private val separa: Int) : PopupPositionProvider {
+    var encima by mutableStateOf(false)
+        private set
+
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val debajo = anchorBounds.bottom + separa
+        encima = debajo + popupContentSize.height > windowSize.height && anchorBounds.top - separa - popupContentSize.height >= 0
+        val x = (anchorBounds.right - popupContentSize.width).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        return IntOffset(x, if (encima) anchorBounds.top - separa - popupContentSize.height else debajo)
+    }
+}
 
 @Composable
 fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Color = Stm.tokens.texto, detalle: String? = null, onClick: () -> Unit) {
@@ -291,9 +354,16 @@ fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Colo
 @Composable
 fun SeparadorMenu() = Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
 
-/** El borde del botón que tiene su menú abierto. */
+/** El botón que tiene su menú abierto se queda oscurecido y con borde. */
 @Composable
-fun Modifier.menuAbierto(abierto: Boolean): Modifier = if (abierto) border(2.dp, Stm.tokens.texto, StmShapes.completo) else this
+fun Modifier.menuAbierto(abierto: Boolean): Modifier {
+    if (!abierto) return this
+    val tinta = Stm.tokens.texto
+    return border(2.dp, tinta, StmShapes.completo).drawWithContent {
+        drawContent()
+        drawCircle(tinta, alpha = 0.12f)
+    }
+}
 
 /** «Añadir widget»: solo las tarjetas que esta versión sabe pintar. */
 @Composable

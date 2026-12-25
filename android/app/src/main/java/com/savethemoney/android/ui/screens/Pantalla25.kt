@@ -35,7 +35,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.GraficoLinea
-import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
@@ -94,10 +94,7 @@ fun Pantalla25(nav: Nav) {
                 else -> {
                     // Sin nada comprado no hay cartera que enseñar.
                     if (cartera.positions.isNotEmpty()) Cartera(cartera, inv, rangos, rango) { rango = it }
-                    Grupo(
-                        stringResource(R.string.cartera_tus_activos),
-                        *activos.map { h -> @Composable { FilaActivo(inv.position(h), inv) { nav.go(Route.Activo(h.id)) } } }.toTypedArray(),
-                    )
+                    GrupoVivo(stringResource(R.string.cartera_tus_activos), activos, { it.id }, "cartera") { h -> FilaActivo(inv.position(h), inv) { nav.go(Route.Activo(h.id)) } }
                     DosBotones(
                         Modifier.fillMaxWidth(),
                         { m -> Boton(stringResource(R.string.cartera_comprar), { activos.singleOrNull()?.let { nav.go(Route.Comprar(it.id)) } ?: run { eligiendo = true } }, m) },

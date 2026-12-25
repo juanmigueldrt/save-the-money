@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaCifra
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
@@ -90,8 +91,7 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
         overlay = when {
             quitando && plan != null -> {
                 {
-                    DialogoConfirmar(stringResource(R.string.aplazar_compra_quitar_pregunta), stringResource(R.string.aplazar_compra_vuelve_al_extracto), stringResource(R.string.aplazar_compra_quitar), { quitando = false }) {
-                        quitando = false
+                    DialogoConfirmar(stringResource(R.string.aplazar_compra_quitar_pregunta), stringResource(R.string.aplazar_compra_vuelve_al_extracto), stringResource(R.string.aplazar_compra_quitar), { quitando = false }, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action) {
                         action.run {
                             cards.remove(plan)
                             nav.back()
@@ -129,9 +129,9 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
                 val cuota = CardInstallment.payment(importe, meses, interes)
                 Grupo(
                     stringResource(R.string.aplazar_compra_lo_que_pagaras),
-                    { FilaDato(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) },
-                    { FilaDato(stringResource(R.string.aplazar_compra_total), Money.format(cuota * meses)) },
-                    { FilaDato(stringResource(R.string.aplazar_compra_intereses), Money.format(cuota * meses - importe), stringResource(R.string.tarjeta_tin, tasa(interes))) },
+                    { FilaCifra(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_total), Money.format(cuota * meses)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_intereses), Money.format(cuota * meses - importe), stringResource(R.string.tarjeta_tin, tasa(interes))) },
                 )
             }
             if (plan == null) {

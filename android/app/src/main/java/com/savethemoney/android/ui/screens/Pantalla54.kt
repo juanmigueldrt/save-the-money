@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +38,7 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Progress
@@ -53,6 +53,7 @@ import com.savethemoney.android.ui.components.TodosLosTurnos
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
@@ -82,12 +83,12 @@ private sealed interface CapaJunta {
 fun Pantalla54(nav: Nav, circleId: String) {
     val finance = LocalSession.current.finance ?: return
     val modelo = finance.circles
-    val junta = modelo.circle(circleId) ?: return NoEncontrado(nav)
+    val action = rememberAction()
+    val junta = rememberMientras(circleId, action.busy, modelo::circle) ?: return NoEncontrado(nav)
     val p = modelo.progress(junta)
     val hoy = finance.today()
     var capa by remember { mutableStateOf<CapaJunta?>(null) }
     var borrado by remember { mutableStateOf<CircleContribution?>(null) }
-    val action = rememberAction()
     val vibra = recuerdaVibracion()
     val cierra = { capa = null }
     val aportar = { nav.go(Route.AportarJunta(junta.id)) }
@@ -144,29 +145,22 @@ fun Pantalla54(nav: Nav, circleId: String) {
                             }
                             Accion(Iconos.eyeOff, stringResource(if (junta.isArchived) R.string.comun_desarchivar else R.string.comun_archivar)) {
                                 capa = null
-                                action.run { modelo.setArchived(junta, !junta.isArchived) }
+                                action.run {
+                                    finance.cambiaArchivado(junta)
+                                    if (!junta.isArchived) nav.back()
+                                }
                             }
                             Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error) { capa = CapaJunta.Borrar }
                         }
                     }
-                    CapaJunta.Borrar -> StmDialog(
-                        stringResource(R.string.panel_borrar_este, junta.trimmedName), stringResource(R.string.juntas_borrar_aviso), onDismiss = cierra,
-                        actions = {
-                            DosBotones(
-                                Modifier.weight(1f),
-                                { Boton(stringResource(R.string.comun_cancelar), cierra, it, TipoBoton.Secundario) },
-                                {
-                                    Boton(stringResource(R.string.comun_borrar), {
-                                        capa = null
-                                        action.run {
-                                            modelo.delete(junta)
-                                            nav.back()
-                                        }
-                                    }, it, TipoBoton.Destructivo, accion = action)
-                                },
-                            )
-                        },
-                    )
+                    CapaJunta.Borrar -> DialogoConfirmar(
+                        stringResource(R.string.panel_borrar_este, junta.trimmedName), stringResource(R.string.juntas_borrar_aviso), stringResource(R.string.comun_borrar), cierra, marcha = action,
+                    ) {
+                        action.run {
+                            modelo.delete(junta)
+                            action.cierra(nav)
+                        }
+                    }
                     CapaJunta.Nota -> DialogoNota(junta, cierra) { texto ->
                         capa = null
                         action.run { modelo.save(junta.copy(note = texto)) }
@@ -205,7 +199,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
                 TuAporte(p, hoy, aportar)
                 TusCuentas(p)
             }
-            if (p.contributions.isNotEmpty()) TusAportes(p.contributions, hoy) { capa = CapaJunta.Aporte(it.id) }
+            if (p.contributions.isNotEmpty()) TusAportes(p.contributions, junta.id, hoy) { capa = CapaJunta.Aporte(it.id) }
             TuNota(junta) { capa = CapaJunta.Nota }
             Nota(stringResource(R.string.juntas_solo_lo_apunta))
         }
@@ -378,17 +372,14 @@ private fun TusCuentas(p: CircleProgress) = Lista(stringResource(R.string.juntas
 }
 
 @Composable
-private fun TusAportes(aportes: List<CircleContribution>, hoy: LocalDate, onClick: (CircleContribution) -> Unit) = Lista(stringResource(R.string.juntas_tus_aportes)) {
-    aportes.forEachIndexed { i, aporte ->
-        key(aporte.id) {
-            if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(Fechas.dia(aporte.day, hoy), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
-                Text(Money.format(aporte.amountMinor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-            }
+private fun TusAportes(aportes: List<CircleContribution>, junta: String, hoy: LocalDate, onClick: (CircleContribution) -> Unit) = Lista(stringResource(R.string.juntas_tus_aportes)) {
+    FilasVivas(aportes, { it.id }, lista = "junta:$junta", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { aporte ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(Fechas.dia(aporte.day, hoy), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
+            Text(Money.format(aporte.amountMinor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
         }
     }
 }

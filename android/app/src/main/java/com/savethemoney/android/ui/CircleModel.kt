@@ -10,6 +10,7 @@ import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.SavingsCircle
 import com.savethemoney.android.data.active
+import com.savethemoney.android.ui.movimiento.Guardado
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.Instant
@@ -76,6 +77,7 @@ class CircleModel(private val household: Household, private val service: Finance
     suspend fun save(circle: SavingsCircle): SavingsCircle = escritura(::sinPantalla) {
         circle.issue?.let { throw AppError.InvalidInput(it) }
         val saved = recargaSiFalla { if (circle.updatedAt == null) create(circle.clean) else service.updateSavingsCircle(circle) }
+        Guardado.apunta(saved.id)
         turns.changed(::circles, circles.filter { it.id != saved.id } + saved)
         saved
     }

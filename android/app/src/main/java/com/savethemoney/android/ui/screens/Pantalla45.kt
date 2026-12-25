@@ -59,7 +59,7 @@ fun Pantalla45(nav: Nav, extraId: String?) {
     val budgets = finance.budgets
     val action = rememberAction()
     val hoy = finance.today()
-    val editando = rememberRow(extraId) { id -> budgets.extraBudgets.firstOrNull { it.id == id } }
+    val editando = rememberFila(extraId, action.busy) { id -> budgets.extraBudgets.firstOrNull { it.id == id } }
     if (extraId != null && editando == null) return NoEncontrado(nav)
     // Identificador del extra nuevo, uno por formulario y guardado al girar: reintentar el alta con el mismo no crea otro.
     val idExtra = rememberSaveable { UUID.randomUUID().toString() }
@@ -97,11 +97,10 @@ fun Pantalla45(nav: Nav, extraId: String?) {
         bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = guardar) },
         overlay = if (confirmar && editando != null) {
             {
-                DialogoConfirmar(stringResource(R.string.form_extra_borrar, editando.name), stringResource(R.string.form_extra_los_movimientos_no_se_borran), stringResource(R.string.comun_borrar), { confirmar = false }) {
-                    confirmar = false
+                DialogoConfirmar(stringResource(R.string.form_extra_borrar, editando.name), stringResource(R.string.form_extra_los_movimientos_no_se_borran), stringResource(R.string.comun_borrar), { confirmar = false }, marcha = action) {
                     action.run {
                         budgets.delete(editando)
-                        nav.back()
+                        action.cierra(nav)
                     }
                 }
             }

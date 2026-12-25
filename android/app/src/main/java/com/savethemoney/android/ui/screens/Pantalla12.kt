@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.detalle
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
@@ -144,17 +146,25 @@ fun Pantalla12(nav: Nav, cardId: String?) {
                 listOf(R.string.condiciones_tarjeta_todo, R.string.condiciones_tarjeta_cuota_fija, R.string.condiciones_tarjeta_minimo).map { stringResource(it) }, modo.ordinal,
                 { modo = CardPaymentMode.entries[it] },
             )
-            Ayuda(stringResource(modo.detalle))
-            if (modo == CardPaymentMode.Fixed) CampoNombre(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), cuota, { cuota = it }, null, action.falta("cuota", cuota), dinero = true)
-            if (modo.isRevolving) {
-                CampoNombre(stringResource(R.string.condiciones_tarjeta_interes_tin), tinAplazado, { tinAplazado = it }, null, if (leerInteres(tinAplazado) == null) fueraDeRango else null, porcentaje = true)
-                // Con la cuota fija también cuenta: nunca se paga menos del mínimo.
-                DosBotones(
-                    Modifier.fillMaxWidth(),
-                    { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_minimo_de_la_deuda), minimoPct, { minimoPct = it }, null, action.falta("minimoPct", minimoPct), m, porcentaje = true) },
-                    { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_al_menos), minimo, { minimo = it }, null, action.falta("minimo", minimo), m, dinero = true) },
-                )
-                Ayuda(stringResource(R.string.condiciones_tarjeta_el_pago_minimo_es), Iconos.info)
+            Column {
+                Ayuda(stringResource(modo.detalle))
+                SeAbreSi(modo == CardPaymentMode.Fixed) {
+                    Box(Modifier.padding(top = 12.dp)) {
+                        CampoNombre(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), cuota, { cuota = it }, null, action.falta("cuota", cuota), dinero = true)
+                    }
+                }
+                SeAbreSi(modo.isRevolving) {
+                    Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+                        CampoNombre(stringResource(R.string.condiciones_tarjeta_interes_tin), tinAplazado, { tinAplazado = it }, null, if (leerInteres(tinAplazado) == null) fueraDeRango else null, porcentaje = true)
+                        // Con la cuota fija también cuenta: nunca se paga menos del mínimo.
+                        DosBotones(
+                            Modifier.fillMaxWidth(),
+                            { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_minimo_de_la_deuda), minimoPct, { minimoPct = it }, null, action.falta("minimoPct", minimoPct), m, porcentaje = true) },
+                            { m -> CampoNombre(stringResource(R.string.condiciones_tarjeta_al_menos), minimo, { minimo = it }, null, action.falta("minimo", minimo), m, dinero = true) },
+                        )
+                        Ayuda(stringResource(R.string.condiciones_tarjeta_el_pago_minimo_es), Iconos.info)
+                    }
+                }
             }
             CampoNombre(stringResource(R.string.condiciones_tarjeta_interes_a_plazos), tinPlazos, { tinPlazos = it }, null, if (leerInteres(tinPlazos) == null) fueraDeRango else null, porcentaje = true)
             Grupo(

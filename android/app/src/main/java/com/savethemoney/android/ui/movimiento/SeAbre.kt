@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -18,34 +19,44 @@ import kotlin.math.roundToInt
 /**
  * Un hueco que se abre cuando hay [valor] y se cierra cuando deja de haberlo; lo de abajo se aparta a la vez. Mientras se cierra
  * sigue pintando lo último que había, que ya no se lee. Lo que ya estaba al entrar en la pantalla sale abierto, salvo con
- * [alEntrar]: para una fila recién apuntada. Sin movimiento solo se funde.
+ * [alEntrar]: para una fila recién apuntada. Sin movimiento solo se funde. [alCerrarse], cuando ya no se ve.
  */
 @Composable
-fun <T : Any> SeAbre(valor: T?, modifier: Modifier = Modifier, alEntrar: Boolean = false, contenido: @Composable (T) -> Unit) {
+fun <T : Any> SeAbre(
+    valor: T?,
+    modifier: Modifier = Modifier,
+    alEntrar: Boolean = false,
+    alCerrarse: () -> Unit = {},
+    contenido: @Composable (T) -> Unit,
+) {
     val abierto = valor != null
     val alto = remember { Animatable(if (abierto && !alEntrar) 1f else 0f) }
     val tinta = remember { Animatable(if (abierto && !alEntrar) 1f else 0f) }
-    var ultimo by remember { mutableStateOf(valor) }
+    // No es estado: solo se lee cuando deja de haber valor, y eso ya vuelve a componer.
+    val ultimo = remember { Ultimo<T>() }
+    var cerrado by remember { mutableStateOf(!abierto) }
+    val avisa by rememberUpdatedState(alCerrarse)
+    if (valor != null) ultimo.valor = valor
     LaunchedEffect(abierto) {
-        when {
-            abierto -> {
-                launch { tinta.funde(1f, Movimiento.normal()) }
-                alto.recorre(1f, Movimiento.reacomodo())
-            }
-            sinMovimiento() -> {
-                tinta.funde(0f, Movimiento.rapido())
-                alto.snapTo(0f)
-                ultimo = null
-            }
-            else -> {
-                launch { tinta.funde(0f, Movimiento.rapido()) }
-                alto.recorre(0f, Movimiento.reacomodo())
-                ultimo = null
-            }
+        if (abierto) {
+            cerrado = false
+            launch { tinta.funde(1f, Movimiento.normal()) }
+            alto.recorre(1f, Movimiento.reacomodo())
+            return@LaunchedEffect
         }
+        if (cerrado) return@LaunchedEffect
+        if (sinMovimiento()) {
+            tinta.funde(0f, Movimiento.rapido())
+            alto.snapTo(0f)
+        } else {
+            launch { tinta.funde(0f, Movimiento.rapido()) }
+            alto.recorre(0f, Movimiento.reacomodo())
+        }
+        ultimo.valor = null
+        cerrado = true
+        avisa()
     }
-    if (valor != null && valor != ultimo) ultimo = valor
-    val pinta = valor ?: ultimo ?: return
+    val pinta = valor ?: ultimo.valor.takeIf { !cerrado } ?: return
     Column(
         modifier
             .graphicsLayer {
@@ -59,6 +70,10 @@ fun <T : Any> SeAbre(valor: T?, modifier: Modifier = Modifier, alEntrar: Boolean
             }
             .then(if (abierto) Modifier else Modifier.clearAndSetSemantics {}),
     ) { contenido(pinta) }
+}
+
+private class Ultimo<T> {
+    var valor: T? = null
 }
 
 /** Lo mismo para algo que está o no está. */

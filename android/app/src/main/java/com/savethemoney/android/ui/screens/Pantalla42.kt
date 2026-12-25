@@ -113,12 +113,11 @@ fun Pantalla42(nav: Nav, planId: String?) {
                         (listOf(null, 0, 1, 3) + aviso).distinct().map { d -> Eleccion(textoDeAviso(d), d == aviso) { aviso = d } }, cerrar,
                     )
                     EnPlan.Cuenta -> HojaCuentas(stringResource(R.string.form_plan_sale_de), stringResource(R.string.form_activo_ninguna_cuenta), finance, cuenta, { cuenta = it }, cerrar)
-                    EnPlan.Borrar -> DialogoConfirmar(stringResource(R.string.form_plan_borrar_este_plan), stringResource(R.string.form_plan_las_compras_que_ya_apuntaste_no), stringResource(R.string.comun_borrar), cerrar) {
-                        encima = null
+                    EnPlan.Borrar -> DialogoConfirmar(stringResource(R.string.form_plan_borrar_este_plan), stringResource(R.string.form_plan_las_compras_que_ya_apuntaste_no), stringResource(R.string.comun_borrar), cerrar, marcha = action) {
                         if (editando != null) {
                             action.run {
                                 inv.delete(editando)
-                                nav.back()
+                                action.cierra(nav)
                             }
                         }
                     }

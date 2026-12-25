@@ -1,10 +1,12 @@
 package com.savethemoney.android.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.movimiento.Guardado
 import com.savethemoney.android.ui.movimiento.UltimoVisto
 
 /** Pila de pantallas, cada una con sus argumentos ([Route]). */
@@ -25,9 +27,15 @@ class Nav(stack: List<Route>) {
     var tabAnterior: Tab? = null
         private set
 
+    /** Hacia dónde va la pantalla nueva: 1 al abrir, −1 al volver y 0 si se empieza de cero. */
+    var lado by mutableIntStateOf(0)
+        private set
+
     /** Abre una pantalla encima de la actual. */
     fun go(route: Route) {
         UltimoVisto.volviendo = false
+        Guardado.olvida()
+        lado = 1
         tabAnterior = tab
         stack = stack + route
     }
@@ -38,6 +46,8 @@ class Nav(stack: List<Route>) {
     /** Vacía la pila (p. ej. tras entrar o borrar datos). */
     fun reset(route: Route) {
         UltimoVisto.volviendo = false
+        Guardado.olvida()
+        lado = 0
         tabAnterior = tab
         stack = listOf(route)
     }
@@ -45,6 +55,7 @@ class Nav(stack: List<Route>) {
     fun back() {
         if (stack.size <= 1) return
         UltimoVisto.volviendo = true
+        lado = -1
         tabAnterior = tab
         stack = stack.dropLast(1)
     }

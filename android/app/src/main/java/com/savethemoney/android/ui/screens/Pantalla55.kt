@@ -59,7 +59,10 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.Guardado
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.movimiento.bordeDeOpcion
 import com.savethemoney.android.ui.movimiento.seFunde
@@ -182,55 +185,59 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
             if (base == null) {
                 Text(stringResource(R.string.juntas_paso, paso.ordinal + 1, if (porTurnos) 3 else 2), style = StmType.detalle, color = Stm.tokens.texto2)
             }
-            when (paso) {
-                PasoJunta.Tipo -> Tipo(kind) { kind = it }
-                PasoJunta.Datos -> {
-                    if (!porTurnos) Pregunta(stringResource(R.string.juntas_que_pones_tu))
-                    CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre))
-                    CampoNombre(
-                        stringResource(if (porTurnos) R.string.juntas_aporte_de_cada_persona else R.string.juntas_tu_parte), importe, { importe = it },
-                        if (porTurnos) null else stringResource(R.string.juntas_lo_que_pones_en_total), action.falta("importe", importe), dinero = true,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(if (porTurnos) R.string.juntas_cada_cuanto else R.string.juntas_cada_cuanto_aportas), style = StmType.detalleFuerte, color = Stm.tokens.texto)
-                        Segmented(
-                            listOf(stringResource(R.string.juntas_semana), stringResource(R.string.juntas_15_dias), stringResource(R.string.juntas_mes)), cadencia.ordinal,
-                            { cadencia = CircleCadence.entries[it] },
-                        )
-                        if (!porTurnos) Text(stringResource(R.string.juntas_cuanto_pones_cada_vez), style = StmType.detalle, color = Stm.tokens.texto2)
+            CambiaDeLado(paso.ordinal) { puesto ->
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    when (PasoJunta.entries[puesto]) {
+                        PasoJunta.Tipo -> Tipo(kind) { kind = it }
+                        PasoJunta.Datos -> {
+                            if (!porTurnos) Pregunta(stringResource(R.string.juntas_que_pones_tu))
+                            CampoNombre(stringResource(R.string.comun_nombre), nombre, { nombre = it }, null, action.falta("nombre", nombre))
+                            CampoNombre(
+                                stringResource(if (porTurnos) R.string.juntas_aporte_de_cada_persona else R.string.juntas_tu_parte), importe, { importe = it },
+                                if (porTurnos) null else stringResource(R.string.juntas_lo_que_pones_en_total), action.falta("importe", importe), dinero = true,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(if (porTurnos) R.string.juntas_cada_cuanto else R.string.juntas_cada_cuanto_aportas), style = StmType.detalleFuerte, color = Stm.tokens.texto)
+                                Segmented(
+                                    listOf(stringResource(R.string.juntas_semana), stringResource(R.string.juntas_15_dias), stringResource(R.string.juntas_mes)), cadencia.ordinal,
+                                    { cadencia = CircleCadence.entries[it] },
+                                )
+                                if (!porTurnos) Text(stringResource(R.string.juntas_cuanto_pones_cada_vez), style = StmType.detalle, color = Stm.tokens.texto2)
+                            }
+                            CampoDia(stringResource(if (porTurnos) R.string.juntas_primer_turno else R.string.juntas_primer_aporte), Fechas.largo(empieza, hoy)) { eligeFecha = true }
+                            if (porTurnos) {
+                                val cuantas = turnos.size
+                                Personas(
+                                    cuantas, puedeMenos = cuantas > SavingsCircle.PEOPLE.first,
+                                    // Se quita la última que no sea la propia.
+                                    onMenos = {
+                                        val quita = if (mio == cuantas - 1) cuantas - 2 else cuantas - 1
+                                        turnos = turnos.filterIndexed { i, _ -> i != quita }
+                                        if (quita < mio) mio -= 1
+                                    },
+                                    onMas = { turnos = turnos + otra(cuantas + 1) },
+                                )
+                                Money.entered(importe)?.takeIf { it > 0 }?.let { Cuentas(it, cuantas, cadencia, empieza) }
+                            } else {
+                                Personas(
+                                    personas, puedeMenos = personas != null,
+                                    onMenos = { personas = personas?.let { if (it <= SavingsCircle.PEOPLE.first) null else it - 1 } },
+                                    onMas = { personas = personas?.plus(1) ?: SavingsCircle.PEOPLE.first },
+                                )
+                            }
+                        }
+                        PasoJunta.Orden -> {
+                            Pregunta(stringResource(R.string.juntas_quien_cobra_cuando))
+                            Orden(
+                                turnos, mio, cuando = { cadencia.recurrence.occurrence(it, empieza) }, mes = cadencia == CircleCadence.Month, onNombre = { renombra = it },
+                                onMover = { de, a ->
+                                    turnos = turnos.toMutableList().apply { add(a, removeAt(de)) }
+                                    mio = if (mio == de) a else if (mio == a) de else mio
+                                },
+                            )
+                            Nota(stringResource(R.string.juntas_usa_las_flechas))
+                        }
                     }
-                    CampoDia(stringResource(if (porTurnos) R.string.juntas_primer_turno else R.string.juntas_primer_aporte), Fechas.largo(empieza, hoy)) { eligeFecha = true }
-                    if (porTurnos) {
-                        val cuantas = turnos.size
-                        Personas(
-                            cuantas, puedeMenos = cuantas > SavingsCircle.PEOPLE.first,
-                            // Se quita la última que no sea la propia.
-                            onMenos = {
-                                val quita = if (mio == cuantas - 1) cuantas - 2 else cuantas - 1
-                                turnos = turnos.filterIndexed { i, _ -> i != quita }
-                                if (quita < mio) mio -= 1
-                            },
-                            onMas = { turnos = turnos + otra(cuantas + 1) },
-                        )
-                        Money.entered(importe)?.takeIf { it > 0 }?.let { Cuentas(it, cuantas, cadencia, empieza) }
-                    } else {
-                        Personas(
-                            personas, puedeMenos = personas != null,
-                            onMenos = { personas = personas?.let { if (it <= SavingsCircle.PEOPLE.first) null else it - 1 } },
-                            onMas = { personas = personas?.plus(1) ?: SavingsCircle.PEOPLE.first },
-                        )
-                    }
-                }
-                PasoJunta.Orden -> {
-                    Pregunta(stringResource(R.string.juntas_quien_cobra_cuando))
-                    Orden(
-                        turnos, mio, cuando = { cadencia.recurrence.occurrence(it, empieza) }, mes = cadencia == CircleCadence.Month, onNombre = { renombra = it },
-                        onMover = { de, a ->
-                            turnos = turnos.toMutableList().apply { add(a, removeAt(de)) }
-                            mio = if (mio == de) a else if (mio == a) de else mio
-                        },
-                    )
-                    Nota(stringResource(R.string.juntas_usa_las_flechas))
                 }
             }
         }
@@ -329,8 +336,16 @@ private fun Cuentas(aporte: Long, cuantas: Int, cadencia: CircleCadence, empieza
 @Composable
 private fun Orden(turnos: List<String>, mio: Int, cuando: (Int) -> LocalDate, mes: Boolean, onNombre: (Int) -> Unit, onMover: (Int, Int) -> Unit) = StmCard(padding = 12.dp) {
     val t = Stm.tokens
-    turnos.forEachIndexed { i, nombre ->
-        if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
+    // Dos personas pueden llamarse igual: cada fila se sigue por el puesto en el que empezó.
+    var puestos by remember { mutableStateOf(turnos.indices.map { "turno:$it" }) }
+    val mueve = { de: Int, a: Int ->
+        Guardado.apunta(puestos[de])
+        puestos = puestos.toMutableList().apply { add(a, removeAt(de)) }
+        onMover(de, a)
+    }
+    FilasVivas(puestos, { it }, separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { puesto ->
+        val i = puestos.indexOf(puesto)
+        val nombre = turnos[i]
         val propio = i == mio
         val quien = if (propio) stringResource(R.string.juntas_tu) else nombre
         val dia = cuando(i)
@@ -345,8 +360,8 @@ private fun Orden(turnos: List<String>, mio: Int, cuando: (Int) -> LocalDate, me
                     Text(if (mes) "${Fechas.mesTitulo(dia)} ${dia.year}" else "${Fechas.corto(dia)} ${dia.year}", style = StmType.detalle, color = t.texto2)
                 }
             }
-            BotonIcono(Iconos.arrowUp, stringResource(R.string.juntas_subir_a, quien), { onMover(i, i - 1) }, tipo = TipoBoton.Tarjeta, enabled = i > 0)
-            BotonIcono(Iconos.arrowDown, stringResource(R.string.juntas_bajar_a, quien), { onMover(i, i + 1) }, tipo = TipoBoton.Tarjeta, enabled = i < turnos.lastIndex)
+            BotonIcono(Iconos.arrowUp, stringResource(R.string.juntas_subir_a, quien), { mueve(i, i - 1) }, tipo = TipoBoton.Tarjeta, enabled = i > 0)
+            BotonIcono(Iconos.arrowDown, stringResource(R.string.juntas_bajar_a, quien), { mueve(i, i + 1) }, tipo = TipoBoton.Tarjeta, enabled = i < turnos.lastIndex)
         }
     }
 }

@@ -47,6 +47,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
@@ -61,7 +62,8 @@ fun Pantalla23(nav: Nav, goalId: String) {
     val finance = session.finance ?: return
     val planning = finance.planning
     val c = Stm.colors
-    val goal = planning.goal(goalId) ?: return NoEncontrado(nav)
+    val action = rememberAction()
+    val goal = rememberMientras(goalId, action.busy, planning::goal) ?: return NoEncontrado(nav)
     val p = planning.progress(goal)
     val aportes = planning.contributions(goal)
     val miembros by produceState(emptyList<HouseholdMember>(), planning.household.id) {
@@ -71,7 +73,6 @@ fun Pantalla23(nav: Nav, goalId: String) {
     var porBorrar by remember { mutableStateOf<GoalContribution?>(null) }
     var opciones by remember { mutableStateOf(false) }
     var borrarMeta by remember { mutableStateOf(false) }
-    val action = rememberAction()
     val editarMeta = {
         nav.go(Route.FormMeta(goal.id))
     }
@@ -102,27 +103,26 @@ fun Pantalla23(nav: Nav, goalId: String) {
             {
                 DialogoConfirmar(
                     stringResource(R.string.metas_borrar_esta_aportacion_pregunta), stringResource(R.string.metas_la_meta_bajara),
-                    stringResource(R.string.comun_borrar), { porBorrar = null },
+                    stringResource(R.string.comun_borrar), { porBorrar = null }, marcha = action,
                 ) {
-                    porBorrar = null
-                    action.run { planning.delete(item) }
+                    action.run {
+                        planning.delete(item)
+                        action.yaEsta()
+                        porBorrar = null
+                    }
                 }
             }
         } ?: if (borrarMeta) {
             {
-                StmDialog(
+                DialogoConfirmar(
                     stringResource(R.string.metas_borrar_esta_meta), stringResource(R.string.metas_se_borran_tambien_sus_aportaciones),
-                    icon = StmIcons.deleteForever, onDismiss = { borrarMeta = false },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { borrarMeta = false }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.comun_borrar), {
-                            action.run {
-                                planning.delete(goal)
-                                nav.back()
-                            }
-                        }, kind = BtnKind.Error, accion = action)
-                    },
-                )
+                    stringResource(R.string.comun_borrar), { borrarMeta = false }, marcha = action,
+                ) {
+                    action.run {
+                        planning.delete(goal)
+                        action.cierra(nav)
+                    }
+                }
             }
         } else if (opciones) {
             {
@@ -134,7 +134,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
                     SheetItem(StmIcons.visibilityOff, if (goal.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar)) {
                         opciones = false
                         action.run {
-                            planning.setArchived(goal, !goal.isArchived)
+                            finance.cambiaArchivado(goal)
                             if (!goal.isArchived) nav.back()
                         }
                     }
@@ -168,8 +168,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         ListCard {
             ListHeader(stringResource(R.string.metas_aportaciones))
             if (aportes.isEmpty()) ListItem(stringResource(R.string.metas_todavia_no_hay_aportaciones))
-            aportes.forEachIndexed { i, item ->
-                if (i > 0) Divider()
+            FilasVivas(aportes, { it.id }, lista = "meta:${goal.id}", separador = { Divider() }) { item ->
                 val nombre = miembros.firstOrNull { it.profile.id == item.createdBy }?.profile?.name
                 ListItem(
                     Money.format(item.amountMinor, decimals = item.amountMinor % 100 != 0L, signed = true),

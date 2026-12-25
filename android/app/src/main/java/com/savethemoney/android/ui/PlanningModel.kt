@@ -29,6 +29,7 @@ import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.SubscriptionList
 import com.savethemoney.android.data.UpcomingCharge
 import com.savethemoney.android.data.upcoming
+import com.savethemoney.android.ui.movimiento.Guardado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -426,6 +427,7 @@ class PlanningModel(
             reschedule()
             throw e
         }
+        Guardado.apunta(saved.id)
         val before = series.firstOrNull { it.id == saved.id }
         val collator = Collator.getInstance(com.savethemoney.android.data.Region.locale)
         turns.changed(::series, (series.filter { it.id != saved.id } + saved).sortedWith(compareBy(collator) { it.trimmedName }))
@@ -611,6 +613,7 @@ class PlanningModel(
             reloadGoals()
             throw e
         }
+        Guardado.apunta(saved.id)
         turns.changed(::goals, if (goals.any { it.id == saved.id }) goals.map { if (it.id == saved.id) saved else it } else goals + saved)
     }
 

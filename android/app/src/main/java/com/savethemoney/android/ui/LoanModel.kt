@@ -11,6 +11,7 @@ import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.LoanReminders
 import com.savethemoney.android.data.Notifier
+import com.savethemoney.android.ui.movimiento.Guardado
 import java.time.LocalDate
 
 /** Los préstamos de quien ha entrado (docs/decisiones/prestamos.md); al cambiar se reprograman sus avisos. */
@@ -73,6 +74,7 @@ class LoanModel(private val household: Household, private val service: FinanceSe
             reloadAfterSave { reload() }
             throw e
         }
+        Guardado.apunta(saved.id)
         turns.changed(::loans, loans.filter { it.id != saved.id } + saved)
         reschedule()
         saved

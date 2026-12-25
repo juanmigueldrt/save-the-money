@@ -23,8 +23,8 @@ import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import com.savethemoney.android.data.AppTheme
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -60,6 +60,7 @@ import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.LocalNotifier
+import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
@@ -70,6 +71,8 @@ import com.savethemoney.android.ui.Session
 import com.savethemoney.android.ui.movimiento.CapaDinero
 import com.savethemoney.android.ui.movimiento.Dinero
 import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.LocalPaso
+import com.savethemoney.android.ui.movimiento.PasoDePantalla
 import com.savethemoney.android.ui.movimiento.PrimeraVez
 import com.savethemoney.android.ui.movimiento.UltimoVisto
 import com.savethemoney.android.ui.screens.PanelAbriendo
@@ -305,16 +308,33 @@ fun App() {
         return
     }
     BackHandler(enabled = nav.canGoBack) { nav.back() }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Stm.colors.surface)) {
         if (session.isDemo) AvisoDemo()
         Box(Modifier.weight(1f)) {
-            AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pantalla") { route ->
-                ScreenFor(route, nav)
+            // Cada pantalla mueve lo suyo: la barra de abajo se queda quieta.
+            val conBarra = remember { booleanArrayOf(false) }
+            AnimatedContent(EnPantalla(nav.current, hogarDe(session, nav)), transitionSpec = { EnterTransition.None togetherWith ExitTransition.None using null }, label = "pantalla") { vista ->
+                CompositionLocalProvider(
+                    LocalPaso provides remember { PasoDePantalla(this, { nav.lado }, conBarra) },
+                    LocalDeshacer provides session.finance?.deshacer,
+                ) { ScreenFor(vista.ruta, nav) }
             }
             // Un enlace de invitación con un hogar ya abierto: nunca se une solo, pregunta antes.
             if (session.state is Session.State.Ready && session.pendingInvite != null) UnirseDesdeEnlace()
         }
     }
+}
+
+/** Lo que se ve: con otro [hogar], la misma ruta es otra pantalla y ninguna cifra rueda desde las del anterior. */
+private data class EnPantalla(val ruta: Route, val hogar: String?)
+
+/** El hogar abierto. Mientras no hay ninguno se queda el último, para no crear otra vez la pantalla al cerrar sesión. */
+@Composable
+private fun hogarDe(session: Session, nav: Nav): String? {
+    val ultimo = remember { arrayOfNulls<String>(1) }
+    session.finance?.household?.id?.let { ultimo[0] = it }
+    // Al entrar en la cuenta el hogar llega con el formulario todavía a la vista.
+    return ultimo[0].takeIf { nav.current.screen !in 1..3 }
 }
 
 /** El panel mientras llegan los datos al abrir la app: con su forma, pero aún sin nada que tocar. */

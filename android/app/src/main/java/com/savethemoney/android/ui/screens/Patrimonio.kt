@@ -30,8 +30,8 @@ import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.components.Boton
-import com.savethemoney.android.ui.components.Filas
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
@@ -41,6 +41,8 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
@@ -118,23 +120,23 @@ internal fun porQueNoSuma(cuenta: Account, finance: FinanceModel): String? = whe
     else -> stringResource(R.string.patrimonio_incluye_no_suma)
 }
 
-/** Un grupo con su total al lado del título. */
+/** Un grupo con su total al lado del título, que rueda al cambiar. [lista], como en [FilasVivas]. */
 @Composable
-internal fun GrupoConTotal(titulo: String, total: String, vararg filas: (@Composable () -> Unit)?) = StmCard(padding = 0.dp) {
+internal fun <T : Any> GrupoConTotal(titulo: String, total: String, items: List<T>, id: (T) -> Any, lista: String, fila: @Composable (T) -> Unit) = StmCard(padding = 0.dp) {
     val t = Stm.tokens
     val base = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
     if (letraGrande()) {
         Column(base) {
             Text(titulo, style = StmType.cabecera, color = t.texto)
-            Text(total, style = StmType.cuerpoFuerte, color = t.texto)
+            CifraQueRueda(total, StmType.cuerpoFuerte, t.texto, clave = lista)
         }
     } else {
         Row(base, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(titulo, Modifier.weight(1f), style = StmType.cabecera, color = t.texto)
-            Text(total, style = StmType.cuerpoFuerte, color = t.texto)
+            CifraQueRueda(total, StmType.cuerpoFuerte, t.texto, clave = lista)
         }
     }
-    Filas(16.dp, *filas)
+    FilasVivas(items, id, lista = lista, separador = { LineaFila() }, fila = fila)
 }
 
 /** Una cuenta, un activo…: dibujo en un círculo, nombre, detalle y su cifra. Con la letra grande, uno debajo de otro. */

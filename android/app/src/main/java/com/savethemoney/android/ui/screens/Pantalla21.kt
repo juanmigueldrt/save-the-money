@@ -44,6 +44,7 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
@@ -58,6 +59,7 @@ import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
@@ -72,7 +74,8 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     val finance = session.finance ?: return
     val planning = finance.planning
     val c = Stm.colors
-    val editando = rememberRow(seriesId) { id -> planning.series.firstOrNull { it.id == id } }
+    val action = rememberAction()
+    val editando = rememberFila(seriesId, action.busy) { id -> planning.series.firstOrNull { it.id == id } }
     if (seriesId != null && editando == null) return NoEncontrado(nav)
     val base = editando
     val tipos = RecurringKind.entries
@@ -98,7 +101,6 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     var selector by remember { mutableStateOf<String?>(null) }
     var eligeFecha by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf(false) }
-    val action = rememberAction()
     val esIngreso = tipos[kind] == RecurringKind.Income
     val tipoCategoria = if (esIngreso) CategoryKind.Income else CategoryKind.Expense
     val resources = LocalResources.current
@@ -142,20 +144,21 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                         onDismiss = { confirmar = false },
                         actions = { Btn(stringResource(R.string.comun_cancelar), { confirmar = false }, kind = BtnKind.Text) },
                     ) {
+                        FalloDe(action, Modifier.padding(top = 16.dp))
                         Spacer(Modifier.height(16.dp))
                         Btn(stringResource(R.string.form_pago_fijo_dejar_de_pagarlo_desde_hoy), {
                             action.run {
                                 planning.save(editando.copy(endsOn = maxOf(editando.startDay, finance.today()).toString()))
-                                nav.back()
+                                action.cierra(nav)
                             }
-                        }, Modifier.fillMaxWidth(), kind = BtnKind.Tonal)
+                        }, Modifier.fillMaxWidth(), kind = BtnKind.Tonal, accion = action)
                         Spacer(Modifier.height(8.dp))
                         Btn(stringResource(R.string.form_pago_fijo_borrarlo_con_sus_pendientes), {
                             action.run {
                                 planning.delete(editando)
-                                nav.back()
+                                action.cierra(nav)
                             }
-                        }, Modifier.fillMaxWidth(), kind = BtnKind.Error)
+                        }, Modifier.fillMaxWidth(), kind = BtnKind.Error, accion = action, cargando = stringResource(R.string.comun_borrando), hecho = stringResource(R.string.comun_borrado))
                     }
                 }
             }
@@ -224,15 +227,15 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                 if (unaVez) stringResource(R.string.comun_fecha) else if (editando != null) stringResource(R.string.form_pago_fijo_desde) else stringResource(R.string.comun_proximo_cargo), Fechas.largo(fecha, finance.today()),
                 trailing = StmIcons.calendarToday, onClick = { eligeFecha = "inicio" },
             )
-            if (!esIngreso && !unaVez) {
+            if (!esIngreso && !unaVez) Column {
                 ListCard {
                     ListItem(
                         stringResource(R.string.form_pago_fijo_precio_de_oferta_al_principio), stringResource(R.string.form_pago_fijo_por_ejemplo_3_meses_a_5),
                         trailing = { StmSwitch(offer) { offer = it } },
                     )
                 }
-                if (offer) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SeAbreSi(offer) {
+                    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val sinOferta = action.falta("oferta", offerPrice)
                         FilledField(
                             stringResource(R.string.form_pago_fijo_precio_de_oferta), offerPrice, { offerPrice = it }, Modifier.weight(1f),
@@ -242,16 +245,18 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     }
                 }
             }
-            ListCard {
-                ListItem(stringResource(R.string.form_pago_fijo_solo_lo_ves_tu))
-                Divider(inset = 16.dp)
-                ListItem(stringResource(R.string.form_pago_fijo_avisarme, textoAviso(dias)), trailing = { StmSwitch(remind) { remind = it } })
-            }
-            // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
-            if (remind) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.form_pago_fijo_cuando_avisar), Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
-                    Stepper(if (dias == 0) stringResource(R.string.form_pago_fijo_mismo_dia) else pluralStringResource(R.plurals.form_pago_fijo_dias, dias, dias), if (dias > 0) ({ dias-- }) else null, if (dias < 14) ({ dias++ }) else null)
+            Column {
+                ListCard {
+                    ListItem(stringResource(R.string.form_pago_fijo_solo_lo_ves_tu))
+                    Divider(inset = 16.dp)
+                    ListItem(stringResource(R.string.form_pago_fijo_avisarme, textoAviso(dias)), trailing = { StmSwitch(remind) { remind = it } })
+                }
+                // Lo que el diseño no dibuja y iOS sí permite va debajo, para no mover lo anterior.
+                SeAbreSi(remind) {
+                    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.form_pago_fijo_cuando_avisar), Modifier.weight(1f), style = StmType.bodyLarge, color = c.onSurface)
+                        Stepper(if (dias == 0) stringResource(R.string.form_pago_fijo_mismo_dia) else pluralStringResource(R.plurals.form_pago_fijo_dias, dias, dias), if (dias > 0) ({ dias-- }) else null, if (dias < 14) ({ dias++ }) else null)
+                    }
                 }
             }
             FilledField(stringResource(R.string.comun_cuenta), finance.account(cuenta)?.name ?: stringResource(R.string.form_pago_fijo_sin_cuenta), trailing = StmIcons.arrowDropDown, onClick = { selector = "cuenta" })
@@ -265,20 +270,23 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
                     trailing = { StmSwitch(pendiente) { pendiente = it } },
                 )
             }
-            if (!unaVez) {
+            if (!unaVez) Column {
                 ListCard {
                     ListItem(stringResource(R.string.form_pago_fijo_tiene_fecha_de_fin), trailing = { StmSwitch(conFin) { conFin = it } })
                 }
-            }
-            if (conFin && !unaVez) {
-                FilledField(stringResource(R.string.form_pago_fijo_ultimo_cargo), Fechas.largo(fin, finance.today()), trailing = StmIcons.calendarToday, onClick = { eligeFecha = "fin" })
+                SeAbreSi(conFin) {
+                    FilledField(
+                        stringResource(R.string.form_pago_fijo_ultimo_cargo), Fechas.largo(fin, finance.today()), modifier = Modifier.padding(top = 16.dp), trailing = StmIcons.calendarToday,
+                        onClick = { eligeFecha = "fin" },
+                    )
+                }
             }
             if (editando != null) {
                 Btn(
                     if (editando.isArchived) stringResource(R.string.form_pago_fijo_reactivar) else stringResource(R.string.form_pago_fijo_archivar_ya_no_se_paga),
                     {
                         action.run {
-                            planning.setArchived(editando, !editando.isArchived)
+                            finance.cambiaArchivado(editando)
                             nav.back()
                         }
                     },

@@ -33,7 +33,7 @@ internal fun seCierraAlSoltar(bajada: Float, alto: Int, velocidad: Float): Boole
  * deja puesta, vuelve a entrar.
  */
 @Stable
-class Capa internal constructor(private val scope: CoroutineScope, private val alCerrar: State<() -> Unit>) {
+class Capa internal constructor(private val scope: CoroutineScope, private val alCerrar: State<() -> Unit>, private val salida: FiniteAnimationSpec<Float>) {
     private val vista = Animatable(0f)
     private var alto by mutableIntStateOf(0)
     private var bajada by mutableFloatStateOf(0f)
@@ -44,7 +44,7 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
 
     internal suspend fun entra() = vista.funde(1f, Movimiento.normal())
 
-    fun cierra() = cierra(Movimiento.normal())
+    fun cierra() = cierra(salida)
 
     private fun cierra(spec: FiniteAnimationSpec<Float>) {
         if (saliendo) return
@@ -66,8 +66,13 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
         alpha = if (sinMovimiento()) v else 1f
     }
 
-    /** El diálogo solo se funde. */
-    fun dialogo(): Modifier = Modifier.graphicsLayer { alpha = vista.value.coerceIn(0f, 1f) }
+    /** El diálogo crece un poco al salir; al cerrarse solo se funde. */
+    fun dialogo(): Modifier = Modifier.graphicsLayer {
+        alpha = vista.value.coerceIn(0f, 1f)
+        val escala = if (saliendo || sinMovimiento()) 1f else mezcla(0.96f, 1f, alpha)
+        scaleX = escala
+        scaleY = escala
+    }
 
     /** La barrita de arriba de la hoja, que se arrastra hacia abajo. */
     @Composable
@@ -85,12 +90,12 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
     }
 }
 
-/** Con [alCerrar], lo que hace quien la abrió para quitarla. */
+/** Con [alCerrar], lo que hace quien la abrió para quitarla. [salida], lo que tarda en irse. */
 @Composable
-internal fun recuerdaCapa(alCerrar: () -> Unit): Capa {
+internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Float> = Movimiento.normal()): Capa {
     val scope = rememberCoroutineScope()
     val ultimo = rememberUpdatedState(alCerrar)
-    val capa = remember { Capa(scope, ultimo) }
+    val capa = remember { Capa(scope, ultimo, salida) }
     LaunchedEffect(capa) { capa.entra() }
     return capa
 }

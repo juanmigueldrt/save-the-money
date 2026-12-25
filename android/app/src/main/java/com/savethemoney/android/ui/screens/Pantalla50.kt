@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +39,7 @@ import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.Segmented
@@ -53,6 +53,7 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.panel.Accion
@@ -166,22 +167,17 @@ fun Pantalla50(nav: Nav) {
                                 onBorrar = { capa = CapaPrestado.Borrar(prestamo.id) },
                             )
                         }
-                        is CapaPrestado.Borrar -> StmDialog(
-                            stringResource(R.string.prestado_borrar_este, prestamo.trimmedPerson), stringResource(R.string.prestado_borrar_aviso), onDismiss = cierra,
-                            actions = {
-                                DosBotones(
-                                    Modifier.weight(1f),
-                                    { Boton(stringResource(R.string.comun_cancelar), cierra, it, TipoBoton.Secundario) },
-                                    {
-                                        Boton(stringResource(R.string.comun_borrar), {
-                                            capa = null
-                                            elegido = lado
-                                            action.run { modelo.delete(prestamo) }
-                                        }, it, TipoBoton.Destructivo, accion = action)
-                                    },
-                                )
-                            },
-                        )
+                        is CapaPrestado.Borrar -> DialogoConfirmar(
+                            stringResource(R.string.prestado_borrar_este, prestamo.trimmedPerson), stringResource(R.string.prestado_borrar_aviso), stringResource(R.string.comun_borrar), cierra, marcha = action,
+                        ) {
+                            elegido = lado
+                            action.run {
+                                modelo.delete(prestamo)
+                                // La pregunta se va con el préstamo: el ✓ no llega a verse.
+                                vibra(Vibra.Exito)
+                                capa = null
+                            }
+                        }
                     }
                 }
             }
@@ -220,19 +216,16 @@ fun Pantalla50(nav: Nav) {
                     val abre = { prestamo: Loan -> capa = CapaPrestado.Acciones(prestamo.id) }
                     if (libro.open.isNotEmpty()) {
                         Lista(stringResource(if (libro.open.size == 1) R.string.prestado_pendiente else R.string.prestado_pendientes)) {
-                            libro.open.forEachIndexed { i, prestamo ->
-                                key(prestamo.id) {
-                                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                                    FilaPrestado(prestamo, hoy) { abre(prestamo) }
-                                    // Lo vencido pide hacer algo: sus dos salidas van a la vista. En lo demás, al tocar la fila.
-                                    if (prestamo.status(hoy) == LoanStatus.Overdue) {
-                                        Box(Modifier.padding(bottom = 12.dp)) {
-                                            DosBotones(
-                                                Modifier.fillMaxWidth(),
-                                                { Boton(stringResource(yaDevuelto(prestamo)), { devuelve(prestamo) }, it, accion = action) },
-                                                { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
-                                            )
-                                        }
+                            FilasVivas(libro.open, { it.id }, lista = "prestado:$suyo", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
+                                FilaPrestado(prestamo, hoy) { abre(prestamo) }
+                                // Lo vencido pide hacer algo: sus dos salidas van a la vista. En lo demás, al tocar la fila.
+                                if (prestamo.status(hoy) == LoanStatus.Overdue) {
+                                    Box(Modifier.padding(bottom = 12.dp)) {
+                                        DosBotones(
+                                            Modifier.fillMaxWidth(),
+                                            { Boton(stringResource(yaDevuelto(prestamo)), { devuelve(prestamo) }, it, accion = action) },
+                                            { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
+                                        )
                                     }
                                 }
                             }
@@ -240,11 +233,8 @@ fun Pantalla50(nav: Nav) {
                     }
                     if (libro.settled.isNotEmpty()) {
                         Lista(stringResource(R.string.prestado_ya_devueltos)) {
-                            libro.settled.forEachIndexed { i, prestamo ->
-                                key(prestamo.id) {
-                                    if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                                    FilaPrestado(prestamo, hoy) { abre(prestamo) }
-                                }
+                            FilasVivas(libro.settled, { it.id }, lista = "prestado:$suyo:devuelto", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { prestamo ->
+                                FilaPrestado(prestamo, hoy) { abre(prestamo) }
                             }
                         }
                     }
@@ -298,7 +288,7 @@ private fun Resumen(libro: LoanBook, hoy: LocalDate) = StmCard {
     val meDeben = libro.direction == LoanDirection.OwedToMe
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(if (meDeben) R.string.prestado_te_tienen_que_devolver else R.string.prestado_tienes_que_devolver), style = StmType.detalle, color = t.texto2)
-        Importe(libro.signedTotal, style = StmType.cifraGrande)
+        Importe(libro.signedTotal, style = StmType.cifraGrande, rueda = true, clave = "prestado:${libro.direction}")
         Text(resumen(libro, meDeben, hoy), style = StmType.detalle, color = t.texto2)
     }
 }

@@ -62,6 +62,7 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
@@ -125,21 +126,23 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
             Column {
                 CampoDia(stringResource(R.string.prestado_fecha_acordada), acordada?.let { Fechas.largo(it, hoy) } ?: stringResource(R.string.prestado_sin_fecha)) { eligeFecha = CampoFecha.Acordada }
                 if (acordada != null) Boton(stringResource(R.string.prestado_quitar_la_fecha), { acordada = null }, tipo = TipoBoton.Texto)
-            }
-            // Sin fecha acordada no hay día del que avisar, y de lo devuelto no se avisa.
-            if (acordada != null && base?.isSettled != true) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val titulo = stringResource(R.string.prestado_recordarmelo)
-                    val cuando = stringResource(R.string.prestado_el_dia_antes)
-                    Column(Modifier.weight(1f).clearAndSetSemantics {}) {
-                        Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-                        Text(cuando, style = StmType.detalle, color = Stm.tokens.texto2)
+                // Sin fecha acordada no hay día del que avisar, y de lo devuelto no se avisa.
+                SeAbreSi(acordada != null && base?.isSettled != true) {
+                    Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val titulo = stringResource(R.string.prestado_recordarmelo)
+                            val cuando = stringResource(R.string.prestado_el_dia_antes)
+                            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                                Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                                Text(cuando, style = StmType.detalle, color = Stm.tokens.texto2)
+                            }
+                            Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo. $cuando" }) { StmSwitch(recordar) { recordar = it } }
+                        }
+                        // Todos los avisos con fecha dependen del mismo ajuste: sin decirlo, este no llegaría y no se sabría por qué.
+                        if (recordar && !finance.planning.alertsEnabled) {
+                            Text(stringResource(R.string.prestado_avisos_apagados), style = StmType.detalle, color = Stm.tokens.texto2)
+                        }
                     }
-                    Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "$titulo. $cuando" }) { StmSwitch(recordar) { recordar = it } }
-                }
-                // Todos los avisos con fecha dependen del mismo ajuste: sin decirlo, este no llegaría y no se sabría por qué.
-                if (recordar && !finance.planning.alertsEnabled) {
-                    Text(stringResource(R.string.prestado_avisos_apagados), style = StmType.detalle, color = Stm.tokens.texto2)
                 }
             }
         }

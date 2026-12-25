@@ -24,6 +24,7 @@ import com.savethemoney.android.data.TradeCash
 import com.savethemoney.android.data.charges
 import com.savethemoney.android.data.counts
 import com.savethemoney.android.data.monthlyTotal
+import com.savethemoney.android.ui.movimiento.Guardado
 import kotlinx.coroutines.CancellationException
 import java.math.BigDecimal
 import java.time.Instant
@@ -133,6 +134,7 @@ class InvestmentModel(
             }
             throw e
         }
+        Guardado.apunta(saved.id)
         turns.changed(::holdings, (holdings.filter { it.id != saved.id } + saved).sortedBy { it.trimmedName.lowercase() })
         if (price != null && priceDay != null) apuntarPrecio(price, priceDay, saved)
         saved

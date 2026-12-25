@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -35,6 +34,7 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.recuerdaMedida
 import com.savethemoney.android.ui.theme.Stm
@@ -71,11 +71,11 @@ fun Pantalla10(nav: Nav) {
                         CargoDestacado(stringResource(R.string.tarjetas_proximos_cargos), cards.nextPaymentsTotal, if (puedeSubir) stringResource(R.string.tarjetas_puede_subir) else null)
                     }
                     val entrada = recuerdaEntrada("tarjetas", cuentas.size)
-                    cuentas.forEachIndexed { i, cuenta ->
-                        key(cuenta.id) {
-                            val resumen = cards.summary(cuenta)
-                            if (resumen == null) SinCondiciones(cuenta, nav) else TarjetaDeCredito(cuenta, resumen, entrada, i) { nav.go(Route.Tarjeta(cuenta.id)) }
-                        }
+                    FilasVivas(cuentas, { it.id }, lista = "tarjetas", hueco = 12.dp) { cuenta ->
+                        val resumen = cards.summary(cuenta)
+                        // La que se cierra ya no tiene puesto.
+                        val orden = cuentas.indexOfFirst { it.id == cuenta.id }.coerceAtLeast(0)
+                        if (resumen == null) SinCondiciones(cuenta, nav) else TarjetaDeCredito(cuenta, resumen, entrada, orden) { nav.go(Route.Tarjeta(cuenta.id)) }
                     }
                 }
             }

@@ -105,14 +105,15 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
                 when (que) {
                     EnActivo.Clase -> HojaElegir(stringResource(R.string.form_activo_clase), AssetClass.entries.map { a -> Eleccion(stringResource(a.titulo), a == clase) { clase = a } }, cerrar)
                     EnActivo.Cuenta -> HojaCuentas(stringResource(R.string.form_activo_donde_esta), stringResource(R.string.form_activo_ninguna_cuenta), finance, cuenta, { cuenta = it }, cerrar)
-                    EnActivo.Borrar -> DialogoConfirmar(stringResource(R.string.form_activo_borrar_este_activo), stringResource(R.string.form_activo_se_borran_tambien_sus_precios), stringResource(R.string.comun_borrar), cerrar) {
-                        encima = null
+                    EnActivo.Borrar -> DialogoConfirmar(stringResource(R.string.form_activo_borrar_este_activo), stringResource(R.string.form_activo_se_borran_tambien_sus_precios), stringResource(R.string.comun_borrar), cerrar, marcha = action) {
                         if (editando != null) {
                             action.run {
                                 inv.delete(editando)
-                                nav.back()
-                                // Su ficha ya no tiene nada que enseñar.
-                                if ((nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
+                                action.cierra(nav) {
+                                    nav.back()
+                                    // Su ficha ya no tiene nada que enseñar.
+                                    if ((nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
+                                }
                             }
                         }
                     }
@@ -144,8 +145,10 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
             if (editando != null) {
                 Boton(stringResource(if (editando.isArchived) R.string.comun_desarchivar else R.string.comun_archivar), {
                     action.run {
-                        inv.save(editando.copy(archivedAt = if (editando.isArchived) null else Instant.now().toString()))
+                        finance.cambiaArchivado(editando)
                         nav.back()
+                        // Lo archivado se ve en la lista, no en su ficha.
+                        if (!editando.isArchived && (nav.current as? Route.Activo)?.holdingId == editando.id) nav.back()
                     }
                 }, Modifier.fillMaxWidth(), TipoBoton.Tarjeta, accion = action)
                 Boton(stringResource(R.string.form_activo_borrar_activo_y_sus_operaciones), { encima = EnActivo.Borrar }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)

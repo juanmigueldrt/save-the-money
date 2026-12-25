@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.savethemoney.android.R
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.data.Account
@@ -17,6 +18,8 @@ import com.savethemoney.android.data.BudgetCategory
 import com.savethemoney.android.data.CardPurchase
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.Goal
+import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.ImportResult
 import com.savethemoney.android.data.Movement
@@ -40,6 +43,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.Collator
 import com.savethemoney.android.data.MovementsCsv
+import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.ui.movimiento.Guardado
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -72,6 +79,9 @@ class FinanceModel(
     val dashboards = DashboardModel(household, service, openPanel)
     val loans = LoanModel(household, service, notifier, today)
     val circles = CircleModel(household, service, today)
+
+    /** «Deshacer» de lo último que se ha guardado en este hogar. */
+    val deshacer = Deshacer()
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -112,9 +122,6 @@ class FinanceModel(
 
     /** Hay una carga completa en marcha. */
     val isLoading: Boolean get() = loads > 0
-
-    /** Lo que se acaba de borrar en la lista, para poder deshacerlo. */
-    var lastDeleted by mutableStateOf<Movement?>(null)
 
     /**
      * El último movimiento que se tocó, tal cual salía en su lista: la de una cuenta puede traer movimientos que no están en
@@ -339,8 +346,38 @@ class FinanceModel(
         turns.changed(::error, (e as? AppError)?.message ?: AppError.Unknown("app").message)
     }
 
-    suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id) } }
-    suspend fun updateAccount(account: Account): Unit = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.updateAccount(account) } }
+    suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id).also { Guardado.apunta(it.id) } } }
+    suspend fun updateAccount(account: Account): Unit = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.updateAccount(account) }; Guardado.apunta(account.id) }
+
+    /** Archiva [account], o la recupera si ya lo estaba, con «Deshacer». */
+    suspend fun cambiaArchivado(account: Account): Unit = escritura(::sinPantalla) {
+        val texto = if (account.isArchived) R.string.deshacer_cuenta_recuperada else if (account.kind == AccountKind.CreditCard) R.string.deshacer_tarjeta_archivada else R.string.deshacer_cuenta_archivada
+        deshacer.archiva(account, texto, { account(account.id) }, { it.isArchived }, { it.updatedAt }) { a, si -> updateAccount(a.copy(archivedAt = ahoraSi(si))) }
+    }
+
+    suspend fun cambiaArchivado(series: RecurringSeries): Unit = escritura(::sinPantalla) {
+        val texto = if (series.isArchived) R.string.deshacer_pago_recuperado else R.string.deshacer_pago_archivado
+        deshacer.archiva(series, texto, { planning.series.firstOrNull { it.id == series.id } }, { it.isArchived }, { it.updatedAt }) { s, si -> planning.setArchived(s, si) }
+    }
+
+    suspend fun cambiaArchivado(goal: Goal): Unit = escritura(::sinPantalla) {
+        val texto = if (goal.isArchived) R.string.deshacer_meta_recuperada else R.string.deshacer_meta_archivada
+        deshacer.archiva(goal, texto, { planning.goals.firstOrNull { it.id == goal.id } }, { it.isArchived }, { it.updatedAt }) { g, si -> planning.setArchived(g, si) }
+    }
+
+    suspend fun cambiaArchivado(circle: SavingsCircle): Unit = escritura(::sinPantalla) {
+        val texto = if (circle.isArchived) R.string.deshacer_junta_recuperada else R.string.deshacer_junta_archivada
+        deshacer.archiva(circle, texto, { circles.circle(circle.id) }, { it.isArchived }, { it.updatedAt }) { c, si -> circles.setArchived(c, si) }
+    }
+
+    suspend fun cambiaArchivado(holding: Holding): Unit = escritura(::sinPantalla) {
+        val texto = if (holding.isArchived) R.string.deshacer_inversion_recuperada else R.string.deshacer_inversion_archivada
+        deshacer.archiva(holding, texto, { investments.holdings.firstOrNull { it.id == holding.id } }, { it.isArchived }, { it.updatedAt }) { h, si ->
+            investments.save(h.copy(archivedAt = ahoraSi(si)))
+        }
+    }
+
+    private fun ahoraSi(si: Boolean): String? = if (si) Instant.now().toString() else null
 
     /**
      * Guarda qué incluye el saldo de [account] (nulo: sin contestar) y da la cuenta guardada. Si falla pero al recargar ya
@@ -366,10 +403,14 @@ class FinanceModel(
      */
     suspend fun adjustBalance(account: Account, actual: Long, id: String): Unit = escritura(::sinPantalla) {
         val ajuste = BalanceAdjustment.draft(account, balance(account), actual, today(), categories) ?: return@escritura
-        guardarYRecargar(::reloadAll) { service.addMovement(ajuste.copy(id = id), household.id) }
+        guardarYRecargar(::reloadAll) { service.addMovement(ajuste.copy(id = id), household.id).also { Guardado.apunta(id) } }
     }
 
-    suspend fun add(draft: MovementDraft): Unit = escritura(::sinPantalla) { service.addMovement(draft, household.id); reloadAll() }
+    suspend fun add(draft: MovementDraft): Unit = escritura(::sinPantalla) {
+        service.addMovement(draft, household.id)
+        Guardado.apunta(draft.id)
+        reloadAll()
+    }
 
     /** Las dos patas de una transferencia (o el pago de una tarjeta): se guardan las dos o ninguna, y repetirla no duplica. */
     suspend fun transfer(draft: com.savethemoney.android.data.TransferDraft): Unit = escritura(::sinPantalla) {
@@ -381,6 +422,7 @@ class FinanceModel(
             throw e
         }
         reloadAll()
+        Guardado.apunta(*recent.filter { it.transferId == draft.id }.map { it.id }.toTypedArray())
     }
 
     /** Una compra o venta y, con [cash], su movimiento en la cuenta: los dos o ninguno, y repetirla no duplica. */
@@ -416,20 +458,42 @@ class FinanceModel(
             }
             throw e
         }
+        // Al cambiar varios, las filas cambian a la vez y no hay una que buscar.
+        movements.singleOrNull()?.let { Guardado.apunta(it.id) }
         reloadAll()
+    }
+
+    /** Los movimientos que se están borrando: su fila se cierra ya y, si no se puede, vuelve. */
+    var borrando by mutableStateOf(emptySet<String>())
+        private set
+
+    /** Quita las filas de [borrados] en el acto; [block] los borra en el servidor. */
+    private suspend fun cerrando(borrados: List<Movement>, block: suspend () -> Unit) {
+        val transferencias = borrados.mapNotNull { it.transferId }.toSet()
+        val ids = borrados.map { it.id }.toSet() + list.rows.filter { it.transferId in transferencias }.map { it.id }
+        borrando = borrando + ids
+        try {
+            block()
+            // Aunque falle la recarga, ya no están.
+            turns.changed(::list, list.copy(rows = list.rows.filter { it.id !in ids }))
+            reloadAll()
+        } finally {
+            borrando = borrando - ids
+        }
     }
 
     /** Borra varios a la vez (sin «Deshacer»: la pantalla pide confirmación antes). Una pata de transferencia se lleva la otra. */
     suspend fun delete(movements: List<Movement>): Unit = escritura(::sinPantalla) {
         val transfers = mutableSetOf<String>()
-        movements.forEach { m ->
-            val transferId = m.transferId
-            if (transferId == null) service.deleteMovement(m.id) else if (transfers.add(transferId)) service.deleteTransfer(transferId)
+        cerrando(movements) {
+            movements.forEach { m ->
+                val transferId = m.transferId
+                if (transferId == null) service.deleteMovement(m.id) else if (transfers.add(transferId)) service.deleteTransfer(transferId)
+            }
+            if (movements.any { it.id == tappedMovement?.id || (it.transferId != null && it.transferId == tappedMovement?.transferId) }) {
+                tappedMovement = null
+            }
         }
-        if (movements.any { it.id == tappedMovement?.id || (it.transferId != null && it.transferId == tappedMovement?.transferId) }) {
-            tappedMovement = null
-        }
-        reloadAll()
     }
 
     /** La cuenta que sale elegida al apuntar: la predeterminada o la primera activa. */
@@ -442,16 +506,18 @@ class FinanceModel(
     /** Una pata de transferencia se borra con la otra y sin «Deshacer», que solo volvería a apuntar una. */
     suspend fun delete(movement: Movement): Unit = escritura(::sinPantalla) {
         val transferId = movement.transferId
-        if (transferId == null) service.deleteMovement(movement.id) else service.deleteTransfer(transferId)
-        if (movement.id == tappedMovement?.id) tappedMovement = null
-        reloadAll()
-        lastDeleted = movement.takeIf { transferId == null }
-    }
-
-    suspend fun undoDelete(): Unit = escritura(::sinPantalla) {
-        val movement = lastDeleted ?: return@escritura
-        add(movement.toDraft())
-        lastDeleted = null
+        cerrando(listOf(movement)) {
+            if (transferId == null) service.deleteMovement(movement.id) else service.deleteTransfer(transferId)
+            if (movement.id == tappedMovement?.id) tappedMovement = null
+        }
+        if (transferId != null) return@escritura deshacer.olvida()
+        // El mismo borrador en cada intento: si se pierde la respuesta, repetir no lo apunta dos veces.
+        val copia = movement.toDraft()
+        deshacer.ofrece(R.string.movimientos_movimiento_borrado) {
+            add(copia)
+            // Vuelve a su sitio: no es una fila nueva que haya que buscar.
+            Guardado.olvida()
+        }
     }
 
     /** Varios movimientos de golpe (CSV). Las transferencias van por [transfer]. */
@@ -471,6 +537,7 @@ class FinanceModel(
             reloadAfterSave { reloadCategories() }
             throw e
         }
+        Guardado.apunta(saved.id)
         // Se ve ya, aunque falle la recarga.
         turns.changed(::categories, categories.filter { it.id != category.id && it.id != saved.id } + saved)
         reloadAfterSave { reloadCategories() }?.let { turns.changed(::error, it) }

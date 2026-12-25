@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +57,7 @@ import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.Celebra
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SelloConseguido
 import com.savethemoney.android.ui.movimiento.haLlegadoA
@@ -127,8 +127,10 @@ private fun Metas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     if (ahorro.isNotEmpty()) LlevasAhorrado(ahorro)
     val entrada = recuerdaEntradaDeBloques("ahorro")
     val grupo = @Composable { titulo: Int?, metas: List<GoalProgress> ->
-        if (titulo != null && metas.isNotEmpty()) Rotulo(stringResource(titulo))
-        metas.forEach { p -> key(p.goal.id) { TarjetaMeta(p, entrada) { nav.go(Route.Meta(p.goal.id)) } } }
+        if (metas.isNotEmpty()) {
+            if (titulo != null) Rotulo(stringResource(titulo))
+            FilasVivas(metas, { it.goal.id }, lista = "ahorro.metas:$titulo", hueco = Dimens.separacion) { p -> TarjetaMeta(p, entrada) { nav.go(Route.Meta(p.goal.id)) } }
+        }
     }
     grupo(null, ahorro.filter { !it.isReached })
     grupo(R.string.metas_deudas, vivas.filter { it.goal.kind == GoalKind.Debt && !it.isReached })
@@ -147,10 +149,13 @@ private fun Juntas(finance: FinanceModel, nav: Nav, onCrear: () -> Unit) {
     }
     val entrada = recuerdaEntradaDeBloques("ahorro.juntas")
     val abre = { p: CircleProgress -> nav.go(Route.Junta(p.circle.id)) }
-    vivas.forEach { p -> key(p.circle.id) { TarjetaJunta(p, entrada) { abre(p) } } }
+    val grupo = @Composable { lista: String, juntas: List<CircleProgress> ->
+        if (juntas.isNotEmpty()) FilasVivas(juntas, { it.circle.id }, lista = "ahorro.juntas:$lista", hueco = Dimens.separacion) { p -> TarjetaJunta(p, entrada) { abre(p) } }
+    }
+    grupo("vivas", vivas)
     Boton(stringResource(R.string.juntas_crear), onCrear, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.plus)
     if (archivadas.isNotEmpty()) Rotulo(stringResource(R.string.ahorro_archivadas))
-    archivadas.forEach { p -> key(p.circle.id) { TarjetaJunta(p, entrada) { abre(p) } } }
+    grupo("archivadas", archivadas)
 }
 
 /** El título de un grupo de tarjetas. */
@@ -164,7 +169,7 @@ private fun LlevasAhorrado(metas: List<GoalProgress>) {
     StmCard(color = t.contraste) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.metas_llevas_ahorrado), style = StmType.detalle, color = t.sobreContraste2)
-            Text(Money.format(metas.sumOf { it.saved }), style = StmType.cifraGrande, color = t.sobreContraste)
+            CifraQueRueda(Money.format(metas.sumOf { it.saved }), StmType.cifraGrande, t.sobreContraste, clave = "ahorro.total")
             val alMes = metas.filter { !it.isReached }.sumOf { it.goal.monthlyPlanMinor ?: 0 }
             if (alMes > 0) Text(stringResource(R.string.metas_aportas_al_mes, Money.format(alMes)), style = StmType.detalle, color = t.sobreContraste2)
         }

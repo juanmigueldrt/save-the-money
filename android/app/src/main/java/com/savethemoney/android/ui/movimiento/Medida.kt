@@ -25,6 +25,7 @@ import androidx.compose.animation.Animatable as ColorAnimado
 object UltimoVisto {
     private val valores = HashMap<String, List<Float>>()
     private val textos = HashMap<String, String>()
+    private val listas = HashMap<String, List<Any>>()
 
     /** Si a la pantalla de ahora se ha llegado con «Atrás». */
     var volviendo = false
@@ -41,9 +42,18 @@ object UltimoVisto {
         if (clave != null) textos[clave] = texto
     }
 
+    /** Las filas que tenía una lista. La clave es de una sola lista, así que son siempre del mismo tipo. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> lista(clave: String?): List<T>? = if (volviendo && clave != null) listas[clave] as List<T>? else null
+
+    fun <T : Any> apunta(clave: String?, filas: List<T>) {
+        if (clave != null) listas[clave] = filas
+    }
+
     fun olvida() {
         valores.clear()
         textos.clear()
+        listas.clear()
     }
 }
 
@@ -108,12 +118,12 @@ internal fun recuerdaColor(color: Color, esperar: suspend () -> Unit = {}): Stat
 
 /** Lo que se cambia entero por otra cosa: al cambiar [clave], lo nuevo sale con un fundido. Al entrar ya está. */
 @Composable
-fun Modifier.seFunde(clave: Any?): Modifier {
+fun Modifier.seFunde(clave: Any?, spec: FiniteAnimationSpec<Float> = Movimiento.rapido()): Modifier {
     val anterior = remember { arrayOf(clave) }
     // Empieza en cero ya al componer: si no, lo nuevo se vería entero un fotograma antes de fundirse.
     val tinta = remember(clave) { Animatable(if (anterior[0] == clave) 1f else 0f) }
     SideEffect { anterior[0] = clave }
-    LaunchedEffect(tinta) { if (tinta.value < 1f) tinta.funde(1f, Movimiento.rapido()) }
+    LaunchedEffect(tinta) { if (tinta.value < 1f) tinta.funde(1f, spec) }
     return graphicsLayer { alpha = tinta.value }
 }
 

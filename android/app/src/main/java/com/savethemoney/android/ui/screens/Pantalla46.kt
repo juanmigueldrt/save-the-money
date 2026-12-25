@@ -55,6 +55,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
@@ -104,8 +105,7 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ayuda(stringResource(R.string.pendientes_aun_no_cuentan_en_tus_saldos))
                 StmCard(padding = 0.dp) {
-                    pendientes.forEachIndexed { i, item ->
-                        if (i > 0) LineaFila()
+                    FilasVivas(pendientes, { it.id }, lista = "pendientes", separador = { LineaFila() }) { item ->
                         FilaPendiente(
                             item, listOfNotNull(Fechas.diaLargo(item.charge.due, hoy), finance.account(item.series.accountId)?.name).joinToString(" · "),
                             iconoCategoria(finance.category(item.series.categoryId)), !action.busy, { elegido = item },

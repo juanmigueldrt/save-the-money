@@ -38,6 +38,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.rememberAction
@@ -88,7 +89,7 @@ fun Pantalla27(nav: Nav) {
                 )
                 else -> {
                     AlMes(inv)
-                    planes.forEach { plan -> TarjetaPlan(plan, inv, hoy, action, nav) }
+                    FilasVivas(planes, { it.id }, lista = "planes", hueco = 12.dp) { plan -> TarjetaPlan(plan, inv, hoy, action, nav) }
                     val cargos = inv.charges(YearMonth.from(hoy))
                     if (cargos.isNotEmpty()) {
                         Grupo(

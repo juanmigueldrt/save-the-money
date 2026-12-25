@@ -49,6 +49,9 @@ import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -104,7 +107,7 @@ fun Pantalla20(nav: Nav) {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(stringResource(R.string.pagos_fijos_este_mes), style = StmType.labelMedium, color = c.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text(Money.format(total), style = StmType.titleLarge, color = c.onSurface)
+                    CifraQueRueda(Money.format(total), StmType.titleLarge, c.onSurface, clave = "pagosfijos.mes")
                     if (anual > 0) {
                         Text(stringResource(R.string.pagos_fijos_en_los_proximos_12_meses, Money.format(anual)), style = StmType.bodySmall, color = c.onSurfaceVariant)
                     }
@@ -124,26 +127,9 @@ fun Pantalla20(nav: Nav) {
             }
         } else {
             ListCard {
-                if (gastos.isNotEmpty()) {
-                    ListHeader(stringResource(R.string.pagos_fijos_proximos))
-                    gastos.forEachIndexed { i, s ->
-                        if (i > 0) Divider()
-                        FilaPago(s, icono(s), hoy) { editar(s) }
-                    }
-                }
-                if (ingresos.isNotEmpty()) {
-                    ListHeader(stringResource(R.string.pagos_fijos_ingresos))
-                    ingresos.forEachIndexed { i, s ->
-                        if (i > 0) Divider()
-                        FilaPago(s, icono(s), hoy) { editar(s) }
-                    }
-                }
-                if (archivados.isNotEmpty()) {
-                    ListHeader(stringResource(R.string.pagos_fijos_archivados))
-                    archivados.forEachIndexed { i, s ->
-                        if (i > 0) Divider()
-                        FilaPago(s, icono(s), hoy) { editar(s) }
-                    }
+                listOf(R.string.pagos_fijos_proximos to gastos, R.string.pagos_fijos_ingresos to ingresos, R.string.pagos_fijos_archivados to archivados).forEach { (titulo, pagos) ->
+                    SeAbreSi(pagos.isNotEmpty()) { ListHeader(stringResource(titulo)) }
+                    FilasVivas(pagos, { it.id }, lista = "pagosfijos:$titulo", separador = { Divider() }) { s -> FilaPago(s, icono(s), hoy) { editar(s) } }
                 }
             }
         }

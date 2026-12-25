@@ -83,8 +83,10 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.Menu
@@ -120,7 +122,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
     // Las filas cargadas de la lista general (ORC-85). La búsqueda la hace el servidor; lo demás se filtra aquí, sobre lo cargado.
     val general = finance.list.accountId == null
     val cargados = if (general) finance.list.rows else emptyList()
-    val visibles = filtro.copy(search = "").apply(cargados, finance.categories, finance.today(), finance.household.monthStartDay)
+    val visibles = filtro.copy(search = "").apply(cargados.filter { it.id !in finance.borrando }, finance.categories, finance.today(), finance.household.monthStartDay)
     val filtrando = filtro.activeCount > 0 || filtro.search.isNotBlank()
     LaunchedEffect(filtro.search) {
         // Al escribir, espera a que se pare un momento antes de preguntar al servidor.
@@ -131,14 +133,6 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
     fun terminaSeleccion() {
         seleccionando = false
         elegidos = emptySet()
-    }
-    val borrado = finance.lastDeleted
-    val duracion = duracionDeAviso(conBoton = true)
-    LaunchedEffect(borrado) {
-        if (borrado != null) {
-            delay(duracion)
-            finance.lastDeleted = null
-        }
     }
     val vibra = recuerdaVibracion()
     if (editando) return EditarVarios(finance, marcados, { editando = false }) { terminaSeleccion() }
@@ -151,40 +145,42 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
     StmScreen(
         scrollState = scroll,
         topBar = {
-            if (seleccionando) {
-                CabeceraSeleccion(
-                    marcados.size, todos = marcados.size == visibles.size && visibles.isNotEmpty(), onCerrar = ::terminaSeleccion,
-                    onTodos = { elegidos = if (marcados.size == visibles.size) emptySet() else visibles.map { it.id }.toSet() },
-                )
-            } else {
-                CabeceraMovimientos(
-                    nav, puedeSeleccionar = visibles.isNotEmpty(), filtrando, onOjo = { session.setIncognito(!Vista.incognito) },
-                    onSeleccionar = { seleccionando = true }, onQuitarFiltros = quitarFiltros,
-                )
-                if (cargados.isNotEmpty() || filtrando || cargando) {
-                    BuscarYFiltrar(filtro, { finance.movementFilter = filtro.copy(search = it) }) { hoja = HojaMovimientos.Filtros }
+            Column(Modifier.seFunde(seleccionando)) {
+                if (seleccionando) {
+                    CabeceraSeleccion(
+                        marcados.size, todos = marcados.size == visibles.size && visibles.isNotEmpty(), onCerrar = ::terminaSeleccion,
+                        onTodos = { elegidos = if (marcados.size == visibles.size) emptySet() else visibles.map { it.id }.toSet() },
+                    )
+                } else {
+                    CabeceraMovimientos(
+                        nav, puedeSeleccionar = visibles.isNotEmpty(), filtrando, onOjo = { session.setIncognito(!Vista.incognito) },
+                        onSeleccionar = { seleccionando = true }, onQuitarFiltros = quitarFiltros,
+                    )
+                    if (cargados.isNotEmpty() || filtrando || cargando) {
+                        BuscarYFiltrar(filtro, { finance.movementFilter = filtro.copy(search = it) }) { hoja = HojaMovimientos.Filtros }
+                    }
                 }
             }
         },
-        destino = if (seleccionando) null else Destino(Tab.Movimientos, nav),
-        bottomBar = if (!seleccionando) null else {
+        destino = Destino(Tab.Movimientos, nav),
+        acciones = if (!seleccionando) null else {
             {
                 BarraSeleccion(
                     marcados.isNotEmpty() && !action.busy,
-                    onRevisado = { action.run { finance.update(MovementBulkEdit(reviewed = true).changes(marcados)) } },
+                    onRevisado = {
+                        action.run {
+                            finance.update(MovementBulkEdit(reviewed = true).changes(marcados))
+                            vibra(Vibra.Exito)
+                            terminaSeleccion()
+                        }
+                    },
                     onEditar = { editando = true },
                     onBorrar = { hoja = HojaMovimientos.Borrar },
                 )
             }
         },
         snackbar = if (action.error != null) {
-            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(action.error.orEmpty()) } }
-        } else if (!seleccionando && borrado != null) {
-            {
-                Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Snackbar(stringResource(R.string.movimientos_movimiento_borrado), stringResource(R.string.comun_deshacer), Iconos.circleCheck) { action.run { finance.undoDelete() } }
-                }
-            }
+            { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { AvisoDeFallo(action) } }
         } else null,
         overlay = when {
             transferencia != null -> {
@@ -200,14 +196,17 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             }
             hoja == HojaMovimientos.Borrar -> {
                 {
+                    // Sus filas se cierran al empezar a borrar: la pregunta sigue siendo la misma.
+                    val aBorrar = remember { marcados }
                     DialogoConfirmar(
-                        pluralStringResource(R.plurals.movimientos_borrar_movimientos, marcados.size, marcados.size),
-                        stringResource(if (marcados.any { it.transferId != null }) R.string.movimientos_las_transferencias_se_borran_con else R.string.movimientos_no_se_puede_deshacer),
-                        stringResource(R.string.comun_borrar), { hoja = null },
+                        pluralStringResource(R.plurals.movimientos_borrar_movimientos, aBorrar.size, aBorrar.size),
+                        stringResource(if (aBorrar.any { it.transferId != null }) R.string.movimientos_las_transferencias_se_borran_con else R.string.movimientos_no_se_puede_deshacer),
+                        stringResource(R.string.comun_borrar), { hoja = null }, marcha = action,
                     ) {
-                        hoja = null
                         action.run {
-                            finance.delete(marcados)
+                            finance.delete(aBorrar)
+                            action.yaEsta()
+                            hoja = null
                             terminaSeleccion()
                         }
                     }
@@ -219,11 +218,14 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             else -> null
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            SeAbreSi(filtrando) { Box(Modifier.padding(bottom = 12.dp)) { ResumenFiltro(visibles, finance, quitarFiltros) } }
             // Al buscar, filtrar o seleccionar estorban.
-            if (filtrando) ResumenFiltro(visibles, finance, quitarFiltros) else if (!seleccionando && (cargados.isNotEmpty() || finance.planning.pending.isNotEmpty())) AccesosMovimientos(finance, nav)
+            SeAbreSi(!filtrando && !seleccionando && (cargados.isNotEmpty() || finance.planning.pending.isNotEmpty())) {
+                Box(Modifier.padding(bottom = 12.dp)) { AccesosMovimientos(finance, nav) }
+            }
             when {
-                visibles.isNotEmpty() -> ListaMovimientos(visibles, finance, seleccion = if (seleccionando) elegidos else null) { m ->
+                visibles.isNotEmpty() -> ListaMovimientos(visibles, finance, "movimientos", seleccion = if (seleccionando) elegidos else null) { m ->
                     if (seleccionando) {
                         vibra(Vibra.Leve)
                         elegidos = if (m.id in elegidos) elegidos - m.id else elegidos + m.id
@@ -247,7 +249,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
                     stringResource(R.string.movimientos_quitar_filtros), onClick = quitarFiltros,
                 )
             }
-            if (general && cargados.isNotEmpty()) PieLista(finance)
+            if (general && cargados.isNotEmpty()) Box(Modifier.padding(top = 12.dp)) { PieLista(finance) }
         }
     }
     eligeDesde?.let { desde ->
@@ -256,6 +258,11 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
         }) { eligeDesde = null }
     }
 }
+
+/** Lo que no se ha podido hacer. Si repetirlo puede salir bien, con «Reintentar». */
+@Composable
+internal fun AvisoDeFallo(action: Action) =
+    if (action.repetible) Snackbar(action.error.orEmpty(), stringResource(R.string.comun_reintentar), Iconos.circleAlert, action::repite) else Snackbar(action.error.orEmpty())
 
 /** Atrás, título, el ojo de los importes y «···». */
 @Composable
@@ -428,8 +435,8 @@ private fun ResumenFiltro(items: List<Movement>, finance: FinanceModel, quitar: 
     StmCard {
         FilaDato(pluralStringResource(R.plurals.movimientos_movimientos_2, items.size, items.size), lado = 0.dp) {
             Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
-                if (gastos != 0L || ingresos == 0L) Importe(gastos)
-                if (ingresos != 0L) Importe(ingresos)
+                if (gastos != 0L || ingresos == 0L) Importe(gastos, rueda = true)
+                if (ingresos != 0L) Importe(ingresos, rueda = true)
             }
         }
         if (puestos.isNotEmpty()) Text(puestos, style = StmType.detalle, color = t.texto2)

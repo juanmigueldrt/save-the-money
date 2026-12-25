@@ -21,10 +21,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,10 +59,13 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
+import com.savethemoney.android.ui.movimiento.TicQueSeDibuja
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.panel.anuncia
@@ -68,6 +73,8 @@ import com.savethemoney.android.ui.panel.esqueletoVisible
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** «Grupo»: filas en una tarjeta, separadas por líneas. Las filas nulas no salen. */
 @Composable
@@ -80,17 +87,22 @@ fun Grupo(titulo: String?, vararg filas: (@Composable () -> Unit)?) = Column(
     Filas(16.dp, *filas)
 }
 
-/** Las filas de un [Grupo], también sin tarjeta (en una hoja). */
+/** Un [Grupo] con las filas de una lista, que se abren, se cierran y cambian de puesto en su sitio ([FilasVivas]). */
+@Composable
+fun <T : Any> GrupoVivo(titulo: String?, items: List<T>, id: (T) -> Any, lista: String, fila: @Composable (T) -> Unit) =
+    Grupo(titulo, { FilasVivas(items, id, lista = lista, separador = { LineaFila() }, fila = fila) })
+
+/** Las filas de un [Grupo], también sin tarjeta (en una hoja). La que deja de ser nula abre su hueco, y la que pasa a serlo lo cierra. */
 @Composable
 fun Filas(lado: Dp, vararg filas: (@Composable () -> Unit)?) {
     val primera = filas.indexOfFirst { it != null }
     filas.forEachIndexed { i, fila ->
-        if (fila != null) {
-            // Cada una conserva lo suyo (foco, texto) aunque aparezca otra encima.
-            key(i) {
+        // Cada una conserva lo suyo (foco, texto) aunque aparezca otra encima.
+        key(i) {
+            SeAbre<@Composable () -> Unit>(fila) {
                 Column {
                     if (i != primera) LineaFila(lado)
-                    fila()
+                    it()
                 }
             }
         }
@@ -131,7 +143,7 @@ private fun RowScope.NombreYValor(nombre: String, detalle: String?, valor: (@Com
 /** Lo elegido, a la derecha; con la letra grande va debajo del nombre y empieza con él. */
 @Composable
 private fun ValorFila(valor: String) = Text(
-    valor, style = StmType.cuerpoFuerte, color = Stm.tokens.texto,
+    valor, Modifier.seFunde(valor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto,
     textAlign = if (LocalDensity.current.fontScale > LETRA_GRANDE) TextAlign.Start else TextAlign.End,
 )
 
@@ -187,6 +199,10 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 
 @Composable
 fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { ValorFila(valor) }
+
+/** Como [FilaDato], con una cifra que rueda al cambiar. */
+@Composable
+fun FilaCifra(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { CifraQueRueda(valor, StmType.cuerpoFuerte, Stm.tokens.texto) }
 
 /** Fila con − y +, que siguen solos si se mantienen. El número rueda. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
 @Composable
@@ -329,45 +345,73 @@ fun PieAccion(
 /** Una opción de [HojaElegir]. */
 class Eleccion(val texto: String, val elegida: Boolean, val onPick: () -> Unit)
 
-/** Hoja para elegir una opción, con la puesta marcada. */
+/** Hoja para elegir una opción, con la puesta marcada. Al elegir, el ✓ pasa a la nueva y la hoja se cierra sola. */
 @Composable
 fun BoxScope.HojaElegir(titulo: String, opciones: List<Eleccion>, onDismiss: () -> Unit) = Hoja(titulo, onDismiss) {
     val cierra = LocalCierraCapa.current ?: onDismiss
     val vibra = recuerdaVibracion()
+    val scope = rememberCoroutineScope()
+    val puesta = opciones.indexOfFirst { it.elegida }
+    var tocada by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.selectableGroup()) {
-        opciones.forEach { o ->
+        opciones.forEachIndexed { i, o ->
+            val elegida = i == (tocada ?: puesta)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).tapSelect(o.elegida, Role.RadioButton) {
-                    if (!o.elegida) vibra(Vibra.Seleccion)
-                    o.onPick()
-                    cierra()
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).tapSelect(elegida, Role.RadioButton) {
+                    if (tocada != null) return@tapSelect
+                    if (!elegida) vibra(Vibra.Seleccion)
+                    tocada = i
+                    scope.launch {
+                        // Lo justo para ver el ✓.
+                        if (i != puesta) delay(VER_TIC_MS)
+                        o.onPick()
+                        cierra()
+                    }
                 }.padding(vertical = 6.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                Text(o.texto, Modifier.weight(1f), style = if (o.elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = Stm.tokens.texto)
-                if (o.elegida) StmIcon(Iconos.check, Stm.tokens.texto, size = 20.dp)
+                Text(o.texto, Modifier.weight(1f), style = if (elegida) StmType.cuerpoFuerte else StmType.cuerpo, color = Stm.tokens.texto)
+                TicQueSeDibuja(elegida, Stm.tokens.texto, size = 20.dp)
             }
         }
     }
 }
 
-/** Pregunta antes de algo que no se deshace. Con la letra grande, un botón debajo del otro. */
+private const val VER_TIC_MS = 160L
+
+/**
+ * Pregunta antes de algo que no se deshace. Con la letra grande, un botón debajo del otro. Con [marcha], la acción que lanza
+ * [onConfirm], la pregunta sigue abierta mientras tanto: dice [haciendo] y [hecho] y, si falla, el motivo, con «Reintentar».
+ */
 @Composable
-fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, onConfirm: () -> Unit) = StmDialog(
+fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, marcha: Action? = null, haciendo: String = stringResource(R.string.comun_borrando), hecho: String = stringResource(R.string.comun_borrado), onConfirm: () -> Unit) = StmDialog(
     titulo, texto, onDismiss = onDismiss,
     actions = {
         val cierra = LocalCierraCapa.current ?: onDismiss
+        val si = @Composable { m: Modifier ->
+            Boton(if (marcha?.error == null) accion else stringResource(R.string.comun_reintentar), onConfirm, m, tipo, accion = marcha, cargando = haciendo, hecho = hecho)
+        }
+        val no = @Composable { m: Modifier -> Boton(stringResource(R.string.comun_cancelar), cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
         if (LocalDensity.current.fontScale > LETRA_GRANDE) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Boton(stringResource(R.string.comun_cancelar), cierra, Modifier.fillMaxWidth(), TipoBoton.Secundario)
-                Boton(accion, onConfirm, Modifier.fillMaxWidth(), tipo)
+                no(Modifier.fillMaxWidth())
+                si(Modifier.fillMaxWidth())
             }
         } else {
-            Boton(stringResource(R.string.comun_cancelar), cierra, Modifier.weight(1f), TipoBoton.Secundario)
-            Boton(accion, onConfirm, Modifier.weight(1f), tipo)
+            no(Modifier.weight(1f))
+            si(Modifier.weight(1f))
         }
     },
-)
+) {
+    if (marcha != null) {
+        // Un error de antes no es de esta pregunta, ni el suyo de lo que viene después.
+        DisposableEffect(marcha) {
+            if (!marcha.busy) marcha.error = null
+            onDispose { if (!marcha.busy) marcha.error = null }
+        }
+        FalloDe(marcha, Modifier.padding(top = 12.dp))
+    }
+}
 
 /** Vacío, sin resultados, con error o terminado: un dibujo, una frase y una acción, sin tarjeta. */
 @Composable

@@ -29,6 +29,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.FilledField
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
@@ -55,7 +56,8 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     val finance = session.finance ?: return
     val planning = finance.planning
     val c = Stm.colors
-    val editando = rememberRow(goalId, planning::goal)
+    val action = rememberAction()
+    val editando = rememberFila(goalId, action.busy, planning::goal)
     if (goalId != null && editando == null) return NoEncontrado(nav)
     // Identificador de la meta nueva, uno por formulario: reintentar el alta con el mismo no crea otra.
     val idMeta = rememberSaveable { java.util.UUID.randomUUID().toString() }
@@ -71,7 +73,6 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     var eligeFecha by remember { mutableStateOf(false) }
     var eligeCuenta by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf(false) }
-    val action = rememberAction()
     val deuda = kind == 1
     val invalid = target.isNotEmpty() && (Money.entered(target) ?: 0) <= 0
     val objetivo = Money.entered(target)?.takeIf { it > 0 } ?: base?.targetMinor
@@ -112,23 +113,19 @@ fun Pantalla24(nav: Nav, goalId: String?) {
         overlay = when {
             confirmar && editando != null -> {
                 {
-                    StmDialog(
-                        stringResource(R.string.metas_borrar_esta_meta),
-                        stringResource(R.string.metas_se_borran_tambien_sus_aportaciones),
-                        icon = StmIcons.deleteForever,
-                        onDismiss = { confirmar = false },
-                        actions = {
-                            Btn(stringResource(R.string.comun_cancelar), { confirmar = false }, kind = BtnKind.Text)
-                            Btn(stringResource(R.string.comun_borrar), {
-                                action.run {
-                                    planning.delete(editando)
-                                    // Se sale también del detalle, que ya no existe.
-                                    nav.back()
-                                    nav.back()
-                                }
-                            }, kind = BtnKind.Error)
-                        },
-                    )
+                    DialogoConfirmar(
+                        stringResource(R.string.metas_borrar_esta_meta), stringResource(R.string.metas_se_borran_tambien_sus_aportaciones),
+                        stringResource(R.string.comun_borrar), { confirmar = false }, marcha = action,
+                    ) {
+                        action.run {
+                            planning.delete(editando)
+                            action.cierra(nav) {
+                                // Se sale también del detalle, que ya no existe.
+                                nav.back()
+                                nav.back()
+                            }
+                        }
+                    }
                 }
             }
             eligeCuenta -> {
@@ -190,8 +187,10 @@ fun Pantalla24(nav: Nav, goalId: String?) {
                     if (editando.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar),
                     {
                         action.run {
-                            planning.setArchived(editando, !editando.isArchived)
+                            finance.cambiaArchivado(editando)
                             nav.back()
+                            // Lo archivado se ve en la lista, no en su detalle.
+                            if (!editando.isArchived && (nav.current as? Route.Meta)?.goalId == editando.id) nav.back()
                         }
                     },
                     kind = BtnKind.Text,

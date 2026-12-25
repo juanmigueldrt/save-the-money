@@ -54,9 +54,11 @@ import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaCambia
+import com.savethemoney.android.ui.components.FilaCifra
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.FilaEscribir
+import com.savethemoney.android.ui.components.FilaPaso
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.PieAccion
@@ -65,6 +67,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.anuncia
@@ -81,8 +84,8 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     val finance = session.finance ?: return
     // Antes de comprobar que existe: al borrarlo, lo que falta por hacer (volver) no se corta.
     val action = rememberAction()
-    val movimiento = rememberRow(route.movementId, finance::movement)
-    if (route.movementId != null && movimiento == null) return if (action.busy) Unit else NoEncontrado(nav)
+    val movimiento = rememberFila(route.movementId, action.busy, finance::movement)
+    if (route.movementId != null && movimiento == null) return NoEncontrado(nav)
     val form = remember { MovementForm(movimiento, route.accountId, route.transfer, route.toAccountId) }
     val base = remember { form.movement }
     var tipo by rememberSaveable { mutableIntStateOf(if (form.transfer) 2 else if (base?.let { !it.isExpense } ?: route.income) 1 else 0) }
@@ -169,9 +172,13 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
 
     fun borrar(m: Movement) = action.run {
         finance.delete(m)
-        nav.back()
-        // Su detalle ya no tiene nada que enseñar.
-        if ((nav.current as? Route.DetalleMovimiento)?.movementId == m.id) nav.back()
+        val sale = {
+            nav.back()
+            // Su detalle ya no tiene nada que enseñar.
+            if ((nav.current as? Route.DetalleMovimiento)?.movementId == m.id) nav.back()
+        }
+        // Con pregunta, deja ver el ✓. Sin ella se ve en la lista, que enseña «Deshacer».
+        if (confirmaBorrar) action.cierra(nav, sale) else sale()
     }
 
     val sinCategoria = stringResource(R.string.comun_sin_categoria)
@@ -204,9 +211,8 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             confirmaBorrar && form.movement != null -> {
                 {
                     DialogoConfirmar(
-                        stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), { confirmaBorrar = false },
+                        stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), { confirmaBorrar = false }, marcha = action,
                     ) {
-                        confirmaBorrar = false
                         borrar(form.movement)
                     }
                 }
@@ -273,34 +279,46 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 FilaEscribir(stringResource(R.string.movimientos_beneficiario), beneficiario, { beneficiario = it }, opcional, sugerencias = propuestos)
             }
             val filaNota = @Composable { FilaEscribir(stringResource(R.string.form_movimiento_nota), notas, { notas = it }, opcional, lineas = 6) }
-            if (tipo == 2) {
-                Grupo(
-                    null, filaCuenta,
-                    { FilaElegir(stringResource(R.string.movimientos_hacia_2), finance.account(destino)?.name ?: eligeCuenta, error = action.falta("destino", cuenta to destino)) { selector = "destino" } },
-                    filaFecha, filaConcepto, filaEtiquetas, filaBeneficiario, filaNota,
-                )
-                Ayuda(stringResource(R.string.form_movimiento_se_apuntan_dos), Iconos.info)
-            } else {
-                Grupo(
-                    null, filaConcepto, filaFecha, filaCuenta,
-                    {
-                        val sugerida = categoria != null && categoria == autoCategoria
-                        FilaElegir(
-                            stringResource(R.string.comun_categoria), elegida?.name ?: sinCategoria,
-                            detalle = if (sugerida) stringResource(R.string.form_movimiento_sugerida) else null,
-                        ) { selector = "categoria" }
-                    },
-                    filaEtiquetas, filaBeneficiario, filaNota,
-                )
-            }
-            if (enTarjeta) {
-                Text(stringResource(R.string.form_movimiento_como_la_pagas), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-                Segmented(listOf(stringResource(R.string.form_movimiento_normal), stringResource(R.string.form_movimiento_a_plazos), stringResource(R.string.form_movimiento_se_repite)), compra, { compra = it })
-                if (compra == 1) {
-                    APlazos(Money.entered(importe)?.let(::abs) ?: 0L, plazos, finance.cards.terms[cuenta]?.installmentRate ?: 14.0) { plazos = it }
-                } else if (compra == 2) {
-                    Grupo(null, { FilaElegir(stringResource(R.string.form_movimiento_se_repite), cadaCompra.title) { selector = "cadaCompra" } })
-                    Ayuda(stringResource(R.string.form_movimiento_se_crea_un_pago_fijo_con), Iconos.info)
+            Column {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (tipo == 2) {
+                        Grupo(
+                            null, filaCuenta,
+                            { FilaElegir(stringResource(R.string.movimientos_hacia_2), finance.account(destino)?.name ?: eligeCuenta, error = action.falta("destino", cuenta to destino)) { selector = "destino" } },
+                            filaFecha, filaConcepto, filaEtiquetas, filaBeneficiario, filaNota,
+                        )
+                        Ayuda(stringResource(R.string.form_movimiento_se_apuntan_dos), Iconos.info)
+                    } else {
+                        Grupo(
+                            null, filaConcepto, filaFecha, filaCuenta,
+                            {
+                                val sugerida = categoria != null && categoria == autoCategoria
+                                FilaElegir(
+                                    stringResource(R.string.comun_categoria), elegida?.name ?: sinCategoria,
+                                    detalle = if (sugerida) stringResource(R.string.form_movimiento_sugerida) else null,
+                                ) { selector = "categoria" }
+                            },
+                            filaEtiquetas, filaBeneficiario, filaNota,
+                        )
+                    }
+                }
+                SeAbreSi(enTarjeta) {
+                    Column(Modifier.padding(top = 16.dp)) {
+                        Text(
+                            stringResource(R.string.form_movimiento_como_la_pagas), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp).semantics { heading() },
+                            style = StmType.cuerpoFuerte, color = Stm.tokens.texto,
+                        )
+                        Segmented(listOf(stringResource(R.string.form_movimiento_normal), stringResource(R.string.form_movimiento_a_plazos), stringResource(R.string.form_movimiento_se_repite)), compra, { compra = it })
+                        SeAbreSi(compra == 1) {
+                            APlazos(Money.entered(importe)?.let(::abs) ?: 0L, plazos, finance.cards.terms[cuenta]?.installmentRate ?: 14.0) { plazos = it }
+                        }
+                        SeAbreSi(compra == 2) {
+                            Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp)) {
+                                Grupo(null, { FilaElegir(stringResource(R.string.form_movimiento_se_repite), cadaCompra.title) { selector = "cadaCompra" } })
+                                Ayuda(stringResource(R.string.form_movimiento_se_crea_un_pago_fijo_con), Iconos.info)
+                            }
+                        }
+                    }
                 }
             }
             Grupo(
@@ -322,7 +340,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
 
 /** Una compra a plazos: en cuántos meses y lo que sale cada uno. */
 @Composable
-private fun APlazos(principal: Long, meses: Int, tin: Double, onMeses: (Int) -> Unit) {
+private fun APlazos(principal: Long, meses: Int, tin: Double, onMeses: (Int) -> Unit) = Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp)) {
     val cuota = CardPurchase.quote(principal, meses, tin)
     ChipRow(Modifier.fillMaxWidth()) {
         CardInstallment.commonMonths.forEach { m -> Chip(stringResource(R.string.form_movimiento_meses, m), selected = m == meses, onClick = { onMeses(m) }) }
@@ -331,17 +349,14 @@ private fun APlazos(principal: Long, meses: Int, tin: Double, onMeses: (Int) -> 
         null,
         {
             // Los atajos no llegan a todos los plazos que da un banco.
-            FilaDato(stringResource(R.string.form_movimiento_plazos)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BotonIcono(Iconos.minus, stringResource(R.string.planes_menos), { onMeses(meses - 1) }, enabled = meses > CardPurchase.MONTHS.first)
-                    Text("$meses", Modifier.widthIn(min = 40.dp).anuncia("$meses"), style = StmType.cuerpoFuerte, color = Stm.tokens.texto, textAlign = TextAlign.Center)
-                    BotonIcono(Iconos.plus, stringResource(R.string.planes_mas), { onMeses(meses + 1) }, enabled = meses < CardPurchase.MONTHS.last)
-                }
-            }
+            FilaPaso(
+                stringResource(R.string.form_movimiento_plazos), "$meses",
+                onMenos = if (meses > CardPurchase.MONTHS.first) ({ onMeses(meses - 1) }) else null, onMas = if (meses < CardPurchase.MONTHS.last) ({ onMeses(meses + 1) }) else null,
+            )
         },
-        { FilaDato(stringResource(R.string.form_movimiento_cuota_al_mes), Money.format(cuota.monthly)) },
-        { FilaDato(stringResource(R.string.form_movimiento_total), Money.format(cuota.total)) },
-        { FilaDato(stringResource(R.string.form_movimiento_intereses), Money.format(cuota.interest), stringResource(R.string.form_movimiento_tin, tin.toString().removeSuffix(".0").replace('.', ','))) },
+        { FilaCifra(stringResource(R.string.form_movimiento_cuota_al_mes), Money.format(cuota.monthly)) },
+        { FilaCifra(stringResource(R.string.form_movimiento_total), Money.format(cuota.total)) },
+        { FilaCifra(stringResource(R.string.form_movimiento_intereses), Money.format(cuota.interest), stringResource(R.string.form_movimiento_tin, tin.toString().removeSuffix(".0").replace('.', ','))) },
     )
     if (principal in 1 until CardPurchase.USUAL_MINIMUM) {
         Alerta(stringResource(R.string.form_movimiento_muchos_contratos_solo_aplazan))

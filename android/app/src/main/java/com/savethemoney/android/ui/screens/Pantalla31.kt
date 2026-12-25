@@ -45,7 +45,7 @@ import com.savethemoney.android.ui.components.ChipRow
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.EstadoPantalla
-import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmIcon
@@ -95,10 +95,9 @@ private fun ListaDeCategorias(finance: FinanceModel, ingresos: Boolean, onNueva:
     val grupos = lista.groupBy { it.budgetGroup }
     (BudgetGroup.entries + null).forEach { grupo ->
         val filas = grupos[grupo] ?: return@forEach
-        Grupo(
-            grupo?.title ?: if (ingresos) null else stringResource(R.string.categorias_sin_grupo),
-            *filas.map { cat -> @Composable { FilaCategoria(cat) { onAbre(cat.id) } } }.toTypedArray(),
-        )
+        GrupoVivo(grupo?.title ?: if (ingresos) null else stringResource(R.string.categorias_sin_grupo), filas, { it.id }, "categorias:$ingresos:${grupo?.name}") { cat ->
+            FilaCategoria(cat) { onAbre(cat.id) }
+        }
     }
 }
 
@@ -137,8 +136,8 @@ internal fun iconosPara(puesto: String?, dibujo: (String) -> Any): List<Pair<Str
 @Composable
 fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
     val finance = LocalSession.current.finance ?: return
-    val editando = rememberRow(categoriaId) { finance.category(it) }
     val action = rememberAction()
+    val editando = rememberFila(categoriaId, action.busy) { finance.category(it) }
     var confirmar by remember { mutableStateOf(false) }
     // Identificador de la categoría nueva, uno por formulario y guardado al girar: reintentar el alta con el mismo no crea otra.
     val idNueva = rememberSaveable { UUID.randomUUID().toString() }
@@ -166,12 +165,11 @@ fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
                 DialogoConfirmar(
                     stringResource(R.string.categorias_borrar, editando.name),
                     if (usos > 0) pluralStringResource(R.plurals.categorias_la_usan, usos, usos) else stringResource(R.string.categorias_los_movimientos_se_quedan),
-                    stringResource(R.string.comun_borrar), { confirmar = false },
+                    stringResource(R.string.comun_borrar), { confirmar = false }, marcha = action,
                 ) {
-                    confirmar = false
                     action.run {
                         finance.delete(editando)
-                        nav.back()
+                        action.cierra(nav)
                     }
                 }
             }

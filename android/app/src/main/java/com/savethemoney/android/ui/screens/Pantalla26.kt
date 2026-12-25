@@ -43,6 +43,7 @@ import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.GraficoLinea
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -94,10 +95,14 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
             }
             borrando != null -> {
                 {
-                    DialogoConfirmar(stringResource(R.string.activo_borrar_esta_operacion), stringResource(R.string.activo_no_borra_el_movimiento_de_la), stringResource(R.string.comun_borrar), { borrando = null }) {
-                        val operacion = borrando
-                        borrando = null
-                        if (operacion != null) action.run { inv.delete(operacion) }
+                    DialogoConfirmar(stringResource(R.string.activo_borrar_esta_operacion), stringResource(R.string.activo_no_borra_el_movimiento_de_la), stringResource(R.string.comun_borrar), { borrando = null }, marcha = action) {
+                        borrando?.let { operacion ->
+                            action.run {
+                                inv.delete(operacion)
+                                action.yaEsta()
+                                borrando = null
+                            }
+                        }
                     }
                 }
             }
@@ -113,18 +118,13 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
             Posicion(p)
             val operaciones = inv.trades(h)
             if (operaciones.isNotEmpty()) {
-                Grupo(
-                    stringResource(R.string.activo_operaciones),
-                    *operaciones.map { op ->
-                        @Composable {
-                            FilaElegir(
-                                stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
-                                dinero(abs(op.cashImpact), h.currency),
-                                Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
-                            ) { borrando = op }
-                        }
-                    }.toTypedArray(),
-                )
+                GrupoVivo(stringResource(R.string.activo_operaciones), operaciones, { it.id }, "activo:${h.id}") { op ->
+                    FilaElegir(
+                        stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
+                        dinero(abs(op.cashImpact), h.currency),
+                        Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
+                    ) { borrando = op }
+                }
                 Ayuda(stringResource(R.string.activo_toca_una_para_borrarla))
             }
             Ayuda(stringResource(R.string.activo_esto_no_es_asesoramiento_de))

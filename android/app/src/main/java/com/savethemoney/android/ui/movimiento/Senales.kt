@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -28,10 +27,11 @@ private const val LUZ_MS = 700L
 
 /**
  * La luz lima detrás de una fila nueva o cambiada, para encontrarla: se ve 700 ms y se apaga sola. Se enciende cada vez que
- * cambia [senal]; nula, no hay nada que señalar. No es movimiento, así que se queda con las animaciones quitadas.
+ * cambia [senal]; nula, no hay nada que señalar. No es movimiento, así que se queda con las animaciones quitadas. [encima], para
+ * una tarjeta, que por detrás la taparía.
  */
 @Composable
-fun Modifier.luzLima(senal: Any?): Modifier {
+fun Modifier.luzLima(senal: Any?, encima: Boolean = false): Modifier {
     val lima = Stm.tokens.lima
     val luz = remember { Animatable(0f) }
     LaunchedEffect(senal) {
@@ -43,11 +43,15 @@ fun Modifier.luzLima(senal: Any?): Modifier {
             aunSinMovimiento { luz.animateTo(0f, Movimiento.grafico()) }
         }
     }
-    return drawBehind {
-        if (luz.value <= 0f) return@drawBehind
-        val lado = 6.dp.toPx()
-        val alto = 2.dp.toPx()
-        drawRoundRect(lima, Offset(lado, alto), Size(size.width - lado * 2, size.height - alto * 2), CornerRadius(16.dp.toPx()), alpha = luz.value)
+    return drawWithContent {
+        if (encima) drawContent()
+        if (luz.value > 0f) {
+            val lado = if (encima) 0f else 6.dp.toPx()
+            val alto = if (encima) 0f else 2.dp.toPx()
+            val esquina = CornerRadius((if (encima) 24.dp else 16.dp).toPx())
+            drawRoundRect(lima, Offset(lado, alto), Size(size.width - lado * 2, size.height - alto * 2), esquina, alpha = luz.value)
+        }
+        if (!encima) drawContent()
     }
 }
 

@@ -33,7 +33,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.GraficoLinea
-import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -70,9 +70,12 @@ fun Pantalla19(nav: Nav) {
         snackbar = (action.error ?: tracking.error?.takeIf { tracking.scoresLoaded })?.let { e -> { AvisoAbajo(e) } },
         overlay = borrando?.let { item ->
             {
-                DialogoConfirmar(stringResource(R.string.score_borrar_este_score), stringResource(R.string.score_de, item.score, item.maxScore), stringResource(R.string.comun_borrar), { borrando = null }) {
-                    borrando = null
-                    action.run { tracking.delete(item) }
+                DialogoConfirmar(stringResource(R.string.score_borrar_este_score), stringResource(R.string.score_de, item.score, item.maxScore), stringResource(R.string.comun_borrar), { borrando = null }, marcha = action) {
+                    action.run {
+                        tracking.delete(item)
+                        action.yaEsta()
+                        borrando = null
+                    }
                 }
             }
         },
@@ -93,12 +96,9 @@ fun Pantalla19(nav: Nav) {
                     }
                     // Lo que cambia cada uno frente al anterior, si es de su misma escala.
                     val cambios = tracking.scores.mapIndexed { i, item -> tracking.scores.getOrNull(i + 1)?.takeIf { it.maxScore == item.maxScore }?.let { item.score - it.score } }
-                    Grupo(
-                        stringResource(R.string.score_historial),
-                        *tracking.scores.mapIndexed { i, item ->
-                            @Composable { FilaScore(item, cambios[i], hoy, !action.busy) { borrando = item } }
-                        }.toTypedArray(),
-                    )
+                    GrupoVivo(stringResource(R.string.score_historial), tracking.scores.zip(cambios), { it.first.id }, "score") { (item, cambio) ->
+                        FilaScore(item, cambio, hoy, !action.busy) { borrando = item }
+                    }
                     Ayuda(stringResource(R.string.score_lo_apuntas_tu_a_mano), Iconos.lock)
                 }
                 tracking.scoresLoaded -> EstadoPantalla(
