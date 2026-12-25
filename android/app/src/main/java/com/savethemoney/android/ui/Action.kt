@@ -23,6 +23,10 @@ import kotlin.reflect.KMutableProperty0
 /** Lo que se ve el ✓ de un botón antes de cerrar la pantalla. */
 private const val HECHO_MS = 340L
 
+/** Cuántas veces no se ha podido guardar por un campo. Cada una vuelve a llevar hasta él, aunque sea el mismo que la anterior. */
+internal var fallosDeCampo by mutableIntStateOf(0)
+    private set
+
 /** Acción de un botón contra el servidor: una a la vez, con el mensaje de error listo para mostrar. */
 class Action(private val scope: CoroutineScope) {
     var busy by mutableStateOf(false)
@@ -82,6 +86,7 @@ class Action(private val scope: CoroutineScope) {
         campo = (e as? AppError.InvalidInput)?.campo
         repetible = e is AppError.Network || e is AppError.Unknown
         fallos++
+        if (campo != null) fallosDeCampo++
         error = e.message
     }
 

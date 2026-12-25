@@ -125,6 +125,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.Capa
@@ -152,10 +153,10 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
-import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
 // Los altos son mínimos, para que la letra grande no se corte.
@@ -771,11 +772,11 @@ private fun Supporting(text: String, error: Boolean) {
     )
 }
 
-/** Al salir su error, la pantalla va hasta el campo si no se ve. */
+/** Al salir su error, y cada vez que se intenta guardar con él, la pantalla va hasta el campo si no se ve. */
 @Composable
 internal fun Modifier.traeSiFalta(error: Boolean): Modifier {
     val sitio = remember { BringIntoViewRequester() }
-    LaunchedEffect(error) { if (error) sitio.bringIntoView() }
+    LaunchedEffect(error, fallosDeCampo) { if (error) sitio.bringIntoView() }
     return bringIntoViewRequester(sitio)
 }
 

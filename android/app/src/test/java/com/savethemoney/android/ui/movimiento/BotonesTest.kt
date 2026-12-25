@@ -6,6 +6,7 @@ import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.sitiosDeDestinos
+import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.noVale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -29,6 +30,20 @@ class BotonesTest {
         assertNull("no se repite encima del botón", action.fallo)
         assertFalse("repetir lo mismo no lo arregla", action.repetible)
         assertFalse(action.busy)
+    }
+
+    @Test
+    fun elMismoCampoMalVuelveALlevarHastaEl() = runBlocking {
+        val action = Action(this)
+        val antes = fallosDeCampo
+        repeat(2) {
+            action.run { noVale("Escribe un importe", "importe") }
+            yield()
+        }
+        assertEquals("una vez por intento", antes + 2, fallosDeCampo)
+        action.run { throw AppError.Network }
+        yield()
+        assertEquals("sin campo no hay adónde ir", antes + 2, fallosDeCampo)
     }
 
     @Test
