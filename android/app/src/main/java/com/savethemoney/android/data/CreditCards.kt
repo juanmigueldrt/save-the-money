@@ -272,7 +272,8 @@ object CreditCardCalculator {
                 val billed = (monthsBetween(terms.statementClosing(movement.day), statement) + 1).coerceIn(0, plan.months)
                 amortization(-movement.amountMinor, plan.months, plan.rate).take(billed).sumOf { it.interest }
             }
-            return -balance - later - deferredPending(statement.plusMonths(1)) + interest
+            // Un abono sin categoría no es un pago, aunque baje el saldo.
+            return credits.sumOf { it.amountMinor } - balance - later - deferredPending(statement.plusMonths(1)) + interest
         }
 
         // Deuda con intereses: lo que se debe menos lo que aún no ha entrado en un extracto.
@@ -335,10 +336,14 @@ object CreditCardCalculator {
     /** Pagos de un extracto cerrado: los que [sure] suman son suyos; los de [doubtful] pueden ser del cargo anterior. */
     private class Paid(val sure: Long, val doubtful: List<Long>) {
         /**
-         * Si uno dudoso es justo este cargo, solo o con lo seguro: otro importe puede ser el anterior. Si de lo cerrado aún se debe
-         * ([owed]) la mitad de ese pago o más, también era el anterior, del mismo importe.
+         * Si uno dudoso es justo este cargo, solo o con lo seguro: otro importe puede ser el anterior. [owed] es lo que se debe de lo
+         * cerrado. Si todo lo pagado suma justo el cargo, se perdona un resto de antes, de menos de la mitad de ese pago: con más,
+         * era el anterior, del mismo importe. Si suma otra cosa, alguno es de otro cargo y no puede deberse nada.
          */
-        fun covers(amount: Long, owed: Long) = amount > 0 && doubtful.any { (it == amount || it + sure == amount) && 2 * owed < it }
+        fun covers(amount: Long, owed: Long): Boolean {
+            val exact = sure + doubtful.sum() == amount
+            return amount > 0 && doubtful.any { (it == amount || it + sure == amount) && if (exact) 2 * owed < it else owed <= 0 }
+        }
     }
 
     /**
