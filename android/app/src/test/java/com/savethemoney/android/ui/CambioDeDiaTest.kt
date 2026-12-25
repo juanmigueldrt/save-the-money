@@ -8,7 +8,6 @@ import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.PaymentStatus
-import com.savethemoney.android.data.RecurringCharge
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import kotlinx.coroutines.runBlocking
@@ -20,21 +19,17 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Un pago que se repite y cambia de día no vuelve a salir si ese mes ya está pagado (ORC-491), con el servidor en memoria y
- * cortado en cada paso. La regla, caso a caso, está en `day_change.json`. Datos inventados.
+ * Un pago que se repite y cambia de día no vuelve a salir si ese mes ya está pagado (ORC-491). Los cargos los pone al día el
+ * servidor en el mismo guardado (ORC-497): aquí, el servidor en memoria. La app solo los vuelve a leer. La regla, caso a caso,
+ * está en `day_change.json`. Datos inventados.
  */
 class CambioDeDiaTest {
-    private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
+    private class Servidor(val real: InMemoryFinance = InMemoryFinance(today = { LocalDate.of(2026, 12, 21) })) : FinanceService by real {
         var fallanCargos = false
-        var fallaCrearCargo = false
-        var fallaSaltar = false
         var fallaCambio = false
         var pierdeCambio = false
 
         override suspend fun recurringCharges(householdId: String) = if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
-        override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
-        override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
-            if (fallaSaltar && status == ChargeStatus.Skipped) throw AppError.Network else real.updateCharge(charge, status, transactionId)
 
         override suspend fun updateRecurring(series: RecurringSeries): RecurringSeries {
             if (fallaCambio) throw AppError.Network
@@ -102,25 +97,18 @@ class CambioDeDiaTest {
         assertEquals(listOf(5 to PaymentStatus.Paid), delMes())
     }
 
-    /**
-     * Sin pagar, del 5 al 20 y vuelta al 5: solo el 5, vencido. Cortado al saltar el 20, sale uno de más, nunca uno de menos,
-     * y se acaba al volver a cargar.
-     */
+    /** Sin pagar, del 5 al 20 y vuelta al 5: solo el 5, vencido. */
     @Test
     fun sinPagarIrYVolverNoLoEsconde() = runBlocking {
         prepara(pagado = false)
         alDia20()
         assertEquals(listOf(20 to PaymentStatus.Overdue), delMes())
-        servidor.fallaSaltar = true
         finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-05"))
-        assertEquals(listOf(5 to PaymentStatus.Overdue, 20 to PaymentStatus.Overdue), delMes())
-        servidor.fallaSaltar = false
-        finance.load()
         assertEquals(listOf(5 to PaymentStatus.Overdue), delMes())
         assertEquals(mapOf(5 to ChargeStatus.Pending, 20 to ChargeStatus.Skipped), cargos())
     }
 
-    /** Otro dispositivo lo pagó y aquí no se ha leído: antes de guardar se vuelven a leer los cargos. */
+    /** Otro dispositivo lo pagó y aquí no se ha leído: el servidor lo sabe, y la app lo lee después de guardar. */
     @Test
     fun loPagadoEnOtroDispositivoTambienCuenta() = runBlocking {
         prepara(pagado = false)
@@ -131,45 +119,27 @@ class CambioDeDiaTest {
         assertEquals(ChargeStatus.Skipped, cargos()[20])
     }
 
-    /** Sin poder leer los cargos no se cambia: no se sabe si ya está pagado. */
+    /** Si no se pueden volver a leer los cargos, el cambio se guarda igual: sale uno de más hasta la siguiente carga. */
     @Test
-    fun sinLeerLosCargosNoSeCambia() = runBlocking {
+    fun sinLeerLosCargosSeGuardaYSeVeAlCargar() = runBlocking {
         prepara(pagado = true)
         servidor.fallanCargos = true
-        assertEquals(AppError.Network, intenta { alDia20() })
+        assertEquals(null, intenta { alDia20() })
+        assertEquals("2026-12-20", servidor.real.recurringSeries("h").single().startsOn)
+        assertEquals(listOf(5 to PaymentStatus.Paid, 20 to PaymentStatus.Overdue), delMes())
         servidor.fallanCargos = false
-        assertEquals("2026-12-05", servidor.real.recurringSeries("h").single().startsOn)
+        finance.load()
+        assertEquals(listOf(5 to PaymentStatus.Paid), delMes())
     }
 
-    /** Cortado al crear el cargo del día nuevo o al saltarlo: sale por pagar, y se acaba al volver a cargar. */
-    @Test
-    fun cortadoAlCrearOAlSaltarSeAcabaAlCargar() = runBlocking {
-        for ((nombre, corta) in listOf<Pair<String, (Servidor, Boolean) -> Unit>>(
-            "al crear el cargo" to { s, falla -> s.fallaCrearCargo = falla },
-            "al saltarlo" to { s, falla -> s.fallaSaltar = falla },
-        )) {
-            val s = Servidor()
-            val model = FinanceModel(Household("h", "Casa"), s, today = { hoy })
-            val c = s.real.createAccount(AccountDraft("Cuenta"), "h")
-            s.real.createRecurring(RecurringSeries("luz", "h", "Luz", RecurringKind.Essential, 6420, startsOn = "2026-12-05", pendingFrom = "2026-12-01"))
-            model.load()
-            model.markPaid(model.planning.schedule.month(YearMonth.of(2026, 12)).all.single(), c.id)
-            corta(s, true)
-            model.planning.save(model.planning.series.single().copy(startsOn = "2026-12-20"))
-            assertEquals(nombre, listOf(5 to PaymentStatus.Paid, 20 to PaymentStatus.Overdue), delMes(model))
-            corta(s, false)
-            model.load()
-            assertEquals(nombre, listOf(5 to PaymentStatus.Paid), delMes(model))
-        }
-    }
-
-    /** El cambio llegó y se perdió la respuesta: se acaba igual. */
+    /** El cambio llegó y se perdió la respuesta: el servidor ya lo hizo todo, y la app lo lee. */
     @Test
     fun siSePierdeLaRespuestaSeAcaba() = runBlocking {
         prepara(pagado = true)
         servidor.pierdeCambio = true
         assertEquals(AppError.Network, intenta { alDia20() })
         servidor.pierdeCambio = false
+        assertEquals(ChargeStatus.Skipped, finance.planning.charges.single { it.due == LocalDate.of(2026, 12, 20) }.status)
         finance.load()
         assertEquals(listOf(5 to PaymentStatus.Paid), delMes())
         assertEquals(ChargeStatus.Skipped, cargos()[20])

@@ -412,7 +412,8 @@ class FinanceModel(
 
     suspend fun deleteAccount(account: Account): Unit = escritura(::sinPantalla) {
         service.deleteAccount(account.id)
-        reloadAll()
+        // Sus movimientos caen con ella, y los cargos que pagaban cambian en el servidor.
+        reloadAll(conCargos = true)
         reloadReferences()
     }
 
@@ -498,7 +499,7 @@ class FinanceModel(
             }
         } catch (e: AppError.MovementChanged) {
             // Otro dispositivo lo cambió antes: se recarga (también el que está abierto) para que se vea lo nuevo detrás del aviso.
-            reloadAll()
+            reloadAll(conCargos = true)
             try {
                 tappedMovement = tappedMovement?.let { service.movements(household.id, listOf(it.id)).firstOrNull() }
             } catch (_: AppError) {
@@ -507,7 +508,7 @@ class FinanceModel(
         }
         // Al cambiar varios, las filas cambian a la vez y no hay una que buscar.
         movements.singleOrNull()?.let { Guardado.apunta(it.id) }
-        reloadAll()
+        reloadAll(conCargos = true)
     }
 
     /** Los movimientos que se están borrando: su fila se cierra ya y, si no se puede, vuelve. */
@@ -523,10 +524,10 @@ class FinanceModel(
             block()
             // Aunque falle la recarga, ya no están.
             turns.changed(::list, list.copy(rows = list.rows.filter { it.id !in ids }))
-            reloadAll()
+            reloadAll(conCargos = true)
         } catch (e: AppError) {
             // De varios puede que alguno sí se borrara: al volver las filas, que no vuelva la suya.
-            reloadAll()
+            reloadAll(conCargos = true)
             throw e
         } finally {
             borrando = borrando - ids
@@ -617,14 +618,17 @@ class FinanceModel(
         reloadAfterSave { fetchAccounts() }?.let { turns.changed(::error, it) }
     }
 
-    /** Como [reloadAccounts], con los movimientos. */
-    internal suspend fun reloadAll() {
+    /**
+     * Como [reloadAccounts], con los movimientos. Con [conCargos], tras cambiar o borrar movimientos: el servidor cambia el
+     * cargo que pagaban (su importe, ORC-465, o se queda sin movimiento) y hay que leerlo para no enseñar el de antes.
+     */
+    internal suspend fun reloadAll(conCargos: Boolean = false) {
         reloadAfterSave {
             fetchAccounts()
             val turn = turns.next()
             turns.store(::recent, service.movements(household.id, null, RECENT_LIMIT), turn)
             // Pagos fijos: apunta los cargos que han llegado y empareja los que ya entraron por CSV.
-            planning.syncCharges(recent)
+            planning.syncCharges(recent, reread = conCargos)
         }?.let { turns.changed(::error, it) }
         // Lo cambiado puede estar en una página de la lista que no entra en [recent].
         reloadList()
