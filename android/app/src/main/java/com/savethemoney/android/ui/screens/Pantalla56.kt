@@ -16,6 +16,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.aporta
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
@@ -41,7 +42,7 @@ fun Pantalla56(nav: Nav, circleId: String) {
     val guardar: () -> Unit = {
         action.run {
             val dinero = Money.entered(importe)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
-            modelo.contribute(id, junta, dinero, dia)
+            finance.aporta(id, junta, dinero, dia)
             action.cierra(nav)
         }
     }

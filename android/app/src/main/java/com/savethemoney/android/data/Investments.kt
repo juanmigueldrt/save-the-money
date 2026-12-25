@@ -141,6 +141,8 @@ data class InvestmentTrade(
     val price: Numeric,
     @SerialName("fee_minor") val feeMinor: Long = 0,
     val note: String? = null,
+    /** El `updated_at` del servidor tal cual llegó. */
+    @SerialName("updated_at") val updatedAt: String? = null,
 ) {
     val day: LocalDate get() = LocalDate.parse(tradedOn.take(10))
     val gross: Long get() = quantity.multiply(price).toMinor()

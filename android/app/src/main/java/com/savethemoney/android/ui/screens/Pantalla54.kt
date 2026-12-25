@@ -35,6 +35,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.cobraTurno
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
@@ -192,7 +193,7 @@ fun Pantalla54(nav: Nav, circleId: String) {
                 if (p.awaitsPayout) {
                     TeTocaCobrar(p, enabled = !action.busy) {
                         action.run {
-                            modelo.setReceived(junta, true)
+                            finance.cobraTurno(junta)
                             vibra(Vibra.Exito)
                         }
                     }

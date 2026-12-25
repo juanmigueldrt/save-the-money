@@ -27,6 +27,8 @@ import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ReminderPlanner
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.SubscriptionList
+import com.savethemoney.android.data.UndoStep
+import com.savethemoney.android.data.UndoTable
 import com.savethemoney.android.data.UpcomingCharge
 import com.savethemoney.android.data.upcoming
 import com.savethemoney.android.ui.movimiento.Guardado
@@ -337,6 +339,73 @@ class PlanningModel(
         olvidaResto(paid.movementId)
     }
 
+    // MARK: deshacer lo último que se ha guardado (docs/decisiones/deshacer.md). Quien llama lo hace dentro de una escritura.
+
+    /**
+     * Deja por pagar los cargos que se emparejaron con [movementIds], que se van a borrar: sin su movimiento parecerían pagados.
+     * Mientras tanto no se emparejan con otro pago; si no se llegan a borrar, vuelven a su cargo.
+     */
+    internal suspend fun releaseCharges(movementIds: Set<String>) {
+        readCharges()
+        for (charge in charges.filter { it.transactionId in movementIds }) {
+            undone[charge.id] = charge.transactionId ?: continue
+            try {
+                put(service.updateCharge(charge, ChargeStatus.Pending, null))
+            } catch (e: AppError) {
+                reloadCharges()
+                // Pudo llegar y perderse la respuesta: entonces ya está pendiente.
+                if (charges.none { it.id == charge.id && it.isPending }) throw e
+            }
+        }
+    }
+
+    /** Esos movimientos ya no están, o se quedan porque han cambiado. */
+    internal fun forgetReleased(movementIds: Set<String>) {
+        movementIds.forEach(::olvidaResto)
+        reschedule()
+    }
+
+    /** Los cargos ya pagados o saltados de un pago fijo, con su movimiento. */
+    internal fun settledCharges(seriesId: String): Map<String, String?> =
+        charges.filter { it.seriesId == seriesId && !it.isPending }.associate { it.id to it.transactionId }
+
+    /** Falla si [saved] ha cambiado desde que se guardó, o si después se ha pagado o saltado alguno de sus cargos. */
+    internal suspend fun requireUnchanged(saved: RecurringSeries, settled: Map<String, String?>) {
+        readSeries()
+        readCharges()
+        val now = series.firstOrNull { it.id == saved.id }
+        if (UndoStep.created(saved.updatedAt, now != null, now?.updatedAt) == UndoStep.Changed) throw AppError.MovementChanged
+        if (settledCharges(saved.id).any { (id, movement) -> id !in settled || settled[id] != movement }) throw AppError.MovementChanged
+    }
+
+    /** Quita el pago fijo que se acaba de crear, con sus cargos. */
+    internal suspend fun undo(saved: RecurringSeries) {
+        service.deleteUnchanged(UndoTable.Series, saved.id, saved.updatedAt ?: throw AppError.MovementChanged)
+        forgetSeries(saved.id)
+    }
+
+    private fun forgetSeries(id: String) {
+        moving -= id
+        turns.changed(::series, series.filter { it.id != id })
+        turns.changed(::charges, charges.filter { it.seriesId != id })
+        reschedule()
+    }
+
+    /**
+     * Quita la aportación [saved]. Si su guardado puso [completedAt] a la meta y sin ella ya no llega al objetivo, se la quita también,
+     * sobre la meta recién leída.
+     */
+    internal suspend fun undo(saved: GoalContribution, completedAt: String?) {
+        service.deleteContribution(saved.id)
+        turns.changed(::contributions, contributions.filter { it.id != saved.id })
+        if (completedAt == null) return
+        val turn = turns.next()
+        turns.store(::goals, service.goals(household.id), turn)
+        turns.store(::contributions, service.contributions(household.id), turn)
+        val goal = goal(saved.goalId) ?: return
+        if (goal.completedAt == completedAt && !progress(goal).isReached) save(goal.copy(completedAt = null))
+    }
+
     /** Ese cargo no se ha cobrado (o no se va a cobrar). */
     suspend fun skip(item: PendingCharge): Unit = escritura(::sinPantalla) {
         val saved = try {
@@ -591,10 +660,7 @@ class PlanningModel(
 
     suspend fun delete(item: RecurringSeries): Unit = escritura(::sinPantalla) {
         service.deleteRecurring(item.id)
-        moving -= item.id
-        turns.changed(::series, series.filter { it.id != item.id })
-        turns.changed(::charges, charges.filter { it.seriesId != item.id })
-        reschedule()
+        forgetSeries(item.id)
     }
 
     /**

@@ -68,6 +68,21 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.setBalanceIncludes(account, includes), ACCOUNT).decodeSingle()
     }
 
+    override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) = backend.mapped {
+        val deleted = client.from(table.table).delete {
+            select(Columns.raw("id"))
+            filter {
+                eq("id", id)
+                eq("updated_at", seen)
+            }
+        }.decodeList<JsonObject>()
+        if (deleted.isEmpty()) {
+            // O ya no está, y entonces está hecho, o es otra versión.
+            val left = client.from(table.table).select(Columns.raw("id")) { filter { eq("id", id) } }.decodeList<JsonObject>()
+            if (left.isNotEmpty()) throw AppError.MovementChanged
+        }
+    }
+
     override suspend fun deleteAccount(accountId: String) = backend.mapped {
         client.from("accounts").delete { filter { eq("id", accountId) } }
         Unit
@@ -763,7 +778,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
         const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,balance_includes,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"
-        const val MOVEMENT = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id"
+        const val MOVEMENT = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id,trade_id"
 
         const val MOVEMENT_AMOUNT = "id,account_id,booked_on,amount_minor"
 
@@ -776,7 +791,7 @@ private const val CARD = "account_id,household_id,credit_limit_minor,statement_d
     "fixed_payment_minor,min_payment_percent,min_payment_minor,revolving_rate,installment_rate,pay_from_account_id,remind_days_before,alert_percent,updated_at"
 private const val HOLDING = "id,household_id,name,symbol,kind,asset_class,currency,account_id,owner_id,price,price_on,fee_rate,note,archived_at,updated_at"
 private const val PRICE = "id,household_id,holding_id,priced_on,price"
-private const val TRADE = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note"
+private const val TRADE = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note,updated_at"
 private const val PLAN = "id,household_id,holding_id,account_id,amount_minor,every,unit,starts_on,ends_on,expected_annual_return,remind_days_before,paused_at,archived_at,updated_at"
 private const val SCORE = "id,score,max_score,provider,recorded_on,note"
 private const val INSTALLMENT = "id,household_id,account_id,transaction_id,months,rate,updated_at"

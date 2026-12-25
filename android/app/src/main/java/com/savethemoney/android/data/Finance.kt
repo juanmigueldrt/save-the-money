@@ -186,6 +186,8 @@ data class Movement(
      * transferencias apuntadas antes de que existiera. Lo pone el servidor al crearla; no se cambia.
      */
     @SerialName("transfer_id") val transferId: String? = null,
+    /** La compra o venta que lo apuntó, si salió de una. Lo pone el servidor; no se cambia. */
+    @SerialName("trade_id") val tradeId: String? = null,
 ) : AccountAmount {
     /** Se analiza una vez al crear el movimiento: los informes la leen miles de veces. */
     @kotlinx.serialization.Transient override val day: LocalDate = LocalDate.parse(bookedOn.take(10))
@@ -314,6 +316,12 @@ fun monthEndBalances(current: Long, movements: List<Movement>, today: LocalDate,
 
 /** Cuentas, saldos, categorías y movimientos de un hogar (FinanceService de iOS). */
 interface FinanceService {
+    /**
+     * Borra la fila [id] solo si sigue en la versión [seen]; la comprobación va en el mismo borrado. Si ya no está, no hace nada; si
+     * ha cambiado, falla con [AppError.MovementChanged] (docs/decisiones/deshacer.md).
+     */
+    suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String)
+
     /** Borra todo lo apuntado en el hogar (RPC `reset_household`). */
     suspend fun resetHousehold(householdId: String)
 
@@ -600,6 +608,26 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     private var movementVersion = 0
 
     private fun nextVersion() = "v${++movementVersion}"
+
+    override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) {
+        val stored = when (table) {
+            UndoTable.Movements -> movements.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Series -> series.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Loans -> loans.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Trades -> trades.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Plans -> plans.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+        } ?: return
+        // Como el RLS: lo de otra persona no se ve.
+        if (!mine(stored.first)(id)) return
+        if (stored.second != seen) throw AppError.MovementChanged
+        when (table) {
+            UndoTable.Movements -> deleteMovement(id)
+            UndoTable.Series -> deleteRecurring(id)
+            UndoTable.Loans -> deleteLoan(id)
+            UndoTable.Trades -> deleteTrade(id)
+            UndoTable.Plans -> deletePlan(id)
+        }
+    }
 
     /**
      * Un alta con un id que ya está guardado, como las funciones `create_…` del servidor (ORC-142): si es de otra persona no
@@ -1451,10 +1479,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             return stored
         }
         trade.issue(trades)?.let(::fail)
-        val saved = trade.copy(id = trade.id.ifEmpty { id() })
+        val saved = trade.copy(id = trade.id.ifEmpty { id() }, updatedAt = nextVersion())
         // El movimiento se valida antes de guardar nada: o quedan los dos o ninguno.
         cash?.let {
-            val movement = build(MovementDraft(it.accountId, it.categoryId, trade.day, it.amountMinor, it.description), trade.householdId, mine)
+            val movement = build(MovementDraft(it.accountId, it.categoryId, trade.day, it.amountMinor, it.description), trade.householdId, mine).copy(tradeId = saved.id)
             movements += movement
             creators[movement.id] = user
             tradeMovements[saved.id] = movement.id

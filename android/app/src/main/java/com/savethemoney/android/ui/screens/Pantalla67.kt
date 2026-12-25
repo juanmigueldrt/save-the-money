@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BuyQuote
 import com.savethemoney.android.data.CategoryKind
@@ -67,20 +66,14 @@ fun Pantalla67(nav: Nav, holdingId: String) {
         val ahorro = finance.categories.firstOrNull { it.kind == CategoryKind.Expense && it.budgetGroup == BudgetGroup.Savings }
         val cargo = cuenta?.let { TradeCash(it, ahorro?.id, -c.total, "Compra de ${h.trimmedName}") }
         val compra = c.trade(h, h.price, fecha, id = idCompra)
-        finance.addTrade(compra, cargo)
-        val mensual = repetir
+        // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
+        val mensual = if (repetir) InvestmentPlan(compra.id, h.householdId, h.id, cuenta, c.amount, startsOn = fecha.plusMonths(1).toString()) else null
+        val completa = finance.addTrade(compra, cargo, mensual)
         // La compra ya está entera: si lo que queda falla, la pantalla sigue abierta pero no la repite.
         idCompra = UUID.randomUUID().toString()
         escrito = ""
         repetir = false
-        if (mensual) {
-            try {
-                // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
-                inv.save(InvestmentPlan(compra.id, h.householdId, h.id, cuenta, c.amount, startsOn = fecha.plusMonths(1).toString()))
-            } catch (_: AppError) {
-                noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
-            }
-        }
+        if (!completa) noVale(resources.getString(R.string.activo_la_compra_esta_apuntada_pero_no))
         action.cierra(nav)
     }
 

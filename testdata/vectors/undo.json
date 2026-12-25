@@ -1,0 +1,16 @@
+{
+  "_source": "Worked out by hand from docs/decisiones/deshacer.md (rules 1 to 4). What to do with one row when undoing the last save. created: a row the save created; saved is its updated_at when saved, now the one on the server (null: the row is gone). changed: a row that already existed and whose state the save changed; asBefore says whether it is back to its old state. step: undo, done (nothing left to do) or changed (nothing is touched). updated_at is compared as text, never as a date.",
+  "created": [
+    {"name": "Sigue como se guardó", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:00:00.123456+00:00", "step": "undo"},
+    {"name": "Ya no está: se borró en otro dispositivo o se perdió la respuesta", "saved": "2026-12-21T10:00:00.123456+00:00", "now": null, "step": "done"},
+    {"name": "Lo ha cambiado otro dispositivo", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:05:00.5+00:00", "step": "changed"},
+    {"name": "Cambia solo el último microsegundo", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:00:00.123457+00:00", "step": "changed"},
+    {"name": "El mismo instante escrito de otra forma no es la misma versión", "saved": "2026-12-21T10:00:00+00:00", "now": "2026-12-21T10:00:00Z", "step": "changed"}
+  ],
+  "changed": [
+    {"name": "Sigue como se guardó", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:00:00.123456+00:00", "asBefore": false, "step": "undo"},
+    {"name": "Ya vuelve a estar como antes", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:05:00.5+00:00", "asBefore": true, "step": "done"},
+    {"name": "Lo ha cambiado otro dispositivo y sigue sin estar como antes", "saved": "2026-12-21T10:00:00.123456+00:00", "now": "2026-12-21T10:05:00.5+00:00", "asBefore": false, "step": "changed"},
+    {"name": "Se ha borrado: no se puede devolver a como estaba", "saved": "2026-12-21T10:00:00.123456+00:00", "now": null, "asBefore": false, "step": "changed"}
+  ]
+}

@@ -29,6 +29,17 @@
     <string name="deshacer_ha_cambiado">No se ha deshecho: ha cambiado desde entonces.</string>
     <string name="deshacer_sin_conexion">No se ha deshecho. Revisa la conexión.</string>
     <string name="deshacer_no_se_ha_podido">No se ha deshecho. Inténtalo de nuevo.</string>
+    <string name="deshacer_gasto_apuntado">Gasto apuntado</string>
+    <string name="deshacer_ingreso_apuntado">Ingreso apuntado</string>
+    <string name="deshacer_saldo_actualizado">Saldo actualizado</string>
+    <string name="deshacer_transferencia_apuntada">Transferencia apuntada</string>
+    <string name="deshacer_pago_apuntado">Pago apuntado</string>
+    <string name="deshacer_aporte_apuntado">Aporte apuntado</string>
+    <string name="deshacer_retirada_apuntada">Retirada apuntada</string>
+    <string name="deshacer_cobro_apuntado">Cobro apuntado</string>
+    <string name="deshacer_prestamo_apuntado">Préstamo apuntado</string>
+    <string name="deshacer_compra_apuntada">Compra apuntada</string>
+    <string name="deshacer_venta_apuntada">Venta apuntada</string>
     <string name="deshacer_cuenta_archivada">Cuenta archivada</string>
     <string name="deshacer_cuenta_recuperada">Cuenta recuperada</string>
     <string name="deshacer_tarjeta_archivada">Tarjeta archivada</string>

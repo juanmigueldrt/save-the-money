@@ -11,6 +11,7 @@ import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.LoanReminders
 import com.savethemoney.android.data.Notifier
+import com.savethemoney.android.data.UndoTable
 import com.savethemoney.android.ui.movimiento.Guardado
 import java.time.LocalDate
 
@@ -96,6 +97,18 @@ class LoanModel(private val household: Household, private val service: FinanceSe
     suspend fun delete(loan: Loan): Unit = escritura(::sinPantalla) {
         service.deleteLoan(loan.id)
         turns.changed(::loans, loans.filter { it.id != loan.id })
+        reschedule()
+    }
+
+    /** «Deshacer» de un préstamo recién apuntado: se borra solo si sigue como se guardó. */
+    internal suspend fun undo(saved: Loan) {
+        try {
+            service.deleteUnchanged(UndoTable.Loans, saved.id, saved.updatedAt ?: throw AppError.MovementChanged)
+        } catch (e: AppError) {
+            reloadAfterSave { reload() }
+            throw e
+        }
+        turns.changed(::loans, loans.filter { it.id != saved.id })
         reschedule()
     }
 

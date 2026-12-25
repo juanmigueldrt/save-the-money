@@ -50,6 +50,7 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.devuelve
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.movimiento.FilasVivas
@@ -89,46 +90,27 @@ fun Pantalla50(nav: Nav) {
     val lado = elegido ?: if (meDeben.open.isEmpty() && debo.open.isNotEmpty()) LoanDirection.IOwe else LoanDirection.OwedToMe
     var capa by remember { mutableStateOf<CapaPrestado?>(null) }
     var cambiaFecha by remember { mutableStateOf<Loan?>(null) }
-    var devuelto by remember { mutableStateOf<Loan?>(null) }
     val action = rememberAction()
     val recarga = rememberAction()
     val vibra = recuerdaVibracion()
     val cierra = { capa = null }
     val apuntar = { nav.go(Route.FormPrestamo(direction = lado)) }
 
-    val devuelve: (Loan) -> Unit = { prestamo ->
+    val alDevolver: (Loan) -> Unit = { prestamo ->
         elegido = lado
         action.run {
-            devuelto = modelo.settle(prestamo)
+            finance.devuelve(prestamo)
             vibra(Vibra.Exito)
         }
     }
-    val duracion = duracionDeAviso(conBoton = devuelto != null)
-    LaunchedEffect(devuelto, action.error) {
-        if (devuelto != null || action.error != null) {
+    val duracion = duracionDeAviso(conBoton = false)
+    LaunchedEffect(action.error) {
+        if (action.error != null) {
             delay(duracion)
-            // Tras un error, «Deshacer» vuelve a salir: se puede intentar otra vez.
-            if (action.error != null) action.error = null else devuelto = null
+            action.error = null
         }
     }
-    val aviso: (@Composable () -> Unit)? = when {
-        action.error != null -> {
-            { Snackbar(action.error.orEmpty()) }
-        }
-        devuelto != null -> {
-            {
-                devuelto?.let { hecho ->
-                    Snackbar(stringResource(R.string.prestado_marcado, hecho.trimmedPerson), stringResource(R.string.comun_deshacer), Iconos.circleCheck) {
-                        action.run {
-                            modelo.reopen(modelo.loan(hecho.id) ?: hecho)
-                            devuelto = null
-                        }
-                    }
-                }
-            }
-        }
-        else -> null
-    }
+    val aviso: (@Composable () -> Unit)? = action.error?.let { { Snackbar(it) } }
 
     StmScreen(
         topBar = {
@@ -148,7 +130,7 @@ fun Pantalla50(nav: Nav) {
                                 prestamo,
                                 onDevuelto = {
                                     capa = null
-                                    devuelve(prestamo)
+                                    alDevolver(prestamo)
                                 },
                                 onReabrir = {
                                     capa = null
@@ -223,7 +205,7 @@ fun Pantalla50(nav: Nav) {
                                     Box(Modifier.padding(bottom = 12.dp)) {
                                         DosBotones(
                                             Modifier.fillMaxWidth(),
-                                            { Boton(stringResource(yaDevuelto(prestamo)), { devuelve(prestamo) }, it, accion = action) },
+                                            { Boton(stringResource(yaDevuelto(prestamo)), { alDevolver(prestamo) }, it, accion = action) },
                                             { Boton(stringResource(R.string.prestado_cambiar_fecha), { cambiaFecha = prestamo }, it, TipoBoton.Secundario, accion = action) },
                                         )
                                     }

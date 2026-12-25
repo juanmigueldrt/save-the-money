@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.UndoStep
 import com.savethemoney.android.data.registrarError
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.duracionDeAviso
@@ -37,15 +38,26 @@ class HaCambiado : Exception()
  */
 class Deshacer {
     /** Lo hecho: qué dice el aviso y cómo se deshace. Repetirlo después de deshecho no hace nada. */
-    private class Hecho(@param:StringRes val texto: Int, val deshace: suspend () -> Unit) {
+    private class Hecho(@param:StringRes val texto: Int, val dato: String?, val deshace: suspend () -> Unit) {
         var avisado = false
     }
 
-    enum class Fallo { HaCambiado, SinConexion, Otro }
+    enum class Fallo {
+        HaCambiado,
+        SinConexion,
+
+        /** No se puede, y repetirlo no lo arregla: lo dice [motivo]. */
+        NoSePuede,
+        Otro,
+    }
 
     private var hecho by mutableStateOf<Hecho?>(null)
 
     var fallo by mutableStateOf<Fallo?>(null)
+        private set
+
+    /** Por qué no se puede, con [Fallo.NoSePuede]. */
+    var motivo by mutableStateOf<String?>(null)
         private set
 
     /** Mientras se deshace no se puede volver a tocar. */
@@ -57,6 +69,9 @@ class Deshacer {
     /** Lo que dice el aviso de lo hecho. Nulo si ya no se puede deshacer. */
     val texto: Int? get() = hecho?.texto
 
+    /** El nombre que lleva dentro [texto], si lleva alguno. */
+    val dato: String? get() = hecho?.dato
+
     /** Cambia con cada guardado, para que su aviso dure lo suyo. */
     val senal: Any? get() = hecho
 
@@ -64,9 +79,9 @@ class Deshacer {
     internal fun estrena(): Boolean = hecho?.let { !it.avisado.also { _ -> hecho?.avisado = true } } ?: false
 
     /** Un guardado nuevo sustituye al anterior: solo se deshace lo último. */
-    fun ofrece(@StringRes texto: Int, deshace: suspend () -> Unit) {
+    fun ofrece(@StringRes texto: Int, dato: String? = null, deshace: suspend () -> Unit) {
         fallo = null
-        hecho = Hecho(texto, deshace)
+        hecho = Hecho(texto, dato, deshace)
     }
 
     fun olvida() {
@@ -87,6 +102,11 @@ class Deshacer {
                 throw e
             } catch (_: HaCambiado) {
                 Fallo.HaCambiado
+            } catch (_: AppError.MovementChanged) {
+                Fallo.HaCambiado
+            } catch (e: AppError.InvalidInput) {
+                motivo = e.message
+                Fallo.NoSePuede
             } catch (_: AppError.Network) {
                 Fallo.SinConexion
             } catch (_: AppError) {
@@ -99,7 +119,7 @@ class Deshacer {
             }
             // Si mientras tanto se ha guardado otra cosa, el aviso ya es de esa.
             if (hecho === este) {
-                if (sale == null || sale == Fallo.HaCambiado) hecho = null
+                if (sale == null || sale == Fallo.HaCambiado || sale == Fallo.NoSePuede) hecho = null
                 fallo = sale
             }
             sale == null
@@ -114,16 +134,36 @@ class Deshacer {
  */
 internal suspend fun <T : Any> Deshacer.archiva(cosa: T, @StringRes texto: Int, lee: () -> T?, fecha: (T) -> String?, version: (T) -> String?, guarda: suspend (T, String?) -> T) {
     val antes = fecha(cosa)
-    val guardada = guarda(cosa, if (antes == null) Instant.now().toString() else null)
-    // Archivar no es guardar algo nuevo: la fila no lleva luz.
+    cambia(texto, null, { guarda(cosa, if (antes == null) Instant.now().toString() else null) }, lee, { (fecha(it) == null) == (antes == null) }, version) { guarda(it, antes) }
+}
+
+/**
+ * Cambia el estado de algo que ya estaba, con [guarda], y deja «Deshacer» preparado: [vuelve] escribe el de antes sobre la versión
+ * guardada. [comoAntes] dice si lo que hay cargado ya está así.
+ */
+internal suspend fun <T : Any> Deshacer.cambia(
+    @StringRes texto: Int,
+    dato: String?,
+    guarda: suspend () -> T,
+    lee: () -> T?,
+    comoAntes: (T) -> Boolean,
+    version: (T) -> String?,
+    vuelve: suspend (T) -> Unit,
+) {
+    val guardada = guarda()
+    // No es algo nuevo: la fila no lleva luz.
     Guardado.olvida()
-    ofrece(texto) {
+    ofrece(texto, dato) {
         try {
-            guarda(guardada, antes)
+            vuelve(guardada)
         } catch (e: AppError) {
             // El modelo ha vuelto a leer: puede que se guardara y se perdiera la respuesta, o que lo cambiara otro dispositivo.
-            val hay = lee() ?: throw HaCambiado()
-            if ((fecha(hay) == null) != (antes == null)) throw if (e is AppError.MovementChanged || version(hay) != version(guardada)) HaCambiado() else e
+            val hay = lee()
+            when (UndoStep.changed(version(guardada), hay != null, hay?.let(version), hay != null && comoAntes(hay))) {
+                UndoStep.Done -> Unit
+                UndoStep.Changed -> throw HaCambiado()
+                UndoStep.Undo -> throw if (e is AppError.MovementChanged) HaCambiado() else e
+            }
         }
         Guardado.olvida()
     }
@@ -149,8 +189,9 @@ fun AvisoDeshacer(deshacer: Deshacer) {
     }
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {
-            null -> deshacer.texto?.let { Snackbar(stringResource(it), stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) }
+            null -> deshacer.texto?.let { Snackbar(deshacer.dato?.let { dato -> stringResource(it, dato) } ?: stringResource(it), stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) }
             Deshacer.Fallo.HaCambiado -> Snackbar(stringResource(R.string.deshacer_ha_cambiado), icon = Iconos.circleAlert)
+            Deshacer.Fallo.NoSePuede -> Snackbar(deshacer.motivo.orEmpty(), icon = Iconos.circleAlert)
             Deshacer.Fallo.SinConexion -> Snackbar(stringResource(R.string.deshacer_sin_conexion), stringResource(R.string.comun_reintentar), Iconos.circleAlert, toca)
             Deshacer.Fallo.Otro -> Snackbar(stringResource(R.string.deshacer_no_se_ha_podido), stringResource(R.string.comun_reintentar), Iconos.circleAlert, toca)
         }

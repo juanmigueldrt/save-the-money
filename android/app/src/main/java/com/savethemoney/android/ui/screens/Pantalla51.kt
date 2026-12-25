@@ -61,6 +61,7 @@ import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.guarda
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.recuerdaColor
@@ -104,7 +105,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
                 remind = recordar && acordada != null,
             )
             if (listo.trimmedPerson.isEmpty()) noVale(listo.issue.orEmpty(), "persona")
-            modelo.save(listo)
+            finance.guarda(listo)
             action.cierra(nav)
         }
     }

@@ -21,6 +21,8 @@ import com.savethemoney.android.data.PortfolioPoint
 import com.savethemoney.android.data.Position
 import com.savethemoney.android.data.PriceHistory
 import com.savethemoney.android.data.TradeCash
+import com.savethemoney.android.data.UndoStep
+import com.savethemoney.android.data.UndoTable
 import com.savethemoney.android.data.charges
 import com.savethemoney.android.data.counts
 import com.savethemoney.android.data.monthlyTotal
@@ -168,7 +170,12 @@ class InvestmentModel(
      * Con el mismo id (uno por formulario) reintentar no duplica. Desde las pantallas se llama por
      * FinanceModel.addTrade, que además recarga los saldos.
      */
-    suspend fun add(trade: InvestmentTrade, cash: TradeCash? = null): Unit = escritura(::sinPantalla) {
+    suspend fun add(trade: InvestmentTrade, cash: TradeCash? = null) {
+        apunta(trade, cash)
+    }
+
+    /** Lo de [add], con la operación tal como ha quedado guardada. */
+    internal suspend fun apunta(trade: InvestmentTrade, cash: TradeCash?): InvestmentTrade = escritura(::sinPantalla) {
         trade.issue(trades)?.let { throw AppError.InvalidInput(it) }
         val saved = try {
             service.addTrade(trade, cash)
@@ -181,7 +188,9 @@ class InvestmentModel(
             }
             throw e
         }
+        Guardado.apunta(saved.id)
         turns.changed(::trades, trades.filter { it.id != saved.id } + saved)
+        saved
     }
 
     suspend fun delete(trade: InvestmentTrade): Unit = escritura(::sinPantalla) {
@@ -205,6 +214,36 @@ class InvestmentModel(
         }
         turns.changed(::plans, (plans.filter { it.id != saved.id } + saved).sortedBy { it.startsOn })
         reschedule()
+    }
+
+    /**
+     * «Deshacer» (docs/decisiones/deshacer.md): falla si la operación o su plan han cambiado desde que se guardaron, o si una venta
+     * posterior necesita esa compra. Quien llama lo hace dentro de una escritura.
+     */
+    internal suspend fun requireUnchanged(trade: InvestmentTrade, plan: InvestmentPlan?) {
+        val turn = turns.next()
+        val newTrades = service.trades(household.id)
+        val newPlans = service.investmentPlans(household.id)
+        turns.store(::trades, newTrades, turn)
+        turns.store(::plans, newPlans, turn)
+        val now = newTrades.firstOrNull { it.id == trade.id }
+        if (UndoStep.created(trade.updatedAt, now != null, now?.updatedAt) == UndoStep.Changed) throw AppError.MovementChanged
+        if (plan != null) {
+            val nowPlan = newPlans.firstOrNull { it.id == plan.id }
+            if (UndoStep.created(plan.updatedAt, nowPlan != null, nowPlan?.updatedAt) == UndoStep.Changed) throw AppError.MovementChanged
+        }
+        now?.deletionIssue(newTrades)?.let { throw AppError.InvalidInput(it) }
+    }
+
+    /** Quita el plan y la operación que se acaban de guardar, en ese orden. */
+    internal suspend fun undo(trade: InvestmentTrade, plan: InvestmentPlan?) {
+        if (plan != null) {
+            service.deleteUnchanged(UndoTable.Plans, plan.id, plan.updatedAt ?: throw AppError.MovementChanged)
+            turns.changed(::plans, plans.filter { it.id != plan.id })
+            reschedule()
+        }
+        service.deleteUnchanged(UndoTable.Trades, trade.id, trade.updatedAt ?: throw AppError.MovementChanged)
+        turns.changed(::trades, trades.filter { it.id != trade.id })
     }
 
     suspend fun setPaused(paused: Boolean, plan: InvestmentPlan) = save(plan.copy(pausedAt = if (paused) Instant.now().toString() else null))

@@ -21,6 +21,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.aporta
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.FilledField
@@ -54,7 +55,7 @@ fun Pantalla35(nav: Nav, goalId: String) {
 
     fun guardar() = action.run {
         val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
-        planning.contribute(if (sacar) -dinero else dinero, goal, fecha, nota, idAportacion)
+        finance.aporta(if (sacar) -dinero else dinero, goal, fecha, nota, idAportacion)
         action.cierra(nav)
     }
 
