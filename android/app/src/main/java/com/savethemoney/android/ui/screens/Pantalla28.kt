@@ -294,7 +294,7 @@ private fun BoxScope.CapaDeHogar(abierta: EnHogar, hogar: Household, soloYo: Boo
 @Composable
 private fun BoxScope.DialogoEscribir(titulo: String, detalle: String, inicial: String, action: Action, onDismiss: () -> Unit, onSave: suspend (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(inicial) }
-    val cambios = recuerdaCambios(texto, accion = action)
+    val cambios = recuerdaCambios(texto, accion = action, cierra = onDismiss)
     val guarda: () -> Unit = {
         action.run {
             onSave(texto)

@@ -390,7 +390,7 @@ private fun BoxScope.HojaPago(
     var desde by rememberSaveable { mutableStateOf(s?.terms?.payFromAccountId?.takeIf { origen -> cuentas.any { it.id == origen } }) }
     var eligeCuenta by rememberSaveable { mutableStateOf(false) }
     var eligeDia by remember { mutableStateOf(false) }
-    val cambios = recuerdaCambios(importe, dia, desde, accion = action)
+    val cambios = recuerdaCambios(importe, dia, desde, accion = action, cierra = onDismiss)
     if (eligeCuenta) {
         HojaElegir(stringResource(R.string.movimientos_desde_2), cuentas.map { a -> Eleccion(a.name, a.id == desde) { desde = a.id } }) { eligeCuenta = false }
         return

@@ -265,7 +265,7 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
     val resources = LocalResources.current
     val actual = finance.balance(account)
     var real by rememberSaveable { mutableStateOf("") }
-    val cambios = recuerdaCambios(real, accion = action)
+    val cambios = recuerdaCambios(real, accion = action, cierra = cerrar)
     // Uno por saldo de partida: si se pierde la respuesta, repetirlo sigue siendo el mismo ajuste.
     val id = rememberSaveable(actual) { UUID.randomUUID().toString() }
     val diferencia = Money.entered(real)?.let { it - actual }
@@ -295,7 +295,7 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
 @Composable
 private fun BoxScope.HojaIncluye(finance: FinanceModel, account: Account, action: Action, contestada: MutableState<Contestada?>, cerrar: () -> Unit) {
     var elegido by rememberSaveable { mutableStateOf(account.investmentBalance) }
-    val cambios = recuerdaCambios(elegido, accion = action)
+    val cambios = recuerdaCambios(elegido, accion = action, cierra = cerrar)
     Hoja(stringResource(R.string.cuenta_que_incluye_el_saldo), cerrar, "${account.name} · ${Money.format(finance.balance(account))}") {
         cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: cerrar

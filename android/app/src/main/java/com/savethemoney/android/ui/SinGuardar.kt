@@ -21,6 +21,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.LocalCapa
 
 /** Lo escrito en un formulario comparado con lo que había al abrirlo. */
@@ -36,12 +37,23 @@ class Cambios {
     /** La hoja o el diálogo en que está. Nula si ocupa la pantalla. */
     internal var capa: Any? = null
 
+    /** Cómo se cierra sin ser volver atrás. Nulo si es toda la pantalla. */
+    internal var cierra: (() -> Unit)? = null
+
+    /** Se está guardando sin [accion]. */
+    internal var ocupado by mutableStateOf(false)
+
+    /** Ya se ha salido de él, pero aún se ve mientras se va. */
+    internal var yendose by mutableStateOf(false)
+
+    internal val guardando: Boolean get() = ocupado || accion?.busy == true
+
     /** Hay algo distinto y sin guardar. Con el ✓ del botón ya está guardado. */
     val hay: Boolean get() = !dejado && ahora != alAbrir && (accion?.guardados ?: 0) == guardados
 
     internal fun mira(alAbrir: List<String>, ahora: List<String>, accion: Action?) {
         if (ahora != this.ahora || accion !== this.accion) {
-            dejado = false
+            vuelve()
             guardados = accion?.guardados ?: 0
         }
         this.alAbrir = alAbrir
@@ -56,6 +68,7 @@ class Cambios {
 
     internal fun vuelve() {
         dejado = false
+        yendose = false
     }
 }
 
@@ -77,6 +90,11 @@ class SinGuardar {
     /** Hay un formulario a la vista, con algo escrito o sin nada. */
     val hayFormulario: Boolean get() = formularios.isNotEmpty()
 
+    /** Los formularios de los que no se está saliendo ya. */
+    internal val vivos: List<Cambios> get() = formularios.filter { !it.yendose }
+
+    val guardando: Boolean get() = formularios.any { it.guardando }
+
     /** Si se guarda con la pregunta puesta, ya no hay nada que preguntar. */
     val preguntando: Boolean get() = pregunta?.let { hayCambios(it.capa) } == true
 
@@ -95,8 +113,23 @@ class SinGuardar {
             pregunta = Pregunta(capa, salir)
         } else {
             pregunta = null
-            salir()
+            seVan(capa, salir)
         }
+    }
+
+    private fun seVan(capa: Any?, salir: () -> Unit) {
+        salir()
+        formularios.forEach { if (capa == null || it.capa === capa) it.yendose = true }
+    }
+
+    /**
+     * Cierra los formularios que haya a la vista, preguntando antes si se pierde algo: los de una hoja, con ella, y el de toda la
+     * pantalla, con [atras]. [antes], cuando ya es seguro que se cierran.
+     */
+    internal fun cierraFormularios(atras: () -> Unit, antes: () -> Unit) = sal {
+        antes()
+        val suyos = vivos
+        if (suyos.any { it.cierra == null }) atras() else suyos.forEach { f -> (f.capa as? Capa)?.cierra() ?: f.cierra?.invoke() }
     }
 
     /** «Seguir aquí». */
@@ -109,7 +142,7 @@ class SinGuardar {
         val esta = pregunta ?: return
         pregunta = null
         abiertos(esta.capa).forEach(Cambios::deja)
-        esta.salir()
+        seVan(esta.capa, esta.salir)
     }
 
     /** La hoja o el diálogo [capa] no se ha ido al cerrarlo: lo escrito sigue ahí y vuelve a contar. */
@@ -131,16 +164,21 @@ internal fun foto(campos: List<Any?>): ArrayList<String> = campos.mapTo(ArrayLis
 /**
  * Los campos de un formulario, para preguntar antes de salir si alguno ha cambiado. Va detrás de los campos, y con todos: lo comprueba
  * `FormulariosTest`. [accion] es la que guarda. Si los campos se vuelven a llenar solos al cambiar algo, ese algo es la [clave].
- * En una hoja o un diálogo hace falta además [EnEstaCapa].
+ * En una hoja o un diálogo hace falta además [EnEstaCapa]. [cierra] lo quita si no es toda la pantalla, y [ocupado] dice que se está
+ * guardando si no lo hace [accion].
  */
 @Composable
-fun recuerdaCambios(vararg campos: Any?, accion: Action? = null, clave: Any? = null): Cambios {
+fun recuerdaCambios(vararg campos: Any?, accion: Action? = null, clave: Any? = null, ocupado: Boolean = false, cierra: (() -> Unit)? = null): Cambios {
     val ahora = foto(campos.asList())
     // Se guarda al girar el móvil, como los campos.
     val alAbrir = rememberSaveable(clave) { ahora }
     val sinGuardar = LocalSinGuardar.current
     val cambios = remember { Cambios() }
-    SideEffect { cambios.mira(alAbrir, ahora, accion) }
+    SideEffect {
+        cambios.mira(alAbrir, ahora, accion)
+        cambios.ocupado = ocupado
+        cambios.cierra = cierra
+    }
     DisposableEffect(sinGuardar) {
         sinGuardar?.pon(cambios)
         onDispose { sinGuardar?.quita(cambios) }

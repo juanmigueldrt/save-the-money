@@ -177,7 +177,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
 
     e.hecho?.let { return CsvImportado(nav, it, ::quitar) }
 
-    recuerdaCambios(e.nombre, e.tabla?.delimiter, e.mapeo, e.revision, e.marcas, e.cuenta, e.tarjeta)
+    recuerdaCambios(e.nombre, e.tabla?.delimiter, e.mapeo, e.revision, e.marcas, e.cuenta, e.tarjeta, ocupado = e.enCurso)
     BackHandler(enabled = revisando) { e.revisando = false }
     // Cada paso empieza arriba.
     val scroll = remember(revisando) { ScrollState(0) }

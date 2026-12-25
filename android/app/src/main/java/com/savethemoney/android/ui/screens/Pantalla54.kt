@@ -437,7 +437,7 @@ private fun TuNota(junta: SavingsCircle, onEditar: () -> Unit) = StmCard {
 @Composable
 private fun BoxScope.DialogoNota(junta: SavingsCircle, action: Action, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(junta.note.orEmpty()) }
-    val cambios = recuerdaCambios(texto, accion = action)
+    val cambios = recuerdaCambios(texto, accion = action, cierra = onDismiss)
     val fallo = if (texto.trim().length > SavingsCircle.MAX_NOTE) junta.copy(note = texto).issue else null
     StmDialog(
         stringResource(R.string.juntas_tu_nota), onDismiss = onDismiss,

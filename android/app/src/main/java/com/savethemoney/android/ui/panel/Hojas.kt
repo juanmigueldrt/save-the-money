@@ -513,7 +513,7 @@ fun BoxScope.HojaAnadir(puestas: Set<WidgetKind>, onAdd: (WidgetKind) -> Unit, o
 @Composable
 fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var nombre by rememberSaveable { mutableStateOf(inicial) }
-    val cambios = recuerdaCambios(nombre)
+    val cambios = recuerdaCambios(nombre, ocupado = ocupado, cierra = onDismiss)
     val fallo = Dashboard.nameIssue(nombre)
     val guarda: () -> Unit = { if (fallo == null && !ocupado) onSave(nombre) }
     StmDialog(

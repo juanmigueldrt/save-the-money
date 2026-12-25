@@ -521,7 +521,7 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     var excluido by remember { mutableStateOf<Boolean?>(null) }
     var selector by remember { mutableStateOf<String?>(null) }
     var eligeFecha by remember { mutableStateOf(false) }
-    recuerdaCambios(cambiaFecha, fecha, cambiaCategoria, categoria, cambiaCuenta, cuenta, cambiaBeneficiario, beneficiario, anadir, quitar, revisado, excluido, accion = action)
+    recuerdaCambios(cambiaFecha, fecha, cambiaCategoria, categoria, cambiaCuenta, cuenta, cambiaBeneficiario, beneficiario, anadir, quitar, revisado, excluido, accion = action, cierra = cerrar)
     val edicion = MovementBulkEdit(
         bookedOn = if (cambiaFecha) fecha else null,
         categoryId = if (cambiaCategoria) Change.Set(categoria) else Change.Keep,

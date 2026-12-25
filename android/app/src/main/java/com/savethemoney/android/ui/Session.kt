@@ -65,8 +65,12 @@ class Session(
     var opening by mutableStateOf<FinanceModel?>(null)
         private set
 
+    val invitacion = Invitacion()
+
     /** Código recibido por enlace o QR, pendiente de usar. */
-    var pendingInvite by mutableStateOf<InviteCode?>(null)
+    var pendingInvite: InviteCode?
+        get() = invitacion.codigo
+        set(codigo) = invitacion.llega(codigo)
 
     /** Los hogares de quien ha entrado, para elegir cuál abrir cuando hay más de uno. */
     var households by mutableStateOf<List<Household>>(emptyList())

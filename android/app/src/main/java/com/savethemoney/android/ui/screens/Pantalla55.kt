@@ -161,8 +161,8 @@ fun Pantalla55(nav: Nav, circleId: String?, orden: Boolean) {
         overlay = renombra?.let { i ->
             {
                 var quien by rememberSaveable(i) { mutableStateOf(turnos[i]) }
-                val cambios = recuerdaCambios(quien, clave = i)
                 val cierra = { renombra = null }
+                val cambios = recuerdaCambios(quien, clave = i, cierra = cierra)
                 val guarda: () -> Unit = {
                     if (quien.isNotBlank()) {
                         turnos = turnos.mapIndexed { n, antes -> if (n == i) quien.trim() else antes }

@@ -3,9 +3,11 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.mutableStateOf
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.Movimiento
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -218,7 +220,7 @@ class SinGuardarTest {
         assertEquals(1, cerrada())
     }
 
-    /** La invitación a otro hogar espera a que no quede ninguno, aunque no tenga nada escrito. */
+    /** Con algo escrito o sin nada. */
     @Test
     fun unFormularioCuentaMientrasEsteALaVista() {
         assertFalse(sinGuardar.hayFormulario)
@@ -241,6 +243,213 @@ class SinGuardarTest {
         capa.cierra()
         assertFalse(sinGuardar.preguntando)
         espera { cerrada() == 1 }
+    }
+
+    // Un enlace de invitación: se comporta como salir (ORC-466).
+
+    private val invitacion = Invitacion()
+    private val casa = InviteCode.parse("4K9Q2X")!!
+    private val otra = InviteCode.parse("7HJ3MN")!!
+
+    private fun mira(bloqueada: Boolean = false) = invitacion.mira(nav, bloqueada)
+
+    private fun llega(codigo: InviteCode = casa) {
+        invitacion.llega(codigo)
+        mira()
+    }
+
+    @Test
+    fun laInvitacionSinFormularioSale() {
+        llega()
+        assertTrue(invitacion.sale)
+        invitacion.llega(null)
+        assertFalse("«Ahora no»", invitacion.sale)
+        assertEquals(Route.FormCuenta(), nav.current)
+    }
+
+    @Test
+    fun conAlgoEscritoPreguntaYAlSalirVaALaPantallaDeAntes() {
+        val esta = formulario("", "Luz")
+        llega()
+        assertTrue(sinGuardar.preguntando)
+        assertFalse(invitacion.sale)
+        assertEquals(Route.FormCuenta(), nav.current)
+        sinGuardar.acepta()
+        assertEquals(Route.Inicio, nav.current)
+        repeat(3) { mira() }
+        assertFalse("el formulario aún se está yendo", invitacion.sale)
+        sinGuardar.quita(esta)
+        mira()
+        assertTrue(invitacion.sale)
+        invitacion.llega(null)
+        assertEquals("«Ahora no» no vuelve al formulario", Route.Inicio, nav.current)
+    }
+
+    @Test
+    fun siguiendoAquiEsperaAQueSeCierreAunqueSeBorreLoEscrito() {
+        val esta = formulario("", "Luz")
+        llega()
+        sinGuardar.sigue()
+        mira()
+        esta.mira(foto(listOf("")), foto(listOf("")), null)
+        mira()
+        assertFalse(invitacion.sale)
+        assertFalse(sinGuardar.preguntando)
+        assertEquals("no lo cierra", Route.FormCuenta(), nav.current)
+        esta.mira(foto(listOf("")), foto(listOf("Gas")), null)
+        nav.back()
+        assertTrue("Atrás sigue preguntando", sinGuardar.preguntando)
+        sinGuardar.acepta()
+        sinGuardar.quita(esta)
+        mira()
+        assertTrue(invitacion.sale)
+    }
+
+    @Test
+    fun siguiendoAquiSaleAlGuardar() = runBlocking {
+        val action = Action(this)
+        val esta = formulario("", "Luz", accion = action)
+        llega()
+        sinGuardar.sigue()
+        action.cierra(nav)
+        assertEquals(Route.Inicio, nav.current)
+        sinGuardar.quita(esta)
+        mira()
+        assertTrue(invitacion.sale)
+    }
+
+    @Test
+    fun sinNadaEscritoSeCierraSinPreguntar() {
+        val esta = formulario("", "")
+        llega()
+        assertFalse(sinGuardar.preguntando)
+        assertEquals(Route.Inicio, nav.current)
+        mira()
+        assertEquals("una sola vez atrás", Route.Inicio, nav.current)
+        sinGuardar.quita(esta)
+        mira()
+        assertTrue(invitacion.sale)
+    }
+
+    /** Si justo se había tocado Atrás, el enlace no vuelve otra vez. */
+    @Test
+    fun siYaSeEstabaSaliendoNoSaleDosVeces() {
+        nav.go(Route.FormMovimiento())
+        formulario("", "")
+        nav.back()
+        llega()
+        assertEquals(Route.FormCuenta(), nav.current)
+    }
+
+    /** Debajo del formulario hay otro: se cierran los dos. */
+    @Test
+    fun tambienSeCierraElFormularioDeDebajo() {
+        nav.go(Route.FormMovimiento())
+        val encima = formulario("", "12")
+        llega()
+        sinGuardar.acepta()
+        sinGuardar.quita(encima)
+        val debajo = formulario("", "Luz")
+        mira()
+        assertTrue("pregunta por lo suyo", sinGuardar.preguntando)
+        sinGuardar.acepta()
+        sinGuardar.quita(debajo)
+        mira()
+        assertEquals(Route.Inicio, nav.current)
+        assertTrue(invitacion.sale)
+    }
+
+    @Test
+    fun otroEnlaceVuelveAPreguntarYValeElUltimo() {
+        val esta = formulario("", "Luz")
+        llega()
+        sinGuardar.sigue()
+        mira()
+        assertFalse(sinGuardar.preguntando)
+        llega(otra)
+        assertTrue(sinGuardar.preguntando)
+        sinGuardar.acepta()
+        sinGuardar.quita(esta)
+        mira()
+        assertTrue(invitacion.sale)
+        assertEquals(otra, invitacion.codigo)
+    }
+
+    @Test
+    fun mientrasSeGuardaNiPreguntaNiCierra() = runBlocking {
+        val sigue = CompletableDeferred<Unit>()
+        val action = Action(this)
+        listOf("", "Luz").forEach { escrito ->
+            val esta = formulario("", escrito, accion = action)
+            action.run {
+                sigue.await()
+                throw AppError.Network
+            }
+            llega()
+            assertFalse(sinGuardar.preguntando)
+            assertFalse(invitacion.sale)
+            assertEquals(Route.FormCuenta(), nav.current)
+            if (escrito.isEmpty()) sinGuardar.quita(esta)
+        }
+        // Al fallar, el formulario sigue abierto: ahora sí pregunta.
+        sigue.complete(Unit)
+        while (action.busy) delay(1)
+        mira()
+        assertTrue(sinGuardar.preguntando)
+    }
+
+    @Test
+    fun mientrasSeGuardaSinAccionTambienEspera() {
+        val esta = formulario("", "").also { it.ocupado = true }
+        llega()
+        assertEquals(Route.FormCuenta(), nav.current)
+        esta.ocupado = false
+        mira()
+        assertEquals(Route.Inicio, nav.current)
+    }
+
+    @Test
+    fun conLaAppBloqueadaNoPasaNadaHastaDesbloquear() {
+        val bloqueo = Bloqueo().apply { arranca(activo = true, seguro = true) }
+        formulario("", "Luz")
+        bloqueo.cuandoAbierta(0, seguro = true) { invitacion.llega(casa) }
+        mira(bloqueo.bloqueada)
+        assertEquals(null, invitacion.codigo)
+        // También si se bloquea con la invitación ya en espera.
+        invitacion.llega(casa)
+        mira(bloqueo.bloqueada)
+        assertFalse(sinGuardar.preguntando)
+        bloqueo.empiezaAutenticar(seguro = true)
+        bloqueo.terminaAutenticar(true)
+        mira(bloqueo.bloqueada)
+        assertTrue(sinGuardar.preguntando)
+    }
+
+    @Test
+    fun elFormularioDeUnaHojaSeCierraConEllaYLaPantallaSeQueda() = listOf("", "12").forEach { escrito ->
+        conHoja { capa, cerrada ->
+            invitacion.llega(null)
+            val esta = formulario("", escrito, capa).also { it.cierra = { throw AssertionError("la cierra su capa") } }
+            llega()
+            assertEquals(escrito.isNotEmpty(), sinGuardar.preguntando)
+            sinGuardar.acepta()
+            espera { cerrada() == 1 }
+            assertEquals(Route.FormCuenta(), nav.current)
+            sinGuardar.quita(esta)
+            mira()
+            assertTrue(invitacion.sale)
+        }
+    }
+
+    /** Mientras se elige la cuenta, la hoja del formulario no está puesta. */
+    @Test
+    fun sinSuHojaALaVistaLoQuitaElFormulario() {
+        var quitado = 0
+        formulario("", "12").cierra = { quitado++ }
+        llega()
+        sinGuardar.acepta()
+        assertEquals(1, quitado)
+        assertEquals(Route.FormCuenta(), nav.current)
     }
 
     /** Con una hoja abierta, lo que se abre desde fuera también pregunta. */
