@@ -45,10 +45,9 @@ if [ "$plataforma" = ios ]; then
   [ ! -e "$app/_CodeSignature" ] && bien 'Sin _CodeSignature' || falla 'Lleva _CodeSignature'
   if codesign -dv "$app" >/dev/null 2>&1; then falla 'La app está firmada'; else bien 'Sin firma'; fi
 else
-  case " $arquitecturas " in
-    *' arm64 '*' x86_64 '* | *' x86_64 '*' arm64 '*) bien "Universal: $arquitecturas" ;;
-    *) falla "No es universal: $arquitecturas" ;;
-  esac
+  case " $arquitecturas " in *' arm64 '*) tiene_arm=sí ;; *) tiene_arm=no ;; esac
+  case " $arquitecturas " in *' x86_64 '*) tiene_intel=sí ;; *) tiene_intel=no ;; esac
+  if [ "$tiene_arm$tiene_intel" = sísí ]; then bien "Universal: $arquitecturas"; else falla "No es universal: $arquitecturas"; fi
   igual 'macOS mínimo' 14.0 "$(valor LSMinimumSystemVersion)"
   if codesign --verify --deep --strict --verbose=2 "$app"; then bien 'codesign --verify --deep --strict'; else falla 'La firma no se verifica'; fi
   firma=$(codesign -dvv "$app" 2>&1)
