@@ -23,12 +23,15 @@ object AmountExpression {
         return cents.toLong()
     }
 
-    /** true si el texto tiene alguna operación (para enseñar el resultado debajo del campo). */
+    /** true si el texto tiene alguna operación. */
     fun hasOperation(text: String): Boolean {
         val tokens = tokenize(text) ?: return false
         // Un "-" al principio es sólo el signo.
         return tokens.drop(1).any { it is Token.Op } || tokens.any { it == Token.Open }
     }
+
+    /** true si hay que enseñar el resultado: es una cuenta y no un importe ya escrito, como "300−" o "(3)", que valen en negativo. */
+    fun showsResult(text: String): Boolean = hasOperation(text) && Money.parse(text) == null
 
     internal sealed interface Token {
         data class Number(val value: BigDecimal) : Token

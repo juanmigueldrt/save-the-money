@@ -209,6 +209,11 @@
     <string name="cuenta_todavia_no_hay_movimientos_en_esta">Todavía no hay movimientos en esta cuenta.</string>
     <string name="cuenta_saldo_en_la_app">Saldo en la app</string>
     <string name="cuenta_saldo_real">Saldo real</string>
+    <string name="aviso_deuda_empiezas">Así empiezas con %1$s a tu favor</string>
+    <string name="aviso_deuda_debias">Si es lo que debías, ponle un menos delante.</string>
+    <string name="aviso_deuda_queda">Así queda con %1$s a tu favor</string>
+    <string name="aviso_deuda_debes">Si es lo que debes, ponle un menos delante.</string>
+    <string name="aviso_deuda_ponerle_el_menos">Ponerle el menos</string>
     <string name="cuenta_ajuste">Ajuste</string>
     <string name="cuenta_se_apunta_un_movimiento_ajuste_de">Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.</string>
     <string name="cuenta_escribe_el_saldo_por_ejemplo_1">Escribe el saldo, por ejemplo 1.250,00.</string>

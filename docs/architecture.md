@@ -40,6 +40,7 @@ La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros 
 - El usuario entra con nombre de usuario; el correo es sintético y no recibe mensajes (`supabase/config.toml`).
 - Las altas y los cambios de formularios van por funciones SQL idempotentes.
 - En Android, salir de un formulario con algo sin guardar pregunta antes. Lo hace `ui/SinGuardar.kt` para todos; cada formulario solo dice sus campos con `recuerdaCambios`, y `FormulariosTest` tiene la lista.
+- En una tarjeta o un préstamo, un saldo escrito sin el menos avisa sin impedir guardar (ORC-502). La regla es `data/DebtWithoutMinus.kt` y sus casos, `testdata/vectors/debt_without_minus.json`; en iPhone y Mac está pendiente.
 - Un trabajo diario de `pg_cron` borra los datos de los miembros quitados cuando vence su plazo.
 
 ## Migraciones

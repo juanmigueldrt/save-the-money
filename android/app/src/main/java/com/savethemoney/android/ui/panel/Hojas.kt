@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +38,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,7 +60,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -89,8 +101,11 @@ import com.savethemoney.android.data.Dashboard
 import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
+import com.savethemoney.android.ui.AvisoDeCampo
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.EnEstaCapa
+import com.savethemoney.android.ui.LecturaDelAviso
+import com.savethemoney.android.ui.components.AvisoDelCampo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
@@ -100,9 +115,11 @@ import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.campoMal
+import com.savethemoney.android.ui.components.conLector
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.components.traeSiFalta
+import com.savethemoney.android.ui.components.vuelve
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.leido
@@ -126,6 +143,7 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
@@ -571,9 +589,12 @@ fun CampoNombre(
     clave: Boolean = false,
     /** Con [dinero], también las teclas que el teclado numérico no trae: hacen cuentas y ponen el menos. */
     cuentas: Boolean = false,
+    /** Sale en el sitio de la [ayuda], y se quita si hay [error]. */
+    aviso: AvisoDeCampo? = null,
     onDone: () -> Unit = {},
 ) {
     val t = Stm.tokens
+    val avisa = aviso.takeIf { error == null }
     var enfocado by remember { mutableStateOf(false) }
     // El cursor empieza detrás de lo que ya hay escrito.
     var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
@@ -581,7 +602,9 @@ fun CampoNombre(
     val pide = remember { FocusRequester() }
     if (foco) LaunchedEffect(Unit) { pide.requestFocus() }
     val borde by recuerdaColor(if (error != null) t.error else if (enfocado) t.foco else t.bordeControl)
-    Column(modifier.traeSiFalta(error != null, pide)) {
+    val vuelve = volverAlCampo(pide)
+    LeeAlDejarDeEscribir(valor, avisa)
+    Column(modifier.traeSiFalta(error != null, pide).seVeEntero(enfocado && avisa != null)) {
         Text(etiqueta, Modifier.padding(bottom = 6.dp).clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(StmShapes.interior).background(t.superficie)
@@ -616,7 +639,53 @@ fun CampoNombre(
         }
         val debajo = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }
         SeAbre(error) { Text(it, debajo, style = StmType.detalle, color = t.error) }
-        SeAbre(ayuda.takeIf { error == null }) { Text(it, debajo, style = StmType.detalle, color = t.texto2) }
+        SeAbre(avisa) {
+            AvisoDelCampo(it) {
+                onValueChange(it.pone)
+                vuelve()
+            }
+        }
+        SeAbre(ayuda.takeIf { error == null && avisa == null }) { Text(it, debajo, style = StmType.detalle, color = t.texto2) }
         if (cuentas) Calculadora(valor, onValueChange, enfocado)
     }
+}
+
+/** Devuelve el foco al campo después de tocar algo suyo. Con TalkBack hay que soltarlo antes; sin él, no: se cerraría el teclado. */
+@Composable
+private fun volverAlCampo(pide: FocusRequester): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val contexto = LocalContext.current
+    val foco = LocalFocusManager.current
+    return { if (contexto.conLector()) scope.launch { pide.vuelve(foco) } else pide.requestFocus() }
+}
+
+/** TalkBack lee [aviso] una vez, un segundo después de la última cifra. */
+@Composable
+private fun LeeAlDejarDeEscribir(escrito: String, aviso: AvisoDeCampo?) {
+    val vista = LocalView.current
+    val lectura = remember { LecturaDelAviso(aviso?.leido) }
+    LaunchedEffect(escrito, aviso?.leido) {
+        // Una región viva leería el aviso con cada cifra.
+        @Suppress("DEPRECATION")
+        lectura.mira(aviso?.leido) { vista.announceForAccessibility(it) }
+    }
+}
+
+/** Con [activo], la pantalla sube lo justo para que se vea todo, también mientras crece o sale el teclado. */
+@Composable
+private fun Modifier.seVeEntero(activo: Boolean): Modifier {
+    val sitio = remember { BringIntoViewRequester() }
+    var alto by remember { mutableIntStateOf(0) }
+    val teclado = WindowInsets.ime
+    val densidad = LocalDensity.current
+    if (activo) {
+        LaunchedEffect(teclado, densidad) {
+            snapshotFlow { alto to teclado.getBottom(densidad) }.collectLatest {
+                // Lo de alrededor se coloca en este fotograma.
+                withFrameNanos {}
+                sitio.bringIntoView()
+            }
+        }
+    }
+    return onSizeChanged { alto = it.height }.bringIntoViewRequester(sitio)
 }

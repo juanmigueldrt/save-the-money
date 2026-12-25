@@ -1,0 +1,23 @@
+{
+  "_source": "Worked out by hand from the table in ORC-502. What is owed on a credit card or a loan is written as a negative amount; without the minus it counts as money in favour, and the app warns without blocking the save. kind: the account kind; text: what is typed in the field; inFavor: the amount in the warning, in minor units (null: no warning); withMinus: what the button leaves in the field, which must read back as -inFavor.",
+  "cases": [
+    {"name": "Tarjeta, 300", "kind": "credit_card", "text": "300", "inFavor": 30000, "withMinus": "−300,00"},
+    {"name": "Préstamo, 300", "kind": "loan", "text": "300", "inFavor": 30000, "withMinus": "−300,00"},
+    {"name": "Escrito como cuenta", "kind": "credit_card", "text": "100+200", "inFavor": 30000, "withMinus": "−300,00"},
+    {"name": "Con el punto de los miles", "kind": "credit_card", "text": "1.900", "inFavor": 190000, "withMinus": "−1.900,00"},
+    {"name": "Millones y céntimos", "kind": "loan", "text": "1234567,89", "inFavor": 123456789, "withMinus": "−1.234.567,89"},
+    {"name": "El menos delante", "kind": "credit_card", "text": "−300", "inFavor": null, "withMinus": null},
+    {"name": "El guion delante", "kind": "credit_card", "text": "-300", "inFavor": null, "withMinus": null},
+    {"name": "El menos detrás", "kind": "credit_card", "text": "300−", "inFavor": null, "withMinus": null},
+    {"name": "Cero", "kind": "credit_card", "text": "0", "inFavor": null, "withMinus": null},
+    {"name": "Vacío", "kind": "credit_card", "text": "", "inFavor": null, "withMinus": null},
+    {"name": "Una cuenta que da negativo", "kind": "credit_card", "text": "100−400", "inFavor": null, "withMinus": null},
+    {"name": "Una cuenta sin acabar", "kind": "credit_card", "text": "100+", "inFavor": null, "withMinus": null},
+    {"name": "No es un importe", "kind": "credit_card", "text": "3,0,0", "inFavor": null, "withMinus": null},
+    {"name": "Cuenta corriente", "kind": "checking", "text": "300", "inFavor": null, "withMinus": null},
+    {"name": "Ahorro", "kind": "savings", "text": "300", "inFavor": null, "withMinus": null},
+    {"name": "Efectivo", "kind": "cash", "text": "300", "inFavor": null, "withMinus": null},
+    {"name": "Inversión", "kind": "investment", "text": "300", "inFavor": null, "withMinus": null},
+    {"name": "Otra", "kind": "other", "text": "300", "inFavor": null, "withMinus": null}
+  ]
+}

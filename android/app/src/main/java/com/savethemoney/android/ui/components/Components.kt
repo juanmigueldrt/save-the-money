@@ -73,6 +73,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -796,7 +797,7 @@ private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboar
  */
 @Composable
 fun Calculadora(value: String, onValueChange: (String) -> Unit, teclas: Boolean) {
-    val conCuenta = AmountExpression.hasOperation(value)
+    val conCuenta = AmountExpression.showsResult(value)
     val resultado = if (conCuenta) AmountExpression.evaluate(value) else null
     if (conCuenta) {
         Supporting(resultado?.let { "= " + Money.format(it, options = Money.Display.Standard) } ?: stringResource(R.string.calculadora_la_cuenta_no_esta_completa), resultado == null)
@@ -846,10 +847,8 @@ internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null):
         if (!error) return@LaunchedEffect
         sitio.bringIntoView()
         if (pide != null && intento && contexto.conLector()) {
-            // Al pulsar «Guardar» el campo puede seguir con el foco del teclado: hay que soltarlo, y que se note, para que TalkBack vuelva.
-            foco.clearFocus()
-            delay(SUELTA_FOCO_MS)
-            pide.requestFocus()
+            // Al pulsar «Guardar» el campo puede seguir con el foco del teclado.
+            pide.vuelve(foco)
         }
     }
     return bringIntoViewRequester(sitio)
@@ -858,8 +857,15 @@ internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null):
 /** Compose avisa a TalkBack de los cambios cada 100 ms: soltar y volver a coger el foco antes no se notaría. */
 private const val SUELTA_FOCO_MS = 200L
 
+/** Lleva el foco de TalkBack al campo, aunque ya tenga el del teclado: hay que soltarlo, y que se note, para que vuelva. */
+internal suspend fun FocusRequester.vuelve(foco: FocusManager) {
+    foco.clearFocus()
+    delay(SUELTA_FOCO_MS)
+    requestFocus()
+}
+
 /** Si hay un lector de pantalla con el que se explora tocando, como TalkBack. */
-private fun Context.conLector() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+internal fun Context.conLector() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
 /** El campo está mal, por [motivo]: TalkBack lo dice al llegar a él. */
 internal fun SemanticsPropertyReceiver.campoMal(motivo: String?) {

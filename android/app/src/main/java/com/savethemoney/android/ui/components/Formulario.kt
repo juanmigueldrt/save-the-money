@@ -52,10 +52,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.AvisoDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
@@ -71,6 +73,7 @@ import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.esqueletoVisible
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -309,6 +312,27 @@ fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(titulo, style = StmType.cuerpoFuerte, color = color)
             if (detalle != null) Text(detalle, style = StmType.detalle, color = t.texto)
+        }
+    }
+}
+
+/** El [aviso] de un campo, debajo de él, con su botón. No se lee solo: lo hace el campo al dejar de escribir. */
+@Composable
+internal fun AvisoDelCampo(aviso: AvisoDeCampo, onAccion: () -> Unit) {
+    val t = Stm.tokens
+    Row(
+        Modifier.padding(top = 6.dp).fillMaxWidth().clip(StmShapes.interior).background(t.acentoSuave).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        StmIcon(Iconos.triangleAlert, t.texto, size = 20.dp)
+        Column(Modifier.weight(1f)) {
+            Column(Modifier.clearAndSetSemantics { contentDescription = aviso.leido }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(aviso.titulo, style = StmType.cuerpoFuerte, color = t.texto)
+                Text(aviso.detalle, style = StmType.detalle, color = t.texto)
+            }
+            Box(Modifier.heightIn(min = Dimens.zonaTactil).tap(onClick = onAccion), contentAlignment = Alignment.CenterStart) {
+                Text(aviso.accion, style = StmType.cuerpoFuerte, color = t.texto, textDecoration = TextDecoration.Underline)
+            }
         }
     }
 }

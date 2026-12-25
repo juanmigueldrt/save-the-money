@@ -35,12 +35,14 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.monthEndBalances
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.CampoDeSaldo
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.avisoDeDeuda
 import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
@@ -61,6 +63,7 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.eligeOpcion
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.frases
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
@@ -270,7 +273,10 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
         cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: cerrar
         FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.format(actual)) }
-        CampoNombre(stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, action.falta("saldo", real), foco = true, dinero = true, cuentas = true)
+        CampoNombre(
+            stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, action.falta("saldo", real), foco = true, dinero = true, cuentas = true,
+            aviso = avisoDeDeuda(CampoDeSaldo.Real, account.kind, real, resources.frases()),
+        )
         if (diferencia != null) FilaDato(stringResource(R.string.cuenta_ajuste), lado = 0.dp) { Importe(diferencia) }
         Ayuda(stringResource(R.string.cuenta_se_apunta_un_movimiento_ajuste_de))
         FalloDe(action)
