@@ -160,33 +160,30 @@ tipo_de_clave() {
     print $j =~ /"role"\s*:\s*"anon"/ ? "publicable\n" : $j =~ /"role"\s*:\s*"service_role"/ ? "secreta\n" : "desconocida\n";'
 }
 
-comprobar_nube() { # url clave de-dónde
-  local url=$1 tipo host
+# Qué impide usar esta URL y esta clave en la app instalada; nada si valen. Devuelve 2 si la clave es la secreta.
+problema_nube() { # url clave
+  local url=$1 host
+  case $(tipo_de_clave "$2") in
+    secreta) echo "la clave es la secreta (service_role), y esa nunca va en una app"; return 2 ;;
+  esac
   case $url in
-    '') parar "La URL de Supabase está vacía ($3). Sin ella la app no se conecta a tu cuenta, y no se hace a escondidas una app de demostración." ;;
+    '') echo "la URL de Supabase está vacía"; return 1 ;;
     https://*) ;;
-    *) parar "La URL de Supabase ($3) no empieza por https://. La app sólo funciona con la de tu proyecto en la nube." ;;
+    *) echo "la URL de Supabase ($url) no empieza por https://"; return 1 ;;
   esac
   host=${url#https://}
   host=${host%%[/:]*}
   case $host in
     localhost | *.local | 127.* | 0.0.0.0 | 10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | \[* | '')
-      parar "La URL de Supabase ($3) es la de un servidor de este ordenador o de tu red, no la de la nube.
-La app instalada no podría conectarse: pon la de tu proyecto, https://<algo>.supabase.co." ;;
+      echo "la URL de Supabase ($url) es la de un servidor de este ordenador o de tu red, no la de la nube"; return 1 ;;
   esac
-  [ -n "$2" ] || parar "Falta la clave publicable de Supabase ($3). Sin ella la app arrancaría en modo demostración."
-  tipo=$(tipo_de_clave "$2")
-  case $tipo in
-    publicable) ;;
-    secreta) parar "La clave ($3) es la secreta (service_role). Esa nunca va en una app: quítala de ahí y usa la publicable
-(Supabase > Project Settings > API Keys, la «publishable» o la «anon»)." ;;
-    *) parar "La clave ($3) no parece la publicable de Supabase. Cópiala de Project Settings > API Keys («publishable» o «anon»)." ;;
-  esac
+  [ -n "$2" ] || { echo "falta la clave publicable de Supabase, y sin ella la app arrancaría en modo demostración"; return 1; }
+  [ "$(tipo_de_clave "$2")" = publicable ] || { echo "la clave no parece la publicable de Supabase"; return 1; }
 }
 
 # Deja en URL, CLAVE, LOGO, IDENTIFICADOR_SUYO y EQUIPO_SUYO lo que diga su copia de trabajo, lo guardado o lo que conteste.
 leer_nube() {
-  local copia=${1:-} archivo='' de url clave
+  local copia=${1:-} archivo='' url clave problema codigo
   if [ -z "$copia" ]; then
     # Si lo ejecuta desde su copia del proyecto. La carpeta personal puede ser un repositorio: se mira que sea este.
     copia=$(git rev-parse --show-toplevel 2>/dev/null)
@@ -203,41 +200,58 @@ leer_nube() {
     [ -e "$copia/Config/Secrets.xcconfig" ] && archivo="$copia/Config/Secrets.xcconfig"
   fi
 
+  # De su archivo se conservan siempre el identificador, el equipo y el logo. Nunca se cambia.
   if [ -n "$archivo" ]; then
-    de="Config/Secrets.xcconfig de tu copia"
-    url=$(valor "$archivo" SUPABASE_URL) clave=$(valor "$archivo" SUPABASE_ANON_KEY)
-    es_relleno "$url" && url=''
-    es_relleno "$clave" && clave=''
     LOGO=$(valor "$archivo" LOGO_DEV_TOKEN)
     IDENTIFICADOR_SUYO=$(valor "$archivo" STM_BUNDLE_ID)
     EQUIPO_SUYO=$(valor "$archivo" DEVELOPMENT_TEAM)
-  elif [ -e "$GUARDADO" ]; then
-    de="lo que contestaste la otra vez"
+    url=$(valor "$archivo" SUPABASE_URL) clave=$(valor "$archivo" SUPABASE_ANON_KEY)
+    es_relleno "$url" && url=''
+    es_relleno "$clave" && clave=''
+    codigo=0
+    problema=$(problema_nube "${url%/}" "$clave") || codigo=$?
+    [ "$codigo" != 2 ] || parar "En tu Config/Secrets.xcconfig, $problema: quítala de ahí y usa la publicable
+(Supabase > Project Settings > API Keys, la «publishable» o la «anon»)."
+    if [ "$codigo" = 0 ]; then
+      usar_nube "$url" "$clave" "Config/Secrets.xcconfig de tu copia"
+      return
+    fi
+    decir "Tu Config/Secrets.xcconfig vale para desarrollar, pero no para instalar: $problema. No se toca."
+  fi
+  if [ -e "$GUARDADO" ]; then
     url=$(valor "$GUARDADO" SUPABASE_URL) clave=$(valor "$GUARDADO" SUPABASE_ANON_KEY)
-  else
-    de="lo que has contestado"
-    decir "No hay Config/Secrets.xcconfig. Hacen falta dos datos de tu proyecto de Supabase (Project Settings > API Keys)."
-    decir "Nunca la clave secreta (service_role)."
-    printf 'URL del proyecto (https://….supabase.co): '
-    read -r url || url=''
-    printf 'Clave publicable («publishable» o «anon»; no se ve al pegarla): '
-    read -rs clave || clave=''
-    echo
-    url=$(echo "$url" | tr -d '[:space:]') clave=$(echo "$clave" | tr -d '[:space:]')
+    if problema=$(problema_nube "$url" "$clave"); then
+      usar_nube "$url" "$clave" "lo que contestaste la otra vez"
+      return
+    fi
+    decir "Lo que contestaste la otra vez ya no vale: $problema."
   fi
+
+  decir "Hacen falta dos datos de tu proyecto de Supabase en la nube (Project Settings > API Keys). Nunca la clave secreta (service_role)."
+  printf 'URL del proyecto (https://….supabase.co): '
+  read -r url || url=''
+  printf 'Clave publicable («publishable» o «anon»; no se ve al pegarla): '
+  read -rs clave || clave=''
+  echo
+  url=$(echo "$url" | tr -d '[:space:]') clave=$(echo "$clave" | tr -d '[:space:]')
   url=${url%/}
-  comprobar_nube "$url" "$clave" "$de"
-  URL=$url CLAVE=$clave
-  case ${LOGO:-} in pk_*) ;; *) LOGO='' ;; esac
-  if [ "$de" = "lo que has contestado" ]; then
-    (umask 077 && printf 'SUPABASE_URL = %s\nSUPABASE_ANON_KEY = %s\n' "$(echo "$URL" | sed 's|//|/$()/|')" "$CLAVE" >"$GUARDADO")
+  if ! problema=$(problema_nube "$url" "$clave"); then
+    parar "Con lo que has contestado, $problema. Sin la URL y la clave publicable de tu proyecto en la nube, la app no se conecta a tu cuenta, y no se hace a escondidas una app de demostración."
   fi
-  decir "Nube: $URL ($de)."
+  (umask 077 && printf 'SUPABASE_URL = %s\nSUPABASE_ANON_KEY = %s\n' "$(echo "$url" | sed 's|//|/$()/|')" "$clave" >"$GUARDADO")
+  usar_nube "$url" "$clave" "lo que has contestado, guardado para la próxima vez"
+}
+
+usar_nube() { # url clave de-dónde
+  URL=${1%/} CLAVE=$2
+  case ${LOGO:-} in pk_*) ;; *) LOGO='' ;; esac
+  decir "Nube: $URL ($3)."
 }
 
 # --- Equipo de Apple e identificador --------------------------------------
 
-# Las cuentas que Xcode tiene puestas: «equipo gratis|pago|? nombre» por línea.
+# Las cuentas que Xcode tiene puestas: «equipo gratis|pago|? nombre» por línea. «?»: no se sabe de qué tipo es.
+# No está comprobado dónde las guarda Xcode 16; si no las encuentra, elegir_equipo busca el equipo por otros sitios.
 equipos() {
   defaults export com.apple.dt.Xcode - 2>/dev/null | perl -0777 -ne '
     my %visto;
@@ -245,26 +259,45 @@ equipos() {
       my $d = $1;
       my ($id) = $d =~ /<key>teamID<\/key>\s*<string>([^<]+)</ or next;
       my ($nombre) = $d =~ /<key>teamName<\/key>\s*<string>([^<]*)</;
-      my $tipo = $d =~ /<key>isFreeProvisioningTeam<\/key>\s*<true\/>/ ? "gratis"
-        : $d =~ /<key>isFreeProvisioningTeam<\/key>\s*<false\/>/ ? "pago" : "?";
+      my ($tipo_equipo) = $d =~ /<key>teamType<\/key>\s*<string>([^<]*)</;
+      my $tipo = $d =~ /<key>isFreeProvisioningTeam<\/key>\s*(?:<true\/>|<integer>\s*1\s*<\/integer>)/ ? "gratis"
+        : $d =~ /<key>isFreeProvisioningTeam<\/key>\s*(?:<false\/>|<integer>\s*0\s*<\/integer>)/ ? "pago"
+        : ($nombre // "") =~ /\(Personal Team\)/ ? "gratis"
+        : ($tipo_equipo // "") =~ /Company|Organi[sz]ation|In-House|Enterprise/i ? "pago"
+        : "?";
       print "$id $tipo ", ($nombre // ""), "\n" unless $visto{$id}++;
     }'
 }
 
+# El equipo (OU) del primer certificado «Apple Development» del llavero.
+equipo_del_llavero() {
+  security find-certificate -a -c 'Apple Development' -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null |
+    sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p' | head -n 1
+}
+
+# Por orden: la lista de Xcode, el DEVELOPMENT_TEAM de su Secrets.xcconfig y el certificado del llavero.
+# CUENTA: gratis, pago, desconocida (hay equipo, pero no se sabe de qué tipo) o ninguna.
 elegir_equipo() {
   local lista linea
   lista=$(equipos)
-  EQUIPO='' CUENTA=ninguna NOMBRE_EQUIPO=''
-  [ -n "$lista" ] || return 0
-  if ! es_relleno "${EQUIPO_SUYO:-}" && linea=$(echo "$lista" | grep "^$EQUIPO_SUYO "); then
-    :
-  elif ! linea=$(echo "$lista" | grep -m 1 ' pago '); then
-    linea=$(echo "$lista" | head -n 1)
+  EQUIPO='' CUENTA=ninguna NOMBRE_EQUIPO='' DE_DONDE=''
+  if [ -n "$lista" ]; then
+    if ! es_relleno "${EQUIPO_SUYO:-}" && linea=$(echo "$lista" | grep "^$EQUIPO_SUYO "); then
+      :
+    elif ! linea=$(echo "$lista" | grep -m 1 ' pago '); then
+      linea=$(echo "$lista" | head -n 1)
+    fi
+    EQUIPO=$(echo "$linea" | cut -d ' ' -f 1)
+    CUENTA=$(echo "$linea" | cut -d ' ' -f 2)
+    NOMBRE_EQUIPO=$(echo "$linea" | cut -d ' ' -f 3-)
+    DE_DONDE='las cuentas de Xcode'
+    [ "$CUENTA" != '?' ] || CUENTA=desconocida
+  elif ! es_relleno "${EQUIPO_SUYO:-}"; then
+    EQUIPO=$EQUIPO_SUYO CUENTA=desconocida DE_DONDE='tu Config/Secrets.xcconfig'
+  elif EQUIPO=$(equipo_del_llavero) && [ -n "$EQUIPO" ]; then
+    CUENTA=desconocida DE_DONDE='tu certificado «Apple Development» del llavero'
   fi
-  EQUIPO=$(echo "$linea" | cut -d ' ' -f 1)
-  CUENTA=$(echo "$linea" | cut -d ' ' -f 2)
-  NOMBRE_EQUIPO=$(echo "$linea" | cut -d ' ' -f 3-)
-  [ "$CUENTA" != '?' ] || CUENTA=pago # se intenta lo de pago; si no puede, sale lo de la gratuita
+  case $EQUIPO in *[!A-Za-z0-9]*) parar "El equipo de Apple «$EQUIPO» no vale: son 10 letras y números." ;; esac
 }
 
 # Siempre el mismo identificador, para que cada versión se instale encima de la anterior.
@@ -394,7 +427,7 @@ hacer_mac() {
   [ -n "$app" ] || { MAC_NOTA="Xcode no ha dejado la app en el archivo"; return 1; }
 
   # Con Developer ID (sólo cuenta de pago), se exporta firmada para fuera de la App Store.
-  if [ "$CUENTA" = pago ]; then
+  if [ "$CUENTA" = pago ] || [ "$CUENTA" = desconocida ]; then
     opciones_de_exportar developer-id "$ARCHIVOS/mac-opciones.plist"
     if paso 'Firmar con Developer ID' xcodebuild -exportArchive -archivePath "$ARCHIVOS/mac.xcarchive" \
       -exportPath "$ARCHIVOS/mac-exportada" -exportOptionsPlist "$ARCHIVOS/mac-opciones.plist" -allowProvisioningUpdates; then
@@ -457,7 +490,7 @@ hacer_iphone() {
   local destino='generic/platform=iOS' registro='' metodos metodo ipa
   IPA='' IPHONE_NOTA='' INSTALADA=''
   if [ -z "$EQUIPO" ]; then
-    IPHONE_NOTA="Xcode no tiene ninguna cuenta de Apple, y sin ella no se puede firmar una app de iPhone"
+    IPHONE_NOTA="no encuentro ninguna cuenta de Apple en Xcode, y sin ella no se puede firmar una app de iPhone"
     return 1
   fi
   IPHONE=$(iphone_conectado)
@@ -479,7 +512,10 @@ hacer_iphone() {
     return 1
   fi
 
-  if [ "$CUENTA" = pago ]; then metodos='release-testing debugging'; else metodos=debugging; fi
+  case $CUENTA in
+    gratis) metodos=debugging ;;
+    *) metodos='release-testing debugging' ;;
+  esac
   for metodo in $metodos; do
     opciones_de_exportar "$metodo" "$ARCHIVOS/iphone-$metodo.plist"
     if paso "Exportar el IPA ($metodo)" xcodebuild -exportArchive -archivePath "$ARCHIVOS/iphone.xcarchive" \
@@ -497,8 +533,8 @@ hacer_iphone() {
     fi
   fi
 
-  # Con la cuenta gratuita, o si no hay IPA, se instala directamente en el iPhone conectado.
-  if [ -n "$IPHONE" ] && { [ "$CUENTA" = gratis ] || [ -z "$IPA" ]; }; then
+  # Con la cuenta gratuita, o si no se sabe cuál es, o si no hay IPA, se instala directamente en el iPhone conectado.
+  if [ -n "$IPHONE" ] && { [ "$CUENTA" != pago ] || [ -z "$IPA" ]; }; then
     if paso 'Instalar en el iPhone' xcrun devicectl device install app --device "$(echo "$IPHONE" | cut -d ' ' -f 2)" "$(app_de iphone)"; then
       INSTALADA=$(echo "$IPHONE" | cut -d ' ' -f 3-)
     else
@@ -507,6 +543,19 @@ hacer_iphone() {
     fi
   fi
   [ -n "$IPA" ]
+}
+
+# Cuándo caduca la firma, leído del perfil que va dentro: «DD/MM/AAAA». Vacío si no se puede leer.
+caducidad() { # app | ipa
+  local perfil="$ARCHIVOS/perfil.mobileprovision"
+  rm -f "$perfil"
+  case $1 in
+    *.ipa) unzip -p "$1" 'Payload/*.app/embedded.mobileprovision' >"$perfil" 2>/dev/null ;;
+    *) cp "$1/embedded.mobileprovision" "$perfil" 2>/dev/null ;;
+  esac
+  [ -s "$perfil" ] || return 0
+  security cms -D -i "$perfil" 2>/dev/null | tr -d '\n\t' |
+    sed -n 's|.*<key>ExpirationDate</key> *<date>\([0-9]\{4\}\)-\([0-9]\{2\}\)-\([0-9]\{2\}\)T.*|\3/\2/\1|p'
 }
 
 # --- Entregar -------------------------------------------------------------
@@ -539,16 +588,28 @@ contar_mac() {
 }
 
 contar_iphone() {
+  local fecha='' caduca=''
+  [ -z "$IPA" ] || fecha=$(caducidad "$IPA")
+  [ -n "$fecha" ] || [ -z "$INSTALADA" ] || fecha=$(caducidad "$(app_de iphone)")
+  [ -z "$fecha" ] || caduca=" Esta firma caduca el $fecha."
   case $CUENTA in
     gratis)
-      decir "iPhone (cuenta gratuita de Apple): la app dura 7 días desde que se firma. Después no abre; los datos siguen"
+      decir "iPhone (cuenta gratuita de Apple): la app dura 7 días desde que se firma.$caduca Después no abre; los datos siguen"
       decir "  en la nube y en el iPhone. Para renovarla, conecta el iPhone por cable y vuelve a ejecutar esto: se instala encima."
       decir "  La cuenta gratuita deja 3 apps tuyas por iPhone. La app no usa nada que esa cuenta no permita."
       ;;
-    pago) decir "iPhone (cuenta de pago): el IPA se instala en los dispositivos dados de alta en tu equipo, durante un año." ;;
+    pago) decir "iPhone (cuenta de pago): el IPA se instala en los dispositivos dados de alta en tu equipo, durante un año.$caduca" ;;
+    desconocida)
+      decir "iPhone (equipo $EQUIPO, de $DE_DONDE): no sé si tu cuenta de Apple es la gratuita o la de pago."
+      if [ -n "$fecha" ]; then
+        decir "  La firma caduca el $fecha: ese día la app deja de abrir. Para renovarla, conecta el iPhone y vuelve a ejecutar esto."
+      else
+        decir "  No he podido leer cuándo caduca la firma: con la cuenta gratuita, a los 7 días; con la de pago, al año."
+      fi
+      ;;
     ninguna)
-      decir "iPhone: no hay IPA porque Xcode no tiene ninguna cuenta de Apple. Para tenerlo, una vez:"
-      decir "  1. Abre Xcode > Ajustes > Cuentas, pulsa + y entra con tu Apple ID (vale la gratuita)."
+      decir "iPhone: no hay IPA porque no encuentro ninguna cuenta de Apple en Xcode. Para tenerlo, una vez:"
+      decir "  1. Abre Xcode > Ajustes > Cuentas. Si no está tu Apple ID, pulsa + y entra con él (vale la gratuita)."
       decir "  2. Conecta el iPhone por cable, desbloquéalo y, si pregunta, pulsa «Confiar» en este ordenador."
       decir "  3. Vuelve a ejecutar esto con el iPhone conectado."
       return
@@ -583,7 +644,8 @@ main() {
   case $CUENTA in
     gratis) decir "Cuenta de Apple: gratuita, equipo $EQUIPO${NOMBRE_EQUIPO:+ ($NOMBRE_EQUIPO)}." ;;
     pago) decir "Cuenta de Apple: de pago, equipo $EQUIPO${NOMBRE_EQUIPO:+ ($NOMBRE_EQUIPO)}." ;;
-    ninguna) decir "Cuenta de Apple: Xcode no tiene ninguna." ;;
+    desconocida) decir "Cuenta de Apple: equipo $EQUIPO, de $DE_DONDE; no sé si es la gratuita o la de pago." ;;
+    ninguna) decir "Cuenta de Apple: no encuentro ninguna en Xcode." ;;
   esac
   decir "Identificador de la app: $IDENTIFICADOR."
 

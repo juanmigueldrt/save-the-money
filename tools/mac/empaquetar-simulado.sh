@@ -3,7 +3,7 @@
 # Uso: tools/mac/empaquetar-simulado.sh [grupo]
 # Sin grupo, los ejecuta todos a la vez. Con BASH_PRUEBA=<ruta> se usa otro bash, p. ej. el 3.2.
 set -u
-grupos='gratis gratis-exporta gratis-sin-iphone pago pago-sin-notario sin-cuenta preguntas nube espacio
+grupos='gratis gratis-exporta gratis-sin-iphone pago pago-sin-notario sin-cuenta tipos sin-preferencias preguntas nube espacio
   cortes cortes-pago corte-en-seco candado casa'
 
 if [ $# = 0 ]; then
@@ -62,7 +62,16 @@ case $1 in
   -license | -checkFirstLaunchStatus) exit 0 ;;
 esac
 echo "xcodebuild $*" >>"$S/ejecutado"
-cuenta=$(cat "$S/cuenta")
+# La cuenta de verdad; «$S/cuenta» también dice cómo la guarda Xcode en sus preferencias.
+case $(cat "$S/cuenta") in
+  gratis*) cuenta=gratis ;;
+  pago* | empresa) cuenta=pago ;;
+  desconocida) cuenta=$(cat "$S/real" 2>/dev/null || echo gratis) ;;
+  *) cuenta=ninguna ;;
+esac
+perfil() { # caducidad → perfil simulado, sin firmar
+  printf '<plist><dict>\n\t<key>ExpirationDate</key>\n\t<date>%sT10:00:00Z</date>\n</dict></plist>\n' "$1"
+}
 argumento() { local a; for a in "$@"; do [ "$siguiente" = 1 ] && { echo "$a"; return; }; [ "$a" = "$buscado" ] && siguiente=1; done; }
 buscado=-archivePath siguiente=0; archivo=$(argumento "$@")
 if [ "$1" = archive ]; then
@@ -80,6 +89,10 @@ if [ "$1" = archive ]; then
   fi
   mkdir -p "$archivo/Products/Applications/SaveTheMoney.app"
   echo "$firma" >"$archivo/Products/Applications/SaveTheMoney.app/firma"
+  if [ "$que" = iphone ]; then
+    case $cuenta in gratis) caduca=2027-01-01 ;; *) caduca=2027-12-25 ;; esac
+    perfil "$caduca" >"$archivo/Products/Applications/SaveTheMoney.app/embedded.mobileprovision"
+  fi
   exit 0
 fi
 if [ "$1" = -exportArchive ]; then
@@ -90,11 +103,12 @@ if [ "$1" = -exportArchive ]; then
     'developer-id pago')
       [ ! -e "$S/sin-developer-id" ] || { echo 'error: exportArchive: No signing certificate "Developer ID Application" found'; exit 70; }
       mkdir -p "$destino/SaveTheMoney.app"; echo developer-id >"$destino/SaveTheMoney.app/firma" ;;
-    'release-testing pago' | 'debugging pago') lento exportar; mkdir -p "$destino"; echo ipa >"$destino/SaveTheMoney.ipa" ;;
+    'release-testing pago' | 'debugging pago')
+      lento exportar; mkdir -p "$destino"; echo ipa >"$destino/SaveTheMoney.ipa"; perfil 2027-12-20 >"$destino/SaveTheMoney.ipa.perfil" ;;
     'debugging gratis')
       lento exportar
       [ -e "$S/gratis-exporta" ] || { echo 'error: exportArchive: Personal development teams do not support the Development distribution method.'; exit 70; }
-      mkdir -p "$destino"; echo ipa >"$destino/SaveTheMoney.ipa" ;;
+      mkdir -p "$destino"; echo ipa >"$destino/SaveTheMoney.ipa"; perfil 2027-01-02 >"$destino/SaveTheMoney.ipa.perfil" ;;
     *) echo "error: exportArchive: método $metodo con cuenta $cuenta"; exit 70 ;;
   esac
   exit 0
@@ -125,10 +139,17 @@ cat >"$S/bin/defaults" <<'DEFAULTS'
 #!/bin/sh
 # Lo que guarda Xcode de las cuentas, con datos inventados.
 equipo() { printf '<dict><key>isFreeProvisioningTeam</key><%s/><key>teamID</key><string>%s</string><key>teamName</key><string>Persona Inventada</string><key>teamType</key><string>Individual</string></dict>' "$1" "$2"; }
+sin_tipo() { printf '<dict><key>teamID</key><string>%s</string><key>teamName</key><string>%s</string><key>teamType</key><string>%s</string></dict>' "$1" "$2" "$3"; }
+entero() { printf '<dict><key>isFreeProvisioningTeam</key><integer>%s</integer><key>teamID</key><string>%s</string><key>teamName</key><string>Persona Inventada</string></dict>' "$1" "$2"; }
 printf '<?xml version="1.0"?><plist version="1.0"><dict><key>Otra</key><data>AAAA</data><key>IDEProvisioningTeamByIdentifier</key><dict><key>x</key><array>'
-case $(cat "$S/cuenta") in
+[ -e "$S/sin-preferencias" ] || case $(cat "$S/cuenta") in
   gratis) equipo true GRATIS1234 ;;
   pago) equipo true GRATIS1234; equipo false PAGO123456 ;;
+  gratis-entero) entero 1 GRATIS1234 ;;
+  pago-entero) entero 0 PAGO123456 ;;
+  gratis-nombre) sin_tipo GRATIS1234 'Persona Inventada (Personal Team)' Individual ;;
+  empresa) sin_tipo PAGO123456 'Empresa Inventada' Company/Organization ;;
+  desconocida) sin_tipo OTRO123456 'Persona Inventada' Individual ;;
 esac
 printf '</array></dict></dict></plist>\n'
 DEFAULTS
@@ -143,6 +164,20 @@ if [ "$1" = -dvv ]; then
 fi
 exit 0
 CODESIGN
+cat >"$S/bin/security" <<'SECURITY'
+#!/bin/sh
+case $1 in
+  cms) cat "$4" ;;
+  find-certificate) [ -e "$S/certificado" ] && printf -- '-----BEGIN CERTIFICATE-----\nINVENTADO\n-----END CERTIFICATE-----\n' ;;
+esac
+exit 0
+SECURITY
+cat >"$S/bin/openssl" <<'OPENSSL'
+#!/bin/sh
+grep -q INVENTADO || exit 1
+echo 'subject=UID = XXXXXXXXXX, CN = Apple Development: Persona Inventada (XXXXXXXXXX), OU = LLAVERO123, O = Persona Inventada, C = ES'
+OPENSSL
+printf '#!/bin/sh\n[ "$1" = -p ] && cat "$2.perfil"\n' >"$S/bin/unzip"
 cat >"$S/bin/hdiutil" <<'HDIUTIL'
 #!/bin/sh
 lento dmg
@@ -182,8 +217,9 @@ git -C "$tmp/github" add -A && git -C "$tmp/github" commit -qm main
 copia="$HOME/Proyectos/save-the-money"
 mkdir -p "$copia/Config"
 cp "$tmp/github/project.yml" "$copia/"
-secretos() { # url clave [identificador] [equipo]
+secretos() { # url clave [identificador] [equipo] [logo]
   {
+    echo "LOGO_DEV_TOKEN = ${5:-}"
     echo '// Mis ajustes'
     echo "SUPABASE_URL = $(echo "$1" | sed 's|//|/$()/|')"
     echo "SUPABASE_ANON_KEY = $2 // la publicable"
@@ -317,8 +353,8 @@ sin-cuenta() {
   es "sin cuenta: sale el DMG" "0 sí" "$codigo $(tiene "$salida/Save the Money 0.3.0 (1).dmg" sin-identidad)"
   es "firma sin identidad" sí "$(tiene "$S/ejecutado" 'CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=')"
   es "no compila para iPhone" no "$(tiene "$S/ejecutado" 'generic/platform=iOS\|platform=iOS,')"
-  es "dice los pasos" sí "$(tiene "$S/salida" 'Xcode > Ajustes > Cuentas, pulsa +')"
-  es "última línea" sí "$(ultima | grep -q 'NO sale el IPA: Xcode no tiene ninguna cuenta' && echo sí || echo no)"
+  es "dice los pasos" sí "$(tiene "$S/salida" 'Xcode > Ajustes > Cuentas. Si no está tu Apple ID, pulsa +')"
+  es "última línea" sí "$(ultima | grep -q 'NO sale el IPA: no encuentro ninguna cuenta de Apple en Xcode' && echo sí || echo no)"
 }
 
 preguntas() {
@@ -335,24 +371,91 @@ preguntas() {
   nada_hecho "contesta una URL local"
   rm -f "$trabajo/Secrets.xcconfig"; limpiar; empaquetar </dev/null
   nada_hecho "no contesta nada"
-  es "y dice que está vacía" sí "$(tiene "$S/salida" 'URL de Supabase está vacía')"
+  es "y dice que está vacía" sí "$(tiene "$S/salida" 'la URL de Supabase está vacía')"
 }
 
 nube() {
-  probar_mal() { # nombre url clave texto
-    secretos "$2" "$3"; limpiar; empaquetar "$copia"
+  # Con la clave secreta, para siempre.
+  probar_mal() { # nombre clave
+    secretos "$URL_NUBE" "$2"; limpiar; empaquetar "$copia" </dev/null
     nada_hecho "$1"
-    es "$1: dice por qué" sí "$(tiene "$S/salida" "$4")"
+    es "$1: dice por qué" sí "$(tiene "$S/salida" 'es la secreta (service_role)')"
     sin_claves "$1"
   }
-  probar_mal "URL local" 'http://127.0.0.1:54321' "$CLAVE_ANON" 'no empieza por https'
-  probar_mal "URL de la red de casa" 'https://192.168.1.20:54321' "$CLAVE_ANON" 'de tu red'
-  probar_mal "URL localhost" 'https://localhost' "$CLAVE_ANON" 'de tu red'
-  probar_mal "URL de ejemplo" 'https://TU-PROYECTO.supabase.co' "$CLAVE_ANON" 'está vacía'
-  probar_mal "sin clave" "$URL_NUBE" 'pega-aqui-la-clave-anon' 'modo demostración'
-  probar_mal "clave service_role" "$URL_NUBE" "$CLAVE_SERVICIO" 'service_role'
-  probar_mal "clave secreta nueva" "$URL_NUBE" "$CLAVE_SECRETA" 'service_role'
-  probar_mal "clave rara" "$URL_NUBE" 'otra-cosa' 'no parece la publicable'
+  probar_mal "clave service_role" "$CLAVE_SERVICIO"
+  probar_mal "clave secreta nueva" "$CLAVE_SECRETA"
+
+  # La de desarrollo no sirve para instalar: pregunta, guarda y conserva lo demás de su archivo.
+  probar_local() { # nombre url clave motivo
+    rm -f "$trabajo/Secrets.xcconfig"
+    secretos "$2" "$3" com.inventada.dev TU_TEAM_ID pk_inventado
+    printf '%s\n%s\n' "$URL_NUBE" "$CLAVE_PUBLICABLE" >"$tmp/respuestas"
+    limpiar; empaquetar "$copia" <"$tmp/respuestas"
+    es "$1: sale con lo que contesta" "0 sí" "$codigo $(tiene "$S/salida" 'sale el DMG')"
+    es "$1: dice que esa no sirve para instalar, y por qué" "sí sí" \
+      "$(tiene "$S/salida" 'vale para desarrollar, pero no para instalar') $(tiene "$S/salida" "$4")"
+    es "$1: pregunta" sí "$(tiene "$S/salida" 'Clave publicable')"
+    es "$1: la app va con lo contestado" "sí sí" \
+      "$(tiene "$trabajo/repo/Config/Secrets.xcconfig" "inventado.supabase.co") $(tiene "$trabajo/repo/Config/Secrets.xcconfig" "$CLAVE_PUBLICABLE")"
+    es "$1: conserva su identificador y su logo" "STM_BUNDLE_ID = com.inventada.dev sí" \
+      "$(sort -u "$S/identificadores") $(tiene "$trabajo/repo/Config/Secrets.xcconfig" 'LOGO_DEV_TOKEN = pk_inventado')"
+    es "$1: lo guarda en su carpeta" sí "$(hay "$trabajo/Secrets.xcconfig")"
+    sin_claves "$1"
+    limpiar; empaquetar "$copia" </dev/null
+    es "$1: la vez siguiente usa lo guardado, sin preguntar" "0 no sí" \
+      "$codigo $(tiene "$S/salida" 'Clave publicable') $(tiene "$S/salida" 'lo que contestaste la otra vez')"
+  }
+  probar_local "URL local" 'http://127.0.0.1:54321' "$CLAVE_ANON" 'no empieza por https'
+  probar_local "URL de la red de casa" 'https://192.168.1.20:54321' "$CLAVE_ANON" 'de tu red'
+  probar_local "URL localhost" 'https://localhost' "$CLAVE_ANON" 'de tu red'
+  probar_local "URL vacía" '' "$CLAVE_ANON" 'está vacía'
+  probar_local "URL de ejemplo" 'https://TU-PROYECTO.supabase.co' "$CLAVE_ANON" 'está vacía'
+  probar_local "sin clave" "$URL_NUBE" 'pega-aqui-la-clave-anon' 'modo demostración'
+  probar_local "clave rara" "$URL_NUBE" 'otra-cosa' 'no parece la publicable'
+}
+
+# Cómo guarda Xcode el tipo de cuenta, y lo que pasa cuando no se sabe.
+tipos() {
+  touch "$S/iphone"
+  tipo() { # cómo-lo-guarda texto
+    echo "$1" >"$S/cuenta"; limpiar; empaquetar "$copia"
+    es "$1: $2" sí "$(tiene "$S/salida" "$2")"
+  }
+  tipo gratis-entero 'Cuenta de Apple: gratuita'
+  es "gratis-entero: dice la caducidad de la firma" sí "$(tiene "$S/salida" 'dura 7 días desde que se firma. Esta firma caduca el 01/01/2027')"
+  tipo pago-entero 'Cuenta de Apple: de pago'
+  es "pago-entero: la caducidad del IPA" sí "$(tiene "$S/salida" 'durante un año. Esta firma caduca el 20/12/2027')"
+  tipo gratis-nombre 'Cuenta de Apple: gratuita'
+  tipo empresa 'Cuenta de Apple: de pago'
+
+  # No se sabe: prueba los dos métodos, instala por cable y no afirma ni 7 días ni un año.
+  echo gratis >"$S/real"
+  tipo desconocida 'no sé si es la gratuita o la de pago'
+  es "no se sabe: prueba los dos métodos" "sí sí" "$(tiene "$S/ejecutado" 'iphone-release-testing.plist') $(tiene "$S/ejecutado" 'iphone-debugging.plist')"
+  es "no se sabe: instala por cable" sí "$(hay "$S/instalado")"
+  es "no se sabe: dice la fecha del perfil" sí "$(tiene "$S/salida" 'La firma caduca el 01/01/2027')"
+  es "no se sabe: no afirma cuánto dura" "no no" "$(tiene "$S/salida" '7 días desde') $(tiene "$S/salida" 'durante un año')"
+  echo pago >"$S/real"; limpiar; empaquetar "$copia"
+  es "no se sabe, y es de pago: sale el IPA, lo instala y dice su fecha" "sí sí sí" \
+    "$(ultima | grep -q 'sale el IPA\.$' && echo sí || echo no) $(hay "$S/instalado") $(tiene "$S/salida" 'La firma caduca el 20/12/2027')"
+  rm "$S/iphone"; touch "$S/iphone-desconocido"; echo gratis >"$S/real"; limpiar; empaquetar "$copia"
+  es "no se sabe y no hay firma que leer: lo dice sin inventar" sí "$(tiene "$S/salida" 'No he podido leer cuándo caduca')"
+}
+
+# Hay cuenta en Xcode, pero el programa no la encuentra en sus preferencias.
+sin-preferencias() {
+  touch "$S/sin-preferencias" "$S/iphone"
+  secretos "$URL_NUBE" "$CLAVE_ANON" '' GRATIS1234
+  limpiar; empaquetar "$copia"
+  es "usa el equipo de su Secrets.xcconfig" "sí sí" "$(tiene "$S/ejecutado" 'DEVELOPMENT_TEAM=GRATIS1234') $(tiene "$S/salida" 'equipo GRATIS1234, de tu Config/Secrets.xcconfig')"
+  es "y no dice que no haya cuenta" no "$(tiene "$S/salida" 'no encuentro ninguna')"
+  es "y se instala en el iPhone" sí "$(hay "$S/instalado")"
+  secretos "$URL_NUBE" "$CLAVE_ANON"; touch "$S/certificado"
+  limpiar; empaquetar "$copia"
+  es "sin equipo en su archivo: el del certificado del llavero" "sí sí" "$(tiene "$S/ejecutado" 'DEVELOPMENT_TEAM=LLAVERO123') $(tiene "$S/salida" 'certificado «Apple Development»')"
+  rm "$S/certificado"; limpiar; empaquetar "$copia"
+  es "sin ninguno de los tres: «no la encuentro» y los pasos" "sí sí no" \
+    "$(tiene "$S/salida" 'no encuentro ninguna en Xcode') $(tiene "$S/salida" 'Si no está tu Apple ID, pulsa +') $(tiene "$S/salida" 'no tiene ninguna')"
 }
 
 espacio() {
