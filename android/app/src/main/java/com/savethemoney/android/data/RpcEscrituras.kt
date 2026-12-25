@@ -158,6 +158,34 @@ internal object RpcEscrituras {
         },
     )
 
+    fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = RpcCall(
+        "unpay_recurring_charge",
+        buildJsonObject {
+            put("charge", chargeId)
+            put("movement", movementId)
+            put("seen", seen)
+            put("origin", Json.encodeToJsonElement(origin))
+        },
+    )
+
+    fun undoCharge(movementId: String, seen: String?) = RpcCall(
+        "undo_recurring_charge",
+        buildJsonObject {
+            put("movement", movementId)
+            put("seen", seen)
+        },
+    )
+
+    fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) = RpcCall(
+        "relink_recurring_charge",
+        buildJsonObject {
+            put("charge", chargeId)
+            put("movement", movementId)
+            put("origin", Json.encodeToJsonElement(origin))
+            put("amount", amount)
+        },
+    )
+
     /** Lo que comparten create_goal y update_goal. */
     private fun Goal.params() = buildJsonObject {
         put("goal", id)

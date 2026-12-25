@@ -41,7 +41,16 @@ class HaCambiado : Exception()
  */
 class Deshacer {
     /** Lo hecho: qué dice el aviso y cómo se deshace, si se puede. Repetirlo después de deshecho no hace nada. */
-    private class Hecho(@param:StringRes val texto: Int, val dato: String?, val clave: String?, val deshace: (suspend () -> Unit)?) {
+    private class Hecho(
+        @param:StringRes val texto: Int,
+        val dato: String?,
+        val clave: String?,
+        val deshace: (suspend () -> Unit)?,
+        val otro: String? = null,
+        val aparta: Set<String> = emptySet(),
+        /** No se hizo: el botón es «Reintentar» y lo repite. */
+        val pendiente: Boolean = false,
+    ) {
         var avisado = false
         var traslado: Traslado? = null
     }
@@ -81,6 +90,18 @@ class Deshacer {
     /** El nombre que lleva dentro [texto], si lleva alguno. */
     val dato: String? get() = hecho?.dato
 
+    /** El segundo dato de [texto], si lleva dos. */
+    val otro: String? get() = hecho?.otro
+
+    /** Lo último no se pudo hacer, y el aviso ofrece repetirlo. */
+    val pendiente: Boolean get() = hecho?.pendiente == true
+
+    /**
+     * Los cargos y movimientos que toca lo que se puede deshacer, o se está deshaciendo. Mientras tanto no se emparejan solos:
+     * «Deshacer» chocaría con lo que acaba de hacer la app (ORC-490).
+     */
+    val apartados: Set<String> get() = hecho?.aparta.orEmpty() + enMarcha?.aparta.orEmpty()
+
     /** De qué es lo último, para la pantalla que lo enseña de otra manera mientras se ve el aviso. */
     val clave: String? get() = hecho?.clave
 
@@ -100,16 +121,29 @@ class Deshacer {
     /** true la primera vez que sale el aviso de lo último: al girar el móvil sigue siendo el mismo. */
     internal fun estrena(): Boolean = hecho?.let { !it.avisado.also { _ -> hecho?.avisado = true } } ?: false
 
-    /** Un guardado nuevo sustituye al anterior: solo se deshace lo último. */
-    fun ofrece(@StringRes texto: Int, dato: String? = null, clave: String? = null, deshace: suspend () -> Unit) {
+    /** Un guardado nuevo sustituye al anterior: solo se deshace lo último. [aparta]: ver [apartados]. */
+    fun ofrece(@StringRes texto: Int, dato: String? = null, clave: String? = null, otro: String? = null, aparta: Set<String> = emptySet(), deshace: suspend () -> Unit) {
         fallo = null
-        hecho = Hecho(texto, dato, clave, deshace)
+        hecho = Hecho(texto, dato, clave, deshace, otro, aparta)
+    }
+
+    /** No se ha podido hacer, por la conexión: [texto] dice cómo queda y «Reintentar» llama a [repite]. No se va solo. */
+    fun ofreceRepetir(@StringRes texto: Int, dato: String?, aparta: Set<String>, repite: suspend () -> Unit) {
+        fallo = null
+        hecho = Hecho(texto, dato, null, repite, aparta = aparta, pendiente = true)
+    }
+
+    /** No se ha podido hacer, y repetirlo no lo arregla: el aviso dice [porQue]. */
+    fun noSePuede(porQue: String) {
+        hecho = null
+        motivo = porQue
+        fallo = Fallo.NoSePuede
     }
 
     /** Lo hecho, sin «Deshacer». También sustituye a lo anterior. */
-    fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null) {
+    fun avisa(@StringRes texto: Int, dato: String? = null, clave: String? = null, otro: String? = null) {
         fallo = null
-        hecho = Hecho(texto, dato, clave, null)
+        hecho = Hecho(texto, dato, clave, null, otro)
     }
 
     fun olvida() {
@@ -147,7 +181,15 @@ class Deshacer {
                 enMarcha = null
             }
             // Si mientras tanto se ha guardado otra cosa, el aviso ya es de esa.
-            if (hecho === este) {
+            if (hecho === este && este.pendiente) {
+                // Sin conexión sigue el mismo aviso; lo demás no es de algo que se deshaga.
+                when (sale) {
+                    null -> hecho = null
+                    Fallo.HaCambiado -> noSePuede(AppError.MovementChanged.message)
+                    Fallo.NoSePuede -> noSePuede(motivo.orEmpty())
+                    else -> Unit
+                }
+            } else if (hecho === este) {
                 if (sale == null || sale == Fallo.HaCambiado || sale == Fallo.NoSePuede) hecho = null
                 fallo = sale
             }
@@ -211,7 +253,7 @@ fun AvisoDeshacer(deshacer: Deshacer) {
     val fallo = deshacer.fallo
     val duracion = duracionDeAviso(conBoton = fallo == null && deshacer.sePuede)
     LaunchedEffect(deshacer.senal, fallo, deshacer.ocupado) {
-        if (deshacer.ocupado || fallo == Deshacer.Fallo.SinConexion || fallo == Deshacer.Fallo.Otro) return@LaunchedEffect
+        if (deshacer.ocupado || deshacer.pendiente || fallo == Deshacer.Fallo.SinConexion || fallo == Deshacer.Fallo.Otro) return@LaunchedEffect
         delay(duracion)
         deshacer.olvida()
     }
@@ -229,8 +271,9 @@ fun AvisoDeshacer(deshacer: Deshacer) {
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         when (fallo) {
             null -> deshacer.texto?.let {
-                val texto = deshacer.dato?.let { dato -> stringResource(it, dato) } ?: stringResource(it)
-                if (deshacer.sePuede) Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) else Snackbar(texto, icon = Iconos.circleCheck)
+                val texto = stringResource(it, *listOfNotNull(deshacer.dato, deshacer.otro).toTypedArray())
+                if (deshacer.pendiente) Snackbar(texto, stringResource(R.string.comun_reintentar), Iconos.wifiOff, toca)
+                else if (deshacer.sePuede) Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) else Snackbar(texto, icon = Iconos.circleCheck)
             }
             Deshacer.Fallo.HaCambiado -> Snackbar(stringResource(R.string.deshacer_ha_cambiado), icon = Iconos.circleAlert)
             Deshacer.Fallo.NoSePuede -> Snackbar(deshacer.motivo.orEmpty(), icon = Iconos.circleAlert)

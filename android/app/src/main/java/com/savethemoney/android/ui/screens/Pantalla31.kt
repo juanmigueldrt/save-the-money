@@ -61,6 +61,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -147,6 +148,7 @@ fun Pantalla66(nav: Nav, categoriaId: String?, deIngreso: Boolean) {
     var tipo by rememberSaveable { mutableStateOf(partida.kind) }
     var grupo by rememberSaveable { mutableStateOf(partida.budgetGroup) }
     var icono by rememberSaveable { mutableStateOf(partida.icon) }
+    recuerdaCambios(nombre, tipo, grupo, icono, accion = action)
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (editando == null) R.string.categorias_nueva_categoria else R.string.categorias_editar_categoria), nav::back) },
         bottomBar = {

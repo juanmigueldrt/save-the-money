@@ -45,6 +45,7 @@ import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Miniatura
 import com.savethemoney.android.ui.panel.cuantasTarjetas
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
@@ -62,6 +63,7 @@ fun Pantalla48(nav: Nav) {
     var nombre by rememberSaveable { mutableStateOf("") }
     var tocado by rememberSaveable { mutableStateOf(false) }
     var elegida by rememberSaveable { mutableIntStateOf(1) }
+    recuerdaCambios(nombre, elegida, accion = action)
     val plantilla = remember { DashboardModel.starterWidgets() }
     val fallo = Dashboard.nameIssue(nombre)
     val opciones = listOf(emptyList(), plantilla, panel.current.widgets)

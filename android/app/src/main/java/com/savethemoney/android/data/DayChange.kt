@@ -35,15 +35,7 @@ object DayChange {
         val unit = after.unit
         fun isNew(day: LocalDate) = after.occurrences(day, day).isNotEmpty()
         val old = own.filter { !isNew(it.due) }
-        // Los días nuevos que tapa un cargo pagado: los de su periodo y, si se repite de lejos en lejos, el de justo antes.
-        val covered = sortedSetOf<LocalDate>()
-        for (paid in old.filter { it.status == ChargeStatus.Confirmed }) {
-            val start = periodStart(paid.due, unit)
-            covered += after.occurrences(start, periodEnd(start, unit))
-            if (spaced(after.recurrence)) {
-                covered += after.occurrences(after.recurrence.occurrence(-1, paid.due), paid.due.minusDays(1)).filter { closeBefore(it, paid.due, after.recurrence) }
-            }
-        }
+        val covered = covered(after, old.filter { it.status == ChargeStatus.Confirmed })
         val paidPeriods = own.filter { it.status == ChargeStatus.Confirmed }.map { periodStart(it.due, unit) }.toSet()
         // Lo que estaba por pagar antes del cambio, con cargo o sin él. Sin pedir confirmar, lo ya pasado sale «Sin confirmar»:
         // también se muda, si es de los últimos días que se miran. Un pago archivado, antes o después del cambio, solo enseña
@@ -86,6 +78,55 @@ object DayChange {
         val skipped = skip.distinct().mapNotNull { byDay[it]?.id }
         return DayChangeSkips(days, skipped, reopen.distinct(), open.distinct())
     }
+
+    /** Los días nuevos que tapan los cargos pagados [paid]: los de su periodo y, si se repite de lejos en lejos, el de justo antes. */
+    fun covered(after: RecurringSeries, paid: List<RecurringCharge>): Set<LocalDate> {
+        val covered = sortedSetOf<LocalDate>()
+        for (charge in paid) {
+            val start = periodStart(charge.due, after.unit)
+            covered += after.occurrences(start, periodEnd(start, after.unit))
+            if (spaced(after.recurrence)) {
+                covered += after.occurrences(after.recurrence.occurrence(-1, charge.due), charge.due.minusDays(1))
+                    .filter { closeBefore(it, charge.due, after.recurrence) }
+            }
+        }
+        return covered
+    }
+
+    /** Dónde queda un cargo que deja de estar pagado (ORC-490). */
+    sealed interface Unpaid {
+        /** En su día. */
+        data object Stays : Unpaid
+
+        /** En ninguno: su periodo ya lo cubre otro pagado. */
+        data object Covered : Unpaid
+
+        /** En el día nuevo del pago, porque el suyo ya no lo es. */
+        data class Moves(val day: LocalDate) : Unpaid
+    }
+
+    /** Dónde queda el cargo [charge] de [series] al dejar de estar pagado, con los [others] de la misma serie. */
+    fun unpaid(series: RecurringSeries, charge: RecurringCharge, others: List<RecurringCharge>, today: LocalDate): Unpaid {
+        fun isDay(day: LocalDate) = series.occurrences(day, day).isNotEmpty()
+        if (series.isOneOff || isDay(charge.due)) return Unpaid.Stays
+        val paid = others.filter { it.status == ChargeStatus.Confirmed }
+        if (paid.any { periodStart(it.due, series.unit) == periodStart(charge.due, series.unit) }) return Unpaid.Covered
+        val target = target(series, charge.due, covered(series, paid.filter { !isDay(it.due) })) ?: return Unpaid.Stays
+        val there = others.firstOrNull { it.due == target }
+        return when {
+            there?.status == ChargeStatus.Confirmed -> Unpaid.Covered
+            // Archivado, nadie apunta el día nuevo al llegar.
+            series.isArchived && there == null && target.isAfter(today) -> Unpaid.Stays
+            else -> Unpaid.Moves(target)
+        }
+    }
+
+    /**
+     * Si los días [a] y [b] son el mismo pago de [series]: caen en su mismo periodo o a menos de medio intervalo. Un pago de una
+     * vez es siempre el mismo.
+     */
+    fun samePayment(series: RecurringSeries, a: LocalDate, b: LocalDate): Boolean = series.isOneOff ||
+        periodStart(a, series.unit) == periodStart(b, series.unit) || closeBefore(a, b, series.recurrence) || closeBefore(b, a, series.recurrence)
 
     /**
      * El día nuevo al que se muda lo que estaba por pagar el día [day]: el de su mismo periodo y, si ahí no hay y se repite de

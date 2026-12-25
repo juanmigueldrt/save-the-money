@@ -121,7 +121,7 @@ class PhaseDTest {
             val expected = pairs("matches").map { (payment, movement) -> pays[payment].second.id to moves[movement].id }
             val reserved = pairs("reserved").associate { (movement, payment) -> moves[movement].id to pays[payment].second.id }
             val charges = pays.filter { it.third }.map { it.second }
-            val found = PendingCharges.matches(charges, pays.map { it.first }.distinct(), moves, reserved)
+            val found = PendingCharges.matches(charges, pays.map { it.first }.distinct(), moves) { charge, movement -> (reserved[movement] ?: charge) == charge }
             assertEquals(case.getValue("name").jsonPrimitive.content, expected.toSet(), found.toSet())
         }
     }

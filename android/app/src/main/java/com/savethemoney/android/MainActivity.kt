@@ -29,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,9 +39,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusProperties
@@ -63,8 +67,11 @@ import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.LocalSession
+import com.savethemoney.android.ui.LocalSinGuardar
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
+import com.savethemoney.android.ui.PreguntaSinGuardar
+import com.savethemoney.android.ui.SinGuardar
 import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
@@ -321,12 +328,23 @@ fun App() {
                 CompositionLocalProvider(
                     LocalPaso provides remember { PasoDePantalla(this, { nav.lado }, conBarra) },
                     LocalDeshacer provides session.finance?.deshacer,
+                    LocalSinGuardar provides nav.sinGuardar,
                 ) { ScreenFor(vista.ruta, nav) }
             }
             // Un enlace de invitación con un hogar ya abierto: nunca se une solo, pregunta antes.
-            if (session.state is Session.State.Ready && session.pendingInvite != null) UnirseDesdeEnlace()
+            if (session.state is Session.State.Ready) InvitacionDeEnlace(session, nav.sinGuardar)
         }
     }
+    PreguntaSinGuardar(nav.sinGuardar)
+}
+
+/** Con algo escrito sin guardar se pregunta antes de enseñarla. Si se sigue en el formulario, la invitación espera a que se guarde o se cierre. */
+@Composable
+private fun BoxScope.InvitacionDeEnlace(session: Session, sinGuardar: SinGuardar) {
+    val codigo = session.pendingInvite?.value ?: return
+    var vista by remember(codigo) { mutableStateOf(false) }
+    LaunchedEffect(codigo) { sinGuardar.sal { vista = true } }
+    if (vista || !sinGuardar.hayCambios()) UnirseDesdeEnlace()
 }
 
 /** Lo que se ve: con otro [hogar], la misma ruta es otra pantalla y ninguna cifra rueda desde las del anterior. */

@@ -64,6 +64,7 @@ import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -105,6 +106,7 @@ fun Pantalla21(nav: Nav, seriesId: String?, nuevo: RecurringKind? = null) {
     var selector by remember { mutableStateOf<String?>(null) }
     var eligeFecha by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf(false) }
+    recuerdaCambios(kind, name, amount, cada, unaVez, fecha, conFin, fin, cuenta, categoria, offer, offerPrice, charges, remind, dias, pendiente, icono, accion = action, clave = base)
     val esIngreso = tipos[kind] == RecurringKind.Income
     val tipoCategoria = if (esIngreso) CategoryKind.Income else CategoryKind.Expense
     val resources = LocalResources.current

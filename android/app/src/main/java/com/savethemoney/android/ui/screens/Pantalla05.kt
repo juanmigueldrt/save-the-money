@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
+import com.savethemoney.android.ui.LocalSinGuardar
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
@@ -93,6 +94,7 @@ import com.savethemoney.android.ui.panel.Menu
 import com.savethemoney.android.ui.panel.OpcionMenu
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.menuAbierto
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -111,6 +113,8 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
     var hoja by remember { mutableStateOf<HojaMovimientos?>(null) }
     var tocado by rememberSaveable { mutableStateOf(acciones) }
     var transferencia by remember { mutableStateOf<Movement?>(null) }
+    // El cargo que paga el movimiento abierto, si se mira con qué se pagó.
+    var pago by rememberSaveable { mutableStateOf<String?>(null) }
     var eligeDesde by remember { mutableStateOf<Boolean?>(null) }
     val action = rememberAction()
     val scroll = rememberScrollState()
@@ -186,9 +190,20 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             transferencia != null -> {
                 { transferencia?.let { m -> DialogoBorrarTransferencia(m, finance, action, { transferencia = null }) {} } }
             }
+            pago != null -> {
+                {
+                    pago?.let { cargo ->
+                        val alMovimiento = { pago = null }
+                        CapaPago(cargo, finance, nav, action, onVer = { alMovimiento() }, onDismiss = alMovimiento, onPasa = {
+                            pago = null
+                            tocado = null
+                        })
+                    }
+                }
+            }
             movimiento != null -> {
                 {
-                    HojaAcciones(movimiento, finance, nav, action, { tocado = null }) {
+                    HojaAcciones(movimiento, finance, nav, action, { tocado = null }, { pago = it }) {
                         tocado = null
                         transferencia = movimiento
                     }
@@ -200,7 +215,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
                     val aBorrar = remember { marcados }
                     DialogoConfirmar(
                         pluralStringResource(R.plurals.movimientos_borrar_movimientos, aBorrar.size, aBorrar.size),
-                        stringResource(if (aBorrar.any { it.transferId != null }) R.string.movimientos_las_transferencias_se_borran_con else R.string.movimientos_no_se_puede_deshacer),
+                        alBorrar(aBorrar, finance, if (aBorrar.any { it.transferId != null }) stringResource(R.string.movimientos_las_transferencias_se_borran_con) else null),
                         stringResource(R.string.comun_borrar), { hoja = null }, marcha = action,
                     ) {
                         action.run {
@@ -337,13 +352,14 @@ private fun AccesosMovimientos(finance: FinanceModel, nav: Nav) {
 }
 
 @Composable
-private fun BoxScope.HojaAcciones(m: Movement, finance: FinanceModel, nav: Nav, action: Action, onDismiss: () -> Unit, onBorrarTransferencia: () -> Unit) =
+private fun BoxScope.HojaAcciones(m: Movement, finance: FinanceModel, nav: Nav, action: Action, onDismiss: () -> Unit, onPago: (String) -> Unit, onBorrarTransferencia: () -> Unit) =
     Hoja(MovementText.display(m.description), onDismiss) {
         Importe(m.amountMinor, style = StmType.cifraGrande, neutro = m.transferId != null || m.excluded)
         Text(
             listOfNotNull(finance.category(m.categoryId)?.name ?: stringResource(R.string.comun_sin_categoria), finance.account(m.accountId)?.name, Fechas.diaLargo(m.day, finance.today())).joinToString(" · "),
             style = StmType.detalle, color = Stm.tokens.texto2,
         )
+        finance.pagoDe(m)?.let { cargo -> EsElPago(cargo, finance) { onPago(cargo.id) } }
         AccionesDeMovimiento(m, finance, nav, action, onDismiss, onBorrarTransferencia = onBorrarTransferencia)
     }
 
@@ -504,6 +520,7 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     var excluido by remember { mutableStateOf<Boolean?>(null) }
     var selector by remember { mutableStateOf<String?>(null) }
     var eligeFecha by remember { mutableStateOf(false) }
+    recuerdaCambios(cambiaFecha, fecha, cambiaCategoria, categoria, cambiaCuenta, cuenta, cambiaBeneficiario, beneficiario, anadir, quitar, revisado, excluido, accion = action)
     val edicion = MovementBulkEdit(
         bookedOn = if (cambiaFecha) fecha else null,
         categoryId = if (cambiaCategoria) Change.Set(categoria) else Change.Keep,
@@ -517,9 +534,11 @@ private fun EditarVarios(finance: FinanceModel, movimientos: List<Movement>, cer
     val opcionesRevisado = listOf(null to noCambiar, true to stringResource(R.string.movimientos_marcar_revisados), false to stringResource(R.string.acciones_movimiento_marcar_sin_revisar))
     val opcionesExcluido = listOf(null to noCambiar, true to stringResource(R.string.movimientos_excluir), false to stringResource(R.string.movimientos_volver_a_contar))
     val usadas = MovementTags.all(movimientos)
-    BackHandler(onBack = cerrar)
+    val sinGuardar = LocalSinGuardar.current
+    val salir: () -> Unit = { sinGuardar?.sal(salir = cerrar) ?: cerrar() }
+    BackHandler(onBack = salir)
     StmScreen(
-        topBar = { CabeceraInterna(pluralStringResource(R.plurals.movimientos_editar_movimientos, movimientos.size, movimientos.size), cerrar) },
+        topBar = { CabeceraInterna(pluralStringResource(R.plurals.movimientos_editar_movimientos, movimientos.size, movimientos.size), salir) },
         bottomBar = {
             PieAccion(stringResource(R.string.comun_guardar), enabled = !edicion.isEmpty, accion = action) {
                 action.run {

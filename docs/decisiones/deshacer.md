@@ -19,8 +19,8 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 
 | Caso | Qué creó | Cómo se deshace, en orden |
 | --- | --- | --- |
-| Gasto, ingreso, «Actualizar saldo» y duplicar | Un movimiento | Se suelta el pago fijo que se emparejara con él y se borra el movimiento con su versión |
-| Transferencia y pago de tarjeta | Dos movimientos con el mismo `transfer_id` | Se comparan las dos versiones, se sueltan los pagos emparejados y `delete_transfer` borra los dos |
+| Gasto, ingreso, «Actualizar saldo» y duplicar | Un movimiento | Se borra el movimiento con su versión. El pago fijo que se emparejara con él vuelve a «por pagar» en el mismo borrado |
+| Transferencia y pago de tarjeta | Dos movimientos con el mismo `transfer_id` | Se comparan las dos versiones y `delete_transfer` borra los dos. Los pagos emparejados vuelven a «por pagar» |
 | Compra a plazos | Un movimiento y su aplazado (`card_installments`) | Se comparan los dos y se borra el movimiento con su versión. El servidor borra el aplazado con él |
 | Compra que se repite | Un movimiento y su pago fijo, con los cargos que ya tuviera pendientes | Primero el pago fijo, con su versión; se lleva sus cargos. Después, el movimiento, como un gasto |
 | Aportar a una meta o sacar de ella | Una aportación y, si llega al objetivo, la marca de conseguida | Se borra la aportación. Si la marca la puso ese guardado y sin él ya no llega, se quita |
@@ -28,13 +28,15 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 | Cobrar tu turno | `payout_received_on` | Vuelve a estar vacío, con `update_savings_circle` y la versión que dejó el guardado |
 | Prestar, «Me deben» y «Debo» | Un préstamo | Se borra con su versión. Si ya se dio por devuelto o se editó, ha cambiado |
 | Te lo devuelven, «Ya lo devolví» | `settled_on` | Vuelve a estar vacío, con `update_loan` y la versión que dejó el guardado |
-| Pagar un recibo y confirmar un cargo | Un movimiento y el cargo confirmado | Como ya está en [pagos.md](pagos.md) |
+| Pagar un recibo y confirmar un cargo | Un movimiento y el cargo confirmado | `undo_recurring_charge`, con la versión del movimiento: el cargo vuelve a «por pagar» y el movimiento se borra, en un solo paso ([pagos.md](pagos.md)) |
+| Devolver un pago a «por pagar» (ORC-490) | El cargo por pagar y, según el origen, un rechazo o el movimiento borrado | Si se borró, se apunta otra vez el movimiento. Después, `relink_recurring_charge` con el origen que tenía. Si otro dispositivo ya lo ha pagado, no se apunta |
 | Comprar o vender una inversión | Una operación y, si se eligió cuenta, su movimiento (`trade_id`). Al comprar, quizá un plan mensual | La operación, el plan y el movimiento, cada uno con su versión. Si la operación cambia justo antes de borrarla, el plan se queda |
 | Archivar y recuperar: cuenta, tarjeta, pago fijo, meta, junta e inversión | `archived_at` | Vuelve a como estaba, con el `update_*` de su tabla y la versión que dejó el guardado |
 
 ### Detalles que se olvidan fácil
 
-- **Pago fijo emparejado solo.** Al recargar, un gasto recién apuntado puede dar por pagado un cargo pendiente ([pagos.md](pagos.md)). Al borrar un movimiento, el servidor deja el cargo confirmado y sin movimiento: parecería pagado. Por eso se suelta antes, y mientras tanto ese movimiento no se empareja con otro pago. Si después no se puede borrar, se vuelven a emparejar.
+- **Pago fijo emparejado solo.** Al recargar, un gasto recién apuntado puede dar por pagado un cargo pendiente ([pagos.md](pagos.md)). Al borrar el movimiento, el servidor devuelve ese cargo a «por pagar» en la misma transacción (ORC-490), y la app vuelve a leer los cargos.
+- **Mientras se ve un aviso con «Deshacer» de un pago devuelto o de un movimiento borrado,** la app no empareja sola ni ese cargo ni ese movimiento: «Deshacer» chocaría con lo que acaba de hacer.
 - **Compra que se repite.** Si se confirmó o se saltó uno de sus cargos después de guardar, ha cambiado y no se deshace. Los que la propia app emparejó al guardar no cuentan: su movimiento ya existía y se queda.
 - **Meta conseguida.** La marca se quita sobre la versión recién leída, para no pisar otros cambios de la meta, y solo si es la misma fecha que puso ese guardado. Si otra aportación mantiene el objetivo cumplido, se queda.
 - **Venta posterior.** Si se quiere deshacer una compra y ya hay una venta que la necesita, el servidor lo impide (`STM03`). No se borra tampoco su movimiento, y sale el aviso que ya existe para ese caso.
@@ -47,8 +49,9 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 
 - Editar, importar un CSV y borrar varios a la vez.
 - Lo que hoy pregunta antes de borrar para siempre.
+- Devolver un pago que cambió de día cuando otro pagado ya cubre su periodo: serían dos en el mismo, y el servidor no lo acepta. La pregunta lo dice antes.
 
-Borrar un movimiento ya se deshace, pero al revés: lo vuelve a apuntar con otro id. No sigue estas reglas.
+Borrar un movimiento ya se deshace, pero al revés: lo vuelve a apuntar con otro id. En orden: se apunta, se ponen sus rechazos para el id nuevo, se une otra vez con el pago que pagaba (`relink_recurring_charge`) y después se recarga y se empareja lo demás. «Reintentar» repite los pasos sin duplicar nada. Si otro dispositivo ya ha pagado ese cargo, el movimiento vuelve igual y el cargo se queda con el otro. Una transferencia y varios a la vez no se deshacen; la pregunta dice qué pagos vuelven a «por pagar».
 
 ## Huecos sin migración
 
@@ -60,8 +63,6 @@ Ninguno impide programarlo. Los cuatro se cierran con funciones del servidor que
 | Compra a plazos | Lo mismo, solo si en ese instante cambian los plazos. El movimiento sí va con su versión | La misma idea, con la versión del aplazado |
 | Compra que se repite | Son dos borrados. Si se corta y se cierra la app, queda el gasto sin repetirse. Está a la vista y se borra a mano | Una función que borre los dos |
 | Inversión con cuenta | Son dos o tres borrados. Si se corta y se cierra la app, queda el movimiento, y quizá el plan, sin su operación. Están a la vista y se borran a mano | Una función que borre la operación, su movimiento y su plan |
-
-Soltar un pago fijo emparejado y borrar el movimiento son también dos pasos. Si se corta y se cierra la app, la próxima carga los puede volver a emparejar, y el movimiento sigue en la lista. Es el mismo hueco que ya tiene «Deshacer» en Pagos (ORC-447).
 
 ## Pruebas
 

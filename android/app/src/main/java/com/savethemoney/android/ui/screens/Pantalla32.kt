@@ -91,6 +91,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CambiaDeLado
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.anuncia
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
@@ -176,6 +177,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
 
     e.hecho?.let { return CsvImportado(nav, it, ::quitar) }
 
+    recuerdaCambios(e.nombre, e.tabla?.delimiter, e.mapeo, e.revision, e.marcas, e.cuenta, e.tarjeta)
     BackHandler(enabled = revisando) { e.revisando = false }
     // Cada paso empieza arriba.
     val scroll = remember(revisando) { ScrollState(0) }

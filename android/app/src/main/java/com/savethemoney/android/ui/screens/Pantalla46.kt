@@ -30,6 +30,8 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PendingCharge
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.Cambios
+import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
@@ -61,6 +63,7 @@ import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -89,7 +92,7 @@ private fun PorConfirmar(nav: Nav, abierto: PendingCharge?) {
     var elegido by remember { mutableStateOf(abierto) }
     // Abierta solo para ese cargo, cerrar la hoja es volver.
     val cierra: () -> Unit = { if (abierto == null) elegido = null else nav.back() }
-    val form = elegido?.let { rememberConfirmacion(it, finance) }
+    val form = elegido?.let { rememberConfirmacion(it, finance, action) }
     StmScreen(
         topBar = { CabeceraInterna(stringResource(R.string.movimientos_por_confirmar), nav::back) },
         destino = Destino(Tab.Movimientos, nav),
@@ -143,7 +146,9 @@ private fun FilaPendiente(item: PendingCharge, detalle: String, icono: Icono, en
 }
 
 /** Lo que se puede cambiar de un cargo antes de apuntarlo. */
-private class Confirmacion(val item: PendingCharge, importe: MutableState<String>, dia: MutableState<LocalDate>, cuenta: MutableState<String?>, categoria: MutableState<String?>) {
+private class Confirmacion(
+    val item: PendingCharge, importe: MutableState<String>, dia: MutableState<LocalDate>, cuenta: MutableState<String?>, categoria: MutableState<String?>, val cambios: Cambios,
+) {
     var importe by importe
     var dia by dia
     var cuenta by cuenta
@@ -153,12 +158,14 @@ private class Confirmacion(val item: PendingCharge, importe: MutableState<String
 }
 
 @Composable
-private fun rememberConfirmacion(item: PendingCharge, finance: FinanceModel): Confirmacion {
+private fun rememberConfirmacion(item: PendingCharge, finance: FinanceModel, action: Action): Confirmacion {
     val importe = rememberSaveable(item.id) { mutableStateOf(Money.input(abs(item.charge.amountMinor))) }
     val dia = rememberSaveable(item.id) { mutableStateOf(item.charge.due) }
     val cuenta = rememberSaveable(item.id) { mutableStateOf(item.series.accountId ?: finance.activeAccounts.firstOrNull { it.isDefault }?.id) }
     val categoria = rememberSaveable(item.id) { mutableStateOf(item.series.categoryId) }
-    return remember(item.id) { Confirmacion(item, importe, dia, cuenta, categoria) }
+    // Aquí y no en la hoja, que se cambia por otra al elegir la cuenta o la categoría.
+    val cambios = recuerdaCambios(importe.value, dia.value, cuenta.value, categoria.value, accion = action, clave = item.id)
+    return remember(item.id) { Confirmacion(item, importe, dia, cuenta, categoria, cambios) }
 }
 
 @Composable
@@ -175,6 +182,7 @@ private fun BoxScope.HojaConfirmar(form: Confirmacion, finance: FinanceModel, ac
                 finance.categories(if (form.esIngreso) CategoryKind.Income else CategoryKind.Expense).map { x -> Eleccion(x.name, form.categoria == x.id) { form.categoria = x.id } },
         ) { selector = null }
         else -> Hoja(stringResource(R.string.confirmar_cargo_confirmar_x, nombre), onDismiss) {
+            form.cambios.EnEstaCapa()
             val cierra = LocalCierraCapa.current ?: onDismiss
             CampoNombre(
                 stringResource(R.string.comun_importe), form.importe, { form.importe = it }, stringResource(R.string.confirmar_cargo_si_ha_cambiado), action.falta("importe", form.importe), dinero = true,

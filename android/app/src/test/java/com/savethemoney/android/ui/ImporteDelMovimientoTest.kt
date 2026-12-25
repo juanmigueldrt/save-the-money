@@ -82,7 +82,7 @@ class ImporteDelMovimientoTest {
         assertEquals(servidor.recurringCharges("h"), finance.planning.charges)
 
         // Con la versión al día, «Deshacer» no dice que ha cambiado en otro dispositivo, y vuelve al previsto.
-        finance.undoPaid(PaidCharge(cargo.id, recibo.id))
+        finance.undoPaid(PaidCharge(cargo.id, recibo.id, finance.movement(recibo.id)?.updatedAt))
         val pago = delMes().all.single()
         assertNotEquals(PaymentStatus.Paid, pago.status)
         assertEquals(-4500L, pago.amount)
@@ -120,7 +120,7 @@ class ImporteDelMovimientoTest {
         val movimiento = finance.planning.confirm(item, MovementDraft(cuenta, null, LocalDate.of(2026, 12, 16), -4600, "Seguro del hogar"))
         assertEquals("pagado por lo que salió de la cuenta", -4600L, delMes().all.single().amount)
 
-        finance.undoPaid(PaidCharge(item.id, requireNotNull(movimiento)))
+        finance.undoPaid(PaidCharge(item.id, requireNotNull(movimiento).id, movimiento.updatedAt))
         val pago = delMes().all.single()
         assertNotEquals(PaymentStatus.Paid, pago.status)
         assertEquals("vuelve al previsto", -4500L, pago.amount)

@@ -52,10 +52,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.Action
+import com.savethemoney.android.ui.AvisoDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
@@ -71,6 +73,7 @@ import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.panel.anuncia
 import com.savethemoney.android.ui.panel.esqueletoVisible
+import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -313,6 +316,27 @@ fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
     }
 }
 
+/** El [aviso] de un campo, debajo de él, con su botón. No se lee solo: lo hace el campo al dejar de escribir. */
+@Composable
+internal fun AvisoDelCampo(aviso: AvisoDeCampo, onAccion: () -> Unit) {
+    val t = Stm.tokens
+    Row(
+        Modifier.padding(top = 6.dp).fillMaxWidth().clip(StmShapes.interior).background(t.acentoSuave).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        StmIcon(Iconos.triangleAlert, t.texto, size = 20.dp)
+        Column(Modifier.weight(1f)) {
+            Column(Modifier.clearAndSetSemantics { contentDescription = aviso.leido }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(aviso.titulo, style = StmType.cuerpoFuerte, color = t.texto)
+                Text(aviso.detalle, style = StmType.detalle, color = t.texto)
+            }
+            Box(Modifier.heightIn(min = Dimens.zonaTactil).tap(onClick = onAccion), contentAlignment = Alignment.CenterStart) {
+                Text(aviso.accion, style = StmType.cuerpoFuerte, color = t.texto, textDecoration = TextDecoration.Underline)
+            }
+        }
+    }
+}
+
 /** Lo que le falta a un campo: abre su hueco debajo, en rojo. TalkBack lo lee al salir. */
 @Composable
 internal fun LoQueFalta(error: String?, modifier: Modifier = Modifier) = SeAbre(error, modifier) {
@@ -386,15 +410,15 @@ private const val VER_TIC_MS = 160L
  * [onConfirm], la pregunta sigue abierta mientras tanto: dice [haciendo] y [hecho] y, si falla, el motivo, con «Reintentar».
  */
 @Composable
-fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, marcha: Action? = null, haciendo: String = stringResource(R.string.comun_borrando), hecho: String = stringResource(R.string.comun_borrado), onConfirm: () -> Unit) = StmDialog(
+fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onDismiss: () -> Unit, tipo: TipoBoton = TipoBoton.Destructivo, marcha: Action? = null, haciendo: String = stringResource(R.string.comun_borrando), hecho: String = stringResource(R.string.comun_borrado), cancelar: String = stringResource(R.string.comun_cancelar), apilados: Boolean = false, onConfirm: () -> Unit) = StmDialog(
     titulo, texto, onDismiss = onDismiss,
     actions = {
         val cierra = LocalCierraCapa.current ?: onDismiss
         val si = @Composable { m: Modifier ->
             Boton(if (marcha?.error == null) accion else stringResource(R.string.comun_reintentar), onConfirm, m, tipo, accion = marcha, cargando = haciendo, hecho = hecho)
         }
-        val no = @Composable { m: Modifier -> Boton(stringResource(R.string.comun_cancelar), cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
-        if (LocalDensity.current.fontScale > LETRA_GRANDE) {
+        val no = @Composable { m: Modifier -> Boton(cancelar, cierra, m, TipoBoton.Secundario, enabled = marcha?.busy != true) }
+        if (apilados || LocalDensity.current.fontScale > LETRA_GRANDE) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 no(Modifier.fillMaxWidth())
                 si(Modifier.fillMaxWidth())

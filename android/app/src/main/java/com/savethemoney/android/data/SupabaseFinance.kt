@@ -546,6 +546,38 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateCharge(charge, status, transactionId), CHARGE).decodeSingle()
     }
 
+    private val changes = ChargeChanges(::changedCharges)
+
+    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = changes.unpay(chargeId, movementId, seen, origin)
+
+    override suspend fun undoCharge(movementId: String, seen: String?) = changes.undo(movementId, seen)
+
+    override suspend fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) =
+        changes.relink(chargeId, movementId, origin, amount)
+
+    private suspend fun changedCharges(call: RpcCall): List<RecurringCharge> = backend.mapped { client.saved(call, CHARGE).decodeList() }
+
+    override suspend fun chargeRejections(householdId: String, movementId: String): List<ChargeRejection> = backend.mapped {
+        client.from("recurring_charge_rejections").select(Columns.raw("household_id,series_id,due_on,transaction_id")) {
+            filter {
+                eq("household_id", householdId)
+                eq("transaction_id", movementId)
+            }
+        }.decodeList()
+    }
+
+    override suspend fun addRejections(rejections: List<ChargeRejection>) {
+        if (rejections.isEmpty()) return
+        backend.mapped {
+            // Repetirlo no los apunta dos veces.
+            client.from("recurring_charge_rejections").upsert(rejections) {
+                onConflict = "series_id,due_on,transaction_id"
+                ignoreDuplicates = true
+            }
+            Unit
+        }
+    }
+
     override suspend fun goals(householdId: String): List<Goal> = backend.mapped {
         allPages { from, to ->
             client.from("goals").select(Columns.raw(GOAL)) {
@@ -767,7 +799,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
 
     private companion object {
         const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,icon,updated_at"
-        const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
+        const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at,expected_minor,movement_origin"
         const val GOAL = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"
@@ -987,3 +1019,19 @@ internal fun likeEscaped(text: String): String = buildString {
 
 /** Un valor entre comillas dobles para un filtro de PostgREST: dentro, `\` y `"` van con `\` delante. */
 internal fun postgrestQuoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+/** Las llamadas que devuelven un cargo a «por pagar» o lo vuelven a pagar (ORC-490). [send] habla con el servidor y traduce sus errores. */
+internal class ChargeChanges(private val send: suspend (RpcCall) -> List<RecurringCharge>) {
+    suspend fun unpay(chargeId: String, movementId: String?, seen: String?, origin: MovementOrigin?) = changed(RpcEscrituras.unpayCharge(chargeId, movementId, seen, origin))
+
+    suspend fun undo(movementId: String, seen: String?) = changed(RpcEscrituras.undoCharge(movementId, seen))
+
+    suspend fun relink(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) = changed(RpcEscrituras.relinkCharge(chargeId, movementId, origin, amount))
+
+    /** Aquí «no existe» (`P0002`) es que otro dispositivo lo ha borrado, no una invitación caducada. */
+    private suspend fun changed(call: RpcCall): List<RecurringCharge> = try {
+        send(call)
+    } catch (_: AppError.InvalidOrExpiredInvite) {
+        throw AppError.MovementChanged
+    }
+}

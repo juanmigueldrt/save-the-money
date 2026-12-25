@@ -73,6 +73,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -135,9 +136,11 @@ import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.LocalCapa
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.LocalPaso
 import com.savethemoney.android.ui.movimiento.Medida
@@ -794,7 +797,7 @@ private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboar
  */
 @Composable
 fun Calculadora(value: String, onValueChange: (String) -> Unit, teclas: Boolean) {
-    val conCuenta = AmountExpression.hasOperation(value)
+    val conCuenta = AmountExpression.showsResult(value)
     val resultado = if (conCuenta) AmountExpression.evaluate(value) else null
     if (conCuenta) {
         Supporting(resultado?.let { "= " + Money.format(it, options = Money.Display.Standard) } ?: stringResource(R.string.calculadora_la_cuenta_no_esta_completa), resultado == null)
@@ -844,10 +847,8 @@ internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null):
         if (!error) return@LaunchedEffect
         sitio.bringIntoView()
         if (pide != null && intento && contexto.conLector()) {
-            // Al pulsar «Guardar» el campo puede seguir con el foco del teclado: hay que soltarlo, y que se note, para que TalkBack vuelva.
-            foco.clearFocus()
-            delay(SUELTA_FOCO_MS)
-            pide.requestFocus()
+            // Al pulsar «Guardar» el campo puede seguir con el foco del teclado.
+            pide.vuelve(foco)
         }
     }
     return bringIntoViewRequester(sitio)
@@ -856,8 +857,15 @@ internal fun Modifier.traeSiFalta(error: Boolean, pide: FocusRequester? = null):
 /** Compose avisa a TalkBack de los cambios cada 100 ms: soltar y volver a coger el foco antes no se notaría. */
 private const val SUELTA_FOCO_MS = 200L
 
+/** Lleva el foco de TalkBack al campo, aunque ya tenga el del teclado: hay que soltarlo, y que se note, para que vuelva. */
+internal suspend fun FocusRequester.vuelve(foco: FocusManager) {
+    foco.clearFocus()
+    delay(SUELTA_FOCO_MS)
+    requestFocus()
+}
+
 /** Si hay un lector de pantalla con el que se explora tocando, como TalkBack. */
-private fun Context.conLector() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+internal fun Context.conLector() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
 /** El campo está mal, por [motivo]: TalkBack lo dice al llegar a él. */
 internal fun SemanticsPropertyReceiver.campoMal(motivo: String?) {
@@ -1143,7 +1151,7 @@ fun BoxScope.BottomSheet(
                 }
             }
         }
-        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) { content() }
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) { content() }
     }
 }
 
@@ -1201,11 +1209,11 @@ fun BoxScope.StmDialog(
         Text(title, style = StmType.headlineSmall, color = Stm.colors.onSurface, textAlign = if (icon != null) TextAlign.Center else TextAlign.Start)
         if (text != null) {
             Spacer(Modifier.height(16.dp))
-            Text(text, Modifier.fillMaxWidth(), style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
+            Text(text, Modifier.fillMaxWidth().semantics { contentDescription = leido(text) }, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
         }
-        Column(Modifier.fillMaxWidth(), content = content)
-        Spacer(Modifier.height(24.dp))
-        CompositionLocalProvider(LocalCierraCapa provides capa::cierra) {
+        CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) {
+            Column(Modifier.fillMaxWidth(), content = content)
+            Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), content = actions)
         }
     }
@@ -1235,7 +1243,13 @@ fun Snackbar(message: String, action: String? = null, icon: Icono? = null, onAct
             StmIcon(icon, Stm.colors.inverseOnSurface, size = 20.dp)
             Spacer(Modifier.width(10.dp))
         }
-        Text(message, Modifier.weight(1f), style = StmType.bodyMedium, color = Stm.colors.inverseOnSurface)
-        if (action != null) Btn(action, onAction, kind = BtnKind.Text, color = Stm.colors.inversePrimary)
+        val boton = @Composable { if (action != null) Btn(action, onAction, kind = BtnKind.Text, color = Stm.colors.inversePrimary) }
+        // Con la letra grande, el botón baja para no estrechar el texto.
+        val debajo = LocalDensity.current.fontScale > LETRA_GRANDE
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(message, style = StmType.bodyMedium, color = Stm.colors.inverseOnSurface)
+            if (debajo) boton()
+        }
+        if (!debajo) boton()
     }
 }

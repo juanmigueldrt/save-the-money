@@ -71,6 +71,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -99,6 +100,7 @@ fun Pantalla51(nav: Nav, loanId: String?, direction: LoanDirection?) {
     var recordar by rememberSaveable(base) { mutableStateOf(base == null || base.remind) }
     var eligeFecha by remember { mutableStateOf<CampoFecha?>(null) }
     val action = rememberAction()
+    recuerdaCambios(lado, importe, persona, prestado, acordada, recordar, accion = action, clave = base)
     val viaje = LocalDinero.current
     val resources = LocalResources.current
 

@@ -45,6 +45,7 @@ import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -77,6 +78,7 @@ fun Pantalla24(nav: Nav, goalId: String?) {
     var eligeFecha by remember { mutableStateOf(false) }
     var eligeCuenta by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf(false) }
+    recuerdaCambios(kind, name, target, fecha, starting, plan, cuenta, accion = action, clave = base)
     val deuda = kind == 1
     val invalid = target.isNotEmpty() && (Money.entered(target) ?: 0) <= 0
     val objetivo = Money.entered(target)?.takeIf { it > 0 } ?: base?.targetMinor

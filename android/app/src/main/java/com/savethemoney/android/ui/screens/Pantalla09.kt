@@ -19,8 +19,10 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.CampoDeSaldo
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.avisoDeDeuda
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
@@ -29,9 +31,11 @@ import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.frases
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -51,6 +55,7 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
     var predeterminada by rememberSaveable { mutableStateOf(editando?.isDefault ?: false) }
     var patrimonio by rememberSaveable { mutableStateOf(editando?.includeInNetWorth ?: true) }
     val action = rememberAction()
+    recuerdaCambios(nombre, tipo, saldo, predeterminada, patrimonio, accion = action)
     // Identificador de la cuenta nueva, uno por formulario: reintentar el alta con el mismo no crea otra.
     val idCuenta = rememberSaveable { UUID.randomUUID().toString() }
     // Una tarjeta ya creada no puede cambiar de tipo (el servidor también lo rechaza).
@@ -94,6 +99,7 @@ fun Pantalla09(nav: Nav, accountId: String?, kind: AccountKind?) {
             CampoNombre(
                 stringResource(R.string.form_cuenta_saldo_inicial), saldo, { saldo = it },
                 stringResource(if (tipo.isLiability) R.string.form_cuenta_lo_que_debias else R.string.form_cuenta_lo_que_habia), action.falta("saldo", saldo), dinero = true, cuentas = true,
+                aviso = avisoDeDeuda(CampoDeSaldo.Inicial, tipo, saldo, resources.frases()),
             )
             Grupo(
                 null,

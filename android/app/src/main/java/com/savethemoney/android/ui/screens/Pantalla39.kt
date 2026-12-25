@@ -44,6 +44,7 @@ import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -75,6 +76,7 @@ fun Pantalla39(nav: Nav, holdingId: String?) {
     var comision by rememberSaveable { mutableStateOf(editando?.feeRate?.takeIf { it.signum() > 0 }?.let(InvestmentText::plain).orEmpty()) }
     var nota by rememberSaveable { mutableStateOf(editando?.note.orEmpty()) }
     var encima by rememberSaveable { mutableStateOf<EnActivo?>(null) }
+    recuerdaCambios(nombre, simbolo, tipo, clase, cuenta, precio, comision, nota, accion = action)
     // Identificador del activo nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
     val idActivo = rememberSaveable { UUID.randomUUID().toString() }
     val resources = LocalResources.current

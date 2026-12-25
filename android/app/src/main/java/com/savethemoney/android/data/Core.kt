@@ -39,6 +39,9 @@ sealed class AppError(override val message: String) : Exception(message) {
     data object MovementChanged : AppError(
         "Esto ha cambiado en otro dispositivo y se ha vuelto a cargar. Ciérralo, revísalo y repite el cambio si hace falta.",
     )
+
+    /** Una persona ha dicho que ese movimiento no es de ese cargo (ORC-490). Al emparejar se prueba con otro: no se enseña. */
+    data object MovementRejected : AppError("Ese movimiento no es de este pago.")
     class Unknown(val code: String) : AppError("Algo ha fallado. Inténtalo de nuevo.")
 }
 

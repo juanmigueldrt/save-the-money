@@ -67,6 +67,7 @@ import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.movimiento.Traslado
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.Hoja
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -109,6 +110,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
     var plazos by rememberSaveable { mutableIntStateOf(CardPurchase.DEFAULT_MONTHS) }
     var cadaCompra by remember { mutableStateOf(Recurrence.Monthly) }
     var confirmaBorrar by remember { mutableStateOf(false) }
+    recuerdaCambios(tipo, importe, concepto, categoria, cuenta, destino, fecha, notas, beneficiario, etiquetas, excluido, revisado, compra, plazos, cadaCompra, accion = action)
     // Uno por formulario: si «Guardar» se repite tras un fallo de red, la transferencia no se guarda dos veces.
     val idTransferencia = rememberSaveable { java.util.UUID.randomUUID().toString() }
     // Lo mismo para un movimiento nuevo: el reintento lleva el mismo identificador y no se apunta dos veces.
@@ -158,6 +160,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                 if (editando.categoryId != draft.categoryId) {
                     val iguales = SimilarMovements.matches(cambiado, finance.recent, draft.categoryId)
                     if (iguales.isNotEmpty()) {
+                        nav.sinGuardar.deja()
                         parecidos = iguales
                         return@run
                     }
@@ -182,12 +185,13 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             if ((nav.current as? Route.DetalleMovimiento)?.movementId == m.id) nav.back()
         }
         // Con pregunta, deja ver el ✓. Sin ella se ve en la lista, que enseña «Deshacer».
-        if (confirmaBorrar) action.cierra(nav, sale) else sale()
+        if (confirmaBorrar) action.cierra(nav, sale) else nav.sinPreguntar(sale)
     }
 
     val sinCategoria = stringResource(R.string.comun_sin_categoria)
     val eligeCuenta = stringResource(R.string.comun_elige_una_cuenta)
     val opcional = stringResource(R.string.form_movimiento_opcional)
+    val soloEste = { nav.sinPreguntar(nav::back) }
     val esTransferencia = base?.transferId != null
     StmScreen(
         topBar = { CabeceraInterna(stringResource(if (form.movement != null) R.string.form_movimiento_editar_movimiento else R.string.form_movimiento_nuevo_movimiento), nav::back) },
@@ -196,7 +200,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             parecidos.isNotEmpty() -> {
                 {
                     // El movimiento ya está guardado: cerrar es «Solo este».
-                    Hoja(stringResource(R.string.form_movimiento_cambiar_tambien_los_otros), nav::back) {
+                    Hoja(stringResource(R.string.form_movimiento_cambiar_tambien_los_otros), soloEste) {
                         Text(
                             pluralStringResource(R.plurals.form_movimiento_hay_mas_con_el_concepto, parecidos.size, parecidos.size, MovementText.display(concepto), elegida?.name ?: sinCategoria),
                             style = StmType.cuerpo, color = Stm.tokens.texto2,
@@ -208,14 +212,14 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
                                 action.cierra(nav)
                             }
                         }, Modifier.fillMaxWidth(), accion = action)
-                        Boton(stringResource(R.string.form_movimiento_solo_este), nav::back, Modifier.fillMaxWidth(), TipoBoton.Secundario)
+                        Boton(stringResource(R.string.form_movimiento_solo_este), soloEste, Modifier.fillMaxWidth(), TipoBoton.Secundario)
                     }
                 }
             }
             confirmaBorrar && form.movement != null -> {
                 {
                     DialogoConfirmar(
-                        stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), { confirmaBorrar = false }, marcha = action,
+                        stringResource(R.string.movimientos_borrar_la_transferencia), alBorrar(listOf(form.movement), finance, stringResource(R.string.movimientos_aviso_borrar_transferencia)), stringResource(R.string.comun_borrar), { confirmaBorrar = false }, marcha = action,
                     ) {
                         borrar(form.movement)
                     }

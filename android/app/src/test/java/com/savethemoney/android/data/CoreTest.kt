@@ -97,6 +97,7 @@ class CoreTest {
         assertEquals(AppError.MovementChanged, SupabaseBackend.postgresError("STM05", ""))
         assertEquals(Money.BASE_CURRENCY_LOCKED, SupabaseBackend.postgresError("STM06", "").message)
         assertEquals(OWNER_MUST_TRANSFER, SupabaseBackend.postgresError("STM08", "").message)
+        assertEquals(AppError.MovementRejected, SupabaseBackend.postgresError("STM09", ""))
         assertEquals(AppError.InvalidCredentials, SupabaseBackend.authError("Invalid login credentials"))
         assertEquals(AppError.UsernameTaken, SupabaseBackend.authError("user_already_exists"))
     }

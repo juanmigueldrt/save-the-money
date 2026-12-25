@@ -40,6 +40,7 @@ import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -73,6 +74,7 @@ fun Pantalla12(nav: Nav, cardId: String?) {
     var avisoLimite by rememberSaveable(cuenta.id) { mutableStateOf(if (base == null) 80 else base.alertPercent) }
     var elige by rememberSaveable { mutableStateOf<Campo12?>(null) }
     val action = rememberAction()
+    recuerdaCambios(limite, diaExtracto, diaCargo, retraso, modo, cuota, minimoPct, minimo, tinAplazado, tinPlazos, pagaDesde, avisoCargo, avisoLimite, accion = action, clave = cuenta.id)
     val resources = LocalResources.current
 
     fun guardar() = action.run {

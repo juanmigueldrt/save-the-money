@@ -38,6 +38,7 @@ import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import java.util.UUID
 
@@ -63,6 +64,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
     var aviso by rememberSaveable { mutableStateOf(if (editando != null) editando.remindDaysBefore else 1) }
     var encima by rememberSaveable { mutableStateOf<EnPlan?>(null) }
     var eligeFecha by remember { mutableStateOf(false) }
+    recuerdaCambios(activo, importe, cada, unidad, cuenta, inicio, rentabilidad, aviso, accion = action)
     // Identificador del plan nuevo, uno por formulario: reintentar el alta con el mismo no crea otro.
     val idPlan = rememberSaveable { UUID.randomUUID().toString() }
     val resources = LocalResources.current

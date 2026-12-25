@@ -151,7 +151,7 @@
     </plurals>
     <string name="movimientos_concepto_beneficiario_etiqueta_o">Concepto, beneficiario, #etiqueta o importe</string>
     <string name="movimientos_todas_las_categorias">Todas las categorías</string>
-    <string name="movimientos_las_transferencias_se_borran_con">Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer.</string>
+    <string name="movimientos_las_transferencias_se_borran_con">Las transferencias se borran con sus dos movimientos, el de cada cuenta.</string>
     <string name="movimientos_no_se_puede_deshacer">No se puede deshacer.</string>
     <string name="movimientos_terminar_seleccion">Terminar selección</string>
     <string name="movimientos_seleccionar">Seleccionar</string>
@@ -177,7 +177,7 @@
     <string name="movimientos_presupuesto_e_informes">Presupuesto e informes</string>
     <string name="movimientos_excluir">Excluir</string>
     <string name="movimientos_volver_a_contar">Volver a contar</string>
-    <string name="movimientos_aviso_borrar_transferencia">Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer.</string>
+    <string name="movimientos_aviso_borrar_transferencia">Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra.</string>
     <string name="movimientos_no_se_han_podido_cargar">No se han podido cargar los movimientos. %1$s</string>
     <string name="movimientos_apunta_el_primero">Apunta el primero o importa un CSV de tu banco.</string>
     <string name="movimientos_beneficiario">Beneficiario</string>
@@ -209,6 +209,11 @@
     <string name="cuenta_todavia_no_hay_movimientos_en_esta">Todavía no hay movimientos en esta cuenta.</string>
     <string name="cuenta_saldo_en_la_app">Saldo en la app</string>
     <string name="cuenta_saldo_real">Saldo real</string>
+    <string name="aviso_deuda_empiezas">Así empiezas con %1$s a tu favor</string>
+    <string name="aviso_deuda_debias">Si es lo que debías, ponle un menos delante.</string>
+    <string name="aviso_deuda_queda">Así queda con %1$s a tu favor</string>
+    <string name="aviso_deuda_debes">Si es lo que debes, ponle un menos delante.</string>
+    <string name="aviso_deuda_ponerle_el_menos">Ponerle el menos</string>
     <string name="cuenta_ajuste">Ajuste</string>
     <string name="cuenta_se_apunta_un_movimiento_ajuste_de">Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.</string>
     <string name="cuenta_escribe_el_saldo_por_ejemplo_1">Escribe el saldo, por ejemplo 1.250,00.</string>
@@ -1239,7 +1244,6 @@
     <string name="pagos_marcar_como_cobrado">Marcar como cobrado</string>
     <string name="pagos_marcado_como_pagado">Marcado como pagado: %1$s</string>
     <string name="pagos_marcado_como_cobrado">Marcado como cobrado: %1$s</string>
-    <string name="pagos_ver_movimiento">Ver movimiento</string>
     <string name="pagos_cambiar">Cambiar</string>
     <string name="pagos_recordarme">Recordarme</string>
     <string name="pagos_no_avisarme">No avisarme</string>
@@ -1257,6 +1261,58 @@
     <string name="pagos_proximo_pago">Próximo pago</string>
     <string name="pagos_de_esta_semana">Pagos de esta semana</string>
     <string name="pagos_fijos_detalle">Todos, con lo que suman al mes y al año</string>
+    <!-- por_pagar: devolver un pago a «Por pagar» (ORC-490) -->
+    <string name="por_pagar_cobrado">Cobrado</string>
+    <string name="por_pagar_fila_con">%1$s · con %2$s</string>
+    <string name="por_pagar_fila_sin_movimiento">%1$s · sin movimiento</string>
+    <string name="por_pagar_pago_del">Pago del %1$s · %2$s</string>
+    <string name="por_pagar_cobro_del">Cobro del %1$s · %2$s</string>
+    <string name="por_pagar_pago_del_previsto">Pago del %1$s · previsto %2$s</string>
+    <string name="por_pagar_cobro_del_previsto">Cobro del %1$s · previsto %2$s</string>
+    <string name="por_pagar_con_este_movimiento">con este movimiento</string>
+    <string name="por_pagar_sin_movimiento">sin movimiento</string>
+    <string name="por_pagar_los_unio">La app los unió sola porque se parecen en el importe y en la fecha.</string>
+    <string name="por_pagar_lo_apunto">La app lo apuntó cuando lo marcaste como pagado.</string>
+    <string name="por_pagar_lo_apunto_cobro">La app lo apuntó cuando lo marcaste como cobrado.</string>
+    <string name="por_pagar_se_borro">Su movimiento se borró. Si lo has pagado, déjalo así.</string>
+    <string name="por_pagar_se_borro_cobro">Su movimiento se borró. Si lo has cobrado, déjalo así.</string>
+    <string name="por_pagar_no_es_este">No es este movimiento</string>
+    <string name="por_pagar_no_esta_pagado">No está pagado</string>
+    <string name="por_pagar_no_esta_cobrado">No está cobrado</string>
+    <string name="por_pagar_pregunta">¿Pasar %1$s a «Por\u00A0pagar»?</string>
+    <string name="por_pagar_pregunta_cobro">¿Pasar %1$s a por cobrar?</string>
+    <string name="por_pagar_no_se_borra_nada">No se borra nada: el movimiento se queda en tu lista y tu saldo no cambia. La app no volverá a unirlos.</string>
+    <string name="por_pagar_no_se_borra_ni_cambia">No se borra nada y tu saldo no cambia.</string>
+    <string name="por_pagar_tambien_se_borra">También se borra su movimiento de %1$s, que la app apuntó al marcarlo como pagado.</string>
+    <string name="por_pagar_tambien_se_borra_cobro">También se borra su movimiento de %1$s, que la app apuntó al marcarlo como cobrado.</string>
+    <string name="por_pagar_pasar">Pasar a «Por\u00A0pagar»</string>
+    <string name="por_pagar_pasar_cobro">Pasar a por cobrar</string>
+    <string name="por_pagar_pasar_y_borrar">Pasar y borrar el movimiento</string>
+    <string name="por_pagar_vuelve">%1$s vuelve a «Por\u00A0pagar»</string>
+    <string name="por_pagar_vuelve_por_cobrar">%1$s vuelve a estar por cobrar</string>
+    <string name="por_pagar_vuelve_punto">%1$s vuelve a «Por\u00A0pagar».</string>
+    <string name="por_pagar_vuelve_por_cobrar_punto">%1$s vuelve a estar por cobrar.</string>
+    <string name="por_pagar_vuelven_varios">%1$d pagos vuelven a «Por\u00A0pagar».</string>
+    <string name="por_pagar_vuelven_varios_por_cobrar">%1$d cobros vuelven a estar por cobrar.</string>
+    <string name="por_pagar_ya_tiene_otro_pago">%1$s ya tiene otro pago el %2$s.</string>
+    <string name="por_pagar_ya_tiene_otro_cobro">%1$s ya tiene otro cobro el %2$s.</string>
+    <string name="por_pagar_borrado">Movimiento borrado. %1$s vuelve a «Por\u00A0pagar».</string>
+    <string name="por_pagar_borrado_por_cobrar">Movimiento borrado. %1$s vuelve a estar por cobrar.</string>
+    <string name="por_pagar_borrado_otro_pago">Movimiento borrado. %1$s ya tiene otro pago el %2$s.</string>
+    <string name="por_pagar_borrado_otro_cobro">Movimiento borrado. %1$s ya tiene otro cobro el %2$s.</string>
+    <string name="por_pagar_sigue_pagado">%1$s sigue como pagado. Revisa la conexión.</string>
+    <string name="por_pagar_sigue_cobrado">%1$s sigue como cobrado. Revisa la conexión.</string>
+    <string name="por_pagar_pagado_con">Pagado con</string>
+    <string name="por_pagar_cobrado_con">Cobrado con</string>
+    <string name="por_pagar_dia_sin_movimiento">Sin movimiento</string>
+    <string name="por_pagar_cambiar_el_pago">Cambiar el pago</string>
+    <string name="por_pagar_es_el_pago_de">Es el pago de %1$s</string>
+    <string name="por_pagar_es_el_cobro_de">Es el cobro de %1$s</string>
+    <string name="por_pagar_del_dia">Del %1$s</string>
+    <string name="por_pagar_no_llega">No llega el movimiento</string>
+    <string name="por_pagar_ver_con_que">ver con qué se pagó</string>
+    <string name="por_pagar_ver_con_que_cobro">ver con qué se cobró</string>
+    <string name="por_pagar_ver_el_movimiento">ver el movimiento</string>
 
     <!-- prestado -->
     <string name="prestado_prestado">Prestado</string>
@@ -1960,4 +2016,10 @@
         <item quantity="many">%1$d widgets</item>
         <item quantity="other">%1$d widgets</item>
     </plurals>
+
+    <!-- sin_guardar -->
+    <string name="sin_guardar_salir_sin_guardar">¿Salir sin guardar?</string>
+    <string name="sin_guardar_se_pierde">Se pierde lo que no has guardado.</string>
+    <string name="sin_guardar_seguir_aqui">Seguir aquí</string>
+    <string name="sin_guardar_salir">Salir</string>
 </resources>

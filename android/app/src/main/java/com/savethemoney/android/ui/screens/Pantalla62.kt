@@ -28,6 +28,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -41,6 +42,7 @@ fun Pantalla62(nav: Nav) {
     var nueva by remember { mutableStateOf("") }
     var repite by remember { mutableStateOf("") }
     val action = rememberAction()
+    recuerdaCambios(actual, nueva, repite, accion = action)
     val form = ChangePasswordForm(actual, nueva, repite)
     val cambia = {
         if (form.firstIssue == null) {

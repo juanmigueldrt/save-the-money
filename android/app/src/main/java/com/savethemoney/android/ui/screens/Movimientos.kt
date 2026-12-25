@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +71,7 @@ import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
+import com.savethemoney.android.ui.frases
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
@@ -85,6 +87,7 @@ import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.seVa
 import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.panel.Accion
+import com.savethemoney.android.ui.queVuelven
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -304,10 +307,18 @@ internal fun FilaInterruptor(label: String, nota: String?, checked: Boolean, onC
     )
 }
 
+/** Lo que avisa la pregunta: [antes], qué pagos vuelven a «Por pagar» y que no se puede deshacer. Sigue igual mientras se borra. */
+@Composable
+internal fun alBorrar(movimientos: List<Movement>, finance: FinanceModel, antes: String?): String {
+    val frases = LocalResources.current.frases()
+    val vuelven = remember { finance.queVuelven(movimientos, frases) }
+    return listOfNotNull(antes, vuelven, stringResource(R.string.movimientos_no_se_puede_deshacer)).joinToString(" ")
+}
+
 /** Antes de borrar una pata de transferencia: avisa de que se borran las dos. */
 @Composable
 internal fun BoxScope.DialogoBorrarTransferencia(m: Movement, finance: FinanceModel, action: Action, onDismiss: () -> Unit, onDeleted: () -> Unit) = DialogoConfirmar(
-    stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), onDismiss, marcha = action,
+    stringResource(R.string.movimientos_borrar_la_transferencia), alBorrar(listOf(m), finance, stringResource(R.string.movimientos_aviso_borrar_transferencia)), stringResource(R.string.comun_borrar), onDismiss, marcha = action,
 ) {
     action.run {
         finance.delete(m)

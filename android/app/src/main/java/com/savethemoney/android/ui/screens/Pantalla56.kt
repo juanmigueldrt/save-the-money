@@ -23,6 +23,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.trasladoAJunta
 import java.util.UUID
@@ -41,6 +42,7 @@ fun Pantalla56(nav: Nav, circleId: String) {
     var dia by rememberSaveable { mutableStateOf(hoy) }
     var eligeFecha by remember { mutableStateOf(false) }
     val action = rememberAction()
+    recuerdaCambios(importe, dia, accion = action)
     val viaje = LocalDinero.current
     val resources = LocalResources.current
     val guardar: () -> Unit = {

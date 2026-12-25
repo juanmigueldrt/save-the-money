@@ -44,6 +44,7 @@ import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.panel.CampoNombre
+import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -74,6 +75,7 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
     var tin by rememberSaveable(compraId) { mutableStateOf(tasa(plan?.rate ?: cards.summary(cuenta)?.terms?.installmentRate ?: 14.0)) }
     var eligiendo by rememberSaveable { mutableStateOf(compraId == null) }
     var quitando by rememberSaveable { mutableStateOf(false) }
+    recuerdaCambios(compraId, meses, tin, accion = action)
     val interes = leerInteres(tin)
     val resources = LocalResources.current
     val cuando = @Composable { m: Movement -> stringResource(R.string.aplazar_compra_importe_y_dia, Money.format(-m.amountMinor), Fechas.cercana(m.day, finance.today())) }
@@ -94,7 +96,7 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
                     DialogoConfirmar(stringResource(R.string.aplazar_compra_quitar_pregunta), stringResource(R.string.aplazar_compra_vuelve_al_extracto), stringResource(R.string.aplazar_compra_quitar), { quitando = false }, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action) {
                         action.run {
                             cards.remove(plan)
-                            nav.back()
+                            nav.sinPreguntar(nav::back)
                         }
                     }
                 }

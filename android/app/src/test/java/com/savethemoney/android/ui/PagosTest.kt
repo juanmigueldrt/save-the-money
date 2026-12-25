@@ -46,6 +46,7 @@ class PagosTest {
 
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var fallaBorrar = false
+        var pierdeBorrado = false
         var fallanCargos = false
         var fallanSeries = false
         var pierdeConfirmacion = false
@@ -89,10 +90,10 @@ class PagosTest {
             real.updateCharge(cargo, ChargeStatus.Skipped, null)
         }
 
-        override suspend fun deleteMovement(movementId: String) {
+        override suspend fun undoCharge(movementId: String, seen: String?): List<RecurringCharge> {
             paraBorrar?.espera()
             if (fallaBorrar) throw AppError.Network
-            real.deleteMovement(movementId)
+            return real.undoCharge(movementId, seen).also { if (pierdeBorrado) throw AppError.Network }
         }
 
         override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
@@ -259,28 +260,22 @@ class PagosTest {
         assertEquals(paid.movementId, cargos().single().transactionId)
     }
 
-    /** Sin conexión a mitad de «Deshacer», con el pago adelantado (no se empareja solo): volver a pagarlo no lo apunta dos veces. */
+    /** «Deshacer» llegó y se perdió la respuesta: repetirlo no hace nada más, tampoco si otro dispositivo ya lo ha vuelto a pagar. */
     @Test
-    fun deshacerAMediasYVolverAPagarNoDuplica() = runBlocking {
+    fun repetirUnDeshacerQueYaLlegoNoTocaElPagoDeOtroDispositivo() = runBlocking {
         prepara(serie("Luz", "2026-12-30"))
         val paid = finance.markPaid(delMes().single(), cuenta.id)!!
-        servidor.fallaBorrar = true
-        val errores = mutableListOf<AppError>()
-        suspend fun intenta(block: suspend () -> Unit) = try {
-            block()
-        } catch (e: AppError) {
-            errores += e
-        }
-        intenta { finance.undoPaid(paid) }
-        assertEquals(PaymentStatus.Scheduled, delMes().single().status)
-        intenta { finance.markPaid(delMes().single(), cuenta.id) }
-        assertEquals("no se paga otra vez si el movimiento sigue ahí", listOf<AppError>(AppError.Network, AppError.Network), errores)
-        assertEquals(1, servidor.deEsteMes().size)
+        servidor.pierdeBorrado = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.pierdeBorrado = false
+        assertTrue(servidor.deEsteMes().isEmpty())
+        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val suyo = otro.markPaid(otro.planning.schedule.month(YearMonth.of(2026, 12)).all.single(), cuenta.id)!!
 
-        servidor.fallaBorrar = false
-        finance.markPaid(delMes().single(), cuenta.id)
-        assertEquals(1, servidor.deEsteMes().size)
-        assertEquals(-6420L, finance.balance(cuenta))
+        finance.undoPaid(paid)
+        assertEquals(listOf(suyo.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(suyo.movementId, delMes().single().charge?.transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
     }
 
     /** El pago llegó y se perdió la respuesta: repetirlo lo da por pagado, sin error y sin otro movimiento. */
@@ -509,89 +504,6 @@ class PagosTest {
             assertTrue(nombre, servidor.deEsteMes().isEmpty())
             assertTrue("$nombre: ningún cargo se queda pagado", cargos().none { it.status == ChargeStatus.Confirmed })
         }
-    }
-
-    /** «Deshacer» a medias y después cambia de día: al pagarlo en el nuevo se borra el movimiento que quedaba. */
-    @Test
-    fun deshacerAMediasYCambiarDeDiaNoDuplica() = runBlocking {
-        prepara(serie("Matrícula", "2026-12-30", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        servidor.fallaBorrar = false
-
-        alDia28()
-        val otraVez = finance.markPaid(delMes().single(), cuenta.id)!!
-        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
-        assertEquals(-6420L, finance.balance(cuenta))
-    }
-
-    /** «Deshacer» a medias con otro pago vencido del mismo importe: ese no se da por pagado con el movimiento que quedaba. */
-    @Test
-    fun deshacerAMediasNoPagaOtroPagoDelMismoImporte() = runBlocking {
-        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
-        fun pago(nombre: String) = delMes().single { it.series.name == nombre }
-        val paid = finance.markPaid(pago("Seguro"), cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        servidor.fallaBorrar = false
-        finance.load()
-        assertEquals("nadie ha pagado el dentista", PaymentStatus.Overdue, pago("Dentista").status)
-
-        val otraVez = finance.markPaid(pago("Seguro"), cuenta.id)!!
-        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
-        assertEquals(PaymentStatus.Overdue, pago("Dentista").status)
-        assertEquals(-6420L, finance.balance(cuenta))
-    }
-
-    /** Apartar el movimiento a medio deshacer no tapa el que sí es del otro pago, por ejemplo uno importado. */
-    @Test
-    fun deshacerAMediasDejaEmparejarElOtroPagoConElSuyo() = runBlocking {
-        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single { it.series.name == "Seguro" }, cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        // Más lejos de su día que el que quedaba a medias (18 al 21): con los dos en la lista ganaría el otro.
-        servidor.real.importMovements(listOf(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 14), -6420, "Clínica", importHash = "huella")), "h")
-        finance.load()
-
-        val suyo = servidor.deEsteMes().single { it.description == "Clínica" }.id
-        assertEquals(suyo, cargos().single { it.dueOn == "2026-12-18" }.transactionId)
-        assertEquals(PaymentStatus.Paid, delMes().single { it.series.name == "Dentista" }.status)
-    }
-
-    /** «Deshacer» a medias y otro dispositivo paga ese cargo: repetirlo borra solo el movimiento que quedaba. */
-    @Test
-    fun deshacerAMediasNoSueltaElPagoDeOtroDispositivo() = runBlocking {
-        prepara(serie("Luz", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        servidor.fallaBorrar = false
-        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
-        val suyo = otro.markPaid(otro.planning.schedule.month(YearMonth.of(2026, 12)).all.single(), cuenta.id)!!
-        finance.load()
-
-        finance.undoPaid(paid)
-        assertEquals(listOf(suyo.movementId), servidor.deEsteMes().map { it.id })
-        assertEquals(suyo.movementId, cargos().single().transactionId)
-        assertEquals(PaymentStatus.Paid, delMes().single().status)
-    }
-
-    /** «Deshacer» a medias y otro dispositivo enlaza otra vez el movimiento, sin saberlo este: pagarlo no lo borra ni apunta otro. */
-    @Test
-    fun deshacerAMediasNoBorraElMovimientoQueVuelveATenerCargo() = runBlocking {
-        prepara(serie("Luz", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        servidor.fallaBorrar = false
-        servidor.real.updateCharge(cargos().single(), ChargeStatus.Confirmed, paid.movementId)
-
-        finance.markPaid(delMes().single(), cuenta.id)
-        assertEquals(listOf(paid.movementId), servidor.deEsteMes().map { it.id })
-        assertEquals(paid.movementId, cargos().single().transactionId)
-        assertEquals(PaymentStatus.Paid, delMes().single().status)
     }
 
     /** El cambio de día llegó y se perdió la respuesta, y a veces también la lectura de después: queda un solo día por pagar. */

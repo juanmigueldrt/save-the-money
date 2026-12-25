@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import com.savethemoney.android.ui.LocalSinGuardar
+import com.savethemoney.android.ui.SinGuardar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -30,10 +32,12 @@ internal fun seCierraAlSoltar(bajada: Float, alto: Int, velocidad: Float): Boole
 
 /**
  * Una hoja o un diálogo encima de la pantalla: entra al ponerla y, al cerrarla, sale antes de avisar a quien la abrió. Si este la
- * deja puesta, vuelve a entrar.
+ * deja puesta, vuelve a entrar. Con un formulario a medias dentro, [sinGuardar] pregunta antes de empezar a salir.
  */
 @Stable
-class Capa internal constructor(private val scope: CoroutineScope, private val alCerrar: State<() -> Unit>, private val salida: FiniteAnimationSpec<Float>) {
+class Capa internal constructor(
+    private val scope: CoroutineScope, private val alCerrar: State<() -> Unit>, private val salida: FiniteAnimationSpec<Float>, private val sinGuardar: SinGuardar? = null,
+) {
     private val vista = Animatable(0f)
     private var alto by mutableIntStateOf(0)
     private var bajada by mutableFloatStateOf(0f)
@@ -44,7 +48,9 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
 
     internal suspend fun entra() = vista.funde(1f, Movimiento.normal())
 
-    fun cierra() = cierra(salida)
+    fun cierra() = sal(salida)
+
+    private fun sal(spec: FiniteAnimationSpec<Float>) = sinGuardar?.sal(this) { cierra(spec) } ?: cierra(spec)
 
     private fun cierra(spec: FiniteAnimationSpec<Float>) {
         if (saliendo) return
@@ -85,8 +91,10 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
     }
 
     private fun suelta(velocidad: Float) {
-        if (seCierraAlSoltar(bajada, alto, velocidad)) return cierra(Movimiento.reacomodo())
-        scope.launch { Animatable(bajada).recorre(0f, Movimiento.reacomodo()) { bajada = value.coerceAtLeast(0f) } }
+        val fuera = seCierraAlSoltar(bajada, alto, velocidad)
+        if (fuera) sal(Movimiento.reacomodo())
+        // También si pregunta: la hoja espera la respuesta en su sitio.
+        if (!fuera || sinGuardar?.hayCambios(this) == true) scope.launch { Animatable(bajada).recorre(0f, Movimiento.reacomodo()) { bajada = value.coerceAtLeast(0f) } }
     }
 }
 
@@ -95,10 +103,14 @@ class Capa internal constructor(private val scope: CoroutineScope, private val a
 internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Float> = Movimiento.normal()): Capa {
     val scope = rememberCoroutineScope()
     val ultimo = rememberUpdatedState(alCerrar)
-    val capa = remember { Capa(scope, ultimo, salida) }
+    val sinGuardar = LocalSinGuardar.current
+    val capa = remember { Capa(scope, ultimo, salida, sinGuardar) }
     LaunchedEffect(capa) { capa.entra() }
     return capa
 }
+
+/** La hoja o el diálogo en que se está. */
+internal val LocalCapa = staticCompositionLocalOf<Capa?> { null }
 
 /** Cierra la hoja o el diálogo de encima, con su salida. Nulo si no hay ninguno. */
 val LocalCierraCapa = staticCompositionLocalOf<(() -> Unit)?> { null }
