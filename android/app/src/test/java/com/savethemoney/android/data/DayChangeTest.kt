@@ -42,11 +42,11 @@ class DayChangeTest {
     }
 
     /** Lo que sale por pagar entre dos días: cargos pendientes y días sin cargo que no han llegado o piden confirmarse. */
-    private fun abiertos(s: RecurringSeries, ch: Map<LocalDate, ChargeStatus>, desde: LocalDate, hasta: LocalDate, hoy: LocalDate) =
-        (
-            ch.filter { (d, e) -> e == ChargeStatus.Pending && !d.isBefore(desde) && !d.isAfter(hasta) }.keys +
-                s.occurrences(desde, hasta).filter { it !in ch && (!it.isBefore(hoy) || PendingCharges.asks(s, it, hoy)) }
-            ).sorted()
+    private fun abiertos(s: RecurringSeries, ch: Map<LocalDate, ChargeStatus>, desde: LocalDate, hasta: LocalDate, hoy: LocalDate): List<LocalDate> {
+        val cargos = ch.filter { (d, e) -> e == ChargeStatus.Pending && !d.isBefore(desde) && !d.isAfter(hasta) }.keys
+        val sinCargo = s.occurrences(desde, hasta).filter { it !in ch && (!it.isBefore(hoy) || PendingCharges.asks(s, it, hoy)) }
+        return (cargos + sinCargo).sorted()
+    }
 
     private fun prueba(unit: RecurrenceUnit, dias: List<LocalDate>, hoyes: List<LocalDate>, desdes: List<LocalDate>): List<String> {
         val malos = mutableListOf<String>()
