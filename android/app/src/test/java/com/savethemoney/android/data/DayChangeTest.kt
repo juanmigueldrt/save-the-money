@@ -14,9 +14,9 @@ import java.time.temporal.TemporalAdjusters
  * la misma prueba, contra la base, en `37_orc497_todos_los_pares.test.sql`.
  */
 class DayChangeTest {
-    private fun serie(day: LocalDate, unit: RecurrenceUnit, desde: LocalDate, pide: Boolean) = RecurringSeries(
-        "pago", "home", "pago", RecurringKind.Essential, 1000, unit = unit, startsOn = day.toString(), createsPending = pide,
-        pendingFrom = desde.toString(),
+    private fun serie(day: LocalDate, unit: RecurrenceUnit, desde: LocalDate, pide: Boolean, every: Int = 1, archivado: Boolean = false) = RecurringSeries(
+        "pago", "home", "pago", RecurringKind.Essential, 1000, every = every, unit = unit, startsOn = day.toString(),
+        archivedAt = if (archivado) "2026-11-30T10:00:00Z" else null, createsPending = pide, pendingFrom = desde.toString(),
     )
 
     private fun periodStart(day: LocalDate, unit: RecurrenceUnit) =
@@ -100,6 +100,47 @@ class DayChangeTest {
             }
         }
         return malos
+    }
+
+    /**
+     * Un pago archivado solo enseña los cargos que ya tiene y nadie le apunta más ([PendingCharges.missing]). Al cambiarlo de día,
+     * los cargos por pagar nunca aumentan, y solo bajan si su periodo ya está pagado.
+     */
+    private fun archivado(unit: RecurrenceUnit, every: Int, dias: List<LocalDate>): List<String> {
+        val malos = mutableListOf<String>()
+        val hoyes = listOf(1, 11, 21, 31).map { LocalDate.of(2026, 12, it) }
+        for (hoy in hoyes) for (a in dias) for (b in dias) {
+            if (a == b) continue
+            for (pide in listOf(true, false)) for (estado in listOf(null, ChargeStatus.Pending, ChargeStatus.Confirmed, ChargeStatus.Skipped)) {
+                // Lo que llegó en los últimos días, pagado, y el último como diga el caso. Se archivó después.
+                val llegados = serie(a, unit, a, pide, every).occurrences(hoy.minusDays(PendingCharges.LOOKBACK_DAYS), hoy)
+                if (llegados.isEmpty()) continue
+                var ch = llegados.dropLast(1).associateWith { ChargeStatus.Confirmed }
+                if (estado != null) ch = ch + (llegados.last() to estado)
+                val antes = ch.filterValues { it == ChargeStatus.Pending }.keys
+                val despues = cambia(serie(a, unit, a, pide, every, archivado = true), serie(b, unit, a, pide, every, archivado = true), ch, hoy)
+                    .filterValues { it == ChargeStatus.Pending }.keys
+                val pagados = ch.filterValues { it == ChargeStatus.Confirmed }.keys.map { periodStart(it, unit) }.toSet()
+                val debia = antes.filter { periodStart(it, unit) !in pagados }
+                val caso = "cada $every $unit hoy $hoy $a -> $b pide $pide $estado: antes $antes, después $despues"
+                if (despues.size > antes.size) malos += "aparece: $caso"
+                if (despues.size < debia.size) malos += "desaparece: $caso"
+            }
+        }
+        return malos
+    }
+
+    @Test
+    fun archivadoNoGanaNiPierdePagos() {
+        val casos = listOf(
+            Triple(RecurrenceUnit.Month, 1, listOf(10, 11).flatMap { m -> (1..30 step 3).map { LocalDate.of(2026, m, it) } }),
+            Triple(RecurrenceUnit.Week, 1, (0L..6L).map { LocalDate.of(2026, 11, 2).plusDays(it) }),
+            Triple(RecurrenceUnit.Week, 2, (0L..13L).map { LocalDate.of(2026, 11, 2).plusDays(it) }),
+            Triple(RecurrenceUnit.Month, 3, listOf(3, 4, 5).flatMap { m -> listOf(1, 8, 15, 22, 28).map { LocalDate.of(2026, m, it) } }),
+            Triple(RecurrenceUnit.Year, 1, listOf(1, 6, 11, 12).flatMap { m -> listOf(1, 10, 20, 28).map { LocalDate.of(2025, m, it) } }),
+        )
+        val malos = casos.flatMap { (unit, every, dias) -> archivado(unit, every, dias) }
+        assertEquals(malos.take(3).joinToString("\n"), 0, malos.size)
     }
 
     @Test

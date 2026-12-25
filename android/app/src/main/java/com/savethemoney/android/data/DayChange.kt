@@ -46,10 +46,15 @@ object DayChange {
         }
         val paidPeriods = own.filter { it.status == ChargeStatus.Confirmed }.map { periodStart(it.due, unit) }.toSet()
         // Lo que estaba por pagar antes del cambio, con cargo o sin él. Sin pedir confirmar, lo ya pasado sale «Sin confirmar»:
-        // también se muda, si es de los últimos días que se miran.
+        // también se muda, si es de los últimos días que se miran. Un pago archivado, antes o después del cambio, solo enseña
+        // los cargos que ya tiene: sus días sin cargo no cuentan, hayan llegado o no.
         val upTo = after.recurrence.occurrence(2, today)
-        fun shown(day: LocalDate) = !day.isBefore(today) || PendingCharges.asks(before, day, today) ||
-            (!before.createsPending && !before.isArchived && !day.isBefore(maxOf(before.startDay, today.minusDays(PendingCharges.LOOKBACK_DAYS))))
+        val archived = before.isArchived || after.isArchived
+        fun shown(day: LocalDate): Boolean {
+            if (archived) return false
+            return !day.isBefore(today) || PendingCharges.asks(before, day, today) ||
+                (!before.createsPending && !day.isBefore(maxOf(before.startDay, today.minusDays(PendingCharges.LOOKBACK_DAYS))))
+        }
         val pending = old.filter { it.isPending }.map { it.due } +
             before.occurrences(before.startDay, upTo).filter { it !in byDay && !isNew(it) && shown(it) }
         val skip = covered.filter { status[it] == ChargeStatus.Pending }.toMutableList()
@@ -61,6 +66,8 @@ object DayChange {
                 continue
             }
             val target = target(after, day, covered) ?: continue
+            // Archivado, nadie apunta el día nuevo al llegar: si aún no ha llegado y no tiene cargo, el viejo se queda donde está.
+            if (after.isArchived && target.isAfter(today) && status[target] == null) continue
             // Su día nuevo tiene que quedar por pagar; solo después se salta el viejo.
             when {
                 status[target] == ChargeStatus.Skipped -> {
