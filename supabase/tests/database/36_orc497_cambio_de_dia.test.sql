@@ -40,25 +40,31 @@ create function pg_temp.cargos(serie uuid) returns jsonb language sql as $$
   select coalesce(jsonb_object_agg(due_on::text, status), '{}') from public.recurring_charges where series_id = serie
 $$;
 
--- Los casos de testdata/vectors/day_change.json: lo que queda en los cargos de cada caso.
+-- Los casos de testdata/vectors/day_change.json: lo que queda en los cargos de cada caso y, si el caso los da, sus importes.
 create function pg_temp.vector(hogar uuid, quien uuid, v jsonb) returns text[] language plpgsql as $$
 declare
   malos text[] := '{}';
   caso jsonb;
   sid uuid;
+  importe bigint;
   esperado jsonb;
   queda jsonb;
+  importes jsonb;
 begin
   perform pg_temp.hoy_del_servidor((v ->> 'today')::date);
   for caso in select * from jsonb_array_elements(v -> 'vectors') loop
-    insert into public.recurring_series (household_id, name, kind, amount_minor, every, unit, starts_on, pending_from,
-                                         creates_pending, created_by)
-    values (hogar, 'Pago', 'essential', 1000, (caso -> 'before' ->> 'every')::integer,
+    importe := coalesce((caso ->> 'amount')::bigint, 1000);
+    insert into public.recurring_series (household_id, name, kind, amount_minor, every, unit, starts_on, ends_on, archived_at,
+                                         intro_amount_minor, intro_charges, pending_from, creates_pending, created_by)
+    values (hogar, 'Pago', 'essential', importe, (caso -> 'before' ->> 'every')::integer,
             (caso -> 'before' ->> 'unit')::public.recurrence_unit, (caso -> 'before' ->> 'startsOn')::date,
-            (caso ->> 'pendingFrom')::date, coalesce((caso ->> 'createsPending')::boolean, true), quien)
+            (caso ->> 'endsOn')::date, (caso ->> 'archivedAt')::timestamptz, (caso ->> 'introAmount')::bigint,
+            (caso ->> 'introCharges')::smallint, (caso ->> 'pendingFrom')::date,
+            coalesce((caso ->> 'createsPending')::boolean, true), quien)
     returning id into sid;
     insert into public.recurring_charges (household_id, series_id, due_on, amount_minor, status, created_by)
-    select hogar, sid, (c ->> 'due')::date, -1000, c ->> 'status', quien from jsonb_array_elements(caso -> 'charges') c;
+    select hogar, sid, (c ->> 'due')::date, coalesce((c ->> 'amount')::bigint, -importe), c ->> 'status', quien
+    from jsonb_array_elements(caso -> 'charges') c;
     esperado := pg_temp.cargos(sid)
       || (select coalesce(jsonb_object_agg(x, 'pending'), '{}') from jsonb_array_elements_text(caso -> 'reopenCharges') x)
       || (select coalesce(jsonb_object_agg(x, 'pending'), '{}') from jsonb_array_elements_text(caso -> 'openDays') x)
@@ -71,6 +77,11 @@ begin
     queda := pg_temp.cargos(sid);
     if queda <> esperado then
       malos := malos || format('%s: esperaba %s, queda %s', caso ->> 'name', esperado, queda);
+    end if;
+    select coalesce(jsonb_object_agg(c.due_on::text, c.amount_minor), '{}') into importes
+    from public.recurring_charges c where c.series_id = sid and caso -> 'amounts' ? c.due_on::text;
+    if importes <> coalesce(caso -> 'amounts', '{}') then
+      malos := malos || format('%s: importes, esperaba %s, quedan %s', caso ->> 'name', caso -> 'amounts', importes);
     end if;
     delete from public.recurring_series where id = sid;
   end loop;
@@ -90,7 +101,7 @@ select pg_temp.logout();
 -- Copia del vector: la pone al día tools/vector_cambio_de_dia.py, y el CI comprueba que es igual.
 select is(
   pg_temp.vector(pg_temp.id('hogar'), '00000000-0000-0000-0000-00000000497a', $vector${
-  "_source": "Worked out from docs/decisiones/pagos.md (ORC-491), checked with a brute-force copy of the rule. A repeating payment changes day and keeps every and unit; if every or unit change, nothing changes. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. Paid: in a period where an old charge is paid, the new days of that period are skipped; if the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Unpaid: what was due before the change, with a charge or without one (an old pending charge, or a day of the old schedule up to two intervals after today that has not come yet, that the series asks to confirm or, if the series does not ask, that came in the last 62 days, which Payments shows as «past»), moves to its new day: the uncovered new day of its own period or, if none and the payment repeats every 2 weeks, every 2 months, yearly or more, the uncovered one less than half an interval before or after. If its period has a paid charge, the old pending one is skipped and nothing moves. The new day has to stay due: a skipped charge goes back to pending (reopenCharges) and a day that has come without a charge gets a pending one (openDays), only if the series asks for confirmation (createsPending, true unless given) or the old day already had its pending charge; otherwise it stays «past»; only then is the old pending charge skipped (skipCharges). If there is no new day, the old one stays. skipDays: covered new days without a charge, stored as skipped. Charges are listed by day. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense; pendingFrom as given.",
+  "_source": "Worked out from docs/decisiones/pagos.md (ORC-491), checked with a brute-force copy of the rule. A repeating payment changes day and keeps every and unit; if every or unit change, nothing changes. Charges whose day is not a day of the new schedule are the old ones. Same period: the Monday-to-Sunday week for weekly payments, the calendar month for monthly and yearly ones. Paid: in a period where an old charge is paid, the new days of that period are skipped; if the payment repeats every 2 weeks, every 2 months, yearly or more, a paid charge also covers a new day before it at less than half an interval (from that new day to the next one). Unpaid: what was due before the change, with a charge or without one (an old pending charge, or a day of the old schedule up to two intervals after today that has not come yet, that the series asks to confirm or, if the series does not ask, that came in the last 62 days, which Payments shows as «past»), moves to its new day: the uncovered new day of its own period or, if none and the payment repeats every 2 weeks, every 2 months, yearly or more, the uncovered one less than half an interval before or after. If its period has a paid charge, the old pending one is skipped and nothing moves. The new day has to stay due: a skipped charge goes back to pending (reopenCharges) and a day that has come without a charge gets a pending one (openDays), only if the series asks for confirmation (createsPending, true unless given) or the old day already had its pending charge; otherwise it stays «past»; only then is the old pending charge skipped (skipCharges). If there is no new day, the old one stays. skipDays: covered new days without a charge, stored as skipped. Charges are listed by day. shows: what Payments shows afterwards for that payment, by month, with today. Amounts are 1000 cents, an expense, unless given; pendingFrom as given. Optional, for the series before and after: endsOn, archivedAt, amount, and introAmount for its first introCharges charges (counted from startsOn). Optional, for a charge: its signed amount (the series amount, as an expense, if not given). amounts: the signed amount of those charges afterwards; a new charge, skipped or pending, takes the price of its day in the new schedule, and a charge back to pending keeps its own.",
   "today": "2026-12-21",
   "vectors": [
     {
@@ -383,6 +394,112 @@ select is(
       "skipDays": [],
       "skipCharges": [],
       "shows": {"2026-11": [["2026-11-02", "past"]], "2026-12": [["2026-12-02", "overdue"]]}
+    },
+    {
+      "name": "Mensual, del 15 al 31: con meses de 30 días y febrero, el día nuevo es el último del mes",
+      "before": {"startsOn": "2026-01-15", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-01-31", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2026-02-15", "status": "confirmed"}, {"due": "2026-11-15", "status": "confirmed"}, {"due": "2026-12-15", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": ["2026-02-28", "2026-11-30"],
+      "skipCharges": ["2026-12-15"],
+      "shows": {"2026-11": [["2026-11-15", "paid"]], "2026-12": [["2026-12-31", "scheduled"]], "2027-02": [["2027-02-28", "scheduled"]]}
+    },
+    {
+      "name": "Anual, del 10 al 29 de febrero de 2024: los años que no son bisiestos, el 28",
+      "before": {"startsOn": "2024-02-10", "every": 1, "unit": "year"},
+      "after": {"startsOn": "2024-02-29", "every": 1, "unit": "year"},
+      "pendingFrom": "2026-12-01",
+      "charges": [{"due": "2025-02-10", "status": "confirmed"}, {"due": "2026-02-10", "status": "confirmed"}],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": ["2025-02-28", "2026-02-28"],
+      "skipCharges": [],
+      "shows": {"2026-02": [["2026-02-10", "paid"]], "2027-02": [["2027-02-28", "scheduled"]], "2028-02": [["2028-02-29", "scheduled"]]}
+    },
+    {
+      "name": "Con fin el 25 de noviembre y un cargo después, del 5 al 20: el de noviembre se muda; el de diciembre no tiene día nuevo y se queda",
+      "before": {"startsOn": "2026-10-05", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-10-20", "every": 1, "unit": "month"},
+      "endsOn": "2026-11-25",
+      "pendingFrom": "2026-10-01",
+      "charges": [{"due": "2026-10-05", "status": "confirmed"}, {"due": "2026-11-05", "status": "pending"}, {"due": "2026-12-05", "status": "pending"}],
+      "reopenCharges": [],
+      "openDays": ["2026-11-20"],
+      "skipDays": ["2026-10-20"],
+      "skipCharges": ["2026-11-05"],
+      "shows": {"2026-10": [["2026-10-05", "paid"]], "2026-11": [["2026-11-20", "overdue"]], "2026-12": [["2026-11-20", "overdue"], ["2026-12-05", "overdue"]], "2027-01": []}
+    },
+    {
+      "name": "Sin archivar, sin cargos, del 10 al 25: el 10 de noviembre, ya pasado, se muda al 25",
+      "before": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-25", "every": 1, "unit": "month"},
+      "pendingFrom": "2026-11-01",
+      "charges": [],
+      "reopenCharges": [],
+      "openDays": ["2026-11-25"],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [["2026-11-25", "overdue"]], "2026-12": [["2026-11-25", "overdue"], ["2026-12-25", "due"]]}
+    },
+    {
+      "name": "Lo mismo, archivado: lo ya pasado no se muda",
+      "before": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-25", "every": 1, "unit": "month"},
+      "archivedAt": "2026-12-15T10:00:00Z",
+      "pendingFrom": "2026-11-01",
+      "charges": [],
+      "reopenCharges": [],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [], "2026-12": []}
+    },
+    {
+      "name": "Oferta de dos cargos a 4,99 € y luego 15 €: pagado el 5 de noviembre y el 5 de diciembre sin pagar, pasa al 20 de octubre",
+      "before": {"startsOn": "2026-11-05", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-10-20", "every": 1, "unit": "month"},
+      "amount": 1500,
+      "introAmount": 499,
+      "introCharges": 2,
+      "pendingFrom": "2026-11-01",
+      "charges": [{"due": "2026-11-05", "status": "confirmed", "amount": -499}, {"due": "2026-12-05", "status": "pending", "amount": -499}],
+      "reopenCharges": [],
+      "openDays": ["2026-12-20"],
+      "skipDays": ["2026-11-20"],
+      "skipCharges": ["2026-12-05"],
+      "amounts": {"2026-11-05": -499, "2026-11-20": -499, "2026-12-05": -499, "2026-12-20": -1500},
+      "shows": {"2026-11": [["2026-11-05", "paid"]], "2026-12": [["2026-12-20", "overdue"]], "2027-01": [["2027-01-20", "scheduled"]]}
+    },
+    {
+      "name": "Lo mismo, y vuelta al 5 de noviembre: el 5 de diciembre vuelve a estar pendiente con su importe, 4,99 €",
+      "before": {"startsOn": "2026-10-20", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-05", "every": 1, "unit": "month"},
+      "amount": 1500,
+      "introAmount": 499,
+      "introCharges": 2,
+      "pendingFrom": "2026-11-01",
+      "charges": [{"due": "2026-11-05", "status": "confirmed", "amount": -499}, {"due": "2026-11-20", "status": "skipped", "amount": -499}, {"due": "2026-12-05", "status": "skipped", "amount": -499}, {"due": "2026-12-20", "status": "pending", "amount": -1500}],
+      "reopenCharges": ["2026-12-05"],
+      "openDays": [],
+      "skipDays": [],
+      "skipCharges": ["2026-12-20"],
+      "amounts": {"2026-12-05": -499, "2026-12-20": -1500},
+      "shows": {"2026-11": [["2026-11-05", "paid"]], "2026-12": [["2026-12-05", "overdue"]], "2027-01": [["2027-01-05", "scheduled"]]}
+    },
+    {
+      "name": "Con «Desde» el 1 de enero, después de hoy, del 28 al 10: el 28 de noviembre ya pasado no cuenta; el 28 de diciembre, que no había llegado, se muda al 10, vencido",
+      "before": {"startsOn": "2026-11-28", "every": 1, "unit": "month"},
+      "after": {"startsOn": "2026-11-10", "every": 1, "unit": "month"},
+      "pendingFrom": "2027-01-01",
+      "charges": [],
+      "reopenCharges": [],
+      "openDays": ["2026-12-10"],
+      "skipDays": [],
+      "skipCharges": [],
+      "shows": {"2026-11": [["2026-11-10", "past"]], "2026-12": [["2026-12-10", "overdue"]], "2027-01": [["2027-01-10", "scheduled"]]}
     }
   ]
 }$vector$::jsonb),

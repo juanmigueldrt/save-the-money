@@ -200,13 +200,21 @@ $$;
 
 do $$ begin raise notice 'Fuerza bruta del cambio de día: empieza a las %', clock_timestamp(); end $$;
 
--- Seis días de dos meses (o de dos semanas y media), que cubren principio, mitad y final de periodo. La misma prueba con más días
--- y más «hoy» y «Desde» está en DayChangeTest.kt; aquí, contra la base, cada caso cuesta unos milisegundos.
-select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 13, 28]) d order by 1),
+-- Ocho días de dos meses (o seis de dos semanas y media), que cubren principio, mitad y final de periodo. En los mensuales, el 2,
+-- el 13, el 28 y el último del mes: el 30 de noviembre y el 31 de diciembre, para que un pago que pasa al 31 caiga el 30 en un mes
+-- de 30 días. La misma prueba con más días y más «hoy» y «Desde» está en DayChangeTest.kt; aquí, contra la base, cada caso cuesta
+-- unos milisegundos.
+create function pg_temp.dias_del_mes() returns date[] language sql as $$
+  select array(select d from unnest(array[11, 12]) m,
+                 lateral (select make_date(2026, m, x) from unnest(array[2, 13, 28]) x
+                          union all select (make_date(2026, m, 1) + interval '1 month - 1 day')::date) y(d)
+               order by 1)
+$$;
+select is(pg_temp.prueba(1, 'month', pg_temp.dias_del_mes(),
                          array['2026-12-10', '2026-12-21']::date[], array['2026-11-15', '2026-12-01']::date[], 0, array[true]),
   '{}'::text[], 'mensual, pidiendo confirmar: nada se esconde, nada sale dos veces y lo pagado no vuelve a salir');
 -- Sin pedir confirmar, «Desde» no cambia nada.
-select is(pg_temp.prueba(1, 'month', array(select make_date(2026, m, d) from unnest(array[11, 12]) m, unnest(array[2, 13, 28]) d order by 1),
+select is(pg_temp.prueba(1, 'month', pg_temp.dias_del_mes(),
                          array['2026-12-10', '2026-12-21']::date[], array['2026-12-01']::date[], 0, array[false]),
   '{}'::text[], 'mensual, sin pedir confirmar: lo que salía «Sin confirmar» sigue saliendo');
 select is(pg_temp.prueba(1, 'week', array(select '2026-12-07'::date + i from unnest(array[0, 3, 6, 7, 10, 14]) i order by 1),
