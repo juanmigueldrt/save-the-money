@@ -24,6 +24,11 @@ val ComparisonSpan.titulo: Int get() = when (this) {
     ComparisonSpan.Year -> R.string.comparar_ano
 }
 
+internal fun Resources.frases(): TextosComparar.Frases = object : TextosComparar.Frases {
+    override fun texto(id: Int, vararg datos: Any) = getString(id, *datos)
+    override fun plural(id: Int, cuantos: Int) = getQuantityString(id, cuantos, cuantos)
+}
+
 /** Las frases de Comparar (docs/decisiones/comparar.md). Los importes, como diga [vista]: al compartir van siempre completos. */
 class TextosComparar(private val c: Comparison, private val filtro: ComparisonFilter, private val frases: Frases, private val vista: Money.Display) {
     /** De dónde salen los textos: los recursos o, en las pruebas, que no tienen Android, `strings.xml`. */
@@ -32,14 +37,7 @@ class TextosComparar(private val c: Comparison, private val filtro: ComparisonFi
         fun plural(id: Int, cuantos: Int): String
     }
 
-    constructor(c: Comparison, filtro: ComparisonFilter, resources: Resources, vista: Money.Display) : this(
-        c, filtro,
-        object : Frases {
-            override fun texto(id: Int, vararg datos: Any) = resources.getString(id, *datos)
-            override fun plural(id: Int, cuantos: Int) = resources.getQuantityString(id, cuantos, cuantos)
-        },
-        vista,
-    )
+    constructor(c: Comparison, filtro: ComparisonFilter, resources: Resources, vista: Money.Display) : this(c, filtro, resources.frases(), vista)
 
     private val lado get() = c.side(filtro)
     private val losDos = filtro == ComparisonFilter.Both

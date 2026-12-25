@@ -21,8 +21,10 @@ class RpcEscriturasTest {
     private val day = LocalDate.of(2026, 11, 5)
 
     // Gradle corre las pruebas desde `android/app`.
-    private val expected: Map<String, Set<String>> =
-        Json.parseToJsonElement(File("../../testdata/vectors/rpc_escrituras.json").readText()).jsonObject["functions"]!!.jsonArray.associate { f ->
+    private val expected = claves("rpc_escrituras")
+
+    private fun claves(archivo: String): Map<String, Set<String>> =
+        Json.parseToJsonElement(File("../../testdata/vectors/$archivo.json").readText()).jsonObject["functions"]!!.jsonArray.associate { f ->
             f.jsonObject["name"]!!.jsonPrimitive.content to f.jsonObject["keys"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet()
         }
 
@@ -66,6 +68,22 @@ class RpcEscriturasTest {
         assertEquals(20, expected.size)
         assertEquals("una llamada por función, sin faltar ninguna", expected.keys.sorted(), calls.map { it.function }.sorted())
         calls.forEach { assertEquals(it.function, expected.getValue(it.function), it.params.keys) }
+    }
+
+    /** ORC-490: los cargos que vuelven a «por pagar» y su «Deshacer». Sin movimiento, también van todas las claves. */
+    @Test
+    fun lasClavesDeDevolverUnCargo() {
+        val claves = claves("rpc_un_solo_paso")
+        listOf(
+            RpcEscrituras.unpayCharge("x1", "m1", seen),
+            RpcEscrituras.unpayCharge("x1", null, null),
+            RpcEscrituras.undoCharge("m1", seen),
+            RpcEscrituras.relinkCharge("x1", "m1", MovementOrigin.Created, null),
+            RpcEscrituras.relinkCharge("x1", null, null, -5_500),
+        ).forEach { assertEquals(it.function, claves.getValue(it.function), it.params.keys) }
+        fun origen(origin: MovementOrigin?) = RpcEscrituras.relinkCharge("x1", "m1", origin, null).params["origin"]
+        assertEquals(listOf("created", "matched"), MovementOrigin.entries.map { origen(it)?.jsonPrimitive?.content })
+        assertEquals(JsonNull, origen(null))
     }
 
     /** Un parámetro sin valor va como `null` explícito, no se omite: las funciones de cambio no tienen valores por defecto. */

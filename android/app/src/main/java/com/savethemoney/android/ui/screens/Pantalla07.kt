@@ -219,7 +219,7 @@ fun Pantalla07(nav: Nav, route: Route.FormMovimiento) {
             confirmaBorrar && form.movement != null -> {
                 {
                     DialogoConfirmar(
-                        stringResource(R.string.movimientos_borrar_la_transferencia), stringResource(R.string.movimientos_aviso_borrar_transferencia), stringResource(R.string.comun_borrar), { confirmaBorrar = false }, marcha = action,
+                        stringResource(R.string.movimientos_borrar_la_transferencia), alBorrar(listOf(form.movement), finance, stringResource(R.string.movimientos_aviso_borrar_transferencia)), stringResource(R.string.comun_borrar), { confirmaBorrar = false }, marcha = action,
                     ) {
                         borrar(form.movement)
                     }

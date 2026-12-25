@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,19 +40,26 @@ fun Pantalla34(nav: Nav, movementId: String) {
     val action = rememberAction()
     val m = rememberMovimiento(movementId, finance, action.busy) ?: return NoEncontrado(nav)
     var confirmaTransferencia by remember { mutableStateOf(false) }
+    var pago by rememberSaveable { mutableStateOf<String?>(null) }
     val hoy = finance.today()
     StmScreen(
         topBar = { CabeceraInterna(MovementText.display(m.description), nav::back) },
         snackbar = action.error?.let { { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { AvisoDeFallo(action) } } },
         overlay = if (confirmaTransferencia) {
             { DialogoBorrarTransferencia(m, finance, action, { confirmaTransferencia = false }, nav::back) }
-        } else null,
+        } else pago?.let { cargo ->
+            {
+                val cierra = { pago = null }
+                CapaPago(cargo, finance, nav, action, onVer = { cierra() }, onDismiss = cierra, onBorrado = nav::back)
+            }
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             StmCard {
                 Importe(m.amountMinor, style = StmType.cifraGrande, neutro = m.excluded || m.transferId != null)
                 Text(Fechas.diaLargo(m.day, hoy), Modifier.padding(top = 4.dp), style = StmType.detalle, color = Stm.tokens.texto2)
             }
+            finance.pagoDe(m)?.let { cargo -> StmCard { EsElPago(cargo, finance) { pago = cargo.id } } }
             Grupo(
                 null,
                 { FilaDato(stringResource(R.string.comun_categoria), finance.category(m.categoryId)?.name ?: stringResource(R.string.comun_sin_categoria)) },

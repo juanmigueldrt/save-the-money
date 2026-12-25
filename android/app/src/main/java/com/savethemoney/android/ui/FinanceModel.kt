@@ -89,6 +89,23 @@ class FinanceModel(
     /** «Deshacer» de lo último que se ha guardado en este hogar. */
     val deshacer = Deshacer()
 
+    /** Los cargos y movimientos de lo que se está guardando, antes de que haya aviso. */
+    private var enMedio = emptyList<Set<String>>()
+
+    init {
+        planning.apartados = { enMedio.flatten().toSet() + deshacer.apartados }
+    }
+
+    /** Hace [block] sin que la app empareje sola [ids] mientras tanto. Se les pueden añadir más por el camino. */
+    internal suspend fun <T> apartando(ids: Set<String>, block: suspend () -> T): T {
+        enMedio = enMedio.plusElement(ids)
+        try {
+            return block()
+        } finally {
+            enMedio = enMedio.minusElement(ids)
+        }
+    }
+
     var accounts by mutableStateOf(emptyList<Account>())
         private set
     var balances by mutableStateOf(emptyMap<String, Long>())
@@ -165,7 +182,25 @@ class FinanceModel(
 
     /** El movimiento [id], con lo último de [recent] o de la lista si está ahí; nunca otro. Nulo si no está cargado o se borró. */
     fun movement(id: String): Movement? =
-        recent.firstOrNull { it.id == id } ?: tappedMovement?.takeIf { it.id == id } ?: list.rows.firstOrNull { it.id == id }
+        recent.firstOrNull { it.id == id } ?: tappedMovement?.takeIf { it.id == id } ?: list.rows.firstOrNull { it.id == id } ?: dePagos[id]
+
+    /** Movimientos de pagos que no estaban cargados, pedidos con [traeDePagos]. */
+    private var dePagos by mutableStateOf(emptyMap<String, Movement>())
+
+    /** Pide de una vez los movimientos [ids] que aún no estén cargados. Lanza si no llegan; los que ya no existen no vienen. */
+    suspend fun traeDePagos(ids: Collection<String>) {
+        val faltan = ids.filter { movement(it) == null }.distinct()
+        for (tanda in faltan.chunked(POR_TANDA)) dePagos = dePagos + service.movements(household.id, tanda).associateBy { it.id }
+    }
+
+    /** Vuelve a leer los que ya se pidieron: con una versión vieja no se podrían tocar. Si no se puede, se piden otra vez al verlos. */
+    private suspend fun releeDePagos() {
+        val ids = dePagos.keys
+        if (ids.isEmpty()) return
+        val leidos = mutableMapOf<String, Movement>()
+        val fallo = reloadAfterSave { for (tanda in ids.chunked(POR_TANDA)) leidos += service.movements(household.id, tanda).associateBy { it.id } }
+        dePagos = if (fallo == null) dePagos - ids + leidos else dePagos - ids
+    }
 
     fun balance(account: Account): Long = balances[account.id] ?: account.openingMinor
     fun account(id: String?): Account? = accounts.firstOrNull { it.id == id }
@@ -229,6 +264,7 @@ class FinanceModel(
             turns.store(::error, null, turn)
             turns.store(::loadedAt, LocalDateTime.now(), turn)
             reloadList()
+            releeDePagos()
             planning.load()
             planning.syncCharges(recent)
             budgets.load()
@@ -524,6 +560,7 @@ class FinanceModel(
             block()
             // Aunque falle la recarga, ya no están.
             turns.changed(::list, list.copy(rows = list.rows.filter { it.id !in ids }))
+            dePagos = dePagos - ids
             reloadAll(conCargos = true)
         } catch (e: AppError) {
             // De varios puede que alguno sí se borrara: al volver las filas, que no vuelva la suya.
@@ -555,21 +592,20 @@ class FinanceModel(
     val knownTags: List<String> get() = MovementTags.all(recent)
     val knownPayees: List<String> get() = Payee.all(recent)
 
+    /** Lo que pagaba cada movimiento que se está borrando, por si hay que repetirlo ([borra]). */
+    internal val antesDeBorrar = mutableMapOf<String, AntesDeBorrar>()
+
     /** Una pata de transferencia se borra con la otra y sin «Deshacer», que solo volvería a apuntar una. */
     suspend fun delete(movement: Movement): Unit = escritura(::sinPantalla) {
         val transferId = movement.transferId
-        cerrando(listOf(movement)) {
-            if (transferId == null) service.deleteMovement(movement.id) else service.deleteTransfer(transferId)
-            if (movement.id == tappedMovement?.id) tappedMovement = null
+        if (transferId != null) {
+            cerrando(listOf(movement)) {
+                service.deleteTransfer(transferId)
+                if (movement.id == tappedMovement?.id) tappedMovement = null
+            }
+            return@escritura deshacer.olvida()
         }
-        if (transferId != null) return@escritura deshacer.olvida()
-        // El mismo borrador en cada intento: si se pierde la respuesta, repetir no lo apunta dos veces.
-        val copia = movement.toDraft()
-        deshacer.ofrece(R.string.movimientos_movimiento_borrado) {
-            apunta(copia)
-            // Vuelve a su sitio: no es una fila nueva que haya que buscar.
-            Guardado.olvida()
-        }
+        borra(movement)
     }
 
     /** Varios movimientos de golpe (CSV). Las transferencias van por [transfer]. */
@@ -620,7 +656,7 @@ class FinanceModel(
 
     /**
      * Como [reloadAccounts], con los movimientos. Con [conCargos], tras cambiar o borrar movimientos: el servidor cambia el
-     * cargo que pagaban (su importe, ORC-465, o se queda sin movimiento) y hay que leerlo para no enseñar el de antes.
+     * cargo que pagaban (su importe, ORC-465, o vuelve a «por pagar», ORC-490) y hay que leerlo para no enseñar el de antes.
      */
     internal suspend fun reloadAll(conCargos: Boolean = false) {
         reloadAfterSave {
@@ -630,6 +666,7 @@ class FinanceModel(
             // Pagos fijos: apunta los cargos que han llegado y empareja los que ya entraron por CSV.
             planning.syncCharges(recent, reread = conCargos)
         }?.let { turns.changed(::error, it) }
+        releeDePagos()
         // Lo cambiado puede estar en una página de la lista que no entra en [recent].
         reloadList()
     }
@@ -696,11 +733,11 @@ class FinanceModel(
         reloadAll()
         if (movimiento == null) return@escritura deshacer.olvida()
         val texto = if (item.series.kind == RecurringKind.Income) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado
-        deshacer.ofrece(texto, item.series.trimmedName) { undoPaid(PaidCharge(item.id, movimiento)) }
+        deshacer.ofrece(texto, item.series.trimmedName) { undoPaid(PaidCharge(item.id, movimiento.id, movimiento.updatedAt)) }
     }
 
     /** Los pagos se marcan y se deshacen de uno en uno, aunque se toquen dos seguidos. */
-    private val pagando = Mutex()
+    internal val pagando = Mutex()
 
     /** Marca un pago fijo como pagado, con su «Deshacer», y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
     suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
@@ -712,14 +749,17 @@ class FinanceModel(
         }
     }
 
-    /** «Deshacer» de [markPaid]. Si se queda a medias, al recargar se vuelven a emparejar el cargo y su movimiento. */
+    /** «Deshacer» de [markPaid]. */
     suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
-        guardarYRecargar({ reloadAll() }) { pagando.withLock { planning.undo(paid) } }
+        guardarYRecargar({ reloadAll(conCargos = true) }) { pagando.withLock { planning.undo(paid) } }
     }
 
     companion object {
         /** Movimientos recientes que se cargan para resúmenes, sugerencias y pagos fijos (la lista va por páginas). */
         private const val RECENT_LIMIT = 500
+
+        /** Movimientos por petición al pedirlos por id, para que la dirección no se haga demasiado larga. */
+        private const val POR_TANDA = 100
 
         /** Filas por página de la lista de Movimientos. */
         const val LIST_PAGE_SIZE = 200
@@ -764,6 +804,12 @@ object Fechas {
 
     /** "Miércoles 23". */
     fun diaSemana(d: LocalDate): String = "${semana[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
+
+    /** "18 de diciembre", también si es hoy; con el año si no es el actual. */
+    fun fecha(d: LocalDate, hoy: LocalDate): String = "${d.dayOfMonth} de ${mes(d)}" + if (d.year != hoy.year) " de ${d.year}" else ""
+
+    /** "viernes 18 de diciembre", para dentro de una frase. */
+    fun diaCompleto(d: LocalDate, hoy: LocalDate): String = "${semana[d.dayOfWeek.value - 1].lowercase()} ${fecha(d, hoy)}"
 
     /** "21 a 27 dic" o "28 dic a 3 ene": la semana que empieza ese lunes. */
     fun semana(lunes: LocalDate): String {

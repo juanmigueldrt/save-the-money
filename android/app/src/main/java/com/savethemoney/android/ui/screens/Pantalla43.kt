@@ -40,19 +40,25 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CalendarPayment
+import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.DayMark
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.PaymentCalendar
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.Payments
+import com.savethemoney.android.data.RecurringCharge
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.data.startOfWeek
@@ -63,6 +69,7 @@ import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.claveDevuelto
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
@@ -85,6 +92,7 @@ import com.savethemoney.android.ui.conVibracion
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.Movimiento
@@ -120,6 +128,9 @@ private sealed interface CapaPagos {
     /** Desde qué cuenta se paga, cuando el pago fijo no lo dice. */
     data class Cuenta(val pago: ScheduledPayment) : CapaPagos
     data class Aviso(val pago: ScheduledPayment) : CapaPagos
+
+    /** Con qué se pagó un cargo. */
+    data class Pagado(val chargeId: String) : CapaPagos
 }
 
 /** 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. */
@@ -154,8 +165,19 @@ fun Pantalla43(nav: Nav) {
     val lunes = ancla.startOfWeek
     val pagos = if (porMes) agenda.month(mes) else agenda.week(lunes)
     // Lo que ya está guardado, aunque el dinero no haya llegado: es lo que dicen la casilla y la etiqueta, y no se marca dos veces.
-    val guardados = planning.schedule.let { if (porMes) it.month(mes) else it.week(lunes) }.all.associate { it.id to it.status }
-    val estadoDe: (ScheduledPayment) -> PaymentStatus = { guardados[it.id] ?: it.status }
+    val guardados = planning.schedule.let { if (porMes) it.month(mes) else it.week(lunes) }.all.associateBy { it.id }
+    val estadoDe: (ScheduledPayment) -> PaymentStatus = { guardados[it.id]?.status ?: it.status }
+    val cargoDe: (ScheduledPayment) -> RecurringCharge? = { p -> (guardados[p.id] ?: p).charge?.takeIf { it.status == ChargeStatus.Confirmed } }
+    val abrePago: (ScheduledPayment) -> Unit = { p -> cargoDe(p)?.let { capa = CapaPagos.Pagado(it.id) } }
+    // Los movimientos que pagan lo que se ve, de una vez. Si no llegan, la fila solo dice el día.
+    val conMovimiento = guardados.values.mapNotNull { cargoDe(it)?.transactionId }.toSet()
+    val sinCargar = conMovimiento.filter { finance.movement(it) == null }.toSet()
+    LaunchedEffect(sinCargar, finance.recent) {
+        try {
+            finance.traeDePagos(sinCargar)
+        } catch (_: AppError) {
+        }
+    }
     val previstos = otrosPrevistos(finance)
     val otros = previstos.let { if (porMes) it.month(mes) else it.between(lunes, lunes.plusDays(6)) }
     // Por semana siempre hay un día abierto; por mes, solo si se toca.
@@ -231,6 +253,10 @@ fun Pantalla43(nav: Nav) {
                 val cierra = { capa = null }
                 when (abierta) {
                     is CapaPagos.Cuenta -> SelectorSheet(stringResource(R.string.comun_elige_una_cuenta), finance.activeAccounts.map { a -> a.name to { paga(abierta.pago, a.id) } }, cierra)
+                    is CapaPagos.Pagado -> CapaPago(abierta.chargeId, finance, nav, action, onVer = {
+                        cierra()
+                        nav.go(Route.DetalleMovimiento(it.id))
+                    }, onDismiss = cierra)
                     is CapaPagos.Aviso -> {
                         val serie = abierta.pago.series
                         val opciones = listOf<Int?>(null, 0, 1, 2, 3, 7).let { if (serie.remindDaysBefore in it) it else it + serie.remindDaysBefore }
@@ -265,7 +291,7 @@ fun Pantalla43(nav: Nav) {
                     CalendarioDePagos(porMes, ancla, paso, hoy, pagos.openTotal, marcaDe, dia, ::mueve, abreDia)
                     Column(Modifier.seFunde(dia), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
                         if (dia != null) {
-                            DetalleDelDia(finance, dia, hoy, pagos, otros, enCurso, estadoDe, marca, { capa = CapaPagos.Aviso(it) }, nav)
+                            DetalleDelDia(finance, dia, hoy, pagos, otros, enCurso, estadoDe, cargoDe, marca, { capa = CapaPagos.Aviso(it) }, abrePago, nav)
                             if (!porMes) {
                                 val demas = (pagos.all.map { it.due } + otros.map { it.day }).any { it != dia }
                                 if (!demas) Nota(stringResource(R.string.pagos_los_demas_dias_no_hay))
@@ -273,7 +299,7 @@ fun Pantalla43(nav: Nav) {
                         } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
                             Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), onClick = nuevo)
                         } else {
-                            ListasDelMes(finance, pagos, otros, hoy, reciente, enCurso, quitando, estadoDe, marca, abreDia, nav)
+                            ListasDelMes(finance, pagos, otros, hoy, reciente, enCurso, quitando, estadoDe, cargoDe, marca, abreDia, abrePago)
                         }
                     }
                     StmCard {
@@ -381,9 +407,10 @@ private fun ListasDelMes(
     enCurso: Set<String>,
     quitando: String?,
     estadoDe: (ScheduledPayment) -> PaymentStatus,
+    cargoDe: (ScheduledPayment) -> RecurringCharge?,
     onMarca: (ScheduledPayment) -> Unit,
     onDia: (LocalDate) -> Unit,
-    nav: Nav,
+    onPago: (ScheduledPayment) -> Unit,
 ) {
     if (letraGrande()) {
         Total(stringResource(R.string.pagos_por_pagar), pagos.openTotal, Cifras.PAGOS_POR_PAGAR)
@@ -403,8 +430,10 @@ private fun ListasDelMes(
         }
     }
     // Lo recién marcado no salta de lista: se ve cómo queda hecho donde se ha tocado. Lo recién deshecho, tampoco.
-    val porPagar = pagos.all.filter { it.isExpense && (it.isOpen || it.id == reciente || it.id == quitando || (it.status == PaymentStatus.Paid && estadoDe(it) != PaymentStatus.Paid)) }
-    val pagados = pagos.paid.filter { it.id != reciente && it.id != quitando && estadoDe(it) == PaymentStatus.Paid }
+    // Lo devuelto a «por pagar» espera en «Pagado» a que se vaya su aviso.
+    fun devuelto(p: ScheduledPayment) = claveDevuelto(p.id).let { it == reciente || it == quitando }
+    val porPagar = pagos.all.filter { it.isExpense && !devuelto(it) && (it.isOpen || it.id == reciente || it.id == quitando || (it.status == PaymentStatus.Paid && estadoDe(it) != PaymentStatus.Paid)) }
+    val pagados = pagos.all.filter { it.isExpense && (devuelto(it) || (it.status == PaymentStatus.Paid && it.id != reciente && it.id != quitando && estadoDe(it) == PaymentStatus.Paid)) }
     if (porPagar.isEmpty() && pagados.isEmpty()) {
         Nota(stringResource(R.string.pagos_sin_pagos_este_mes))
     } else {
@@ -413,7 +442,7 @@ private fun ListasDelMes(
             porPagar.forEachIndexed { i, p ->
                 key(p.id) {
                     if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                    FilaPagoDelMes(p, hoy, estadoDe(p), quitando == p.id, p.id in enCurso, onMarca) { onDia(p.due) }
+                    FilaPagoDelMes(p, hoy, estadoDe(p), quitando == p.id, p.id in enCurso, onMarca, conQueSePago(cargoDe(p), finance)) { if (cargoDe(p) != null) onPago(p) else onDia(p.due) }
                 }
             }
         }
@@ -433,16 +462,20 @@ private fun ListasDelMes(
             pagados.forEachIndexed { i, p ->
                 key(p.id) {
                     if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                    FilaPagoDelMes(p, hoy, PaymentStatus.Paid, quitando = false, enCurso = false, onMarca) { abreMovimiento(finance, nav, p) ?: onDia(p.due) }
+                    FilaPagoDelMes(p, hoy, estadoDe(p), quitando = false, p.id in enCurso, onMarca, conQueSePago(cargoDe(p), finance), pagada = true) { if (cargoDe(p) != null) onPago(p) else onDia(p.due) }
                 }
             }
         }
     }
 }
 
-/** Abre el movimiento que confirmó el pago, si está cargado; si no, nulo. */
-private fun abreMovimiento(finance: FinanceModel, nav: Nav, pago: ScheduledPayment): Unit? =
-    pago.charge?.transactionId?.takeIf { finance.movement(it) != null }?.let { nav.go(Route.DetalleMovimiento(it)) }
+/** Añade al día con qué se pagó. Nula si está por pagar. */
+@Composable
+private fun conQueSePago(charge: RecurringCharge?, finance: FinanceModel): ((String) -> String)? {
+    val textos = charge?.let { textosPago(it, finance) } ?: return null
+    val movement = charge.transactionId?.let(finance::movement)
+    return { dia -> textos.fila(dia, movement) }
+}
 
 @Composable
 internal fun Lista(titulo: String, contenido: @Composable ColumnScope.() -> Unit) = StmCard {
@@ -459,19 +492,47 @@ private fun Total(rotulo: String, importe: Long, clave: String, modifier: Modifi
 @Composable
 internal fun Nota(texto: String) = Text(texto, Modifier.padding(horizontal = 4.dp), style = StmType.detalle, color = Stm.tokens.texto2)
 
-/** Un pago con su casilla. Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
+/**
+ * Un pago con su casilla. Con la letra grande, el importe y el estado bajan para no cortar el nombre. [conQue] dice con qué se pagó.
+ * En la lista de lo [pagada], la casilla hace lo mismo que la fila y TalkBack no se para en ella.
+ */
 @Composable
-private fun FilaPagoDelMes(pago: ScheduledPayment, hoy: LocalDate, estado: PaymentStatus, quitando: Boolean, enCurso: Boolean, onMarca: (ScheduledPayment) -> Unit, onClick: () -> Unit) {
+private fun FilaPagoDelMes(
+    pago: ScheduledPayment,
+    hoy: LocalDate,
+    estado: PaymentStatus,
+    quitando: Boolean,
+    enCurso: Boolean,
+    onMarca: (ScheduledPayment) -> Unit,
+    conQue: ((String) -> String)?,
+    pagada: Boolean = false,
+    onClick: () -> Unit,
+) {
     val grande = letraGrande()
+    val dia = if (YearMonth.from(pago.due) == YearMonth.from(hoy)) Fechas.diaSemana(pago.due) else Fechas.dia(pago.due, hoy)
+    val fecha = conQue?.invoke(dia) ?: dia
+    val lee = if (conQue == null) null else "${pago.series.trimmedName}. ${fecha.replace(" · ", ", ")}. ${leido(Money.format(pago.amount))}. ${stringResource(R.string.pagos_pagado)}."
+    val ver = verConQue(ingreso = false)
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        CasillaDePago(estado == PaymentStatus.Paid && !quitando, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
+        if (pagada && lee != null) {
+            Box(Modifier.size(Dimens.zonaTactil).clearAndSetSemantics {}.clip(StmShapes.completo).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+                CasillaRedonda(true, Stm.tokens.lima, Stm.tokens.sobreLima)
+            }
+        } else {
+            CasillaDePago(estado == PaymentStatus.Paid && !quitando, enCurso, pago.series.trimmedName, if (pago.isOpen) ({ onMarca(pago) }) else null)
+        }
+        val fila = if (lee == null) Modifier.weight(1f).tap(StmShapes.interior, onClick = onClick) else {
+            Modifier.weight(1f).semantics {
+                contentDescription = lee
+                this.onClick(label = ver, action = null)
+            }.tap(StmShapes.interior, onClick = onClick)
+        }
         Row(
-            Modifier.weight(1f).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
+            fila.then(if (lee == null) Modifier else Modifier.clearAndSetSemantics {}).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (grande) 4.dp else 0.dp)) {
                 Text(pago.series.trimmedName, style = StmType.cuerpoFuerte, color = Stm.tokens.texto, maxLines = if (grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-                val fecha = if (YearMonth.from(pago.due) == YearMonth.from(hoy)) Fechas.diaSemana(pago.due) else Fechas.dia(pago.due, hoy)
                 Text(fecha, style = StmType.detalle, color = Stm.tokens.texto2)
                 if (grande) {
                     Importe(pago.amount)
@@ -554,15 +615,17 @@ private fun DetalleDelDia(
     otros: List<CalendarPayment>,
     enCurso: Set<String>,
     estadoDe: (ScheduledPayment) -> PaymentStatus,
+    cargoDe: (ScheduledPayment) -> RecurringCharge?,
     onMarca: (ScheduledPayment) -> Unit,
     onRecordar: (ScheduledPayment) -> Unit,
+    onPago: (ScheduledPayment) -> Unit,
     nav: Nav,
 ) {
     val delDia = pagos.on(dia)
     val otrosDelDia = otros.filter { it.day == dia }
     Text(Fechas.diaSemana(dia), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
     if (delDia.isEmpty() && otrosDelDia.isEmpty()) Nota(stringResource(R.string.calendario_sin_pagos_este_dia))
-    delDia.forEach { pago -> key(pago.id) { TarjetaDePago(finance, pago, hoy, estadoDe(pago), pago.id !in enCurso, onMarca, onRecordar, nav) } }
+    delDia.forEach { pago -> key(pago.id) { TarjetaDePago(finance, pago, cargoDe(pago), hoy, estadoDe(pago), pago.id !in enCurso, onMarca, onRecordar, onPago, nav) } }
     if (otrosDelDia.isNotEmpty()) {
         Lista(stringResource(R.string.pagos_tambien_previsto)) {
             otrosDelDia.forEachIndexed { i, p ->
@@ -583,18 +646,24 @@ private fun DetalleDelDia(
 private fun TarjetaDePago(
     finance: FinanceModel,
     pago: ScheduledPayment,
+    cargo: RecurringCharge?,
     hoy: LocalDate,
     estado: PaymentStatus,
     sePuede: Boolean,
     onMarca: (ScheduledPayment) -> Unit,
     onRecordar: (ScheduledPayment) -> Unit,
+    onPago: (ScheduledPayment) -> Unit,
     nav: Nav,
 ) {
     val serie = pago.series
     val grande = letraGrande()
     val cada = if (serie.isOneOff) stringResource(R.string.pagos_una_vez) else serie.recurrence.title
     val pagado = estado == PaymentStatus.Paid
-    val texto = if (pago.isOpen && !pagado) cuandoVence(pago.due, hoy) else null
+    val texto = when {
+        pago.isOpen && !pagado -> cuandoVence(pago.due, hoy)
+        pagado && !pago.isExpense -> stringResource(R.string.por_pagar_cobrado)
+        else -> null
+    }
     StmCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -607,23 +676,23 @@ private fun TarjetaDePago(
             }
             if (grande) Etiqueta(estado, texto)
             Importe(pago.amount, style = StmType.cifraGrande)
-            if (pago.isOpen) {
+            if (cargo != null) {
+                PagadoCon(cargo, finance) { onPago(pago) }
+            } else if (pago.isOpen) {
                 Boton(
                     stringResource(if (pago.isExpense) R.string.pagos_marcar_como_pagado else R.string.pagos_marcar_como_cobrado), { onMarca(pago) },
                     Modifier.fillMaxWidth(), icono = Iconos.check, enabled = sePuede && !pagado,
                 )
-            } else if (pago.charge?.transactionId?.let(finance::movement) != null) {
-                Boton(stringResource(R.string.pagos_ver_movimiento), { abreMovimiento(finance, nav, pago) }, Modifier.fillMaxWidth(), TipoBoton.Secundario)
             }
-            val cambiar = @Composable { m: Modifier -> Boton(stringResource(R.string.pagos_cambiar), { nav.go(Route.FormPagoFijo(serie.id)) }, m, TipoBoton.Secundario) }
+            val cambiar = @Composable { m: Modifier -> Boton(stringResource(if (pagado) R.string.por_pagar_cambiar_el_pago else R.string.pagos_cambiar), { nav.go(Route.FormPagoFijo(serie.id)) }, m, TipoBoton.Secundario) }
             val recordar = @Composable { m: Modifier -> Boton(stringResource(R.string.pagos_recordarme), { onRecordar(pago) }, m, TipoBoton.Secundario) }
             if (grande) {
                 cambiar(Modifier.fillMaxWidth())
-                if (pago.isOpen) recordar(Modifier.fillMaxWidth())
+                if (pago.isOpen && !pagado) recordar(Modifier.fillMaxWidth())
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     cambiar(Modifier.weight(1f))
-                    if (pago.isOpen) recordar(Modifier.weight(1f))
+                    if (pago.isOpen && !pagado) recordar(Modifier.weight(1f))
                 }
             }
         }

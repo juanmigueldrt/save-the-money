@@ -546,6 +546,41 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateCharge(charge, status, transactionId), CHARGE).decodeSingle()
     }
 
+    override suspend fun unpayCharge(chargeId: String, movementId: String?, seen: String?) = changedCharges(RpcEscrituras.unpayCharge(chargeId, movementId, seen))
+
+    override suspend fun undoCharge(movementId: String, seen: String?) = changedCharges(RpcEscrituras.undoCharge(movementId, seen))
+
+    override suspend fun relinkCharge(chargeId: String, movementId: String?, origin: MovementOrigin?, amount: Long?) =
+        changedCharges(RpcEscrituras.relinkCharge(chargeId, movementId, origin, amount))
+
+    /** Aquí «no existe» (`P0002`) es que otro dispositivo lo ha borrado, no una invitación caducada. */
+    private suspend fun changedCharges(call: RpcCall): List<RecurringCharge> = try {
+        backend.mapped { client.saved(call, CHARGE).decodeList() }
+    } catch (_: AppError.InvalidOrExpiredInvite) {
+        throw AppError.MovementChanged
+    }
+
+    override suspend fun chargeRejections(householdId: String, movementId: String): List<ChargeRejection> = backend.mapped {
+        client.from("recurring_charge_rejections").select(Columns.raw("household_id,series_id,due_on,transaction_id")) {
+            filter {
+                eq("household_id", householdId)
+                eq("transaction_id", movementId)
+            }
+        }.decodeList()
+    }
+
+    override suspend fun addRejections(rejections: List<ChargeRejection>) {
+        if (rejections.isEmpty()) return
+        backend.mapped {
+            // Repetirlo no los apunta dos veces.
+            client.from("recurring_charge_rejections").upsert(rejections) {
+                onConflict = "series_id,due_on,transaction_id"
+                ignoreDuplicates = true
+            }
+            Unit
+        }
+    }
+
     override suspend fun goals(householdId: String): List<Goal> = backend.mapped {
         allPages { from, to ->
             client.from("goals").select(Columns.raw(GOAL)) {
@@ -767,7 +802,7 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
 
     private companion object {
         const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,icon,updated_at"
-        const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
+        const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at,expected_minor,movement_origin"
         const val GOAL = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"

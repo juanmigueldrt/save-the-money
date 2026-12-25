@@ -15,6 +15,27 @@ import kotlin.math.roundToLong
 @Serializable
 enum class ChargeStatus { @SerialName("pending") Pending, @SerialName("confirmed") Confirmed, @SerialName("skipped") Skipped }
 
+/** De dónde salió el movimiento que paga un cargo (ORC-490). Lo pone el servidor; la app solo lo lee. */
+@Serializable
+enum class MovementOrigin {
+    /** Lo apuntó la app al marcar el cargo. */
+    @SerialName("created")
+    Created,
+
+    /** Ya estaba, del CSV o a mano, y se emparejó. */
+    @SerialName("matched")
+    Matched,
+}
+
+/** El movimiento [transactionId] no es del cargo de ese día: lo ha dicho una persona (ORC-490). */
+@Serializable
+data class ChargeRejection(
+    @SerialName("household_id") val householdId: String,
+    @SerialName("series_id") val seriesId: String,
+    @SerialName("due_on") val dueOn: String,
+    @SerialName("transaction_id") val transactionId: String,
+)
+
 /** Un cargo concreto de un pago fijo. [amountMinor] con signo, como los movimientos: negativo es un gasto. */
 @Serializable
 data class RecurringCharge(
@@ -28,7 +49,13 @@ data class RecurringCharge(
     @SerialName("transaction_id") val transactionId: String? = null,
     /** Versión de la fila: el `updated_at` del servidor tal cual llegó (como [Movement.updatedAt]). Se devuelve igual al cambiarlo. */
     @SerialName("updated_at") val updatedAt: String? = null,
+    /** El importe previsto, con signo. Es el que recupera al volver a «por pagar» (ORC-465). */
+    @SerialName("expected_minor") val expectedMinor: Long? = null,
+    /** Nulo sin movimiento o si se pagó antes de guardarlo: entonces no se sabe, y el movimiento nunca se borra. */
+    @SerialName("movement_origin") val movementOrigin: MovementOrigin? = null,
 ) {
+    /** El previsto; sin él, el que tiene. */
+    val planned: Long get() = expectedMinor ?: amountMinor
     val due: LocalDate get() = LocalDate.parse(dueOn.take(10))
     val isPending: Boolean get() = status == ChargeStatus.Pending
 }
@@ -91,14 +118,13 @@ object PendingCharges {
      * `testdata/vectors/charge_matches.json`). Cada movimiento sirve para un solo cargo, y los que ya confirman
      * otro cargo no cuentan. Devuelve (cargo, movimiento).
      *
-     * [reserved]: movimiento a su cargo, los que un «Deshacer» a medias no ha podido borrar. Solo pueden volver a ese cargo:
-     * con el de otro pago del mismo importe, ese saldría pagado sin haberlo pagado nadie.
+     * [allowed]: si ese cargo se puede unir con ese movimiento. No, si una persona los ha separado (ORC-490).
      */
     fun matches(
         charges: List<RecurringCharge>,
         series: List<RecurringSeries>,
         movements: List<Movement>,
-        reserved: Map<String, String> = emptyMap(),
+        allowed: (chargeId: String, movementId: String) -> Boolean = { _, _ -> true },
     ): List<Pair<String, String>> {
         val names = series.associate { it.id to significantWords(it.trimmedName) }
         val used = charges.mapNotNull { it.transactionId }.toMutableSet()
@@ -113,7 +139,7 @@ object PendingCharges {
                     if (!amountFits || m.id in used || distance(m) > MATCH_WINDOW_DAYS) return@mapNotNull null
                     if ((m.amountMinor < 0) != (charge.amountMinor < 0)) return@mapNotNull null
                     if (item.accountId != null && m.accountId != item.accountId) return@mapNotNull null
-                    if ((reserved[m.id] ?: charge.id) != charge.id) return@mapNotNull null
+                    if (!allowed(charge.id, m.id)) return@mapNotNull null
                     val named = namedBy(m, charge, series, open, names)
                     val isNamed = item.id in named.series
                     val fits = if (exact) isNamed || !named.similarAmount else isNamed && named.series.size == 1

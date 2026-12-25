@@ -79,18 +79,11 @@ private suspend fun FinanceModel.quita(guardados: List<Movement>, comprueba: sus
     antes()
     val ids = guardados.map { it.id }.toSet()
     if (quedan.isNotEmpty()) {
-        try {
-            planning.releaseCharges(ids)
-            val transferencia = quedan.first().transferId
-            if (transferencia != null) service.deleteTransfer(transferencia)
-            else quedan.forEach { service.deleteUnchanged(UndoTable.Movements, it.id, it.updatedAt ?: throw AppError.MovementChanged) }
-        } catch (e: AppError.MovementChanged) {
-            // Se quedan: al recargar se vuelven a emparejar con lo que tuvieran.
-            planning.forgetReleased(ids)
-            throw e
-        }
+        // El pago fijo que se emparejara con ellos vuelve a «por pagar» en el mismo borrado (ORC-490).
+        val transferencia = quedan.first().transferId
+        if (transferencia != null) service.deleteTransfer(transferencia)
+        else quedan.forEach { service.deleteUnchanged(UndoTable.Movements, it.id, it.updatedAt ?: throw AppError.MovementChanged) }
     }
-    planning.forgetReleased(ids)
     if (tappedMovement?.id in ids) tappedMovement = null
     Guardado.olvida()
 }

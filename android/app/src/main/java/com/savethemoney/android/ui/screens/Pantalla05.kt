@@ -113,6 +113,8 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
     var hoja by remember { mutableStateOf<HojaMovimientos?>(null) }
     var tocado by rememberSaveable { mutableStateOf(acciones) }
     var transferencia by remember { mutableStateOf<Movement?>(null) }
+    // El cargo que paga el movimiento abierto, si se mira con qué se pagó.
+    var pago by rememberSaveable { mutableStateOf<String?>(null) }
     var eligeDesde by remember { mutableStateOf<Boolean?>(null) }
     val action = rememberAction()
     val scroll = rememberScrollState()
@@ -188,9 +190,20 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
             transferencia != null -> {
                 { transferencia?.let { m -> DialogoBorrarTransferencia(m, finance, action, { transferencia = null }) {} } }
             }
+            pago != null -> {
+                {
+                    pago?.let { cargo ->
+                        val alMovimiento = { pago = null }
+                        CapaPago(cargo, finance, nav, action, onVer = { alMovimiento() }, onDismiss = alMovimiento, onPasa = {
+                            pago = null
+                            tocado = null
+                        })
+                    }
+                }
+            }
             movimiento != null -> {
                 {
-                    HojaAcciones(movimiento, finance, nav, action, { tocado = null }) {
+                    HojaAcciones(movimiento, finance, nav, action, { tocado = null }, { pago = it }) {
                         tocado = null
                         transferencia = movimiento
                     }
@@ -202,7 +215,7 @@ fun Pantalla05(nav: Nav, acciones: String? = null) {
                     val aBorrar = remember { marcados }
                     DialogoConfirmar(
                         pluralStringResource(R.plurals.movimientos_borrar_movimientos, aBorrar.size, aBorrar.size),
-                        stringResource(if (aBorrar.any { it.transferId != null }) R.string.movimientos_las_transferencias_se_borran_con else R.string.movimientos_no_se_puede_deshacer),
+                        alBorrar(aBorrar, finance, if (aBorrar.any { it.transferId != null }) stringResource(R.string.movimientos_las_transferencias_se_borran_con) else null),
                         stringResource(R.string.comun_borrar), { hoja = null }, marcha = action,
                     ) {
                         action.run {
@@ -339,13 +352,14 @@ private fun AccesosMovimientos(finance: FinanceModel, nav: Nav) {
 }
 
 @Composable
-private fun BoxScope.HojaAcciones(m: Movement, finance: FinanceModel, nav: Nav, action: Action, onDismiss: () -> Unit, onBorrarTransferencia: () -> Unit) =
+private fun BoxScope.HojaAcciones(m: Movement, finance: FinanceModel, nav: Nav, action: Action, onDismiss: () -> Unit, onPago: (String) -> Unit, onBorrarTransferencia: () -> Unit) =
     Hoja(MovementText.display(m.description), onDismiss) {
         Importe(m.amountMinor, style = StmType.cifraGrande, neutro = m.transferId != null || m.excluded)
         Text(
             listOfNotNull(finance.category(m.categoryId)?.name ?: stringResource(R.string.comun_sin_categoria), finance.account(m.accountId)?.name, Fechas.diaLargo(m.day, finance.today())).joinToString(" · "),
             style = StmType.detalle, color = Stm.tokens.texto2,
         )
+        finance.pagoDe(m)?.let { cargo -> EsElPago(cargo, finance) { onPago(cargo.id) } }
         AccionesDeMovimiento(m, finance, nav, action, onDismiss, onBorrarTransferencia = onBorrarTransferencia)
     }
 

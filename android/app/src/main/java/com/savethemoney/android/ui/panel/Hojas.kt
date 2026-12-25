@@ -105,6 +105,7 @@ import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.components.traeSiFalta
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -144,7 +145,7 @@ fun BoxScope.Hoja(titulo: String, onDismiss: () -> Unit, detalle: String? = null
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, Modifier.seFunde(titulo).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
-                if (detalle != null) Text(detalle, Modifier.anuncia(detalle), style = StmType.detalle, color = Stm.tokens.texto2)
+                if (detalle != null) Text(detalle, Modifier.anuncia(leido(detalle)), style = StmType.detalle, color = Stm.tokens.texto2)
             }
             BotonIcono(Iconos.x, stringResource(R.string.panel_cerrar), cierra)
         }

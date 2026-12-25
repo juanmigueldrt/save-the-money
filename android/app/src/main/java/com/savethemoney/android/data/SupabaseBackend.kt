@@ -292,7 +292,8 @@ class SupabaseBackend(url: String, anonKey: String) : Backend {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            registrarError(operacion, e)
+            // Separados a propósito: no es un fallo, y saldría en cada carga.
+            if ((e as? PostgrestRestException)?.code != "STM09") registrarError(operacion, e)
             throw when (e) {
                 is PostgrestRestException -> postgresError(e.code, e.message ?: "")
                 is RestException -> authError(listOfNotNull(e.error, e.description, e.message).joinToString(" "))
@@ -334,6 +335,8 @@ class SupabaseBackend(url: String, anonKey: String) : Backend {
             "STM07" -> AppError.InvalidInput(TransferDraft.OTHER_LEG_LOCKED)
             // El trigger de household_members: el dueño no sale con otros miembros dentro.
             "STM08" -> AppError.InvalidInput(OWNER_MUST_TRANSFER)
+            // recurring_charge_rejections: ese movimiento no es de ese cargo.
+            "STM09" -> AppError.MovementRejected
             else -> AppError.Unknown(code ?: "postgrest")
         }
 

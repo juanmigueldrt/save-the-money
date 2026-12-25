@@ -135,6 +135,7 @@ import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.fallosDeCampo
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.Capa
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
@@ -1202,7 +1203,7 @@ fun BoxScope.StmDialog(
         Text(title, style = StmType.headlineSmall, color = Stm.colors.onSurface, textAlign = if (icon != null) TextAlign.Center else TextAlign.Start)
         if (text != null) {
             Spacer(Modifier.height(16.dp))
-            Text(text, Modifier.fillMaxWidth(), style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
+            Text(text, Modifier.fillMaxWidth().semantics { contentDescription = leido(text) }, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
         }
         CompositionLocalProvider(LocalCierraCapa provides capa::cierra, LocalCapa provides capa) {
             Column(Modifier.fillMaxWidth(), content = content)
@@ -1236,7 +1237,13 @@ fun Snackbar(message: String, action: String? = null, icon: Icono? = null, onAct
             StmIcon(icon, Stm.colors.inverseOnSurface, size = 20.dp)
             Spacer(Modifier.width(10.dp))
         }
-        Text(message, Modifier.weight(1f), style = StmType.bodyMedium, color = Stm.colors.inverseOnSurface)
-        if (action != null) Btn(action, onAction, kind = BtnKind.Text, color = Stm.colors.inversePrimary)
+        val boton = @Composable { if (action != null) Btn(action, onAction, kind = BtnKind.Text, color = Stm.colors.inversePrimary) }
+        // Con la letra grande, el botón baja para no estrechar el texto.
+        val debajo = LocalDensity.current.fontScale > LETRA_GRANDE
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(message, style = StmType.bodyMedium, color = Stm.colors.inverseOnSurface)
+            if (debajo) boton()
+        }
+        if (!debajo) boton()
     }
 }
