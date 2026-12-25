@@ -114,7 +114,7 @@ fun Pantalla57(nav: Nav, inicial: ComparisonFilter) {
         Column(Modifier.seFunde(cual, Movimiento.normal(), vista = "comparar"), verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
             when {
                 c != null -> {
-                    AvisoDatosViejos(finance, finance.error ?: tracking.comparisonError, recarga.busy, reintenta)
+                    AvisoDatosViejos(finance, finance.error ?: tracking.comparisonError, recarga.busy, onRecargar = reintenta)
                     ChipRow {
                         ComparisonFilter.entries.forEach { f -> Chip(stringResource(f.titulo), selected = f == filtro, onClick = { filtro = f }) }
                     }

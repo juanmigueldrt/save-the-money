@@ -126,7 +126,7 @@ private fun Ahorrado(finance: FinanceModel, nav: Nav, enJuntas: Boolean, cargada
         }
         return
     }
-    AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recarga.busy, reintentar)
+    AvisoDatosViejos(finance, if (enJuntas) circles.error else planning.error, recarga.busy, onRecargar = reintentar)
     if (enJuntas) Juntas(finance, nav, crear) else Metas(finance, nav, crear)
 }
 

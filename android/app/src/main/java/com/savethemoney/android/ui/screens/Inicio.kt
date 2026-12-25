@@ -440,7 +440,7 @@ private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolea
     val fallo = finance.error
     val viendo = !panel.isEditing
     val hueco = Modifier.padding(bottom = Dimens.separacion)
-    AvisoDatosViejos(finance, fallo.takeIf { viendo }, ocupado, onRecargar, hueco)
+    AvisoDatosViejos(finance, fallo.takeIf { viendo }, ocupado, hueco, onRecargar)
     // Sin datos, cada tarjeta ya dice que no llegan y deja reintentar.
     val fallaPanel = panel.error.takeIf { viendo && fallo == null && panel.status == DashboardModel.Status.Failed }
     SeAbre(fallaPanel) { Aviso(Iconos.circleAlert, stringResource(R.string.panel_no_llegan_tus_paneles, it), reintentar, hueco, !ocupado, onClick = onRecargar) }
@@ -452,7 +452,7 @@ private fun Avisos(finance: FinanceModel, panel: DashboardModel, ocupado: Boolea
 
 /** La última recarga falló, con [fallo], y lo que se ve es de antes. Si nunca hubo datos no sale. Se cierra al volver la conexión. */
 @Composable
-internal fun AvisoDatosViejos(finance: FinanceModel, fallo: String?, ocupado: Boolean, onRecargar: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AvisoDatosViejos(finance: FinanceModel, fallo: String?, ocupado: Boolean, modifier: Modifier = Modifier, onRecargar: () -> Unit) {
     val viejos = finance.loadedAt?.let { cuando -> fallo?.let { it to cuando } }
     SeAbre(viejos) { (porQue, cuando) ->
         val sinRed = porQue == AppError.Network.message

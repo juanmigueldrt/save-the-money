@@ -302,7 +302,7 @@ fun Pantalla43(nav: Nav) {
                                 if (!demas) Nota(stringResource(R.string.pagos_los_demas_dias_no_hay))
                             }
                         } else if (planning.activeSeries.isEmpty() && pagos.all.isEmpty() && otros.isEmpty()) {
-                            Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), nuevo)
+                            Recado(Iconos.calendarCheck, stringResource(R.string.pagos_sin_pagos_este_mes), stringResource(R.string.pagos_apunta_el_primero), stringResource(R.string.pagos_anadir_pago), onClick = nuevo)
                         } else {
                             ListasDelMes(finance, pagos, otros, hoy, marcado?.id, enCurso, quitando, estaPagado, marca, abreDia, nav)
                         }
