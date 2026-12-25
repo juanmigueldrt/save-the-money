@@ -306,4 +306,14 @@ class InvestmentTest {
         assertEquals("0,2 %", InvestmentText.rate(dec("0.200")))
         assertEquals("1234,5", InvestmentText.plain(dec("1234.5")))
     }
+
+    /** Con los importes ocultos se tapan las participaciones; lo escrito en un formulario no cambia (ORC-492). */
+    @Test
+    fun conLosImportesOcultosSeTapanLasParticipaciones() {
+        val oculto = Money.Display(hidesAmounts = true)
+        assertEquals("12,5", InvestmentText.shownQuantity(dec("12.5"), Money.Display.Standard))
+        assertEquals(Money.HIDDEN, InvestmentText.shownQuantity(dec("12.5"), oculto))
+        assertEquals("se lee como un importe oculto", Money.format(100, symbol = false, options = oculto), InvestmentText.shownQuantity(dec("1"), oculto))
+        assertEquals("1234,5", InvestmentText.plain(dec("1234.5")))
+    }
 }

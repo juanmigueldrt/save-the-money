@@ -30,7 +30,7 @@ internal fun sinCuenta() = stringResource(R.string.inversiones_no_apuntar_en_nin
 internal fun FilaActivo(p: Position, inv: InvestmentModel, onClick: () -> Unit) {
     val h = p.holding
     val tiene = p.quantity.signum() > 0
-    val base = if (tiene) stringResource(R.string.cartera_participaciones, InvestmentText.quantity(p.quantity)) else stringResource(h.kind.titulo)
+    val base = if (tiene) stringResource(R.string.cartera_participaciones, InvestmentText.shownQuantity(p.quantity)) else stringResource(h.kind.titulo)
     FilaConIcono(Iconos.trendingUp, h.trimmedName, base, onClick = onClick) {
         Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
             CifraFila(dinero(p.value, h.currency))

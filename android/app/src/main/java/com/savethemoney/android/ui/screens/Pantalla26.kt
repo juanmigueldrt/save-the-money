@@ -114,7 +114,7 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
                     *operaciones.map { op ->
                         @Composable {
                             FilaElegir(
-                                stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.quantity(op.quantity), InvestmentText.price(op.price, h.currency)),
+                                stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
                                 dinero(abs(op.cashImpact), h.currency),
                                 Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
                             ) { borrando = op }
@@ -183,7 +183,7 @@ private fun Posicion(p: Position) {
     if (p.quantity.signum() > 0) {
         Grupo(
             stringResource(R.string.activo_tu_posicion),
-            { FilaDato(stringResource(R.string.activo_participaciones), InvestmentText.quantity(p.quantity)) },
+            { FilaDato(stringResource(R.string.activo_participaciones), InvestmentText.shownQuantity(p.quantity)) },
             { FilaDato(stringResource(R.string.activo_precio_medio), InvestmentText.price(p.averagePrice, h.currency)) },
             { FilaDato(stringResource(R.string.activo_valor), dinero(p.value, h.currency)) },
             {
