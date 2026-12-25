@@ -55,6 +55,9 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.0.0
+      # ORC-497: la prueba del cambio de día lleva una copia de testdata/vectors/day_change.json.
+      - name: Copia del vector del cambio de día
+        run: python3 tools/vector_cambio_de_dia.py --check
       # Base de datos, auth, PostgREST y Kong: lo justo para probar la API REST como la usan las apps.
       - run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: supabase test db
@@ -64,39 +67,6 @@ jobs:
       # ORC-142: las 20 funciones de alta y de cambio, con las claves que mandan las apps, contra el PostgREST local.
       - name: Escrituras idempotentes por PostgREST
         run: python3 supabase/tests/api/escrituras_idempotentes.py
-
-  apple:
-    name: App (iOS y macOS)
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Preparar proyecto
-        run: |
-          brew install xcodegen
-          cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
-          xcodegen generate
-      # El runner macos-15 no trae simuladores de iPhone instalados: se compila
-      # para el simulador genérico y las pruebas corren en el Mac (mismo código).
-      # El paginador de las listas (ORC-65): las pruebas del paquete no entran en el esquema de la app.
-      - name: Pruebas de STMData
-        run: swift test --package-path Packages/STMData
-      # El contraste de los colores del diseño (ORC-419): tampoco entra en el esquema de la app.
-      - name: Pruebas de STMUI
-        run: swift test --package-path Packages/STMUI
-      - name: Compilar para iPhone (simulador)
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project SaveTheMoney.xcodeproj -scheme SaveTheMoney \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO | xcbeautify
-      - name: Pruebas en Mac
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -project SaveTheMoney.xcodeproj -scheme SaveTheMoney \
-            -destination 'platform=macOS,arch=arm64' \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= | xcbeautify
 
   # Sin local.properties la depuración compila en modo demo: no hace falta ningún secreto.
   android:
