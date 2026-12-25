@@ -64,4 +64,5 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; hecho en Android y en iPhone y Mac |
 | [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Hecho en Android y en iPhone y Mac |
 | [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
+| [«Deshacer»](decisiones/deshacer.md) | Reglas escritas; sin programar en ninguna app (ORC-486 y ORC-487) |
 | [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Hecho en Android y en iPhone y Mac |
