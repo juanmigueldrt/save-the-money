@@ -20,7 +20,9 @@ La pestaña Pagos y la tarjeta Pagos del panel enseñan los pagos fijos (`recurr
 
 Apunta el cargo si aún no existe y lo confirma con `confirm_recurring_charge`, que crea el movimiento. Antes de su día, el movimiento lleva la fecha de hoy; después, la del vencimiento. Repetirlo cuando ya estaba pagado con ese importe lo da por hecho, sin otro movimiento. Solo ofrece «Deshacer» si el movimiento es el de este pago: misma cuenta, día, importe y concepto, y no importado. Si otro dispositivo emparejó el cargo con otro movimiento, sale pagado y ese movimiento no se toca.
 
-«Deshacer» suelta primero el cargo y borra después el movimiento. Si lo segundo falla, la app los vuelve a emparejar, y mientras tanto ese movimiento no se empareja con ningún otro pago, aunque coincidan cuenta, importe y fechas; si no puede (un pago adelantado más de 5 días), recuerda el movimiento y lo borra antes de volver a pagarlo, también si entretanto cambia de día. Eso no sobrevive a cerrar la app: entonces el movimiento sigue en la lista y se borra a mano. El servidor ya tiene una función que hace las dos cosas a la vez y no deja ese resto: `undo_recurring_charge` (abajo).
+En Android, «Deshacer» es un solo paso del servidor, `undo_recurring_charge` (abajo): el cargo vuelve a «por pagar» y se borra el movimiento, o no cambia nada. Busca el cargo por su movimiento, así que vale aunque el pago haya cambiado de día. Si el movimiento ha cambiado en otro dispositivo, no se borra y sale el aviso de siempre. Si se pierde la respuesta, repetirlo no hace nada más: la app vuelve a leer los cargos.
+
+En iPhone y Mac, de momento, «Deshacer» suelta primero el cargo y borra después el movimiento. Si lo segundo falla, la app los vuelve a emparejar, y mientras tanto ese movimiento no se empareja con ningún otro pago, aunque coincidan cuenta, importe y fechas; si no puede (un pago adelantado más de 5 días), recuerda el movimiento y lo borra antes de volver a pagarlo, también si entretanto cambia de día. Eso no sobrevive a cerrar la app: entonces el movimiento sigue en la lista y se borra a mano. Lo cierra usar la misma función que Android.
 
 ## Emparejar con lo ya apuntado
 
