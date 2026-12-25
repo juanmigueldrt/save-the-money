@@ -2,6 +2,8 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.ComparisonFilter
+import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.ui.components.Tab
 import org.junit.Assert.assertEquals
@@ -40,7 +42,7 @@ class NavTest {
         val nav = Nav(Route.Inicio)
         val rutas = listOf(
             Route.Cuenta("a1"),
-            Route.FormMovimiento(accountId = "a1", transfer = true, toAccountId = "t1", cardPayment = true),
+            Route.FormMovimiento(accountId = "a1", transfer = true, toAccountId = "t1"),
             Route.FormMovimiento(movementId = "m1"),
             Route.FormMovimiento(),
             Route.FormMovimiento(income = true),
@@ -52,6 +54,20 @@ class NavTest {
             Route.AplazarCompra("t1"),
             Route.FormExtra(),
             Route.ConfirmarCargo("c1"),
+            Route.PorConfirmar,
+            Route.EditarPresupuesto(),
+            Route.EditarPresupuesto(deCero = true),
+            Route.Prestado,
+            Route.FormPrestamo(direction = LoanDirection.IOwe),
+            Route.Suscripciones,
+            Route.Juntas,
+            Route.Comparar(ComparisonFilter.Both),
+            Route.FormJunta(),
+            Route.FormJunta("j1", orden = true),
+            Route.BorrarCuenta,
+            Route.FormCategoria(ingreso = true),
+            Route.FormCategoria("c1"),
+            Route.Comprar("a1"),
         )
         rutas.forEach(nav::go)
 
@@ -89,10 +105,15 @@ class NavTest {
     }
 
     private fun conArgumentos(n: Int): String = when (n) {
-        7 -> "7|m1|a1|false|t1|false|true"
+        7 -> "7|m1|a1|false|t1|true"
         9 -> "9|a1|Savings"
         13 -> "13|t1|m1"
+        15 -> "15|true"
         21 -> "21|s1|Income"
+        51 -> "51|l1|IOwe"
+        55 -> "55|j1|true"
+        57 -> "57|Income"
+        66 -> "66|c1|true"
         else -> "$n|x1"
     }
 }

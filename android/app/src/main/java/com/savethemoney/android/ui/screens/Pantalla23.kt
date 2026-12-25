@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -21,14 +22,14 @@ import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.HouseholdMember
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Fab
 import com.savethemoney.android.ui.components.IconBtn
@@ -36,20 +37,27 @@ import com.savethemoney.android.ui.components.LineChart
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
 import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.SelectorSheet
 import com.savethemoney.android.ui.components.SheetItem
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.FilasVivas
+import com.savethemoney.android.ui.movimiento.Vibra
+import com.savethemoney.android.ui.movimiento.alLlegar
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaVibracion
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.trasGuardar
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 /** 23 Detalle de meta: lo ahorrado, la proyección y las aportaciones. */
 @Composable
@@ -58,16 +66,18 @@ fun Pantalla23(nav: Nav, goalId: String) {
     val finance = session.finance ?: return
     val planning = finance.planning
     val c = Stm.colors
-    val goal = planning.goal(goalId) ?: return NoEncontrado(nav)
+    val action = rememberAction()
+    val vibra = recuerdaVibracion()
+    val goal = rememberMientras(goalId, action.busy, planning::goal) ?: return NoEncontrado(nav)
     val p = planning.progress(goal)
-    val aportes = planning.contributions(goal)
+    val aportes = key(goal.id) { alLlegar(planning.contributions(goal)) }
     val miembros by produceState(emptyList<HouseholdMember>(), planning.household.id) {
         value = runCatching { session.backend.members(planning.household.id) }.getOrDefault(emptyList())
     }
     var borrando by remember { mutableStateOf<GoalContribution?>(null) }
+    var porBorrar by remember { mutableStateOf<GoalContribution?>(null) }
     var opciones by remember { mutableStateOf(false) }
     var borrarMeta by remember { mutableStateOf(false) }
-    val action = rememberAction()
     val editarMeta = {
         nav.go(Route.FormMeta(goal.id))
     }
@@ -90,25 +100,34 @@ fun Pantalla23(nav: Nav, goalId: String) {
             {
                 SelectorSheet(
                     Fechas.corto(item.day),
-                    listOf<Pair<String, () -> Unit>>(stringResource(R.string.metas_borrar_esta_aportacion) to { action.run { planning.delete(item) } }),
+                    listOf<Pair<String, () -> Unit>>(stringResource(R.string.metas_borrar_esta_aportacion) to { porBorrar = item }),
                     { borrando = null },
                 )
             }
+        } ?: porBorrar?.let { item ->
+            {
+                DialogoConfirmar(
+                    stringResource(R.string.metas_borrar_esta_aportacion_pregunta), stringResource(R.string.metas_la_meta_bajara),
+                    stringResource(R.string.comun_borrar), { porBorrar = null }, marcha = action,
+                ) {
+                    action.run {
+                        planning.delete(item)
+                        action.yaEsta()
+                        porBorrar = null
+                    }
+                }
+            }
         } ?: if (borrarMeta) {
             {
-                StmDialog(
+                DialogoConfirmar(
                     stringResource(R.string.metas_borrar_esta_meta), stringResource(R.string.metas_se_borran_tambien_sus_aportaciones),
-                    icon = StmIcons.deleteForever, onDismiss = { borrarMeta = false },
-                    actions = {
-                        Btn(stringResource(R.string.comun_cancelar), { borrarMeta = false }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.comun_borrar), {
-                            action.run {
-                                planning.delete(goal)
-                                nav.back()
-                            }
-                        }, kind = BtnKind.Error, enabled = !action.busy)
-                    },
-                )
+                    stringResource(R.string.comun_borrar), { borrarMeta = false }, marcha = action,
+                ) {
+                    action.run {
+                        planning.delete(goal)
+                        action.cierra(nav)
+                    }
+                }
             }
         } else if (opciones) {
             {
@@ -120,8 +139,10 @@ fun Pantalla23(nav: Nav, goalId: String) {
                     SheetItem(StmIcons.visibilityOff, if (goal.isArchived) stringResource(R.string.comun_desarchivar) else stringResource(R.string.comun_archivar)) {
                         opciones = false
                         action.run {
-                            planning.setArchived(goal, !goal.isArchived)
-                            if (!goal.isArchived) nav.back()
+                            nav.trasGuardar({
+                                finance.cambiaArchivado(goal)
+                                vibra(Vibra.Leve)
+                            }) { if (!goal.isArchived) nav.back() }
                         }
                     }
                     SheetItem(StmIcons.delete, stringResource(R.string.metas_borrar_meta_y_aportaciones), Stm.colors.error, Stm.colors.error) {
@@ -135,11 +156,11 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(8.dp))
         Text(if (goal.kind == GoalKind.Savings) stringResource(R.string.metas_ahorrado) else stringResource(R.string.metas_pagado), style = StmType.labelMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Text(importe(p.saved), style = StmType.displaySmall, color = c.onSurface)
+        CifraQueRueda(importe(p.saved), StmType.displaySmall, c.onSurface, Modifier.sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), (p.fraction * 100).roundToInt()), style = StmType.bodyMedium, color = c.onSurfaceVariant)
+        Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        GoalProgress(p.fraction)
+        Progress(p.fraction, entrada = recuerdaEntrada("meta", cosa = goal.id), clave = "meta:${goal.id}")
         Spacer(Modifier.height(16.dp))
         StmCard {
             Text(stringResource(R.string.metas_proyeccion), style = StmType.titleMedium, color = c.onSurface)
@@ -154,8 +175,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
         ListCard {
             ListHeader(stringResource(R.string.metas_aportaciones))
             if (aportes.isEmpty()) ListItem(stringResource(R.string.metas_todavia_no_hay_aportaciones))
-            aportes.forEachIndexed { i, item ->
-                if (i > 0) Divider()
+            FilasVivas(aportes, { it.id }, lista = "meta:${goal.id}", separador = { Divider() }) { item ->
                 val nombre = miembros.firstOrNull { it.profile.id == item.createdBy }?.profile?.name
                 ListItem(
                     Money.format(item.amountMinor, decimals = item.amountMinor % 100 != 0L, signed = true),

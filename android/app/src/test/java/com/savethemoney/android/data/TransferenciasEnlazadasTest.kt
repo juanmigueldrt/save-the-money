@@ -67,7 +67,7 @@ class TransferenciasEnlazadasTest {
         assertTrue(model.recent.isEmpty())
         assertEquals(100_000L, model.balances[corriente.id])
         assertEquals(0L, model.balances[ahorro.id])
-        assertNull("deshacer volvería a apuntar solo una pata", model.lastDeleted)
+        assertNull("deshacer volvería a apuntar solo una pata", model.deshacer.texto)
     }
 
     @Test

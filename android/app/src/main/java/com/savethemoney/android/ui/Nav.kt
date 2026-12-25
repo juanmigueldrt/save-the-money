@@ -1,10 +1,13 @@
 package com.savethemoney.android.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.movimiento.Guardado
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 
 /** Pila de pantallas, cada una con sus argumentos ([Route]). */
 class Nav(stack: List<Route>) {
@@ -17,16 +20,45 @@ class Nav(stack: List<Route>) {
 
     val current: Route get() = stack.last()
 
+    /** El destino de la barra que hay abierto. */
+    val tab: Tab? get() = Tab.entries.firstOrNull { it.route == current }
+
+    /** El que había antes: de ahí sale la pastilla de la barra al llegar al nuevo. */
+    var tabAnterior: Tab? = null
+        private set
+
+    /** Hacia dónde va la pantalla nueva: 1 al abrir, −1 al volver y 0 si se empieza de cero. */
+    var lado by mutableIntStateOf(0)
+        private set
+
     /** Abre una pantalla encima de la actual. */
-    fun go(route: Route) { stack = stack + route }
+    fun go(route: Route) {
+        UltimoVisto.volviendo = false
+        Guardado.olvida()
+        lado = 1
+        tabAnterior = tab
+        stack = stack + route
+    }
 
     /** Cambia de pestaña: la pila empieza en la raíz de esa pestaña. */
-    fun tab(tab: Tab) { stack = listOf(tab.route) }
+    fun tab(tab: Tab) = reset(tab.route)
 
     /** Vacía la pila (p. ej. tras entrar o borrar datos). */
-    fun reset(route: Route) { stack = listOf(route) }
+    fun reset(route: Route) {
+        UltimoVisto.volviendo = false
+        Guardado.olvida()
+        lado = 0
+        tabAnterior = tab
+        stack = listOf(route)
+    }
 
-    fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
+    fun back() {
+        if (stack.size <= 1) return
+        UltimoVisto.volviendo = true
+        lado = -1
+        tabAnterior = tab
+        stack = stack.dropLast(1)
+    }
 
     val canGoBack: Boolean get() = stack.size > 1
 

@@ -1,7 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,15 +18,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Btn
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.OutlinedField
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -43,16 +47,26 @@ fun Pantalla02(nav: Nav) {
     var repeat by remember { mutableStateOf("") }
     val form = SignUpForm(user, name, password, repeat)
     // Los avisos salen en cuanto se escribe en el campo, como en el diseño.
-    val userIssue = if (user.isEmpty()) null else Username.parse(user).exceptionOrNull()?.message
+    val userIssue = if (user.isEmpty()) null else Username.parse(user).exceptionOrNull()?.message ?: action.falta("usuario", user)
     val tooShort = password.isNotEmpty() && password.length < SignUpForm.MIN_PASSWORD
     val mismatch = repeat.isNotEmpty() && repeat != password
     StmScreen(
         topBar = { TopBar(stringResource(R.string.acceso_crear_cuenta), onNav = nav::back) },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                FalloDe(action, Modifier.padding(bottom = 12.dp))
+                val crea: () -> Unit = {
+                    action.run {
+                        try {
+                            session.signUp(form)
+                        } catch (e: AppError.UsernameTaken) {
+                            noVale(e.message, "usuario")
+                        }
+                    }
+                }
                 Btn(
-                    stringResource(R.string.acceso_crear_cuenta), { action.run { session.signUp(form) } }, Modifier.fillMaxWidth(), large = true,
-                    enabled = form.firstIssue == null && !action.busy,
+                    stringResource(R.string.acceso_crear_cuenta), crea, Modifier.fillMaxWidth(), large = true,
+                    enabled = form.firstIssue == null, accion = action, cargando = stringResource(R.string.comun_un_momento),
                 )
             }
         },
@@ -75,8 +89,8 @@ fun Pantalla02(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         OutlinedField(
             stringResource(R.string.crear_cuenta_repite_la_contrasena), repeat, { repeat = it }, password = true, placeholder = stringResource(R.string.comun_contrasena),
-            error = mismatch || action.error != null,
-            supporting = action.error ?: if (mismatch) stringResource(R.string.crear_cuenta_las_contrasenas_no_coinciden) else null,
+            error = mismatch,
+            supporting = if (mismatch) stringResource(R.string.crear_cuenta_las_contrasenas_no_coinciden) else null,
         )
     }
 }

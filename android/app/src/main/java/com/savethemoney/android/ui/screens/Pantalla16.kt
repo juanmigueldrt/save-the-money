@@ -53,6 +53,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import kotlin.math.roundToLong
@@ -91,7 +92,7 @@ fun Pantalla16(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         Segmented(listOf(stringResource(R.string.flujo_mes), stringResource(R.string.flujo_trimestre), stringResource(R.string.flujo_ano)), period, { period = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
-        StmCard {
+        StmCard(Modifier.seFunde(period)) {
             Text(stringResource(R.string.flujo_de_donde_viene_y_a_donde), style = StmType.titleMedium, color = c.onSurface)
             Spacer(Modifier.height(12.dp))
             if (flow.isEmpty) {
@@ -117,7 +118,7 @@ private fun FlowStat(label: String, minor: Long, modifier: Modifier, onClick: ()
     StmCard(modifier, onClick = onClick) {
         Text(label, style = StmType.labelMedium, color = Stm.colors.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Importe(minor, style = StmType.titleLarge, decimals = false)
+        Importe(minor, style = StmType.titleLarge, decimals = false, rueda = true)
     }
 }
 

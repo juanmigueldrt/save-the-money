@@ -15,16 +15,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.LocalSession
+import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.StmDialog
+import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
-import java.time.Duration
-import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 
 /** Hay sesión guardada pero no se ha podido cargar: aviso y «Reintentar», sin pedir entrar otra vez. */
 @Composable
@@ -36,10 +39,10 @@ fun SinConexion(message: String) {
         Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(message, style = StmType.bodyLarge, color = c.onSurface, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Btn(stringResource(R.string.comun_reintentar), { action.run { session.start() } }, Modifier.fillMaxWidth(), large = true, enabled = !action.busy)
+            Btn(stringResource(R.string.comun_reintentar), { action.run { session.start() } }, Modifier.fillMaxWidth(), large = true, accion = action, cargando = stringResource(R.string.comun_un_momento))
             Spacer(Modifier.height(8.dp))
             // Salida por si el fallo no se arregla reintentando.
-            Btn(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, kind = BtnKind.Text, enabled = !action.busy)
+            Btn(stringResource(R.string.acceso_cerrar_sesion), { action.run { session.signOut() } }, kind = BtnKind.Text, accion = action, cargando = stringResource(R.string.comun_un_momento))
         }
     }
 }
@@ -50,21 +53,24 @@ fun BoxScope.UnirseDesdeEnlace() {
     val session = LocalSession.current
     val code = session.pendingInvite ?: return
     val action = rememberAction()
-    StmDialog(
-        stringResource(R.string.acceso_unirte_a_otro_hogar),
-        stringResource(R.string.acceso_con_el_codigo_entraras_en_otro, code.value, session.household?.name.orEmpty()),
-        onDismiss = { session.pendingInvite = null },
-        actions = {
-            Btn(stringResource(R.string.acceso_ahora_no), { session.pendingInvite = null }, kind = BtnKind.Text)
-            Btn(stringResource(R.string.tu_hogar_unirme), { action.run { session.join(code) } }, kind = BtnKind.Text, enabled = !action.busy)
-        },
-    ) { action.error?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = Stm.colors.error) } }
+    val cierra = { session.pendingInvite = null }
+    Hoja(stringResource(R.string.acceso_unirte_a_otro_hogar), cierra) {
+        Text(stringResource(R.string.acceso_seguiras_tambien, session.household?.name.orEmpty()), style = StmType.cuerpo, color = Stm.tokens.texto2)
+        FalloDe(action)
+        Boton(stringResource(R.string.acceso_unirme_con, codigoLegible(code.value)), { action.run { session.join(code) } }, Modifier.fillMaxWidth(), accion = action, cargando = stringResource(R.string.comun_un_momento))
+        Boton(stringResource(R.string.acceso_ahora_no), cierra, Modifier.fillMaxWidth(), TipoBoton.Secundario)
+    }
 }
 
+/** «4K9 Q2X»: de tres en tres se dicta mejor. */
+internal fun codigoLegible(codigo: String): String = codigo.chunked(3).joinToString(" ")
+
 /**
- * Horas hasta la caducidad de la invitación. El servidor manda ISO 8601 con desfase y microsegundos
+ * Cuándo caduca una invitación, en la hora de [zona]. El servidor manda ISO 8601 con desfase y microsegundos
  * («2026-11-26T10:00:00.123456+00:00»); si no se entiende, null y no se muestra nada.
  */
-internal fun horasHasta(caduca: String, ahora: Instant = Instant.now()): Long? =
-    runCatching { OffsetDateTime.parse(caduca).toInstant() }.getOrNull()
-        ?.let { Duration.between(ahora, it).toHours().coerceAtLeast(1) }
+internal fun caducidad(expira: String, zona: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
+    runCatching { OffsetDateTime.parse(expira).atZoneSameInstant(zona).toLocalDateTime() }.getOrNull()
+
+/** «15:20» o «9:05». */
+internal fun hora(cuando: LocalDateTime): String = "%d:%02d".format(cuando.hour, cuando.minute)

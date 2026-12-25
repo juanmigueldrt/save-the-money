@@ -1,18 +1,13 @@
 package com.savethemoney.android.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,27 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.GroupedSpending
 import com.savethemoney.android.data.Money
-import com.savethemoney.android.data.Payee
 import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.SpendingReport
@@ -50,249 +38,285 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.BarrasComparadas
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Chip
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListItem
+import com.savethemoney.android.ui.components.ChipRow
+import com.savethemoney.android.ui.components.ColorBarra
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.EtiquetaGrafico
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.GrupoDeBarras
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.LeyendaBarras
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
-import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.iconoCategoria
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 import com.savethemoney.android.ui.tituloAnterior
+import java.time.LocalDate
 
-/** 18 Informes: filtros, barras de ingresos y gastos de los últimos 6 meses y resumen. */
+/** Lo que se elige en una hoja de Informes. */
+private enum class EnInformes { Periodo, Categoria }
+
+/** 18 Informes: ingresos y gastos de seis meses, o un periodo por categoría, etiqueta o beneficiario. Se comparten como texto. */
 @Composable
 fun Pantalla18(nav: Nav) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val tracking = finance.tracking
-    val c = Stm.colors
-    var filter by remember { mutableIntStateOf(0) }
-    var kind by remember { mutableStateOf(ReportKind.Expense) }
-    var period by remember { mutableStateOf(ReportPeriod.Last6Months) }
-    var categoria by remember { mutableStateOf<String?>(null) }
-    var selector by remember { mutableStateOf<String?>(null) }
+    var vista by rememberSaveable { mutableIntStateOf(0) }
+    var kind by rememberSaveable { mutableStateOf(ReportKind.Expense) }
+    var period by rememberSaveable { mutableStateOf(ReportPeriod.ThisMonth) }
+    var categoria by rememberSaveable { mutableStateOf<String?>(null) }
+    var encima by rememberSaveable { mutableStateOf<EnInformes?>(null) }
+    val recarga = rememberAction()
     LaunchedEffect(finance.recent) { tracking.loadReports() }
     val hoy = finance.today()
     val inicioMes = finance.household.monthStartDay
-    val seis = ReportPeriod.Last6Months.range(hoy, inicioMes)
     val movimientos = tracking.reportMovements
     val categorias = finance.categories
-    // Cada informe recorre todos los movimientos: se recuerdan y sólo se rehacen si cambian sus datos o los filtros.
-    val ingresos = remember(movimientos, categorias, seis, inicioMes) { SpendingReport(movimientos, categorias, seis, ReportKind.Income, monthStartDay = inicioMes) }
-    val gastos = remember(movimientos, categorias, seis, inicioMes) { SpendingReport(movimientos, categorias, seis, ReportKind.Expense, monthStartDay = inicioMes) }
-    val tope = (ingresos.byMonth.map { it.amount } + gastos.byMonth.map { it.amount }).max().coerceAtLeast(1)
-    val informe = remember(movimientos, categorias, period, hoy, kind, categoria, inicioMes) {
-        SpendingReport(movimientos, categorias, period.range(hoy, inicioMes), kind, setOfNotNull(categoria), inicioMes)
-    }
-    val anterior = remember(movimientos, categorias, period, hoy, kind, categoria, inicioMes) {
-        SpendingReport(movimientos, categorias, period.previousRange(hoy, inicioMes), kind, setOfNotNull(categoria), inicioMes)
-    }
+    // Cada informe recorre todos los movimientos: se recuerdan y solo se rehacen si cambian sus datos o los filtros.
+    val informe = { p: ClosedRange<LocalDate>, k: ReportKind, solo: String? -> SpendingReport(movimientos, categorias, p, k, setOfNotNull(solo), inicioMes) }
+    val seis = ReportPeriod.Last6Months.range(hoy, inicioMes)
+    val ingresos = remember(movimientos, categorias, seis, inicioMes) { informe(seis, ReportKind.Income, null) }
+    val gastos = remember(movimientos, categorias, seis, inicioMes) { informe(seis, ReportKind.Expense, null) }
+    val actual = remember(movimientos, categorias, period, hoy, kind, categoria, inicioMes) { informe(period.range(hoy, inicioMes), kind, categoria) }
+    val anterior = remember(movimientos, categorias, period, hoy, kind, categoria, inicioMes) { informe(period.previousRange(hoy, inicioMes), kind, categoria) }
     val sube = remember(movimientos, categorias, hoy, inicioMes) { biggestRise(movimientos, categorias, monthContaining(hoy, inicioMes), inicioMes) }
-    val agrupacion = when (filter) {
+    val agrupacion = when (vista) {
         2 -> GroupedSpending.Grouping.Tag
         3 -> GroupedSpending.Grouping.Payee
         else -> null
     }
-    val agrupado = remember(agrupacion, movimientos, categorias, period, hoy) {
-        agrupacion?.let { GroupedSpending.report(it, movimientos, categorias, period.range(hoy)) }.orEmpty()
-    }
+    val agrupado = remember(agrupacion, movimientos, categorias, period, hoy, inicioMes) { agrupacion?.let { tracking.grouped(it, categorias, period) }.orEmpty() }
     val context = LocalContext.current
     val resources = LocalResources.current
-    val compartirInforme = {
-        val texto = if (agrupacion != null) {
-            "${resources.getString(agrupacion.titulo)} · ${resources.getString(period.titulo).lowercase()}\n" + agrupado.joinToString("\n") {
-                (if (agrupacion == GroupedSpending.Grouping.Tag) "#" else "") + "${it.title}: ${Money.format(it.spent)}"
-            }
-        } else if (filter == 1) {
-            textoInforme(informe, anterior, period, finance.category(categoria)?.name, resources)
-        } else {
-            textoIngresosGastos(ingresos, gastos, resources)
+    val compartir = {
+        val texto = when {
+            agrupacion != null -> textoAgrupado(agrupacion, agrupado, period, resources)
+            vista == 1 -> textoInforme(actual, anterior, period, finance.category(categoria)?.name, resources)
+            else -> textoIngresosGastos(ingresos, gastos, resources)
         }
         val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.informes_informe_de_save_the_money)).putExtra(Intent.EXTRA_TEXT, texto)
         context.startActivity(Intent.createChooser(envio, resources.getString(R.string.informes_compartir_informe)))
     }
     StmScreen(
         topBar = {
-            TopBar(stringResource(R.string.informes_informes), onNav = nav::back) {
-                IconBtn(StmIcons.iosShare, compartirInforme, contentDescription = stringResource(R.string.informes_compartir))
+            CabeceraInterna(stringResource(R.string.informes_informes), nav::back) {
+                if (tracking.reportsLoaded) BotonIcono(Iconos.share2, stringResource(R.string.informes_compartir), compartir, tipo = TipoBoton.Tarjeta)
             }
         },
-        snackbar = tracking.error?.let { e -> { Snackbar(e) } },
-        overlay = selector?.let { campo ->
+        destino = Destino(Tab.Mas, nav),
+        snackbar = tracking.error?.takeIf { tracking.reportsLoaded }?.let { e -> { AvisoAbajo(e) } },
+        overlay = encima?.let { que ->
             {
-                val cerrar = { selector = null }
-                if (campo == "periodo") {
-                    SelectorSheet(stringResource(R.string.informes_periodo), ReportPeriod.entries.map { p -> stringResource(p.titulo) to { period = p } }, cerrar)
-                } else {
-                    val lista = finance.categories(if (kind == ReportKind.Expense) CategoryKind.Expense else CategoryKind.Income)
-                    SelectorSheet(stringResource(R.string.comun_categoria), listOf<Pair<String, () -> Unit>>(stringResource(R.string.informes_todas) to { categoria = null }) + lista.map { x -> x.name to { categoria = x.id } }, cerrar)
+                val cerrar = { encima = null }
+                when (que) {
+                    EnInformes.Periodo -> HojaElegir(stringResource(R.string.informes_periodo), ReportPeriod.entries.map { p -> Eleccion(stringResource(p.titulo), p == period) { period = p } }, cerrar)
+                    EnInformes.Categoria -> HojaElegir(
+                        stringResource(R.string.comun_categoria),
+                        listOf(Eleccion(stringResource(R.string.informes_todas), categoria == null) { categoria = null }) +
+                            finance.categories(if (kind == ReportKind.Expense) CategoryKind.Expense else CategoryKind.Income).map { x -> Eleccion(x.name, x.id == categoria) { categoria = x.id } },
+                        cerrar,
+                    )
                 }
             }
         },
     ) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(stringResource(R.string.informes_ingresos_y_gastos), selected = filter == 0, onClick = { filter = 0 })
-            Chip(stringResource(R.string.informes_por_categoria), selected = filter == 1, onClick = { filter = 1 })
-            Chip(stringResource(R.string.informes_por_etiqueta), selected = filter == 2, onClick = { filter = 2 })
-            Chip(stringResource(R.string.informes_por_beneficiario), selected = filter == 3, onClick = { filter = 3 })
-            if (filter >= 1) Chip(stringResource(period.titulo), onClick = { selector = "periodo" })
-            if (filter == 1) Chip(finance.category(categoria)?.name ?: stringResource(R.string.informes_todas), onClick = { selector = "categoria" })
-        }
-        Spacer(Modifier.height(16.dp))
-        if (agrupacion != null) {
-            val esEtiqueta = agrupacion == GroupedSpending.Grouping.Tag
-            val top = agrupado.maxOfOrNull { it.spent }?.coerceAtLeast(1) ?: 1
-            if (agrupado.isEmpty()) {
-                Text(
-                    if (esEtiqueta) stringResource(R.string.informes_no_hay_movimientos_con_etiquetas)
-                    else stringResource(R.string.informes_no_hay_movimientos_con),
-                    style = StmType.bodyMedium, color = c.onSurfaceVariant,
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!tracking.reportsLoaded) {
+                if (tracking.error == null || recarga.busy) CargandoLista()
+                else EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.informes_no_llegan), stringResource(R.string.patrimonio_revisa_la_conexion),
+                    stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+                ) { recarga.run { tracking.loadReports() } }
+                return@Column
+            }
+            ChipRow(Modifier.fillMaxWidth()) {
+                listOf(R.string.informes_ingresos_y_gastos, R.string.informes_por_categoria, R.string.informes_por_etiqueta, R.string.informes_por_beneficiario)
+                    .forEachIndexed { i, nombre -> Chip(stringResource(nombre), selected = i == vista, onClick = { vista = i }) }
+            }
+            if (vista == 0) {
+                SeisMeses(ingresos, gastos)
+                Grupo(
+                    null,
+                    { FilaDato(stringResource(R.string.informes_ahorro_medio), stringResource(R.string.informes_lo_que_te_queda_cada_mes)) { Importe(ingresos.averagePerMonth - gastos.averagePerMonth) } },
+                    sube?.let { s ->
+                        {
+                            val mes = Fechas.mes(s.previous.atDay(1))
+                            FilaElegir(
+                                stringResource(R.string.informes_categoria_que_mas_sube), s.title,
+                                s.percent?.let { stringResource(R.string.informes_sube_con_porcentaje, it, mes) } ?: stringResource(R.string.informes_sube, mes),
+                            ) { nav.go(Route.Presupuesto) }
+                        }
+                    },
                 )
             } else {
-                ListCard {
-                    agrupado.forEachIndexed { i, fila ->
-                        if (i > 0) Divider()
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                LeadIcon(if (esEtiqueta) StmIcons.flag else StmIcons.person)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (esEtiqueta) "#${fila.title}" else fila.title, style = StmType.bodyLarge, color = c.onSurface)
-                                    Text(
-                                        if (fila.income > 0) stringResource(R.string.informes_movimientos_ingresos, fila.count, Money.format(fila.income)) else stringResource(R.string.informes_movimientos, fila.count),
-                                        style = StmType.bodySmall, color = c.onSurfaceVariant,
-                                    )
-                                }
-                                Text(Money.format(fila.spent), style = StmType.labelLarge, color = c.onSurface)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Progress(fila.spent.toFloat() / top)
-                        }
-                    }
+                if (vista == 1) {
+                    Segmented(ReportKind.entries.map { stringResource(it.titulo) }, kind.ordinal, {
+                        kind = ReportKind.entries[it]
+                        categoria = null
+                    })
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.informes_un_movimiento_con_varias_etiquetas),
-                style = StmType.bodySmall, color = c.onSurfaceVariant,
-            )
-            return@StmScreen
-        }
-        if (filter == 1) {
-            Segmented(ReportKind.entries.map { stringResource(it.titulo) }, kind.ordinal, {
-                kind = ReportKind.entries[it]
-                categoria = null
-            })
-            Spacer(Modifier.height(16.dp))
-            StmCard {
-                Text("${stringResource(kind.titulo)} · ${stringResource(period.titulo).lowercase()}", style = StmType.labelMedium, color = c.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text(Money.format(informe.total), style = StmType.displaySmall, color = c.onSurface)
-                comparacion(informe, anterior, period, resources)?.let { (texto, bueno) ->
-                    Spacer(Modifier.height(4.dp))
-                    Text(texto, style = StmType.labelLarge, color = when (bueno) { null -> c.onSurfaceVariant; true -> c.success; false -> c.error })
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    if (informe.byMonth.size > 1) stringResource(R.string.informes_media_al_mes_y_al_dia, Money.format(informe.averagePerMonth), Money.format(informe.averagePerDay)) else stringResource(R.string.informes_al_dia, Money.format(informe.averagePerDay)),
-                    style = StmType.bodyMedium, color = c.onSurfaceVariant,
+                Grupo(
+                    null,
+                    { FilaElegir(stringResource(R.string.informes_periodo), stringResource(period.titulo)) { encima = EnInformes.Periodo } },
+                    if (vista != 1) null else ({ FilaElegir(stringResource(R.string.comun_categoria), finance.category(categoria)?.name ?: stringResource(R.string.informes_todas)) { encima = EnInformes.Categoria } }),
                 )
-            }
-            Spacer(Modifier.height(16.dp))
-            if (informe.byCategory.isEmpty()) {
-                Text(stringResource(R.string.informes_no_hay_movimientos_en_este_periodo), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-            } else {
-                ListCard {
-                    informe.byCategory.forEachIndexed { i, fila ->
-                        if (i > 0) Divider()
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                LeadIcon(iconoCategoria(fila.category))
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(fila.title, style = StmType.bodyLarge, color = c.onSurface)
-                                    Text(stringResource(R.string.informes_movimientos_2, Math.round(fila.share * 100), fila.count), style = StmType.bodySmall, color = c.onSurfaceVariant)
-                                }
-                                Text(Money.format(fila.amount), style = StmType.labelLarge, color = c.onSurface)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Progress(fila.share.toFloat())
-                        }
-                    }
+                if (agrupacion != null) {
+                    Agrupado(agrupacion, agrupado)
+                } else {
+                    Total(actual, anterior, period, sube?.title?.takeIf { kind == ReportKind.Expense && period == ReportPeriod.ThisMonth && categoria == null })
+                    PorCategoria(actual)
                 }
             }
-            return@StmScreen
-        }
-        StmCard {
-            Row(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.informes_ingresos_y_gastos), Modifier.weight(1f), style = StmType.titleMedium, color = c.onSurface)
-                Text(stringResource(R.string.informes_ultimos_6_meses), Modifier.padding(top = 5.dp), style = StmType.bodySmall, color = c.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
-            GroupedBars(ingresos.byMonth.map { maxOf(it.amount, 0L) * 140f / tope }, gastos.byMonth.map { maxOf(it.amount, 0L) * 140f / tope })
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                gastos.byMonth.map { Fechas.mes(it.month.atDay(1)).take(3) }.forEach {
-                    Text(it, style = StmType.labelSmall, color = c.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LegendItem(Stm.tokens.lima, stringResource(R.string.informes_ingresos))
-                LegendItem(Stm.tokens.acento, stringResource(R.string.informes_gastos))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListItem(
-                stringResource(R.string.informes_ahorro_medio), stringResource(R.string.informes_lo_que_te_queda_cada_mes),
-                leading = { LeadIcon(StmIcons.savings, c.successContainer, c.onSuccessContainer) },
-                trailingText = euros(ingresos.averagePerMonth - gastos.averagePerMonth, signed = true),
-            )
-            val texto = when {
-                sube == null -> null
-                else -> sube.percent?.let { stringResource(R.string.informes_sube_con_porcentaje, sube.title, it, Fechas.mes(sube.previous.atDay(1))) } ?: stringResource(R.string.informes_sube, sube.title, Fechas.mes(sube.previous.atDay(1)))
-            }
-            if (texto != null) {
-                Divider()
-                ListItem(
-                    stringResource(R.string.informes_categoria_que_mas_sube), texto,
-                    leading = { LeadIcon(StmIcons.trendingUp, c.errorContainer, c.onErrorContainer) },
-                    trailing = { StmIcon(StmIcons.chevronRight, c.onSurfaceVariant) }, onClick = { nav.go(Route.Presupuesto) },
-                )
-            }
+            Ayuda(stringResource(if (agrupacion == GroupedSpending.Grouping.Tag) R.string.informes_un_movimiento_con_varias_etiquetas else R.string.informes_no_cuentan))
         }
     }
 }
 
+/** Ingresos y gastos de los últimos seis meses, un par de barras por mes. Al tocar un mes salen sus cifras; al entrar, las del de ahora. */
+@Composable
+private fun SeisMeses(ingresos: SpendingReport, gastos: SpendingReport) = StmCard {
+    val t = Stm.tokens
+    val entra = ColorBarra(t.lima, t.texto)
+    val sale = ColorBarra(t.acento)
+    val meses = ingresos.byMonth.zip(gastos.byMonth)
+    var elegido by rememberSaveable(meses.last().first.month.toString()) { mutableIntStateOf(meses.lastIndex) }
+    val (cobrado, gastado) = meses[elegido]
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
+            Text(stringResource(R.string.informes_ingresos_y_gastos), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
+            Etiqueta(stringResource(R.string.informes_ultimos_6_meses))
+        }
+        EtiquetaGrafico("${Fechas.mesTitulo(cobrado.month.atDay(1))} ${cobrado.month.year}", elegido, meses.size) {
+            CifraDeEtiqueta(cobrado.amount, stringResource(R.string.comparar_de_ingresos))
+            CifraDeEtiqueta(-gastado.amount, stringResource(R.string.comparar_de_gastos))
+        }
+        BarrasComparadas(
+            meses.map { (i, g) ->
+                val dia = i.month.atDay(1)
+                GrupoDeBarras(
+                    Fechas.mes(dia).take(3), listOf(i.amount to entra, g.amount to sale),
+                    stringResource(R.string.informes_ingresos_gastos, Fechas.mesTitulo(dia), i.month.year, Money.format(i.amount), Money.format(g.amount)),
+                )
+            },
+            Modifier.height(if (letraGrande()) 176.dp else 152.dp), elegido = elegido, entrada = recuerdaEntrada("informes.meses", meses.size * 2),
+        ) { elegido = it }
+        LeyendaBarras(listOf(entra to stringResource(R.string.informes_ingresos), sale to stringResource(R.string.informes_gastos)))
+    }
+}
+
+/** Lo gastado o ingresado en el periodo, la media y cómo va frente al anterior. */
+@Composable
+private fun Total(informe: SpendingReport, anterior: SpendingReport, period: ReportPeriod, sube: String?) = StmCard {
+    val gasto = informe.kind == ReportKind.Expense
+    val alDia = Money.format(informe.averagePerDay)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Etiqueta(stringResource(if (gasto) R.string.informes_gastado else R.string.informes_ingresado))
+            Importe(if (gasto) -informe.total else informe.total, style = StmType.cifraGrande, rueda = true)
+        }
+        Etiqueta(
+            listOfNotNull(
+                if (informe.byMonth.size > 1) stringResource(R.string.informes_media_al_mes_y_al_dia, Money.format(informe.averagePerMonth), alDia) else stringResource(R.string.informes_al_dia, alDia),
+                sube?.let { stringResource(R.string.informes_la_que_mas_sube, it) },
+            ).joinToString(" "),
+        )
+        comparacion(informe, anterior, period, LocalResources.current)?.let { Etiqueta(it) }
+    }
+}
+
+@Composable
+private fun PorCategoria(informe: SpendingReport) {
+    if (informe.byCategory.isEmpty()) return Ayuda(stringResource(R.string.informes_no_hay_movimientos_en_este_periodo))
+    val signo = if (informe.kind == ReportKind.Expense) -1 else 1
+    val entrada = recuerdaEntrada("informes.categorias", informe.byCategory.size)
+    Grupo(
+        stringResource(R.string.informes_por_categoria),
+        *informe.byCategory.mapIndexed { i, fila ->
+            @Composable {
+                FilaInforme(fila.title, fila.amount * signo, fila.share, pluralStringResource(R.plurals.informes_porcentaje_y_movimientos, fila.count, Math.round(fila.share * 100).toInt(), fila.count), entrada, i)
+            }
+        }.toTypedArray(),
+    )
+}
+
+@Composable
+private fun Agrupado(agrupacion: GroupedSpending.Grouping, filas: List<GroupedSpending>) {
+    val etiquetas = agrupacion == GroupedSpending.Grouping.Tag
+    if (filas.isEmpty()) return Ayuda(stringResource(if (etiquetas) R.string.informes_no_hay_movimientos_con_etiquetas else R.string.informes_no_hay_movimientos_con))
+    val tope = filas.maxOf { it.spent }.coerceAtLeast(1)
+    val entrada = recuerdaEntrada(if (etiquetas) "informes.etiquetas" else "informes.beneficiarios", filas.size)
+    Grupo(
+        stringResource(agrupacion.titulo),
+        *filas.mapIndexed { i, fila ->
+            @Composable {
+                val cuantos = pluralStringResource(R.plurals.informes_movimientos, fila.count, fila.count)
+                FilaInforme(
+                    if (etiquetas) "#${fila.title}" else fila.title, -fila.spent, fila.spent.toDouble() / tope,
+                    if (fila.income > 0) stringResource(R.string.informes_con_ingresos, cuantos, Money.format(fila.income)) else cuantos, entrada, i,
+                )
+            }
+        }.toTypedArray(),
+    )
+}
+
+/** Una fila con su cifra (debajo, con la letra grande) y una barra de cuánto pesa. */
+@Composable
+private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: String, entrada: Entrada, orden: Int) = Column(
+    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    val t = Stm.tokens
+    val grande = letraGrande()
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(nombre, style = StmType.cuerpo, color = t.texto)
+            if (grande) Importe(importe)
+        }
+        if (!grande) Importe(importe)
+    }
+    Progress(parte.toFloat(), color = t.acento, entrada = entrada, orden = orden)
+    Etiqueta(detalle)
+}
+
+/** Los gastos por etiqueta o por beneficiario en texto, con importes completos. */
+private fun textoAgrupado(agrupacion: GroupedSpending.Grouping, filas: List<GroupedSpending>, period: ReportPeriod, resources: Resources): String {
+    val marca = if (agrupacion == GroupedSpending.Grouping.Tag) "#" else ""
+    return (listOf("${resources.getString(agrupacion.titulo)} · ${resources.getString(period.titulo).lowercase()}") + filas.map { "$marca${it.title}: ${Money.format(it.spent, options = Money.Display.Standard)}" })
+        .joinToString("\n")
+}
+
 /**
- * "+12 % · +40,00 € frente al mes pasado a estas alturas". En gastos, subir es malo; en ingresos, bueno.
- * Devuelve el texto y si es buena noticia (nulo si no cambia), o nulo si no hay nada que comparar.
+ * "+12 % · +40,00 € frente al mes pasado a estas alturas".
+ * Nulo si no hay nada que comparar.
  */
-private fun comparacion(informe: SpendingReport, anterior: SpendingReport, period: ReportPeriod, resources: android.content.res.Resources): Pair<String, Boolean?>? {
+private fun comparacion(informe: SpendingReport, anterior: SpendingReport, period: ReportPeriod, resources: Resources): String? {
     if (informe.total <= 0 && anterior.total <= 0) return null
     val (diferencia, porcentaje) = informe.change(anterior)
-    if (diferencia == 0L) return resources.getString(R.string.informes_igual_que, resources.getString(period.tituloAnterior)) to null
-    val sube = diferencia > 0
+    if (diferencia == 0L) return resources.getString(R.string.informes_igual_que, resources.getString(period.tituloAnterior))
     val pct = porcentaje?.let { (if (it > 0) "+" else "") + "$it % · " } ?: ""
-    return resources.getString(R.string.informes_frente_a, pct + Money.format(diferencia, signed = true, options = Money.display.copy(plusSign = true)), resources.getString(period.tituloAnterior)) to
-        (if (informe.kind == ReportKind.Expense) !sube else sube)
+    return resources.getString(R.string.informes_frente_a, pct + Money.format(diferencia, signed = true, options = Money.display.copy(plusSign = true)), resources.getString(period.tituloAnterior))
 }
 
 /** El informe por categorías en texto, siempre con importes completos (no respeta el modo incógnito). */
-private fun textoInforme(informe: SpendingReport, anterior: SpendingReport, period: ReportPeriod, categoria: String?, resources: android.content.res.Resources): String {
+private fun textoInforme(informe: SpendingReport, anterior: SpendingReport, period: ReportPeriod, categoria: String?, resources: Resources): String {
     val e = { minor: Long -> Money.format(minor, options = Money.Display.Standard) }
     val (diferencia, porcentaje) = informe.change(anterior)
     return buildString {
@@ -307,7 +331,7 @@ private fun textoInforme(informe: SpendingReport, anterior: SpendingReport, peri
 }
 
 /** Ingresos y gastos de los últimos 6 meses en texto, con importes completos. */
-private fun textoIngresosGastos(ingresos: SpendingReport, gastos: SpendingReport, resources: android.content.res.Resources): String {
+private fun textoIngresosGastos(ingresos: SpendingReport, gastos: SpendingReport, resources: Resources): String {
     val e = { minor: Long -> Money.format(minor, options = Money.Display.Standard) }
     return buildString {
         appendLine(resources.getString(R.string.informes_ingresos_y_gastos_ultimos_6_meses))
@@ -316,28 +340,4 @@ private fun textoIngresosGastos(ingresos: SpendingReport, gastos: SpendingReport
         }
         appendLine(resources.getString(R.string.informes_ahorro_medio_al_mes, Money.format(ingresos.averagePerMonth - gastos.averagePerMonth, signed = true, options = Money.Display.Standard)))
     }.trimEnd()
-}
-
-/**
- * Barras agrupadas de 148 dp: 3 guías, por mes una barra de ingresos (`lima`) y otra de gastos
- * (`acento`) de 14 dp, con borde y solo las esquinas de arriba redondeadas, separadas 4, con grupos cada 58 dp desde x = 13. Alturas en dp.
- */
-@Composable
-private fun GroupedBars(income: List<Float>, spending: List<Float>) {
-    val t = Stm.tokens
-    Canvas(Modifier.fillMaxWidth().height(148.dp)) {
-        val u = 1.dp.toPx()
-        repeat(3) { i -> drawRect(t.borde, Offset(0f, size.height * i / 3f), Size(size.width, u)) }
-        fun bar(x: Float, h: Float, color: Color) {
-            if (h <= 0f) return
-            val r = CornerRadius(minOf(6f, h) * u)
-            val barra = Path().apply { addRoundRect(RoundRect(Rect(Offset(x * u, size.height - h * u), Size(14 * u, h * u)), topLeft = r, topRight = r)) }
-            drawPath(barra, color)
-            drawPath(barra, t.texto, style = Stroke(u))
-        }
-        income.indices.forEach { i ->
-            bar(13f + 58f * i, income[i], t.lima)
-            bar(31f + 58f * i, spending[i], t.acento)
-        }
-    }
 }

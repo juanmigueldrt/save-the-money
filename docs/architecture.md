@@ -58,10 +58,11 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Varias monedas](decisiones/varias-monedas.md) | Sólo los cimientos |
 | [Informes de fallos](decisiones/informes-de-fallos.md) | Registro local hecho; lo demás, por decidir |
 | [Compartir entre miembros](decisiones/compartir-entre-miembros.md) | Diseño sin implementar |
-| [Paneles y módulos](decisiones/paneles.md) | Servidor hecho; las apps, pendientes |
-| [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, pendientes |
-| [Dinero prestado](decisiones/prestamos.md) | Servidor, iPhone y Mac hechos; Android, pendiente |
+| [Paneles y módulos](decisiones/paneles.md) | Hecho en Android y en iPhone y Mac |
+| [Patrimonio con inversiones](decisiones/patrimonio-con-inversiones.md) | Servidor y cálculo compartido hechos; las pantallas, en Android sí y en iPhone y Mac pendientes |
+| [Dinero prestado](decisiones/prestamos.md) | Hecho en Android y en iPhone y Mac |
 | [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; hecho en Android y en iPhone y Mac |
-| [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Servidor, iPhone y Mac hechos; Android, en ORC-423 |
+| [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Hecho en Android y en iPhone y Mac |
 | [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
-| [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Servidor, iPhone y Mac hechos; Android, en ORC-424 |
+| [«Deshacer»](decisiones/deshacer.md) | Reglas escritas; sin programar en ninguna app (ORC-486 y ORC-487) |
+| [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Hecho en Android y en iPhone y Mac |

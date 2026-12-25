@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -16,12 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.aporta
+import com.savethemoney.android.ui.cierraConDinero
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.FilledField
@@ -31,8 +33,14 @@ import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.StmSwitch
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.movimiento.LO_ESCRITO
+import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
+import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.trasladoAMeta
 
 /** Aportación o pago de una deuda. No está en el diseño: sigue el molde de los otros formularios y el de iOS. */
 @Composable
@@ -48,25 +56,33 @@ fun Pantalla35(nav: Nav, goalId: String) {
     // Identificador de la aportación, uno por formulario: reintentarla con el mismo no la apunta dos veces.
     val idAportacion = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val action = rememberAction()
+    val viaje = LocalDinero.current
     val ahorro = goal.kind == GoalKind.Savings
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: throw AppError.InvalidInput(resources.getString(R.string.comun_el_importe_no_es_valido))
-        planning.contribute(if (sacar) -dinero else dinero, goal, fecha, nota, idAportacion)
-        nav.back()
+        val dinero = Money.entered(amount)?.takeIf { it > 0 } ?: noVale(resources.getString(R.string.comun_el_importe_no_es_valido), "importe")
+        finance.aporta(if (sacar) -dinero else dinero, goal, fecha, nota, idAportacion)
+        // Sacar de la meta no lleva ficha: no va a ningún sitio.
+        action.cierraConDinero(nav, finance, viaje, if (sacar) null else trasladoAMeta(dinero, goal.id))
     }
 
     StmScreen(
         topBar = {
             TopBar(if (ahorro) stringResource(R.string.aportar_aportacion) else stringResource(R.string.aportar_pago_de_la_deuda), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
+                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text, accion = action)
             }
         },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
+        snackbar = action.fallo?.let { e -> { Snackbar(e) } },
     ) {
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FilledField(stringResource(R.string.comun_importe), amount, { amount = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true)
+            val sinImporte = action.falta("importe", amount)
+            Box(Modifier.sitioDelDinero(LO_ESCRITO)) {
+                FilledField(
+                    stringResource(R.string.comun_importe), amount, { amount = it }, suffix = "€", keyboard = KeyboardType.Decimal, calculator = true,
+                    supporting = sinImporte, error = sinImporte != null,
+                )
+            }
             if (ahorro) {
                 ListCard {
                     ListItem(stringResource(R.string.aportar_sacar_dinero_de_la_meta), trailing = { StmSwitch(sacar) { sacar = it } })

@@ -42,7 +42,7 @@ class CapturasTest {
             val ruta = prepararPantalla(finance, pantalla)
             assertEquals(pantalla, ruta.screen)
             when (ruta) {
-                Route.Movimientos -> assertEquals("Café", finance.lastDeleted?.description)
+                Route.Movimientos -> assertEquals(R.string.movimientos_movimiento_borrado, finance.deshacer.texto)
                 is Route.Cuenta -> assertEquals("Cuenta principal", finance.account(ruta.accountId)?.name)
                 is Route.AccionesMovimiento -> assertNotNull(finance.movement(ruta.movementId))
                 is Route.DetalleMovimiento -> assertNotNull(finance.movement(ruta.movementId))

@@ -4,13 +4,24 @@ import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.CardPayment
+import com.savethemoney.android.data.CircleKind
+import com.savethemoney.android.data.CircleProgress
+import com.savethemoney.android.data.Comparison
+import com.savethemoney.android.data.ComparisonData
+import com.savethemoney.android.data.ComparisonSpan
 import com.savethemoney.android.data.CreditCardSummary
+import com.savethemoney.android.data.GoalKind
+import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.LoanBook
+import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.MonthlyBills
 import com.savethemoney.android.data.Payments
 import com.savethemoney.android.data.PeriodInsights
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.ScheduledPayment
+import com.savethemoney.android.data.SubscriptionList
 import com.savethemoney.android.data.startOfWeek
 import com.savethemoney.android.ui.FinanceModel
 import java.time.LocalDate
@@ -88,6 +99,55 @@ fun datosPagos(finance: FinanceModel): EstadoTarjeta<DatosPagos> {
     return estado(planning.hasPayments, finance.isLoading, planning.activeSeries.none { it.kind != RecurringKind.Income } && month.open.isEmpty() && month.paid.isEmpty()) {
         DatosPagos(today, month, schedule.week(today.startOfWeek), schedule.next, schedule.overdue.size)
     }
+}
+
+/** El PDF de pagos de [month]. Sin los cargos no hay PDF: lo ya pagado saldría como vencido. */
+fun datosPdfPagos(finance: FinanceModel, month: YearMonth): EstadoTarjeta<MonthlyBills> =
+    estado(finance.planning.hasPayments, finance.isLoading, empty = false) { MonthlyBills(finance.planning.schedule, month, finance.accounts) }
+
+/** Dinero prestado: los dos lados, con lo pendiente de cada uno. */
+data class DatosPrestado(val today: LocalDate, val owedToMe: LoanBook, val iOwe: LoanBook)
+
+fun datosPrestado(finance: FinanceModel): EstadoTarjeta<DatosPrestado> {
+    val loans = finance.loans
+    val owedToMe = loans.book(LoanDirection.OwedToMe)
+    val iOwe = loans.book(LoanDirection.IOwe)
+    return estado(loans.isLoaded, loans.isLoading || finance.isLoading, owedToMe.open.isEmpty() && iOwe.open.isEmpty()) {
+        DatosPrestado(finance.today(), owedToMe, iOwe)
+    }
+}
+
+/** Suscripciones: la lista y el día que es. Con las que empiezan más adelante no está vacía, aunque aún no sumen. */
+data class DatosSuscripciones(val today: LocalDate, val list: SubscriptionList)
+
+fun datosSuscripciones(finance: FinanceModel): EstadoTarjeta<DatosSuscripciones> {
+    val list = finance.planning.subscriptions
+    return estado(finance.planning.seriesLoaded, finance.isLoading, list.isEmpty) { DatosSuscripciones(finance.today(), list) }
+}
+
+/** Ahorro: las metas, primero las que siguen abiertas, y la junta de bote común que se enseña debajo, si hay. */
+data class DatosAhorro(val today: LocalDate, val goals: List<GoalProgress>, val pot: CircleProgress?)
+
+fun datosAhorro(finance: FinanceModel): EstadoTarjeta<DatosAhorro> {
+    val goals = finance.planning.progress.filter { it.goal.kind == GoalKind.Savings }.sortedBy { it.isReached }
+    return estado(finance.planning.seriesLoaded, finance.isLoading, goals.isEmpty()) {
+        DatosAhorro(finance.today(), goals, finance.circles.active.firstOrNull { it.circle.kind == CircleKind.Pot && !it.isComplete })
+    }
+}
+
+/** La junta de esa forma que enseña su tarjeta: la primera de la lista, con las que siguen en marcha delante. */
+fun datosJunta(finance: FinanceModel, kind: CircleKind): EstadoTarjeta<CircleProgress> {
+    val junta = finance.circles.active.firstOrNull { it.circle.kind == kind }
+    return estado(finance.circles.isLoaded, finance.circles.isLoading || finance.isLoading, junta == null) { junta!! }
+}
+
+/** Comparar. Vacía con menos de un mes de datos: no hay con qué comparar. */
+fun datosComparar(finance: FinanceModel, span: ComparisonSpan = ComparisonSpan.Month): EstadoTarjeta<Comparison> {
+    val tracking = finance.tracking
+    val comparison = finance.comparison(span)
+    // Los movimientos se piden al abrir la pantalla: sin error, es que están de camino.
+    val leyendo = finance.isLoading || tracking.isReadingComparison || tracking.comparisonError == null
+    return estado(tracking.comparisonLoaded, leyendo, comparison.data == ComparisonData.Empty) { comparison }
 }
 
 /** Una tarjeta de crédito. Sin [summary], le faltan el límite y la forma de pago, y no se puede calcular nada. */

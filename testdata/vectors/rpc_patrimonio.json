@@ -1,0 +1,6 @@
+{
+  "description": "ORC-438. La función de 20261221100000_patrimonio_con_inversiones.sql y los nombres exactos de sus parámetros, que son las claves JSON que mandan las apps a POST /rest/v1/rpc/<name>. Escritos a mano desde la migración. Aparte de rpc_escrituras.json porque esa lista la exigen entera las pruebas de iPhone y Mac, que aún no llaman a esta función. Lo lee PatrimonioTest (Android).",
+  "functions": [
+    { "name": "set_account_balance_includes", "keys": ["account", "seen", "includes"] }
+  ]
+}

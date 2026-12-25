@@ -23,8 +23,8 @@ import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import com.savethemoney.android.data.AppTheme
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -56,18 +57,25 @@ import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InviteCode
-import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.LocalNotifier
+import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
-import com.savethemoney.android.ui.PantallaBloqueo
+import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.movimiento.CapaDinero
+import com.savethemoney.android.ui.movimiento.Dinero
+import com.savethemoney.android.ui.movimiento.LocalDinero
+import com.savethemoney.android.ui.movimiento.LocalPaso
+import com.savethemoney.android.ui.movimiento.PasoDePantalla
+import com.savethemoney.android.ui.movimiento.PrimeraVez
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 import com.savethemoney.android.ui.screens.PanelAbriendo
 import com.savethemoney.android.ui.screens.ScreenFor
 import com.savethemoney.android.ui.screens.SinConexion
@@ -94,7 +102,10 @@ class MainActivity : ComponentActivity() {
         // Antes de pintar nada y de abrir el enlace: si el bloqueo está activado, la app sale ya bloqueada.
         Bloqueo.app.load(getSharedPreferences("ajustes", MODE_PRIVATE), Bloqueo.seguro(this))
         handleLink(intent)
-        com.savethemoney.android.ui.Vista.load(getSharedPreferences("ajustes", MODE_PRIVATE))
+        val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
+        com.savethemoney.android.ui.Vista.load(ajustes)
+        // Al girar el móvil se queda la que había: lo que solo está en memoria también ha entrado ya hoy.
+        if (PrimeraVez.app == null) PrimeraVez.app = PrimeraVez({ ajustes.getString(PrimeraVez.CLAVE, null) }) { ajustes.edit { putString(PrimeraVez.CLAVE, it) } }
         setContent {
             val prefs = remember { getSharedPreferences("ajustes", MODE_PRIVATE) }
             // Hasta que carga el perfil se usa el último tema, para que no parpadee al abrir.
@@ -124,9 +135,14 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize()) {
                     // Bloqueada, lo de debajo no se lee con TalkBack ni se alcanza con el teclado.
                     Box(if (bloqueada) Modifier.sinAlcance {} else Modifier) {
-                        CompositionLocalProvider(LocalSession provides session) { App() }
+                        val scope = rememberCoroutineScope()
+                        val dinero = remember { Dinero(scope) }
+                        CompositionLocalProvider(LocalSession provides session, LocalDinero provides dinero) {
+                            App()
+                            CapaDinero(dinero)
+                        }
                     }
-                    if (bloqueada) PantallaBloqueo(::pedirDesbloqueo)
+                    TapaBloqueo(bloqueada, ::pedirDesbloqueo)
                 }
             }
         }
@@ -203,6 +219,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val PANEL_ABIERTO = "panel_abierto_"
+private const val HOGAR_ABIERTO = "hogar_abierto_"
 
 /** Una sola sesión por proceso, para que sobreviva a girar la pantalla o recrear la actividad. */
 class StmApp : android.app.Application() {
@@ -234,11 +251,17 @@ class StmApp : android.app.Application() {
             borrarLocal = {
                 borrarExportados(this)
                 avisos.borrarTodo()
+                UltimoVisto.olvida()
+                PrimeraVez.app?.olvida()
                 // La clave lleva los ids de la persona y de sus hogares.
-                ajustes.edit { ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) } }
+                ajustes.edit {
+                    ajustes.all.keys.filter { it.startsWith(PANEL_ABIERTO) }.forEach { remove(it) }
+                    remove(PrimeraVez.CLAVE)
+                }
             },
-            hogarElegido = { usuario -> ajustes.getString("hogar_abierto_$usuario", null) },
-            eligeHogar = { usuario, hogar -> ajustes.edit { putString("hogar_abierto_$usuario", hogar) } },
+            hogarElegido = { usuario -> ajustes.getString("$HOGAR_ABIERTO$usuario", null) },
+            eligeHogar = { usuario, hogar -> ajustes.edit { putString("$HOGAR_ABIERTO$usuario", hogar) } },
+            olvidaHogar = { usuario -> ajustes.edit { remove("$HOGAR_ABIERTO$usuario") } },
             panelAbierto = { usuario, hogar ->
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
@@ -286,17 +309,36 @@ fun App() {
         SinConexion(it.message)
         return
     }
+    val dinero = LocalDinero.current
+    LaunchedEffect(nav.stack) { dinero?.cambiaLaPantalla() }
     BackHandler(enabled = nav.canGoBack) { nav.back() }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Stm.colors.surface)) {
         if (session.isDemo) AvisoDemo()
         Box(Modifier.weight(1f)) {
-            AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pantalla") { route ->
-                ScreenFor(route, nav)
+            // Cada pantalla mueve lo suyo: la barra de abajo se queda quieta.
+            val conBarra = remember { booleanArrayOf(false) }
+            AnimatedContent(EnPantalla(nav.current, hogarDe(session, nav)), transitionSpec = { EnterTransition.None togetherWith ExitTransition.None using null }, label = "pantalla") { vista ->
+                CompositionLocalProvider(
+                    LocalPaso provides remember { PasoDePantalla(this, { nav.lado }, conBarra) },
+                    LocalDeshacer provides session.finance?.deshacer,
+                ) { ScreenFor(vista.ruta, nav) }
             }
             // Un enlace de invitación con un hogar ya abierto: nunca se une solo, pregunta antes.
             if (session.state is Session.State.Ready && session.pendingInvite != null) UnirseDesdeEnlace()
         }
     }
+}
+
+/** Lo que se ve: con otro [hogar], la misma ruta es otra pantalla y ninguna cifra rueda desde las del anterior. */
+private data class EnPantalla(val ruta: Route, val hogar: String?)
+
+/** El hogar abierto. Mientras no hay ninguno se queda el último, para no crear otra vez la pantalla al cerrar sesión. */
+@Composable
+private fun hogarDe(session: Session, nav: Nav): String? {
+    val ultimo = remember { arrayOfNulls<String>(1) }
+    session.finance?.household?.id?.let { ultimo[0] = it }
+    // Al entrar en la cuenta el hogar llega con el formulario todavía a la vista.
+    return ultimo[0].takeIf { nav.current.screen !in 1..3 }
 }
 
 /** El panel mientras llegan los datos al abrir la app: con su forma, pero aún sin nada que tocar. */

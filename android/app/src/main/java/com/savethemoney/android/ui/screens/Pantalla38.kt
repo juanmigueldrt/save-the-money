@@ -2,7 +2,7 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,69 +14,71 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CreditScore
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.FilledField
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Chip
+import com.savethemoney.android.ui.components.ChipRow
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.FilaEscribir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 
-/** Apuntar un score. No está en el diseño: sigue el molde de los otros formularios y el de iOS. */
+/** 38 Apuntar un score. */
 @Composable
 fun Pantalla38(nav: Nav) {
     val finance = LocalSession.current.finance ?: return
     val tracking = finance.tracking
+    val hoy = finance.today()
     val ultimo = remember { tracking.latestScore }
     var score by rememberSaveable { mutableStateOf("") }
     var escala by rememberSaveable { mutableIntStateOf(ultimo?.maxScore ?: 850) }
     var proveedor by rememberSaveable { mutableStateOf(ultimo?.trimmedProvider.orEmpty()) }
-    var fecha by rememberSaveable { mutableStateOf(finance.today()) }
+    var fecha by rememberSaveable { mutableStateOf(hoy) }
     var nota by rememberSaveable { mutableStateOf("") }
     var eligeFecha by remember { mutableStateOf(false) }
-    var eligeEscala by remember { mutableStateOf(false) }
     val action = rememberAction()
     val resources = LocalResources.current
 
     fun guardar() = action.run {
-        val valor = score.trim().toIntOrNull() ?: throw AppError.InvalidInput(resources.getString(R.string.apuntar_score_escribe_el_score_con_numeros))
+        val valor = score.trim().toIntOrNull() ?: noVale(resources.getString(R.string.apuntar_score_escribe_el_score_con_numeros), "score")
         tracking.add(CreditScore("", valor, escala, proveedor, fecha.toString(), nota))
-        nav.back()
+        action.cierra(nav)
     }
 
     StmScreen(
-        topBar = {
-            TopBar(stringResource(R.string.apuntar_score_apuntar_score), navIcon = StmIcons.close, onNav = nav::back) {
-                Btn(stringResource(R.string.comun_guardar), ::guardar, kind = BtnKind.Text)
-            }
-        },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = if (eligeEscala) {
-            { SelectorSheet(stringResource(R.string.apuntar_score_escala), listOf(850, 900, 999, 1000, 100).map { e -> stringResource(R.string.apuntar_score_sobre, e) to { escala = e } }) { eligeEscala = false } }
-        } else {
-            null
-        },
+        topBar = { CabeceraInterna(stringResource(R.string.apuntar_score_apuntar_score), nav::back) },
+        bottomBar = { PieAccion(stringResource(R.string.comun_guardar), accion = action, onClick = ::guardar) },
     ) {
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FilledField(stringResource(R.string.apuntar_score_score), score, { score = it }, keyboard = KeyboardType.Number, autoFocus = true)
-            FilledField(stringResource(R.string.apuntar_score_escala), stringResource(R.string.apuntar_score_sobre, escala), trailing = StmIcons.arrowDropDown, onClick = { eligeEscala = true })
-            FilledField(stringResource(R.string.apuntar_score_proveedor_opcional), proveedor, { proveedor = it })
-            FilledField(stringResource(R.string.comun_fecha), Fechas.largo(fecha, finance.today()), trailing = StmIcons.calendarToday, onClick = { eligeFecha = true })
-            FilledField(stringResource(R.string.comun_nota_opcional), nota, { nota = it })
-            Text(stringResource(R.string.apuntar_score_solo_lo_ves_tu_no_se), style = StmType.bodySmall, color = Stm.colors.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CampoNumero(stringResource(R.string.apuntar_score_score), score, { score = it }, null, foco = true, error = action.falta("score", score))
+            Text(stringResource(R.string.apuntar_score_escala), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
+            ChipRow(Modifier.fillMaxWidth()) {
+                // La del último apunte, aunque no sea de las habituales, también sale.
+                (listOf(850, 900, 999, 1000, 100) + escala).distinct().forEach { e -> Chip("$e", selected = e == escala, onClick = { escala = e }) }
+            }
+            CampoNombre(stringResource(R.string.apuntar_score_proveedor_opcional), proveedor, { proveedor = it }, null, null)
+            Grupo(
+                null,
+                { FilaElegir(stringResource(R.string.comun_fecha), Fechas.largo(fecha, hoy)) { eligeFecha = true } },
+                { FilaEscribir(stringResource(R.string.form_movimiento_nota), nota, { nota = it }, stringResource(R.string.inversiones_opcional), lineas = 6) },
+            )
+            Ayuda(stringResource(R.string.apuntar_score_solo_lo_ves_tu), Iconos.lock)
         }
     }
-    if (eligeFecha) SelectorFecha(fecha, { if (!it.isAfter(finance.today())) fecha = it }) { eligeFecha = false }
+    if (eligeFecha) SelectorFecha(fecha, { if (!it.isAfter(hoy)) fecha = it }) { eligeFecha = false }
 }

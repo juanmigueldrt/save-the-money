@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -60,9 +61,11 @@ fun CamaraQr(modifier: Modifier, onTexto: (String) -> Unit, onError: () -> Unit)
         }
     }
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         factory = { ctx ->
             val vista = PreviewView(ctx)
+            // La superficie de serie no respeta el recorte de Compose: la imagen se salía del marco.
+            vista.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             val principal = ContextCompat.getMainExecutor(ctx)
             proveedor.addListener({
                 val preview = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }

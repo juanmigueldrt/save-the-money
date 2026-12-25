@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
@@ -40,7 +39,7 @@ fun Pantalla01(nav: Nav) {
     var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var hidden by remember { mutableStateOf(true) }
-    val canSubmit = user.isNotBlank() && password.isNotEmpty() && !action.busy
+    val canSubmit = user.isNotBlank() && password.isNotEmpty()
     StmScreen {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 48.dp)) {
             Text(stringResource(R.string.app_name), style = StmType.labelLarge, color = c.primary)
@@ -58,7 +57,7 @@ fun Pantalla01(nav: Nav) {
                 error = action.error != null, supporting = action.error,
             )
             Spacer(Modifier.height(24.dp))
-            Btn(stringResource(R.string.iniciar_sesion_entrar), { action.run { session.signIn(user, password) } }, Modifier.fillMaxWidth(), large = true, enabled = canSubmit)
+            Btn(stringResource(R.string.iniciar_sesion_entrar), { action.run { session.signIn(user, password) } }, Modifier.fillMaxWidth(), large = true, enabled = canSubmit, accion = action, cargando = stringResource(R.string.comun_un_momento))
             session.signOutNotice?.let { Spacer(Modifier.height(8.dp)); Text(it, style = StmType.bodySmall, color = c.error) }
             Spacer(Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

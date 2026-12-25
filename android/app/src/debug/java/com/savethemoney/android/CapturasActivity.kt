@@ -143,6 +143,7 @@ internal suspend fun prepararPantalla(finance: FinanceModel, pantalla: Int): Rou
         11 -> Route.Tarjeta(visa.id)
         12 -> Route.CondicionesTarjeta(visa.id)
         13 -> Route.AplazarCompra(visa.id, finance.recent.first { it.description == "Restaurante Sol" }.id)
+        15 -> Route.EditarPresupuesto()
         21 -> Route.FormPagoFijo(finance.planning.series.first { it.name == "Streaming" }.id)
         23 -> Route.Meta(finance.planning.goals.first().id)
         24 -> Route.FormMeta(finance.planning.goals.first { it.name == "Viaje a Lisboa" }.id)

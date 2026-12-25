@@ -57,6 +57,16 @@ internal object RpcEscrituras {
         },
     )
 
+    /** Qué incluye el saldo de una cuenta de inversión; nulo vuelve a dejarla sin contestar. */
+    fun setBalanceIncludes(account: Account, includes: InvestmentBalance?) = RpcCall(
+        "set_account_balance_includes",
+        buildJsonObject {
+            put("account", account.id)
+            put("seen", account.updatedAt)
+            put("includes", includes?.wire)
+        },
+    )
+
     /** El grupo del 50/30/20 solo va en los gastos. */
     private fun BudgetCategory.group() = if (kind == CategoryKind.Expense) budgetGroup else null
 
@@ -127,6 +137,16 @@ internal object RpcEscrituras {
         RpcCall("create_recurring_series", series.copy(id = series.id.ifEmpty(::newId)).params().with("household", series.householdId))
 
     fun updateRecurring(series: RecurringSeries) = RpcCall("update_recurring_series", series.params().with("seen", series.updatedAt))
+
+    /** El icono va aparte de los demás datos del pago fijo (docs/decisiones/suscripciones.md). */
+    fun setRecurringIcon(series: RecurringSeries, icon: String?) = RpcCall(
+        "set_recurring_series_icon",
+        buildJsonObject {
+            put("series", series.id)
+            put("seen", series.updatedAt)
+            put("icon_name", icon)
+        },
+    )
 
     fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) = RpcCall(
         "update_recurring_charge",
@@ -294,6 +314,67 @@ internal object RpcEscrituras {
             put("dashboard", dashboard.id)
             put("seen", dashboard.updatedAt)
             put("widgets", dashboard.widgetList())
+        },
+    )
+
+    /** Lo que comparten create_loan y update_loan. */
+    private fun Loan.params() = buildJsonObject {
+        put("loan", id)
+        put("loan_direction", Json.encodeToJsonElement(direction))
+        put("person_name", trimmedPerson)
+        put("amount", amountMinor)
+        put("lent", lentOn)
+        put("due", dueOn)
+        put("remind_me", remind)
+        put("remark", note)
+    }
+
+    fun createLoan(loan: Loan) = RpcCall("create_loan", loan.params().with("household", loan.householdId))
+
+    fun updateLoan(loan: Loan) = RpcCall("update_loan", loan.params().with("seen", loan.updatedAt).with("settled", loan.settledOn))
+
+    fun createSavingsCircle(circle: SavingsCircle) = RpcCall(
+        "create_savings_circle",
+        buildJsonObject {
+            circle.clean.params().forEach { (key, value) -> put(key, value) }
+            put("household", circle.householdId)
+            put("circle_kind", Json.encodeToJsonElement(circle.kind))
+        },
+    )
+
+    /** El tipo no va: no cambia después de crearla. */
+    fun updateSavingsCircle(circle: SavingsCircle) = RpcCall(
+        "update_savings_circle",
+        buildJsonObject {
+            circle.clean.params().forEach { (key, value) -> put(key, value) }
+            put("seen", circle.updatedAt)
+            put("received", circle.payoutReceivedOn)
+            put("archived", circle.archivedAt)
+        },
+    )
+
+    /** Lo que comparten create_savings_circle y update_savings_circle. */
+    private fun SavingsCircle.params() = buildJsonObject {
+        put("circle", id)
+        put("label", name)
+        put("cadence_kind", Json.encodeToJsonElement(cadence))
+        put("starts", startsOn)
+        put("my_target", myTargetMinor)
+        put("people_count", people)
+        put("contribution", contributionMinor)
+        put("turn_names", Json.encodeToJsonElement(turns))
+        put("mine", myTurn)
+        put("remark", note)
+    }
+
+    fun createCircleContribution(contribution: CircleContribution) = RpcCall(
+        "create_savings_circle_contribution",
+        buildJsonObject {
+            put("contribution", contribution.id)
+            put("household", contribution.householdId)
+            put("circle", contribution.circleId)
+            put("amount", contribution.amountMinor)
+            put("made", contribution.madeOn)
         },
     )
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,28 +25,52 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.CircleKind
+import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.Loan
+import com.savethemoney.android.data.LoanBook
+import com.savethemoney.android.data.LoanDirection
+import com.savethemoney.android.data.LoanStatus
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.RecurringKind
+import com.savethemoney.android.data.Subscription
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.data.startOfWeek
+import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.Avatar
+import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.Triangulo
 import com.savethemoney.android.ui.iconoCuenta
+import com.savethemoney.android.ui.iconoPago
+import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.Entrada
+import com.savethemoney.android.ui.movimiento.haLlegadoA
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.recuerdaMedida
+import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.movimiento.sitioDelDinero
+import com.savethemoney.android.ui.screens.cicloYCobro
+import com.savethemoney.android.ui.screens.limiteDeAviso
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -74,7 +99,7 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
         ) { datos -> Cara(ficha.titulo) { Saldo(datos, marco, Fechas.mes(finance.today())) } }
         WidgetKind.Budget -> cara(
             marco, entorno, datosPresupuesto(finance), R.string.panel_no_llega_tu_presupuesto,
-            Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto) },
+            Vacia(R.string.panel_sin_presupuesto, R.string.panel_crea_uno_y_veras_que_puedes_gastar, R.string.panel_crear) { nav.go(Route.EditarPresupuesto()) },
         ) { datos -> Cara(if (marco.corta) ficha.titulo else R.string.periodos_puedes_gastar_hoy) { Presupuesto(datos, marco) } }
         WidgetKind.Cards -> cara(
             marco, entorno, datosTarjetas(finance), R.string.panel_no_llegan_tus_cargos,
@@ -97,6 +122,52 @@ fun WidgetKind.cara(marco: Marco, entorno: Entorno): Cara {
             marco, entorno, datosPagos(finance), R.string.pagos_no_llegan,
             Vacia(R.string.pagos_sin_pagos_este_mes, R.string.pagos_apunta_el_primero, R.string.pagos_anadir_pago) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Essential)) },
         ) { datos -> Cara(titulo(marco), extra = Fechas.mesTitulo(datos.today).takeIf { marco.alta }) { Pagos(datos, marco) } }
+        WidgetKind.Loans -> cara(
+            marco, entorno, datosPrestado(finance), R.string.prestado_no_llegan,
+            Vacia(R.string.prestado_nadie_debe_nada, R.string.panel_apunta_lo_que_prestes, R.string.panel_apuntar) { nav.go(Route.FormPrestamo()) },
+        ) { datos -> Cara(ficha.titulo) { Prestado(datos, marco) { nav.go(Route.FormPrestamo()) } } }
+        WidgetKind.Subscriptions -> cara(
+            marco, entorno, datosSuscripciones(finance), R.string.suscripciones_no_llegan,
+            Vacia(R.string.suscripciones_ninguna, R.string.panel_anade_una_y_veras_el_total, R.string.comun_anadir) { nav.go(Route.FormPagoFijo(kind = RecurringKind.Subscription)) },
+        ) { datos ->
+            Cara(ficha.titulo, importe = (-datos.list.monthly).takeIf { marco.size == WidgetSize.Wide && !marco.grande && datos.list.ranking.isNotEmpty() }) {
+                Suscripciones(datos, marco) { iconoPago(it.series, finance.category(it.series.categoryId)) }
+            }
+        }
+        WidgetKind.Savings -> cara(
+            marco, entorno, datosAhorro(finance), R.string.metas_no_llegan,
+            Vacia(R.string.metas_sin_metas_todavia, R.string.panel_pon_un_objetivo, R.string.metas_crear) { nav.go(Route.FormMeta()) },
+        ) { datos ->
+            // En 1x1 y con la letra grande cabe una sola meta: la tarjeta lleva su nombre y la abre.
+            val meta = datos.goals.first().goal.takeIf { marco.corta || marco.grande }
+            Cara(ficha.titulo, nombre = meta?.trimmedName, abre = meta?.let { Route.Meta(it.id) }) { Ahorro(datos, marco) }
+        }
+        WidgetKind.SavingsPot, WidgetKind.SavingsTurns -> {
+            val forma = if (this == WidgetKind.SavingsPot) CircleKind.Pot else CircleKind.Rotating
+            cara(
+                marco, entorno, datosJunta(finance, forma), R.string.juntas_no_llegan,
+                Vacia(R.string.juntas_sin_juntas, R.string.panel_apunta_lo_que_pones, R.string.juntas_crear) { nav.go(Route.FormJunta()) },
+            ) { junta ->
+                val aportar = { nav.go(Route.AportarJunta(junta.circle.id)) }
+                Cara(ficha.titulo, nombre = junta.circle.trimmedName, abre = Route.Junta(junta.circle.id)) {
+                    if (forma == CircleKind.Pot) JuntaBote(junta, finance.today(), marco, aportar) else JuntaTurnos(junta, marco, aportar)
+                }
+            }
+        }
+        WidgetKind.Compare -> cara(
+            marco, entorno, datosComparar(finance), R.string.comparar_no_llega,
+            Vacia(R.string.comparar_aun_no_hay, R.string.comparar_falta_un_mes, R.string.comparar_anadir_gasto) { nav.go(Route.FormMovimiento()) },
+        ) { datos ->
+            val titulo = when {
+                marco.corta -> R.string.panel_comparar_gasto
+                marco.size == WidgetSize.Wide && !marco.grande -> R.string.panel_comparar_por_semana
+                else -> ficha.titulo
+            }
+            val tracking = finance.tracking
+            // Solo el 2x2 deja elegir; los demás son siempre de gastos.
+            val filtro = if (marco.alta) tracking.compareFilter else ComparisonFilter.Expense
+            Cara(titulo, abre = Route.Comparar(filtro)) { Comparar(datos, marco, filtro) { tracking.compareFilter = it } }
+        }
     }
 }
 
@@ -107,6 +178,9 @@ fun WidgetKind.cargando(marco: Marco): Cara {
         WidgetKind.Budget -> FormaEsqueleto.Grupos
         WidgetKind.Cards -> FormaEsqueleto.Tarjetas
         WidgetKind.Payments -> FormaEsqueleto.Calendario
+        WidgetKind.Loans, WidgetKind.Subscriptions -> FormaEsqueleto.Filas
+        WidgetKind.Savings, WidgetKind.SavingsPot, WidgetKind.SavingsTurns -> FormaEsqueleto.Grupos
+        WidgetKind.Compare -> FormaEsqueleto.Barras
     }
     return Cara(ficha.titulo, TipoCara.Cargando) { Esqueleto(marco, forma) }
 }
@@ -128,23 +202,23 @@ private fun WidgetKind.mensaje(marco: Marco, vacia: Vacia) = Cara(ficha.titulo, 
 private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
     val color = marco.tono.texto
     if (marco.grande) {
-        Cifra(Money.format(datos.total), StmType.encabezado, color)
-        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income)
-        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent)
+        Cifra(Money.format(datos.total), StmType.encabezado, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
+        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, clave = Cifras.PANEL_INGRESOS)
+        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, clave = Cifras.PANEL_GASTOS)
         return
     }
-    Cifra(Money.format(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color)
+    Cifra(Money.format(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
     if (marco.corta) {
         Relleno()
         // En 1x1 no caben los rótulos: el signo y la flecha dicen cuál es cuál.
-        Importe(datos.income, style = StmType.detalleFuerte)
-        Importe(-datos.spent, style = StmType.detalleFuerte)
+        Importe(datos.income, Modifier.sitioDelDinero(Cifras.PANEL_INGRESOS), StmType.detalleFuerte, rueda = true, clave = Cifras.PANEL_INGRESOS)
+        Importe(-datos.spent, Modifier.sitioDelDinero(Cifras.PANEL_GASTOS), StmType.detalleFuerte, rueda = true, clave = Cifras.PANEL_GASTOS)
         return
     }
     if (marco.size == WidgetSize.Wide) Relleno() else Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, Modifier.weight(1f))
-        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, Modifier.weight(1f))
+        Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, Modifier.weight(1f), Cifras.PANEL_INGRESOS)
+        Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, Modifier.weight(1f), Cifras.PANEL_GASTOS)
     }
     if (marco.size != WidgetSize.Large) return
     Spacer(Modifier.height(6.dp))
@@ -164,7 +238,7 @@ private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.panel_te_queda_de_este_mes), Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
-        Importe(datos.left)
+        Importe(datos.left, rueda = true)
     }
 }
 
@@ -258,23 +332,26 @@ fun cuandoVence(dia: LocalDate, hoy: LocalDate): String {
     }
 }
 
+/** Al editar el panel la tarjeta no se lee de una vez: así TalkBack dice el rótulo y su cifra antes de pasar al de al lado. */
+private fun Modifier.leeJunto() = semantics { isTraversalGroup = true }
+
 /** Un rótulo con lo que ha entrado o salido debajo. */
 @Composable
-private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier, clave: String) = Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(rotulo, style = StmType.micro, color = Stm.tokens.texto2)
-    Importe(importe)
+    Importe(importe, Modifier.sitioDelDinero(clave), rueda = true, clave = clave)
 }
 
 /** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */
 @Composable
 private fun DatoCorto(rotulo: String, dato: String, marco: Marco, modifier: Modifier = Modifier, avisa: Boolean = false, color: Color = marco.tono.texto) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val lineas = if (marco.grande) Int.MAX_VALUE else 1
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (avisa) StmIcon(Iconos.circleAlert, color, size = if (marco.grande) 24.dp else 14.dp)
             Text(rotulo, style = if (marco.grande) StmType.detalle else StmType.micro, color = if (avisa) color else marco.tono.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
         }
-        Text(dato, style = StmType.cuerpoFuerte, color = color, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+        CifraQueRueda(dato, StmType.cuerpoFuerte, color, maxLines = lineas)
     }
 
 /** Los dos datos de debajo de la cifra: lado a lado o, con la letra grande, uno bajo otro. */
@@ -292,7 +369,7 @@ private fun DosDatos(marco: Marco, uno: @Composable (Modifier) -> Unit, otro: @C
 }
 
 @Composable
-private fun Linea(marco: Marco) =
+internal fun Linea(marco: Marco) =
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (marco.tono == Tono.Contraste) Stm.tokens.contrasteRelleno else Stm.tokens.borde))
 
 @Composable
@@ -329,25 +406,31 @@ private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
     Spacer(Modifier.height(6.dp))
     Linea(marco)
     Relleno()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { datos.groups.forEach { Grupo(it, marco) } }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val entrada = recuerdaEntrada("panel.presupuesto", datos.groups.size)
+        datos.groups.forEachIndexed { i, grupo -> Grupo(grupo, marco, entrada, i) }
+    }
     Relleno()
 }
 
 /** Un grupo del reparto. Pasado de su límite: «!», cuánto va de más y la barra roja llena. */
 @Composable
-private fun Grupo(grupo: GroupProgress, marco: Marco) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Grupo(grupo: GroupProgress, marco: Marco, entrada: Entrada, orden: Int) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val t = Stm.tokens
     val tono = marco.tono
-    val pasado = grupo.over > 0
+    val sePasa = grupo.over > 0
+    val parte = if (sePasa) 1f else grupo.fraction
+    val medida = recuerdaMedida(parte)
+    val pasado = sePasa && medida.haLlegadoA()
     val cuanto = if (pasado) stringResource(R.string.panel_de_mas, Money.format(grupo.over))
     else stringResource(R.string.tarjetas_de, Money.format(grupo.spent, symbol = false), Money.format(grupo.allocated))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (pasado) StmIcon(Iconos.circleAlert, tono.texto, size = if (marco.grande) 24.dp else 16.dp)
         Text(grupo.group.title, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-        if (!marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto, maxLines = 1)
+        if (!marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado), maxLines = 1)
     }
-    if (marco.grande) Text(cuanto, style = StmType.detalleFuerte, color = tono.texto)
-    Progress(if (pasado) 1f else grupo.fraction, barra(marco), if (pasado) t.error else t.lima, tono.relleno, tono.texto)
+    if (marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado))
+    Progress(parte, barra(marco), if (sePasa) t.error else t.lima, tono.relleno, tono.texto, entrada, orden, medida = medida)
 }
 
 private fun barra(marco: Marco) = Modifier.fillMaxWidth().height(if (marco.grande) 16.dp else 12.dp)
@@ -409,9 +492,10 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
     Linea(marco)
     Spacer(Modifier.height(2.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val entrada = recuerdaEntrada("panel.tarjetas", filas.size)
         filas.forEachIndexed { i, tarjeta ->
             if (i > 0) Linea(marco)
-            FilaTarjeta(tarjeta, datos.hasSeveralCharges, marco, hoy)
+            key(tarjeta.account.id) { FilaTarjeta(tarjeta, datos.hasSeveralCharges, marco, hoy, entrada, i) }
         }
         val mas = datos.cards.size - filas.size
         if (mas > 0) Text(pluralStringResource(R.plurals.panel_y_mas, mas, mas), style = StmType.detalle, color = t.texto2)
@@ -424,13 +508,13 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f), style = StmType.detalle, color = t.texto2)
-        Text(Money.format(datos.available), style = StmType.cuerpoFuerte, color = t.texto)
+        CifraQueRueda(Money.format(datos.available), StmType.cuerpoFuerte, t.texto)
     }
 }
 
 /** Una tarjeta: su próximo cargo, la barra de uso y cuánto lleva del límite. Al llegar al aviso, barra roja y lo que queda. */
 @Composable
-private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco, hoy: LocalDate) = Column(verticalArrangement = Arrangement.spacedBy(if (tarjeta.summary == null) 2.dp else 6.dp)) {
+private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco, hoy: LocalDate, entrada: Entrada, orden: Int) = Column(verticalArrangement = Arrangement.spacedBy(if (tarjeta.summary == null) 2.dp else 6.dp)) {
     val t = Stm.tokens
     val lineas = if (marco.grande) Int.MAX_VALUE else 1
     val nombre = @Composable { modifier: Modifier -> Text(tarjeta.account.name, modifier, style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis) }
@@ -456,17 +540,20 @@ private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco,
             cuando()
         }
     }
-    val avisa = tarjeta.isNearLimit
-    Progress(resumen.usedFraction.toFloat(), barra(marco), if (avisa) t.error else t.acento)
+    val medida = recuerdaMedida(resumen.usedFraction.toFloat())
+    val avisa = tarjeta.isNearLimit && medida.haLlegadoA(resumen.limiteDeAviso)
+    Progress(
+        resumen.usedFraction.toFloat(), barra(marco), if (tarjeta.isNearLimit) t.error else t.acento,
+        entrada = entrada, orden = orden, limite = resumen.limiteDeAviso, medida = medida,
+    )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         if (avisa) StmIcon(Iconos.circleAlert, t.error, size = if (marco.grande) 24.dp else 14.dp)
-        Text(
+        CifraQueRueda(
             if (avisa) stringResource(R.string.panel_te_quedan_cuanto, Money.format(resumen.available))
             else stringResource(R.string.panel_usado_de, Money.format(resumen.used, symbol = false), Money.format(resumen.terms.creditLimit)),
-            Modifier.weight(1f), style = if (avisa) StmType.detalleFuerte else StmType.detalle, color = if (avisa) t.error else t.texto2,
-            maxLines = lineas, overflow = TextOverflow.Ellipsis,
+            if (avisa) StmType.detalleFuerte else StmType.detalle, if (avisa) t.error else t.texto2, Modifier.weight(1f).seFunde(avisa), maxLines = lineas,
         )
-        Text(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), style = StmType.detalleFuerte, color = if (avisa) t.error else t.texto)
+        CifraQueRueda(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), StmType.detalleFuerte, if (avisa) t.error else t.texto)
     }
 }
 
@@ -482,4 +569,189 @@ private fun CifraGasto(importe: Long, estilo: TextStyle, color: Color = Stm.toke
     val texto = Money.format(-importe)
     // Con los importes ocultos se queda el signo.
     Cifra(if (texto.startsWith(Money.MINUS)) texto else Money.MINUS + texto, estilo, color, Modifier.weight(1f))
+}
+
+/** Prestado: cuánto me deben y cuánto debo; en 2x1, además quién, y en 2x2, uno a uno. */
+@Composable
+private fun ColumnScope.Prestado(datos: DatosPrestado, marco: Marco, onApuntar: () -> Unit) {
+    val tono = marco.tono
+    val lados = listOf(R.string.prestado_me_deben to datos.owedToMe, R.string.prestado_debo to datos.iOwe)
+    if (marco.alta) {
+        PrestadoUnoAUno(lados, datos.today, marco)
+        Relleno()
+        Boton(stringResource(R.string.prestado_apuntar), onApuntar, Modifier.fillMaxWidth(), TipoBoton.Secundario, Iconos.plus)
+        return
+    }
+    if (marco.corta) {
+        Relleno()
+        lados.forEach { (rotulo, lado) ->
+            Column {
+                Text(stringResource(rotulo), style = StmType.detalle, color = tono.texto2, maxLines = 1)
+                Importe(lado.signedTotal)
+            }
+        }
+        return
+    }
+    val ladoEntero = @Composable { rotulo: Int, lado: LoanBook, modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(rotulo), style = StmType.detalle, color = tono.texto2)
+            Importe(lado.signedTotal, style = if (marco.grande) StmType.encabezado else StmType.cifra)
+            if (lado.open.isNotEmpty()) {
+                Text(
+                    quienes(lado, datos.today), style = StmType.detalle, color = tono.texto2,
+                    maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (marco.grande) {
+        lados.forEach { (rotulo, lado) -> ladoEntero(rotulo, lado, Modifier) }
+        return
+    }
+    Relleno()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        lados.forEachIndexed { i, (rotulo, lado) ->
+            if (i > 0) Box(Modifier.size(1.dp, 72.dp).background(Stm.tokens.borde))
+            ladoEntero(rotulo, lado, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PrestadoUnoAUno(lados: List<Pair<Int, LoanBook>>, hoy: LocalDate, marco: Marco) {
+    // Caben tres filas, o dos con la letra algo más grande. Cada lado con algo enseña al menos una.
+    val caben = if (LocalDensity.current.fontScale > 1.1f) 2 else 3
+    val (meDeben, debo) = lados.map { it.second }
+    val arriba = minOf(meDeben.open.size, caben - minOf(debo.open.size, 1))
+    val filas = listOf(arriba, minOf(debo.open.size, caben - arriba))
+    lados.forEachIndexed { i, (rotulo, lado) ->
+        if (i > 0) Linea(marco)
+        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val nombre = stringResource(rotulo)
+            val mas = lado.open.size - filas[i]
+            // El total suma también los que no caben.
+            val texto = if (mas > 0) stringResource(R.string.prestado_quien_y_cuando, nombre, pluralStringResource(R.plurals.panel_y_mas, mas, mas)) else nombre
+            Text(texto, Modifier.weight(1f), style = StmType.detalleFuerte, color = marco.tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Importe(lado.signedTotal, style = StmType.detalleFuerte)
+        }
+        lado.open.take(filas[i]).forEach { FilaPrestamo(it, hoy) }
+    }
+}
+
+@Composable
+private fun FilaPrestamo(prestamo: Loan, hoy: LocalDate) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    val due = prestamo.dueDay
+    val vencido = prestamo.status(hoy) == LoanStatus.Overdue
+    val cuando = when {
+        due == null -> stringResource(R.string.prestado_sin_fecha_acordada)
+        vencido || due == hoy -> cuandoVence(due, hoy)
+        else -> stringResource(if (prestamo.direction == LoanDirection.OwedToMe) R.string.prestado_vuelve_el else R.string.prestado_devuelvelo_el, Fechas.cercana(due, hoy))
+    }
+    Avatar(inicial(prestamo.trimmedPerson), t.relleno, t.texto, 36.dp)
+    Column(Modifier.weight(1f)) {
+        Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (vencido) StmIcon(Iconos.circleAlert, t.error, size = 14.dp)
+            Text(cuando, style = StmType.detalle, color = if (vencido) t.error else t.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Importe(prestamo.signedAmount)
+}
+
+/** «Marta e Iván», «Marta y 2 más» o «Lucía · venció ayer». */
+@Composable
+private fun quienes(lado: LoanBook, hoy: LocalDate): String {
+    val personas = lado.people
+    val vencidos = lado.overdue
+    val quien = when (personas.size) {
+        1 -> personas[0]
+        2 -> stringResource(if (llevaE(personas[1])) R.string.prestado_e else R.string.prestado_y, personas[0], personas[1])
+        else -> pluralStringResource(R.plurals.prestado_y_mas, personas.size - 1, personas[0], personas.size - 1)
+    }
+    if (vencidos.isEmpty()) return quien
+    val cuando = vencidos.singleOrNull()?.dueDay?.takeIf { lado.open.size == 1 }?.let { cuandoVence(it, hoy).lowercase() }
+        ?: pluralStringResource(R.plurals.pagos_vencidos, vencidos.size, vencidos.size)
+    return stringResource(R.string.prestado_quien_y_cuando, quien, cuando)
+}
+
+/** «e» en vez de «y» delante del sonido «i»: Iván, Hilda; pero no delante de «Ia…», «Hie…». */
+internal fun llevaE(nombre: String): Boolean = Regex("^h?[ií](?![aeoáéó]).*", RegexOption.IGNORE_CASE).matches(nombre.trim())
+
+/** La primera letra del nombre, entera aunque ocupe dos unidades. */
+internal fun inicial(nombre: String): String = nombre.trim().let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
+
+/** Solo hay suscripciones que aún no han empezado: la primera, qué día empieza y cuántas más hay. */
+@Composable
+private fun ColumnScope.EmpiezaMasAdelante(later: List<Subscription>, hoy: LocalDate, marco: Marco) {
+    val primera = later.first().series
+    val mas = later.size - 1
+    Relleno()
+    Text(
+        primera.trimmedName, style = if (marco.corta) StmType.cuerpoFuerte else StmType.encabezado, color = marco.tono.texto,
+        maxLines = if (marco.grande) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+    )
+    Text(stringResource(R.string.suscripciones_empieza_el, Fechas.cercana(primera.startDay, hoy)), style = StmType.detalle, color = marco.tono.texto2)
+    if (mas > 0) Text(pluralStringResource(R.plurals.panel_y_mas, mas, mas), style = StmType.detalle, color = marco.tono.texto2)
+}
+
+/** Suscripciones: en 1x1, el total y la más cara; en 2x1, las tres primeras; en 2x2, cinco con su cobro y el total. */
+@Composable
+private fun ColumnScope.Suscripciones(datos: DatosSuscripciones, marco: Marco, icono: (Subscription) -> Icono) {
+    val tono = marco.tono
+    val lista = datos.list
+    val contraste = tono == Tono.Contraste
+    if (lista.ranking.isEmpty()) return EmpiezaMasAdelante(lista.later, datos.today, marco)
+    if (marco.corta || marco.grande) {
+        val primera = lista.ranking.first()
+        Importe(-lista.monthly, style = if (marco.grande) StmType.encabezado else StmType.cifra, contraste = contraste)
+        Text(pluralStringResource(R.plurals.panel_al_mes_son, lista.ranking.size, lista.ranking.size), style = StmType.detalle, color = tono.texto2)
+        Relleno()
+        Text(stringResource(R.string.panel_la_mas_cara), style = StmType.micro, color = tono.texto2)
+        val nombre = @Composable { m: Modifier ->
+            Text(primera.series.trimmedName, m, style = StmType.detalleFuerte, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (marco.grande) {
+            nombre(Modifier)
+            Importe(-primera.monthly, style = StmType.detalleFuerte, contraste = contraste)
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                nombre(Modifier.weight(1f))
+                Importe(-primera.monthly, style = StmType.detalleFuerte, contraste = contraste)
+            }
+        }
+        return
+    }
+    // Con la letra algo más grande cabe una fila menos.
+    val apretada = LocalDensity.current.fontScale > 1.1f
+    val caben = (if (marco.alta) 5 else 3) - if (apretada) 1 else 0
+    Relleno()
+    lista.ranking.take(caben).forEachIndexed { i, s ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = if (marco.alta) 44.dp else 28.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(24.dp).clip(StmShapes.completo).background(tono.relleno), contentAlignment = Alignment.Center) {
+                Text("${i + 1}", style = StmType.detalleFuerte, color = tono.texto)
+            }
+            if (marco.alta) StmIcon(icono(s), tono.texto, size = 18.dp)
+            Column(Modifier.weight(1f)) {
+                Text(s.series.trimmedName, style = if (marco.alta) StmType.cuerpoFuerte else StmType.cuerpo, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (marco.alta) Text(cicloYCobro(s, datos.today), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Importe(-s.monthly, contraste = contraste)
+        }
+    }
+    if (!marco.alta) return
+    Relleno()
+    Linea(marco)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val mas = lista.ranking.size - caben
+        val total = stringResource(R.string.suscripciones_total_al_mes)
+        // El total suma también las que no caben.
+        val texto = if (mas > 0) stringResource(R.string.prestado_quien_y_cuando, total, pluralStringResource(R.plurals.panel_y_mas, mas, mas)) else total
+        Text(texto, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Importe(-lista.monthly, style = StmType.cifra, contraste = contraste)
+    }
 }

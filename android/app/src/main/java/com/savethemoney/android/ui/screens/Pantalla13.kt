@@ -1,183 +1,144 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
-import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Segmented
-import com.savethemoney.android.ui.components.SelectorSheet
-import com.savethemoney.android.ui.components.Snackbar
-import com.savethemoney.android.ui.components.StmCard
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.Chip
+import com.savethemoney.android.ui.components.ChipRow
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.Eleccion
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaCifra
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.FilaElegir
+import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmScreen
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.falta
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.noVale
+import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
-import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
-/** 13 Aplazar compra: hoja inferior con plazos, TIN y cuota resultante sobre el detalle de la tarjeta. */
+/** 13 Pagar a plazos: la compra, en cuántos meses, el interés y lo que se pagará. Con la compra ya a plazos, los cambia o los quita. */
 @Composable
 fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val cards = finance.cards
-    val c = Stm.colors
-    val cuenta = cards.card(cardId)
-    if (cardId != null && cuenta == null) return NoEncontrado(nav)
-    val resumen = cuenta?.let(cards::summary)
-    var compraId by rememberSaveable { mutableStateOf(movementId) }
-    val compra = cuenta?.let(cards::movements).orEmpty().firstOrNull { it.id == compraId }
+    val titulo = stringResource(R.string.acciones_movimiento_pagar_a_plazos)
+    if (!cards.isLoaded) return StmScreen(topBar = { CabeceraInterna(titulo, nav::back) }) { TarjetasSinCargar(finance) }
+    val cuenta = cards.card(cardId) ?: return NoEncontrado(nav)
+    val candidatas = cards.deferrable(cuenta)
+    var compraId by rememberSaveable { mutableStateOf(movementId ?: candidatas.singleOrNull()?.id) }
+    val compra = cards.movements(cuenta).firstOrNull { it.id == compraId }
     val plan = compra?.let(cards::installment)
-    val candidatas = cuenta?.let(cards::deferrable).orEmpty()
-    val meses = CardInstallment.commonMonths
-    var plazo by rememberSaveable(compraId) { mutableIntStateOf(plan?.let { meses.indexOf(it.months).coerceAtLeast(0) } ?: 0) }
-    var tin by rememberSaveable(compraId) { mutableStateOf(tasa(plan?.rate ?: resumen?.terms?.installmentRate ?: 14.0)) }
-    val action = rememberAction()
-    val resources = LocalResources.current
     val valida = compra != null && (plan != null || candidatas.any { it.id == compra.id })
+    val action = rememberAction()
+    // Si no hay ninguna que se pueda aplazar (o la que se pidió no se puede), se explica.
+    if (!valida && !action.busy && (movementId != null || candidatas.isEmpty())) {
+        return StmScreen(topBar = { CabeceraInterna(titulo, nav::back) }) {
+            EstadoPantalla(
+                Iconos.calendarDays, stringResource(R.string.aplazar_compra_no_se_puede), stringResource(R.string.aplazar_compra_solo_compras_de_50_o_mas), stringResource(R.string.comun_entendido), onClick = nav::back,
+            )
+        }
+    }
+    var meses by rememberSaveable(compraId) { mutableIntStateOf(plan?.months ?: CardInstallment.commonMonths.first()) }
+    var tin by rememberSaveable(compraId) { mutableStateOf(tasa(plan?.rate ?: cards.summary(cuenta)?.terms?.installmentRate ?: 14.0)) }
+    var eligiendo by rememberSaveable { mutableStateOf(compraId == null) }
+    var quitando by rememberSaveable { mutableStateOf(false) }
+    val interes = leerInteres(tin)
+    val resources = LocalResources.current
+    val cuando = @Composable { m: Movement -> stringResource(R.string.aplazar_compra_importe_y_dia, Money.format(-m.amountMinor), Fechas.cercana(m.day, finance.today())) }
     StmScreen(
-        topBar = { DetalleBar(nav, cuenta, cuenta?.name ?: stringResource(R.string.aplazar_compra_tarjeta)) },
-        snackbar = action.error?.let { e -> { Snackbar(e) } },
-        overlay = {
-            when {
-                valida -> {
-                    val total = -compra!!.amountMinor
-                    val rate = leerTasa(tin)
-                    val cuota = rate?.let { CardInstallment.payment(total, meses[plazo], it) }
-                    HojaAplazar(
-                        stringResource(R.string.aplazar_compra_aplazar, MovementText.display(compra.description)), "${Money.format(total)} · ${Fechas.corto(compra.day)}", plazo, { plazo = it }, tin, { tin = it },
-                        cuota?.let { stringResource(R.string.aplazar_compra_mes, Money.format(it)) } ?: "—", cuota?.let { Money.format(it * meses[plazo] - total) } ?: "—", nav::back,
-                        {
-                            action.run {
-                                cards.deferPurchase(compra, meses[plazo], cuenta!!, rate ?: throw AppError.InvalidInput(resources.getString(R.string.aplazar_compra_revisa_el_interes)))
-                                nav.back()
-                            }
-                        },
-                        plan?.let { p -> { action.run { cards.remove(p); nav.back() } } },
-                    )
-                }
-                compraId == null && candidatas.isNotEmpty() -> SelectorSheet(
-                    stringResource(R.string.aplazar_compra_elige_una_compra), candidatas.map { m -> "${MovementText.display(m.description)} · ${Money.format(-m.amountMinor)}" to { compraId = m.id } },
-                ) { if (compraId == null) nav.back() }
-                else -> BottomSheet(stringResource(R.string.aplazar_compra_no_se_puede_aplazar), null, onDismiss = nav::back) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        Text(
-                            stringResource(R.string.aplazar_compra_solo_compras_de_50_o_mas),
-                            style = StmType.bodyMedium, color = c.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Btn(stringResource(R.string.comun_entendido), nav::back, kind = BtnKind.Text) }
-                    }
+        topBar = { CabeceraInterna(titulo, nav::back) },
+        bottomBar = {
+            PieAccion(if (plan == null) titulo else stringResource(R.string.comun_guardar), enabled = valida, accion = action) {
+                action.run {
+                    val tipo = interes ?: noVale(resources.getString(R.string.aplazar_compra_revisa_el_interes), "tin")
+                    cards.deferPurchase(compra ?: return@run, meses, cuenta, tipo)
+                    action.cierra(nav)
                 }
             }
         },
+        overlay = when {
+            quitando && plan != null -> {
+                {
+                    DialogoConfirmar(stringResource(R.string.aplazar_compra_quitar_pregunta), stringResource(R.string.aplazar_compra_vuelve_al_extracto), stringResource(R.string.aplazar_compra_quitar), { quitando = false }, haciendo = stringResource(R.string.comun_un_momento), hecho = stringResource(R.string.comun_hecho), marcha = action) {
+                        action.run {
+                            cards.remove(plan)
+                            nav.back()
+                        }
+                    }
+                }
+            }
+            eligiendo && plan == null -> {
+                {
+                    HojaElegir(
+                        stringResource(R.string.aplazar_compra_elige_una_compra),
+                        candidatas.map { m -> Eleccion("${MovementText.display(m.description)} · ${cuando(m)}", m.id == compraId) { compraId = m.id } },
+                    ) { eligiendo = false }
+                }
+            }
+            else -> null
+        },
     ) {
-        // Bajo la hoja, el diseño solo muestra el próximo cargo de la tarjeta.
-        StmCard {
-            Text(stringResource(R.string.comun_proximo_cargo), style = StmType.labelMedium, color = c.onSurfaceVariant)
-            Spacer(Modifier.height(3.5.dp))
-            Text(Money.format(resumen?.next?.amount ?: 0), style = StmType.displaySmall, color = c.onSurface)
-            Spacer(Modifier.height(0.5.dp))
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.HojaAplazar(
-    titulo: String, subtitulo: String, plazo: Int, onPlazo: (Int) -> Unit, tin: String, onTin: (String) -> Unit, cuota: String, intereses: String,
-    onCancelar: () -> Unit, onAplazar: () -> Unit, onQuitar: (() -> Unit)?,
-) {
-    val c = Stm.colors
-    BottomSheet(titulo, subtitulo, onDismiss = onCancelar) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            // La cabecera del diseño mide 56 dp; la de la hoja compartida, 54.
-            Spacer(Modifier.height(2.dp))
-            Segmented(listOf("3", "6", "9", stringResource(R.string.aplazar_compra_12_meses)), plazo, onPlazo)
-            Spacer(Modifier.height(16.dp))
-            SuffixOutlinedField(stringResource(R.string.aplazar_compra_tin_anual), tin, onTin, "%", c.surfaceContainerLow)
-            Spacer(Modifier.height(16.dp))
-            StmCard(color = c.surfaceContainerHighest) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 28.dp)) {
-                    Text(stringResource(R.string.aplazar_compra_cuota), Modifier.weight(1f).alignByBaseline(), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                    Text(cuota, Modifier.alignByBaseline(), style = StmType.titleLarge, color = c.onSurface)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.aplazar_compra_intereses_en_total), Modifier.weight(1f), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                    Text(intereses, style = StmType.labelLarge, color = c.onSurface)
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val rotulo = stringResource(R.string.aplazar_compra_compra)
+            val nombre = if (compra == null) stringResource(R.string.aplazar_compra_elige_una_compra) else MovementText.display(compra.description)
+            val detalle = compra?.let { cuando(it) }
+            Grupo(null, { if (plan == null) FilaElegir(rotulo, nombre, detalle) { eligiendo = true } else FilaDato(rotulo, nombre, detalle) })
+            Text(stringResource(R.string.aplazar_compra_en_cuantos_meses), Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            ChipRow {
+                // También el plazo que ya tenga, aunque no sea de los que se ofrecen.
+                (CardInstallment.commonMonths + listOfNotNull(plan?.months)).distinct().sorted().forEach { n -> Chip("$n", selected = n == meses, onClick = { meses = n }) }
             }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (onQuitar != null) Btn(stringResource(R.string.aplazar_compra_quitar_aplazado), onQuitar, kind = BtnKind.Text, color = c.error)
-                Btn(stringResource(R.string.comun_cancelar), onCancelar, kind = BtnKind.Text)
-                Btn(stringResource(R.string.aplazar_compra_aplazar_2), onAplazar)
-            }
-        }
-    }
-}
-
-/** «Campo de texto» con borde y sufijo (p. ej. «%»), que el OutlinedField compartido no tiene. */
-@Composable
-private fun SuffixOutlinedField(label: String, value: String, onValueChange: (String) -> Unit, suffix: String, labelBackground: Color) {
-    val c = Stm.colors
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, if (focused) Stm.tokens.foco else c.outline, StmShapes.interior)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                value, onValueChange, Modifier.weight(1f).onFocusChanged { focused = it.isFocused }, singleLine = true,
-                textStyle = StmType.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            CampoNombre(
+                stringResource(R.string.condiciones_tarjeta_interes_a_plazos), tin, { tin = it }, null,
+                if (interes == null) stringResource(R.string.condiciones_tarjeta_entre_0_y_60) else action.falta("tin", tin), porcentaje = true,
             )
-            Spacer(Modifier.width(12.dp))
-            Text(suffix, style = StmType.bodyLarge, color = c.onSurfaceVariant)
+            if (compra != null && interes != null) {
+                val importe = -compra.amountMinor
+                val cuota = CardInstallment.payment(importe, meses, interes)
+                Grupo(
+                    stringResource(R.string.aplazar_compra_lo_que_pagaras),
+                    { FilaCifra(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_total), Money.format(cuota * meses)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_intereses), Money.format(cuota * meses - importe), stringResource(R.string.tarjeta_tin, tasa(interes))) },
+                )
+            }
+            if (plan == null) {
+                Ayuda(stringResource(R.string.aplazar_compra_solo_del_extracto_abierto), Iconos.info)
+            } else {
+                Boton(stringResource(R.string.aplazar_compra_quitar_los_plazos), { quitando = true }, Modifier.fillMaxWidth(), TipoBoton.Destructivo, accion = action)
+            }
         }
-        Text(
-            label, style = StmType.bodySmall, color = c.onSurfaceVariant,
-            modifier = Modifier.offset(x = 12.dp, y = (-8).dp).background(labelBackground).padding(horizontal = 4.dp),
-        )
     }
 }

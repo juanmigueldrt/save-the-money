@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,10 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.savethemoney.android.R
 import com.savethemoney.android.data.DayMark
+import com.savethemoney.android.data.startOfWeek
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.SeAbreSi
+import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -47,7 +52,8 @@ fun semanasDe(mes: YearMonth): List<List<LocalDate?>> {
 
 /**
  * Los días de [semanas], con su marca. Sin [onDia] es un dibujo y TalkBack no lo lee. Los números no crecen más de lo que cabe
- * en su círculo: lo que dicen está también, en letra grande, en la lista de debajo.
+ * en su círculo: lo que dicen está también, en letra grande, en la lista de debajo. Con [soloSemana], el lunes de la única que se
+ * queda abierta: al cambiar, las demás se cierran o se abren.
  */
 @Composable
 fun Dias(
@@ -59,6 +65,7 @@ fun Dias(
     elegido: LocalDate? = null,
     onDia: ((LocalDate) -> Unit)? = null,
     tono: Tono = Tono.Contraste,
+    soloSemana: LocalDate? = null,
 ) {
     val iniciales = listOf(
         R.string.comun_inicial_lunes, R.string.comun_inicial_martes, R.string.comun_inicial_miercoles, R.string.comun_inicial_jueves,
@@ -73,12 +80,17 @@ fun Dias(
             }
         }
         semanas.forEach { semana ->
-            Row(Modifier.fillMaxWidth()) {
-                semana.forEach { d ->
-                    if (d == null) {
-                        Box(Modifier.weight(1f).height(alto))
-                    } else {
-                        Dia(d, marca(d), alto, hoy, d == elegido, onDia, tono, Modifier.weight(1f))
+            val lunes = semana.firstNotNullOf { it }.startOfWeek
+            key(lunes) {
+                SeAbreSi(soloSemana == null || lunes == soloSemana) {
+                    Row(Modifier.fillMaxWidth()) {
+                        semana.forEach { d ->
+                            if (d == null) {
+                                Box(Modifier.weight(1f).height(alto))
+                            } else {
+                                Dia(d, marca(d), alto, hoy, d == elegido, onDia, tono, Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -97,19 +109,19 @@ private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegid
             it.tapSelect(elegido, Role.Button) { onDia(dia) }.semantics { contentDescription = lee }
         }
     }
-    val color = when {
+    val color by recuerdaColor(when {
         elegido -> tono.fondo
         marca == DayMark.Due -> t.sobreAcento
         marca == DayMark.Overdue -> t.error
         else -> tono.texto
-    }
-    val fondo = when {
+    })
+    val fondo by recuerdaColor(when {
         elegido -> tono.texto
         marca == DayMark.Paid -> t.lima
         marca == DayMark.Due -> t.acento
         marca == DayMark.Overdue -> t.errorSuave
         else -> Color.Transparent
-    }
+    })
     Box(base, contentAlignment = Alignment.Center) {
         val borde = when {
             elegido -> null

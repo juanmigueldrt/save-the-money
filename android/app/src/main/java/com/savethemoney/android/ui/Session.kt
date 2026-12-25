@@ -17,8 +17,11 @@ import com.savethemoney.android.data.Profile
 import com.savethemoney.android.data.RemovedHousehold
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
+import com.savethemoney.android.ui.movimiento.UltimoVisto
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Estado de la sesión: quién ha entrado y en qué hogar está (SessionModel de iOS). */
 class Session(
@@ -32,6 +35,8 @@ class Session(
     /** El hogar que eligió cada persona en este dispositivo (id de usuario a id de hogar), en las preferencias. */
     private val hogarElegido: (String) -> String? = { null },
     private val eligeHogar: (String, String) -> Unit = { _, _ -> },
+    /** Olvida el hogar que eligió esa persona: su cuenta ya no existe. */
+    private val olvidaHogar: (String) -> Unit = {},
     /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
 ) {
@@ -78,6 +83,12 @@ class Session(
     }
     val household: Household? get() = (state as? State.Ready)?.household
 
+    /** Entrar, registrarse, salir, cambiar la contraseña y borrar la cuenta van de una en una (ORC-450). */
+    private val turno = Mutex()
+
+    /** Cambia cada vez que se entra o se sale: lo pedido con un número no se aplica con otro. */
+    private var cuenta = 0
+
     /** Al abrir la app y en «Reintentar»: el fallo ya queda en el estado. */
     suspend fun start() {
         try {
@@ -123,37 +134,55 @@ class Session(
      */
     suspend fun refresh() {
         signOutNotice = null
+        val quien = cuenta
+        var usuario: String? = null
+        var rechazada = false
         val next = try {
-            if (backend.currentUserId() == null) {
+            usuario = backend.currentUserId()
+            if (usuario == null) {
                 State.SignedOut
             } else {
                 isOpening = true
                 val profile = backend.myProfile()
                 val homes = backend.households()
-                households = homes
                 // Si falla (sin red, o un servidor que aún no tiene la función) no se bloquea la entrada: no se enseña la lista.
-                removedHouseholds = try {
+                val anteriores = try {
                     backend.removedHouseholds()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     emptyList()
                 }
+                if (cuenta != quien) return
+                households = homes
+                removedHouseholds = anteriores
                 val elegido = hogarElegido(profile.id)
                 val home = homes.firstOrNull { it.id == elegido } ?: homes.firstOrNull { it.id == profile.defaultHouseholdId } ?: homes.firstOrNull()
                 if (home != null) State.Ready(profile, home) else State.NeedsHousehold(profile)
             }
         } catch (e: AppError.NotSignedIn) {
+            rechazada = true
             State.SignedOut
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Cualquier otro fallo, también uno no previsto, se enseña en vez de cerrar la app.
             val error = e as? AppError ?: AppError.Unknown("app")
+            // Sin red no se puede saber. Si se borró y la app se cerró antes de enterarse, la sesión guardada aún parece buena.
+            // Con el turno cogido: mientras se pregunta no se puede salir y entrar con otra cuenta, que sería la que se cerrara.
+            if (error != AppError.Network) {
+                turno.withLock { if (cuenta == quien && olvidaSiNoExiste()) cuentaBorrada(usuario) }
+            }
+            // Mientras se cargaba se salió, se borró o se entró con otra cuenta: esto ya no es de nadie.
+            if (cuenta != quien) return
             // Con un hogar ya abierto se queda donde estaba; quien llamó enseña el aviso.
             if (state !is State.Ready) state = State.Offline(error.message)
             throw error
         }
+        if (cuenta != quien) return
+        // También al arrancar: si la app se cerró a mitad de salir, los avisos de esa cuenta seguían programados.
+        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: solo se cambia de pantalla.
+        if (next == State.SignedOut && !rechazada) return salirEnEsteDispositivo()
         if (next is State.Ready) {
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
@@ -161,9 +190,13 @@ class Session(
                 val model = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id))
                 if (state == State.Loading) opening = model
                 model.load()
+                if (cuenta != quien) return
+                // Ahora y no al pedirlo: mientras cargaba, la pantalla de antes seguía apuntando lo que enseñaba.
+                if (finance?.household?.id != next.household.id) UltimoVisto.olvida()
                 finance = model
             }
-        } else if (next !is State.Loading) {
+        } else {
+            UltimoVisto.olvida()
             finance = null
         }
         opening = null
@@ -171,20 +204,68 @@ class Session(
     }
 
     suspend fun signIn(username: String, password: String) {
-        backend.signIn(Username.parse(username, forSignIn = true).getOrThrow(), password)
+        val usuario = Username.parse(username, forSignIn = true).getOrThrow()
+        turno.withLock {
+            backend.signIn(usuario, password)
+            cuenta++
+        }
         refresh()
     }
 
     suspend fun signUp(form: SignUpForm) {
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
-        backend.signUp(Username.parse(form.username).getOrThrow(), form.password, form.trimmedDisplayName)
+        val usuario = Username.parse(form.username).getOrThrow()
+        turno.withLock {
+            backend.signUp(usuario, form.password, form.trimmedDisplayName)
+            cuenta++
+        }
         refresh()
+    }
+
+    /** Oculta o enseña los importes, también en los avisos ya programados (ORC-443). */
+    fun setIncognito(on: Boolean) {
+        Vista.setIncognito(on)
+        if (on) notifier.hideAmounts() else finance?.reschedule()
+    }
+
+    /** La contraseña se ha cambiado, para decirlo en Ajustes aunque su diálogo ya no esté. */
+    var passwordChanged by mutableStateOf(false)
+        private set
+
+    /** Por qué no se pudo cambiar la contraseña o borrar la cuenta, si la pantalla que lo pidió ya no está para decirlo. */
+    var accountError by mutableStateOf<String?>(null)
+        private set
+
+    /** Lo de antes ya se ha visto. */
+    fun forgetAccountResult() {
+        passwordChanged = false
+        accountError = null
+    }
+
+    /**
+     * Cambiar la contraseña y borrar la cuenta: terminan aunque se cierre el diálogo o se salga de la pantalla (ORC-450).
+     * Si al llegarle el turno ya no está abierta la cuenta que lo pidió, no se hace nada.
+     */
+    private suspend fun cambioDeCuenta(block: suspend () -> Unit) {
+        val quien = cuenta
+        escritura({ if (cuenta == quien) accountError = (it as? AppError)?.message ?: AppError.Unknown("app").message }) {
+            turno.withLock {
+                if (cuenta != quien) return@withLock
+                forgetAccountResult()
+                block()
+            }
+        }
     }
 
     /** La sesión de este dispositivo sigue abierta; el servidor cierra las de los demás. */
     suspend fun changePassword(form: ChangePasswordForm) {
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
-        backend.changePassword(form.currentPassword, form.newPassword)
+        val quien = cuenta
+        cambioDeCuenta {
+            backend.changePassword(form.currentPassword, form.newPassword)
+            // Si la sesión se perdió mientras tanto, no se le dice a quien entre después.
+            passwordChanged = cuenta == quien
+        }
     }
 
     /** Se guarda en el perfil, así sigue a la persona en sus otros dispositivos. */
@@ -213,17 +294,29 @@ class Session(
     var signOutNotice by mutableStateOf<String?>(null)
         private set
 
+    /** Espera a lo que esté en marcha con la cuenta y termina aunque se salga de la pantalla. */
     suspend fun signOut() {
-        signOutNotice = null
-        try {
-            backend.signOut()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            signOutNotice = "No se ha podido cerrar la sesión en el servidor. " + ((e as? AppError)?.message ?: AppError.Unknown("app").message)
+        val quien = cuenta
+        val yaDicho = accountError
+        escritura {
+            turno.withLock {
+                // Se esperaba a un borrado que salió bien: ya no hay nada que cerrar.
+                if (cuenta != quien) return@withLock
+                // Lo pedido antes ha fallado mientras se esperaba; después de salir ya no habría dónde decirlo.
+                val pendiente = accountError?.takeIf { yaDicho == null }?.let { "No se ha hecho el último cambio que pediste en tu cuenta. $it" }
+                val fallo = try {
+                    backend.signOut()
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "No se ha podido cerrar la sesión en el servidor. " + ((e as? AppError)?.message ?: AppError.Unknown("app").message)
+                }
+                // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
+                salirEnEsteDispositivo()
+                signOutNotice = listOfNotNull(pendiente, fallo).joinToString(" ").ifEmpty { null }
+            }
         }
-        // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
-        salirEnEsteDispositivo()
     }
 
     /**
@@ -231,19 +324,60 @@ class Session(
      * Si falla (contraseña equivocada, sin red) no se borra nada y la sesión sigue como estaba.
      */
     suspend fun deleteAccount(currentPassword: String) {
-        backend.deleteAccount(currentPassword)
+        val usuario = profile?.id
+        cambioDeCuenta {
+            try {
+                backend.deleteAccount(currentPassword)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // La respuesta pudo perderse con la cuenta ya borrada; al reintentar, la contraseña tampoco valdría.
+                if (!olvidaSiNoExiste()) throw e
+            }
+            cuentaBorrada(usuario)
+        }
+    }
+
+    /**
+     * true solo si el servidor dice que la cuenta de esta sesión ya no existe, y entonces borra la sesión guardada.
+     * Si no contesta no se sabe: false.
+     */
+    private suspend fun olvidaSiNoExiste(): Boolean {
+        val existe = try {
+            backend.accountExists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            true
+        }
+        if (existe) return false
+        try {
+            backend.signOut()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // El servidor ya no conoce esa sesión; la guardada se borra igual.
+        }
+        return true
+    }
+
+    /** La cuenta ya no existe en el servidor: que no quede nada de ella en este dispositivo. */
+    private fun cuentaBorrada(usuario: String?) {
         salirEnEsteDispositivo()
+        usuario?.let(olvidaHogar)
         // Si [watchSession] vio antes la sesión borrada, que no quede su aviso de «sesión caducada».
         signOutNotice = null
     }
 
     /** Lo que queda de la cuenta en este dispositivo: avisos, exportados y lo cargado en memoria. Deja la app sin sesión. */
     private fun salirEnEsteDispositivo() {
+        cuenta++
         notifier.replaceReminders(emptyList())
         borrarLocal()
         finance = null
         households = emptyList()
         removedHouseholds = emptyList()
+        forgetAccountResult()
         state = State.SignedOut
     }
 

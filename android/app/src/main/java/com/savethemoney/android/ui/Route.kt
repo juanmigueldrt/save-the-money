@@ -1,10 +1,12 @@
 package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.ComparisonFilter
+import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 
 /**
- * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–49).
+ * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–67).
  *
  * Los argumentos son ids y enums, nunca filas, importes ni nombres: la pantalla busca la fila al pintarse, así ve siempre
  * lo último. Si el id ya no está (se borró o aún no ha cargado, p. ej. tras cerrar Android la app), la pantalla lo dice y
@@ -25,18 +27,16 @@ sealed class Route(val screen: Int) {
 
     /**
      * Nuevo o editar movimiento. [movementId] edita ese; si no, [accountId] es la cuenta preelegida y, en una transferencia,
-     * [toAccountId] la de destino. [cardPayment]: el pago de la tarjeta [toAccountId], con su próximo cargo ya escrito.
-     * [income]: el nuevo empieza como ingreso.
+     * [toAccountId] la de destino. [income]: el nuevo empieza como ingreso.
      */
     data class FormMovimiento(
         val movementId: String? = null,
         val accountId: String? = null,
         val transfer: Boolean = false,
         val toAccountId: String? = null,
-        val cardPayment: Boolean = false,
         val income: Boolean = false,
     ) : Route(7) {
-        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$cardPayment", "$income")
+        override val args get() = listOf(movementId, accountId, "$transfer", toAccountId, "$income")
     }
     data class AccionesMovimiento(val movementId: String) : Route(8) {
         override val args get() = listOf(movementId)
@@ -61,7 +61,11 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(cardId, movementId)
     }
     data object Presupuesto : Route(14)
-    data object EditarPresupuesto : Route(15)
+
+    /** Con [deCero] no parte del último presupuesto, aunque lo haya. */
+    data class EditarPresupuesto(val deCero: Boolean = false) : Route(15) {
+        override val args get() = listOf("$deCero")
+    }
     data object Flujo : Route(16)
     data object Patrimonio : Route(17)
     data object Informes : Route(18)
@@ -126,6 +130,55 @@ sealed class Route(val screen: Int) {
     data object ResumenSemanal : Route(47)
     data object NuevoPanel : Route(48)
     data object Ajustes : Route(49)
+    data object Prestado : Route(50)
+
+    /** Apuntar un préstamo (de [direction], si viene) o editar [loanId]. */
+    data class FormPrestamo(val loanId: String? = null, val direction: LoanDirection? = null) : Route(51) {
+        override val args get() = listOf(loanId, direction?.name)
+    }
+    data object Suscripciones : Route(52)
+
+    /** Ahorro, abierto por las juntas ([Metas] lo abre por las metas). */
+    data object Juntas : Route(53)
+    data class Junta(val circleId: String) : Route(54) {
+        override val args get() = listOf(circleId)
+    }
+
+    /** Nueva junta o editar [circleId]; con [orden], solo quién cobra cuándo. */
+    data class FormJunta(val circleId: String? = null, val orden: Boolean = false) : Route(55) {
+        override val args get() = listOf(circleId, "$orden")
+    }
+    data class AportarJunta(val circleId: String) : Route(56) {
+        override val args get() = listOf(circleId)
+    }
+
+    /** Empieza en «Mes» y con ese filtro. */
+    data class Comparar(val filter: ComparisonFilter = ComparisonFilter.Expense) : Route(57) {
+        override val args get() = listOf(filter.name)
+    }
+
+    /** Los cargos de los pagos fijos que esperan a que digas si se han cobrado. */
+    data object PorConfirmar : Route(58)
+
+    /** Las secciones de Ajustes. */
+    data object Apariencia : Route(59)
+    data object Avisos : Route(60)
+    data object Seguridad : Route(61)
+    data object CambiarContrasena : Route(62)
+    data object Datos : Route(63)
+    data object HogaresAnteriores : Route(64)
+
+    /** También desde «Sin hogar». */
+    data object BorrarCuenta : Route(65)
+
+    /** Nueva categoría (de ingreso, si [ingreso]) o editar [categoriaId]. */
+    data class FormCategoria(val categoriaId: String? = null, val ingreso: Boolean = false) : Route(66) {
+        override val args get() = listOf(categoriaId, "$ingreso")
+    }
+
+    data class Comprar(val holdingId: String) : Route(67) {
+        override val args get() = listOf(holdingId)
+    }
 
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
@@ -134,7 +187,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 49
+        const val LAST = 67
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -147,7 +200,7 @@ sealed class Route(val screen: Int) {
                 4 -> Inicio
                 5 -> Movimientos
                 6 -> Cuenta(a[0]!!)
-                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict(), a[5]!!.toBooleanStrict())
+                7 -> FormMovimiento(a[0], a[1], a[2]!!.toBooleanStrict(), a[3], a[4]!!.toBooleanStrict())
                 8 -> AccionesMovimiento(a[0]!!)
                 9 -> FormCuenta(a[0], a[1]?.let(AccountKind::valueOf))
                 10 -> Tarjetas
@@ -155,7 +208,7 @@ sealed class Route(val screen: Int) {
                 12 -> CondicionesTarjeta(a[0])
                 13 -> AplazarCompra(a[0], a[1])
                 14 -> Presupuesto
-                15 -> EditarPresupuesto
+                15 -> EditarPresupuesto(a[0]!!.toBooleanStrict())
                 16 -> Flujo
                 17 -> Patrimonio
                 18 -> Informes
@@ -190,6 +243,24 @@ sealed class Route(val screen: Int) {
                 47 -> ResumenSemanal
                 48 -> NuevoPanel
                 49 -> Ajustes
+                50 -> Prestado
+                51 -> FormPrestamo(a[0], a[1]?.let(LoanDirection::valueOf))
+                52 -> Suscripciones
+                53 -> Juntas
+                54 -> Junta(a[0]!!)
+                55 -> FormJunta(a[0], a[1]!!.toBooleanStrict())
+                56 -> AportarJunta(a[0]!!)
+                57 -> Comparar(ComparisonFilter.valueOf(a[0]!!))
+                58 -> PorConfirmar
+                59 -> Apariencia
+                60 -> Avisos
+                61 -> Seguridad
+                62 -> CambiarContrasena
+                63 -> Datos
+                64 -> HogaresAnteriores
+                65 -> BorrarCuenta
+                66 -> FormCategoria(a[0], a[1]!!.toBooleanStrict())
+                67 -> Comprar(a[0]!!)
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

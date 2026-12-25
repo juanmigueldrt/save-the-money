@@ -290,8 +290,9 @@ class WeeklySummary(
         /** Gastos de verdad: negativos, no excluidos, ni traspasos ni ingresos. */
         fun expenses(movements: List<Movement>, categories: List<BudgetCategory>): List<Movement> {
             val byId = categories.associateBy { it.id }
+            val transfers = uncategorizedTransferIds(movements.filter { !it.excluded }, byId.keys)
             return movements.filter { m ->
-                if (m.excluded || m.amountMinor >= 0) return@filter false
+                if (m.excluded || m.amountMinor >= 0 || m.id in transfers) return@filter false
                 val category = m.categoryId?.let { byId[it] } ?: return@filter true
                 category.kind == CategoryKind.Expense
             }

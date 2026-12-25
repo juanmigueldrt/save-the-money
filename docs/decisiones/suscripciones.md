@@ -1,6 +1,6 @@
 # Suscripciones (ORC-423)
 
-Estado: decidido y servidor hecho (`20261221120000_orc423_suscripciones.sql`, pruebas en `31_orc423_suscripciones.test.sql`). iPhone y Mac tienen la pantalla y la tarjeta `subscriptions` del panel (ORC-427). Android, en ORC-423.
+Estado: decidido y servidor hecho (`20261221120000_orc423_suscripciones.sql`, pruebas en `31_orc423_suscripciones.test.sql`). iPhone y Mac (ORC-427) y Android tienen la pantalla y la tarjeta `subscriptions` del panel.
 
 ## Decisión: salen de los pagos fijos
 

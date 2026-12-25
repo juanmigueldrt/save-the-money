@@ -25,7 +25,7 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - El naranja es sólo para lo interactivo y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.
 - iPhone y Android, en vertical, con la barra de navegación y «+». En Mac, barra lateral.
-- El modo incógnito debe ocultar cualquier importe nuevo.
+- El modo incógnito debe ocultar cualquier importe nuevo, y también las participaciones de la persona (con el precio se sabría cuánto hay invertido, ORC-492). El precio, que es del mercado, se ve.
 - Formato español de importes y fechas en las dos plataformas.
 
 ## Rediseño en Android
@@ -56,6 +56,16 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - **Ahorro** (`Savings*.swift`, `Circle*.swift`): metas y juntas en la misma sección. En iPhone, una parte cada vez; en Mac, dos columnas desde 760 puntos de contenido. `BlockBar` pinta el progreso y `TurnRow`, los turnos, en la pantalla y en la tarjeta del panel; las reglas están en [juntas.md](decisiones/juntas.md). El detalle y el formulario de una meta siguen con el aspecto de antes.
 - **Suscripciones** (`Subscription*.swift`): lista de más cara a más barata con sus filtros; en Mac, tabla desde 760 puntos de contenido y, por debajo, como en iPhone. Se editan en el formulario de pagos fijos. `PaymentSymbol` son los iconos que se pueden elegir; las reglas están en [suscripciones.md](decisiones/suscripciones.md).
 - `ContrasteTests`, en STMUI, comprueba 4,5:1 en texto y 3:1 en controles en los cuatro temas.
+
+## Movimiento en Android
+
+Las piezas están en `ui/movimiento/` y ya tienen en cuenta «Quitar animaciones» y los importes ocultos: una pantalla las usa, no lo mira ella.
+
+- Un gráfico entra una vez al día (`recuerdaEntrada`). Su clave se guarda en el dispositivo: sin nombres ni ids. El de una cuenta, una meta o una tarjeta entra una vez por cada una: su id va en `cosa`, que solo está en memoria.
+- Una cifra o una barra sale ya puesta y se mueve solo si cambia mientras se ve. Con `clave`, también al volver con «Atrás» de un formulario; eso está solo en memoria (`UltimoVisto`).
+- En una lista, cada fila con algo que se mueve necesita su `key`.
+- Un botón que guarda recibe su `accion` (`Boton`, `Btn`, `PieAccion`) en vez de apagarse: dice «Guardando…» si tarda, y su ✓ si la acción acaba con `cierra(nav)` o `yaEsta()`. Lo que falta se lanza con `noVale(texto, campo)` y sale en ese campo con `falta`.
+- Lo que va dentro de una hoja o un diálogo se cierra con `LocalCierraCapa`, para que salga con su animación.
 
 ## Revisar una pantalla
 

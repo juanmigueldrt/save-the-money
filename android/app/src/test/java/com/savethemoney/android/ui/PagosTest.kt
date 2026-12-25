@@ -7,6 +7,7 @@ import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InMemoryFinance
+import com.savethemoney.android.data.MonthlyBills
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringCharge
@@ -15,10 +16,13 @@ import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.ScheduledPayment
 import com.savethemoney.android.ui.panel.EstadoTarjeta
 import com.savethemoney.android.ui.panel.datosPagos
+import com.savethemoney.android.ui.panel.datosPdfPagos
 import com.savethemoney.android.ui.panel.semanasDe
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,6 +47,7 @@ class PagosTest {
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var fallaBorrar = false
         var fallanCargos = false
+        var fallanSeries = false
         var pierdeConfirmacion = false
         var fallaCrearCargo = false
         var fallaCambiarA: ChargeStatus? = null
@@ -51,9 +56,14 @@ class PagosTest {
         var lecturasDeCargos = 0
         var paraCambio: Parada? = null
         var paraLectura: Parada? = null
+        var paraBorrar: Parada? = null
 
-        /** Lee antes de esperar: lo que devuelve es de cuando empezó. */
-        override suspend fun recurringSeries(householdId: String) = real.recurringSeries(householdId).also { paraLectura?.espera() }
+        /** Como el servidor de ORC-447: al cambiar de día un pago de una vez, mueve también su cargo. */
+        var mueveElCargo = false
+
+        /** Lee antes de esperar: lo que devuelve es de cuando empezó. Solo se para la primera; las siguientes pasan. */
+        override suspend fun recurringSeries(householdId: String) =
+            if (fallanSeries) throw AppError.Network else real.recurringSeries(householdId).also { paraLectura.also { paraLectura = null }?.espera() }
 
         override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?) =
             if (status == fallaCambiarA) throw AppError.Network else real.updateCharge(charge, status, transactionId)
@@ -61,10 +71,30 @@ class PagosTest {
         override suspend fun createCharges(charges: List<RecurringCharge>) = if (fallaCrearCargo) throw AppError.Network else real.createCharges(charges)
         override suspend fun updateRecurring(series: RecurringSeries): RecurringSeries {
             paraCambio?.espera()
-            return if (fallaCambio) throw AppError.Network else real.updateRecurring(series).also { if (pierdeCambio) throw AppError.Network }
+            if (fallaCambio) throw AppError.Network
+            val antes = real.recurringSeries(series.householdId).single { it.id == series.id }
+            val saved = real.updateRecurring(series)
+            if (mueveElCargo && antes.isOneOff && saved.isOneOff && antes.startsOn != saved.startsOn) mueve(antes, saved)
+            if (pierdeCambio) throw AppError.Network
+            return saved
         }
 
-        override suspend fun deleteMovement(movementId: String) = if (fallaBorrar) throw AppError.Network else real.deleteMovement(movementId)
+        private suspend fun mueve(antes: RecurringSeries, saved: RecurringSeries) {
+            val cargo = real.recurringCharges(saved.householdId)
+                .firstOrNull { it.seriesId == saved.id && it.dueOn == antes.startsOn && it.status != ChargeStatus.Skipped } ?: return
+            if (cargo.status == ChargeStatus.Confirmed) {
+                val nuevo = real.createCharges(listOf(cargo.copy(dueOn = saved.startsOn))).single()
+                real.updateCharge(nuevo, ChargeStatus.Confirmed, cargo.transactionId)
+            }
+            real.updateCharge(cargo, ChargeStatus.Skipped, null)
+        }
+
+        override suspend fun deleteMovement(movementId: String) {
+            paraBorrar?.espera()
+            if (fallaBorrar) throw AppError.Network
+            real.deleteMovement(movementId)
+        }
+
         override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
             lecturasDeCargos++
             return if (fallanCargos) throw AppError.Network else real.recurringCharges(householdId)
@@ -92,6 +122,9 @@ class PagosTest {
 
     private fun delMes(): List<ScheduledPayment> = finance.planning.schedule.month(YearMonth.of(2026, 12)).all
     private suspend fun cargos() = servidor.real.recurringCharges("h")
+
+    /** Para las pruebas que esperan a una [Parada]: si algo se bloquea, falla en vez de quedarse en marcha. */
+    private fun conLimite(prueba: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000, prueba) }
 
     @Test
     fun marcarAntesDeSuDiaApuntaElMovimientoHoyYSeDeshace() = runBlocking {
@@ -140,6 +173,48 @@ class PagosTest {
         assertEquals(-6420L, servidor.real.balances("h")[cuenta.id])
     }
 
+    /** Se tocan dos casillas sin esperar a que se guarde la primera: se marcan las dos y «Deshacer» es de la última. */
+    @Test
+    fun dosPagosSeguidosSeMarcanLosDos() = conLimite {
+        prepara(serie("Luz", "2026-12-19"), serie("Agua", "2026-12-20"))
+        val (luz, agua) = delMes().sortedBy { it.due }
+        val primero = launch { finance.markPaid(luz, cuenta.id) }
+        val segundo = launch { finance.markPaid(agua, cuenta.id) }
+        primero.join()
+        segundo.join()
+        assertTrue(delMes().all { it.status == PaymentStatus.Paid })
+        assertEquals(2, servidor.deEsteMes().size)
+
+        assertEquals("Agua", finance.deshacer.dato)
+        assertEquals(agua.id, finance.deshacer.clave)
+        assertTrue(finance.deshacer.deshace())
+        assertEquals(listOf(luz.id), delMes().filter { it.status == PaymentStatus.Paid }.map { it.id })
+    }
+
+    /** Se toca «Deshacer» en Luz con Agua a medio guardar: la casilla que se vacía es la de Luz, aunque lo último sea ya Agua. */
+    @Test
+    fun loQueSeDeshaceNoCambiaAlGuardarseOtro() = conLimite {
+        prepara(serie("Luz", "2026-12-19"), serie("Agua", "2026-12-20"))
+        val (luz, agua) = delMes().sortedBy { it.due }
+        finance.markPaid(luz, cuenta.id)
+        val borrado = Parada().also { servidor.paraBorrar = it }
+        val deshacer = finance.deshacer
+        val quita = launch { deshacer.deshace() }
+        borrado.llega.await()
+        val paga = launch { finance.markPaid(agua, cuenta.id) }
+        assertEquals(luz.id, deshacer.deshaciendo)
+
+        // Lo que hace el guardado de otro pago al acabar.
+        deshacer.ofrece(1, "Agua", agua.id) {}
+        assertEquals(agua.id to luz.id, deshacer.clave to deshacer.deshaciendo)
+        borrado.sigue.complete(Unit)
+        quita.join()
+        paga.join()
+        assertNull(deshacer.deshaciendo)
+        assertEquals(agua.id, deshacer.clave)
+        assertEquals(listOf(agua.id), delMes().filter { it.status == PaymentStatus.Paid }.map { it.id })
+    }
+
     /** Otro dispositivo lo emparejó con un movimiento importado, igual en todo: está pagado, pero no se ofrece borrarlo. */
     @Test
     fun siYaLoEmparejoUnoImportadoNoSePuedeDeshacer() = runBlocking {
@@ -150,6 +225,7 @@ class PagosTest {
         assertEquals("lo empareja el otro dispositivo", ChargeStatus.Confirmed, cargos().single().status)
 
         assertNull(finance.markPaid(visto, cuenta.id))
+        assertEquals("se dice, pero sin «Deshacer»", "Luz" to false, finance.deshacer.dato to finance.deshacer.sePuede)
         assertEquals(PaymentStatus.Paid, delMes().single().status)
         assertEquals("huella", servidor.deEsteMes().single().importHash)
         assertEquals(-6420L, finance.balance(cuenta))
@@ -205,47 +281,6 @@ class PagosTest {
         finance.markPaid(delMes().single(), cuenta.id)
         assertEquals(1, servidor.deEsteMes().size)
         assertEquals(-6420L, finance.balance(cuenta))
-    }
-
-    /** «Deshacer» a medias con otro pago vencido del mismo importe: ese no se da por pagado con el movimiento que quedaba. */
-    @Test
-    fun deshacerAMediasNoPagaOtroPagoDelMismoImporte() = runBlocking {
-        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
-        fun pago(nombre: String) = delMes().single { it.series.name == nombre }
-        val paid = finance.markPaid(pago("Seguro"), cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        servidor.fallaBorrar = false
-        finance.load()
-        assertEquals("nadie ha pagado el dentista", PaymentStatus.Overdue, pago("Dentista").status)
-
-        val otraVez = finance.markPaid(pago("Seguro"), cuenta.id)!!
-        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
-        assertEquals(PaymentStatus.Overdue, pago("Dentista").status)
-        assertEquals(-6420L, finance.balance(cuenta))
-    }
-
-    /** Apartar el movimiento a medio deshacer no tapa el que sí es del otro pago, por ejemplo uno importado. */
-    @Test
-    fun deshacerAMediasDejaEmparejarElOtroPagoConElSuyo() = runBlocking {
-        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
-        val paid = finance.markPaid(delMes().single { it.series.name == "Seguro" }, cuenta.id)!!
-        servidor.fallaBorrar = true
-        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
-        // Más lejos de su día que el que quedaba a medias (18 al 21): con los dos en la lista ganaría el otro.
-        servidor.real.importMovements(listOf(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 14), -6420, "Clínica", importHash = "huella")), "h")
-        finance.load()
-
-        val suyo = servidor.deEsteMes().single { it.description == "Clínica" }.id
-        assertEquals(suyo, cargos().single { it.dueOn == "2026-12-18" }.transactionId)
-        assertEquals(PaymentStatus.Paid, delMes().single { it.series.name == "Dentista" }.status)
-    }
-
-    private suspend fun intenta(block: suspend () -> Unit): AppError? = try {
-        block()
-        null
-    } catch (e: AppError) {
-        e
     }
 
     /** El pago llegó y se perdió la respuesta: repetirlo lo da por pagado, sin error y sin otro movimiento. */
@@ -386,7 +421,7 @@ class PagosTest {
 
     /** Una carga entera cabe dentro del guardado y lee el día viejo: el cambio no se olvida. */
     @Test
-    fun cargarMientrasSeGuardaElCambioDeDiaNoLoOlvida() = runBlocking {
+    fun cargarMientrasSeGuardaElCambioDeDiaNoLoOlvida() = conLimite {
         prepara(serie("Matrícula", "2026-12-22", "2026-12-22").copy(id = "Matrícula"))
         val paid = finance.markPaid(delMes().single(), cuenta.id)!!
         val cambio = Parada().also { servidor.paraCambio = it }
@@ -404,7 +439,7 @@ class PagosTest {
 
     /** El primer guardado falló y se repite con una carga ya empezada, que acaba antes que él: tampoco se olvida. */
     @Test
-    fun repetirElCambioDeDiaConUnaCargaEmpezadaNoLoOlvida() = runBlocking {
+    fun repetirElCambioDeDiaConUnaCargaEmpezadaNoLoOlvida() = conLimite {
         prepara()
         try {
             cortaElCambioDeDia("Matrícula") { servidor.fallaCambio = it }
@@ -429,6 +464,187 @@ class PagosTest {
         sigueSiendoUnSoloPago("Matrícula", movimiento)
         finance.load()
         sigueSiendoUnSoloPago("Matrícula", movimiento)
+    }
+
+    private suspend fun intenta(block: suspend () -> Unit): AppError? = try {
+        block()
+        null
+    } catch (e: AppError) {
+        e
+    }
+
+    private suspend fun alDia28() = finance.planning.save(finance.planning.series.single().copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+
+    /** Otro dispositivo lo pagó y aquí no se sabe: al cambiarlo de día sigue pagado. Si no se puede mirar, no se cambia. */
+    @Test
+    fun cambiarDeDiaUnPagoQuePagoOtroDispositivoNoLoCobraOtraVez() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-22", "2026-12-22").copy(id = "Matrícula"))
+        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val suyo = otro.markPaid(delMes().single(), cuenta.id)!!
+
+        servidor.fallanCargos = true
+        assertEquals(AppError.Network, intenta { alDia28() })
+        assertEquals("no se ha cambiado", "2026-12-22", servidor.real.recurringSeries("h").single().startsOn)
+
+        servidor.fallanCargos = false
+        alDia28()
+        sigueSiendoUnSoloPago("Matrícula", suyo.movementId)
+    }
+
+    /** «Deshacer» después de cambiarlo de día, o con el cambio cortado: queda un solo pago, sin pagar y en el día nuevo. */
+    @Test
+    fun deshacerUnPagoQueHaCambiadoDeDia() = runBlocking {
+        prepara()
+        for ((nombre, corta) in cortes + ("entero" to { _: Boolean -> })) {
+            finance.planning.save(serie(nombre, "2026-12-22", "2026-12-22").copy(id = nombre))
+            val paid = finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!!
+            corta(true)
+            finance.planning.save(finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28"))
+            if (nombre != "entero") assertEquals(nombre, AppError.Network, intenta { finance.undoPaid(paid) })
+            corta(false)
+
+            finance.undoPaid(paid)
+            val pago = delMes().single { it.series.id == nombre }
+            assertEquals(nombre, LocalDate.of(2026, 12, 28) to PaymentStatus.Scheduled, pago.due to pago.status)
+            assertTrue(nombre, servidor.deEsteMes().isEmpty())
+            assertTrue("$nombre: ningún cargo se queda pagado", cargos().none { it.status == ChargeStatus.Confirmed })
+        }
+    }
+
+    /** «Deshacer» a medias y después cambia de día: al pagarlo en el nuevo se borra el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasYCambiarDeDiaNoDuplica() = runBlocking {
+        prepara(serie("Matrícula", "2026-12-30", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+
+        alDia28()
+        val otraVez = finance.markPaid(delMes().single(), cuenta.id)!!
+        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** «Deshacer» a medias con otro pago vencido del mismo importe: ese no se da por pagado con el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasNoPagaOtroPagoDelMismoImporte() = runBlocking {
+        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
+        fun pago(nombre: String) = delMes().single { it.series.name == nombre }
+        val paid = finance.markPaid(pago("Seguro"), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        finance.load()
+        assertEquals("nadie ha pagado el dentista", PaymentStatus.Overdue, pago("Dentista").status)
+
+        val otraVez = finance.markPaid(pago("Seguro"), cuenta.id)!!
+        assertEquals(listOf(otraVez.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(PaymentStatus.Overdue, pago("Dentista").status)
+        assertEquals(-6420L, finance.balance(cuenta))
+    }
+
+    /** Apartar el movimiento a medio deshacer no tapa el que sí es del otro pago, por ejemplo uno importado. */
+    @Test
+    fun deshacerAMediasDejaEmparejarElOtroPagoConElSuyo() = runBlocking {
+        prepara(serie("Dentista", "2026-12-18", "2026-12-18"), serie("Seguro", "2026-12-30", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single { it.series.name == "Seguro" }, cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        // Más lejos de su día que el que quedaba a medias (18 al 21): con los dos en la lista ganaría el otro.
+        servidor.real.importMovements(listOf(MovementDraft(cuenta.id, null, LocalDate.of(2026, 12, 14), -6420, "Clínica", importHash = "huella")), "h")
+        finance.load()
+
+        val suyo = servidor.deEsteMes().single { it.description == "Clínica" }.id
+        assertEquals(suyo, cargos().single { it.dueOn == "2026-12-18" }.transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single { it.series.name == "Dentista" }.status)
+    }
+
+    /** «Deshacer» a medias y otro dispositivo paga ese cargo: repetirlo borra solo el movimiento que quedaba. */
+    @Test
+    fun deshacerAMediasNoSueltaElPagoDeOtroDispositivo() = runBlocking {
+        prepara(serie("Luz", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        val otro = FinanceModel(Household("h", "Casa"), servidor, today = { hoy }).apply { load() }
+        val suyo = otro.markPaid(otro.planning.schedule.month(YearMonth.of(2026, 12)).all.single(), cuenta.id)!!
+        finance.load()
+
+        finance.undoPaid(paid)
+        assertEquals(listOf(suyo.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(suyo.movementId, cargos().single().transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+    }
+
+    /** «Deshacer» a medias y otro dispositivo enlaza otra vez el movimiento, sin saberlo este: pagarlo no lo borra ni apunta otro. */
+    @Test
+    fun deshacerAMediasNoBorraElMovimientoQueVuelveATenerCargo() = runBlocking {
+        prepara(serie("Luz", "2026-12-30"))
+        val paid = finance.markPaid(delMes().single(), cuenta.id)!!
+        servidor.fallaBorrar = true
+        assertEquals(AppError.Network, intenta { finance.undoPaid(paid) })
+        servidor.fallaBorrar = false
+        servidor.real.updateCharge(cargos().single(), ChargeStatus.Confirmed, paid.movementId)
+
+        finance.markPaid(delMes().single(), cuenta.id)
+        assertEquals(listOf(paid.movementId), servidor.deEsteMes().map { it.id })
+        assertEquals(paid.movementId, cargos().single().transactionId)
+        assertEquals(PaymentStatus.Paid, delMes().single().status)
+    }
+
+    /** El cambio de día llegó y se perdió la respuesta, y a veces también la lectura de después: queda un solo día por pagar. */
+    @Test
+    fun cambioDeDiaSinLeerNoDejaDosDiasPorPagar() = runBlocking {
+        prepara()
+        for ((estabaPagado, sinLeer) in listOf(false to false, false to true, true to false, true to true)) {
+            val nombre = "pagado $estabaPagado, sin leer $sinLeer"
+            fun suyos() = delMes().filter { it.series.id == nombre }.map { it.due to it.status }
+            finance.planning.save(serie(nombre, "2026-12-18", "2026-12-18").copy(id = nombre))
+            finance.load()
+            assertEquals(nombre, 1, cargos().count { it.seriesId == nombre })
+            val paid = if (estabaPagado) finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!! else null
+
+            servidor.pierdeCambio = true
+            servidor.fallanSeries = sinLeer
+            val nueva = finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28")
+            assertEquals(nombre, AppError.Network, intenta { finance.planning.save(nueva) })
+            servidor.pierdeCambio = false
+            assertEquals(nombre, listOf(if (sinLeer) LocalDate.of(2026, 12, 18) else LocalDate.of(2026, 12, 28)), suyos().map { it.first })
+            if (sinLeer && paid != null) assertEquals(nombre, AppError.Network, intenta { finance.undoPaid(paid) })
+            servidor.fallanSeries = false
+
+            if (paid != null) finance.undoPaid(paid)
+            finance.load()
+            assertEquals(nombre, listOf(LocalDate.of(2026, 12, 28) to PaymentStatus.Scheduled), suyos())
+            assertTrue(nombre, finance.planning.pending.isEmpty())
+            assertTrue(nombre, servidor.deEsteMes().isEmpty())
+        }
+    }
+
+    /** El servidor de ORC-447 mueve el cargo al guardar: se ve en el día nuevo sin volver a cargar, también si se pierde la respuesta. */
+    @Test
+    fun siElServidorMueveElCargoSeVeEnElDiaNuevo() = runBlocking {
+        prepara()
+        servidor.mueveElCargo = true
+        for ((estabaPagado, pierde) in listOf(false to false, false to true, true to false, true to true)) {
+            val nombre = "pagado $estabaPagado, pierde $pierde"
+            finance.planning.save(serie(nombre, "2026-12-18", "2026-12-18").copy(id = nombre))
+            finance.load()
+            val paid = if (estabaPagado) finance.markPaid(delMes().single { it.series.id == nombre }, cuenta.id)!! else null
+
+            servidor.pierdeCambio = pierde
+            val nueva = finance.planning.series.single { it.id == nombre }.copy(startsOn = "2026-12-28", endsOn = "2026-12-28")
+            assertEquals(nombre, if (pierde) AppError.Network else null, intenta { finance.planning.save(nueva) })
+            servidor.pierdeCambio = false
+
+            val pago = delMes().single { it.series.id == nombre }
+            assertEquals(nombre, LocalDate.of(2026, 12, 28), pago.due)
+            assertEquals(nombre, if (estabaPagado) PaymentStatus.Paid else PaymentStatus.Scheduled, pago.status)
+            assertEquals(nombre, paid?.movementId, pago.charge?.transactionId)
+            assertEquals(nombre, if (estabaPagado) 1 else 0, servidor.deEsteMes().count { it.description == nombre })
+        }
     }
 
     /** Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día. */
@@ -479,6 +695,24 @@ class PagosTest {
         servidor.fallanCargos = true
         prepara(serie("Luz", "2026-12-18"))
         assertEquals(EstadoTarjeta.Error, datosPagos(finance))
+    }
+
+    /** Sin haber leído los cargos no hay PDF; si ya habían llegado y falla una recarga, vale lo último leído. */
+    @Test
+    fun elPdfDePagosEsperaALosCargos() = runBlocking {
+        val mes = YearMonth.of(2026, 12)
+        fun estados() = (datosPdfPagos(finance, mes) as? EstadoTarjeta.Lista<MonthlyBills>)?.datos?.lines?.map { it.status }
+        servidor.fallanCargos = true
+        prepara(serie("Luz", "2026-12-18"))
+        assertEquals(EstadoTarjeta.Error, datosPdfPagos(finance, mes))
+
+        servidor.fallanCargos = false
+        finance.load()
+        assertEquals(listOf(PaymentStatus.Overdue), estados())
+        finance.markPaid(delMes().single(), cuenta.id)
+        servidor.fallanCargos = true
+        finance.load()
+        assertEquals(listOf(PaymentStatus.Paid), estados())
     }
 
     @Test

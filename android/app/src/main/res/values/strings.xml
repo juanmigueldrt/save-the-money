@@ -12,7 +12,6 @@
     <string name="comun_buscar">Buscar</string>
     <string name="comun_proximo_cargo">Próximo cargo</string>
     <string name="comun_anadir">Añadir</string>
-    <string name="comun_tipo_cuenta_compartida">%1$s · compartida</string>
     <string name="comun_cargando">Cargando…</string>
     <string name="comun_mas_opciones">Más opciones</string>
     <string name="comun_sin_categoria">Sin categoría</string>
@@ -25,13 +24,43 @@
     <string name="comun_editar">Editar</string>
     <string name="comun_fecha">Fecha</string>
     <string name="comun_elige_una_cuenta">Elige una cuenta</string>
+    <string name="comun_guardando">Guardando…</string>
+    <string name="comun_guardado">Guardado</string>
+    <string name="deshacer_ha_cambiado">No se ha deshecho: ha cambiado desde entonces.</string>
+    <string name="deshacer_sin_conexion">No se ha deshecho. Revisa la conexión.</string>
+    <string name="deshacer_no_se_ha_podido">No se ha deshecho. Inténtalo de nuevo.</string>
+    <string name="deshacer_gasto_apuntado">Gasto apuntado</string>
+    <string name="deshacer_ingreso_apuntado">Ingreso apuntado</string>
+    <string name="deshacer_saldo_actualizado">Saldo actualizado</string>
+    <string name="deshacer_transferencia_apuntada">Transferencia apuntada</string>
+    <string name="deshacer_pago_apuntado">Pago apuntado</string>
+    <string name="deshacer_aporte_apuntado">Aporte apuntado</string>
+    <string name="deshacer_retirada_apuntada">Retirada apuntada</string>
+    <string name="deshacer_cobro_apuntado">Cobro apuntado</string>
+    <string name="deshacer_prestamo_apuntado">Préstamo apuntado</string>
+    <string name="deshacer_compra_apuntada">Compra apuntada</string>
+    <string name="deshacer_venta_apuntada">Venta apuntada</string>
+    <string name="deshacer_cuenta_archivada">Cuenta archivada</string>
+    <string name="deshacer_cuenta_recuperada">Cuenta recuperada</string>
+    <string name="deshacer_tarjeta_archivada">Tarjeta archivada</string>
+    <string name="deshacer_pago_archivado">Pago fijo archivado</string>
+    <string name="deshacer_pago_recuperado">Pago fijo recuperado</string>
+    <string name="deshacer_meta_archivada">Meta archivada</string>
+    <string name="deshacer_meta_recuperada">Meta recuperada</string>
+    <string name="deshacer_junta_archivada">Junta archivada</string>
+    <string name="deshacer_junta_recuperada">Junta recuperada</string>
+    <string name="deshacer_inversion_archivada">Inversión archivada</string>
+    <string name="deshacer_inversion_recuperada">Inversión recuperada</string>
+    <string name="comun_borrando">Borrando…</string>
+    <string name="comun_borrado">Borrado</string>
+    <string name="comun_un_momento">Un momento…</string>
+    <string name="comun_hecho">Hecho</string>
     <string name="comun_guardar">Guardar</string>
     <string name="comun_desarchivar">Desarchivar</string>
     <string name="comun_archivar">Archivar</string>
     <string name="comun_importe">Importe</string>
     <string name="comun_concepto">Concepto</string>
     <string name="comun_cada">Cada</string>
-    <string name="comun_eliminar">Eliminar</string>
     <string name="comun_entendido">Entendido</string>
     <string name="comun_el_importe_no_es_valido">El importe no es válido.</string>
     <string name="comun_inicial_lunes">L</string>
@@ -49,15 +78,16 @@
 
     <!-- iniciar_sesion -->
     <string name="iniciar_sesion_tu_dinero_claro">Tu dinero, claro</string>
-    <string name="iniciar_sesion_entra_con_tu_usuario_y_contrasena">Entra con tu usuario y contraseña para ver las cuentas de tu hogar.</string>
+    <string name="iniciar_sesion_entra_con_tu_usuario_y_contrasena">Entra con tu usuario y contraseña para ver tus cuentas.</string>
     <string name="iniciar_sesion_entrar">Entrar</string>
 
     <!-- acceso -->
     <string name="acceso_crear_cuenta">Crear cuenta</string>
-    <string name="acceso_con_el_codigo_entraras_en_otro">Con el código %1$s entrarás en otro hogar. Seguirás en %2$s: pertenecerás a los dos hogares y podrás cambiar de uno a otro en Hogar.</string>
     <string name="acceso_cerrar_sesion">Cerrar sesión</string>
     <string name="acceso_unirte_a_otro_hogar">¿Unirte a otro hogar?</string>
     <string name="acceso_ahora_no">Ahora no</string>
+    <string name="acceso_seguiras_tambien">Seguirás también en «%1$s». Podrás cambiar de uno a otro en Hogar.</string>
+    <string name="acceso_unirme_con">Unirme con %1$s</string>
 
     <!-- crear_cuenta -->
     <string name="crear_cuenta_solo_te_pedimos_un_usuario_y">Solo te pedimos un usuario y una contraseña. No usamos tu correo.</string>
@@ -69,38 +99,35 @@
 
     <!-- tu_hogar -->
     <string name="tu_hogar_tu_hogar">Tu hogar</string>
-    <string name="tu_hogar_un_hogar_reune_las_cuentas_que">Un hogar reúne las cuentas que compartís</string>
-    <string name="tu_hogar_crear_un_hogar_nuevo">Crear un hogar nuevo</string>
-    <string name="tu_hogar_empieza_de_cero_y_despues_invita">Empieza de cero y después invita a tu pareja con un código o un QR.</string>
     <string name="tu_hogar_crear_hogar">Crear hogar</string>
-    <string name="tu_hogar_unirme_a_un_hogar">Unirme a un hogar</string>
-    <string name="tu_hogar_escanea_el_qr_de_tu_pareja">Escanea el QR de tu pareja o escribe su código de 6 letras.</string>
     <string name="tu_hogar_codigo">Código</string>
     <string name="tu_hogar_unirme">Unirme</string>
+    <string name="tu_hogar_casa_de">Casa de %1$s</string>
+    <string name="tu_hogar_hola">Hola, %1$s</string>
+    <string name="tu_hogar_crea_el_tuyo">Crea tu hogar o únete a uno con su código.</string>
+    <string name="tu_hogar_crear_un_hogar">Crear un hogar</string>
+    <string name="tu_hogar_para_ti">Para ti o para invitar a alguien después</string>
+    <string name="tu_hogar_unirme_con_un_codigo">Unirme con un código</string>
+    <string name="tu_hogar_te_lo_da">Te lo da quien ya está en el hogar</string>
+    <string name="tu_hogar_seis_letras">6 letras o números.</string>
+    <string name="tu_hogar_escanear">Escanear</string>
 
     <!-- pantallas -->
     <string name="pantallas_no_se_encuentra_puede_que_se">No se encuentra. Puede que se haya borrado o que aún se esté cargando.</string>
 
     <!-- inicio -->
-    <string name="inicio_cuentas">Cuentas</string>
-    <string name="inicio_anade_tu_primera_cuenta_para">Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco.</string>
-    <string name="inicio_archivadas">Archivadas (%1$s)</string>
-    <string name="inicio_abrelas_para_verlas_o">Ábrelas para verlas o desarchivarlas</string>
-    <string name="inicio_archivada">%1$s · archivada</string>
 
     <!-- movimientos -->
     <string name="movimientos_hacia">Hacia %1$s</string>
     <string name="movimientos_desde">Desde %1$s</string>
     <string name="movimientos_cargar_mas_movimientos">Cargar más movimientos</string>
+    <string name="movimientos_anadir_nota">Añadir nota</string>
     <string name="movimientos_movimientos">Movimientos</string>
     <string name="movimientos_filtros">Filtros (%1$s)</string>
     <string name="movimientos_filtros_2">Filtros</string>
     <string name="movimientos_excluido_del_presupuesto">Excluido del presupuesto</string>
     <string name="movimientos_revisado">Revisado</string>
-    <string name="movimientos_elegido">Elegido</string>
     <string name="movimientos_borrar_la_transferencia">¿Borrar la transferencia?</string>
-    <string name="movimientos_borrar_los_dos_movimientos">Borrar los dos movimientos</string>
-    <string name="movimientos_anadir_nota">Añadir nota</string>
     <string name="movimientos_ahora_llevan">Ahora llevan: %1$s</string>
     <plurals name="movimientos_borrar_movimientos">
         <item quantity="one">¿Borrar %1$d movimiento?</item>
@@ -123,15 +150,12 @@
         <item quantity="other">Editar %1$d movimientos</item>
     </plurals>
     <string name="movimientos_concepto_beneficiario_etiqueta_o">Concepto, beneficiario, #etiqueta o importe</string>
-    <string name="movimientos_movimiento_eliminado">Movimiento eliminado</string>
     <string name="movimientos_todas_las_categorias">Todas las categorías</string>
     <string name="movimientos_las_transferencias_se_borran_con">Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer.</string>
     <string name="movimientos_no_se_puede_deshacer">No se puede deshacer.</string>
     <string name="movimientos_terminar_seleccion">Terminar selección</string>
     <string name="movimientos_seleccionar">Seleccionar</string>
     <string name="movimientos_quitar_filtros_y_busqueda">Quitar filtros y búsqueda</string>
-    <string name="movimientos_no_hay_movimientos_apunta_uno_con">No hay movimientos. Apunta uno con Añadir o importa un CSV desde Más opciones.</string>
-    <string name="movimientos_nada_coincide_con_la_busqueda_o">Nada coincide con la búsqueda o los filtros.</string>
     <string name="movimientos_todas">Todas</string>
     <string name="movimientos_tipo">Tipo</string>
     <string name="movimientos_estado">Estado</string>
@@ -142,16 +166,12 @@
     <string name="movimientos_hasta">Hasta</string>
     <string name="movimientos_quitar_filtros">Quitar filtros</string>
     <string name="movimientos_ver_movimientos">Ver movimientos</string>
-    <string name="movimientos_gastos_ingresos">Gastos %1$s · Ingresos %2$s</string>
     <string name="movimientos_ninguno">Ninguno</string>
     <string name="movimientos_todos">Todos</string>
     <string name="movimientos_cambiar_la_fecha">Cambiar la fecha</string>
     <string name="movimientos_cambiar_la_categoria">Cambiar la categoría</string>
     <string name="movimientos_cambiar_la_cuenta">Cambiar la cuenta</string>
     <string name="movimientos_cambiar_el_beneficiario">Cambiar el beneficiario</string>
-    <string name="movimientos_beneficiario_vacio_lo_quita">Beneficiario (vacío lo quita)</string>
-    <string name="movimientos_anadir_etiquetas_p_ej_viaje">Añadir etiquetas, p. ej. viaje</string>
-    <string name="movimientos_quitar_etiquetas">Quitar etiquetas</string>
     <string name="movimientos_no_cambiar">No cambiar</string>
     <string name="movimientos_marcar_revisados">Marcar revisados</string>
     <string name="movimientos_presupuesto_e_informes">Presupuesto e informes</string>
@@ -159,31 +179,54 @@
     <string name="movimientos_volver_a_contar">Volver a contar</string>
     <string name="movimientos_aviso_borrar_transferencia">Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer.</string>
     <string name="movimientos_no_se_han_podido_cargar">No se han podido cargar los movimientos. %1$s</string>
+    <string name="movimientos_apunta_el_primero">Apunta el primero o importa un CSV de tu banco.</string>
+    <string name="movimientos_beneficiario">Beneficiario</string>
+    <string name="movimientos_borrar_busqueda">Borrar la búsqueda</string>
+    <string name="movimientos_etiquetas">Etiquetas</string>
+    <string name="movimientos_excluido">Excluido</string>
+    <string name="movimientos_hacia_2">Hacia</string>
+    <string name="movimientos_la_semana_pasada">La semana pasada</string>
+    <string name="movimientos_movimiento_borrado">Movimiento borrado</string>
+    <string name="movimientos_nada_coincide">Nada coincide</string>
+    <string name="movimientos_ninguna">Ninguna</string>
+    <string name="movimientos_no_hay">No hay movimientos</string>
+    <string name="movimientos_no_llegan">No llegan los movimientos</string>
+    <string name="movimientos_por_confirmar">Por confirmar</string>
+    <string name="movimientos_prueba_con_otra">Prueba con otra palabra o quita algún filtro.</string>
+    <string name="movimientos_quitar">Quitar</string>
+    <string name="movimientos_se_aplican_a_los_cargados">Se aplican a los movimientos ya cargados</string>
+    <string name="movimientos_vacio_lo_quita">Vacío lo quita</string>
+    <string name="movimientos_ver_n">Ver %1$d</string>
 
     <!-- cuenta -->
     <string name="cuenta_no_se_han_podido_cargar_los">No se han podido cargar los movimientos del gráfico. %1$s</string>
     <string name="cuenta_borrar_esta_cuenta">¿Borrar esta cuenta?</string>
-    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos, para todo el hogar. No se puede deshacer.</string>
+    <string name="cuenta_se_borran_tambien_todos_sus">Se borran también todos sus movimientos. No se puede deshacer.</string>
     <string name="cuenta_actualizar_saldo">Actualizar saldo</string>
     <string name="cuenta_borrar_cuenta_y_movimientos">Borrar cuenta y movimientos</string>
     <string name="cuenta_saldo">Saldo</string>
     <string name="cuenta_transferir">Transferir</string>
-    <string name="cuenta_saldo_en_6_meses">Saldo en 6 meses</string>
     <string name="cuenta_todavia_no_hay_movimientos_en_esta">Todavía no hay movimientos en esta cuenta.</string>
-    <string name="cuenta_saldo_en_la_app">Saldo en la app: %1$s</string>
+    <string name="cuenta_saldo_en_la_app">Saldo en la app</string>
     <string name="cuenta_saldo_real">Saldo real</string>
-    <string name="cuenta_ajuste">Ajuste: %1$s</string>
+    <string name="cuenta_ajuste">Ajuste</string>
     <string name="cuenta_se_apunta_un_movimiento_ajuste_de">Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.</string>
     <string name="cuenta_escribe_el_saldo_por_ejemplo_1">Escribe el saldo, por ejemplo 1.250,00.</string>
+    <string name="cuenta_todo">Todo</string>
+    <string name="cuenta_efectivo_e_inversiones">Efectivo e inversiones</string>
+    <string name="cuenta_solo_efectivo">Solo efectivo</string>
+    <string name="cuenta_suman_el_saldo_y_la_cartera">Suman el saldo y la cartera</string>
+    <string name="cuenta_sin_contestar">Sin contestar</string>
+    <string name="cuenta_que_incluye_el_saldo">Qué incluye el saldo</string>
+    <string name="cuenta_activos_en_esta_cuenta">Activos en esta cuenta</string>
+    <string name="cuenta_ultimos_6_meses">Últimos 6 meses</string>
+    <string name="cuenta_archivada_no_cuenta">Archivada: no cuenta en el patrimonio.</string>
+    <string name="cuenta_no_suma_ya_cuentan">No suma: ya cuentan tus inversiones.</string>
+    <string name="cuenta_todo_detalle">Efectivo e inversiones. Cuenta tu cartera, no este saldo.</string>
+    <string name="cuenta_solo_efectivo_detalle">Cuentan este saldo y también tu cartera.</string>
+    <string name="cuenta_se_guarda_en_tu_cuenta">Se guarda en tu cuenta: igual en todos tus dispositivos.</string>
 
     <!-- form_movimiento -->
-    <string name="form_movimiento_cambiar_tambien_su_categoria">¿Quieres cambiar también su categoría a «%1$s»?</string>
-    <string name="form_movimiento_al_mes_total_intereses_tin">%1$s al mes · total %2$s · intereses %3$s (TIN %4$s %%)</string>
-    <plurals name="form_movimiento_hay_movimientos_con_el_mismo">
-        <item quantity="one">Hay %1$d movimiento con el mismo concepto</item>
-        <item quantity="many">Hay %1$d movimientos con el mismo concepto</item>
-        <item quantity="other">Hay %1$d movimientos con el mismo concepto</item>
-    </plurals>
     <string name="form_movimiento_escribe_un_importe_por_ejemplo_12">Escribe un importe, por ejemplo 12,50.</string>
     <string name="form_movimiento_elige_una_cuenta">Elige una cuenta.</string>
     <string name="form_movimiento_elige_la_cuenta_de_destino">Elige la cuenta de destino.</string>
@@ -191,36 +234,48 @@
     <string name="form_movimiento_editar_movimiento">Editar movimiento</string>
     <string name="form_movimiento_nuevo_movimiento">Nuevo movimiento</string>
     <string name="form_movimiento_solo_este">Sólo este</string>
-    <string name="form_movimiento_ponerles_la_misma_categoria">Ponerles la misma categoría</string>
     <string name="form_movimiento_frecuencia">Frecuencia</string>
     <string name="form_movimiento_cuenta_de_destino">Cuenta de destino</string>
     <string name="form_movimiento_gasto">Gasto</string>
     <string name="form_movimiento_ingreso">Ingreso</string>
     <string name="form_movimiento_transferencia">Transferencia</string>
-    <string name="form_movimiento_tipo_de_compra">Tipo de compra</string>
     <string name="form_movimiento_normal">Normal</string>
     <string name="form_movimiento_a_plazos">A plazos</string>
-    <string name="form_movimiento_recurrente">Recurrente</string>
     <string name="form_movimiento_plazos">Plazos</string>
     <string name="form_movimiento_meses">%1$s meses</string>
     <string name="form_movimiento_muchos_contratos_solo_aplazan">Muchos contratos sólo aplazan compras de 50 € o más</string>
     <string name="form_movimiento_se_crea_un_pago_fijo_con">Se crea un pago fijo con este concepto, importe y categoría. Los próximos cargos saldrán como pendientes de confirmar.</string>
-    <string name="form_movimiento_beneficiario_opcional">Beneficiario (opcional)</string>
-    <string name="form_movimiento_etiquetas_p_ej_viaje_regalos">Etiquetas, p. ej. viaje, regalos</string>
-    <string name="form_movimiento_las_etiquetas_sirven_para_juntar">Las etiquetas sirven para juntar gastos de distintas categorías, como un viaje. Sepáralas con comas.</string>
-    <string name="form_movimiento_notas">Notas</string>
-    <string name="form_movimiento_revisado">Revisado</string>
-    <string name="form_movimiento_excluir_del_presupuesto_e_informes">Excluir del presupuesto e informes</string>
-    <string name="form_movimiento_un_movimiento_excluido_sigue">Un movimiento excluido sigue contando en el saldo de la cuenta, pero no en el presupuesto, los informes ni el flujo de caja.</string>
     <string name="form_movimiento_nota_transferencia">Es una transferencia: el importe y la fecha cambian también en el movimiento de la otra cuenta.</string>
+    <string name="form_movimiento_borrar">Borrar movimiento</string>
+    <string name="form_movimiento_borrar_transferencia">Borrar transferencia</string>
+    <string name="form_movimiento_cambiar_los_n">Cambiar los %1$d</string>
+    <string name="form_movimiento_cambiar_tambien_los_otros">¿Cambiar también los otros?</string>
+    <string name="form_movimiento_como_la_pagas">¿Cómo la pagas?</string>
+    <string name="form_movimiento_cuota_al_mes">Cuota al mes</string>
+    <string name="form_movimiento_intereses">Intereses</string>
+    <string name="form_movimiento_la_cuota_se_suma">La cuota se suma a cada cargo de la tarjeta.</string>
+    <string name="form_movimiento_nota">Nota</string>
+    <string name="form_movimiento_opcional">Opcional</string>
+    <string name="form_movimiento_que_es">Qué es</string>
+    <string name="form_movimiento_se_apuntan_dos">Se apuntan dos movimientos, uno en cada cuenta. No cuentan como gasto ni como ingreso.</string>
+    <string name="form_movimiento_se_repite">Se repite</string>
+    <string name="form_movimiento_separadas_por_comas">Separadas por comas</string>
+    <string name="form_movimiento_sigue_contando">Sigue contando en el saldo de la cuenta.</string>
+    <string name="form_movimiento_sugerida">Sugerida por tu historial</string>
+    <string name="form_movimiento_tin">%1$s %% TIN</string>
+    <string name="form_movimiento_total">Total</string>
+    <plurals name="form_movimiento_hay_mas_con_el_concepto">
+        <item quantity="one">Hay %1$d movimiento más con el concepto «%2$s». Puedes pasarlo a «%3$s».</item>
+        <item quantity="many">Hay %1$d movimientos más con el concepto «%2$s». Puedes pasarlos a «%3$s».</item>
+        <item quantity="other">Hay %1$d movimientos más con el concepto «%2$s». Puedes pasarlos a «%3$s».</item>
+    </plurals>
 
     <!-- acciones_movimiento -->
-    <string name="acciones_movimiento_cambiar_categoria">Cambiar categoría</string>
     <string name="acciones_movimiento_marcar_sin_revisar">Marcar sin revisar</string>
     <string name="acciones_movimiento_marcar_revisado">Marcar revisado</string>
     <string name="acciones_movimiento_volver_a_contar_en_el_presupuesto">Volver a contar en el presupuesto</string>
     <string name="acciones_movimiento_excluir_del_presupuesto">Excluir del presupuesto</string>
-    <string name="acciones_movimiento_aplazar_con_la_tarjeta">Aplazar con la tarjeta</string>
+    <string name="acciones_movimiento_pagar_a_plazos">Pagar a plazos</string>
 
     <!-- form_cuenta -->
     <string name="form_cuenta_el_saldo_inicial_no_es_un">El saldo inicial no es un importe válido.</string>
@@ -230,40 +285,39 @@
     <string name="form_cuenta_corriente">Corriente</string>
     <string name="form_cuenta_una_tarjeta_de_credito_no_puede">Una tarjeta de crédito no puede cambiar de tipo.</string>
     <string name="form_cuenta_saldo_inicial">Saldo inicial</string>
-    <string name="form_cuenta_compartir_con_el_hogar">Compartir con el hogar</string>
-    <string name="form_cuenta_tu_pareja_vera_el_saldo_y">Tu pareja verá el saldo y los movimientos</string>
     <string name="form_cuenta_cuenta_predeterminada">Cuenta predeterminada</string>
     <string name="form_cuenta_contar_en_el_patrimonio">Contar en el patrimonio</string>
-    <string name="form_cuenta_la_predeterminada_sale_elegida_al">La predeterminada sale elegida al apuntar un movimiento. Sin «Contar en el patrimonio», la cuenta sigue con su saldo pero no suma en «Saldo total» ni en el patrimonio neto.</string>
+    <string name="form_cuenta_lo_que_debias">Lo que debías antes del primer movimiento, en negativo.</string>
+    <string name="form_cuenta_lo_que_habia">Lo que había antes del primer movimiento.</string>
+    <string name="form_cuenta_solo_tu_ves_esta_cuenta">Solo tú ves esta cuenta.</string>
+    <string name="form_cuenta_sale_elegida">Sale elegida al apuntar un movimiento.</string>
+    <string name="form_cuenta_si_no_guarda_su_saldo">Si no, no suma en «Saldo total» ni en el patrimonio neto.</string>
 
     <!-- tarjetas -->
-    <string name="tarjetas_proximo_cargo_fecha">Próximo cargo · %1$s</string>
-    <string name="tarjetas_sale_de">" Sale de %1$s."</string>
-    <string name="tarjetas_de_momento_puede_subir_con_nuevas">" De momento; puede subir con nuevas compras."</string>
     <string name="tarjetas_de">%1$s de %2$s</string>
     <string name="tarjetas_falta_poner_el_limite_y_como">Falta poner el límite y cómo la pagas</string>
-    <string name="tarjetas_usado_de">Usado %1$s de %2$s · %3$s</string>
     <string name="tarjetas_anadir_tarjeta">Añadir tarjeta</string>
     <string name="tarjetas_tarjetas">Tarjetas</string>
     <string name="tarjetas_aun_no_hay_tarjetas">Aún no hay tarjetas</string>
-    <string name="tarjetas_anade_tu_tarjeta_de_credito_y">Añade tu tarjeta de crédito y sus condiciones (límite, día del extracto y forma de pago) para saber cuánto te cobrarán cada mes.</string>
-    <string name="tarjetas_proximos_cargos_de_todas_las">Próximos cargos de todas las tarjetas</string>
-    <string name="tarjetas_usado">Usado</string>
-    <string name="tarjetas_limite">Límite</string>
+    <string name="tarjetas_usado">Usado %1$s</string>
     <string name="tarjetas_disponible">Disponible</string>
-    <string name="tarjetas_ver_calendario">Ver calendario</string>
     <string name="tarjetas_desglose_cuota">cuota %1$s</string>
     <string name="tarjetas_desglose_compras">compras %1$s</string>
-    <string name="tarjetas_aplazados">aplazados %1$s</string>
+    <string name="tarjetas_aplazados">plazos %1$s</string>
     <string name="tarjetas_sin_cargos">Sin cargos</string>
     <string name="tarjetas_incluye_de_intereses">%1$s (incluye %2$s de intereses)</string>
-    <string name="tarjetas_editar_condiciones">Editar condiciones</string>
     <string name="tarjetas_archivar_tarjeta">Archivar tarjeta</string>
     <string name="tarjetas_borrar_tarjeta_y_movimientos">Borrar tarjeta y movimientos</string>
     <string name="tarjetas_borrar_esta_tarjeta">¿Borrar esta tarjeta?</string>
+    <string name="tarjetas_no_llegan">No llegan tus tarjetas</string>
+    <string name="tarjetas_anade_la_tuya">Añade la tuya y sus condiciones. Sabrás cuánto te cobrarán cada mes.</string>
+    <string name="tarjetas_proximos_cargos">Próximos cargos de tus tarjetas</string>
+    <string name="tarjetas_puede_subir">De momento. Puede subir con nuevas compras.</string>
+    <string name="tarjetas_del_limite">%1$d\u00A0%% del límite</string>
+    <string name="tarjetas_gastado_en_este_extracto">Gastado en este extracto</string>
+    <string name="tarjetas_se_cobra_el">Se cobra el %1$s</string>
 
     <!-- tarjeta -->
-    <string name="tarjeta_del_al">del %1$s al %2$s</string>
     <string name="tarjeta_pagada">Pagada</string>
     <plurals name="tarjeta_quedan_cuotas">
         <item quantity="one">Queda %1$d cuota</item>
@@ -273,12 +327,7 @@
     <string name="tarjeta_extracto_se_cobra_ese_mes">Lo que gastas entra en el extracto del día %1$s, que se cobra el día %2$s de ese mes.</string>
     <string name="tarjeta_extracto_se_cobra_mes_siguiente">Lo que gastas entra en el extracto del día %1$s, que se cobra el día %2$s del mes siguiente.</string>
     <string name="tarjeta_extracto_se_cobra_meses_despues">Lo que gastas entra en el extracto del día %1$s, que se cobra el día %2$s, %3$s meses después.</string>
-    <string name="tarjeta_cargo_estimado">%1$s · estimado</string>
-    <plurals name="tarjeta_terminarias_de_pagar">
-        <item quantity="one">Sin compras nuevas, terminarías de pagar en %1$d mes y pagarías %2$s de intereses. Pagando todo a fin de mes no pagarías ninguno.</item>
-        <item quantity="many">Sin compras nuevas, terminarías de pagar en %1$d meses y pagarías %2$s de intereses. Pagando todo a fin de mes no pagarías ninguno.</item>
-        <item quantity="other">Sin compras nuevas, terminarías de pagar en %1$d meses y pagarías %2$s de intereses. Pagando todo a fin de mes no pagarías ninguno.</item>
-    </plurals>
+    <string name="tarjeta_cargo_estimado">%1$s, estimado</string>
     <string name="tarjeta_los_extractos_sin_cobrar_tienen">Los extractos sin cobrar tienen %1$s movimientos o más y puede que no se hayan cargado todos: los cargos y lo gastado pueden salir más bajos de lo que son.</string>
     <plurals name="tarjeta_hay_abonos_sin_categoria_sin">
         <item quantity="one">Hay %1$d abono sin categoría. Sin categoría no bajan los cargos: si es una devolución, ponle la suya; si es un pago de la tarjeta, una de transferencia.</item>
@@ -290,30 +339,50 @@
         <item quantity="many">No se han podido cargar las compras de %1$d aplazados. Hasta que se carguen, los cargos y la deuda de la tarjeta no son de fiar: vuelve a abrirla en un rato.</item>
         <item quantity="other">No se han podido cargar las compras de %1$d aplazados. Hasta que se carguen, los cargos y la deuda de la tarjeta no son de fiar: vuelve a abrirla en un rato.</item>
     </plurals>
-    <string name="tarjeta_extracto_abierto">Extracto abierto</string>
-    <string name="tarjeta_gastado_este_ciclo">Gastado este ciclo</string>
-    <string name="tarjeta_calendario_de_cargos">Calendario de cargos</string>
-    <string name="tarjeta_compras_aplazadas">Compras aplazadas</string>
-    <string name="tarjeta_aplazar">Aplazar</string>
     <string name="tarjeta_pon_el_limite_el_dia_del">Pon el límite, el día del extracto y cómo la pagas para calcular tus cargos.</string>
     <string name="tarjeta_configurar_tarjeta">Configurar tarjeta</string>
-    <string name="tarjeta_meses_tin">%1$s meses · TIN %2$s %%</string>
     <string name="tarjeta_mes">%1$s/mes</string>
-    <string name="tarjeta_has_pasado_del_del_limite_te">Has pasado del %1$s %% del límite. Te quedan %2$s.</string>
     <string name="tarjeta_lo_que_cuesta_aplazar">Lo que cuesta aplazar</string>
-    <string name="tarjeta_deuda_con_intereses_tin">Deuda con intereses · TIN %1$s %%</string>
     <string name="tarjeta_intereses_en_cargos">Intereses en %1$s cargos</string>
-    <string name="tarjeta_la_cuota_no_llega_a_cubrir">La cuota no llega a cubrir los intereses: la deuda no baja. Sube la cuota o paga todo a fin de mes.</string>
+    <string name="tarjeta_la_cuota_no_llega_a_cubrir">La cuota no llega a cubrir los intereses. Sube la cuota o paga todo a fin de mes.</string>
     <string name="tarjeta_las_compras_de_50_o_mas">Las compras de 50 € o más del extracto abierto se pueden pagar en 3, 6, 9 o 12 meses al %1$s %% TIN. La cuota se suma a cada cargo.</string>
     <string name="tarjeta_para_aplazar_otra_compra_tiene_que">Para aplazar otra compra tiene que ser de 50 € o más y del extracto abierto.</string>
-    <string name="tarjeta_se_paga_desde">Se paga desde %1$s</string>
-    <string name="tarjeta_no_llega_para_el_proximo_cargo">No llega para el próximo cargo de %1$s.</string>
+    <string name="tarjeta_no_llega_para_el_proximo_cargo">No llega para el próximo cargo</string>
     <string name="tarjeta_elige_en_condiciones_la_cuenta">Elige en Condiciones la cuenta desde la que se paga la tarjeta para saber si hay saldo.</string>
-    <string name="tarjeta_apuntar_el_pago_de_la_tarjeta">Apuntar el pago de la tarjeta</string>
-    <string name="tarjeta_el_pago_se_apunta_como">El pago se apunta como transferencia de la cuenta a la tarjeta, así el gasto no cuenta dos veces.</string>
+    <string name="tarjeta_el_pago_se_apunta_como">El pago se apunta como transferencia. Así el gasto no cuenta dos veces.</string>
+    <string name="tarjeta_el_extracto_se_cierra">El extracto se cierra el %1$s.</string>
+    <string name="tarjeta_proximo_cargo_dia">Próximo cargo, %1$s</string>
+    <string name="tarjeta_lo_pasas_por">Lo pasas por %1$s.</string>
+    <string name="tarjeta_te_quedan">Te quedan %1$s.</string>
+    <string name="tarjeta_has_pasado_del_limite">Has pasado del %1$d\u00A0%% del límite</string>
+    <string name="tarjeta_deuda_con_intereses">Deuda con intereses</string>
+    <string name="tarjeta_tin">TIN %1$s\u00A0%%</string>
+    <string name="tarjeta_terminas_de_pagar_en">Terminas de pagar en</string>
+    <string name="tarjeta_sin_compras_nuevas">Sin compras nuevas</string>
+    <string name="tarjeta_la_deuda_no_baja">La deuda no baja</string>
+    <string name="tarjeta_si_pagas_todo">Si pagas todo a fin de mes, no pagas intereses.</string>
+    <string name="tarjeta_compras_a_plazos">Compras a plazos</string>
+    <string name="tarjeta_en_meses">%1$s en %2$s · %3$s</string>
+    <string name="tarjeta_pagar_una_a_plazos">Pagar una compra a plazos</string>
+    <string name="tarjeta_pagar_otra_a_plazos">Pagar otra a plazos</string>
+    <string name="tarjeta_hay_saldo">Hay saldo para el próximo cargo</string>
+    <string name="tarjeta_saldo_actual">Saldo actual</string>
+    <string name="tarjeta_apuntar_el_pago">Apuntar el pago</string>
+    <string name="tarjeta_faltan">Faltan %1$s.</string>
+    <string name="tarjeta_extracto_abierto_desde">Extracto abierto, desde el %1$s</string>
+    <string name="tarjeta_ver_todos">Ver todos los movimientos</string>
+    <string name="tarjeta_pago_de_la_tarjeta">Pago de la tarjeta</string>
+    <string name="tarjeta_es_el_proximo_cargo">Es el próximo cargo. Puedes cambiarlo.</string>
+    <string name="tarjeta_dia">Día</string>
+    <string name="tarjeta_se_apuntan_dos">Se apuntan dos movimientos: sale de la cuenta y entra en la tarjeta.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago_de">Ya se guardó un pago de %1$s del %2$s.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago_del">Ya se guardó un pago del %1$s.</string>
+    <string name="tarjeta_ya_se_guardo_un_pago">Ya se guardó un pago anterior.</string>
+    <string name="tarjeta_ver_el_pago">Ver</string>
+    <string name="tarjeta_apuntar">Apuntar</string>
+    <string name="tarjeta_elige_la_cuenta">Elige la cuenta desde la que pagas.</string>
 
     <!-- condiciones_tarjeta -->
-    <string name="condiciones_tarjeta_el_pago_minimo_es_el_de">%1$s El pago mínimo es el %% de la deuda más los intereses, y nunca menos del importe mínimo.</string>
     <string name="condiciones_tarjeta_el_limite_no_es_un_importe">El límite no es un importe válido.</string>
     <string name="condiciones_tarjeta_revisa_los_intereses_y_el_pago">Revisa los intereses y el pago mínimo.</string>
     <string name="condiciones_tarjeta_el_pago_minimo_no_es_un">El pago mínimo no es un importe válido.</string>
@@ -321,43 +390,47 @@
     <string name="condiciones_tarjeta_condiciones">Condiciones</string>
     <string name="condiciones_tarjeta_se_paga_desde">Se paga desde</string>
     <string name="condiciones_tarjeta_sin_elegir">Sin elegir</string>
-    <string name="condiciones_tarjeta_limite_de_credito">Límite de crédito</string>
-    <string name="condiciones_tarjeta_dia_del_extracto">Día del extracto</string>
-    <string name="condiciones_tarjeta_dia_del_cargo">Día del cargo</string>
-    <string name="condiciones_tarjeta_forma_de_pago">Forma de pago</string>
     <string name="condiciones_tarjeta_todo">Todo</string>
     <string name="condiciones_tarjeta_cuota_fija">Cuota fija</string>
     <string name="condiciones_tarjeta_minimo">Mínimo</string>
     <string name="condiciones_tarjeta_cuota_al_mes">Cuota al mes</string>
-    <string name="condiciones_tarjeta_minimo_deuda" formatted="false">Mínimo: % deuda</string>
-    <string name="condiciones_tarjeta_minimo_al_menos">Mínimo: al menos</string>
-    <string name="condiciones_tarjeta_tin_aplazado">TIN aplazado</string>
-    <string name="condiciones_tarjeta_tin_a_plazos">TIN a plazos</string>
-    <string name="condiciones_tarjeta_paga_desde">Paga desde</string>
-    <string name="condiciones_tarjeta_recordar_el_cargo">Recordar el cargo</string>
-    <string name="condiciones_tarjeta_avisar_al_del_limite">Avisar al %1$s %% del límite</string>
-    <string name="condiciones_tarjeta_cuando_recordar">Cuándo recordar</string>
-    <string name="condiciones_tarjeta_avisar_al_pasar_del">Avisar al pasar del</string>
     <string name="condiciones_tarjeta_se_cobra">Se cobra</string>
-    <string name="condiciones_tarjeta_mismo_mes">Mismo mes</string>
-    <string name="condiciones_tarjeta_mes_siguiente">Mes siguiente</string>
-    <string name="condiciones_tarjeta_2_meses">2 meses</string>
     <string name="condiciones_tarjeta_miralo_en_tu_contrato_por_ejemplo">Míralo en tu contrato. Por ejemplo: extracto el día 1 y cargo el día 1 del mes siguiente quiere decir que lo gastado en enero se cobra el 1 de marzo.</string>
+    <string name="condiciones_tarjeta_no_avisar">No avisar</string>
+    <string name="condiciones_tarjeta_el_mismo_mes">El mismo mes del extracto</string>
+    <string name="condiciones_tarjeta_el_mes_siguiente">El mes siguiente</string>
+    <string name="condiciones_tarjeta_dos_meses">Dos meses después</string>
+    <string name="condiciones_tarjeta_entre_0_y_60">Tiene que estar entre 0 y 60.</string>
+    <string name="condiciones_tarjeta_avisarme_del_cargo">Avisarme del cargo</string>
+    <string name="condiciones_tarjeta_avisarme_del_limite">Avisarme del límite</string>
+    <string name="condiciones_tarjeta_al_por_ciento">Al %1$d\u00A0%%</string>
+    <string name="condiciones_tarjeta_limite">Límite</string>
+    <string name="condiciones_tarjeta_extracto_el_dia">Extracto, el día</string>
+    <string name="condiciones_tarjeta_cargo_el_dia">Cargo, el día</string>
+    <string name="condiciones_tarjeta_como_la_pagas">Cómo la pagas</string>
+    <string name="condiciones_tarjeta_interes_tin">Interés (TIN)</string>
+    <string name="condiciones_tarjeta_minimo_de_la_deuda">Mínimo, de la deuda</string>
+    <string name="condiciones_tarjeta_al_menos">Al menos</string>
+    <string name="condiciones_tarjeta_el_pago_minimo_es">El pago mínimo es ese porcentaje de la deuda más los intereses, y nunca menos del importe mínimo.</string>
+    <string name="condiciones_tarjeta_interes_a_plazos">Interés a plazos (TIN)</string>
 
     <!-- aplazar_compra -->
-    <string name="aplazar_compra_tarjeta">Tarjeta</string>
-    <string name="aplazar_compra_aplazar">Aplazar %1$s</string>
-    <string name="aplazar_compra_mes">%1$s/mes</string>
     <string name="aplazar_compra_revisa_el_interes">Revisa el interés.</string>
     <string name="aplazar_compra_elige_una_compra">Elige una compra</string>
-    <string name="aplazar_compra_no_se_puede_aplazar">No se puede aplazar</string>
     <string name="aplazar_compra_solo_compras_de_50_o_mas">Sólo compras de 50 € o más del extracto que aún está abierto, en una tarjeta con sus condiciones puestas.</string>
-    <string name="aplazar_compra_12_meses">12 meses</string>
-    <string name="aplazar_compra_tin_anual">TIN anual</string>
-    <string name="aplazar_compra_cuota">Cuota</string>
     <string name="aplazar_compra_intereses_en_total">Intereses en total</string>
-    <string name="aplazar_compra_quitar_aplazado">Quitar aplazado</string>
-    <string name="aplazar_compra_aplazar_2">Aplazar</string>
+    <string name="aplazar_compra_no_se_puede">No se puede pagar a plazos</string>
+    <string name="aplazar_compra_importe_y_dia">%1$s · %2$s</string>
+    <string name="aplazar_compra_quitar_pregunta">¿Quitar los plazos?</string>
+    <string name="aplazar_compra_vuelve_al_extracto">La compra vuelve al extracto como un cargo normal. Puedes aplazarla otra vez.</string>
+    <string name="aplazar_compra_quitar">Quitar</string>
+    <string name="aplazar_compra_compra">Compra</string>
+    <string name="aplazar_compra_en_cuantos_meses">¿En cuántos meses?</string>
+    <string name="aplazar_compra_lo_que_pagaras">Lo que pagarás</string>
+    <string name="aplazar_compra_total">Total</string>
+    <string name="aplazar_compra_intereses">Intereses</string>
+    <string name="aplazar_compra_solo_del_extracto_abierto">Solo compras de 50 € o más del extracto abierto.</string>
+    <string name="aplazar_compra_quitar_los_plazos">Quitar los plazos</string>
 
     <!-- planes -->
     <string name="planes_el_mismo_dia">el mismo día</string>
@@ -389,14 +462,14 @@
 
     <!-- periodos -->
     <plurals name="periodos_te_has_pasado_faltan_dias">
-        <item quantity="one">Te has pasado %2$s · faltan %1$d día para cobrar</item>
-        <item quantity="many">Te has pasado %2$s · faltan %1$d días para cobrar</item>
-        <item quantity="other">Te has pasado %2$s · faltan %1$d días para cobrar</item>
+        <item quantity="one">Te has pasado %2$s. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
     <plurals name="periodos_te_quedan_faltan_dias">
-        <item quantity="one">Te quedan %2$s · faltan %1$d día para cobrar</item>
-        <item quantity="many">Te quedan %2$s · faltan %1$d días para cobrar</item>
-        <item quantity="other">Te quedan %2$s · faltan %1$d días para cobrar</item>
+        <item quantity="one">Te quedan %2$s. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
     <string name="periodos_periodo_anterior">Periodo anterior</string>
     <string name="periodos_en_curso">%1$s · en curso</string>
@@ -411,13 +484,29 @@
     <string name="periodos_favorito">%1$s · favorito</string>
 
     <!-- presupuesto -->
-    <string name="presupuesto_de">de %1$s</string>
-    <string name="presupuesto_de_quedan_dias">de %1$s · quedan %2$s días</string>
+    <string name="presupuesto_no_llega">No llega tu presupuesto</string>
+    <string name="presupuesto_reparto">Reparto %1$s</string>
+    <string name="presupuesto_aun_no_hay">Aún no hay presupuesto</string>
+    <string name="presupuesto_mientras_tanto" formatted="false">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
+    <string name="presupuesto_partir_del_de">Partir del de %1$s</string>
+    <string name="presupuesto_tus_cifras">Tus cifras</string>
+    <string name="presupuesto_ingresos_del_periodo">Ingresos del periodo</string>
+    <string name="presupuesto_te_queda">Te queda</string>
+    <string name="presupuesto_te_queda_para_lo_flexible">Te queda para lo flexible</string>
+    <string name="presupuesto_gastado_de_mas_en_lo_flexible">Gastado de más en lo flexible</string>
+    <plurals name="presupuesto_unos_al_dia">
+        <item quantity="one">Unos %1$s al día durante %2$d día</item>
+        <item quantity="many">Unos %1$s al día durante %2$d días</item>
+        <item quantity="other">Unos %1$s al día durante %2$d días</item>
+    </plurals>
+    <string name="presupuesto_de_donde_sale">De dónde sale</string>
+    <string name="presupuesto_gastados_en_sus_categorias">%1$s gastados en sus categorías</string>
+    <string name="presupuesto_ahorro_previsto">Ahorro previsto</string>
+    <string name="presupuesto_para_lo_flexible">Para lo flexible</string>
+    <string name="presupuesto_gastado_en_lo_flexible">Gastado en lo flexible</string>
+    <string name="presupuesto_lo_flexible_es">Lo flexible es lo que no son pagos fijos ni ahorro: compra, ocio, restaurantes…</string>
     <string name="presupuesto_editar_presupuesto">Editar presupuesto</string>
     <string name="presupuesto_presupuesto">Presupuesto</string>
-    <string name="presupuesto_plantilla">%1$s · plantilla %2$s/%3$s/%4$s</string>
-    <string name="presupuesto_aun_no_hay_presupuesto_para_este">Aún no hay presupuesto para este periodo. Puedes partir del de %1$s.</string>
-    <string name="presupuesto_aun_no_hay_presupuesto_para_este_2">Aún no hay presupuesto para este periodo. Mientras tanto, se reparten los ingresos reales con 50/30/20.</string>
     <string name="presupuesto_crear_presupuesto">Crear presupuesto</string>
     <string name="presupuesto_limites_por_encima_de_lo_previsto">Límites por encima de lo previsto</string>
     <string name="presupuesto_queda_por_presupuestar">Queda por presupuestar</string>
@@ -430,32 +519,29 @@
     <string name="presupuesto_incluye_que_sobro_del_periodo">Incluye %1$s que sobró del periodo anterior</string>
 
     <!-- editar_presupuesto -->
+    <string name="editar_presupuesto_vacio_usa_lo_que_entre">Vacío, el reparto usa lo que entre de verdad.</string>
+    <string name="editar_presupuesto_reparto">Reparto</string>
+    <string name="editar_presupuesto_suma_100">Suma %1$d %%</string>
+    <string name="editar_presupuesto_suma_mal">Suma %1$d %%. Tiene que sumar 100 %%.</string>
+    <string name="editar_presupuesto_volver_a_50">Volver a 50/30/20</string>
+    <string name="editar_presupuesto_pasar_lo_que_sobre">Pasar lo que sobre</string>
+    <string name="editar_presupuesto_se_suma_al_siguiente">Se suma al siguiente periodo. Si te pasas, se resta.</string>
+    <string name="editar_presupuesto_del_limite_de_cada_categoria">Del límite de cada categoría</string>
+    <string name="editar_presupuesto_limites_por_categoria">Límites por categoría</string>
+    <string name="editar_presupuesto_proponer_limites">Proponer límites</string>
+    <string name="editar_presupuesto_vaciar">Vaciar</string>
+    <string name="editar_presupuesto_usa_tu_gasto_medio">Proponer usa tu gasto medio de los 3 periodos anteriores. Puedes cambiarlo antes de guardar.</string>
     <string name="editar_presupuesto_el_limite_no_es_valido">El límite de %1$s no es un importe válido.</string>
     <string name="editar_presupuesto_una_categoria">una categoría</string>
     <string name="editar_presupuesto_limite_de">Límite de %1$s</string>
     <string name="editar_presupuesto_los_ingresos_previstos_no_son_un">Los ingresos previstos no son un importe válido.</string>
-    <string name="editar_presupuesto_presupuesto">Presupuesto · %1$s</string>
-    <string name="editar_presupuesto_por_categorias">Por categorías</string>
     <string name="editar_presupuesto_flexible">Flexible</string>
     <string name="editar_presupuesto_ingresos_previstos">Ingresos previstos</string>
-    <string name="editar_presupuesto_reparto">Reparto %1$s/%2$s/%3$s</string>
-    <string name="editar_presupuesto_aplicar">Aplicar</string>
     <string name="editar_presupuesto_arrastre_y_avisos">Arrastre y avisos</string>
-    <string name="editar_presupuesto_pasar_lo_que_sobre_al_siguiente">Pasar lo que sobre al siguiente periodo</string>
     <string name="editar_presupuesto_avisarme_al">Avisarme al</string>
-    <string name="editar_presupuesto_del_limite">%1$s %% del límite</string>
-    <string name="editar_presupuesto_con_el_arrastre_lo_que_sobre">Con el arrastre, lo que sobre en una categoría se suma a su límite del siguiente periodo, y lo que te pases se resta.</string>
-    <string name="editar_presupuesto_proponer_limites_media_de_3">Proponer límites (media de 3 periodos)</string>
     <string name="editar_presupuesto_aun_no_hay_gastos_en_los">Aún no hay gastos en los periodos anteriores para proponer límites.</string>
-    <string name="editar_presupuesto_vaciar_limites">Vaciar límites</string>
-    <string name="editar_presupuesto_la_propuesta_usa_lo_que_gastaste">La propuesta usa lo que gastaste de media en cada categoría en los 3 periodos anteriores. Puedes cambiarla antes de guardar.</string>
-    <string name="editar_presupuesto_entra">Entra</string>
-    <string name="editar_presupuesto_ahorro">Ahorro</string>
-    <string name="editar_presupuesto_para_todo_lo_demas">Para todo lo demás</string>
     <string name="editar_presupuesto_gastado">Gastado</string>
     <string name="editar_presupuesto_gastado_de_mas">Gastado de más</string>
-    <string name="editar_presupuesto_queda">Queda</string>
-    <string name="editar_presupuesto_al_dia">%1$s al día</string>
     <string name="editar_presupuesto_sin_limite">Sin límite</string>
 
     <!-- flujo -->
@@ -469,32 +555,55 @@
     <string name="flujo_sale">Sale</string>
 
     <!-- patrimonio -->
-    <string name="patrimonio_cambio_en_1_mes">%1$s en 1 mes</string>
-    <string name="patrimonio_cambio_en_6_meses">%1$s en 6 meses</string>
-    <string name="patrimonio_cambio_en_1_ano">%1$s en 1 año</string>
-    <string name="patrimonio_cambio_desde_el_principio">%1$s desde el principio</string>
     <string name="patrimonio_patrimonio_neto">Patrimonio neto</string>
     <string name="patrimonio_anadir_cuenta">Añadir cuenta</string>
-    <string name="patrimonio_1m">1M</string>
-    <string name="patrimonio_6m">6M</string>
-    <string name="patrimonio_1a">1A</string>
     <string name="patrimonio_todo">Todo</string>
     <string name="patrimonio_a_final_de_ano">A final de año</string>
-    <string name="patrimonio_si_sigue_como_los_ultimos_meses">Si sigue como los últimos meses (%1$s al mes de media). Es una estimación, no una promesa.</string>
-    <string name="patrimonio_activos">Activos</string>
-    <string name="patrimonio_cuentas">Cuentas</string>
+    <string name="patrimonio_si_sigue_como_los_ultimos_meses">Si sigue como los últimos meses, %1$s al mes de media. Es una estimación.</string>
+    <plurals name="patrimonio_activos">
+        <item quantity="one">%1$d activo</item>
+        <item quantity="other">%1$d activos</item>
+    </plurals>
     <string name="patrimonio_inversiones">Inversiones</string>
-    <string name="patrimonio_deudas">Deudas</string>
     <string name="patrimonio_en_tus_cuentas">En tus cuentas</string>
-    <string name="patrimonio_fuera_de_tus_cuentas">No suman en «En tus cuentas»</string>
-    <string name="patrimonio_otras_deudas">Otras deudas</string>
-    <string name="patrimonio_se_calcula_con_el_saldo_inicial">Se calcula con el saldo inicial de cada cuenta y sus movimientos. Las cuentas archivadas no cuentan.</string>
+    <string name="patrimonio_patrimonio">Patrimonio</string>
+    <string name="patrimonio_revisa_la_conexion">Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="patrimonio_guardado_lo_cambias">Guardado. Lo cambias en la cuenta %1$s.</string>
+    <string name="patrimonio_el_saldo_ya_incluye">¿El saldo de «%1$s» ya incluye tus inversiones?</string>
+    <string name="patrimonio_asi_no_las_contamos_dos_veces">Así no las contamos dos veces. Mientras no contestes, contamos solo las inversiones.</string>
+    <string name="patrimonio_si_todo">Sí, todo</string>
+    <string name="patrimonio_no_solo_efectivo">No, solo efectivo</string>
+    <string name="patrimonio_fuera_no_suma">Fuera del patrimonio · no suma</string>
+    <string name="patrimonio_sin_contestar_no_suma">Sin contestar · no suma</string>
+    <string name="patrimonio_incluye_no_suma">Incluye tus inversiones · no suma</string>
+    <string name="patrimonio_grafico_de_a">Evolución: de %1$s a %2$s</string>
+    <string name="patrimonio_no_llega">No llega tu patrimonio</string>
+    <string name="patrimonio_aun_no_hay_cuentas">Aún no hay cuentas</string>
+    <string name="patrimonio_anade_la_primera">Añade la primera para ver lo que tienes y lo que debes.</string>
+    <string name="patrimonio_faltan_tus_inversiones">Faltan tus inversiones</string>
+    <string name="patrimonio_sin_ellas_no_sabemos">Sin ellas no sabemos cuánto tienes.</string>
+    <string name="patrimonio_cuentas_archivadas">Cuentas archivadas</string>
+    <string name="patrimonio_suma_tus_cuentas">Suma tus cuentas y el valor de tus inversiones. Lo archivado no cuenta.</string>
+    <string name="patrimonio_en_1_mes">en 1 mes</string>
+    <string name="patrimonio_en_6_meses">en 6 meses</string>
+    <string name="patrimonio_en_1_ano">en 1 año</string>
+    <string name="patrimonio_desde_el_principio">desde el principio</string>
+    <string name="patrimonio_1_mes">1 mes</string>
+    <string name="patrimonio_6_meses">6 meses</string>
+    <string name="patrimonio_1_ano">1 año</string>
+    <string name="patrimonio_predeterminada">Predeterminada</string>
+    <string name="patrimonio_lo_que_tienes">Lo que tienes</string>
+    <string name="patrimonio_lo_que_debes">Lo que debes</string>
+    <string name="patrimonio_activos_en">%1$s en %2$s</string>
+    <string name="patrimonio_inversiones_detalle">Cartera, compras y aportaciones</string>
+    <string name="patrimonio_informes_detalle">Por categoría, etiqueta o beneficiario</string>
+    <string name="patrimonio_abrelas_para_verlas">Ábrelas para ver sus movimientos o desarchivarlas.</string>
 
     <!-- informes -->
-    <string name="informes_media_al_mes_y_al_dia">Media de %1$s al mes · %2$s al día</string>
-    <string name="informes_al_dia">%1$s al día</string>
-    <string name="informes_sube_con_porcentaje">%1$s, +%2$d %% vs. %3$s</string>
-    <string name="informes_sube">%1$s vs. %2$s</string>
+    <string name="informes_media_al_mes_y_al_dia">Media de %1$s al mes, %2$s al día.</string>
+    <string name="informes_al_dia">%1$s al día.</string>
+    <string name="informes_sube_con_porcentaje">+%1$d %% frente a %2$s</string>
+    <string name="informes_sube">Frente a %1$s</string>
     <string name="informes_frente_a">%1$s frente a %2$s</string>
     <string name="informes_informe_de_save_the_money">Informe de Save the Money</string>
     <string name="informes_compartir_informe">Compartir informe</string>
@@ -508,12 +617,17 @@
     <string name="informes_por_beneficiario">Por beneficiario</string>
     <string name="informes_no_hay_movimientos_con_etiquetas">No hay movimientos con etiquetas en este periodo. Añádelas al editar un movimiento.</string>
     <string name="informes_no_hay_movimientos_con">No hay movimientos con beneficiario en este periodo. Añádelo al editar un movimiento.</string>
-    <string name="informes_movimientos_ingresos">%1$s movimientos · ingresos %2$s</string>
-    <string name="informes_movimientos">%1$s movimientos</string>
+    <plurals name="informes_movimientos">
+        <item quantity="one">%1$d movimiento</item>
+        <item quantity="other">%1$d movimientos</item>
+    </plurals>
     <string name="informes_un_movimiento_con_varias_etiquetas">Un movimiento con varias etiquetas cuenta en cada una. No se incluyen transferencias ni excluidos.</string>
     <string name="informes_no_hay_movimientos_en_este_periodo">No hay movimientos en este periodo.</string>
-    <string name="informes_movimientos_2">%1$s %% · %2$s movimientos</string>
-    <string name="informes_ultimos_6_meses">últimos 6 meses</string>
+    <plurals name="informes_porcentaje_y_movimientos">
+        <item quantity="one">%1$d %% · %2$d movimiento</item>
+        <item quantity="other">%1$d %% · %2$d movimientos</item>
+    </plurals>
+    <string name="informes_ultimos_6_meses">Últimos 6 meses</string>
     <string name="informes_ingresos">Ingresos</string>
     <string name="informes_gastos">Gastos</string>
     <string name="informes_ahorro_medio">Ahorro medio</string>
@@ -528,18 +642,20 @@
     <string name="informes_ingresos_y_gastos_ultimos_6_meses">Ingresos y gastos · últimos 6 meses</string>
     <string name="informes_ingresos_gastos">%1$s %2$d: ingresos %3$s, gastos %4$s</string>
     <string name="informes_ahorro_medio_al_mes">Ahorro medio al mes: %1$s</string>
+    <string name="informes_no_llegan">No llegan tus informes</string>
+    <string name="informes_no_cuentan">No cuentan transferencias ni excluidos.</string>
+    <string name="informes_gastado">Gastado</string>
+    <string name="informes_ingresado">Ingresado</string>
+    <string name="informes_la_que_mas_sube">La que más sube: %1$s.</string>
+    <string name="informes_con_ingresos">%1$s · ingresos %2$s</string>
 
     <!-- score -->
     <string name="score_score_crediticio">Score crediticio</string>
-    <string name="score_anadir_puntuacion">Añadir puntuación</string>
     <string name="score_borrar_este_score">¿Borrar este score?</string>
     <string name="score_de">%1$s de %2$s</string>
     <string name="score_apunta_el_score_que_te_da">Apunta el score que te da tu banco o tu proveedor para ver cómo evoluciona.</string>
-    <string name="score_apuntar_mi_score">Apuntar mi score</string>
-    <string name="score_lo_apuntas_tu_a_mano_en">Lo apuntas tú a mano: en España no hay una fuente abierta para consultarlo.</string>
     <string name="score_historial">Historial</string>
     <string name="score_de_2">%1$s de %2$s · %3$s</string>
-    <string name="score_solo_lo_ves_tu_no_se">Sólo lo ves tú: no se comparte con el resto del hogar. Los tramos son orientativos. Toca uno para borrarlo.</string>
 
     <!-- pagos_fijos -->
     <string name="pagos_fijos_oferta">oferta %1$s</string>
@@ -571,7 +687,7 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="form_pago_fijo_si_dejas_de_pagarlo_se_guarda">Si dejas de pagarlo, se guarda con fecha de fin y no habrá más cargos ni avisos. Si lo borras, desaparece con sus cargos pendientes. Los movimientos ya apuntados no se tocan en ningún caso.</string>
-    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo.</string>
+    <string name="form_pago_fijo_el_dia_del_cargo_aparece_en">El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto. Si llega antes por CSV y está claro que es este pago, se empareja solo.</string>
     <plurals name="form_pago_fijo_cargos">
         <item quantity="one">%1$d cargo</item>
         <item quantity="many">%1$d cargos</item>
@@ -588,7 +704,7 @@
     <string name="form_pago_fijo_precio_de_oferta_al_principio">Precio de oferta al principio</string>
     <string name="form_pago_fijo_por_ejemplo_3_meses_a_5">Por ejemplo, 3 meses a 5,99 €</string>
     <string name="form_pago_fijo_precio_de_oferta">Precio de oferta</string>
-    <string name="form_pago_fijo_se_comparte_con_todo_el_hogar">Se comparte con todo el hogar</string>
+    <string name="form_pago_fijo_solo_lo_ves_tu">Solo lo ves tú</string>
     <string name="form_pago_fijo_avisarme">Avisarme %1$s</string>
     <string name="form_pago_fijo_cuando_avisar">Cuándo avisar</string>
     <string name="form_pago_fijo_apuntarlo_como_pendiente_al_llegar">Apuntarlo como pendiente al llegar el día</string>
@@ -599,8 +715,6 @@
 
     <!-- inversiones -->
     <string name="inversiones_no_apuntar_en_ninguna_cuenta">No apuntar en ninguna cuenta</string>
-    <string name="inversiones_compartido">Compartido</string>
-    <string name="inversiones_otro_miembro">Otro miembro</string>
 
     <!-- metas -->
     <string name="metas_a_este_ritmo_en_mes">A este ritmo, en %1$s</string>
@@ -611,27 +725,30 @@
         <item quantity="other">Deuda · %1$d cuotas</item>
     </plurals>
     <string name="metas_metas">Metas</string>
-    <string name="metas_fija_metas_y_cumplelas">Fija metas (y cúmplelas)</string>
     <string name="metas_ahorro">Ahorro</string>
     <string name="metas_deudas">Deudas</string>
     <string name="metas_completadas">Completadas</string>
-    <string name="metas_archivadas">Archivadas (%1$s)</string>
     <string name="metas_sin_metas_todavia">Sin metas todavía</string>
-    <string name="metas_crea_una_meta_para_ahorrar_un">Crea una meta para ahorrar (un viaje, un fondo de emergencia) o para terminar de pagar una deuda. Verás cuánto falta y cuándo llegarás.</string>
-    <string name="metas_crear_una_meta">Crear una meta</string>
-    <string name="metas_no_hay_metas_en_esta_seccion">No hay metas en esta sección.</string>
     <string name="metas_de">de %1$s</string>
     <string name="metas_meta_conseguida">¡Meta conseguida!</string>
     <string name="metas_deuda_pagada">¡Deuda pagada!</string>
-    <string name="metas_compartida">Compartida · %1$s %2$s</string>
+    <string name="metas_crear">Crear meta</string>
+    <string name="metas_pon_un_objetivo">Pon un objetivo y ve llenándolo poco a poco.</string>
+    <string name="metas_no_llegan">No llegan tus metas</string>
+    <string name="metas_llevas_ahorrado">Llevas ahorrado</string>
+    <string name="metas_aportas_al_mes">Aportas %1$s al mes</string>
+    <string name="metas_para_mes">Para %1$s de %2$d</string>
+    <string name="ahorro_archivadas">Archivadas</string>
     <string name="metas_faltan">Faltan %1$s</string>
     <string name="metas_para_el_vas_bien">Para el %1$d de %2$s de %3$d, vas bien</string>
     <string name="metas_para_el_necesitas">Para el %1$d de %2$s de %3$d, necesitas %4$s al mes</string>
     <string name="metas_aportar">Aportar</string>
     <string name="metas_apuntar_pago">Apuntar pago</string>
     <string name="metas_borrar_esta_aportacion">Borrar esta aportación</string>
+    <string name="metas_borrar_esta_aportacion_pregunta">¿Borrar esta aportación?</string>
+    <string name="metas_la_meta_bajara">La meta bajará en lo que sumaba esta aportación. No se puede deshacer.</string>
     <string name="metas_borrar_esta_meta">¿Borrar esta meta?</string>
-    <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones, para todo el hogar. No se puede deshacer.</string>
+    <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones. No se puede deshacer.</string>
     <string name="metas_borrar_meta_y_aportaciones">Borrar meta y aportaciones</string>
     <string name="metas_ahorrado">Ahorrado</string>
     <string name="metas_pagado">Pagado</string>
@@ -667,79 +784,80 @@
     <string name="form_meta_sin_fecha">Sin fecha</string>
     <string name="form_meta_aporte_mensual_necesario">Aporte mensual necesario</string>
     <string name="form_meta_mes">%1$s/mes</string>
-    <string name="form_meta_se_comparte_con_el_hogar">Se comparte con el hogar</string>
-    <string name="form_meta_todos_podran_ver_y_aportar">Todos podrán ver y aportar</string>
+    <string name="form_meta_solo_tu_ves_esta_meta">Solo tú ves esta meta</string>
     <string name="form_meta_quitar_la_fecha">Quitar la fecha</string>
     <string name="form_meta_lo_que_ya_has_pagado_opcional">Lo que ya has pagado (opcional)</string>
     <string name="form_meta_lo_que_ya_tienes_opcional">Lo que ya tienes (opcional)</string>
     <string name="form_meta_aportacion_mensual_prevista">Aportación mensual prevista (opcional)</string>
 
     <!-- cartera -->
-    <string name="cartera_cartera">Cartera</string>
     <string name="cartera_comprar">Comprar</string>
     <string name="cartera_comprar_activo">Comprar activo</string>
-    <string name="cartera_anadir_otro_activo">Añadir otro activo</string>
-    <string name="cartera_desde_el_inicio">desde el inicio</string>
+    <string name="cartera_desde_el_inicio">%1$s desde el inicio</string>
     <string name="cartera_sin_inversiones_todavia">Sin inversiones todavía</string>
     <string name="cartera_anade_un_fondo_un_etf_o">Añade un fondo, un ETF o una acción y apunta tus compras. Los precios los apuntas tú cuando quieras; la app no se conecta a ningún bróker.</string>
     <string name="cartera_anadir_un_activo">Añadir un activo</string>
     <string name="cartera_participaciones">%1$s participaciones</string>
-    <string name="cartera_esto_no_es_asesoramiento_de">Esto no es asesoramiento de inversión. Los valores salen de los precios que apuntas a mano.</string>
+    <string name="cartera_esto_no_es_asesoramiento_de">Esto no es asesoramiento de inversión. Los precios los apuntas tú.</string>
+    <string name="cartera_aportaciones">Aportaciones</string>
+    <string name="cartera_no_llegan">No llegan tus inversiones</string>
+    <string name="cartera_tus_activos">Tus activos</string>
+    <string name="cartera_tu_cartera">Tu cartera</string>
+    <string name="cartera_invertido">Invertido: %1$s</string>
+    <string name="cartera_distribucion">Distribución</string>
 
     <!-- activo -->
     <string name="activo_fecha_y_comision">%1$s · comisión %2$s</string>
     <string name="activo_activo">Activo</string>
-    <string name="activo_este_activo_ya_no_existe">Este activo ya no existe.</string>
-    <string name="activo_compra_apuntada_participaciones">Compra apuntada: %1$s participaciones.</string>
     <string name="activo_la_compra_esta_apuntada_pero_no">La compra está apuntada, pero no se pudo crear la aportación mensual. Créala en Aportaciones automáticas.</string>
     <string name="activo_desde">Desde</string>
     <string name="activo_borrar_esta_operacion">¿Borrar esta operación?</string>
     <string name="activo_no_borra_el_movimiento_de_la">No borra el movimiento de la cuenta, si lo había.</string>
-    <string name="activo_precio_apuntado_hoy">Precio · apuntado hoy</string>
-    <string name="activo_precio_apuntado_el">Precio · apuntado el %1$s</string>
+    <string name="activo_precio_apuntado_hoy">Precio apuntado hoy</string>
+    <string name="activo_precio_apuntado_el">Precio apuntado el %1$s</string>
     <string name="activo_aun_no_has_apuntado_ningun_precio">Aún no has apuntado ningún precio</string>
-    <string name="activo_desde_el_precio_anterior">%1$s desde el precio anterior</string>
     <string name="activo_tu_posicion">Tu posición</string>
     <string name="activo_participaciones">Participaciones</string>
     <string name="activo_precio_medio">Precio medio</string>
     <string name="activo_valor">Valor</string>
-    <string name="activo_rentabilidad">Rentabilidad</string>
     <string name="activo_todavia_no_tienes_participaciones">Todavía no tienes participaciones. Apunta tu primera compra.</string>
     <string name="activo_ganancia_ya_hecha_con_ventas">Ganancia ya hecha con ventas: %1$s</string>
     <string name="activo_min_1_ano">Mín. 1 año</string>
     <string name="activo_max_1_ano">Máx. 1 año</string>
-    <string name="activo_comprar">Comprar</string>
     <string name="activo_apunta_primero_el_precio_de_hoy">Apunta primero el precio de hoy para calcular la compra.</string>
-    <string name="activo_por_importe">Por importe</string>
-    <string name="activo_por_participaciones">Por participaciones</string>
-    <string name="activo_uds">uds.</string>
     <string name="activo_comision">Comisión</string>
-    <string name="activo_participaciones_2">≈ %1$s participaciones</string>
     <string name="activo_escribe_las_participaciones_con">Escribe las participaciones con coma para los decimales, p. ej. 0,125.</string>
     <string name="activo_repetir_cada_mes">Repetir cada mes</string>
     <string name="activo_comprar_2">Comprar %1$s</string>
     <string name="activo_operaciones">Operaciones</string>
     <string name="activo_a">%1$s · %2$s a %3$s</string>
-    <string name="activo_esto_no_es_asesoramiento_de">Esto no es asesoramiento de inversión. La compra se apunta en la app; tu bróker no recibe ninguna orden.</string>
+    <string name="activo_esto_no_es_asesoramiento_de">Esto no es asesoramiento de inversión.</string>
+    <string name="activo_a_precio">A %1$s</string>
+    <string name="activo_total">Total</string>
+    <string name="activo_la_compra_se_apunta_en_la_app">La compra se apunta en la app. Tu bróker no recibe ninguna orden.</string>
+    <string name="activo_toca_una_para_borrarla">Toca una para borrarla.</string>
+    <string name="activo_faltan_precios">Apunta otro precio para ver cómo evoluciona.</string>
+    <string name="activo_ganancia">Ganancia</string>
 
     <!-- inversiones_recurrentes -->
-    <plurals name="inversiones_recurrentes_al_mes_en_planes">
-        <item quantity="one">%1$s al mes en %2$d plan activo</item>
-        <item quantity="many">%1$s al mes en %2$d planes activos</item>
-        <item quantity="other">%1$s al mes en %2$d planes activos</item>
-    </plurals>
-    <plurals name="inversiones_recurrentes_al_mes_en_planes_y_pausa">
-        <item quantity="one">%1$s al mes en %2$d plan activo y %3$d en pausa</item>
-        <item quantity="many">%1$s al mes en %2$d planes activos y %3$d en pausa</item>
-        <item quantity="other">%1$s al mes en %2$d planes activos y %3$d en pausa</item>
+    <plurals name="inversiones_recurrentes_al_mes_en">
+        <item quantity="one">Al mes, en %1$d plan activo</item>
+        <item quantity="other">Al mes, en %1$d planes activos</item>
     </plurals>
     <string name="inversiones_recurrentes_en_pausa">%1$s · en pausa</string>
-    <string name="inversiones_recurrentes_inversiones_recurrentes">Inversiones recurrentes</string>
-    <string name="inversiones_recurrentes_el_dia_de_cada_mes">el día %1$s de cada mes</string>
-    <string name="inversiones_recurrentes_activo">Activo</string>
     <string name="inversiones_recurrentes_anade_antes_un_activo_en_la">Añade antes un activo en la cartera.</string>
     <string name="inversiones_recurrentes_este_mes">Este mes</string>
-    <string name="inversiones_recurrentes_un_plan_no_compra_nada_solo">Un plan no compra nada solo: te avisa el día que toca y tú confirmas la compra en la app.</string>
+    <string name="inversiones_recurrentes_un_plan_no_compra_nada_solo">Un plan no compra solo. Te avisa el día que toca y tú confirmas la compra.</string>
+    <string name="inversiones_recurrentes_no_hay">No hay aportaciones</string>
+    <string name="inversiones_recurrentes_y_en_pausa">%1$s y %2$d en pausa</string>
+    <string name="inversiones_recurrentes_terminado">%1$s · terminado</string>
+    <string name="inversiones_recurrentes_proxima">%1$s · próxima, %2$s</string>
+    <string name="inversiones_recurrentes_cada_semana">cada semana</string>
+    <string name="inversiones_recurrentes_cada_mes">cada mes</string>
+    <string name="inversiones_recurrentes_cada_ano">cada año</string>
+    <string name="inversiones_recurrentes_cada">cada %1$s</string>
+    <string name="inversiones_en_moneda">%1$s (%2$s)</string>
+    <string name="inversiones_opcional">Opcional</string>
 
     <!-- form_activo -->
     <string name="form_activo_escribe_el_precio_con_coma_para">Escribe el precio con coma para los decimales, p. ej. 12,50.</string>
@@ -747,19 +865,17 @@
     <string name="form_activo_nuevo_activo">Nuevo activo</string>
     <string name="form_activo_editar_activo">Editar activo</string>
     <string name="form_activo_borrar_este_activo">¿Borrar este activo?</string>
-    <string name="form_activo_se_borran_tambien_sus_precios">Se borran también sus precios, operaciones y aportaciones automáticas, para todo el hogar. No se puede deshacer.</string>
-    <string name="form_activo_borrar_activo">Borrar activo</string>
+    <string name="form_activo_se_borran_tambien_sus_precios">Se borran también sus precios, operaciones y aportaciones automáticas. No se puede deshacer.</string>
     <string name="form_activo_tipo">Tipo</string>
     <string name="form_activo_clase">Clase</string>
-    <string name="form_activo_de_quien_es">De quién es</string>
     <string name="form_activo_donde_esta">Dónde está</string>
     <string name="form_activo_ninguna_cuenta">Ninguna cuenta</string>
     <string name="form_activo_ticker_o_isin_opcional">Ticker o ISIN (opcional)</string>
     <string name="form_activo_precio_actual_por_participacion">Precio actual por participación</string>
-    <string name="form_activo_comision_de_compra_en" formatted="false">Comisión de compra en %</string>
     <string name="form_activo_el_precio_lo_apuntas_tu_buscalo">El precio lo apuntas tú: búscalo en tu bróker o banco cuando quieras actualizarlo.</string>
-    <string name="form_activo_todo_el_hogar_ve_las_inversiones">Todo el hogar ve las inversiones, como las cuentas.</string>
     <string name="form_activo_borrar_activo_y_sus_operaciones">Borrar activo y sus operaciones</string>
+    <string name="form_activo_comision_de_compra">Comisión de compra</string>
+    <string name="form_activo_solo_tu_ves_tus_inversiones">Solo tú ves tus inversiones.</string>
 
     <!-- apuntar_precio -->
     <string name="apuntar_precio_apuntar_precio">Apuntar precio</string>
@@ -771,24 +887,21 @@
     <string name="vender_escribe_la_comision_con_numeros">Escribe la comisión con números.</string>
     <string name="vender_vender">Vender</string>
     <string name="vender_ingresar_en">Ingresar en</string>
-    <string name="vender_participaciones_tienes">Participaciones (tienes %1$s)</string>
-    <string name="vender_comision_en_opcional">Comisión en € (opcional)</string>
     <string name="vender_si_eliges_una_cuenta_se_apunta">Si eliges una cuenta, se apunta allí lo que recibes.</string>
+    <string name="vender_vender_activo">Vender %1$s</string>
+    <string name="vender_apuntar_venta">Apuntar venta</string>
+    <string name="vender_tienes">Tienes %1$s.</string>
+    <string name="vender_comision_opcional">Comisión (opcional)</string>
 
     <!-- form_plan -->
     <string name="form_plan_elige_un_activo">Elige un activo.</string>
     <string name="form_plan_escribe_el_importe_y_la">Escribe el importe y la rentabilidad con números.</string>
     <string name="form_plan_sin_aviso">Sin aviso</string>
-    <string name="form_plan_el_mismo_dia">El mismo día</string>
-    <string name="form_plan_1_dia_antes">1 día antes</string>
-    <string name="form_plan_3_dias_antes">3 días antes</string>
     <string name="form_plan_nuevo_plan">Nuevo plan</string>
     <string name="form_plan_editar_plan">Editar plan</string>
-    <string name="form_plan_crear">Crear</string>
     <string name="form_plan_borrar_este_plan">¿Borrar este plan?</string>
     <string name="form_plan_las_compras_que_ya_apuntaste_no">Las compras que ya apuntaste no se borran.</string>
     <string name="form_plan_borrar_plan">Borrar plan</string>
-    <string name="form_plan_activo">Activo</string>
     <string name="form_plan_aviso">Aviso</string>
     <string name="form_plan_sale_de">Sale de</string>
     <string name="form_plan_estado">Estado</string>
@@ -800,15 +913,14 @@
     <string name="form_plan_elige_uno">Elige uno</string>
     <string name="form_plan_primera_aportacion">Primera aportación</string>
     <string name="form_plan_rentabilidad_anual_supuesta">Rentabilidad anual supuesta</string>
-    <string name="form_plan_si_rinde_un_al_ano_lo">Si rinde un %1$s %% al año, lo aportado en 1 año valdría unos %2$s y en 5 años unos %3$s. Es una estimación, no una promesa.</string>
-    <string name="form_plan_la_rentabilidad_supuesta_solo">La rentabilidad supuesta sólo sirve para la proyección.</string>
+    <string name="form_plan_si_se_cumple">Si se cumple</string>
+    <string name="form_plan_en_1_ano">En 1 año</string>
+    <string name="form_plan_en_5_anos">En 5 años</string>
+    <string name="form_plan_es_una_cuenta_con_lo_que_supones">Es una cuenta con lo que tú supones, no una promesa.</string>
 
     <!-- hogar -->
-    <string name="hogar_tu_propietario">Tú · propietario</string>
-    <string name="hogar_tu_miembro">Tú · miembro</string>
     <string name="hogar_propietario">Propietario</string>
     <string name="hogar_miembro">Miembro</string>
-    <string name="hogar_no_se_han_podido_cargar_los">No se han podido cargar los miembros del hogar.</string>
     <string name="hogar_cambiar_el_nombre_del_hogar">Cambiar el nombre del hogar</string>
     <string name="hogar_hogar">Hogar</string>
     <string name="hogar_quitar_a_del_hogar">¿Quitar a %1$s del hogar?</string>
@@ -817,44 +929,45 @@
     <string name="hogar_hacer_propietario">Hacer propietario</string>
     <string name="hogar_nombre_del_hogar">Nombre del hogar</string>
     <string name="hogar_lo_veran_todos_los_miembros">Lo verán todos los miembros.</string>
-    <string name="hogar_salir_del_hogar">¿Salir del hogar?</string>
-    <string name="hogar_salir">Salir</string>
-    <string name="hogar_dia_de_inicio_del_mes">Día de inicio del mes</string>
     <string name="hogar_dia">Día %1$s</string>
-    <string name="hogar_tu_nombre_visible">Tu nombre visible</string>
     <string name="hogar_es_como_te_ven_los_demas">Es como te ven los demás miembros. Vacío, se usa tu usuario; como mucho 60 caracteres.</string>
-    <string name="hogar_nombre_visible">Nombre visible</string>
-    <string name="hogar_tus_hogares">Tus hogares</string>
-    <string name="hogar_abierto">Abierto</string>
-    <string name="hogar_abrir_este_hogar">Abrir este hogar</string>
-    <string name="hogar_cada_hogar_tiene_sus_propias">Cada hogar tiene sus propias cuentas y presupuestos. Este dispositivo recuerda cuál abriste.</string>
-    <string name="hogar_ajustes">Ajustes</string>
     <string name="hogar_inicio_del_mes">Inicio del mes</string>
-    <string name="hogar_dia_solo_quien_creo_el_hogar">Día %1$s · solo quien creó el hogar puede cambiarlo</string>
-    <string name="hogar_presupuestos_informes_y_este_mes">Presupuestos, informes y «este mes» cuentan desde el día de inicio. No se cambia ni se borra ningún movimiento.</string>
     <string name="hogar_miembros">Miembros</string>
     <string name="hogar_quitar_del_hogar">Quitar del hogar</string>
-    <string name="hogar_que_compartis">Qué compartís</string>
-    <string name="hogar_metas_pagos_fijos_y_gastos">Metas, pagos fijos y gastos esenciales. Las cuentas, los presupuestos y el score son de cada uno salvo que los compartas.</string>
-    <string name="hogar_invitar_a_alguien">Invitar a alguien</string>
     <string name="hogar_salir_del_hogar_2">Salir del hogar</string>
-    <string name="hogar_aviso_salir">Se borrará todo lo que has apuntado en este hogar: cuentas, movimientos, presupuestos, metas, tarjetas, inversiones y pagos fijos. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes con «CSV para Excel», en Más opciones.</string>
-    <string name="hogar_aviso_quitar_miembro">Dejará de tener acceso a este hogar. Sus datos se guardan %1$s días para que pueda exportarlos y después se borran. Si le vuelves a invitar antes, los recupera.</string>
+    <string name="hogar_aviso_salir">Se borra al momento todo lo que has apuntado en este hogar. No se puede deshacer. Si quieres guardarlo, exporta antes tus movimientos.</string>
+    <string name="hogar_aviso_quitar_miembro">Dejará de tener acceso. Sus datos se guardan %1$d días para que pueda exportarlos. Si vuelve antes, los recupera.</string>
     <string name="hogar_aviso_ultimo_miembro">Eres el único miembro: el hogar también se borrará.</string>
-    <string name="hogar_aviso_traspasar">Podrá cambiar el nombre del hogar, el día en que empieza el mes y quitar a otros miembros, tú incluido. Tú pasarás a ser miembro.</string>
+    <string name="hogar_aviso_traspasar">Podrá cambiar el nombre del hogar y el inicio del mes, y quitar a otros, también a ti. Tú pasarás a ser miembro.</string>
+    <string name="hogar_no_llega">No llega tu hogar</string>
+    <string name="hogar_cada_persona_ve_solo">Cada persona ve solo lo que apunta. De los demás, solo el nombre.</string>
+    <string name="hogar_invitaciones_pendientes">Invitaciones pendientes</string>
+    <string name="hogar_ajustes_del_hogar">Ajustes del hogar</string>
+    <string name="hogar_presupuestos_e_informes">Presupuestos e informes cuentan desde ese día</string>
+    <string name="hogar_solo_el_propietario">Solo el propietario puede cambiarlo</string>
+    <string name="hogar_tu_nombre">Tu nombre</string>
+    <string name="hogar_como_te_ven">Como te ven los demás</string>
+    <string name="hogar_hogar_abierto">Hogar abierto</string>
+    <string name="hogar_tienes_hogares">Tienes %1$d hogares</string>
+    <string name="hogar_eres_el_propietario">Eres el propietario</string>
+    <string name="hogar_antes_de_salir">Antes de salir, haz propietario a otro miembro o quita a los demás.</string>
+    <string name="hogar_tu">%1$s (tú)</string>
+    <string name="hogar_anular">Anular</string>
+    <string name="hogar_anular_el">Anular la invitación %1$s</string>
+    <string name="hogar_caduca_el">Caduca el %1$s a las %2$s</string>
+    <string name="hogar_salir_de">¿Salir de %1$s?</string>
+    <string name="hogar_salir_y_borrar">Salir y borrar</string>
 
     <!-- invitar -->
-    <plurals name="invitar_caduca_en_horas">
-        <item quantity="one">Caduca en %1$d hora</item>
-        <item quantity="many">Caduca en %1$d horas</item>
-        <item quantity="other">Caduca en %1$d horas</item>
-    </plurals>
     <string name="invitar_invitar">Invitar</string>
-    <string name="invitar_escanea_este_codigo_desde_su_movil">Escanea este código desde su móvil</string>
-    <string name="invitar_o_escribe_el_codigo">O escribe el código</string>
     <string name="invitar_copiar_codigo">Copiar código</string>
     <string name="invitar_compartir_enlace">Compartir enlace</string>
     <string name="invitar_unete_a_nuestro_hogar_en_save">Únete a nuestro hogar en Save the Money: %1$s (código %2$s)</string>
+    <string name="invitar_codigo_copiado">Código copiado</string>
+    <string name="invitar_que_lo_escanee">Que lo escanee o escriba el código</string>
+    <string name="invitar_qr">Código QR de la invitación</string>
+    <string name="invitar_caduca_el">Caduca el %1$s a las %2$s. Sirve una sola vez.</string>
+    <string name="invitar_no_se_ha_podido">No se ha podido crear la invitación</string>
 
     <!-- mas -->
     <string name="mas_ajustes">Ajustes</string>
@@ -863,87 +976,162 @@
         <item quantity="many">%1$d metas</item>
         <item quantity="other">%1$d metas</item>
     </plurals>
+    <plurals name="mas_juntas">
+        <item quantity="one">%1$d junta</item>
+        <item quantity="many">%1$d juntas</item>
+        <item quantity="other">%1$d juntas</item>
+    </plurals>
+    <plurals name="mas_prestamos_vencidos">
+        <item quantity="one">%1$d préstamo vencido</item>
+        <item quantity="many">%1$d préstamos vencidos</item>
+        <item quantity="other">%1$d préstamos vencidos</item>
+    </plurals>
+    <plurals name="mas_prestamos_pendientes">
+        <item quantity="one">%1$d préstamo pendiente</item>
+        <item quantity="many">%1$d préstamos pendientes</item>
+        <item quantity="other">%1$d préstamos pendientes</item>
+    </plurals>
+    <plurals name="mas_suscripciones">
+        <item quantity="one">%1$d suscripción</item>
+        <item quantity="many">%1$d suscripciones</item>
+        <item quantity="other">%1$d suscripciones</item>
+    </plurals>
+    <string name="mas_suscripciones_hoy">%1$d, la próxima hoy</string>
+    <string name="mas_suscripciones_el">%1$d, la próxima el %2$s</string>
     <string name="mas_presupuesto_detalle">Por categorías</string>
     <string name="mas_tarjetas_detalle">Límites y próximos cargos</string>
     <string name="mas_patrimonio">Patrimonio</string>
     <string name="mas_patrimonio_detalle">Lo que tienes y lo que debes</string>
     <string name="mas_hogar_detalle">Miembros e invitaciones</string>
     <string name="mas_tema">Tema</string>
-    <string name="mas_recordarme_apuntar_gastos">Recordarme apuntar gastos</string>
     <string name="mas_datos">Datos</string>
     <string name="mas_pdf_de_pagos_del_mes">PDF de pagos del mes</string>
-    <string name="mas_csv_para_excel">CSV para Excel</string>
-    <string name="mas_preferencias">Preferencias</string>
-    <string name="mas_tema_oscuro">Tema oscuro</string>
-    <string name="mas_igual_que_el_sistema">Igual que el sistema</string>
-    <string name="mas_avisos_de_pagos_fijos">Avisos de pagos fijos</string>
-    <string name="mas_antes_de_cada_cargo">Antes de cada cargo</string>
-    <string name="mas_avisos_de_limites_del_presupuesto">Avisos de límites del presupuesto</string>
+    <string name="mas_antes_de_cada_cargo">Antes de cada pago, cargo o aportación</string>
     <string name="mas_al_llegar_al_80_o_pasarse" formatted="false">Al llegar al 80 % o pasarse</string>
-    <string name="mas_android_no_deja_mostrar">Android no deja mostrar notificaciones de Save the Money: los avisos no se verán hasta que las actives en Ajustes.</string>
+    <string name="mas_android_no_deja_mostrar">Android no deja mostrar avisos</string>
     <string name="mas_recordatorios">Recordatorios</string>
     <string name="mas_hora">Hora</string>
-    <string name="mas_a_las_00">A las %1$s:00</string>
-    <string name="mas_resumen_semanal_los_lunes">Resumen semanal los lunes</string>
-    <string name="mas_a_las_9_00_con_la">A las 9:00, con la semana anterior</string>
     <string name="mas_vista">Vista</string>
-    <string name="mas_modo_incognito">Modo incógnito</string>
-    <string name="mas_oculta_los_importes_tambien_con_el">Oculta los importes; también con el ojo del Resumen</string>
     <string name="mas_sin_centimos">Sin céntimos</string>
-    <string name="mas_1_235_en_vez_de_1">1.235 € en vez de 1.234,56 €</string>
     <string name="mas_mostrar_en_los_ingresos">Mostrar + en los ingresos</string>
     <string name="mas_ingresos_en_verde">Ingresos en verde</string>
-    <string name="mas_en_las_listas_de_movimientos">En las listas de movimientos</string>
     <string name="mas_solo_en_este_dispositivo_los_pdf">Sólo en este dispositivo. Los PDF y CSV llevan siempre los importes completos.</string>
     <string name="mas_cambiar_la_contrasena">Cambiar la contraseña</string>
     <string name="mas_contrasena_cambiada_esta_sesion">Contraseña cambiada. Esta sesión sigue abierta; en tus otros dispositivos tendrás que volver a entrar.</string>
-    <string name="mas_pide_la_contrasena_actual_al">Pide la contraseña actual. Al cambiarla se cierra la sesión en tus otros dispositivos.</string>
     <string name="mas_borrar_mi_cuenta">Borrar mi cuenta</string>
-    <string name="mas_borra_tu_usuario_y_todo_lo">Borra tu usuario y todo lo que has apuntado. Pide la contraseña y no se puede deshacer.</string>
-    <string name="mas_cambiar">Cambiar</string>
     <string name="mas_contrasena_actual">Contraseña actual</string>
     <string name="mas_nueva_contrasena">Nueva contraseña</string>
-    <string name="mas_repite_la_nueva_contrasena">Repite la nueva contraseña</string>
     <string name="mas_borrar_mi_cuenta_para_siempre">Borrar mi cuenta para siempre</string>
     <plurals name="mas_importar_movimientos">
         <item quantity="one">Importar %1$d movimiento</item>
         <item quantity="many">Importar %1$d movimientos</item>
         <item quantity="other">Importar %1$d movimientos</item>
     </plurals>
-    <string name="mas_aviso_borrar_cuenta">Se borrarán tu usuario y todo lo que has apuntado, en todos tus hogares. Un hogar en el que estés solo se borra; si eres el propietario de uno con más miembros, pasa al miembro más antiguo. No se puede deshacer. Si quieres conservar tus movimientos, expórtalos antes.</string>
+    <string name="mas_aviso_borrar_cuenta">Un hogar en el que estés solo se borra. Si eres el propietario de uno con más miembros, pasa al miembro más antiguo.</string>
+    <string name="mas_apariencia_y_vista">Apariencia y vista</string>
+    <string name="mas_apariencia_detalle">Tema, céntimos e importes ocultos</string>
+    <string name="mas_avisos_y_recordatorios">Avisos y recordatorios</string>
+    <string name="mas_avisos_detalle">Pagos, límites y resumen semanal</string>
+    <string name="mas_seguridad_detalle">Bloqueo y contraseña</string>
+    <string name="mas_categorias_detalle">%1$d de gasto y %2$d de ingreso</string>
+    <string name="mas_datos_detalle">Importar, exportar y PDF de pagos</string>
+    <string name="mas_sesion_iniciada_como">Sesión iniciada como %1$s</string>
+    <string name="mas_tema_ayuda">Se guarda en tu perfil. «Automático» sigue al dispositivo.</string>
+    <string name="mas_tambien_con_el_ojo">También con el ojo del panel</string>
+    <string name="mas_avisos">Avisos</string>
+    <string name="mas_pagos_fijos">Pagos fijos</string>
+    <string name="mas_limites_del_presupuesto">Límites del presupuesto</string>
+    <string name="mas_apuntar_gastos">Apuntar gastos</string>
+    <string name="mas_resumen_semanal">Resumen semanal</string>
+    <string name="mas_los_lunes_a_las_9">Los lunes a las 9:00</string>
+    <string name="mas_los_lanza_este_dispositivo">Los lanza este dispositivo.</string>
+    <string name="mas_no_los_veras_hasta">No los verás hasta que los actives en los ajustes del teléfono.</string>
+    <string name="mas_abrir_ajustes_del_telefono">Abrir ajustes del teléfono</string>
+    <string name="mas_cambiar_contrasena">Cambiar contraseña</string>
+    <string name="mas_al_menos_caracteres">Al menos %1$d caracteres.</string>
+    <string name="mas_repite_la_nueva">Repite la nueva</string>
+    <string name="mas_al_cambiarla">Al cambiarla se cierra la sesión en tus otros dispositivos.</string>
+    <string name="mas_importar_csv">Importar CSV del banco</string>
+    <string name="mas_tu_eliges_que_filas">Tú eliges qué filas entran</string>
+    <string name="mas_exportar_csv">Exportar CSV para Excel</string>
+    <string name="mas_todos_tus_movimientos">Todos tus movimientos</string>
+    <string name="mas_suscripciones_y_esenciales">Suscripciones y gastos esenciales</string>
+    <string name="mas_los_archivos_se_crean_aqui">Los archivos se crean aquí. Solo salen si tú los compartes.</string>
+    <string name="mas_csv_creado">CSV creado</string>
+    <string name="mas_compartir">Compartir</string>
+    <string name="mas_no_se_puede_deshacer">No se puede deshacer</string>
+    <string name="mas_si_quieres_una_copia">Si quieres una copia, exporta antes el CSV.</string>
+    <string name="mas_se_borran_tu_usuario">Se borran tu usuario y todo lo que has apuntado, en todos tus hogares</string>
 
     <!-- hogares_anteriores -->
     <string name="hogares_anteriores_ya_no_estas_en">Ya no estás en %1$s</string>
-    <string name="hogares_anteriores_lo_que_apuntaste_alli_se_guarda">Lo que apuntaste allí se guarda hasta el %1$s y después se borra. Hasta entonces puedes exportar tus movimientos.</string>
-    <string name="hogares_anteriores_exportar_mis_movimientos_csv">Exportar mis movimientos (CSV)</string>
+    <string name="hogares_anteriores_lo_tuyo_se_guarda">Lo tuyo se guarda hasta el %1$s. Después se borra.</string>
+    <string name="hogares_anteriores_exportar">Exportar mis movimientos</string>
+    <plurals name="hogares_anteriores_disponibles">
+        <item quantity="one">%1$d disponible</item>
+        <item quantity="many">%1$d disponibles</item>
+        <item quantity="other">%1$d disponibles</item>
+    </plurals>
+    <string name="hogares_anteriores_hogares_anteriores">Hogares anteriores</string>
 
     <!-- categorias -->
     <string name="categorias_categorias">Categorías</string>
-    <string name="categorias_anadir_categoria">Añadir categoría</string>
     <string name="categorias_gastos">Gastos</string>
     <string name="categorias_ingresos">Ingresos</string>
     <string name="categorias_sin_grupo">Sin grupo</string>
     <string name="categorias_borrar">¿Borrar «%1$s»?</string>
-    <string name="categorias_movimientos_recientes_se_quedaran">%1$s movimientos recientes se quedarán sin categoría.</string>
-    <string name="categorias_no_hay_movimientos_recientes_con">No hay movimientos recientes con esta categoría.</string>
+    <plurals name="categorias_la_usan">
+        <item quantity="one">La usa %1$d movimiento reciente. Se quedará sin categoría y su límite desaparece.</item>
+        <item quantity="many">La usan %1$d movimientos recientes. Se quedarán sin categoría y su límite desaparece.</item>
+        <item quantity="other">La usan %1$d movimientos recientes. Se quedarán sin categoría y su límite desaparece.</item>
+    </plurals>
     <string name="categorias_editar_categoria">Editar categoría</string>
     <string name="categorias_nueva_categoria">Nueva categoría</string>
-    <string name="categorias_reordenar">Reordenar</string>
+    <string name="categorias_borrar_categoria">Borrar categoría</string>
+    <string name="categorias_no_hay">No hay categorías</string>
+    <string name="categorias_crea_la_primera">Crea la primera para ordenar tus gastos.</string>
+    <string name="categorias_grupo_del_presupuesto">Grupo del presupuesto</string>
+    <string name="categorias_icono">Icono</string>
+    <string name="categorias_los_movimientos_se_quedan">Los movimientos que la usen se quedarán sin categoría y su límite desaparece.</string>
 
     <!-- importar_csv -->
-    <string name="importar_csv_columna">Columna %1$s</string>
-    <string name="importar_csv_categoria">Categoría: %1$s</string>
-    <string name="importar_csv_filas_separador">%1$s filas · separador %2$s</string>
-    <string name="importar_csv_tabulador">tabulador</string>
-    <string name="importar_csv_coma_decimal">%1$s · coma decimal</string>
-    <plurals name="importar_csv_pagos_recurrentes_creados">
-        <item quantity="one">" %1$d pago recurrente creado."</item>
-        <item quantity="many">" %1$d pagos recurrentes creados."</item>
-        <item quantity="other">" %1$d pagos recurrentes creados."</item>
+    <string name="importar_csv_importar_del_banco">Importar del banco</string>
+    <string name="importar_csv_revisar_filas">Revisar filas</string>
+    <plurals name="importar_csv_revisar_n_filas">
+        <item quantity="one">Revisar %1$d fila</item>
+        <item quantity="many">Revisar %1$d filas</item>
+        <item quantity="other">Revisar %1$d filas</item>
     </plurals>
+    <plurals name="importar_csv_movimientos_importados">
+        <item quantity="one">%1$d movimiento importado</item>
+        <item quantity="many">%1$d movimientos importados</item>
+        <item quantity="other">%1$d movimientos importados</item>
+    </plurals>
+    <plurals name="importar_csv_ya_estaban">
+        <item quantity="one">%1$d ya estaba y no se ha repetido.</item>
+        <item quantity="many">%1$d ya estaban y no se han repetido.</item>
+        <item quantity="other">%1$d ya estaban y no se han repetido.</item>
+    </plurals>
+    <plurals name="importar_csv_pagos_fijos_creados">
+        <item quantity="one">Se ha creado %1$d pago fijo.</item>
+        <item quantity="many">Se han creado %1$d pagos fijos.</item>
+        <item quantity="other">Se han creado %1$d pagos fijos.</item>
+    </plurals>
+    <plurals name="importar_csv_filas_que_no_se_importaran">
+        <item quantity="one">%1$d fila no se importará</item>
+        <item quantity="many">%1$d filas no se importarán</item>
+        <item quantity="other">%1$d filas no se importarán</item>
+    </plurals>
+    <string name="importar_csv_importar_otro_archivo">Importar otro archivo</string>
+    <string name="importar_csv_no_se_importara">No se importará</string>
+    <string name="importar_csv_cargos_y_abonos_en_columnas">Cargos y abonos separados</string>
+    <string name="importar_csv_columnas_como_la_ultima_vez_con">Columnas como la última vez con este banco</string>
+    <string name="importar_csv_ver_las_n_filas">Ver las %1$d filas</string>
+    <string name="importar_csv_opciones_de">Opciones de %1$s</string>
+    <string name="importar_csv_marcar_como">Marcar como</string>
+    <string name="importar_csv_que_hace_marcar">Recurrente y suscripción crean un pago fijo mensual desde esa fecha. Una compra con tarjeta se apunta en la tarjeta.</string>
+    <string name="importar_csv_columna">Columna %1$s</string>
     <string name="importar_csv_importar_csv">Importar CSV</string>
-    <string name="importar_csv_movimientos_importados">%1$s movimientos importados.</string>
-    <string name="importar_csv_ya_estaban_y_no_se_han">" %1$s ya estaban y no se han repetido."</string>
     <string name="importar_csv_importando">Importando…</string>
     <string name="importar_csv_importar">Importar</string>
     <string name="importar_csv_importar_esta_fila">Importar esta fila</string>
@@ -954,25 +1142,17 @@
     <string name="importar_csv_formato_de_fecha">Formato de fecha</string>
     <string name="importar_csv_elegir_archivo_csv">Elegir archivo CSV</string>
     <string name="importar_csv_el_archivo_no_se_sube_solo">El archivo no se sube: solo se guardan los movimientos</string>
+    <string name="importar_csv_ya_empezada">Ya se ha empezado a importar aquí. Si se cambiara, los movimientos saldrían también en otra cuenta.</string>
     <string name="importar_csv_quitar_archivo">Quitar archivo</string>
     <string name="importar_csv_si_las_columnas_salen_mal_prueba">Si las columnas salen mal, prueba con otro separador.</string>
     <string name="importar_csv_no_he_reconocido_las_columnas_de">No he reconocido las columnas de fecha, concepto e importe de este archivo.</string>
     <string name="importar_csv_crear_una_cuenta">Crear una cuenta</string>
-    <string name="importar_csv_columnas_como_la_ultima_vez_con">Columnas como la última vez con este banco.</string>
     <string name="importar_csv_que_columna_es_cada_dato">Qué columna es cada dato</string>
-    <string name="importar_csv_revisa_fila_a_fila">Revisa fila a fila</string>
-    <string name="importar_csv_sin_importar">%1$s sin importar</string>
-    <string name="importar_csv_no_se_importara">%1$s · No se importará</string>
-    <string name="importar_csv_excluido">Excluido</string>
     <string name="importar_csv_recurrente_cada_mes">Recurrente, cada mes</string>
     <string name="importar_csv_suscripcion_cada_mes">Suscripción, cada mes</string>
     <string name="importar_csv_compra_con_tarjeta">Compra con tarjeta</string>
-    <string name="importar_csv_y_mas">… y %1$s más</string>
     <string name="importar_csv_elige_una_tarjeta">Elige una tarjeta</string>
-    <string name="importar_csv_toca_una_fila_para_no_importarla">Toca una fila para no importarla, cambiar su categoría o excluirla del presupuesto. En un gasto también puedes marcarlo como recurrente o suscripción (se crea un pago mensual desde esa fecha, que puedes ajustar en Pagos fijos) o como compra con tarjeta de crédito (se apunta en la tarjeta).</string>
-    <string name="importar_csv_filas_que_no_se_importaran">Filas que no se importarán (%1$s)</string>
     <string name="importar_csv_fila">Fila %1$s: %2$s</string>
-    <string name="importar_csv_cargos_y_abonos_en_columnas">Cargos y abonos en columnas separadas</string>
     <string name="importar_csv_el_archivo_es_demasiado_grande">El archivo es demasiado grande (máximo 10 MB).</string>
     <string name="importar_csv_no_he_podido_abrir_el_archivo">No he podido abrir el archivo.</string>
     <string name="importar_csv_punto_y_coma">Punto y coma (;)</string>
@@ -981,16 +1161,16 @@
 
     <!-- borrar_datos -->
     <string name="borrar_datos_escribe_para_confirmar">Escribe «%1$s» para confirmar</string>
-    <string name="borrar_datos_borrar_lo_que_creaste">¿Borrar lo que creaste?</string>
-    <string name="borrar_datos_borra_lo_que_creaste_tu_cuentas">Borra lo que creaste tú: cuentas, tarjetas, movimientos, presupuestos, pagos fijos, metas e inversiones. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Esta acción no se puede deshacer.</string>
     <string name="borrar_datos_palabra">borrar</string>
     <string name="borrar_datos_borrar_datos_y_empezar_de_cero">Borrar datos y empezar de cero</string>
+    <string name="borrar_datos_empezar_de_cero">Empezar de cero</string>
+    <string name="borrar_datos_borrar_todo">Borrar todo</string>
+    <string name="borrar_datos_exportar_csv">Exportar CSV</string>
+    <string name="borrar_datos_se_borra_lo_que_creaste">Se borra lo que creaste en «%1$s»</string>
+    <string name="borrar_datos_que_se_borra">Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo.</string>
 
     <!-- detalle_movimiento -->
     <string name="detalle_movimiento_duplicar">Duplicar</string>
-    <string name="detalle_movimiento_sin_revisar">Sin revisar</string>
-    <string name="detalle_movimiento_aplazar">Aplazar</string>
-    <string name="detalle_movimiento_revisado">Revisado</string>
 
     <!-- aportar -->
     <string name="aportar_aportacion">Aportación</string>
@@ -998,29 +1178,29 @@
     <string name="aportar_sacar_dinero_de_la_meta">Sacar dinero de la meta</string>
 
     <!-- pagos_del_mes -->
-    <string name="pagos_del_mes_pagos_del_mes">Pagos del mes</string>
     <string name="pagos_del_mes_este_mes">Este mes</string>
     <string name="pagos_del_mes_el_mes_que_viene">El mes que viene</string>
-    <string name="pagos_del_mes_pagos_de">Pagos de %1$s</string>
     <string name="pagos_del_mes_quedan_por_pagar">Quedan %1$s por pagar</string>
     <string name="pagos_del_mes_no_hay_pagos_fijos_este_mes">No hay pagos fijos este mes. Añádelos en Pagos fijos.</string>
     <string name="pagos_del_mes_crear_pdf">Crear PDF</string>
     <string name="pagos_del_mes_salen_los_cargos_de_suscripciones">Salen los cargos de suscripciones y gastos esenciales de Pagos fijos. El PDF se crea en este dispositivo.</string>
+    <string name="pagos_del_mes_pdf_de_pagos">PDF de pagos</string>
+    <string name="pagos_del_mes_total_de">Total de %1$s</string>
 
     <!-- escaner_qr -->
     <string name="escaner_qr_sin_permiso_de_camara_no_se">Sin permiso de cámara no se puede escanear. Puedes escribir el código a mano.</string>
     <string name="escaner_qr_escanear_qr">Escanear QR</string>
-    <string name="escaner_qr_apunta_al_qr_de_tu_pareja">Apunta al QR de tu pareja.</string>
     <string name="escaner_qr_este_dispositivo_no_tiene_camara">Este dispositivo no tiene cámara trasera. Puedes escribir el código a mano.</string>
+    <string name="escaner_qr_apunta_al_qr">Apunta al QR de la invitación</string>
+    <string name="escaner_qr_escribir_el_codigo">Escribir el código</string>
 
     <!-- apuntar_score -->
     <string name="apuntar_score_escribe_el_score_con_numeros">Escribe el score con números.</string>
     <string name="apuntar_score_apuntar_score">Apuntar score</string>
     <string name="apuntar_score_escala">Escala</string>
-    <string name="apuntar_score_sobre">Sobre %1$s</string>
     <string name="apuntar_score_score">Score</string>
     <string name="apuntar_score_proveedor_opcional">Proveedor (opcional)</string>
-    <string name="apuntar_score_solo_lo_ves_tu_no_se">Sólo lo ves tú. No se comparte con el hogar.</string>
+    <string name="apuntar_score_solo_lo_ves_tu">Solo lo ves tú.</string>
 
     <!-- pagos -->
     <string name="pagos_mes">Mes</string>
@@ -1078,6 +1258,132 @@
     <string name="pagos_de_esta_semana">Pagos de esta semana</string>
     <string name="pagos_fijos_detalle">Todos, con lo que suman al mes y al año</string>
 
+    <!-- prestado -->
+    <string name="prestado_prestado">Prestado</string>
+    <string name="prestado_me_deben">Me deben</string>
+    <string name="prestado_debo">Debo</string>
+    <string name="prestado_apuntar">Apuntar préstamo</string>
+    <string name="prestado_editar">Editar préstamo</string>
+    <string name="prestado_te_tienen_que_devolver">Te tienen que devolver</string>
+    <string name="prestado_tienes_que_devolver">Tienes que devolver</string>
+    <string name="prestado_nada_pendiente">Nada pendiente.</string>
+    <string name="prestado_de_una_persona">De una persona.</string>
+    <string name="prestado_de_personas">De %1$d personas.</string>
+    <string name="prestado_a_una_persona">A una persona.</string>
+    <string name="prestado_a_personas">A %1$d personas.</string>
+    <string name="prestado_la_proxima">La próxima, %1$s, el %2$s.</string>
+    <string name="prestado_la_proxima_hoy">La próxima, %1$s, hoy.</string>
+    <string name="prestado_acordasteis_el">Acordasteis el %1$s.</string>
+    <string name="prestado_acordasteis_hoy">Acordasteis hoy.</string>
+    <string name="prestado_el_de">El de %1$s %2$s.</string>
+    <string name="prestado_vencidos">Hay %1$d vencidos.</string>
+    <string name="prestado_pendiente">Pendiente</string>
+    <string name="prestado_pendientes">Pendientes</string>
+    <string name="prestado_ya_devueltos">Ya devueltos</string>
+    <string name="prestado_devuelto">Devuelto</string>
+    <string name="prestado_prestado_el">Prestado el %1$s</string>
+    <string name="prestado_te_lo_dejo_el">Te lo dejó el %1$s</string>
+    <string name="prestado_acordado">Acordado: %1$s</string>
+    <string name="prestado_sin_fecha_acordada">Sin fecha acordada</string>
+    <string name="prestado_devuelto_el">Devuelto el %1$s</string>
+    <string name="prestado_ya_me_lo_devolvio">Ya me lo devolvió</string>
+    <string name="prestado_ya_lo_devolvi">Ya lo devolví</string>
+    <string name="prestado_cambiar_fecha">Cambiar fecha</string>
+    <string name="prestado_poner_fecha">Poner fecha</string>
+    <string name="prestado_aun_no_esta_devuelto">Aún no está devuelto</string>
+    <string name="prestado_marcado">Marcado como devuelto: %1$s</string>
+    <string name="prestado_nadie_debe_nada">Nadie debe nada</string>
+    <string name="prestado_nadie_te_debe_nada">Nadie te debe nada</string>
+    <string name="prestado_no_debes_nada">No debes nada</string>
+    <string name="prestado_apunta_lo_que_prestes">Apunta lo que prestes o te presten para no perder la fecha.</string>
+    <string name="prestado_no_llegan">No llegan tus préstamos</string>
+    <string name="prestado_revisa_la_conexion">Revisa la conexión. Lo que ya habías apuntado no se pierde.</string>
+    <string name="prestado_borrar_este">¿Borrar el préstamo de %1$s?</string>
+    <string name="prestado_borrar_aviso">Se quita de la lista y no se puede deshacer.</string>
+    <string name="prestado_y">%1$s y %2$s</string>
+    <string name="prestado_e">%1$s e %2$s</string>
+    <plurals name="prestado_y_mas">
+        <item quantity="one">%1$s y %2$d más</item>
+        <item quantity="many">%1$s y %2$d más</item>
+        <item quantity="other">%1$s y %2$d más</item>
+    </plurals>
+    <string name="prestado_quien_y_cuando">%1$s · %2$s</string>
+    <string name="prestado_vuelve_el">Vuelve el %1$s</string>
+    <string name="prestado_devuelvelo_el">Devuélvelo el %1$s</string>
+    <string name="prestado_persona">Persona</string>
+    <string name="prestado_solo_la_ves_tu">Solo la ves tú. No se le avisa.</string>
+    <string name="prestado_fecha_del_prestamo">Fecha del préstamo</string>
+    <string name="prestado_fecha_acordada">Fecha acordada</string>
+    <string name="prestado_sin_fecha">Sin fecha</string>
+    <string name="prestado_quitar_la_fecha">Quitar la fecha acordada</string>
+    <string name="prestado_recordarmelo">Recordármelo</string>
+    <string name="prestado_avisos_apagados">Ahora no te llegará: enciende «Avisos de pagos fijos» en Ajustes.</string>
+    <string name="prestado_el_dia_antes">El día antes, a las 9:00</string>
+
+    <!-- suscripciones -->
+    <string name="suscripciones_suscripciones">Suscripciones</string>
+    <string name="suscripciones_anadir">Añadir suscripción</string>
+    <string name="suscripciones_no_llegan">No llegan tus suscripciones</string>
+    <string name="suscripciones_ninguna">Sin suscripciones</string>
+    <string name="suscripciones_anade_una">Añade una y verás cuánto suman al mes.</string>
+    <string name="suscripciones_total_al_mes">Total al mes</string>
+    <string name="suscripciones_todas">Todas</string>
+    <string name="suscripciones_mensuales">Mensuales</string>
+    <string name="suscripciones_anuales">Anuales</string>
+    <string name="suscripciones_de_mas_cara_a_mas_barata">De más cara a más barata</string>
+    <string name="suscripciones_ninguna_mensual">Ninguna se paga cada mes.</string>
+    <string name="suscripciones_ninguna_anual">Ninguna se paga una vez al año.</string>
+    <string name="suscripciones_empiezan_mas_adelante">Empiezan más adelante</string>
+    <string name="suscripciones_empieza_el">Empieza el %1$s</string>
+    <string name="suscripciones_mensual">Mensual</string>
+    <string name="suscripciones_anual">Anual</string>
+    <string name="suscripciones_dia">día %1$d</string>
+    <string name="suscripciones_sin_mas_cobros">Sin más cobros</string>
+    <string name="suscripciones_de_oferta">de oferta</string>
+    <string name="suscripciones_al_mes">al mes</string>
+    <plurals name="suscripciones_al_ano">
+        <item quantity="one">%1$s al año. Es %2$d.</item>
+        <item quantity="many">%1$s al año. Son %2$d.</item>
+        <item quantity="other">%1$s al año. Son %2$d.</item>
+    </plurals>
+
+    <!-- icono de un pago fijo -->
+    <string name="icono_icono">Icono</string>
+    <string name="icono_automatico">Automático</string>
+    <string name="icono_television">Televisión</string>
+    <string name="icono_musica">Música</string>
+    <string name="icono_gimnasio">Gimnasio</string>
+    <string name="icono_prensa">Prensa</string>
+    <string name="icono_nube">Nube</string>
+    <string name="icono_internet">Internet</string>
+    <string name="icono_casa">Casa</string>
+    <string name="icono_luz">Luz</string>
+    <string name="icono_agua">Agua</string>
+    <string name="icono_coche">Coche</string>
+    <string name="icono_transporte">Transporte</string>
+    <string name="icono_compra">Compra</string>
+    <string name="icono_comida">Comida</string>
+    <string name="icono_salud">Salud</string>
+    <string name="icono_seguro">Seguro</string>
+    <string name="icono_trabajo">Trabajo</string>
+    <string name="icono_regalo">Regalo</string>
+    <string name="icono_otro">Otro</string>
+    <string name="icono_actual">Icono actual</string>
+    <string name="icono_autobus">Autobús</string>
+    <string name="icono_avion">Avión</string>
+    <string name="icono_bandera">Bandera</string>
+    <string name="icono_carrito">Carrito</string>
+    <string name="icono_corazon">Corazón</string>
+    <string name="icono_cubiertos">Cubiertos</string>
+    <string name="icono_escudo">Escudo</string>
+    <string name="icono_etiqueta">Etiqueta</string>
+    <string name="icono_gotas">Gotas</string>
+    <string name="icono_maletin">Maletín</string>
+    <string name="icono_paraguas">Paraguas</string>
+    <string name="icono_periodico">Periódico</string>
+    <string name="icono_pesa">Pesa</string>
+    <string name="icono_rayo">Rayo</string>
+
     <!-- calendario -->
     <string name="calendario_inversion">Inversión</string>
     <string name="calendario_mes_anterior">Mes anterior</string>
@@ -1085,30 +1391,35 @@
     <string name="calendario_sin_pagos_este_dia">Sin pagos este día</string>
 
     <!-- dia_de_cobro -->
+    <string name="dia_de_cobro_cuando_cobras">¿Cuándo cobras?</string>
+    <string name="dia_de_cobro_el_dia">El día</string>
+    <string name="dia_de_cobro_primer_dia">Primer día</string>
+    <string name="dia_de_cobro_segundo_dia">Segundo día</string>
+    <string name="dia_de_cobro_el_presupuesto_va_de_un_cobro">Va de un cobro al día antes del siguiente. Si el mes no llega a ese día, cuenta el último. Solo lo ves tú.</string>
     <string name="dia_de_cobro_dia_de_cobro">Día de cobro</string>
-    <string name="dia_de_cobro_cobro">Cobro</string>
-    <string name="dia_de_cobro_el_dia">El día %1$s</string>
-    <string name="dia_de_cobro_primer_dia">Primer día: %1$s</string>
-    <string name="dia_de_cobro_segundo_dia">Segundo día: %1$s</string>
     <string name="dia_de_cobro_un_dia_que_cobraste">Un día que cobraste</string>
-    <string name="dia_de_cobro_el_presupuesto_va_de_un_cobro">El presupuesto va de un cobro al día antes del siguiente. Si cobras un día 31 y el mes es más corto, cuenta el último día. Sólo lo ves tú.</string>
     <string name="dia_de_cobro_periodo_de_hoy">Periodo de hoy</string>
     <string name="dia_de_cobro_del">Del</string>
     <string name="dia_de_cobro_al">Al</string>
 
     <!-- form_extra -->
+    <string name="form_extra_nombre">Nombre</string>
+    <string name="form_extra_limite">Límite</string>
+    <string name="form_extra_favorito">Favorito</string>
+    <string name="form_extra_que_cuenta">Qué cuenta</string>
+    <string name="form_extra_sin_elegir_cuenta_todo">Sin elegir, cuenta todo el gasto</string>
+    <plurals name="form_extra_elegidas">
+        <item quantity="one">%1$d elegida</item>
+        <item quantity="many">%1$d elegidas</item>
+        <item quantity="other">%1$d elegidas</item>
+    </plurals>
     <string name="form_extra_escribe_un_limite_por_ejemplo_800">Escribe un límite, por ejemplo 800,00.</string>
     <string name="form_extra_nuevo_presupuesto_extra">Nuevo presupuesto extra</string>
     <string name="form_extra_borrar">¿Borrar «%1$s»?</string>
     <string name="form_extra_los_movimientos_no_se_borran">Los movimientos no se borran.</string>
-    <string name="form_extra_nombre_p_ej_vacaciones">Nombre, p. ej. Vacaciones</string>
-    <string name="form_extra_limite_p_ej_800_00">Límite, p. ej. 800,00</string>
-    <string name="form_extra_favorito_sale_en_resumen">Favorito</string>
     <string name="form_extra_con_fecha_de_fin">Con fecha de fin</string>
     <string name="form_extra_desde">Desde</string>
     <string name="form_extra_hasta">Hasta</string>
-    <string name="form_extra_si_no_eliges_ninguna_cuenta_todo">Si no eliges ninguna, cuenta todo el gasto.</string>
-    <string name="form_extra_elegidas">%1$s elegidas.</string>
     <string name="form_extra_cuentas">Cuentas</string>
     <string name="form_extra_si_no_eliges_ninguna_cuentan_todas">Si no eliges ninguna, cuentan todas.</string>
     <string name="form_extra_borrar_presupuesto_extra">Borrar presupuesto extra</string>
@@ -1117,7 +1428,8 @@
     <string name="confirmar_cargo_escribe_el_importe_por_ejemplo_12">Escribe el importe, por ejemplo 12,99.</string>
     <string name="confirmar_cargo_elige_la_cuenta_del_cargo">Elige la cuenta del cargo.</string>
     <string name="confirmar_cargo_dia">Día</string>
-    <string name="confirmar_cargo_se_apunta_como_un_movimiento">Se apunta como un movimiento normal. Si el importe ha cambiado, pon el que te han cobrado de verdad.</string>
+    <string name="confirmar_cargo_confirmar_x">Confirmar «%1$s»</string>
+    <string name="confirmar_cargo_si_ha_cambiado">Si ha cambiado, pon lo que te han cobrado.</string>
 
     <!-- resumen_semanal -->
     <string name="resumen_semanal_resumen_semanal">Resumen semanal</string>
@@ -1129,7 +1441,6 @@
     <string name="resumen_semanal_no_hay_gastos_esta_semana">No hay gastos esta semana.</string>
     <string name="resumen_semanal_en_que_se_fue">En qué se fue</string>
     <string name="resumen_semanal_dia_a_dia">Día a día</string>
-    <string name="resumen_semanal_cuanto_mas_oscuro_mas_gastaste_ese">Cuanto más oscuro, más gastaste ese día. Las últimas 6 semanas.</string>
     <string name="resumen_semanal_lunes">Lunes</string>
     <string name="resumen_semanal_martes">Martes</string>
     <string name="resumen_semanal_miercoles">Miércoles</string>
@@ -1137,13 +1448,13 @@
     <string name="resumen_semanal_viernes">Viernes</string>
     <string name="resumen_semanal_sabado">Sábado</string>
     <string name="resumen_semanal_domingo">Domingo</string>
+    <string name="resumen_semanal_cuanto_mas_intenso">Cuanto más intenso, más gastaste ese día. Las últimas 6 semanas.</string>
 
     <!-- pendientes -->
-    <string name="pendientes_pendientes_de_confirmar">Pendientes de confirmar</string>
     <string name="pendientes_aun_no_cuentan_en_tus_saldos">Aún no cuentan en tus saldos ni en el presupuesto.</string>
     <string name="pendientes_no_se_ha_cobrado">No se ha cobrado</string>
-    <string name="pendientes_y_mas">Y %1$s más.</string>
-    <string name="pendientes_la_semana_pasada">La semana pasada · %1$s</string>
+    <string name="pendientes_nada_por_confirmar">Nada por confirmar</string>
+    <string name="pendientes_todo_al_dia">Cuando toque un pago fijo, saldrá aquí para que digas si se ha cobrado.</string>
 
     <!-- calculadora -->
     <string name="calculadora_la_cuenta_no_esta_completa">La cuenta no está completa</string>
@@ -1166,18 +1477,125 @@
     <string name="anadir_pago_detalle">Una vez o cada mes</string>
     <string name="anadir_suscripcion">Suscripción</string>
     <string name="anadir_suscripcion_detalle">Mensual o anual</string>
+    <string name="anadir_prestamo">Préstamo</string>
+    <string name="anadir_prestamo_detalle">Me deben o debo</string>
     <string name="anadir_meta">Meta</string>
     <string name="anadir_meta_detalle">Para ahorrar por tu cuenta</string>
+    <string name="anadir_junta">Junta</string>
+    <string name="anadir_junta_detalle">Bote común o por turnos</string>
+
+    <!-- juntas -->
+    <string name="juntas_juntas">Juntas</string>
+    <string name="juntas_tu">Tú</string>
+    <string name="juntas_crear">Crear junta</string>
+    <string name="juntas_nueva">Nueva junta</string>
+    <string name="juntas_editar">Editar junta</string>
+    <string name="juntas_no_llegan">No llegan tus juntas</string>
+    <string name="juntas_sin_juntas">Sin juntas todavía</string>
+    <string name="juntas_apunta_lo_que_pones">Apunta lo que pones en un bote común o por turnos.</string>
+    <string name="juntas_bote_comun">Bote común</string>
+    <string name="juntas_por_turnos">Por turnos</string>
+    <string name="juntas_bote_comun_detalle">Varias personas ahorran para un mismo objetivo.</string>
+    <string name="juntas_por_turnos_detalle">Cada uno pone lo mismo y cada vez cobra una persona.</string>
+    <string name="juntas_turno_leido">Turno %1$d, %2$s, %3$s</string>
+    <string name="juntas_turno_leido_ahora">Turno %1$d, %2$s, %3$s, ahora</string>
+    <string name="juntas_tu_parte">Tu parte</string>
+    <string name="juntas_tu_parte_cuanto">Tu parte: %1$s</string>
+    <string name="juntas_ya_esta_todo">Ya has puesto tu parte</string>
+    <string name="juntas_hoy">hoy</string>
+    <string name="juntas_el_dia">el %1$s</string>
+    <string name="juntas_proximo_aporte">Próximo aporte: %1$s %2$s</string>
+    <string name="juntas_proximo_aporte_sin_importe">Próximo aporte: %1$s</string>
+    <string name="juntas_aportar_cuanto">Aportar %1$s</string>
+    <string name="juntas_aportar_a">Aportar a %1$s</string>
+    <string name="juntas_tu_cobras_en">Tú cobras en %1$s</string>
+    <string name="juntas_tu_cobras_el">Tú cobras el %1$s</string>
+    <string name="juntas_este_mes_cobras_tu">Este mes cobras tú</string>
+    <string name="juntas_ahora_cobras_tu">Ahora cobras tú</string>
+    <string name="juntas_te_tocaba_cobrar">Te tocaba cobrar el %1$s</string>
+    <string name="juntas_ya_has_cobrado">Ya has cobrado</string>
+    <string name="juntas_el_dia_es_el_turno">%1$s. Es el turno %2$d de %3$d.</string>
+    <string name="juntas_recibido">Recibido: %1$s</string>
+    <string name="juntas_confirma">Confirma cuando tengas el dinero.</string>
+    <string name="juntas_ya_lo_he_recibido">Ya lo he recibido</string>
+    <string name="juntas_aun_no_me_ha_llegado">Aún no me ha llegado</string>
+    <string name="juntas_turnos">Turnos</string>
+    <string name="juntas_segun_tu_orden_mes">Según tu orden, este mes cobra %1$s.</string>
+    <string name="juntas_segun_tu_orden_ahora">Según tu orden, ahora cobra %1$s.</string>
+    <string name="juntas_segun_tu_orden_mes_tu">Según tu orden, este mes cobras tú.</string>
+    <string name="juntas_segun_tu_orden_ahora_tu">Según tu orden, ahora cobras tú.</string>
+    <string name="juntas_empieza_el">El primer turno es el %1$s.</string>
+    <string name="juntas_han_pasado_todos">Ya han pasado todos los turnos.</string>
+    <string name="juntas_cambiar_el_orden">Cambiar el orden</string>
+    <string name="juntas_tu_aporte_de">Tu aporte de %1$s</string>
+    <string name="juntas_tu_aporte_de_este_turno">Tu aporte de este turno</string>
+    <string name="juntas_hasta_el">Hasta el %1$s</string>
+    <string name="juntas_incluye_de_antes">Incluye %1$s de antes</string>
+    <string name="juntas_ultimo_aporte">Último aporte: %1$s</string>
+    <string name="juntas_aportado">Aportado</string>
+    <string name="juntas_atrasado">Atrasado</string>
+    <string name="juntas_tus_cuentas">Tus cuentas</string>
+    <string name="juntas_has_puesto_hasta_hoy">Has puesto hasta hoy</string>
+    <string name="juntas_te_falta_por_poner">Te falta por poner</string>
+    <string name="juntas_tus_aportes">Tus aportes</string>
+    <string name="juntas_borrar_este_aporte">Borrar este aporte</string>
+    <string name="juntas_aporte_borrado">Aporte de %1$s borrado</string>
+    <string name="juntas_tu_nota">Tu nota</string>
+    <string name="juntas_nota_vacia">Con quién es, fechas o lo que quieras recordar.</string>
+    <string name="juntas_editar_nota">Editar tu nota</string>
+    <string name="juntas_solo_la_ves_tu">Solo la ves tú.</string>
+    <string name="juntas_solo_lo_apunta">Save the Money no mueve el dinero: solo lo apunta.</string>
+    <string name="juntas_borrar_aviso">Se borran también sus aportes. No se puede deshacer.</string>
+    <string name="juntas_paso">Paso %1$d de %2$d</string>
+    <string name="juntas_seguir">Seguir</string>
+    <string name="juntas_como_sera">¿Cómo será?</string>
+    <string name="juntas_ejemplo_bote">Ejemplo de bote común</string>
+    <string name="juntas_ejemplo_bote_detalle">Un viaje entre 4 personas. Apuntas solo tu parte: 200,00\u00A0€. Vas sumando lo que pones hasta llegar.</string>
+    <string name="juntas_ejemplo_turnos">Ejemplo por turnos</string>
+    <string name="juntas_ejemplo_turnos_detalle">5 personas ponen 50,00\u00A0€ al mes. Cada mes una cobra 250,00\u00A0€. En 5 meses han cobrado todas.</string>
+    <string name="juntas_apunte_solo_tuyo">Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después.</string>
+    <string name="juntas_que_pones_tu">¿Qué pones tú?</string>
+    <string name="juntas_lo_que_pones_en_total">Lo que pones tú en total. No hace falta saber el resto.</string>
+    <string name="juntas_aporte_de_cada_persona">Aporte de cada persona</string>
+    <string name="juntas_cada_cuanto">Cada cuánto</string>
+    <string name="juntas_cada_cuanto_aportas">Cada cuánto aportas</string>
+    <string name="juntas_semana">Semana</string>
+    <string name="juntas_15_dias">15 días</string>
+    <string name="juntas_mes">Mes</string>
+    <string name="juntas_cuanto_pones_cada_vez">Cuánto pones cada vez lo eliges al aportar.</string>
+    <string name="juntas_primer_turno">Primer turno</string>
+    <string name="juntas_primer_aporte">Primer aporte</string>
+    <string name="juntas_cuantas_personas">Personas</string>
+    <string name="juntas_contigo_incluido">Contigo incluido</string>
+    <string name="juntas_contigo_incluido_opcional">Contigo incluido. Es opcional.</string>
+    <string name="juntas_sin_decir">Sin decir</string>
+    <string name="juntas_una_menos">Una persona menos</string>
+    <string name="juntas_una_mas">Una persona más</string>
+    <string name="juntas_cobra_cada_persona">Cobra cada persona</string>
+    <string name="juntas_pones_en_total">Pones en total</string>
+    <string name="juntas_ultimo_turno">Último turno</string>
+    <string name="juntas_persona_n">Persona %1$d</string>
+    <string name="juntas_quien_cobra_cuando">¿Quién cobra cuándo?</string>
+    <string name="juntas_usa_las_flechas">Usa las flechas para cambiar el orden. Toca un nombre para cambiarlo. Son notas tuyas: no se avisa a nadie.</string>
+    <string name="juntas_subir_a">Subir: %1$s</string>
+    <string name="juntas_bajar_a">Bajar: %1$s</string>
+    <string name="juntas_no_se_avisa">Es una nota tuya: no se le avisa.</string>
+    <plurals name="juntas_personas">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="many">%1$d personas</item>
+        <item quantity="other">%1$d personas</item>
+    </plurals>
 
     <!-- bloqueo -->
     <string name="bloqueo_desbloquea_save_the_money">Desbloquea Save the Money</string>
-    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege la pantalla, no los datos: tu hogar los sigue viendo en los suyos.</string>
+    <string name="bloqueo_solo_en_este_dispositivo_tapa_la">Sólo en este dispositivo. Tapa la app en las apps recientes y no deja hacer capturas de pantalla. Protege esta pantalla. Tus datos siguen en tus otros dispositivos.</string>
     <string name="bloqueo_save_the_money_esta_bloqueada">Save the Money está bloqueada</string>
     <string name="bloqueo_desbloquear">Desbloquear</string>
     <string name="bloqueo_seguridad">Seguridad</string>
     <string name="bloqueo_pedir_huella_cara_o_codigo">Pedir huella, cara o código</string>
     <string name="bloqueo_al_abrir_y_al_volver_tras">Al abrir y al volver tras más de un minuto</string>
     <string name="bloqueo_configura_un_bloqueo_de_pantalla">Configura un bloqueo de pantalla en el dispositivo para usarlo</string>
+    <string name="bloqueo_bloqueo">Bloqueo</string>
 
     <!-- avisos -->
     <string name="avisos_canal">Avisos</string>
@@ -1228,6 +1646,14 @@
     <string name="score_tramo_bueno">Bueno</string>
     <string name="score_tramo_regular">Regular</string>
     <string name="score_tramo_mejorable">Mejorable</string>
+    <string name="score_apunta_el_que_te_da">Apunta el que te da tu banco</string>
+    <string name="score_evolucion">Evolución</string>
+    <string name="score_lo_apuntas_tu_a_mano">Lo apuntas tú a mano y solo lo ves tú. Los tramos son orientativos.</string>
+    <string name="score_sin_score_todavia">Sin score todavía</string>
+    <string name="score_no_llega">No llega tu score</string>
+    <string name="score_tu_score">Tu score</string>
+    <string name="score_de_maximo">de %1$d</string>
+    <string name="score_borrar_el_del">Borrar el score %1$d del %2$s</string>
 
     <!-- informe_tipo -->
     <string name="informe_tipo_gastos">Gastos</string>
@@ -1317,10 +1743,110 @@
     <string name="agrupar_por_etiqueta">Por etiqueta</string>
     <string name="agrupar_por_beneficiario">Por beneficiario</string>
 
+    <!-- Comparar -->
+    <string name="comparar_comparar">Comparar</string>
+    <string name="comparar_los_dos">Los dos</string>
+    <string name="comparar_mes">Mes</string>
+    <string name="comparar_trimestre">Trimestre</string>
+    <string name="comparar_ano">Año</string>
+    <string name="comparar_mas">%1$s más</string>
+    <string name="comparar_menos">%1$s menos</string>
+    <string name="comparar_igual">Igual</string>
+    <string name="comparar_lo_mismo">Lo mismo</string>
+    <string name="comparar_casi_lo_mismo">Casi lo mismo</string>
+    <string name="comparar_casi_igual">Casi igual</string>
+    <string name="comparar_porcentaje">%1$d %%</string>
+    <string name="comparar_en">en %1$s</string>
+    <string name="comparar_que_en">que en %1$s</string>
+    <string name="comparar_en_estos_3_meses">en estos 3 meses</string>
+    <string name="comparar_que_en_los_3_anteriores">que en los 3 meses anteriores</string>
+    <string name="comparar_este_mes">este mes</string>
+    <string name="comparar_el_mes_anterior">el mes anterior</string>
+    <string name="comparar_aun_no_hay_gastos">Aún no hay gastos</string>
+    <string name="comparar_aun_no_hay_ingresos">Aún no hay ingresos</string>
+    <string name="comparar_aun_no_hay_movimientos">Aún no hay movimientos</string>
+    <string name="comparar_cada_mes_entra_mas">Cada mes entra más de lo que sale</string>
+    <string name="comparar_cada_mes_sale_mas">Cada mes sale más de lo que entra</string>
+    <string name="comparar_entra_mas">%1$s entra más de lo que sale</string>
+    <string name="comparar_sale_mas">%1$s sale más de lo que entra</string>
+    <string name="comparar_entra_lo_mismo">%1$s entra lo mismo que sale</string>
+    <string name="comparar_de_cada_mes">Del %1$d al %2$d de cada mes</string>
+    <string name="comparar_el_dia_de_cada_mes">El día %1$d de cada mes</string>
+    <string name="comparar_de_cada_ano">%1$s de cada año</string>
+    <string name="comparar_del_al_mismo_mes">Del %1$d al %2$s</string>
+    <string name="comparar_del_al">Del %1$s al %2$s</string>
+    <string name="comparar_el">El %1$s</string>
+    <string name="comparar_el_dia">El día %1$d</string>
+    <string name="comparar_del_al_dias">Del %1$d al %2$d</string>
+    <string name="comparar_de_a">De %1$s a %2$s</string>
+    <string name="comparar_y">%1$s y %2$s</string>
+    <string name="comparar_dos_cifras">%1$s: %2$s y %3$s.</string>
+    <string name="comparar_las_dos_veces">%1$s: %2$s las dos veces.</string>
+    <string name="comparar_va_por_el_dia">%1$s va por el día %2$d.</string>
+    <string name="comparar_hasta_el_dia">%1$s, hasta el día %2$d</string>
+    <string name="comparar_primer_mes">Primer mes</string>
+    <string name="comparar_segundo_mes">Segundo mes</string>
+    <string name="comparar_tercer_mes">Tercer mes</string>
+    <string name="comparar_datos_empiezan">Tus datos empiezan el %1$s.</string>
+    <string name="comparar_datos_empiezan_sin_comparar">Tus datos empiezan el %1$s: aún no se puede comparar.</string>
+    <string name="comparar_aun_no_ha_llegado">Aún no ha llegado</string>
+    <string name="comparar_leido_por_venir">%1$s: aún no ha llegado</string>
+    <string name="comparar_de_ingresos">de ingresos</string>
+    <string name="comparar_de_gastos">de gastos</string>
+    <string name="comparar_diferencia">Diferencia</string>
+    <string name="comparar_donde_cambia">Dónde cambia</string>
+    <string name="comparar_no_llega">No llega la comparación</string>
+    <string name="comparar_aun_no_hay">Aún no hay qué comparar</string>
+    <string name="comparar_falta_un_mes">Hace falta un mes completo de gastos.</string>
+    <string name="comparar_anadir_gasto">Añadir gasto</string>
+    <string name="comparar_compartir">Compartir la comparación</string>
+    <string name="comparar_compartido_titulo">Comparar · %1$s</string>
+    <string name="comparar_compartido_cambio">%1$s: %2$s (%3$s)</string>
+    <string name="comparar_compartido_grupo">%1$s: ingresos %2$s, gastos %3$s</string>
+    <string name="comparar_compartido_diferencia">Diferencia: %1$s</string>
+    <plurals name="comparar_llevas_dias">
+        <item quantity="one">Hace falta un mes completo de gastos. Llevas %1$d día.</item>
+        <item quantity="many">Hace falta un mes completo de gastos. Llevas %1$d días.</item>
+        <item quantity="other">Hace falta un mes completo de gastos. Llevas %1$d días.</item>
+    </plurals>
+    <plurals name="comparar_otras">
+        <item quantity="one">Otra categoría</item>
+        <item quantity="many">Otras %1$d categorías</item>
+        <item quantity="other">Otras %1$d categorías</item>
+    </plurals>
+
     <!-- Panel de inicio -->
     <string name="panel_saldo_total">Saldo total</string>
     <string name="panel_saldo_total_detalle">Tus cuentas y lo del mes</string>
     <string name="panel_pagos_detalle">Mes, semana o próximo pago</string>
+    <string name="panel_prestado_detalle">Me deben y debo</string>
+    <string name="panel_apunta_lo_que_prestes">Apunta lo que prestes.</string>
+    <string name="panel_apuntar">Apuntar</string>
+    <string name="panel_suscripciones_detalle">Por precio</string>
+    <string name="panel_anade_una_y_veras_el_total">Añade una y verás el total.</string>
+    <string name="panel_la_mas_cara">La más cara</string>
+    <plurals name="panel_al_mes_son">
+        <item quantity="one">al mes · es %1$d</item>
+        <item quantity="many">al mes · son %1$d</item>
+        <item quantity="other">al mes · son %1$d</item>
+    </plurals>
+    <string name="panel_comparar_detalle">Este mes y el anterior</string>
+    <string name="panel_comparar_gasto">Gasto</string>
+    <string name="panel_comparar_por_semana">Gasto por semana</string>
+    <string name="panel_ahorro_detalle">Metas y juntas</string>
+    <string name="panel_junta_bote">Junta, bote común</string>
+    <string name="panel_junta_bote_detalle">Tu parte y lo que queda</string>
+    <string name="panel_junta_turnos">Junta por turnos</string>
+    <string name="panel_junta_turnos_detalle">A quién le toca y cuándo cobras</string>
+    <string name="panel_pon_un_objetivo">Pon un objetivo.</string>
+    <string name="panel_apunta_lo_que_pones">Apunta lo que pones.</string>
+    <string name="panel_puesto_de">%1$s de %2$s</string>
+    <string name="panel_junta_de">Junta · %1$s</string>
+    <string name="panel_has_puesto">Has puesto %1$s</string>
+    <string name="panel_tu_parte_de">tu parte, de %1$s</string>
+    <string name="panel_te_quedan_de">Te quedan %1$s de %2$s</string>
+    <string name="panel_ultimo_aporte">Tu último aporte: %1$s el %2$s</string>
+    <string name="panel_turno_de">Turno %1$d de %2$d.</string>
     <string name="panel_presupuesto_detalle">Lo que queda</string>
     <string name="panel_tarjetas_detalle">Gasto y próximo cargo</string>
     <string name="panel_abrir">Abrir</string>

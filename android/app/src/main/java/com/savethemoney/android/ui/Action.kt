@@ -2,6 +2,7 @@ package com.savethemoney.android.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,9 +15,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.reflect.KMutableProperty0
+
+/** Lo que se ve el ✓ de un botón antes de cerrar la pantalla. */
+private const val HECHO_MS = 340L
+
+/** Cuántas veces no se ha podido guardar por un campo. Cada una vuelve a llevar hasta él, aunque sea el mismo que la anterior. */
+internal var fallosDeCampo by mutableIntStateOf(0)
+    private set
 
 /** Acción de un botón contra el servidor: una a la vez, con el mensaje de error listo para mostrar. */
 class Action(private val scope: CoroutineScope) {
@@ -24,27 +33,108 @@ class Action(private val scope: CoroutineScope) {
         private set
     var error by mutableStateOf<String?>(null)
 
+    /** El campo que hay que corregir, si el [error] es de uno. */
+    var campo by mutableStateOf<String?>(null)
+        private set
+
+    /** Cuántas veces ha fallado. */
+    var fallos by mutableIntStateOf(0)
+        private set
+
+    /** Ya está guardado: el botón lo enseña antes de cerrar. */
+    var hecho by mutableStateOf(false)
+        private set
+
+    /** Si el último fallo no es de lo escrito: repetir lo mismo puede salir bien. */
+    var repetible by mutableStateOf(false)
+        private set
+
+    /** Se ha guardado con «Hecho», en el teclado: el botón que lo hace también lo enseña, como si se hubiera tocado. */
+    internal var porTecla by mutableStateOf(false)
+    private var cierra = false
+    private var ultimo: (suspend () -> Unit)? = null
+
+    /** El error que no es de ningún campo: va encima del botón. */
+    val fallo: String? get() = error.takeIf { campo == null }
+
     fun run(block: suspend () -> Unit) {
         if (busy) return
         // Antes de lanzar: dos toques seguidos llegan antes de que empiece la corrutina.
         busy = true
         error = null
+        campo = null
+        hecho = false
+        cierra = false
+        ultimo = block
         scope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppError) {
-                error = e.message
+                falla(e)
             } catch (e: Exception) {
                 // Los fallos del servidor ya los registra `mapped`; este no viene de ahí (ORC-72).
                 registrarError("Action.run", e)
-                error = AppError.Unknown("app").message
+                falla(AppError.Unknown("app"))
             } finally {
                 busy = false
+                // Si se está cerrando, el botón se va con su ✓.
+                if (!cierra) hecho = false
             }
         }
     }
+
+    /** «Hecho» en el teclado: lo mismo que tocar el botón de [guarda]. */
+    fun conTecla(guarda: () -> Unit) {
+        if (busy) return
+        guarda()
+        porTecla = busy
+    }
+
+    private fun falla(e: AppError) {
+        campo = (e as? AppError.InvalidInput)?.campo
+        repetible = e is AppError.Network || e is AppError.Unknown
+        fallos++
+        if (campo != null) fallosDeCampo++
+        error = e.message
+    }
+
+    /** «Reintentar»: lo último, otra vez. */
+    fun repite() {
+        ultimo?.let(::run)
+    }
+
+    /** Ya está guardado: deja ver el ✓ antes de cerrar la hoja o la pantalla del botón, que se va con él puesto. */
+    suspend fun yaEsta() {
+        cierra = true
+        hecho = true
+        delay(HECHO_MS)
+    }
+
+    /** Lo último de un formulario guardado: deja ver el ✓ y vuelve atrás, o hace [luego], salvo que ya se haya salido. */
+    suspend fun cierra(nav: Nav, luego: () -> Unit = nav::back) {
+        val aqui = nav.stack
+        yaEsta()
+        if (nav.stack === aqui) luego()
+    }
+}
+
+/** Hace [guarda] y vuelve atrás, o hace [luego], salvo que mientras tanto ya se haya salido. */
+suspend fun Nav.trasGuardar(guarda: suspend () -> Unit, luego: () -> Unit = ::back) {
+    val aqui = stack
+    guarda()
+    if (stack === aqui) luego()
+}
+
+/** Lo escrito no vale: no se guarda y se dice en su [campo], si es de uno. */
+fun noVale(texto: String, campo: String? = null): Nothing = throw AppError.InvalidInput(texto, campo)
+
+/** Lo que le falta al campo [campo], que ahora tiene [valor], para poder guardar. Se quita al escribir en él. */
+@Composable
+fun Action.falta(campo: String, valor: Any?): String? {
+    val alFallar = remember(fallos) { valor }
+    return error?.takeIf { this.campo == campo && valor == alFallar }
 }
 
 /**
@@ -78,6 +168,15 @@ suspend fun <T> guardarYRecargar(reload: suspend () -> Unit, write: suspend () -
     }
     reload()
     return saved
+}
+
+/** Lo que da una lectura o por qué ha fallado. Si se cancela, no es un fallo: `runCatching` lo daría por uno. */
+suspend fun <T> resultado(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
 }
 
 /** Padre de las escrituras en marcha: no es de ninguna pantalla, así que salir de una no las cancela. */

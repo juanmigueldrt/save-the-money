@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MonthlyBills
+import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.RecurringKind
 import java.io.File
 import java.time.LocalDate
@@ -47,6 +48,7 @@ fun escribirPdfPagos(bills: MonthlyBills, hogar: String, hoy: LocalDate, destino
     val titulo = TextPaint(texto).apply { typeface = Typeface.DEFAULT_BOLD; textSize = 24f }
     val linea = Paint().apply { color = Color.rgb(0xE0, 0xE0, 0xE0); strokeWidth = 0.5f }
     val caja = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gris; style = Paint.Style.STROKE; strokeWidth = 1f }
+    val marca = Paint(caja).apply { color = tinta; strokeWidth = 1.5f }
     val columnas = floatArrayOf(margen, 150f, 345f)
     val derecha = 505f
     val pagado = ancho - margen
@@ -93,6 +95,10 @@ fun escribirPdfPagos(bills: MonthlyBills, hogar: String, hoy: LocalDate, destino
                 drawText(corta(l.accountName ?: "", derecha - columnas[2] - 76), columnas[2], y, texto)
                 drawText(Money.format(l.amount, options = Money.Display.Standard), derecha, y, derechaTexto)
                 drawRect(pagado - 22, y - 10, pagado - 10, y + 2, caja)
+                if (l.status == PaymentStatus.Paid) {
+                    drawLine(pagado - 20, y - 4, pagado - 17, y - 1, marca)
+                    drawLine(pagado - 17, y - 1, pagado - 12, y - 8, marca)
+                }
             }
             y += 10f
         }

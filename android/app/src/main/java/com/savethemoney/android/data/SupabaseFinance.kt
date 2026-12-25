@@ -64,6 +64,25 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateAccount(account), ACCOUNT).decodeSingle()
     }
 
+    override suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account = backend.mapped {
+        client.saved(RpcEscrituras.setBalanceIncludes(account, includes), ACCOUNT).decodeSingle()
+    }
+
+    override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) = backend.mapped {
+        val deleted = client.from(table.table).delete {
+            select(Columns.raw("id"))
+            filter {
+                eq("id", id)
+                eq("updated_at", seen)
+            }
+        }.decodeList<JsonObject>()
+        if (deleted.isEmpty()) {
+            // O ya no está, y entonces está hecho, o es otra versión.
+            val left = client.from(table.table).select(Columns.raw("id")) { filter { eq("id", id) } }.decodeList<JsonObject>()
+            if (left.isNotEmpty()) throw AppError.MovementChanged
+        }
+    }
+
     override suspend fun deleteAccount(accountId: String) = backend.mapped {
         client.from("accounts").delete { filter { eq("id", accountId) } }
         Unit
@@ -353,6 +372,50 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.from("dashboards").delete { filter { eq("id", id) } }
     }
 
+    override suspend fun loans(householdId: String): List<Loan> = allRows("loans", LOAN, householdId, "lent_on")
+
+    override suspend fun createLoan(loan: Loan): Loan = backend.mapped {
+        loan.issue?.let(::fail)
+        client.saved(RpcEscrituras.createLoan(loan), LOAN).decodeSingle()
+    }
+
+    override suspend fun updateLoan(loan: Loan): Loan = backend.mapped {
+        loan.issue?.let(::fail)
+        client.saved(RpcEscrituras.updateLoan(loan), LOAN).decodeSingle()
+    }
+
+    override suspend fun deleteLoan(id: String) = backend.mapped<Unit> {
+        client.from("loans").delete { filter { eq("id", id) } }
+    }
+
+    override suspend fun savingsCircles(householdId: String): List<SavingsCircle> = allRows("savings_circles", CIRCLE, householdId, "name")
+
+    override suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle = backend.mapped {
+        circle.issue?.let(::fail)
+        client.saved(RpcEscrituras.createSavingsCircle(circle), CIRCLE).decodeSingle()
+    }
+
+    override suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle = backend.mapped {
+        circle.issue?.let(::fail)
+        client.saved(RpcEscrituras.updateSavingsCircle(circle), CIRCLE).decodeSingle()
+    }
+
+    override suspend fun deleteSavingsCircle(id: String) = backend.mapped<Unit> {
+        client.from("savings_circles").delete { filter { eq("id", id) } }
+    }
+
+    override suspend fun circleContributions(householdId: String): List<CircleContribution> =
+        allRows("savings_circle_contributions", CIRCLE_CONTRIBUTION, householdId, "made_on")
+
+    override suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution = backend.mapped {
+        contribution.issue?.let(::fail)
+        client.saved(RpcEscrituras.createCircleContribution(contribution), CIRCLE_CONTRIBUTION).decodeSingle()
+    }
+
+    override suspend fun deleteCircleContribution(id: String) = backend.mapped<Unit> {
+        client.from("savings_circle_contributions").delete { filter { eq("id", id) } }
+    }
+
     override suspend fun resetHousehold(householdId: String) = backend.mapped<Unit> {
         client.postgrest.rpc("reset_household", buildJsonObject { put("target_household", householdId) })
     }
@@ -418,9 +481,26 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
         client.saved(RpcEscrituras.updateRecurring(series), SERIES).decodeSingle()
     }
 
+    override suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries = backend.mapped {
+        client.saved(RpcEscrituras.setRecurringIcon(series, icon), SERIES).decodeSingle()
+    }
+
     override suspend fun deleteRecurring(seriesId: String) = backend.mapped {
         client.from("recurring_series").delete { filter { eq("id", seriesId) } }
         Unit
+    }
+
+    @OptIn(SupabaseExperimental::class)
+    override suspend fun hasMovementsBefore(householdId: String, day: LocalDate, transferCategoryIds: Set<String>): Boolean = backend.mapped {
+        client.from("transactions").select(Columns.raw(MOVEMENT)) {
+            filter {
+                eq("household_id", householdId)
+                eq("excluded", false)
+                lt("booked_on", day.toString())
+            }
+            params["or"] = listOf("(${countedMovementFilter(transferCategoryIds)})")
+            limit(1)
+        }.decodeList<Movement>().isNotEmpty()
     }
 
     // Cargos pendientes: de quien los crea; se borran con su serie (on delete cascade).
@@ -686,16 +766,19 @@ class SupabaseFinance(private val backend: SupabaseBackend) : FinanceService {
     }
 
     private companion object {
-        const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,updated_at"
+        const val SERIES = "id,household_id,name,kind,amount_minor,account_id,category_id,every,unit,starts_on,ends_on,remind_days_before,archived_at,intro_amount_minor,intro_charges,creates_pending,pending_from,icon,updated_at"
         const val CHARGE = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
         const val GOAL = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
         const val CONTRIBUTION = "id,household_id,goal_id,amount_minor,made_on,note,created_by"
         const val BUDGET = "household_id,month,ends_on,expected_income_minor,needs_pct,wants_pct,savings_pct,carry_over,warn_pct,budget_lines(category_id,limit_minor)"
         const val DASHBOARD = "id,household_id,name,position,updated_at"
+        const val LOAN = "id,household_id,direction,person,amount_minor,lent_on,due_on,remind,settled_on,note,updated_at"
+        const val CIRCLE = "id,household_id,name,kind,cadence,starts_on,my_target_minor,people,contribution_minor,turns,my_turn,payout_received_on,note,archived_at,updated_at"
+        const val CIRCLE_CONTRIBUTION = "id,household_id,circle_id,amount_minor,made_on"
         const val EXTRA = "id,household_id,name,limit_minor,starts_on,ends_on,category_ids,account_ids,is_favorite,updated_at"
-        const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
+        const val ACCOUNT = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,balance_includes,created_at,updated_at"
         const val CATEGORY = "id,household_id,name,kind,budget_group,icon,updated_at"
-        const val MOVEMENT = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id"
+        const val MOVEMENT = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id,trade_id"
 
         const val MOVEMENT_AMOUNT = "id,account_id,booked_on,amount_minor"
 
@@ -708,7 +791,7 @@ private const val CARD = "account_id,household_id,credit_limit_minor,statement_d
     "fixed_payment_minor,min_payment_percent,min_payment_minor,revolving_rate,installment_rate,pay_from_account_id,remind_days_before,alert_percent,updated_at"
 private const val HOLDING = "id,household_id,name,symbol,kind,asset_class,currency,account_id,owner_id,price,price_on,fee_rate,note,archived_at,updated_at"
 private const val PRICE = "id,household_id,holding_id,priced_on,price"
-private const val TRADE = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note"
+private const val TRADE = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note,updated_at"
 private const val PLAN = "id,household_id,holding_id,account_id,amount_minor,every,unit,starts_on,ends_on,expected_annual_return,remind_days_before,paused_at,archived_at,updated_at"
 private const val SCORE = "id,score,max_score,provider,recorded_on,note"
 private const val INSTALLMENT = "id,household_id,account_id,transaction_id,months,rate,updated_at"
@@ -861,6 +944,16 @@ internal fun movementSearchFilter(search: MovementSearch): String {
         parts += if (search.signedAmount) "amount_minor.eq.$amount" else "amount_minor.in.(${abs(amount)},${-abs(amount)})"
     }
     return parts.joinToString(",")
+}
+
+/**
+ * Lo que va dentro de `or=(…)` para dejar solo lo que cuenta en los informes: lo que tiene una categoría que no es de
+ * transferencia y lo que no tiene ninguna, salvo las transferencias enlazadas. Lo sin categoría va aparte porque un
+ * `not.in` descarta los nulos.
+ */
+internal fun countedMovementFilter(transferCategoryIds: Set<String>): String {
+    val categorized = if (transferCategoryIds.isEmpty()) "category_id.not.is.null" else "category_id.not.in.(${transferCategoryIds.map { it.lowercase() }.sorted().joinToString(",")})"
+    return "and(category_id.is.null,transfer_id.is.null),$categorized"
 }
 
 /**

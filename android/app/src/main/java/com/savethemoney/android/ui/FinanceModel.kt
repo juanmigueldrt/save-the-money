@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.savethemoney.android.R
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.data.Account
@@ -10,17 +11,25 @@ import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.BalanceAdjustment
+import com.savethemoney.android.data.Comparison
+import com.savethemoney.android.data.ComparisonSpan
 import com.savethemoney.android.data.MovementFilter
 import com.savethemoney.android.data.BudgetCategory
+import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.CardPurchase
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.FinanceService
+import com.savethemoney.android.data.Goal
+import com.savethemoney.android.data.Holding
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.ImportResult
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.MovementSearch
 import com.savethemoney.android.data.MovementTags
+import com.savethemoney.android.data.InvestmentBalance
+import com.savethemoney.android.data.InvestmentPlan
+import com.savethemoney.android.data.InvestmentTrade
 import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthPoint
 import com.savethemoney.android.data.Payee
@@ -37,8 +46,17 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.Collator
 import com.savethemoney.android.data.MovementsCsv
+import com.savethemoney.android.data.RecurringKind
+import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.SavingsCircle
+import com.savethemoney.android.data.TradeCash
+import com.savethemoney.android.ui.movimiento.Guardado
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Lo que trae escrito la pantalla 07 (sale de su ruta): un movimiento a editar, una cuenta preelegida o una transferencia. */
 data class MovementForm(
@@ -46,14 +64,12 @@ data class MovementForm(
     val accountId: String? = null,
     val transfer: Boolean = false,
     val toAccountId: String? = null,
-    val amountMinor: Long? = null,
-    val description: String = "",
 )
 
 /** Cuentas, saldos, categorías y movimientos del hogar abierto (FinanceModel de iOS). */
 class FinanceModel(
     household: Household,
-    private val service: FinanceService,
+    internal val service: FinanceService,
     val today: () -> LocalDate = LocalDate::now,
     notifier: Notifier = NoNotifier,
     openPanel: OpenPanel = OpenPanel(),
@@ -67,6 +83,11 @@ class FinanceModel(
     val tracking = TrackingModel(household, service, today)
     val investments = InvestmentModel(household, service, notifier, today)
     val dashboards = DashboardModel(household, service, openPanel)
+    val loans = LoanModel(household, service, notifier, today)
+    val circles = CircleModel(household, service, today)
+
+    /** «Deshacer» de lo último que se ha guardado en este hogar. */
+    val deshacer = Deshacer()
 
     var accounts by mutableStateOf(emptyList<Account>())
         private set
@@ -108,14 +129,14 @@ class FinanceModel(
     /** Hay una carga completa en marcha. */
     val isLoading: Boolean get() = loads > 0
 
-    /** Lo que se acaba de borrar en la lista, para poder deshacerlo. */
-    var lastDeleted by mutableStateOf<Movement?>(null)
-
     /**
      * El último movimiento que se tocó, tal cual salía en su lista: la de una cuenta puede traer movimientos que no están en
      * [recent]. Qué movimiento abrir lo dice la ruta; esto solo guarda sus datos (ver [movement]).
      */
     var tappedMovement by mutableStateOf<Movement?>(null)
+
+    /** El archivo del banco que se está importando, mientras su pantalla esté abierta. Aquí para que siga al girar el móvil. */
+    var importacion: ImportacionCsv? = null
 
     val activeAccounts: List<Account> get() = accounts.filter { !it.isArchived }
     val archivedAccounts: List<Account> get() = accounts.filter { it.isArchived }
@@ -134,6 +155,13 @@ class FinanceModel(
 
     /** Las cuentas que suman en [totalBalance], con su saldo. */
     val countedAccounts: List<Pair<Account, Long>> get() = NetWorth.inAccounts(accounts, balances, investments.holdings, investments.trades)
+
+    /** Las cuentas de inversión de las que falta saber si su saldo ya incluye la cartera. Ninguna hasta que llegan los activos. */
+    val unansweredAccounts: List<Account> get() =
+        if (loadedAt == null || !investments.isLoaded) emptyList() else NetWorth.unanswered(accounts, investments.holdings, investments.trades)
+
+    /** Si el saldo de [account] suma en el patrimonio ([NetWorth.counts]). */
+    fun counts(account: Account): Boolean = NetWorth.counts(account, accounts, investments.holdings, investments.trades)
 
     /** El movimiento [id], con lo último de [recent] o de la lista si está ahí; nunca otro. Nulo si no está cargado o se borró. */
     fun movement(id: String): Movement? =
@@ -171,8 +199,10 @@ class FinanceModel(
 
     /** Nunca lanza: si falla, se quedan los datos que había y [error] dice por qué. */
     suspend fun load() = coroutineScope {
-        // Aparte: que falten los paneles no toca los datos, ni al revés.
+        // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
         launch { dashboards.load() }
+        launch { loans.load() }
+        launch { circles.load() }
         loadData()
     }
 
@@ -210,6 +240,33 @@ class FinanceModel(
         } finally {
             loads--
         }
+    }
+
+    /**
+     * Lo que compara Comparar. El panel y «Más» lo piden cada vez que se abren: solo se vuelve a leer cuando cambian los
+     * movimientos o las categorías de transferencia, se recarga todo o pasa el día. Con [siempre], se lee sin mirar.
+     */
+    suspend fun loadComparison(siempre: Boolean = false) {
+        val transferencias = categories.filter { it.kind == CategoryKind.Transfer }.mapTo(mutableSetOf()) { it.id }
+        tracking.loadComparison(transferencias, listOf(recent, loadedAt, today(), transferencias), siempre)
+    }
+
+    private val comparisons = mutableMapOf<ComparisonSpan, Pair<List<Any>, Comparison>>()
+
+    /** La comparación de ese tramo. Recorre todos los movimientos: solo se rehace si cambia algo de lo que depende. */
+    fun comparison(span: ComparisonSpan): Comparison {
+        val from = listOf(tracking.reportMovements, categories, today(), household.monthStartDay, tracking.hasOlderMovements)
+        comparisons[span]?.let { (key, saved) -> if (key == from) return saved }
+        return Comparison(tracking.reportMovements, categories, today(), span, household.monthStartDay, tracking.hasOlderMovements)
+            .also { comparisons[span] = from to it }
+    }
+
+    /** Vuelve a escribir los avisos con lo ya cargado. Lo que no ha llegado no se toca: sus avisos se perderían. */
+    fun reschedule() {
+        if (planning.seriesLoaded) planning.reschedule()
+        if (cards.isLoaded) cards.reschedule()
+        if (investments.isLoaded) investments.reschedule()
+        if (loans.isLoaded) loans.reschedule()
     }
 
     /** Los últimos movimientos de la cuenta, para su gráfico. */
@@ -291,28 +348,101 @@ class FinanceModel(
     // Escrituras: cada una corre como [escritura], así que termina (y recarga) aunque se salga de la pantalla.
 
     /** Una escritura falló cuando su pantalla ya no estaba: el aviso sale en el error del modelo. */
-    private fun sinPantalla(e: Exception) {
+    internal fun sinPantalla(e: Exception) {
         turns.changed(::error, (e as? AppError)?.message ?: AppError.Unknown("app").message)
     }
 
-    suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id) } }
-    suspend fun updateAccount(account: Account): Unit = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.updateAccount(account) } }
+    suspend fun createAccount(draft: AccountDraft): Account = escritura(::sinPantalla) { guardarYRecargar(::reloadAccounts) { service.createAccount(draft, household.id).also { Guardado.apunta(it.id) } } }
+    suspend fun updateAccount(account: Account): Account = escritura(::sinPantalla) {
+        val saved = guardarYRecargar(::reloadAccounts) {
+            // Se ve ya, aunque falle la recarga.
+            service.updateAccount(account).also { nueva -> turns.changed(::accounts, accounts.map { if (it.id == nueva.id) nueva else it }) }
+        }
+        Guardado.apunta(saved.id)
+        saved
+    }
+
+    /** Archiva [account], o la recupera si ya lo estaba, con «Deshacer». */
+    suspend fun cambiaArchivado(account: Account): Unit = escritura(::sinPantalla) {
+        val texto = if (account.isArchived) R.string.deshacer_cuenta_recuperada else if (account.kind == AccountKind.CreditCard) R.string.deshacer_tarjeta_archivada else R.string.deshacer_cuenta_archivada
+        deshacer.archiva(account, texto, { account(account.id) }, { it.archivedAt }, { it.updatedAt }) { a, fecha -> updateAccount(a.copy(archivedAt = fecha)) }
+    }
+
+    suspend fun cambiaArchivado(series: RecurringSeries): Unit = escritura(::sinPantalla) {
+        val texto = if (series.isArchived) R.string.deshacer_pago_recuperado else R.string.deshacer_pago_archivado
+        val lee = { planning.series.firstOrNull { it.id == series.id } }
+        deshacer.archiva(series, texto, lee, { it.archivedAt }, { it.updatedAt }) { s, fecha ->
+            planning.save(s.copy(archivedAt = fecha))
+            lee() ?: s
+        }
+    }
+
+    suspend fun cambiaArchivado(goal: Goal): Unit = escritura(::sinPantalla) {
+        val texto = if (goal.isArchived) R.string.deshacer_meta_recuperada else R.string.deshacer_meta_archivada
+        val lee = { planning.goal(goal.id) }
+        deshacer.archiva(goal, texto, lee, { it.archivedAt }, { it.updatedAt }) { g, fecha ->
+            planning.save(g.copy(archivedAt = fecha))
+            lee() ?: g
+        }
+    }
+
+    suspend fun cambiaArchivado(circle: SavingsCircle): Unit = escritura(::sinPantalla) {
+        val texto = if (circle.isArchived) R.string.deshacer_junta_recuperada else R.string.deshacer_junta_archivada
+        deshacer.archiva(circle, texto, { circles.circle(circle.id) }, { it.archivedAt }, { it.updatedAt }) { c, fecha -> circles.save(c.copy(archivedAt = fecha)) }
+    }
+
+    suspend fun cambiaArchivado(holding: Holding): Unit = escritura(::sinPantalla) {
+        val texto = if (holding.isArchived) R.string.deshacer_inversion_recuperada else R.string.deshacer_inversion_archivada
+        deshacer.archiva(holding, texto, { investments.holdings.firstOrNull { it.id == holding.id } }, { it.archivedAt }, { it.updatedAt }) { h, fecha ->
+            investments.save(h.copy(archivedAt = fecha))
+        }
+    }
+
+    /**
+     * Guarda qué incluye el saldo de [account] (nulo: sin contestar) y da la cuenta guardada. Si falla pero al recargar ya
+     * está como se pedía, no es un fallo: se guardó y se perdió la respuesta.
+     */
+    suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account = escritura(::sinPantalla) {
+        try {
+            guardarYRecargar(::reloadAccounts) { service.setBalanceIncludes(account, includes) }
+        } catch (e: AppError) {
+            account(account.id)?.takeIf { it.updatedAt != account.updatedAt && it.investmentBalance == includes } ?: throw e
+        }
+    }
+
     suspend fun deleteAccount(account: Account): Unit = escritura(::sinPantalla) {
         service.deleteAccount(account.id)
-        reloadAll()
+        // Sus movimientos caen con ella, y los cargos que pagaban cambian en el servidor.
+        reloadAll(conCargos = true)
         reloadReferences()
     }
 
-    /** «Actualizar saldo»: apunta hoy un ajuste para que el saldo de la cuenta sea [actual]. */
-    suspend fun adjustBalance(account: Account, actual: Long) {
-        BalanceAdjustment.draft(account, balance(account), actual, today(), categories)?.let { add(it) }
+    /**
+     * «Actualizar saldo»: apunta hoy un ajuste para que el saldo de la cuenta sea [actual]. Con el mismo [id], repetirlo no lo
+     * apunta dos veces. Si falla se recarga igual: si se guardó y se perdió la respuesta, el saldo nuevo ya se ve.
+     */
+    suspend fun adjustBalance(account: Account, actual: Long, id: String): Unit = escritura(::sinPantalla) {
+        val ajuste = BalanceAdjustment.draft(account, balance(account), actual, today(), categories) ?: return@escritura
+        val guardado = guardarYRecargar(::reloadAll) { service.addMovement(ajuste.copy(id = id), household.id).also { Guardado.apunta(id) } }
+        ofreceQuitar(R.string.deshacer_saldo_actualizado, listOf(guardado))
     }
 
-    suspend fun add(draft: MovementDraft): Unit = escritura(::sinPantalla) { service.addMovement(draft, household.id); reloadAll() }
+    suspend fun add(draft: MovementDraft): Unit = escritura(::sinPantalla) {
+        val guardado = apunta(draft)
+        ofreceQuitar(if (guardado.isExpense) R.string.deshacer_gasto_apuntado else R.string.deshacer_ingreso_apuntado, listOf(guardado))
+    }
+
+    /** Lo de [add], sin ofrecer deshacerlo. */
+    private suspend fun apunta(draft: MovementDraft): Movement {
+        val guardado = service.addMovement(draft, household.id)
+        Guardado.apunta(draft.id)
+        reloadAll()
+        return guardado
+    }
 
     /** Las dos patas de una transferencia (o el pago de una tarjeta): se guardan las dos o ninguna, y repetirla no duplica. */
     suspend fun transfer(draft: com.savethemoney.android.data.TransferDraft): Unit = escritura(::sinPantalla) {
-        try {
+        val patas = try {
             service.addTransfer(draft, household.id)
         } catch (e: AppError) {
             // Puede que ya estuviera guardada (con otros datos): se recarga para que se vea detrás del aviso.
@@ -320,17 +450,38 @@ class FinanceModel(
             throw e
         }
         reloadAll()
+        Guardado.apunta(*patas.map { it.id }.toTypedArray())
+        ofreceQuitar(if (account(draft.toAccountId)?.kind == AccountKind.CreditCard) R.string.deshacer_pago_apuntado else R.string.deshacer_transferencia_apuntada, patas)
     }
 
     /** Una compra o venta y, con [cash], su movimiento en la cuenta: los dos o ninguno, y repetirla no duplica. */
-    suspend fun addTrade(trade: com.savethemoney.android.data.InvestmentTrade, cash: com.savethemoney.android.data.TradeCash?): Unit = escritura(::sinPantalla) {
-        try {
-            investments.add(trade, cash)
+    suspend fun addTrade(trade: InvestmentTrade, cash: TradeCash?) {
+        addTrade(trade, cash, null)
+    }
+
+    /**
+     * Lo mismo y, con [plan], la aportación mensual que sale de la compra. false si la compra ha quedado apuntada pero el plan no: repetirlo
+     * todo no la duplica, pero tampoco hace falta.
+     */
+    suspend fun addTrade(trade: InvestmentTrade, cash: TradeCash?, plan: InvestmentPlan?): Boolean = escritura(::sinPantalla) {
+        val guardada = try {
+            investments.apunta(trade, cash)
         } finally {
             // Saldos y movimientos al día; también si falla, por si se guardó y no llegó la respuesta.
             if (cash != null) reloadAll()
         }
+        if (plan != null) {
+            try {
+                investments.save(plan)
+            } catch (_: AppError) {
+                // Tras el fallo se ha vuelto a leer: si está, solo se perdió la respuesta.
+            }
+        }
+        val suyo = plan?.let { investments.plans.firstOrNull { p -> p.id == it.id } }
+        ofreceQuitar(guardada, suyo, conCuenta = cash != null)
+        plan == null || suyo != null
     }
+
     suspend fun update(movement: Movement) { update(listOf(movement)) }
 
     /** Guarda varios movimientos ya cambiados (edición masiva, «cambiar similares»). Recarga una vez al final. */
@@ -348,27 +499,53 @@ class FinanceModel(
             }
         } catch (e: AppError.MovementChanged) {
             // Otro dispositivo lo cambió antes: se recarga (también el que está abierto) para que se vea lo nuevo detrás del aviso.
-            reloadAll()
+            reloadAll(conCargos = true)
             try {
                 tappedMovement = tappedMovement?.let { service.movements(household.id, listOf(it.id)).firstOrNull() }
             } catch (_: AppError) {
             }
             throw e
         }
-        reloadAll()
+        // Al cambiar varios, las filas cambian a la vez y no hay una que buscar.
+        movements.singleOrNull()?.let { Guardado.apunta(it.id) }
+        reloadAll(conCargos = true)
+    }
+
+    /** Los movimientos que se están borrando: su fila se cierra ya y, si no se puede, vuelve. */
+    var borrando by mutableStateOf(emptySet<String>())
+        private set
+
+    /** Quita las filas de [borrados] en el acto; [block] los borra en el servidor. */
+    internal suspend fun cerrando(borrados: List<Movement>, block: suspend () -> Unit) {
+        val transferencias = borrados.mapNotNull { it.transferId }.toSet()
+        val ids = borrados.map { it.id }.toSet() + list.rows.filter { it.transferId in transferencias }.map { it.id }
+        borrando = borrando + ids
+        try {
+            block()
+            // Aunque falle la recarga, ya no están.
+            turns.changed(::list, list.copy(rows = list.rows.filter { it.id !in ids }))
+            reloadAll(conCargos = true)
+        } catch (e: AppError) {
+            // De varios puede que alguno sí se borrara: al volver las filas, que no vuelva la suya.
+            reloadAll(conCargos = true)
+            throw e
+        } finally {
+            borrando = borrando - ids
+        }
     }
 
     /** Borra varios a la vez (sin «Deshacer»: la pantalla pide confirmación antes). Una pata de transferencia se lleva la otra. */
     suspend fun delete(movements: List<Movement>): Unit = escritura(::sinPantalla) {
         val transfers = mutableSetOf<String>()
-        movements.forEach { m ->
-            val transferId = m.transferId
-            if (transferId == null) service.deleteMovement(m.id) else if (transfers.add(transferId)) service.deleteTransfer(transferId)
+        cerrando(movements) {
+            movements.forEach { m ->
+                val transferId = m.transferId
+                if (transferId == null) service.deleteMovement(m.id) else if (transfers.add(transferId)) service.deleteTransfer(transferId)
+            }
+            if (movements.any { it.id == tappedMovement?.id || (it.transferId != null && it.transferId == tappedMovement?.transferId) }) {
+                tappedMovement = null
+            }
         }
-        if (movements.any { it.id == tappedMovement?.id || (it.transferId != null && it.transferId == tappedMovement?.transferId) }) {
-            tappedMovement = null
-        }
-        reloadAll()
     }
 
     /** La cuenta que sale elegida al apuntar: la predeterminada o la primera activa. */
@@ -381,16 +558,18 @@ class FinanceModel(
     /** Una pata de transferencia se borra con la otra y sin «Deshacer», que solo volvería a apuntar una. */
     suspend fun delete(movement: Movement): Unit = escritura(::sinPantalla) {
         val transferId = movement.transferId
-        if (transferId == null) service.deleteMovement(movement.id) else service.deleteTransfer(transferId)
-        if (movement.id == tappedMovement?.id) tappedMovement = null
-        reloadAll()
-        lastDeleted = movement.takeIf { transferId == null }
-    }
-
-    suspend fun undoDelete(): Unit = escritura(::sinPantalla) {
-        val movement = lastDeleted ?: return@escritura
-        add(movement.toDraft())
-        lastDeleted = null
+        cerrando(listOf(movement)) {
+            if (transferId == null) service.deleteMovement(movement.id) else service.deleteTransfer(transferId)
+            if (movement.id == tappedMovement?.id) tappedMovement = null
+        }
+        if (transferId != null) return@escritura deshacer.olvida()
+        // El mismo borrador en cada intento: si se pierde la respuesta, repetir no lo apunta dos veces.
+        val copia = movement.toDraft()
+        deshacer.ofrece(R.string.movimientos_movimiento_borrado) {
+            apunta(copia)
+            // Vuelve a su sitio: no es una fila nueva que haya que buscar.
+            Guardado.olvida()
+        }
     }
 
     /** Varios movimientos de golpe (CSV). Las transferencias van por [transfer]. */
@@ -410,6 +589,7 @@ class FinanceModel(
             reloadAfterSave { reloadCategories() }
             throw e
         }
+        Guardado.apunta(saved.id)
         // Se ve ya, aunque falle la recarga.
         turns.changed(::categories, categories.filter { it.id != category.id && it.id != saved.id } + saved)
         reloadAfterSave { reloadCategories() }?.let { turns.changed(::error, it) }
@@ -438,14 +618,17 @@ class FinanceModel(
         reloadAfterSave { fetchAccounts() }?.let { turns.changed(::error, it) }
     }
 
-    /** Como [reloadAccounts], con los movimientos. */
-    private suspend fun reloadAll() {
+    /**
+     * Como [reloadAccounts], con los movimientos. Con [conCargos], tras cambiar o borrar movimientos: el servidor cambia el
+     * cargo que pagaban (su importe, ORC-465, o se queda sin movimiento) y hay que leerlo para no enseñar el de antes.
+     */
+    internal suspend fun reloadAll(conCargos: Boolean = false) {
         reloadAfterSave {
             fetchAccounts()
             val turn = turns.next()
             turns.store(::recent, service.movements(household.id, null, RECENT_LIMIT), turn)
             // Pagos fijos: apunta los cargos que han llegado y empareja los que ya entraron por CSV.
-            planning.syncCharges(recent)
+            planning.syncCharges(recent, reread = conCargos)
         }?.let { turns.changed(::error, it) }
         // Lo cambiado puede estar en una página de la lista que no entra en [recent].
         reloadList()
@@ -491,28 +674,47 @@ class FinanceModel(
             CardPurchase.Normal -> null
         }?.let { throw AppError.InvalidInput(it) }
         val movement = service.addMovement(draft, household.id)
+        var aplazado: CardInstallment? = null
+        var fijo: RecurringSeries? = null
         when (purchase) {
-            is CardPurchase.Installments -> service.saveInstallment(CardPurchase.installment(movement, purchase.months, rate))
-            is CardPurchase.Recurring -> planning.save(CardPurchase.series(movement, purchase.recurrence))
+            is CardPurchase.Installments -> aplazado = service.saveInstallment(CardPurchase.installment(movement, purchase.months, rate))
+            is CardPurchase.Recurring -> {
+                val nuevo = CardPurchase.series(movement, purchase.recurrence)
+                planning.save(nuevo)
+                fijo = planning.series.firstOrNull { it.id == nuevo.id }
+            }
             CardPurchase.Normal -> Unit
         }
         reloadAll()
+        Guardado.apunta(movement.id)
+        ofreceQuitar(movement, aplazado, fijo)
     }
 
     /** Confirma un pago fijo pendiente: crea su movimiento y recarga saldos y movimientos. */
     suspend fun confirm(item: PendingCharge, draft: MovementDraft): Unit = escritura(::sinPantalla) {
-        planning.confirm(item, draft)
+        val movimiento = planning.confirm(item, draft)
         reloadAll()
+        if (movimiento == null) return@escritura deshacer.olvida()
+        val texto = if (item.series.kind == RecurringKind.Income) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado
+        deshacer.ofrece(texto, item.series.trimmedName) { undoPaid(PaidCharge(item.id, movimiento)) }
     }
 
-    /** Marca un pago fijo como pagado y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
+    /** Los pagos se marcan y se deshacen de uno en uno, aunque se toquen dos seguidos. */
+    private val pagando = Mutex()
+
+    /** Marca un pago fijo como pagado, con su «Deshacer», y recarga saldos y movimientos. Nulo si no hay nada que deshacer. */
     suspend fun markPaid(payment: ScheduledPayment, accountId: String): PaidCharge? = escritura(::sinPantalla) {
-        planning.markPaid(payment, accountId).also { reloadAll() }
+        pagando.withLock { planning.markPaid(payment, accountId) }.also { paid ->
+            val texto = if (payment.amount > 0) R.string.pagos_marcado_como_cobrado else R.string.pagos_marcado_como_pagado
+            val nombre = payment.series.trimmedName
+            if (paid == null) deshacer.avisa(texto, nombre, payment.id) else deshacer.ofrece(texto, nombre, payment.id) { undoPaid(paid) }
+            reloadAll()
+        }
     }
 
     /** «Deshacer» de [markPaid]. Si se queda a medias, al recargar se vuelven a emparejar el cargo y su movimiento. */
     suspend fun undoPaid(paid: PaidCharge): Unit = escritura(::sinPantalla) {
-        guardarYRecargar({ reloadAll() }) { planning.undo(paid) }
+        guardarYRecargar({ reloadAll() }) { pagando.withLock { planning.undo(paid) } }
     }
 
     companion object {
@@ -550,7 +752,15 @@ object Fechas {
         else -> "${d.dayOfMonth} de ${mes(d)}" + if (d.year != hoy.year) " de ${d.year}" else ""
     }
 
+    /** "31 dic"; con el año si queda a once meses o más, cuando el mes solo ya no dice cuál es. */
+    fun cercana(d: LocalDate, hoy: LocalDate): String =
+        if (abs(ChronoUnit.MONTHS.between(hoy, d)) >= 11) "${corto(d)} ${d.year}" else corto(d)
+
     private val semana = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+
+    /** Cabecera de grupo con su día de la semana: "Hoy", "Ayer", "Sábado, 19 de diciembre". */
+    fun diaLargo(d: LocalDate, hoy: LocalDate): String =
+        if (d == hoy || d == hoy.minusDays(1)) dia(d, hoy) else "${semana[d.dayOfWeek.value - 1]}, ${dia(d, hoy)}"
 
     /** "Miércoles 23". */
     fun diaSemana(d: LocalDate): String = "${semana[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
@@ -589,6 +799,18 @@ fun iconoCategoria(category: BudgetCategory?): Icono = when (category?.icon) {
     "chart.line.uptrend.xyaxis" -> StmIcons.trendingUp
     "creditcard" -> StmIcons.creditCard
     "arrow.left.arrow.right" -> StmIcons.syncAlt
+    "bus" -> Iconos.bus
+    "tv" -> Iconos.tv
+    "dumbbell" -> Iconos.dumbbell
+    "gift" -> Iconos.gift
+    "heart" -> Iconos.heart
+    "drop" -> Iconos.droplets
+    "wifi" -> Iconos.wifi
+    "cloud" -> Iconos.cloud
+    "briefcase" -> Iconos.briefcase
+    "umbrella" -> Iconos.umbrella
+    "flag" -> Iconos.flag
+    "newspaper" -> Iconos.newspaper
     else -> StmIcons.category
 }
 
@@ -596,7 +818,7 @@ fun iconoCuenta(kind: AccountKind): Icono = when (kind) {
     AccountKind.Checking -> Iconos.wallet
     AccountKind.Savings -> StmIcons.savings
     AccountKind.CreditCard -> StmIcons.creditCard
-    AccountKind.Investment -> StmIcons.trendingUp
+    AccountKind.Investment -> Iconos.briefcase
     AccountKind.Loan -> Iconos.landmark
     AccountKind.Cash -> Iconos.banknote
     AccountKind.Other -> Iconos.wallet

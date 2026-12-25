@@ -73,6 +73,14 @@ object NetWorth {
         }
     }
 
+    /** Si el saldo de [account] suma hoy: ni archivada, ni fuera del patrimonio, ni ya contado con la cartera. */
+    fun counts(account: Account, accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>): Boolean =
+        Valuation(accounts, holdings, trades, null).countsToday(account)
+
+    /** Los activos cuyo valor suma en [NetWorthPoint.investments]. */
+    fun countedHoldings(accounts: List<Account>, holdings: List<Holding>, trades: List<InvestmentTrade>): List<Holding> =
+        Valuation(accounts, holdings, trades, null).holdings
+
     /**
      * Patrimonio al final de cada uno de los últimos [months] meses, rehecho con el saldo inicial y los movimientos.
      *
@@ -131,6 +139,8 @@ object NetWorth {
          * moneda no se suma sin convertir (docs/decisiones/varias-monedas.md): se queda fuera.
          */
         private val counted = held.filter { (h, _) -> h.currency == Region.CURRENCY && (h.accountId?.let(byId::get)?.includeInNetWorth ?: true) }
+
+        val holdings: List<Holding> get() = counted.map { it.first }
 
         /** Dónde están los activos con participaciones; nulo = en «Ninguna cuenta» (o en una cuenta que no se conoce). */
         private val locations: Set<String?> = held.map { (h, _) -> h.accountId?.let(byId::get)?.id }.toSet()
@@ -321,6 +331,9 @@ class SpendingReport(
     val byCategory: List<Row>
     val byMonth: List<MonthTotal>
 
+    /** Lo de cada día que tiene algo; sumados dan [total]. */
+    val byDay: Map<LocalDate, Long>
+
     val range: ClosedRange<LocalDate> = range
 
     /** Días que abarca el informe (los dos extremos incluidos). */
@@ -342,6 +355,7 @@ class SpendingReport(
         val byId = categories.associateBy { it.id }
         val totals = linkedMapOf<String, Pair<Long, Int>>()
         val months = mutableMapOf<YearMonth, Long>()
+        val days = mutableMapOf<LocalDate, Long>()
         var sum = 0L
         val transfers = uncategorizedTransferIds(movements.filter { !it.excluded && it.day in range }, byId.keys)
         for (m in movements) {
@@ -361,9 +375,11 @@ class SpendingReport(
             totals[key] = amount + value to count + 1
             val month = monthContaining(m.day, monthStartDay)
             months[month] = (months[month] ?: 0) + value
+            days[m.day] = (days[m.day] ?: 0) + value
             sum += value
         }
         total = sum
+        byDay = days
         byCategory = totals.map { (key, entry) ->
             Row(key, byId[key], byId[key]?.name ?: "Sin categoría", entry.first, entry.second, if (sum > 0) max(0.0, entry.first.toDouble() / sum) else 0.0)
         }.sortedWith(compareBy({ -it.amount }, { it.title }))

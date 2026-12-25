@@ -3,7 +3,9 @@ package com.savethemoney.android.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
+import kotlin.math.sign
 
 // Finance.swift y FinanceService de STMCore, con los mismos nombres de columna que Supabase.
 
@@ -43,7 +45,6 @@ data class Account(
     @SerialName("balance_includes") val balanceIncludes: String? = null,
 ) {
     val isArchived: Boolean get() = archivedAt != null
-    val isShared: Boolean get() = ownerId == null
 
     /** Un valor que esta versión no conoce cuenta como sin contestar: no se infla el patrimonio. */
     val investmentBalance: InvestmentBalance? get() = InvestmentBalance.entries.firstOrNull { it.wire == balanceIncludes }
@@ -186,6 +187,8 @@ data class Movement(
      * transferencias apuntadas antes de que existiera. Lo pone el servidor al crearla; no se cambia.
      */
     @SerialName("transfer_id") val transferId: String? = null,
+    /** La compra o venta que lo apuntó, si salió de una. Lo pone el servidor; no se cambia. */
+    @SerialName("trade_id") val tradeId: String? = null,
 ) : AccountAmount {
     /** Se analiza una vez al crear el movimiento: los informes la leen miles de veces. */
     @kotlinx.serialization.Transient override val day: LocalDate = LocalDate.parse(bookedOn.take(10))
@@ -314,6 +317,12 @@ fun monthEndBalances(current: Long, movements: List<Movement>, today: LocalDate,
 
 /** Cuentas, saldos, categorías y movimientos de un hogar (FinanceService de iOS). */
 interface FinanceService {
+    /**
+     * Borra la fila [id] solo si sigue en la versión [seen]; la comprobación va en el mismo borrado. Si ya no está, no hace nada; si
+     * ha cambiado, falla con [AppError.MovementChanged] (docs/decisiones/deshacer.md).
+     */
+    suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String)
+
     /** Borra todo lo apuntado en el hogar (RPC `reset_household`). */
     suspend fun resetHousehold(householdId: String)
 
@@ -321,6 +330,9 @@ interface FinanceService {
     suspend fun balances(householdId: String): Map<String, Long>
     suspend fun createAccount(draft: AccountDraft, householdId: String): Account
     suspend fun updateAccount(account: Account): Account
+
+    /** Qué incluye el saldo de una cuenta de inversión, sobre la versión de [account]; nulo la deja sin contestar. */
+    suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account
     suspend fun deleteAccount(accountId: String)
 
     suspend fun categories(householdId: String): List<BudgetCategory>
@@ -389,6 +401,15 @@ interface FinanceService {
     suspend fun deleteExtraBudget(id: String)
     suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement>
 
+    /**
+     * Si hay algún movimiento anterior a [day] que cuente en los informes: los datos ya habían empezado. No cuentan los excluidos,
+     * los de una categoría de [transferCategoryIds] ni, sin categoría, las transferencias enlazadas.
+     */
+    suspend fun hasMovementsBefore(householdId: String, day: LocalDate, transferCategoryIds: Set<String>): Boolean =
+        movements(householdId, LocalDate.of(1900, 1, 1), day.minusDays(1)).any { m ->
+            !m.excluded && (m.categoryId?.let { it !in transferCategoryIds } ?: (m.transferId == null))
+        }
+
     /** Todos los movimientos del hogar con sólo cuenta, día e importe, para rehacer el patrimonio (ORC-149). */
     suspend fun movementAmounts(householdId: String): List<MovementAmount> =
         movements(householdId, LocalDate.of(1900, 1, 1), LocalDate.of(2999, 12, 31)).map(::MovementAmount)
@@ -397,6 +418,12 @@ interface FinanceService {
     suspend fun createRecurring(series: RecurringSeries): RecurringSeries
     suspend fun updateRecurring(series: RecurringSeries): RecurringSeries
     suspend fun deleteRecurring(seriesId: String)
+
+    /**
+     * Cambia solo el icono de un pago fijo, si sigue en la versión leída; si no, [AppError.MovementChanged]. [createRecurring] y
+     * [updateRecurring] no lo guardan ni lo quitan.
+     */
+    suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries
 
     /** Cargos propios de los pagos fijos (pendientes, confirmados y saltados). */
     suspend fun recurringCharges(householdId: String): List<RecurringCharge>
@@ -488,6 +515,45 @@ interface FinanceService {
 
     /** Borra el panel con sus tarjetas, nunca los datos que enseñan. Repetirlo no falla. */
     suspend fun deleteDashboard(id: String)
+
+    /** Los préstamos propios del hogar, pendientes y devueltos. */
+    suspend fun loans(householdId: String): List<Loan>
+
+    /**
+     * Apunta un préstamo (RPC `create_loan`). Repetirlo devuelve el guardado sin tocarlo si coinciden tipo, persona, importe y
+     * fecha; si no, falla con [TransferDraft.STORED_WITH_OTHER_DATA].
+     */
+    suspend fun createLoan(loan: Loan): Loan
+
+    /** Cambia el préstamo, también para marcarlo como devuelto, si sigue en la versión leída; si no, [AppError.MovementChanged]. */
+    suspend fun updateLoan(loan: Loan): Loan
+
+    /** Repetirlo no falla. */
+    suspend fun deleteLoan(id: String)
+
+    /** Las juntas propias del hogar, también las archivadas. */
+    suspend fun savingsCircles(householdId: String): List<SavingsCircle>
+
+    /**
+     * Crea una junta (RPC `create_savings_circle`). Repetirlo devuelve la guardada sin tocarla si coinciden nombre y tipo; si no,
+     * falla con [TransferDraft.STORED_WITH_OTHER_DATA].
+     */
+    suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle
+
+    /** Cambia la junta, también su orden, su cobro y si está archivada, si sigue en la versión leída; si no, [AppError.MovementChanged]. */
+    suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle
+
+    /** Borra la junta con sus aportes. Repetirlo no falla. */
+    suspend fun deleteSavingsCircle(id: String)
+
+    /** Los aportes propios a todas las juntas del hogar. */
+    suspend fun circleContributions(householdId: String): List<CircleContribution>
+
+    /** Apunta un aporte. Repetirlo vale con la misma junta, importe y día. */
+    suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution
+
+    /** Repetirlo no falla. */
+    suspend fun deleteCircleContribution(id: String)
 }
 
 /**
@@ -495,7 +561,11 @@ interface FinanceService {
  * Con `backend` (la demo), cada miembro ve y toca solo lo que ha creado, como el RLS del servidor.
  * shortcut: sin `backend` (pruebas de una sola persona) no comprueba quién eres ni que seas del hogar.
  */
-class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
+class InMemoryFinance(
+    private val backend: Backend? = null,
+    /** El «hoy» del servidor, en UTC: lo usa el cambio de día de un pago que se repite (ORC-497). */
+    private val today: () -> LocalDate = { LocalDate.now(ZoneOffset.UTC) },
+) : FinanceService {
     init {
         // Salir de un hogar, o que se acabe el plazo de quien fue quitado, borra datos de aquí (ORC-56).
         (backend as? InMemoryBackend)?.finance = this
@@ -543,6 +613,26 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     private var movementVersion = 0
 
     private fun nextVersion() = "v${++movementVersion}"
+
+    override suspend fun deleteUnchanged(table: UndoTable, id: String, seen: String) {
+        val stored = when (table) {
+            UndoTable.Movements -> movements.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Series -> series.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Loans -> loans.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Trades -> trades.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+            UndoTable.Plans -> plans.firstOrNull { it.id == id }?.let { it.householdId to it.updatedAt }
+        } ?: return
+        // Como el RLS: lo de otra persona no se ve.
+        if (!mine(stored.first)(id)) return
+        if (stored.second != seen) throw AppError.MovementChanged
+        when (table) {
+            UndoTable.Movements -> deleteMovement(id)
+            UndoTable.Series -> deleteRecurring(id)
+            UndoTable.Loans -> deleteLoan(id)
+            UndoTable.Trades -> deleteTrade(id)
+            UndoTable.Plans -> deletePlan(id)
+        }
+    }
 
     /**
      * Un alta con un id que ya está guardado, como las funciones `create_…` del servidor (ORC-142): si es de otra persona no
@@ -604,6 +694,9 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         prices.dropMine({ it.householdId }, { it.id })
         trades.dropMine({ it.householdId }, { it.id })
         plans.dropMine({ it.householdId }, { it.id })
+        loans.dropMine({ it.householdId }, { it.id })
+        circles.dropMine({ it.householdId }, { it.id })
+        circleContributions.dropMine({ it.householdId }, { it.id })
         if (withDashboards) dashboards.dropMine({ it.householdId }, { it.id })
     }
 
@@ -651,7 +744,17 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
                 if (it.id != account.id && mine(it.id) && it.isDefault) it.copy(isDefault = false, updatedAt = nextVersion()) else it
             }
         }
-        val saved = account.copy(name = account.name.trim(), updatedAt = nextVersion())
+        // Como en el servidor: aquí no se cambia qué incluye el saldo, y al dejar de ser de inversión se borra.
+        val includes = stored.balanceIncludes.takeIf { account.kind == AccountKind.Investment }
+        val saved = account.copy(name = account.name.trim(), balanceIncludes = includes, updatedAt = nextVersion())
+        accounts[accounts.indexOfFirst { it.id == account.id }] = saved
+        return saved
+    }
+
+    override suspend fun setBalanceIncludes(account: Account, includes: InvestmentBalance?): Account {
+        val stored = requireCurrent(accounts.firstOrNull { it.id == account.id }, account.id, { it.householdId }, { it.updatedAt }, account.updatedAt)
+        if (stored.kind != AccountKind.Investment) fail("Solo las cuentas de tipo inversión dicen qué incluye su saldo.")
+        val saved = stored.copy(balanceIncludes = includes?.wire, updatedAt = nextVersion())
         accounts[accounts.indexOfFirst { it.id == account.id }] = saved
         return saved
     }
@@ -659,7 +762,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     override suspend fun deleteAccount(accountId: String) {
         accounts.firstOrNull { it.id == accountId }?.let { if (!mine(it.householdId)(accountId)) return }
         accounts.removeAll { it.id == accountId }
+        val gone = movements.filter { it.accountId == accountId }.map { it.id }.toSet()
         movements.removeAll { it.accountId == accountId }
+        // Sus movimientos caen con ella, y los cargos que pagaban se quedan sin movimiento.
+        unlinkCharges(gone)
         cards.removeAll { it.accountId == accountId }
         installments.removeAll { it.accountId == accountId }
         // Como `on delete set null` del servidor: lo que la usaba se queda sin cuenta y con versión nueva
@@ -806,6 +912,12 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         movements[i] = movement.copy(
             description = movement.description.trim(), payee = Payee.clean(movement.payee), updatedAt = nextVersion(), transferId = transferId,
         )
+        // Como el disparador del servidor (ORC-465): el cargo que paga sigue a su importe, también el de la otra pata.
+        val legs = if (transferId == null) setOf(movement.id) else movements.filter { it.transferId == transferId }.map { it.id }.toSet()
+        charges.replaceAll { charge ->
+            val paid = if (charge.transactionId in legs) withMovementAmount(charge) else charge
+            if (paid == charge) charge else paid.copy(updatedAt = nextVersion())
+        }
         return movements[i]
     }
 
@@ -827,6 +939,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         movements.firstOrNull { it.id == movementId }?.let { if (!mine(it.householdId)(movementId)) return }
         movements.removeAll { it.id == movementId }
         installments.removeAll { it.movementId == movementId }
+        unlinkCharges(setOf(movementId))
     }
 
     override suspend fun deleteTransfer(transferId: String) {
@@ -836,6 +949,12 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         val ids = legs.map { it.id }.toSet()
         movements.removeAll { it.id in ids }
         installments.removeAll { it.movementId in ids }
+        unlinkCharges(ids)
+    }
+
+    /** Como `on delete set null` en el servidor: el cargo que pagaba se queda sin movimiento, y con versión nueva. */
+    private fun unlinkCharges(ids: Set<String>) {
+        charges.replaceAll { if (it.transactionId in ids) it.copy(transactionId = null, updatedAt = nextVersion()) else it }
     }
 
     override suspend fun importMovements(drafts: List<MovementDraft>, householdId: String): ImportResult {
@@ -970,6 +1089,104 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         dashboards.removeAll { it.id == id && mine(it.id) }
     }
 
+    private val loans = mutableListOf<Loan>()
+
+    override suspend fun loans(householdId: String): List<Loan> {
+        val mine = mine(householdId)
+        return loans.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createLoan(loan: Loan): Loan {
+        val user = creator(loan.householdId)
+        loan.issue?.let(::fail)
+        // Repetir el alta solo vale con el mismo hogar, tipo, persona, importe y fecha.
+        replayed(loans.firstOrNull { it.id == loan.id }, loan.id, mine(loan.householdId)) {
+            it.householdId == loan.householdId && it.direction == loan.direction && it.person == loan.trimmedPerson &&
+                it.amountMinor == loan.amountMinor && it.lentOn == loan.lentOn
+        }?.let { return it }
+        // Como `create_loan`: un préstamo nace pendiente.
+        return loan.copy(person = loan.trimmedPerson, settledOn = null, updatedAt = nextVersion()).also {
+            loans += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun updateLoan(loan: Loan): Loan {
+        loan.issue?.let(::fail)
+        requireCurrent(loans.firstOrNull { it.id == loan.id }, loan.id, { it.householdId }, { it.updatedAt }, loan.updatedAt)
+        val saved = loan.copy(person = loan.trimmedPerson, updatedAt = nextVersion())
+        loans.replaceAll { if (it.id == saved.id) saved else it }
+        return saved
+    }
+
+    override suspend fun deleteLoan(id: String) {
+        val householdId = loans.firstOrNull { it.id == id }?.householdId ?: return
+        val mine = mine(householdId)
+        loans.removeAll { it.id == id && mine(it.id) }
+    }
+
+    private val circles = mutableListOf<SavingsCircle>()
+    private val circleContributions = mutableListOf<CircleContribution>()
+
+    override suspend fun savingsCircles(householdId: String): List<SavingsCircle> {
+        val mine = mine(householdId)
+        return circles.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createSavingsCircle(circle: SavingsCircle): SavingsCircle {
+        val user = creator(circle.householdId)
+        circle.issue?.let(::fail)
+        val clean = circle.clean
+        // Repetir el alta solo vale con el mismo hogar, nombre y tipo.
+        replayed(circles.firstOrNull { it.id == circle.id }, circle.id, mine(circle.householdId)) {
+            it.householdId == clean.householdId && it.name == clean.name && it.kind == clean.kind
+        }?.let { return it }
+        // Como `create_savings_circle`: nace sin cobrar y sin archivar.
+        return clean.copy(payoutReceivedOn = null, archivedAt = null, updatedAt = nextVersion()).also {
+            circles += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun updateSavingsCircle(circle: SavingsCircle): SavingsCircle {
+        circle.issue?.let(::fail)
+        val stored = requireCurrent(circles.firstOrNull { it.id == circle.id }, circle.id, { it.householdId }, { it.updatedAt }, circle.updatedAt)
+        val saved = circle.clean.copy(kind = stored.kind, updatedAt = nextVersion())
+        circles.replaceAll { if (it.id == saved.id) saved else it }
+        return saved
+    }
+
+    override suspend fun deleteSavingsCircle(id: String) {
+        val householdId = circles.firstOrNull { it.id == id }?.householdId ?: return
+        if (!mine(householdId)(id)) return
+        circles.removeAll { it.id == id }
+        circleContributions.removeAll { it.circleId == id }
+    }
+
+    override suspend fun circleContributions(householdId: String): List<CircleContribution> {
+        val mine = mine(householdId)
+        return circleContributions.filter { it.householdId == householdId && mine(it.id) }
+    }
+
+    override suspend fun createCircleContribution(contribution: CircleContribution): CircleContribution {
+        val user = creator(contribution.householdId)
+        contribution.issue?.let(::fail)
+        val mine = mine(contribution.householdId)
+        if (circles.none { it.id == contribution.circleId && it.householdId == contribution.householdId && mine(it.id) }) throw AppError.Unknown("junta de otra persona")
+        replayed(circleContributions.firstOrNull { it.id == contribution.id }, contribution.id, mine) {
+            it.circleId == contribution.circleId && it.amountMinor == contribution.amountMinor && it.madeOn == contribution.madeOn
+        }?.let { return it }
+        return contribution.also {
+            circleContributions += it
+            creators[it.id] = user
+        }
+    }
+
+    override suspend fun deleteCircleContribution(id: String) {
+        val householdId = circleContributions.firstOrNull { it.id == id }?.householdId ?: return
+        if (mine(householdId)(id)) circleContributions.removeAll { it.id == id }
+    }
+
     override suspend fun movements(householdId: String, from: LocalDate, through: LocalDate): List<Movement> {
         val mine = mine(householdId)
         return movements.filter { it.householdId == householdId && it.day in from..through && mine(it.id) }
@@ -999,7 +1216,7 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             it.householdId == series.householdId && it.name == series.trimmedName && it.kind == series.kind &&
                 it.amountMinor == series.amountMinor && it.startsOn == series.startsOn
         }?.let { return it }
-        return series.copy(id = series.id.ifEmpty(::id), name = series.trimmedName, updatedAt = nextVersion()).also {
+        return series.copy(id = series.id.ifEmpty(::id), name = series.trimmedName, icon = null, updatedAt = nextVersion()).also {
             this.series += it
             creators[it.id] = user
         }
@@ -1009,7 +1226,45 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         series.issue?.let(::fail)
         val stored = requireCurrent(this.series.firstOrNull { it.id == series.id }, series.id, { it.householdId }, { it.updatedAt }, series.updatedAt)
         checkReferences(mine(stored.householdId), series.accountId, series.categoryId)
-        val saved = series.copy(name = series.trimmedName, updatedAt = nextVersion())
+        val saved = series.copy(name = series.trimmedName, icon = stored.icon, updatedAt = nextVersion())
+        this.series.replaceAll { if (it.id == series.id) saved else it }
+        changeDay(stored, saved)
+        return saved
+    }
+
+    /**
+     * Como el disparador `recurring_series_change_day` del servidor (ORC-497): al cambiar de día un pago que se repite, en el
+     * mismo guardado, [DayChange] pone al día sus cargos.
+     */
+    private fun changeDay(before: RecurringSeries, after: RecurringSeries) {
+        val skips = DayChange.skips(before, after, charges.filter { it.seriesId == after.id }, today())
+        if (skips.isEmpty) return
+        charges.replaceAll {
+            if (it.id in skips.reopen && it.status == ChargeStatus.Skipped) {
+                it.copy(status = ChargeStatus.Pending, amountMinor = expected[it.id] ?: it.amountMinor, updatedAt = nextVersion())
+            } else {
+                it
+            }
+        }
+        fun add(due: LocalDate, status: ChargeStatus) {
+            if (charges.any { it.seriesId == after.id && it.due == due }) return
+            val amount = after.amountOn(due)
+            val charge = RecurringCharge(
+                id(), after.householdId, after.id, due.toString(), if (after.kind == RecurringKind.Income) amount else -amount, status,
+                updatedAt = nextVersion(),
+            )
+            charges += charge
+            creators[charge.id] = creators[after.id]
+            expected[charge.id] = charge.amountMinor
+        }
+        skips.open.forEach { add(it, ChargeStatus.Pending) }
+        skips.days.forEach { add(it, ChargeStatus.Skipped) }
+        charges.replaceAll { if (it.id in skips.charges && it.isPending) it.copy(status = ChargeStatus.Skipped, updatedAt = nextVersion()) else it }
+    }
+
+    override suspend fun setRecurringIcon(series: RecurringSeries, icon: String?): RecurringSeries {
+        val stored = requireCurrent(this.series.firstOrNull { it.id == series.id }, series.id, { it.householdId }, { it.updatedAt }, series.updatedAt)
+        val saved = stored.copy(icon = icon, updatedAt = nextVersion())
         this.series.replaceAll { if (it.id == series.id) saved else it }
         return saved
     }
@@ -1021,6 +1276,20 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
     }
 
     private val charges = mutableListOf<RecurringCharge>()
+
+    /** El importe previsto de cada cargo, como `expected_minor` en el servidor (ORC-465). */
+    private val expected = mutableMapOf<String, Long>()
+
+    /**
+     * Como el disparador del servidor (ORC-465): un cargo pagado lleva el importe de su movimiento si tiene el mismo signo que
+     * el previsto; si no, el previsto.
+     */
+    private fun withMovementAmount(charge: RecurringCharge): RecurringCharge {
+        if (charge.status != ChargeStatus.Confirmed || charge.transactionId == null) return charge
+        val paid = movements.firstOrNull { it.id == charge.transactionId }?.amountMinor ?: return charge
+        val planned = expected[charge.id] ?: charge.amountMinor
+        return charge.copy(amountMinor = if (paid.sign == planned.sign) paid else planned)
+    }
 
     override suspend fun recurringCharges(householdId: String): List<RecurringCharge> {
         val mine = mine(householdId)
@@ -1037,7 +1306,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
         return charges.distinctBy { it.seriesId to it.dueOn }
             .filter { new -> this.charges.none { it.seriesId == new.seriesId && it.dueOn == new.dueOn } }
             .map { it.copy(id = id(), status = ChargeStatus.Pending, transactionId = null, updatedAt = nextVersion()) }
-            .onEach { creators[it.id] = users.getValue(it.householdId) }
+            .onEach {
+                creators[it.id] = users.getValue(it.householdId)
+                expected[it.id] = it.amountMinor
+            }
             .also { this.charges += it }
     }
 
@@ -1053,15 +1325,18 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             creators[it.id] = user
         }
         // Como el servidor: confirmarlo cambia la fila, y con ella su versión.
-        charges[i] = charges[i].copy(
-            status = ChargeStatus.Confirmed, transactionId = movement.id, amountMinor = movement.amountMinor, updatedAt = nextVersion(),
+        charges[i] = withMovementAmount(
+            charges[i].copy(status = ChargeStatus.Confirmed, transactionId = movement.id, amountMinor = movement.amountMinor, updatedAt = nextVersion()),
         )
         return movement
     }
 
     override suspend fun updateCharge(charge: RecurringCharge, status: ChargeStatus, transactionId: String?): RecurringCharge {
         val stored = requireCurrent(charges.firstOrNull { it.id == charge.id }, charge.id, { it.householdId }, { it.updatedAt }, charge.updatedAt)
-        val saved = stored.copy(status = status, transactionId = if (status == ChargeStatus.Pending) null else transactionId, updatedAt = nextVersion())
+        val changed = stored.copy(status = status, transactionId = if (status == ChargeStatus.Pending) null else transactionId, updatedAt = nextVersion())
+        // Al volver a «por pagar», el previsto; pagado, el de su movimiento.
+        val back = status == ChargeStatus.Pending && !stored.isPending
+        val saved = withMovementAmount(if (back) changed.copy(amountMinor = expected[stored.id] ?: stored.amountMinor) else changed)
         charges.replaceAll { if (it.id == saved.id) saved else it }
         return saved
     }
@@ -1276,10 +1551,10 @@ class InMemoryFinance(private val backend: Backend? = null) : FinanceService {
             return stored
         }
         trade.issue(trades)?.let(::fail)
-        val saved = trade.copy(id = trade.id.ifEmpty { id() })
+        val saved = trade.copy(id = trade.id.ifEmpty { id() }, updatedAt = nextVersion())
         // El movimiento se valida antes de guardar nada: o quedan los dos o ninguno.
         cash?.let {
-            val movement = build(MovementDraft(it.accountId, it.categoryId, trade.day, it.amountMinor, it.description), trade.householdId, mine)
+            val movement = build(MovementDraft(it.accountId, it.categoryId, trade.day, it.amountMinor, it.description), trade.householdId, mine).copy(tradeId = saved.id)
             movements += movement
             creators[movement.id] = user
             tradeMovements[saved.id] = movement.id

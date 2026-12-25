@@ -48,6 +48,11 @@ object Money {
 
     const val HIDDEN = "••••"
 
+    private val WRITTEN = Regex("""[+$MINUS-]?\d[\d.]*(,\d+)? €""")
+
+    /** Un texto ya escrito, con sus importes ocultos como los pone [format]. */
+    fun hide(text: String): String = text.replace(WRITTEN, "$HIDDEN €")
+
     /**
      * "1.234,56 €". [decimals] false quita los céntimos ("48.230 €"); [signed] pone "+" a los positivos
      * (si la vista lo permite). Respeta [display] salvo que se pasen otras [options] (p. ej. [Display.Standard] en un PDF).

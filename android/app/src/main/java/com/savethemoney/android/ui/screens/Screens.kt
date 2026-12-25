@@ -29,7 +29,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.CondicionesTarjeta -> Pantalla12(nav, route.cardId)
         is Route.AplazarCompra -> Pantalla13(nav, route.cardId, route.movementId)
         Route.Presupuesto -> Pantalla14(nav)
-        Route.EditarPresupuesto -> Pantalla15(nav)
+        is Route.EditarPresupuesto -> Pantalla15(nav, route.deCero)
         Route.Flujo -> Pantalla16(nav)
         Route.Patrimonio -> Pantalla17(nav)
         Route.Informes -> Pantalla18(nav)
@@ -60,6 +60,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.FormActivo -> Pantalla39(nav, route.holdingId)
         is Route.ApuntarPrecio -> Pantalla40(nav, route.holdingId)
         is Route.Vender -> Pantalla41(nav, route.holdingId)
+        is Route.Comprar -> Pantalla67(nav, route.holdingId)
         is Route.FormPlan -> Pantalla42(nav, route.planId)
         // Fuera del diseño: calendario de pagos.
         Route.Pagos -> Pantalla43(nav)
@@ -69,8 +70,25 @@ fun ScreenFor(route: Route, nav: Nav) {
         // Fuera del diseño: confirmar un pago fijo pendiente y resumen semanal (fase D), como en iOS.
         is Route.ConfirmarCargo -> Pantalla46(nav, route.chargeId)
         Route.ResumenSemanal -> Pantalla47(nav)
+        Route.PorConfirmar -> Pantalla58(nav)
+        Route.Apariencia -> Pantalla59(nav)
+        Route.Avisos -> Pantalla60(nav)
+        Route.Seguridad -> Pantalla61(nav)
+        Route.CambiarContrasena -> Pantalla62(nav)
+        Route.Datos -> Pantalla63(nav)
+        Route.HogaresAnteriores -> Pantalla64(nav)
+        Route.BorrarCuenta -> Pantalla65(nav)
+        is Route.FormCategoria -> Pantalla66(nav, route.categoriaId, route.ingreso)
         Route.NuevoPanel -> Pantalla48(nav)
         Route.Ajustes -> Pantalla49(nav)
+        Route.Prestado -> Pantalla50(nav)
+        is Route.FormPrestamo -> Pantalla51(nav, route.loanId, route.direction)
+        Route.Suscripciones -> Pantalla52(nav)
+        Route.Juntas -> Pantalla22(nav, juntas = true)
+        is Route.Junta -> Pantalla54(nav, route.circleId)
+        is Route.FormJunta -> Pantalla55(nav, route.circleId, route.orden)
+        is Route.AportarJunta -> Pantalla56(nav, route.circleId)
+        is Route.Comparar -> Pantalla57(nav, route.filter)
     }
 }
 

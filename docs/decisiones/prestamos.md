@@ -1,6 +1,6 @@
 # Dinero prestado: «Me deben» y «Debo» (ORC-422)
 
-Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). iPhone y Mac lo usan (ORC-427): sección Prestado y tarjeta `loans` del panel. Android, en ORC-428.
+Estado: servidor hecho (`20261221110000_orc422_prestamos.sql`, pruebas en `30_orc422_prestamos.test.sql`). iPhone y Mac (ORC-427) y Android (ORC-428) lo usan: sección Prestado y tarjeta `loans` del panel.
 
 ## Qué se guarda
 
@@ -34,11 +34,11 @@ Siguen [escrituras-idempotentes.md](escrituras-idempotentes.md):
 
 Sus parámetros están en `testdata/vectors/rpc_prestamos.json`, aparte de `rpc_escrituras.json`. Repetir un alta no cambia lo guardado: si entre un intento y otro cambió la fecha acordada, el aviso o la nota, la app lo guarda después con `update_loan`.
 
-**Sin la migración aplicada** (los mismos códigos que en [paneles.md](paneles.md#en-las-apps)), Prestado y su tarjeta dicen que aún no está disponible; el resto de la app sigue igual.
+**Sin la migración aplicada** (los mismos códigos que en [paneles.md](paneles.md#en-las-apps)), Prestado y su tarjeta dicen en iPhone y Mac que aún no está disponible; en Android enseñan el error de carga. El resto de la app sigue igual.
 
 ## Avisos
 
-Los programa cada dispositivo, con identificador `stm.loan.`, el día antes de la fecha acordada a las 9:00 y sólo de lo pendiente. Dependen del interruptor «Avisos de pagos fijos» y se borran al cerrar sesión. iOS guarda como mucho 64 avisos por app: los 5 de préstamos salen de los pagos fijos, que pasan de 20 a 15.
+Los programa cada dispositivo, con identificador `stm.loan.`, el día antes de la fecha acordada a las 9:00 y sólo de lo pendiente. Dependen del interruptor «Avisos de pagos fijos» y se borran al cerrar sesión. iOS guarda como mucho 64 avisos por app: los 5 de préstamos salen de los pagos fijos, que pasan de 20 a 15. Android programa como mucho 10, de los próximos 45 días.
 
 ## Al salir del hogar o empezar de cero
 

@@ -1,14 +1,11 @@
 package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.CreditScore
@@ -29,111 +26,125 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.components.BottomSheet
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.BtnKind
-import com.savethemoney.android.ui.components.Divider
-import com.savethemoney.android.ui.components.IconBtn
-import com.savethemoney.android.ui.components.LeadIcon
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.Pill
-import com.savethemoney.android.ui.components.SemicircleGauge
-import com.savethemoney.android.ui.components.Slice
-import com.savethemoney.android.ui.components.Snackbar
+import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.GraficoLinea
+import com.savethemoney.android.ui.components.GrupoVivo
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
-import com.savethemoney.android.ui.components.TopBar
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Tab
+import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.CifraQueRueda
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.panel.fraction
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
+import java.time.LocalDate
 
-/** 19 Score crediticio: indicador con la última puntuación e historial de las apuntadas a mano. */
+/** 19 Score crediticio: el último, cómo ha ido y todos los apuntados. Es personal. */
 @Composable
 fun Pantalla19(nav: Nav) {
-    val session = LocalSession.current
-    val finance = session.finance ?: return
+    val finance = LocalSession.current.finance ?: return
     val tracking = finance.tracking
-    val c = Stm.colors
+    val hoy = finance.today()
     var borrando by remember { mutableStateOf<CreditScore?>(null) }
     val action = rememberAction()
     LaunchedEffect(Unit) { tracking.loadScores() }
+    val apuntar = { nav.go(Route.ApuntarScore) }
     val ultimo = tracking.latestScore
     StmScreen(
         topBar = {
-            TopBar(stringResource(R.string.score_score_crediticio), onNav = nav::back) {
-                IconBtn(StmIcons.add, { nav.go(Route.ApuntarScore) }, contentDescription = stringResource(R.string.score_anadir_puntuacion))
+            CabeceraInterna(stringResource(R.string.score_score_crediticio), nav::back) {
+                BotonIcono(Iconos.plus, stringResource(R.string.apuntar_score_apuntar_score), apuntar, tipo = TipoBoton.Tarjeta)
             }
         },
-        snackbar = (action.error ?: tracking.error)?.let { e -> { Snackbar(e) } },
+        destino = Destino(Tab.Mas, nav),
+        snackbar = (action.error ?: tracking.error?.takeIf { tracking.scoresLoaded })?.let { e -> { AvisoAbajo(e) } },
         overlay = borrando?.let { item ->
             {
-                BottomSheet(stringResource(R.string.score_borrar_este_score), stringResource(R.string.score_de, item.score, item.maxScore), onDismiss = { borrando = null }) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                        Btn(stringResource(R.string.comun_cancelar), { borrando = null }, kind = BtnKind.Text)
-                        Btn(stringResource(R.string.comun_borrar), {
-                            action.run {
-                                tracking.delete(item)
-                                borrando = null
-                            }
-                        }, kind = BtnKind.Error)
+                DialogoConfirmar(stringResource(R.string.score_borrar_este_score), stringResource(R.string.score_de, item.score, item.maxScore), stringResource(R.string.comun_borrar), { borrando = null }, marcha = action) {
+                    action.run {
+                        tracking.delete(item)
+                        action.yaEsta()
+                        borrando = null
                     }
                 }
             }
         },
     ) {
-        if (ultimo == null) {
-            StmCard {
-                Text(stringResource(R.string.score_apunta_el_score_que_te_da), style = StmType.bodyMedium, color = c.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
-                Btn(stringResource(R.string.score_apuntar_mi_score), { nav.go(Route.ApuntarScore) })
-            }
-            return@StmScreen
-        }
-        StmCard {
-            val valor = "${ultimo.score}"
-            val titulo = stringResource(ultimo.rating.titulo)
-            val tono = when (ultimo.rating) {
-                CreditScore.Rating.Excellent, CreditScore.Rating.Good -> c.success
-                CreditScore.Rating.Fair -> c.onSurfaceVariant
-                CreditScore.Rating.Poor -> c.error
-            }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                // El tramo del diseño barre 129,6° de 180°.
-                SemicircleGauge(listOf(Slice(ultimo.fraction.toFloat(), tono)), width = 280.dp, thickness = 20.dp, gapDegrees = 0f)
-                Column(Modifier.padding(top = 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(valor, style = StmType.displaySmall, color = c.onSurface)
-                    Text(titulo, style = StmType.labelMedium, color = tono)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when {
+                ultimo != null -> {
+                    Ultimo(ultimo, hoy)
+                    // Solo los de la misma escala que el último: 700 de 850 y 700 de 1000 no son lo mismo.
+                    val puntos = tracking.scores.filter { it.maxScore == ultimo.maxScore }.reversed()
+                    if (puntos.size > 1) {
+                        StmCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.score_evolucion), Modifier.semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
+                                GraficoLinea(puntos.map { it.score.toLong() }, deCifraACifra("${puntos.first().score}", "${puntos.last().score}"), 90.dp, entrada = recuerdaEntrada("score"), clave = "score")
+                            }
+                        }
+                    }
+                    // Lo que cambia cada uno frente al anterior, si es de su misma escala.
+                    val cambios = tracking.scores.mapIndexed { i, item -> tracking.scores.getOrNull(i + 1)?.takeIf { it.maxScore == item.maxScore }?.let { item.score - it.score } }
+                    GrupoVivo(stringResource(R.string.score_historial), tracking.scores.zip(cambios), { it.first.id }, "score") { (item, cambio) ->
+                        FilaScore(item, cambio, hoy, !action.busy) { borrando = item }
+                    }
+                    Ayuda(stringResource(R.string.score_lo_apuntas_tu_a_mano), Iconos.lock)
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.score_lo_apuntas_tu_a_mano_en), Modifier.fillMaxWidth(),
-                style = StmType.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        ListCard {
-            ListHeader(stringResource(R.string.score_historial))
-            tracking.scores.forEachIndexed { i, item ->
-                if (i > 0) Divider()
-                val delta = tracking.scores.getOrNull(i + 1)?.takeIf { it.maxScore == item.maxScore }?.let { item.score - it.score }
-                ListItem(
-                    stringResource(R.string.score_de_2, item.score, item.maxScore, stringResource(item.rating.titulo)),
-                    listOfNotNull("${Fechas.mesTitulo(item.day)} ${item.day.year}", item.trimmedProvider, item.note).joinToString(" · "),
-                    leading = {
-                        if (i == 0) LeadIcon(StmIcons.creditScore, c.successContainer, c.onSuccessContainer)
-                        else LeadIcon(StmIcons.creditScore, c.surfaceContainerHighest, c.onSurfaceVariant)
-                    },
-                    trailing = { if (delta != null && delta != 0) Pill(if (delta > 0) "+$delta" else "${Money.MINUS}${-delta}", positive = delta > 0, icon = null) },
-                    onClick = { borrando = item },
+                tracking.scoresLoaded -> EstadoPantalla(
+                    Iconos.shieldCheck, stringResource(R.string.score_sin_score_todavia), stringResource(R.string.score_apunta_el_score_que_te_da),
+                    stringResource(R.string.apuntar_score_apuntar_score), Iconos.plus, onClick = apuntar,
                 )
+                tracking.error != null && !action.busy -> EstadoPantalla(
+                    Iconos.circleAlert, stringResource(R.string.score_no_llega), stringResource(R.string.patrimonio_revisa_la_conexion),
+                    stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+                ) { action.run { tracking.loadScores() } }
+                else -> CargandoLista()
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.score_solo_lo_ves_tu_no_se), style = StmType.bodySmall, color = c.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun Ultimo(item: CreditScore, hoy: LocalDate) = StmCard {
+    val t = Stm.tokens
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Etiqueta(stringResource(R.string.score_tu_score))
+        val cifra = @Composable {
+            CifraQueRueda("${item.score}", StmType.cifraEnorme, t.texto, clave = "score")
+            Text(stringResource(R.string.score_de_maximo, item.maxScore), style = StmType.cuerpo, color = t.texto2)
+        }
+        if (letraGrande()) cifra() else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) { cifra() }
+        Progress(item.fraction.toFloat(), entrada = recuerdaEntrada("score.barra"), clave = "score.barra")
+        Text(stringResource(item.rating.titulo), style = StmType.cuerpoFuerte, color = t.texto)
+        Etiqueta(listOfNotNull(item.trimmedProvider, Fechas.largo(item.day, hoy)).joinToString(" · "))
+    }
+}
+
+/** Un score apuntado, con lo que ha cambiado desde el anterior de su escala, y la papelera. */
+@Composable
+private fun FilaScore(item: CreditScore, cambio: Int?, hoy: LocalDate, enabled: Boolean, onBorrar: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    val t = Stm.tokens
+    val diferencia = cambio?.takeIf { it != 0 }?.let { if (it > 0) "+$it" else "${Money.MINUS}${-it}" }
+    Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.score_de_2, item.score, item.maxScore, stringResource(item.rating.titulo)), style = StmType.cuerpoFuerte, color = t.texto)
+            Text(listOfNotNull(Fechas.largo(item.day, hoy), item.trimmedProvider, item.note).joinToString(" · "), style = StmType.detalle, color = t.texto2)
+            if (letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
+        }
+        if (!letraGrande() && diferencia != null) Text(diferencia, style = StmType.detalleFuerte, color = t.texto)
+    }
+    BotonIcono(Iconos.trash2, stringResource(R.string.score_borrar_el_del, item.score, Fechas.largo(item.day, hoy)), onBorrar, enabled = enabled)
 }

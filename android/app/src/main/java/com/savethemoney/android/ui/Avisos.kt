@@ -15,6 +15,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.BudgetAlert
 import com.savethemoney.android.data.HabitReminderPlanner
 import com.savethemoney.android.data.HabitSettings
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Notifier
 import com.savethemoney.android.data.PlannedReminder
 import kotlinx.serialization.encodeToString
@@ -57,6 +58,30 @@ class LocalNotifier(private val context: Context) : Notifier {
         old.forEach { alarms.cancel(alarm(it)) }
         prefs.edit().putString(KEY_PENDING, Json.encodeToString(others + if (enabled || habit) reminders else emptyList())).apply()
         arm()
+    }
+
+    override fun hideAmounts() {
+        prefs.edit().putString(KEY_PENDING, Json.encodeToString(pending().map { it.hidingAmounts() })).apply()
+        // Las alarmas llevan el texto dentro: al volver a ponerlas, el nuevo sustituye al de antes.
+        arm()
+        ocultaLosDeLaBandeja()
+    }
+
+    /** Los que ya se ven, también con el teléfono bloqueado: se cambian sin sonar y al tocarlos abren lo mismo. */
+    private fun ocultaLosDeLaBandeja() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        for (aviso in manager.activeNotifications) {
+            val extras = aviso.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: continue
+            val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            val oculto = Money.hide(body)
+            if (Money.hide(title) == title && oculto == body) continue
+            manager.notify(
+                aviso.tag, aviso.id,
+                Notification.Builder.recoverBuilder(context, aviso.notification).setContentTitle(Money.hide(title))
+                    .setContentText(oculto).setStyle(Notification.BigTextStyle().bigText(oculto)).setOnlyAlertOnce(true).build(),
+            )
+        }
     }
 
     /**

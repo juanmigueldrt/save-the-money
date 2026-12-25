@@ -4,35 +4,48 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.savethemoney.android.R
-import com.savethemoney.android.ui.components.Btn
-import com.savethemoney.android.ui.components.ListCard
-import com.savethemoney.android.ui.components.ListHeader
-import com.savethemoney.android.ui.components.ListItem
-import com.savethemoney.android.ui.components.StmIcon
-import com.savethemoney.android.ui.components.StmSwitch
-import com.savethemoney.android.ui.icons.StmIcons
+import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.FilaCambia
+import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 
 /**
@@ -141,9 +154,36 @@ class Bloqueo {
     }
 }
 
-/** Tapa la app bloqueada; el botón vuelve a lanzar el diálogo si se canceló. */
+/**
+ * Tapa la app en el acto al bloquearse y se va con un fundido al desbloquear. Lo que se funde es su dibujo, no la pantalla: la app
+ * ya se puede tocar y leer.
+ */
 @Composable
-fun PantallaBloqueo(desbloquear: () -> Unit) {
+fun TapaBloqueo(bloqueada: Boolean, desbloquear: () -> Unit) {
+    val dibujo = rememberGraphicsLayer()
+    val tinta = remember { Animatable(0f) }
+    LaunchedEffect(bloqueada) { if (bloqueada) tinta.snapTo(1f) else if (tinta.value > 0f) tinta.funde(0f, Movimiento.rapido()) }
+    if (bloqueada) {
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                dibujo.record { this@drawWithContent.drawContent() }
+                dibujo.alpha = 1f
+                drawLayer(dibujo)
+            },
+        ) { PantallaBloqueo(desbloquear) }
+    } else if (tinta.value > 0f) {
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                dibujo.alpha = tinta.value
+                drawLayer(dibujo)
+            },
+        )
+    }
+}
+
+/** La app bloqueada; el botón vuelve a lanzar el diálogo si se canceló. */
+@Composable
+private fun PantallaBloqueo(desbloquear: () -> Unit) {
     BackHandler {}
     Column(
         Modifier
@@ -151,39 +191,26 @@ fun PantallaBloqueo(desbloquear: () -> Unit) {
             .background(Stm.colors.surface)
             // Que no pase ningún toque a la app de debajo.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StmIcon(StmIcons.lock, Stm.colors.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.bloqueo_save_the_money_esta_bloqueada), style = StmType.bodyLarge, color = Stm.colors.onSurface)
-        Spacer(Modifier.height(16.dp))
-        Btn(stringResource(R.string.bloqueo_desbloquear), desbloquear)
+        Box(Modifier.size(112.dp).clip(StmShapes.completo).background(Stm.tokens.superficie), contentAlignment = Alignment.Center) { IconoGrande(Iconos.lock, 72.dp) }
+        Text(stringResource(R.string.bloqueo_save_the_money_esta_bloqueada), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
+        Boton(stringResource(R.string.bloqueo_desbloquear), desbloquear)
     }
 }
 
-/** Bloque «Seguridad» de Más: interruptor y explicación. */
+/** El interruptor del bloqueo. Apagado si el teléfono no tiene PIN, patrón ni contraseña. */
 @Composable
-fun AjusteBloqueo() {
+fun FilaBloqueo() {
     val context = LocalContext.current
     val seguro = remember { Bloqueo.seguro(context) }
     val bloqueo = Bloqueo.app
-    ListCard {
-        ListHeader(stringResource(R.string.bloqueo_seguridad))
-        ListItem(
-            stringResource(R.string.bloqueo_pedir_huella_cara_o_codigo),
-            if (seguro || bloqueo.activo) stringResource(R.string.bloqueo_al_abrir_y_al_volver_tras) else stringResource(R.string.bloqueo_configura_un_bloqueo_de_pantalla),
-            leading = { StmIcon(StmIcons.lock, Stm.colors.onSurfaceVariant) },
-            trailing = { StmSwitch(bloqueo.activo, if (seguro || bloqueo.activo) bloqueo::activar else null) },
-            supportingLines = 2,
-            onClick = if (seguro || bloqueo.activo) ({ bloqueo.activar(!bloqueo.activo) }) else null,
-        )
-    }
-    Text(
-        stringResource(R.string.bloqueo_solo_en_este_dispositivo_tapa_la),
-        Modifier.padding(start = 16.dp, top = 8.dp),
-        style = StmType.bodySmall,
-        color = Stm.colors.onSurfaceVariant,
+    val puede = seguro || bloqueo.activo
+    FilaCambia(
+        stringResource(R.string.bloqueo_pedir_huella_cara_o_codigo), bloqueo.activo,
+        stringResource(if (puede) R.string.bloqueo_al_abrir_y_al_volver_tras else R.string.bloqueo_configura_un_bloqueo_de_pantalla), onChange = if (puede) bloqueo::activar else null,
     )
 }
