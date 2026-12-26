@@ -68,6 +68,57 @@ final class PhaseDTests: XCTestCase {
         XCTAssertTrue(PendingCharges.matches(charges: [linked, next], series: [item], movements: [exact]).isEmpty)
     }
 
+    /// Los casos de `testdata/vectors/charge_matches.json`, los mismos que `PhaseDTest` en Android: qué movimiento es de verdad el
+    /// de un pago (ORC-457) y que uno apartado solo vale para su cargo (ORC-456).
+    func testMatchesFollowSharedVectors() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata/vectors/charge_matches.json")
+        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertEqual(Set(try XCTUnwrap(file["ignoredWords"] as? [String])), PendingCharges.ignoredWords)
+        func iso(_ text: Any?) -> CalendarDay {
+            let p = (text as? String ?? "").split(separator: "-").compactMap { Int($0) }
+            return day(p[0], p[1], p[2])
+        }
+        func vectorSeries(_ name: String, _ amount: Int, _ due: CalendarDay) -> RecurringSeries {
+            series(name, amount: abs(amount), starts: due, kind: amount > 0 ? .income : .subscription)
+        }
+        let due = day(2026, 12, 19)
+        for v in try XCTUnwrap(file["vectors"] as? [[String: Any]]) {
+            let name = v["payment"] as! String, text = v["movement"] as! String, amount = v["amount"] as! Int
+            let item = vectorSeries(name, amount, due)
+            let pending = RecurringCharge(householdId: home, seriesId: item.id, dueOn: due, amount: Money(minor: amount))
+            var m = movement(v["movementAmount"] as! Int, on: due.adding(days: 1), text)
+            m.payee = v["payee"] as? String
+            let found = PendingCharges.matches(charges: [pending], series: [item], movements: [m]).map(\.movement)
+            XCTAssertEqual(found, v["matches"] as! Bool ? [m.id] : [], "\(name) con \(text)")
+        }
+        let other = UUID()
+        for c in try XCTUnwrap(file["several"] as? [[String: Any]]) {
+            func pairs(_ key: String) -> [[Int]] { c[key] as? [[Int]] ?? [] }
+            var known: [String: RecurringSeries] = [:]
+            let pays: [(series: RecurringSeries, charge: RecurringCharge, pending: Bool)] = (c["payments"] as! [[String: Any]]).map { p in
+                let due = iso(p["due"]), amount = p["amount"] as! Int
+                var item = vectorSeries(p["name"] as! String, amount, due)
+                if p.keys.contains("account") { item.accountId = (p["account"] as? String).map { _ in other } }
+                if let ends = p["ends"] { item.endsOn = iso(ends) }
+                if p["archived"] as? Bool == true { item.archivedAt = Date(timeIntervalSince1970: 1_793_491_200) }
+                let shared = (p["series"] as? String).map { key in known[key] ?? { known[key] = item; return item }() } ?? item
+                let charge = RecurringCharge(householdId: home, seriesId: shared.id, dueOn: due, amount: Money(minor: amount))
+                return (shared, charge, p["pending"] as? Bool != false)
+            }
+            let moves = (c["movements"] as! [[String: Any]]).map { m in
+                movement(m["amount"] as! Int, on: iso(m["on"]), m["text"] as! String, accountId: m["account"] is String ? other : account)
+            }
+            let reserved = Dictionary(pairs("reserved").map { (moves[$0[0]].id, pays[$0[1]].charge.id) }, uniquingKeysWith: { a, _ in a })
+            var seen = Set<UUID>()
+            let found = PendingCharges.matches(charges: pays.filter(\.pending).map(\.charge),
+                                               series: pays.map(\.series).filter { seen.insert($0.id).inserted },
+                                               movements: moves) { charge, movement in (reserved[movement] ?? charge) == charge }
+            XCTAssertEqual(Set(found.map { "\($0.charge)|\($0.movement)" }),
+                           Set(pairs("matches").map { "\(pays[$0[0]].charge.id)|\(moves[$0[1]].id)" }), c["name"] as! String)
+        }
+    }
+
     func testConfirmSkipAndPendingListInMemory() async throws {
         let backend = InMemoryBackend()
         _ = try await backend.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
