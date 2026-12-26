@@ -146,7 +146,6 @@ struct HouseholdModels {
         tracking = TrackingModel(household: household, finance: services.finance,
                                  budgets: services.budgets, scores: services.creditScores)
         investments = InvestmentModel(household: household, service: services.investments,
-                                      households: services.households,
                                       reminders: services.isDemo ? NoReminders() : LocalReminders())
         cards = CreditCardModel(household: household, service: services.creditCards, finance: services.finance,
                                 reminders: services.isDemo ? NoReminders() : LocalReminders(),

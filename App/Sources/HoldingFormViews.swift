@@ -11,12 +11,12 @@ struct HoldingFormView: View {
 
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
+    @Environment(SessionModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var symbol = ""
     @State private var kind: InvestmentKind = .fund
     @State private var assetClass: AssetClass = .equity
-    @State private var ownerId: UUID?
     @State private var accountId: UUID?
     @State private var price = ""
     @State private var feeRate = ""
@@ -51,10 +51,6 @@ struct HoldingFormView: View {
                     Text("El precio lo apuntas tú: búscalo en tu bróker o banco cuando quieras actualizarlo.")
                 }
                 Section {
-                    Picker("De quién es", selection: $ownerId) {
-                        Text("Compartido").tag(UUID?.none)
-                        ForEach(investments.members) { Text($0.profile.name).tag(Optional($0.profile.id)) }
-                    }
                     Picker("Dónde está", selection: $accountId) {
                         Text("Ninguna cuenta").tag(UUID?.none)
                         ForEach(finance.activeAccounts) { Text($0.name).tag(Optional($0.id)) }
@@ -93,7 +89,6 @@ struct HoldingFormView: View {
         symbol = holding.symbol ?? ""
         kind = holding.kind
         assetClass = holding.assetClass
-        ownerId = holding.ownerId
         accountId = holding.accountId
         price = holding.price > 0 ? InvestmentText.plain(holding.price) : ""
         feeRate = holding.feeRate > 0 ? InvestmentText.plain(holding.feeRate) : ""
@@ -118,7 +113,8 @@ struct HoldingFormView: View {
         item.symbol = symbol
         item.kind = kind
         item.assetClass = assetClass
-        item.ownerId = ownerId
+        // Quién lo ve lo decide quien lo crea (`created_by`): al editar se queda como estaba; uno nuevo es de quien lo crea.
+        if holding == nil, case .ready(let profile, _) = session.state { item.ownerId = profile.id }
         item.accountId = accountId
         item.feeRate = feeValue
         item.note = trimmedNote.isEmpty ? nil : trimmedNote
@@ -215,7 +211,7 @@ struct SellView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Participaciones (tienes \(InvestmentText.quantity(held)))", text: $quantity)
+                    TextField("Participaciones (tienes \(InvestmentText.shownQuantity(held)))", text: $quantity)
                         .decimalInput()
                     TextField("Precio por participación", text: $price)
                         .decimalInput()

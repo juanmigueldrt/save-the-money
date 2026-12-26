@@ -125,50 +125,114 @@ public enum PendingCharges {
             .sorted { $0.charge.dueOn != $1.charge.dueOn ? $0.charge.dueOn < $1.charge.dueOn : $0.series.trimmedName < $1.series.trimmedName }
     }
 
-    /// Empareja cada pendiente con un movimiento que ya está apuntado: misma cuenta (si la serie
-    /// tiene cuenta), mismo signo, como mucho a `matchWindowDays` días y el mismo importe, o un
-    /// importe parecido (±25 %) si el concepto lleva el nombre del pago. Cada movimiento sirve
-    /// para un solo cargo, y los que ya confirman otro cargo no cuentan.
-    /// Devuelve (cargo, movimiento).
-    public static func matches(charges: [RecurringCharge], series: [RecurringSeries],
-                               movements: [Movement]) -> [(charge: UUID, movement: UUID)] {
-        let byId = Dictionary(series.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Empareja cada pendiente con un movimiento que ya está apuntado: misma cuenta (si la serie tiene cuenta), mismo signo y como
+    /// mucho a `matchWindowDays` días. Además se mira a qué pagos nombra el movimiento (`namedBy`):
+    ///  - el mismo importe vale, salvo que nombre a otro pago de importe parecido y no a este;
+    ///  - un importe parecido (±25 %) solo vale si nombra a este pago y a ningún otro.
+    ///
+    /// Si valen varios, gana el que nombra al pago, después el del día más cercano y después el anterior. Primero se reparten los
+    /// importes exactos de todos los pagos y después los parecidos; dentro de cada vuelta, en el orden de `pending`. Con la duda
+    /// no se empareja y sigue en «Por confirmar» (ORC-457, `testdata/vectors/charge_matches.json`). Cada movimiento sirve para un
+    /// solo cargo, y los que ya confirman otro cargo no cuentan. Devuelve (cargo, movimiento).
+    ///
+    /// `allowed`: si ese cargo se puede unir con ese movimiento. No, por ejemplo, si el movimiento es de otro cargo a medio
+    /// deshacer (ORC-456). Se mira antes de elegir, para que el apartado no tape a otro movimiento que sí vale.
+    public static func matches(charges: [RecurringCharge], series: [RecurringSeries], movements: [Movement],
+                               allowed: (_ charge: UUID, _ movement: UUID) -> Bool = { _, _ in true })
+        -> [(charge: UUID, movement: UUID)] {
+        let names = Dictionary(series.map { ($0.id, significantWords($0.trimmedName)) }, uniquingKeysWith: { first, _ in first })
         var used = Set(charges.compactMap(\.transactionId))
-        var result: [(UUID, UUID)] = []
-        for charge in charges.filter(\.isPending).sorted(by: { $0.dueOn < $1.dueOn }) {
-            guard let item = byId[charge.seriesId] else { continue }
-            let words = significantWords(item.trimmedName)
-            let candidates = movements.filter { movement in
-                guard !used.contains(movement.id),
-                      movement.amount.isNegative == charge.amount.isNegative,
-                      abs(charge.dueOn.days(until: movement.bookedOn)) <= matchWindowDays else { return false }
-                if let account = item.accountId, movement.accountId != account { return false }
-                if movement.amount.minor == charge.amount.minor { return true }
-                let expected = Double(abs(charge.amount.minor)), actual = Double(abs(movement.amount.minor))
-                guard expected > 0, abs(actual - expected) / expected <= 0.25, !words.isEmpty else { return false }
-                let text = normalized(movement.description + " " + (movement.payee ?? ""))
-                return words.contains { text.contains($0) }
-            }
-            // Primero el mismo importe, después el día más cercano.
-            let best = candidates.min { a, b in
-                let exactA = a.amount.minor == charge.amount.minor, exactB = b.amount.minor == charge.amount.minor
-                if exactA != exactB { return exactA }
-                return abs(charge.dueOn.days(until: a.bookedOn)) < abs(charge.dueOn.days(until: b.bookedOn))
-            }
-            if let best {
-                used.insert(best.id)
-                result.append((charge.id, best.id))
+        var result: [(charge: UUID, movement: UUID)] = []
+        let open = pending(charges: charges, series: series)
+        for exact in [true, false] {
+            let paired = Set(result.map(\.charge))
+            for item in open where !paired.contains(item.id) {
+                let charge = item.charge
+                func distance(_ m: Movement) -> Int { abs(charge.dueOn.days(until: m.bookedOn)) }
+                let fitting: [(movement: Movement, named: Bool)] = movements.compactMap { m in
+                    let amountFits = exact ? m.amount.minor == charge.amount.minor : similar(charge.amount.minor, m.amount.minor)
+                    guard amountFits, !used.contains(m.id), distance(m) <= matchWindowDays,
+                          m.amount.isNegative == charge.amount.isNegative else { return nil }
+                    if let account = item.series.accountId, m.accountId != account { return nil }
+                    guard allowed(charge.id, m.id) else { return nil }
+                    let named = namedBy(m, charge: charge, series: series, open: open, names: names)
+                    let isNamed = named.series.contains(item.series.id)
+                    let fits = exact ? isNamed || !named.similarAmount : isNamed && named.series.count == 1
+                    return fits ? (m, isNamed) : nil
+                }
+                let best = fitting.min { a, b in
+                    if a.named != b.named { return a.named }
+                    if distance(a.movement) != distance(b.movement) { return distance(a.movement) < distance(b.movement) }
+                    return a.movement.bookedOn < b.movement.bookedOn
+                }
+                guard let best else { continue }
+                used.insert(best.movement.id)
+                result.append((charge.id, best.movement.id))
             }
         }
         return result
     }
 
-    static func normalized(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: AppRegion.locale)
+    /// Los pagos de los que `movement` lleva más palabras y, a igualdad, los de importe parecido (`similarAmount`). Se miran los no
+    /// archivados que no hayan terminado más de `matchWindowDays` días antes, tengan o no cargo pendiente; los archivados con un
+    /// cargo de `open` a esos días o menos, que el movimiento aún podría pagar, y siempre el de `charge`, con el importe de ese cargo.
+    private static func namedBy(_ movement: Movement, charge: RecurringCharge, series: [RecurringSeries], open: [PendingCharge],
+                                names: [UUID: [String]]) -> (series: Set<UUID>, similarAmount: Bool) {
+        let text = splitWords(movement.description + " " + (movement.payee ?? "")).filter { $0.count >= 3 }
+        let oldestEnd = movement.bookedOn.adding(days: -matchWindowDays)
+        let near = Set(open.filter { abs($0.charge.dueOn.days(until: movement.bookedOn)) <= matchWindowDays }.map(\.series.id))
+        let found: [NamedSeries] = series.compactMap { item in
+            let own = item.id == charge.seriesId
+            if !own, !near.contains(item.id), item.isArchived || (item.endsOn.map { $0 < oldestEnd } ?? false) { return nil }
+            let count = (names[item.id] ?? []).filter { word in text.contains { sameWord(word, $0) } }.count
+            guard count > 0 else { return nil }
+            let expected = own ? charge.amount.minor : (item.kind == .income ? 1 : -1) * item.amount(on: movement.bookedOn).minor
+            return NamedSeries(id: item.id, count: count, close: similar(expected, movement.amount.minor))
+        }
+        let most = found.map(\.count).max()
+        let top = found.filter { $0.count == most }
+        let close = top.filter(\.close)
+        return (Set((close.isEmpty ? top : close).map(\.id)), !close.isEmpty)
     }
 
-    /// Palabras del nombre que sirven para reconocerlo (de 3 letras o más).
-    static func significantWords(_ name: String) -> [String] {
-        normalized(name).split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 3 }
+    /// Un pago al que nombra un movimiento: cuántas palabras suyas lleva y si el importe se parece.
+    private struct NamedSeries { let id: UUID, count: Int, close: Bool }
+
+    /// Mismo signo y como mucho un 25 % de diferencia.
+    private static func similar(_ expected: Int, _ real: Int) -> Bool {
+        expected != 0 && (expected < 0) == (real < 0) && abs(real - expected) * 4 <= abs(expected)
     }
+
+    /// Palabras del nombre que sirven para reconocerlo: de 3 letras o más, que no sean solo números ni estén en `ignoredWords`.
+    static func significantWords(_ name: String) -> [String] {
+        var seen = Set<String>()
+        return splitWords(name).filter { word in
+            word.count >= 3 && !word.allSatisfy(\.isNumber) && !ignoredWords.contains(word) && seen.insert(word).inserted
+        }
+    }
+
+    /// El texto plegado como la huella de importación (`CSVMapping.normalize`, igual que en Android), en palabras.
+    private static func splitWords(_ text: String) -> [String] {
+        CSVMapping.normalize(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// La misma palabra, una el plural de la otra o, desde 6 letras, la del pago seguida de algo más: «Disney+» y «DISNEYPLUS».
+    private static func sameWord(_ word: String, _ text: String) -> Bool {
+        [word, word + "s", word + "es"].contains(text) || [text + "s", text + "es"].contains(word)
+            || (word.count >= 6 && text.hasPrefix(word))
+    }
+
+    /// No distinguen un pago de otro: artículos, preposiciones y lo que lleva casi cualquier recibo. Sin tildes. La misma lista que
+    /// `ignoredWords` de `testdata/vectors/charge_matches.json`.
+    static let ignoredWords: Set<String> = [
+        "del", "las", "los", "una", "unas", "unos", "con", "por", "para", "sin", "que", "desde", "hasta", "entre", "sobre",
+        "recibo", "recibos", "pago", "pagos", "cuota", "cuotas", "cargo", "cargos", "factura", "facturas", "adeudo", "adeudos",
+        "domiciliacion", "domiciliaciones", "mensual", "mensuales", "mensualidad", "mensualidades", "anual", "anuales",
+        "compra", "compras", "tarjeta", "tarjetas", "transferencia", "transferencias", "bizum",
+        "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre",
+        "diciembre", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "sept", "oct", "nov", "dic",
+        "mes", "meses", "ano", "anos", "trimestre", "trimestres", "trimestral", "trimestrales",
+        "semestre", "semestres", "semestral", "semestrales", "anualidad", "anualidades",
+        "movil", "moviles", "tarj", "transf", "internet", "online", "com", "www"
+    ]
 }

@@ -254,7 +254,7 @@ final class EscriturasIdempotentesTests: XCTestCase {
         let hogar = try await hogar()
         let backend = hogar.backend
         let hoy = try XCTUnwrap(CalendarDay(year: 2026, month: 11, day: 5))
-        let investments = InvestmentModel(household: hogar.finance.household, service: backend, households: backend, today: { hoy })
+        let investments = InvestmentModel(household: hogar.finance.household, service: backend, today: { hoy })
         await investments.load()
         // El formulario crea el activo (y su id) una vez; cada «Guardar» manda el mismo.
         let fondo = Holding(householdId: investments.household.id, name: "Fondo indexado", price: 10)
