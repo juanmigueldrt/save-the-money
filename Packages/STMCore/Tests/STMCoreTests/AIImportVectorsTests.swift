@@ -1,6 +1,21 @@
 import XCTest
 @testable import STMCore
 
+/// Fila de los vectores. `category` ausente = categoría por defecto; `null` = sin categoría.
+private struct Row: Decodable {
+    var line: Int; var day: String?; var amount: Int?; var description: String?; var category: String??; var issue: Bool?
+    enum CodingKeys: String, CodingKey { case line, day, amount, description, category, issue }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        line = try c.decode(Int.self, forKey: .line)
+        day = try c.decodeIfPresent(String.self, forKey: .day)
+        amount = try c.decodeIfPresent(Int.self, forKey: .amount)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        issue = try c.decodeIfPresent(Bool.self, forKey: .issue)
+        category = c.contains(.category) ? .some(try c.decodeIfPresent(String.self, forKey: .category)) : nil
+    }
+}
+
 /// Vectores de la importación con IA y de las marcas (`testdata/vectors/ai_*.json` e `import_marks.json`), compartidos
 /// con Android (AiImportVectorsTest.kt).
 final class AIImportVectorsTests: XCTestCase {
@@ -21,20 +36,6 @@ final class AIImportVectorsTests: XCTestCase {
         let new = UUID()
         ids[key] = new
         return new
-    }
-
-    private struct Row: Decodable {
-        var line: Int; var day: String?; var amount: Int?; var description: String?; var category: String??; var issue: Bool?
-        enum CodingKeys: String, CodingKey { case line, day, amount, description, category, issue }
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            line = try c.decode(Int.self, forKey: .line)
-            day = try c.decodeIfPresent(String.self, forKey: .day)
-            amount = try c.decodeIfPresent(Int.self, forKey: .amount)
-            description = try c.decodeIfPresent(String.self, forKey: .description)
-            issue = try c.decodeIfPresent(Bool.self, forKey: .issue)
-            category = c.contains(.category) ? .some(try c.decodeIfPresent(String.self, forKey: .category)) : nil
-        }
     }
 
     private func rows(_ list: [Row]) -> [CSVImportRow] {
@@ -58,21 +59,21 @@ final class AIImportVectorsTests: XCTestCase {
     }
 
     func testMasking() throws {
-        struct File: Decodable { var vectors: [V] }
-        struct V: Decodable { var name: String; var input: String; var output: String }
+        struct File: Decodable { var vectors: [Vector] }
+        struct Vector: Decodable { var name: String; var input: String; var output: String }
         for v in try load("ai_mask.json", as: File.self).vectors {
             XCTAssertEqual(ConceptMask.mask(v.input), v.output, v.name)
         }
     }
 
     func testImportMarks() throws {
-        struct File: Decodable { var vectors: [V] }
+        struct File: Decodable { var vectors: [Vector] }
         struct Payment: Decodable { var kind: String; var every: Int?; var unit: String? }
         struct Series: Decodable { var name: String; var kind: String; var amount: Int; var startsOn: String; var every: Int; var unit: String; var category: String? }
         struct Skipped: Decodable { var line: Int; var name: String; var reason: String; var takenBy: String }
         struct Draft: Decodable { var line: Int; var account: String; var category: String? }
         struct Expected: Decodable { var series: [Series]; var skipped: [Skipped]; var drafts: [Draft] }
-        struct V: Decodable {
+        struct Vector: Decodable {
             var name: String; var rows: [Row]; var marks: [String: String]; var payments: [String: Payment]
             var card: String?; var taxCategory: String?; var existing: [Existing]; var expected: Expected
         }
@@ -123,16 +124,16 @@ final class AIImportVectorsTests: XCTestCase {
     }
 
     func testRequestTextAndChunks() throws {
-        struct File: Decodable { var vectors: [V] }
+        struct File: Decodable { var vectors: [Vector] }
         struct Chunk: Decodable { var maxRows: Int; var lines: [[Int]] }
-        struct V: Decodable { var name: String; var currency: String; var request: String; var rows: [Row]; var userText: String; var chunks: [Chunk] }
+        struct Vector: Decodable { var name: String; var currency: String; var request: String; var rows: [Row]; var userText: String; var chunks: [Chunk] }
         for v in try load("ai_request.json", as: File.self).vectors {
             let rows = rows(v.rows)
             XCTAssertEqual(AIRequest.userText(request: v.request, rows: rows, currency: v.currency), v.userText, v.name)
             for c in v.chunks {
                 XCTAssertEqual(AIRequest.chunks(rows, maxRows: c.maxRows).map { $0.map(\.line) }, c.lines, v.name)
             }
-            let body = JSONValue.parse(String(decoding: AIRequest.body(request: v.request, rows: rows, currency: v.currency), as: UTF8.self))
+            let body = String(bytes: AIRequest.body(request: v.request, rows: rows, currency: v.currency), encoding: .utf8).flatMap(JSONValue.parse)
             XCTAssertEqual(body?["model"]?.string, AIRequest.model)
             if case .array(let messages) = body?["messages"] ?? .null {
                 XCTAssertEqual(messages.first?["content"]?.string, v.userText)
