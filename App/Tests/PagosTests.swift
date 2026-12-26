@@ -256,6 +256,38 @@ final class PagosTests: XCTestCase {
         }
     }
 
+    // MARK: Lo que cambia el servidor se vuelve a leer
+
+    /// ORC-491 y ORC-497: al cambiar de día un pago que se repite, los cargos los pone al día el servidor. La app solo los vuelve a
+    /// leer. Aquí el servidor en memoria no tiene esa regla, así que el cambio lo hace «otro» a mano.
+    func testCambiarDeDiaUnPagoQueSeRepiteVuelveALeerLosCargos() async throws {
+        try await prepara(serie("Luz", dia(12, 5)))
+        let guardados = try await cargos()
+        let viejo = try XCTUnwrap(guardados.first)
+        _ = try await servidor.updateCharge(viejo, status: .skipped, transactionId: nil)
+        XCTAssertEqual(planning.charges.first?.status, .pending, "aún no lo ha leído")
+
+        var cambiado = try XCTUnwrap(planning.series.first)
+        cambiado.startsOn = dia(12, 20)
+        let guardado = await planning.save(cambiado)
+        XCTAssertTrue(guardado)
+        XCTAssertEqual(planning.charges.first { $0.id == viejo.id }?.status, .skipped)
+    }
+
+    /// ORC-465: el servidor cambia el cargo de un movimiento que se edita o se borra. Al cambiar los movimientos, la app vuelve a
+    /// leer los cargos sin que haya que recargar.
+    func testAlCambiarLosMovimientosSeVuelvenALeerLosCargos() async throws {
+        try await prepara(serie("Luz", dia(12, 18)))
+        let guardados = try await cargos()
+        let cargo = try XCTUnwrap(guardados.first)
+        _ = try await servidor.updateCharge(cargo, status: .skipped, transactionId: nil)
+
+        await planning.syncCharges(movements: [])
+        XCTAssertEqual(planning.charges.first?.status, .pending, "sin `reread` no se lee")
+        await planning.syncCharges(movements: [], reread: true)
+        XCTAssertEqual(planning.charges.first?.status, .skipped)
+    }
+
     // MARK: Un pago de una vez, ya pagado, cambia de día
 
     /// Paga uno del día 22, corta la conexión y lo pasa al 28. Devuelve su movimiento.

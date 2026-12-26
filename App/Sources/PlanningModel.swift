@@ -133,10 +133,13 @@ final class PlanningModel: ServerModel {
     // MARK: Cargos pendientes
 
     /// Apunta los cargos que han llegado y empareja los pendientes con movimientos ya apuntados
-    /// (del CSV o a mano), para que no se dupliquen.
-    func syncCharges(movements: [Movement]) async {
+    /// (del CSV o a mano), para que no se dupliquen. Con `reread`, porque han cambiado los movimientos, antes se vuelven a leer
+    /// los cargos y después se programan otra vez sus avisos: el servidor cambia el cargo de un movimiento que se edita o se borra
+    /// (ORC-465), y sin leerlo Pagos seguiría con el importe de antes y «Deshacer» diría que ha cambiado en otro dispositivo.
+    func syncCharges(movements: [Movement], reread: Bool = false) async {
         knownMovements = movements
         guard !series.isEmpty, !Task.isCancelled else { return }
+        if reread { await reloadCharges() }
         // Antes de crear o emparejar nada: el cargo del día nuevo parecería por pagar.
         for id in moving.keys { _ = try? await finishPendingMove(id) }
         let missing = PendingCharges.missing(series: series, existing: charges, today: today())
@@ -162,6 +165,7 @@ final class PlanningModel: ServerModel {
         // Si alguno no se pudo enlazar (por ejemplo, otro dispositivo lo cambió antes), se vuelven a leer.
         if stale { await reloadCharges() }
         await repairMoved()
+        if reread { await reschedule() }
     }
 
     /// Un `finishMove` cortado a la mitad, si además se cierra la app, deja el mismo movimiento en el cargo del día nuevo y en el
@@ -384,6 +388,9 @@ final class PlanningModel: ServerModel {
             // El servidor puede haber movido ya el cargo al guardar (ORC-447).
             await reloadCharges()
             await moveCharges(of: saved)
+        } else if let before, let saved = series.first(where: { $0.id == item.id }), saved.startsOn != before.startsOn {
+            // Uno que se repite: los cargos los pone al día el servidor al guardar (ORC-497). Solo hay que leerlos.
+            await reloadCharges()
         }
         move?.isSaving = false
         // Si se corta sigue apuntado: se acaba al volver a cargar y, hasta entonces, el día nuevo no se puede pagar.
