@@ -20,41 +20,142 @@ import kotlin.math.abs
 // vuelve y la propuesta que se calcula aquí. Decisión: docs/decisiones/ia-al-importar.md. Vectores: testdata/vectors/ai_*.json.
 
 /**
- * Tapa los números de cuenta y de tarjeta de un concepto antes de enviarlo. Solo se aplica a lo que sale del
- * dispositivo: en la lista y en el movimiento el concepto sigue entero. Vector `ai_mask.json`.
+ * Tapa los números de cuenta y de tarjeta de un texto antes de enviarlo: los conceptos y la petición. Solo se aplica a lo
+ * que sale del dispositivo: en la lista y en el movimiento el concepto sigue entero. Vector `ai_mask.json`.
+ *
+ * Entre dos cifras (o dos caracteres de un IBAN) puede haber un separador: uno o dos espacios de cualquier tipo, o un
+ * punto, guion, barra, guion bajo o guion tipográfico con un espacio opcional a cada lado. La coma no separa: es la
+ * de los decimales.
  *
  * 1. Tarjetas ya enmascaradas por el banco («**** 1234», «4111 XXXX XXXX 1111») → [CARD].
- * 2. IBAN de un país conocido, en mayúsculas o minúsculas, junto o con un espacio o guion entre grupos, con la
- *    longitud de su país y el dígito de control bueno → [ACCOUNT].
- * 3. Fuera de las fechas («17/12/2026», «2026-12-17», «17.12.26», «17/12»), cada tira de 10 cifras o más, con un
- *    espacio o guion entre ellas y que no sea parte de un importe («24,99»): de 13 a 19 cifras con Luhn bueno →
- *    [CARD]; si no → [ACCOUNT].
+ * 2. IBAN de un país conocido, en mayúsculas o minúsculas, con la longitud de su país y el dígito de control bueno →
+ *    [ACCOUNT].
+ * 3. Cada tira de cifras unidas por separadores. Se quedan sin tapar, si van separadas del resto por un espacio, las
+ *    fechas de sus extremos («17/12/2026», «2026-12-17», «17.12.26», «17/12») y el importe del final («24,99»,
+ *    «1.234,56»). Si lo que queda tiene 10 cifras o más: de 13 a 19 con Luhn bueno → [CARD]; si no → [ACCOUNT]. Ante
+ *    la duda se tapa: una fecha pegada a la cuenta sin espacio se tapa con ella.
  */
 object ConceptMask {
     const val ACCOUNT = "[cuenta]"
     const val CARD = "[tarjeta]"
 
-    private val maskedCard = Regex("(?<![A-Za-z0-9])(?:[0-9]{4}[ -]?)?(?:[*xX\\u2022]{2,4}[ -]?){1,3}[0-9]{4}(?![0-9])")
+    /** Espacios que pueden ir entre cifras: normal, de no separación, de cifra, fino y fino de no separación. */
+    private const val SPACES = " \u00A0\u2007\u2009\u202F"
+
+    /** Signos que pueden ir entre cifras: punto, barra, guion bajo, guion y guiones tipográficos y el signo menos. */
+    private const val MARKS = "./_\\-\u2010-\u2015\u2212"
+    private const val JOINER = "(?:[$SPACES]{1,2}|[$SPACES]?[$MARKS][$SPACES]?)"
+    private val maskedCard = Regex("(?<![A-Za-z0-9])(?:[0-9]{4}$JOINER?)?(?:[*xX\\u2022]{2,4}$JOINER?){1,3}[0-9]{4}(?![0-9])")
     private val ibanStart = Regex("(?<![A-Za-z0-9])[A-Za-z]{2}[0-9]{2}")
-    private val date = Regex("(?<![0-9])(?:[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{1,2}[/.-](?:[0-9]{4}|[0-9]{2})|[0-9]{1,2}/[0-9]{1,2})(?![0-9])")
-    private val digits = Regex("(?<![0-9])(?<![0-9][.,])[0-9](?:[ \\u00A0-]?[0-9]){9,}(?![0-9])(?![.,][0-9])")
+
+    private fun isSpace(c: Char) = c == ' ' || c == '\u00A0' || c == '\u2007' || c == '\u2009' || c == '\u202F'
+    private fun isMark(c: Char) = c == '.' || c == '/' || c == '_' || c == '-' || c in '\u2010'..'\u2015' || c == '\u2212'
+    private fun isDigit(c: Char) = c in '0'..'9'
+
+    /** Cuántos caracteres ocupa el separador que empieza en [i] (0 si no hay): `S`, `SS`, `M`, `SM`, `MS` o `SMS`. */
+    private fun joiner(t: String, i: Int): Int {
+        var j = i
+        var spaces = 0
+        while (j < t.length && isSpace(t[j]) && spaces < 2) {
+            j++
+            spaces++
+        }
+        if (spaces <= 1 && j < t.length && isMark(t[j])) {
+            j++
+            if (j < t.length && isSpace(t[j])) j++
+        }
+        return j - i
+    }
 
     fun mask(text: String): String {
         val noCards = maskedCard.replace(text, CARD)
-        val noIban = maskIban(noCards)
+        val t = maskIban(noCards)
         val out = StringBuilder()
-        var from = 0
-        for (m in date.findAll(noIban)) {
-            out.append(maskDigits(noIban.substring(from, m.range.first))).append(m.value)
-            from = m.range.last + 1
+        var i = 0
+        while (i < t.length) {
+            val starts = isDigit(t[i]) && !(i > 0 && isDigit(t[i - 1])) && !(i > 1 && t[i - 1] == ',' && isDigit(t[i - 2]))
+            if (!starts) {
+                out.append(t[i])
+                i++
+                continue
+            }
+            // Las cifras de la tira y los separadores entre ellas.
+            val groups = mutableListOf<String>()
+            val joins = mutableListOf<String>()
+            var j = i
+            while (true) {
+                val g = j
+                while (j < t.length && isDigit(t[j])) j++
+                groups += t.substring(g, j)
+                val k = joiner(t, j)
+                if (k == 0 || j + k >= t.length || !isDigit(t[j + k])) break
+                joins += t.substring(j, j + k)
+                j += k
+            }
+            val decimals = j + 1 < t.length && t[j] == ',' && isDigit(t[j + 1])
+            out.append(maskRun(groups, joins, decimals))
+            i = j
         }
-        return out.append(maskDigits(noIban.substring(from))).toString()
+        return out.toString()
     }
 
-    private fun maskDigits(text: String): String = digits.replace(text) { m ->
-        val number = m.value.filter { it in '0'..'9' }
-        if (number.length in 13..19 && luhn(number)) CARD else ACCOUNT
+    /** Una tira de cifras: deja las fechas de los extremos y el importe del final, y tapa lo demás si son 10 cifras o más. */
+    private fun maskRun(groups: List<String>, joins: List<String>, decimals: Boolean): String {
+        var lo = 0
+        var hi = groups.size
+        fun spaced(k: Int) = joins[k].any { isSpace(it) }
+        // El importe del final: «24» de «24,99» o «1.234» de «1.234,56».
+        if (decimals) {
+            var a = hi - 1
+            while (a > lo && joins[a - 1] == "." && groups[a].length == 3) a--
+            val ok = if (a == hi - 1) groups[a].length <= 7 else groups[a].length in 1..3
+            if (ok && (a == lo || spaced(a - 1))) hi = a
+        }
+        while (true) {
+            lo += when {
+                hi - lo >= 3 && isDate3(groups, joins, lo) && (lo + 3 == hi || spaced(lo + 2)) -> 3
+                hi - lo >= 2 && isDate2(groups, joins, lo) && (lo + 2 == hi || spaced(lo + 1)) -> 2
+                else -> break
+            }
+        }
+        while (true) {
+            hi -= when {
+                hi - lo >= 3 && isDate3(groups, joins, hi - 3) && (hi - 3 == lo || spaced(hi - 4)) -> 3
+                hi - lo >= 2 && isDate2(groups, joins, hi - 2) && (hi - 2 == lo || spaced(hi - 3)) -> 2
+                else -> break
+            }
+        }
+        val number = (lo until hi).joinToString("") { groups[it] }
+        fun text(from: Int, to: Int) = buildString {
+            for (k in from until to) {
+                if (k > from) append(joins[k - 1])
+                append(groups[k])
+            }
+        }
+        if (number.length < 10) return text(0, groups.size)
+        val masked = if (number.length in 13..19 && luhn(number)) CARD else ACCOUNT
+        return buildString {
+            append(text(0, lo))
+            if (lo > 0) append(joins[lo - 1])
+            append(masked)
+            if (hi < groups.size) append(joins[hi - 1])
+            append(text(hi, groups.size))
+        }
     }
+
+    private fun isDayMonth(day: String, month: String) = day.toInt() in 1..31 && month.toInt() in 1..12
+
+    /** «17/12/2026», «17.12.26» o «2026-12-17»: los dos separadores iguales. */
+    private fun isDate3(g: List<String>, j: List<String>, k: Int): Boolean {
+        if (j[k] != j[k + 1] || j[k] !in setOf("/", ".", "-")) return false
+        val (a, b, c) = Triple(g[k], g[k + 1], g[k + 2])
+        return (a.length in 1..2 && b.length in 1..2 && c.length in setOf(2, 4) && isDayMonth(a, b)) ||
+            (a.length == 4 && b.length in 1..2 && c.length in 1..2 && isDayMonth(c, b))
+    }
+
+    /** «17/12». */
+    private fun isDate2(g: List<String>, j: List<String>, k: Int) =
+        j[k] == "/" && g[k].length in 1..2 && g[k + 1].length in 1..2 && isDayMonth(g[k], g[k + 1])
 
     private fun maskIban(text: String): String {
         val out = StringBuilder()
@@ -74,18 +175,21 @@ object ConceptMask {
         return out.append(text, from, text.length).toString()
     }
 
-    /** Dónde acaba el IBAN que empieza en [start], o nulo si no lo es. */
+    /** Dónde acaba el IBAN que empieza en [start], o nulo si no lo es. Admite un separador entre caracteres desde el cuarto. */
     private fun ibanEnd(text: String, start: Int): Int? {
         val length = IBAN_LENGTHS[text.substring(start, start + 2).uppercase()] ?: return null
         val code = StringBuilder()
         var i = start
         while (code.length < length && i < text.length) {
             val c = text[i]
-            when {
-                c.isAsciiAlnum() -> { code.append(c.uppercaseChar()); i++ }
-                c in " \u00A0-" && code.length >= 4 && i + 1 < text.length && text[i + 1].isAsciiAlnum() && text[i - 1].isAsciiAlnum() -> i++
-                else -> break
+            if (c.isAsciiAlnum()) {
+                code.append(c.uppercaseChar())
+                i++
+                continue
             }
+            val k = if (code.length >= 4) joiner(text, i) else 0
+            if (k == 0 || i + k >= text.length || !text[i + k].isAsciiAlnum()) break
+            i += k
         }
         if (code.length != length || (i < text.length && text[i].isAsciiAlnum())) return null
         return if (mod97(code.substring(4) + code.substring(0, 4)) == 1) i else null
@@ -152,6 +256,7 @@ object AiRequest {
         - recurrente: un recibo o cuota que se repite (luz, agua, gas, teléfono, internet, alquiler, hipoteca, seguro, comunidad, colegio).
         - impuesto: un impuesto, tasa o multa de una administración (IBI, IRPF, IVA, circulación, basuras, tráfico).
         seguridad es "alta" si el concepto lo dice claro y "baja" si dudas.
+        Si la petición dice de qué tipo es un pago, vale el tipo de la petición aunque estas definiciones digan otro.
         No devuelvas ingresos ni filas que no estén en la lista. No escribas texto: solo el JSON.
         Si la petición no pide buscar o marcar filas de este extracto, pon "entendida" a false y no devuelvas filas.
         """.trimIndent()
@@ -196,7 +301,8 @@ object AiRequest {
     /** El mensaje de la persona: su petición y las filas, con los números tapados. [currency] es el código ISO de la cuenta. */
     fun userText(request: String, rows: List<CsvImportRow>, currency: String): String {
         require(currency.length == 3 && currency.all { it in 'A'..'Z' })
-        val trimmed = request.trim { it.isWhiteSpace() }
+        // Se tapa antes de cortar: el corte no puede dejar medio número sin tapar.
+        val trimmed = ConceptMask.mask(request.trim { it.isWhiteSpace() })
         val cut = if (trimmed.codePointCount(0, trimmed.length) <= MAX_REQUEST) trimmed else trimmed.substring(0, trimmed.offsetByCodePoints(0, MAX_REQUEST))
         val lines = rows.mapNotNull { row ->
             row.draft?.let { d ->
@@ -371,6 +477,12 @@ enum class ProposalDoubt {
 
     /** Otro pago de la propuesta tendría el mismo nombre ([ImportMarks.key]) con otro importe. */
     NameClash,
+
+    /** Mismo recibo con números distintos y no se sabe si son uno o varios ([AiProposal.build]). */
+    OtherNumbers,
+
+    /** Ya hay un pago fijo de ese recibo, pero con otro número. */
+    ExistingOtherNumber,
 }
 
 /** Datos de la razón que se lee en cada pago («Tiene el mismo concepto y el mismo importe el 17 de cada mes»). */
@@ -425,11 +537,81 @@ object AiProposal {
         return words.joinToString(" ")
     }
 
+    private val dateWord = Regex("[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-](?:[0-9]{2}|[0-9]{4}))?|[0-9]{4}[/.-][0-9]{1,2}[/.-][0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{4}")
+
+    private fun isWordChar(cp: Int) = when (Character.getType(cp)) {
+        Character.DECIMAL_DIGIT_NUMBER.toInt(), Character.UPPERCASE_LETTER.toInt(), Character.LOWERCASE_LETTER.toInt(),
+        Character.TITLECASE_LETTER.toInt(), Character.MODIFIER_LETTER.toInt(), Character.OTHER_LETTER.toInt(),
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt(),
+        -> true
+        else -> false
+    }
+
     /**
-     * Los pagos que propone la IA con [picks], calculados aquí: las filas del mismo recibo juntas aunque cambie el importe,
-     * cada cuánto se repiten, si el pago ya existe en [existing] y la razón. No entran las filas de [skipLines] (marcadas
-     * a mano antes de pedirlo), las que no se pueden importar ni los ingresos. Dos recibos que acabarían con el mismo
-     * nombre se juntan si cuestan lo mismo; si no, el segundo va a las dudosas. Por orden de su primera fila.
+     * Los números de un concepto: sus palabras (separadas por espacios) con alguna cifra, plegadas como la huella y sin
+     * signos en los extremos, menos las que tienen forma de fecha («12/10», «17.12.26», «2026-12-17», «12/2026»).
+     * «SEGURO POLIZA 123» → {123}; «NETFLIX.COM 12/10» → {}.
+     */
+    fun numbers(concept: String): Set<String> {
+        val result = mutableSetOf<String>()
+        val words = mutableListOf<String>()
+        val word = StringBuilder()
+        for (c in CsvMapping.normalize(concept) + " ") {
+            if (c.isWhiteSpace()) {
+                if (word.isNotEmpty()) words += word.toString()
+                word.clear()
+            } else {
+                word.append(c)
+            }
+        }
+        for (raw in words) {
+            val cps = raw.codePoints().toArray()
+            var a = 0
+            var b = cps.size
+            while (a < b && !isWordChar(cps[a])) a++
+            while (b > a && !isWordChar(cps[b - 1])) b--
+            val w = String(cps, a, b - a)
+            if (w.any { Character.getType(it) == Character.DECIMAL_DIGIT_NUMBER.toInt() } && !dateWord.matches(w)) result += w
+        }
+        return result
+    }
+
+    /** Un trozo de un recibo: sus filas, sus números y la duda, si la hay. */
+    private class Piece(val id: String, val receipt: String, val lines: List<Int>, val numbers: Set<String>, val doubt: ProposalDoubt?)
+
+    /**
+     * Separa las filas de un mismo recibo ([receiptKey]) que llevan números distintos. Un número que sale en filas de dos
+     * fechas o más es fijo (una póliza, un contrato): las filas con números fijos distintos son recibos distintos. Si no
+     * hay ninguno fijo, los números cambian en cada fila: es una referencia que cambia (y van juntas) solo si son tres
+     * filas o más, en fechas distintas y cada mes o menos a menudo. Lo que no se puede saber se separa y va a las dudosas.
+     */
+    private fun pieces(key: String, lines: List<Int>, byLine: Map<Int, MovementDraft>): List<Piece> {
+        fun id(n: Set<String>) = "$key [${n.sorted().joinToString(" ")}]"
+        val nums = lines.associateWith { numbers(byLine.getValue(it).description) }
+        if (nums.values.toSet().size <= 1) return listOf(Piece(key, key, lines, nums.values.firstOrNull().orEmpty(), null))
+        val daysOf = mutableMapOf<String, MutableSet<LocalDate>>()
+        for (l in lines) nums.getValue(l).forEach { daysOf.getOrPut(it) { mutableSetOf() } += byLine.getValue(l).bookedOn }
+        val fixed = daysOf.filterValues { it.size >= 2 }.keys
+        val by = LinkedHashMap<Set<String>, MutableList<Int>>()
+        if (fixed.isNotEmpty()) {
+            for (l in lines) by.getOrPut(nums.getValue(l) intersect fixed) { mutableListOf() } += l
+            return by.map { (sig, ls) -> Piece(id(sig), key, ls, sig, if (sig.isEmpty()) ProposalDoubt.OtherNumbers else null) }
+        }
+        val days = lines.map { byLine.getValue(it).bookedOn }
+        val rhythm = recurrence(days)
+        if (lines.size >= 3 && days.toSet().size == days.size && rhythm != null && rhythm.unit != RecurrenceUnit.Week) {
+            return listOf(Piece(key, key, lines, emptySet(), null))
+        }
+        for (l in lines) by.getOrPut(nums.getValue(l)) { mutableListOf() } += l
+        return by.map { (n, ls) -> Piece(id(n), key, ls, n, ProposalDoubt.OtherNumbers) }
+    }
+
+    /**
+     * Los pagos que propone la IA con [picks], calculados aquí: las filas del mismo recibo juntas aunque cambie el importe
+     * (y separadas si sus números dicen que son recibos distintos, ver [pieces]), cada cuánto se repiten, si el pago ya
+     * existe en [existing] y la razón. No entran las filas de [skipLines] (marcadas a mano antes de pedirlo), las que no
+     * se pueden importar ni los ingresos. Dos recibos que acabarían con el mismo nombre se juntan si cuestan lo mismo; si
+     * no, el segundo va a las dudosas. Nada se junta ni se da por existente sin decirlo. Por orden de su primera fila.
      */
     fun build(rows: List<CsvImportRow>, picks: List<AiPick>, existing: List<RecurringSeries>, skipLines: Set<Int> = emptySet()): List<ProposalGroup> {
         val byLine = rows.mapNotNull { r -> r.draft?.let { r.line to it } }.toMap()
@@ -441,30 +623,35 @@ object AiProposal {
             raw.getOrPut(receiptKey(d.description).ifEmpty { "#${row.line}" }) { mutableListOf() } += row.line
         }
         fun sorted(lines: List<Int>) = lines.sortedWith(compareBy({ byLine.getValue(it).bookedOn }, { it }))
+        val split = raw.flatMap { (key, lines) -> pieces(key, lines, byLine) }.sortedBy { it.lines.first() }
 
         // Recibos distintos con el mismo nombre de pago: juntos si la última fila cuesta lo mismo; si no, dudosos.
-        val merged = LinkedHashMap<String, MutableList<Int>>()
+        val merged = LinkedHashMap<String, Piece>()
         val clashing = mutableSetOf<String>()
         val byName = mutableMapOf<String, String>()
-        for ((id, lines) in raw) {
-            val last = byLine.getValue(sorted(lines).last())
+        for (piece in split) {
+            val last = byLine.getValue(sorted(piece.lines).last())
             val nameKey = ImportMarks.key(last.description)
             val other = byName[nameKey]
             if (other == null) {
-                byName[nameKey] = id
-                merged[id] = lines.toMutableList()
-            } else if (byLine.getValue(sorted(merged.getValue(other)).last()).amountMinor == last.amountMinor) {
-                merged.getValue(other) += lines
+                byName[nameKey] = piece.id
+                merged[piece.id] = piece
+            } else if (piece.doubt == null && merged.getValue(other).doubt == null &&
+                byLine.getValue(sorted(merged.getValue(other).lines).last()).amountMinor == last.amountMinor
+            ) {
+                val o = merged.getValue(other)
+                merged[other] = Piece(o.id, o.receipt, o.lines + piece.lines, o.numbers, null)
             } else {
-                merged[id] = lines.toMutableList()
-                clashing += id
+                merged[piece.id] = piece
+                clashing += piece.id
             }
         }
 
-        val activeNames = existing.filter { !it.isArchived }.map { ImportMarks.key(it.name) }.toSet()
-        val activeReceipts = existing.filter { !it.isArchived }.map { receiptKey(it.name) }.filter { it.isNotEmpty() }.toSet()
-        return merged.map { (id, unsorted) ->
-            val lines = sorted(unsorted)
+        val active = existing.filter { !it.isArchived }
+        val activeNames = active.map { ImportMarks.key(it.name) }.toSet()
+        return merged.values.map { piece ->
+            val id = piece.id
+            val lines = sorted(piece.lines)
             val drafts = lines.map { byLine.getValue(it) }
             val last = drafts.last()
             val kinds = lines.map { pickOf.getValue(it).kind }
@@ -477,6 +664,10 @@ object AiProposal {
                 else -> detected ?: Recurrence.Monthly
             }
             val name = ImportMarks.seriesName(last.description)
+            // El mismo recibo ya es un pago fijo: el mismo si los números coinciden o alguno no tiene; si no, se pregunta.
+            val sameReceipt = if (piece.receipt.startsWith("#")) emptyList() else active.filter { receiptKey(it.name) == piece.receipt }
+            val existingNumber = sameReceipt.any { numbers(it.name).let { n -> n.isEmpty() || piece.numbers.isEmpty() || n == piece.numbers } }
+            val isExisting = ImportMarks.key(name) in activeNames || existingNumber
             ProposalGroup(
                 id = id,
                 kind = kind,
@@ -485,9 +676,11 @@ object AiProposal {
                 amountMinor = -last.amountMinor,
                 recurrence = recurrence,
                 recurrenceGuessed = recurrence != null && detected == null,
-                existing = ImportMarks.key(name) in activeNames || (id in activeReceipts),
+                existing = isExisting,
                 doubt = when {
                     id in clashing -> ProposalDoubt.NameClash
+                    piece.doubt != null -> piece.doubt
+                    !isExisting && sameReceipt.isNotEmpty() -> ProposalDoubt.ExistingOtherNumber
                     lines.any { !pickOf.getValue(it).sure } -> ProposalDoubt.LowConfidence
                     days.size > 1 && detected == null -> ProposalDoubt.Irregular
                     else -> null

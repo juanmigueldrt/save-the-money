@@ -66,6 +66,27 @@ final class AIImportVectorsTests: XCTestCase {
         }
     }
 
+    /// El texto sin ninguno de los separadores que admite `ConceptMask`: lo que quede pegado son cifras seguidas.
+    private func withoutSeparators(_ text: String) -> String {
+        let separators = Set(" \u{00A0}\u{2007}\u{2009}\u{202F}./_-\u{2212}\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}".unicodeScalars)
+        return String(String.UnicodeScalarView(text.unicodeScalars.filter { !separators.contains($0) }))
+    }
+
+    func testMaskingCoversEverySeparator() throws {
+        struct Number: Decodable { var groups: [String]; var output: String }
+        struct Sweep: Decodable { var separators: [String]; var numbers: [Number] }
+        struct File: Decodable { var separators: Sweep }
+        let sweep = try load("ai_mask.json", as: File.self).separators
+        for sep in sweep.separators {
+            for number in sweep.numbers {
+                let input = "PAGO " + number.groups.joined(separator: sep) + " FIN"
+                let out = ConceptMask.mask(input)
+                XCTAssertEqual(out, "PAGO " + number.output + " FIN", input)
+                XCTAssertNil(withoutSeparators(out).range(of: "[0-9]{10,}", options: .regularExpression), input)
+            }
+        }
+    }
+
     func testImportMarks() throws {
         struct File: Decodable { var vectors: [Vector] }
         struct Payment: Decodable { var kind: String; var every: Int?; var unit: String? }

@@ -70,7 +70,24 @@ class AiImportVectorsTest {
     fun maskingNeverLeavesDigitsOfAnAccountOrCard() {
         for (v in file("ai_mask.json").arr("vectors")) {
             val out = ConceptMask.mask(v.str("input"))
-            assertFalse(v.str("name"), Regex("[0-9](?:[ \\u00A0-]?[0-9]){12}").containsMatchIn(out))
+            // 13 cifras unidas por separadores: más que una fecha y un importe juntos.
+            assertFalse(v.str("name"), Regex("[0-9](?:$SEPARATORS{0,3}[0-9]){12}").containsMatchIn(out))
+        }
+    }
+
+    /** El texto sin ninguno de los separadores que admite [ConceptMask]: lo que quede pegado son cifras seguidas. */
+    private fun withoutSeparators(text: String) = text.replace(Regex(SEPARATORS), "")
+
+    @Test
+    fun maskingCoversEverySeparator() {
+        val sweep = file("ai_mask.json")["separators"]!!
+        for (sep in sweep.arr("separators").map { it.jsonPrimitive.content }) {
+            for (n in sweep.arr("numbers")) {
+                val input = "PAGO " + n.arr("groups").joinToString(sep) { it.jsonPrimitive.content } + " FIN"
+                val out = ConceptMask.mask(input)
+                assertEquals(input, "PAGO " + n.str("output") + " FIN", out)
+                assertFalse(input, Regex("[0-9]{10,}").containsMatchIn(withoutSeparators(out)))
+            }
         }
     }
 
@@ -237,5 +254,9 @@ class AiImportVectorsTest {
         for (r in f.arr("recurrences")) {
             assertEquals(r.toString(), recurrence(r["expected"]), AiProposal.recurrence(r.arr("days").map { LocalDate.parse(it.jsonPrimitive.content) }))
         }
+    }
+
+    private companion object {
+        const val SEPARATORS = "[ \\u00A0\\u2007\\u2009\\u202F./_\\-\\u2010-\\u2015\\u2212]"
     }
 }

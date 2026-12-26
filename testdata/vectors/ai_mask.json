@@ -150,6 +150,204 @@
       "name": "Sin números",
       "input": "Panadería Ñandú",
       "output": "Panadería Ñandú"
+    },
+    {
+      "name": "Cuenta con puntos",
+      "input": "TRF 2100.0418.45.0200051332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "Tarjeta con puntos",
+      "input": "TARJ 4111.1111.1111.1111",
+      "output": "TARJ [tarjeta]"
+    },
+    {
+      "name": "IBAN con puntos",
+      "input": "TRF ES91.2100.0418.4502.0005.1332 ALQUILER",
+      "output": "TRF [cuenta] ALQUILER"
+    },
+    {
+      "name": "IBAN con barras en minúsculas",
+      "input": "es91/2100/0418/4502/0005/1332",
+      "output": "[cuenta]"
+    },
+    {
+      "name": "Tarjeta con guion bajo",
+      "input": "PAGO 4111_1111_1111_1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con dos espacios",
+      "input": "PAGO 4111  1111  1111  1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con raya",
+      "input": "PAGO 4111–1111–1111–1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con guion entre espacios",
+      "input": "PAGO 4111 - 1111 - 1111 - 1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Cuenta con espacios finos",
+      "input": "TRF 2100 0418 45 0200051332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "Tarjeta enmascarada con puntos",
+      "input": "COMPRA 4111.XXXX.XXXX.1111",
+      "output": "COMPRA [tarjeta]"
+    },
+    {
+      "name": "Tarjeta enmascarada con barras",
+      "input": "COMPRA ****/****/****/1234",
+      "output": "COMPRA [tarjeta]"
+    },
+    {
+      "name": "Fecha con puntos seguida de una cuenta con puntos",
+      "input": "17.12.2026 2100.0418.45.0200051332",
+      "output": "17.12.2026 [cuenta]"
+    },
+    {
+      "name": "Fecha con barras e importe con puntos",
+      "input": "COMPRA 17/12/2026 1.234,56",
+      "output": "COMPRA 17/12/2026 1.234,56"
+    },
+    {
+      "name": "Importe de millones",
+      "input": "PAGO 1.234.567,89 EUR",
+      "output": "PAGO 1.234.567,89 EUR"
+    },
+    {
+      "name": "Fecha ISO con barras",
+      "input": "2026/12/17 RECIBO",
+      "output": "2026/12/17 RECIBO"
+    },
+    {
+      "name": "Teléfono con puntos",
+      "input": "TEL 612.345.678",
+      "output": "TEL 612.345.678"
     }
-  ]
+  ],
+  "separators": {
+    "_note": "Cada separador entre los grupos de cada número, con «PAGO » delante y « FIN» detrás. Lo tapado tiene que ser output y no puede quedar ninguna tira de 10 cifras o más, quitando los separadores.",
+    "separators": [
+      " ",
+      "  ",
+      " ",
+      "  ",
+      " ",
+      " ",
+      " ",
+      ".",
+      "/",
+      "_",
+      "-",
+      "‐",
+      "‑",
+      "‒",
+      "–",
+      "—",
+      "―",
+      "−",
+      " - ",
+      " . ",
+      ". ",
+      " /",
+      " - "
+    ],
+    "numbers": [
+      {
+        "groups": [
+          "2100",
+          "0418",
+          "45",
+          "0200051332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "4111",
+          "1111",
+          "1111",
+          "1111"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "5500",
+          "0000",
+          "0000",
+          "0004"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "ES91",
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "es91",
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "GB82",
+          "WEST",
+          "1234",
+          "5698",
+          "7654",
+          "32"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "4111",
+          "XXXX",
+          "XXXX",
+          "1111"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "****",
+          "****",
+          "****",
+          "1234"
+        ],
+        "output": "[tarjeta]"
+      }
+    ]
+  }
 }

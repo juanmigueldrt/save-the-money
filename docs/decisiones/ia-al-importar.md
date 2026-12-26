@@ -7,7 +7,7 @@ Cada persona pone su propia clave de la API de Anthropic. Al revisar las filas d
 ## Decisiones
 
 - **La clave** se guarda cifrada en cada dispositivo y se borra al quitarla, al cerrar sesión y al borrar la cuenta. Nunca sale en registros, informes de error, exportaciones, copias ni capturas.
-- **Qué se envía:** la fecha, el concepto y el importe de las filas del archivo, con los números de cuenta y de tarjeta tapados, y la petición tal cual. Nada más: ni categorías, ni saldos, ni cuentas, ni los pagos que ya hay.
+- **Qué se envía:** la fecha, el concepto y el importe de las filas del archivo, y la petición de la persona, todo con los números de cuenta y de tarjeta tapados. Nada más: ni categorías, ni saldos, ni cuentas, ni los pagos que ya hay.
 - **Qué devuelve la IA:** solo filas, tipo (suscripción, recurrente o impuesto) y seguridad (alta o baja). Todo lo demás lo calcula el dispositivo, y lo que vuelve se comprueba: una fila que no se envió, repetida, un ingreso, o un tipo o una seguridad desconocidos se tiran.
 - **Impuesto:** es un pago recurrente (`essential`) con la categoría «Impuestos». Si es de una sola vez, solo lleva la categoría. No hace falta ninguna migración.
 - **Modelo:** el más barato con salida estructurada, `claude-haiku-5-5`, en un solo sitio por plataforma (`AiRequest` en `AiImport.kt` y `AIRequest` en `AIImport.swift`). Las dos se comprueban contra `testdata/vectors/ai_request.json`.
@@ -30,16 +30,34 @@ La clave es el nombre tal como se guardaría: los espacios seguidos quedan en un
 
 Un pago que no se crea por esto no se pierde en silencio: va a `SeriesPlan.skipped` (Android) o a `CSVImportPlan.skipped` (STMCore), con el nombre que lo ocupa y el motivo (ya existe, o lo crea antes otra fila del archivo).
 
-Antes de ORC-518, iPhone y Mac comparaban el concepto entero, plegado por `folding` y con los espacios juntados. Ahora, como en Android, «Netflix com» y «Netflixcom» son el mismo pago, y dos conceptos que solo cambian después del carácter 60 también. Android, por su parte, cortaba a 60 unidades UTF-16 y ahora corta a 60 puntos de código.
+**Lo que cambia en iPhone y Mac.** Antes de ORC-518, iPhone y Mac comparaban el concepto entero, plegado por `folding` y con los espacios juntados. Ahora, como en Android, «Netflix com» y «Netflixcom» son el mismo pago, y dos conceptos que solo cambian después del carácter 60 también. Android, por su parte, cortaba a 60 unidades UTF-16 y ahora corta a 60 puntos de código.
 
 ### Tapar
 
-Solo en lo que sale del dispositivo. Se tapan:
-- las tarjetas que el banco ya enmascara;
-- los IBAN de un país conocido, con su longitud y su dígito de control bueno, en mayúsculas o minúsculas, juntos o con espacios o guiones;
+Solo en lo que sale del dispositivo: los conceptos y la petición. La petición se tapa antes de cortarla a 500 puntos de código, para que el corte no deje media cuenta sin tapar. Se tapan:
+- las tarjetas que el banco ya enmascara («**** 1234», «4111.XXXX.XXXX.1111»);
+- los IBAN de un país conocido, con su longitud y su dígito de control bueno, en mayúsculas o minúsculas;
 - fuera de las fechas, toda tira de 10 cifras o más que no sea parte de un importe.
 
-Una tira de 13 a 19 cifras con Luhn bueno es una tarjeta; cualquier otra, una cuenta. No se tapan fechas ni importes.
+Entre dos cifras, o dos caracteres de un IBAN, se admite como separador uno o dos espacios (también el de no separación, el de cifra y los finos), o un punto, barra, guion, guion bajo, guion tipográfico o signo menos, con un espacio opcional a cada lado. La coma no separa, porque es la de los decimales.
+
+Una tira de 13 a 19 cifras con Luhn bueno es una tarjeta; cualquier otra, una cuenta. Se quedan sin tapar las fechas de los extremos de la tira y el importe del final («17.12.2026», «1.234.567,89»), si van separados del resto por un espacio. Ante la duda se tapa: una fecha pegada a una cuenta sin espacio se tapa con ella. `ai_mask.json` recorre todos los separadores con una cuenta, una tarjeta y un IBAN, y comprueba que no queda ninguna tira de 10 cifras.
+
+### Recibos con números distintos
+
+Las filas se juntan por el concepto sin las palabras con cifras, para que «NETFLIX.COM 17/10» y «Netflix.com 17/11» sean el mismo pago. Pero «SEGURO POLIZA 123» y «SEGURO POLIZA 456» son dos pólizas, y juntarlas perdería una. Por eso, dentro de un mismo recibo se miran sus números (las palabras con cifras que no son fechas):
+
+1. Un número que sale en dos fechas o más es fijo (una póliza, un contrato). Si hay números fijos, cada uno es un recibo aparte. Las filas sin ninguno van a las dudosas.
+2. Si ningún número se repite, puede ser una referencia que cambia cada mes («FRA 5501», «FRA 5502», «FRA 5503»). Solo se juntan si son tres filas o más, en fechas distintas y cada mes o menos a menudo.
+3. Si no, no se puede saber: dos filas el mismo día, el 1 y el 15, o una sola fila de cada número. Cada número va aparte y a las dudosas (`otherNumbers`).
+
+Si ya hay un pago fijo del mismo recibo con otro número, no se da por existente: va a las dudosas (`existingOtherNumber`). Y si dos recibos distintos acaban con el mismo nombre de pago (60 caracteres), se juntan si cuestan lo mismo; si no, el segundo va a las dudosas (`nameClash`). Nada se junta ni se da por existente sin decirlo.
+
+Con dos filas de números distintos (por ejemplo «AGUA CANAL REF 0012» y «REF 0013») no hay forma de saber si es una referencia o dos recibos, así que van a las dudosas.
+
+### Tipo que pide la persona
+
+Si la petición dice de qué tipo es un pago («el gimnasio ponlo como recurrente»), vale el de la petición aunque las definiciones del prompt digan otro. Lo dice el prompt de sistema.
 
 ### Las órdenes ocultas en los conceptos
 
