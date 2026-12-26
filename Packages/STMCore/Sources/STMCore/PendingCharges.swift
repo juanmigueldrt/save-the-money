@@ -181,20 +181,22 @@ public enum PendingCharges {
         let text = splitWords(movement.description + " " + (movement.payee ?? "")).filter { $0.count >= 3 }
         let oldestEnd = movement.bookedOn.adding(days: -matchWindowDays)
         let near = Set(open.filter { abs($0.charge.dueOn.days(until: movement.bookedOn)) <= matchWindowDays }.map(\.series.id))
-        struct Found { let id: UUID, count: Int, close: Bool }
-        let found: [Found] = series.compactMap { item in
+        let found: [NamedSeries] = series.compactMap { item in
             let own = item.id == charge.seriesId
             if !own, !near.contains(item.id), item.isArchived || (item.endsOn.map { $0 < oldestEnd } ?? false) { return nil }
             let count = (names[item.id] ?? []).filter { word in text.contains { sameWord(word, $0) } }.count
             guard count > 0 else { return nil }
             let expected = own ? charge.amount.minor : (item.kind == .income ? 1 : -1) * item.amount(on: movement.bookedOn).minor
-            return Found(id: item.id, count: count, close: similar(expected, movement.amount.minor))
+            return NamedSeries(id: item.id, count: count, close: similar(expected, movement.amount.minor))
         }
         let most = found.map(\.count).max()
         let top = found.filter { $0.count == most }
         let close = top.filter(\.close)
         return (Set((close.isEmpty ? top : close).map(\.id)), !close.isEmpty)
     }
+
+    /// Un pago al que nombra un movimiento: cuántas palabras suyas lleva y si el importe se parece.
+    private struct NamedSeries { let id: UUID, count: Int, close: Bool }
 
     /// Mismo signo y como mucho un 25 % de diferencia.
     private static func similar(_ expected: Int, _ real: Int) -> Bool {
