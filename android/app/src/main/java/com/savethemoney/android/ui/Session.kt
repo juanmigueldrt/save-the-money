@@ -39,6 +39,8 @@ class Session(
     private val olvidaHogar: (String) -> Unit = {},
     /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
+    /** La clave de Anthropic de este dispositivo. Se borra al salir de la cuenta en él. */
+    val ia: IaModel = IaModel.enMemoria(),
 ) {
     sealed interface State {
         data object Loading : State
@@ -373,10 +375,11 @@ class Session(
         signOutNotice = null
     }
 
-    /** Lo que queda de la cuenta en este dispositivo: avisos, exportados y lo cargado en memoria. Deja la app sin sesión. */
+    /** Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la app sin sesión. */
     private fun salirEnEsteDispositivo() {
         cuenta++
         notifier.replaceReminders(emptyList())
+        ia.borra()
         borrarLocal()
         finance = null
         households = emptyList()

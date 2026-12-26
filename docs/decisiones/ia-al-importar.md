@@ -1,6 +1,6 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore. Las pantallas de Android van en otro PR; las de iPhone y Mac están pendientes.
+Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes.
 
 Cada persona pone su propia clave de la API de Anthropic. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
@@ -88,6 +88,6 @@ Fuentes: [errores](https://platform.claude.com/docs/en/api/errors) y [salida est
 
 ## Pendiente
 
-- Pantallas de Android (otro PR).
-- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga estará en `docs/ia-al-importar-ios.md`, que se añade con el PR de Android.
-- Probar con una clave real los CSV inventados de `testdata/ia/`, que también se añaden con el PR de Android.
+- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
+- Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
+- Los textos marcados como provisionales en `strings.xml` (dudas nuevas, pagos no creados y otros que el diseño no tiene), que decide el dueño.

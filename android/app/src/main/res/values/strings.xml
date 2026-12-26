@@ -1146,7 +1146,7 @@
     <string name="importar_csv_tarjeta_de_las_compras">Tarjeta de las compras</string>
     <string name="importar_csv_formato_de_fecha">Formato de fecha</string>
     <string name="importar_csv_elegir_archivo_csv">Elegir archivo CSV</string>
-    <string name="importar_csv_el_archivo_no_se_sube_solo">El archivo no se sube: solo se guardan los movimientos</string>
+    <string name="importar_csv_el_archivo_no_se_sube_solo">El archivo no se sube. Solo si usas la IA, sus filas se envían a Anthropic.</string>
     <string name="importar_csv_ya_empezada">Ya se ha empezado a importar aquí. Si se cambiara, los movimientos saldrían también en otra cuenta.</string>
     <string name="importar_csv_quitar_archivo">Quitar archivo</string>
     <string name="importar_csv_si_las_columnas_salen_mal_prueba">Si las columnas salen mal, prueba con otro separador.</string>
@@ -2022,4 +2022,205 @@
     <string name="sin_guardar_se_pierde">Se pierde lo que no has guardado.</string>
     <string name="sin_guardar_seguir_aqui">Seguir aquí</string>
     <string name="sin_guardar_salir">Salir</string>
+    <!-- IA al importar (ORC-518): docs/decisiones/ia-al-importar.md -->
+    <string name="ia_tu_clave">Tu clave de Anthropic</string>
+    <string name="ia_para_usar">Para usar la IA al importar</string>
+    <string name="ia_funciona_con_tu_cuenta">La IA funciona con tu propia cuenta de Anthropic. El uso lo cobra Anthropic a esa cuenta.</string>
+    <string name="ia_clave">Clave</string>
+    <string name="ia_pega_aqui">Pega aquí tu clave</string>
+    <string name="ia_pegar">Pegar</string>
+    <string name="ia_pegar_otra">Pegar otra</string>
+    <string name="ia_ver_clave">Ver la clave</string>
+    <string name="ia_ocultar_clave">Ocultar la clave</string>
+    <string name="ia_crear_clave">Crear una clave en Anthropic</string>
+    <string name="ia_se_abre_en_el_navegador">Se abre en el navegador</string>
+    <string name="ia_se_guarda_cifrada">Se guarda cifrada en este dispositivo. No sale en informes ni exportaciones.</string>
+    <string name="ia_comprobar_y_guardar">Comprobar y guardar</string>
+    <string name="ia_comprobando">Comprobando…</string>
+    <string name="ia_clave_no_valida">Anthropic no reconoce esta clave. Cópiala entera o crea otra.</string>
+    <string name="ia_no_he_podido_comprobarla">No he podido comprobarla. Revisa la conexión.</string>
+    <string name="ia_ocupado_al_comprobar">Anthropic está ocupado ahora mismo. Prueba en un minuto.</string>
+    <string name="ia_no_se_puede_guardar">Este dispositivo no deja guardarla cifrada, así que no se guarda.</string>
+    <string name="ia_clave_guardada">Clave guardada</string>
+    <string name="ia_termina_en_hoy">Termina en %1$s · Comprobada hoy</string>
+    <string name="ia_termina_en_dia">Termina en %1$s · Comprobada el %2$s</string>
+    <string name="ia_cambiar">Cambiar</string>
+    <string name="ia_quitar">Quitar</string>
+    <string name="ia_que_puede_ver">Qué puede ver la IA</string>
+    <string name="ia_las_filas_que_importas">Las filas que importas</string>
+    <string name="ia_las_filas_detalle">Fecha, concepto e importe, con los números de cuenta y de tarjeta tapados.</string>
+    <string name="ia_en_tu_cuenta">En tu cuenta de Anthropic</string>
+    <string name="ia_ver_gastado">Ver lo que has gastado</string>
+    <string name="ia_poner_limite">Poner un límite de gasto</string>
+    <string name="ia_quitar_pregunta">¿Quitar la clave?</string>
+    <string name="ia_quitar_texto">La IA deja de funcionar en este dispositivo. En Anthropic la clave sigue activa: si ya no la usas, bórrala también allí.</string>
+    <string name="ia_sin_saldo">Tu cuenta de Anthropic no tiene saldo</string>
+    <string name="ia_sin_saldo_clave">La clave es buena y está guardada. Añade saldo para usar la IA.</string>
+    <string name="ia_sin_saldo_pedir">Añade saldo y vuelve a pedirlo, o sigue a mano.</string>
+    <string name="ia_anadir_saldo">Añadir saldo</string>
+    <string name="ia_volver_a_comprobar">Volver a comprobar</string>
+    <string name="ia_tope">Has llegado a tu tope de gasto</string>
+    <string name="ia_tope_detalle">Es el que tiene tu cuenta de Anthropic. Hasta que lo subas o se renueve, sigue a mano.</string>
+    <string name="ia_ver_mi_tope">Ver mi tope</string>
+    <string name="ia_ya_no_vale">Anthropic ya no acepta tu clave</string>
+    <string name="ia_ya_no_vale_detalle">Puede que la hayas borrado allí. Pon otra o sigue a mano.</string>
+    <string name="ia_cambiar_la_clave">Cambiar la clave</string>
+    <string name="ia_pideselo">Pídeselo a la IA</string>
+    <string name="ia_sin_clave_texto">Di «marca mis suscripciones» y busca las filas por ti. Necesita tu clave de Anthropic.</string>
+    <string name="ia_poner_mi_clave">Poner mi clave</string>
+    <string name="ia_di_que_filas">Di qué filas buscas y qué son</string>
+    <string name="ia_enviar">Enviar</string>
+    <string name="ia_por_ejemplo">Por ejemplo</string>
+    <string name="ia_ej_suscripciones">Marca mis suscripciones</string>
+    <string name="ia_ej_impuestos">Busca los impuestos</string>
+    <string name="ia_ej_recibos">Recibos que se repiten</string>
+    <string name="ia_antes_de_enviar">Antes de enviar nada</string>
+    <string name="ia_para_buscar">Para buscar, Save the Money envía esto a Anthropic, la empresa que hace la IA:</string>
+    <string name="ia_filas_tapadas">Fecha, concepto e importe. Los números de cuenta y de tarjeta van tapados.</string>
+    <string name="ia_lo_que_has_escrito">Lo que has escrito</string>
+    <string name="ia_tu_peticion">Tu petición, tal cual</string>
+    <string name="ia_nombres">Los conceptos pueden llevar nombres</string>
+    <string name="ia_nombres_detalle">Por ejemplo, el de quien te hizo una transferencia.</string>
+    <string name="ia_no_se_envian">No se envían tu nombre, tus saldos, tus categorías ni tus otros movimientos.</string>
+    <string name="ia_se_pregunta_una_vez">Se pregunta una vez. Puedes cambiarlo en «Tu clave de Anthropic».</string>
+    <string name="ia_ahora_no">Ahora no</string>
+    <string name="ia_ninguna_encaja">Ninguna fila encaja</string>
+    <string name="ia_ninguna_encaja_detalle">No veo filas así en este archivo. Prueba con otras palabras o marca las filas a mano.</string>
+    <string name="ia_no_se_que">No sé qué filas buscas</string>
+    <string name="ia_no_se_que_detalle">Di qué son, como en estos ejemplos.</string>
+    <string name="ia_sin_conexion">Sin conexión</string>
+    <string name="ia_sin_conexion_detalle">Tu petición sigue aquí y no se ha cambiado ninguna fila.</string>
+    <string name="ia_ocupado">Demasiadas peticiones</string>
+    <string name="ia_ocupado_detalle">Anthropic está ocupado ahora mismo. Prueba en un minuto o sigue a mano.</string>
+    <string name="ia_no_ha_salido">No ha salido bien</string>
+    <string name="ia_no_ha_salido_detalle">Anthropic no ha contestado algo que se pueda usar. Prueba con otras palabras o sigue a mano.</string>
+    <string name="ia_parcial_detalle">La propuesta es de las demás. Vuelve a pedirlo o márcalas a mano.</string>
+    <string name="ia_propuesta">Propuesta de la IA</string>
+    <string name="ia_pagos_en_filas">%1$s en %2$s</string>
+    <string name="ia_nada_se_guarda">Nada se guarda hasta que toques «Importar».</string>
+    <string name="ia_pedir_otra">Pedir otra cosa</string>
+    <string name="ia_deshacer_todo">Deshacer todo</string>
+    <string name="ia_pagos_recurrentes">Pagos recurrentes</string>
+    <string name="ia_impuestos">Impuestos</string>
+    <string name="ia_no_lo_tengo_claro">No lo tengo claro</string>
+    <string name="ia_las_demas">Las demás</string>
+    <string name="ia_sin_marcar">Sin marcar, se importan como movimientos normales.</string>
+    <string name="ia_frecuencia_filas">%1$s · %2$s</string>
+    <string name="ia_solo_una_fila">¿%1$s? Solo hay 1 fila</string>
+    <string name="ia_ya_lo_tienes">Ya lo tienes en Pagos · %1$s</string>
+    <string name="ia_una_vez_categoria">Una vez · Solo la categoría</string>
+    <string name="ia_marca_ia">IA</string>
+    <string name="ia_marca_tu">Tú</string>
+    <string name="ia_marca_ia_lee">Lo ha propuesto la IA</string>
+    <string name="ia_marca_tu_lee">Lo has cambiado tú</string>
+    <string name="ia_duda_baja">%1$s. El concepto no dice qué es.</string>
+    <string name="ia_duda_suelta">%1$s. Puede ser una compra suelta.</string>
+    <!-- Provisionales (ORC-518): el diseño no los tiene. Pendientes de Pica Pau y del dueño. -->
+    <string name="ia_duda_irregular">%1$s. Las fechas no se repiten cada cierto tiempo.</string>
+    <string name="ia_duda_nombre">%1$s. Otro pago se llamaría igual.</string>
+    <string name="ia_duda_numeros">%1$s. El mismo recibo lleva otro número: puede ser otro pago.</string>
+    <string name="ia_duda_existe_otro_numero">%1$s. Ya tienes «%2$s» en Pagos, con otro número.</string>
+    <string name="ia_duda_existe_cual">%1$s. Ya tienes «%2$s» en Pagos y no sé si es este.</string>
+    <!-- Fin de los provisionales de las dudas. -->
+    <string name="ia_razon_concepto_importe_dia">Tiene el mismo concepto y el mismo importe el %1$d de cada mes.</string>
+    <string name="ia_razon_concepto_importe">Tiene el mismo concepto y el mismo importe.</string>
+    <string name="ia_razon_concepto_dia">Tiene el mismo concepto el %1$d de cada mes.</string>
+    <string name="ia_razon_concepto">Tiene el mismo concepto.</string>
+    <string name="ia_razon_importe_dia">Tiene el mismo importe el %1$d de cada mes.</string>
+    <string name="ia_razon_importe">Tiene el mismo importe.</string>
+    <string name="ia_razon_dia">Se repite el %1$d de cada mes.</string>
+    <string name="ia_razon_recibo">Es el mismo recibo, aunque cambie el concepto o el importe.</string>
+    <string name="ia_razon_una">Solo hay una fila.</string>
+    <string name="ia_que_es">Qué es</string>
+    <string name="ia_suscripcion">Suscripción</string>
+    <string name="ia_pago_recurrente">Pago recurrente</string>
+    <string name="ia_impuesto">Impuesto</string>
+    <string name="ia_se_repite">Se repite</string>
+    <string name="ia_una_vez">Una vez</string>
+    <string name="ia_filas_de_este_pago">Filas de este pago</string>
+    <string name="ia_listo">Listo</string>
+    <string name="ia_ya_no_es_un_pago">«%1$s» ya no es un pago</string>
+    <string name="ia_propuesta_deshecha">Propuesta deshecha</string>
+    <string name="ia_recuperar">Recuperar</string>
+    <string name="ia_ver_pagos">Ver pagos</string>
+    <!-- Para juntar textos sin escribir signos en el código. -->
+    <string name="ia_mirando_tanda">%1$s (%2$d de %3$d)</string>
+    <string name="ia_dos_frases">%1$s %2$s</string>
+    <string name="ia_frase_y_detalle">%1$s. %2$s</string>
+    <string name="ia_lista_coma">%1$s, %2$s</string>
+    <string name="ia_lista_y">%1$s y %2$s</string>
+    <string name="ia_pagos_creados_detalle">%1$s: %2$s.</string>
+    <string name="ia_no_creado_existe">«%1$s» no se ha creado: ya tienes «%2$s» en Pagos.</string>
+    <string name="ia_no_creado_repetido">«%1$s» no se ha creado: otra fila de este archivo ya crea «%2$s».</string>
+    <string name="ia_parar">Parar</string>
+    <plurals name="ia_se_envian">
+        <item quantity="one">Se envían la fecha, el concepto y el importe de la fila.</item>
+        <item quantity="many">Se envían la fecha, el concepto y el importe de las %1$d filas.</item>
+        <item quantity="other">Se envían la fecha, el concepto y el importe de las %1$d filas.</item>
+    </plurals>
+    <plurals name="ia_mirando">
+        <item quantity="one">Mirando %1$d fila…</item>
+        <item quantity="many">Mirando %1$d filas…</item>
+        <item quantity="other">Mirando %1$d filas…</item>
+    </plurals>
+    <plurals name="ia_las_n_filas">
+        <item quantity="one">La fila del archivo</item>
+        <item quantity="many">Las %1$d filas del archivo</item>
+        <item quantity="other">Las %1$d filas del archivo</item>
+    </plurals>
+    <plurals name="ia_ocupado_segundos">
+        <item quantity="one">Anthropic está ocupado ahora mismo. Prueba en %1$d segundo o sigue a mano.</item>
+        <item quantity="many">Anthropic está ocupado ahora mismo. Prueba en %1$d segundos o sigue a mano.</item>
+        <item quantity="other">Anthropic está ocupado ahora mismo. Prueba en %1$d segundos o sigue a mano.</item>
+    </plurals>
+    <plurals name="ia_sin_mirar">
+        <item quantity="one">No se ha podido mirar %1$d fila</item>
+        <item quantity="many">No se han podido mirar %1$d filas</item>
+        <item quantity="other">No se han podido mirar %1$d filas</item>
+    </plurals>
+    <plurals name="ia_n_pagos">
+        <item quantity="one">%1$d pago</item>
+        <item quantity="many">%1$d pagos</item>
+        <item quantity="other">%1$d pagos</item>
+    </plurals>
+    <plurals name="ia_en_n_filas">
+        <item quantity="one">%1$d fila</item>
+        <item quantity="many">%1$d filas</item>
+        <item quantity="other">%1$d filas</item>
+    </plurals>
+    <plurals name="ia_impuestos_sueltos">
+        <item quantity="one">Y %1$d impuesto suelto.</item>
+        <item quantity="many">Y %1$d impuestos sueltos.</item>
+        <item quantity="other">Y %1$d impuestos sueltos.</item>
+    </plurals>
+    <plurals name="ia_n_filas">
+        <item quantity="one">%1$d fila</item>
+        <item quantity="many">%1$d filas</item>
+        <item quantity="other">%1$d filas</item>
+    </plurals>
+    <plurals name="ia_filas_un_pago">
+        <item quantity="one">%1$d fila, un solo pago</item>
+        <item quantity="many">%1$d filas, un solo pago</item>
+        <item quantity="other">%1$d filas, un solo pago</item>
+    </plurals>
+    <plurals name="ia_se_han_creado">
+        <item quantity="one">Se ha creado %1$d pago</item>
+        <item quantity="many">Se han creado %1$d pagos</item>
+        <item quantity="other">Se han creado %1$d pagos</item>
+    </plurals>
+    <plurals name="ia_n_suscripciones">
+        <item quantity="one">%1$d suscripción</item>
+        <item quantity="many">%1$d suscripciones</item>
+        <item quantity="other">%1$d suscripciones</item>
+    </plurals>
+    <plurals name="ia_n_recurrentes">
+        <item quantity="one">%1$d recurrente</item>
+        <item quantity="many">%1$d recurrentes</item>
+        <item quantity="other">%1$d recurrentes</item>
+    </plurals>
+    <plurals name="ia_n_impuestos">
+        <item quantity="one">%1$d impuesto</item>
+        <item quantity="many">%1$d impuestos</item>
+        <item quantity="other">%1$d impuestos</item>
+    </plurals>
 </resources>

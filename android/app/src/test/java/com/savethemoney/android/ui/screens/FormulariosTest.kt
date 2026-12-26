@@ -31,7 +31,7 @@ class FormulariosTest {
         "HojaPrecio" to setOf("eligeFecha"),
         "DialogoEscribir" to emptySet(),
         "Pantalla66" to setOf("confirmar"),
-        "Pantalla32" to setOf("selector", "tocada"),
+        "Pantalla32" to setOf("selector", "tocada", "pagoAbierto", "preguntaPermiso"),
         "Pantalla35" to setOf("eligeFecha"),
         "Pantalla38" to setOf("eligeFecha"),
         "Pantalla39" to setOf("encima"),
@@ -56,6 +56,8 @@ class FormulariosTest {
         "HojaAnadir" to "búsqueda",
         "Pantalla33" to "la palabra que confirma el borrado",
         "Pantalla65" to "la contraseña que confirma el borrado",
+        "CampoClave" to "la clave de Anthropic: se guarda al comprobarla y lo escrito no se conserva",
+        "CampoPeticion" to "la petición a la IA, que vive con la importación hasta «Importar»",
     )
 
     private class Funcion(val nombre: String, val texto: String) {

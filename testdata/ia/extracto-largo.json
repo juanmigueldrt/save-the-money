@@ -1,0 +1,8 @@
+{
+  "_source": "Extracto inventado de 400 filas (2025 y 2026), para partir un archivo largo en tandas de como mucho 150 filas, cada fila en una sola. Salen cuatro tandas y no tres porque las filas del mismo recibo van juntas y no siempre llenan una tanda. Si una tanda falla, sus filas se dicen («No se han podido mirar…») y las demás valen.",
+  "csv": "extracto-largo.csv",
+  "currency": "EUR",
+  "request": "Marca mis suscripciones",
+  "rows": 400,
+  "chunks": 4
+}

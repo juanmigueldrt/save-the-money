@@ -106,6 +106,7 @@ fun Pantalla30(nav: Nav) {
                 Seccion(Iconos.trendingUp, stringResource(R.string.mas_patrimonio), stringResource(R.string.mas_patrimonio_detalle), Route.Patrimonio),
                 Seccion(Iconos.users, stringResource(R.string.hogar_hogar), stringResource(R.string.mas_hogar_detalle), Route.Hogar),
             )
+            Secciones(nav, Seccion(Iconos.key, stringResource(R.string.ia_tu_clave), stringResource(R.string.ia_para_usar), Route.ClaveIa))
         }
     }
 }
