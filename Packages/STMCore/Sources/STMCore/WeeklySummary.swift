@@ -87,8 +87,12 @@ public struct WeeklySummary: Hashable, Sendable {
     /// Gastos de verdad: negativos, no excluidos, ni traspasos ni ingresos.
     static func expenses(movements: [Movement], categories: [BudgetCategory]) -> [Movement] {
         let byId = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return movements.filter { movement in
-            guard !movement.excluded, movement.amount.isNegative else { return false }
+        // Como `SpendingReport`: primero fuera los excluidos, y después los traspasos sin categoría (ORC-458). Al revés, un
+        // ingreso excluido del mismo día e importe haría pareja con un gasto de verdad.
+        let kept = movements.filter { !$0.excluded }
+        let transfers = Movement.uncategorizedTransferIds(in: kept, categoryIds: Set(byId.keys))
+        return kept.filter { movement in
+            guard movement.amount.isNegative, !transfers.contains(movement.id) else { return false }
             guard let category = movement.categoryId.flatMap({ byId[$0] }) else { return true }
             return category.kind == .expense
         }
