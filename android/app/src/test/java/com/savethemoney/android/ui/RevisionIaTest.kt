@@ -11,6 +11,7 @@ import com.savethemoney.android.data.ImportMark
 import com.savethemoney.android.data.ImportMarks
 import com.savethemoney.android.data.ImportPaymentKind
 import com.savethemoney.android.data.MovementDraft
+import com.savethemoney.android.data.ProposalDoubt
 import com.savethemoney.android.data.ProposalGroup
 import com.savethemoney.android.data.ProposalReason
 import com.savethemoney.android.data.Recurrence
@@ -195,6 +196,39 @@ class RevisionIaTest {
         e.revision = e.revision.copy(skipped = setOf(3, 4))
         e.recupera(filas)
         assertTrue(e.ia.propuesta!!.pagos.single().preguntaFrecuencia)
+    }
+
+    @Test
+    fun fechasSinRitmoVanSinMarcarConSuMotivoYSinUnaFilaSePregunta() = runBlocking {
+        val ia = modelo()
+        ia.comprueba(clave)
+        fun el(linea: Int, dia: String) = CsvImportRow(linea, MovementDraft("cuenta", null, LocalDate.parse(dia), -1_800, "PELUQUERIA", importHash = "h$linea"))
+
+        // Huecos de 49 y 7 días: no hay ritmo. Va a «No lo tengo claro», sin marcar, y no crea ningún pago.
+        val peluqueria = listOf(el(2, "2026-08-03"), el(3, "2026-09-21"), el(4, "2026-09-28"))
+        val a = ImportacionCsv("cuenta", null)
+        a.ia.texto = "Marca mis recibos"
+        a.ia.pide(ia, peluqueria, "EUR", emptyList()) { a.aMano }
+        val dudosa = a.ia.propuesta!!.pagos.single()
+        assertEquals(ProposalDoubt.Irregular, dudosa.grupo.doubt)
+        assertFalse(dudosa.marcado)
+        assertFalse(dudosa.creaPago)
+
+        // Cada mes (31, 30 y 61 días). Sin la fila del 17/10 quedan 31 y 92: la frecuencia ya no se sostiene y se pregunta.
+        val gimnasio = listOf(el(2, "2026-08-17"), el(3, "2026-09-17"), el(4, "2026-10-17"), el(5, "2026-12-17"))
+        val b = ImportacionCsv("cuenta", null)
+        b.ia.texto = "Marca mis recibos"
+        b.ia.pide(ia, gimnasio, "EUR", emptyList()) { b.aMano }
+        assertEquals(Recurrence.Monthly, b.ia.propuesta!!.pagos.single().frecuencia)
+        assertFalse(b.ia.propuesta!!.pagos.single().preguntaFrecuencia)
+        b.deshazTodo()
+        b.revision = b.revision.copy(skipped = setOf(4))
+        b.recupera(gimnasio)
+        val pago = b.ia.propuesta!!.pagos.single()
+        assertEquals(listOf(2, 3, 5), pago.lineas)
+        assertTrue(pago.preguntaFrecuencia)
+        assertEquals("sigue como estaba hasta que lo diga la persona", Recurrence.Monthly, pago.frecuencia)
+        assertTrue(pago.creaPago)
     }
 
     @Test

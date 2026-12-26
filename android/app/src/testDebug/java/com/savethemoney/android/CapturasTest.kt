@@ -15,6 +15,7 @@ class CapturasTest {
     fun withoutTheHookTheExtraIsIgnored() {
         assertNull(capturaPedida(false, 14))
         assertNull(capturaPedida(false, 33))
+        assertNull(capturaPedida(false, Route.ClaveIa.screen))
     }
 
     @Test

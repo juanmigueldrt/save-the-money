@@ -16,6 +16,8 @@ Lo que necesita quien haga en iPhone y Mac lo que Android ya tiene. Las reglas y
 
 No hace falta tocar STMCore. Si una regla tiene que cambiar, se cambia también en Android y se añade el caso al vector.
 
+La frecuencia (`AIProposal.recurrence`) solo sale si más de la mitad de los huecos entre fechas caen en la franja de la mediana. Si no, el pago va a «No lo tengo claro» con «Las fechas no siguen un ritmo fijo.», sin marcar. Al quitar filas de un pago se vuelve a calcular; si ya no se sostiene, se pregunta. Detalle en [Cada cuánto se repite](decisiones/ia-al-importar.md#cada-cuánto-se-repite).
+
 ## Lo que falta en la app
 
 1. **La clave en el Llavero.** Un `kSecClassGenericPassword` con `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` y `kSecAttrSynchronizable` a `false`, para que no vaya a iCloud ni a otro dispositivo. Con ella se guardan el día en que Anthropic la aceptó y si la persona ya dio permiso para enviar las filas. Se borra al quitarla, al cerrar sesión y al borrar la cuenta, en el mismo sitio donde hoy se borra lo local de la cuenta.

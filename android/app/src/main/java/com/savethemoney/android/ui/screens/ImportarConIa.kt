@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -307,7 +308,8 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
         Box(Modifier.padding(top = 4.dp)) {
             BotonesIa {
                 Boton(stringResource(R.string.ia_pedir_otra), onPedirOtra, tipo = TipoBoton.Contraste)
-                Boton(stringResource(R.string.ia_deshacer_todo), onDeshacer, tipo = TipoBoton.Texto)
+                // Apilado, el texto empieza donde «Pedir otra cosa»: se quita el relleno de 20 dp del botón de texto.
+                Boton(stringResource(R.string.ia_deshacer_todo), onDeshacer, if (letraGrande()) Modifier.offset(x = (-20).dp) else Modifier, TipoBoton.Texto)
             }
         }
     }
@@ -363,12 +365,14 @@ private fun GrupoPagos(
 private fun FilaPago(p: PagoPropuesto, filas: Map<Int, CsvImportRow>, onMarca: (PagoPropuesto, Boolean) -> Unit, onAbre: (PagoPropuesto) -> Unit) {
     val grande = letraGrande()
     val detalle = detallePago(p)
-    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Apilada (letra grande), la marca y «›» van arriba, a la altura de la primera línea, como en el diseño.
+    val alto = if (grande) Alignment.Top else Alignment.CenterVertically
+    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = alto) {
         Row(
             Modifier.weight(1f).heightIn(min = 60.dp)
                 .let { if (p.grupo.existing) it else it.tapToggle(p.marcado, Role.Checkbox) { si -> onMarca(p, si) } }
                 .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            Arrangement.spacedBy(10.dp), alto,
         ) {
             if (p.grupo.existing) {
                 Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { StmIcon(Iconos.calendarCheck, Stm.tokens.texto2, size = 22.dp) }

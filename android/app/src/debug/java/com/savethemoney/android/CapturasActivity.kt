@@ -90,12 +90,13 @@ class CapturasActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val pantalla = capturaPedida(BuildConfig.CAPTURAS, intent.getIntExtra("pantalla", 0))
-        iaCapturas = intent.getStringExtra("ia")
-        if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
+        // Sin el gancho (-Pentrega), se cierra antes de leer nada más: ni la IA de mentira ni la clave.
         if (pantalla == null) {
             finish()
             return
         }
+        iaCapturas = intent.getStringExtra("ia")
+        if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
         setContent {
             val dark = isSystemInDarkTheme()
             SideEffect {
