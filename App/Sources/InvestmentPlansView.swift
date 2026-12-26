@@ -132,10 +132,12 @@ struct PlanCard: View {
                     Text(holding?.trimmedName ?? String(localized: "Activo"))
                         .font(Typography.headline)
                         .foregroundStyle(Palette.label)
-                    Text(subtitle(holding))
-                        .font(Typography.footnote)
-                        .foregroundStyle(Palette.labelSecondary)
-                        .lineLimit(1)
+                    if let from {
+                        Text(from)
+                            .font(Typography.footnote)
+                            .foregroundStyle(Palette.labelSecondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer()
                 Toggle("Activo", isOn: Binding(get: { !plan.isPaused },
@@ -161,10 +163,10 @@ struct PlanCard: View {
         .opacity(plan.isPaused ? 0.75 : 1)
     }
 
-    private func subtitle(_ holding: Holding?) -> String {
-        let who = investments.ownerName(holding?.ownerId)
-        guard let id = plan.accountId, let account = finance.account(id) else { return who }
-        return String(localized: "\(who) · desde \(account.name)")
+    /// «Desde Cuenta nómina», si el plan sale de una cuenta.
+    private var from: String? {
+        guard let id = plan.accountId, let account = finance.account(id) else { return nil }
+        return String(localized: "Desde \(account.name)")
     }
 
     private func figure(_ title: String, _ value: String, color: Color = Palette.label) -> some View {

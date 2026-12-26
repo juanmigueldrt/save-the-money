@@ -62,6 +62,9 @@
     " y %lld en pausa" : {
 
     },
+    "%@ participaciones" : {
+
+    },
     "%@, hay pagos por confirmar" : {
 
     },
@@ -136,6 +139,9 @@
     "De dónde viene y a dónde va" : {
 
     },
+    "Desde %@" : {
+
+    },
     "Junta" : {
 
     },
@@ -194,6 +200,9 @@
 
     },
     "Solo lo ves tú. Los tramos son orientativos." : {
+
+    },
+    "Solo tú ves esta cuenta." : {
 
     },
     "Solo tú ves tus categorías. El grupo decide en qué parte del 50/30/20 cuenta." : {
@@ -350,19 +359,6 @@
         }
       }
     },
-    "%@ · compartida" : {
-
-    },
-    "%@ · desde %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · desde %2$@"
-          }
-        }
-      }
-    },
     "%@ · No se importará" : {
 
     },
@@ -462,16 +458,6 @@
     },
     "%@ menos" : {
 
-    },
-    "%@ participaciones · %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ participaciones · %2$@"
-          }
-        }
-      }
     },
     "%@ sale más de lo que entra" : {
 
@@ -1709,12 +1695,6 @@
     "Comparar · %@" : {
 
     },
-    "Compartida con el hogar" : {
-
-    },
-    "Compartido" : {
-
-    },
     "Compartir %@" : {
 
     },
@@ -1971,9 +1951,6 @@
 
     },
     "de oferta" : {
-
-    },
-    "De quién es" : {
 
     },
     "Debo" : {
@@ -2352,7 +2329,7 @@
     "El día de cobro tiene que estar entre 1 y 31." : {
 
     },
-    "El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo." : {
+    "El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto. Si llega antes por CSV y está claro que es este pago, se empareja solo." : {
 
     },
     "El día del cargo va del 1 al 28." : {
@@ -3971,9 +3948,6 @@
       }
     },
     "Otro" : {
-
-    },
-    "Otro miembro" : {
 
     },
     "Pagado" : {

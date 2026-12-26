@@ -29,11 +29,10 @@ final class InvestmentModelTests: XCTestCase {
         let (services, _, home) = try await demoHome()
         let today = day(2026, 11, 10)
         let reminders = PrefixedReminders()
-        let investments = InvestmentModel(household: home, service: services.investments, households: services.households,
+        let investments = InvestmentModel(household: home, service: services.investments,
                                           reminders: reminders, today: { today })
         await investments.load()
         XCTAssertTrue(investments.holdings.isEmpty)
-        XCTAssertEqual(investments.members.count, 1)
         XCTAssertFalse(investments.isLoading)
 
         let saved = await investments.save(Holding(householdId: home.id, name: "  Fondo de prueba  ", price: 10))
@@ -86,7 +85,7 @@ final class InvestmentModelTests: XCTestCase {
         XCTAssertTrue(investments.holdings.isEmpty)
         XCTAssertTrue(investments.trades.isEmpty)
         XCTAssertTrue(investments.plans.isEmpty)
-        let reloaded = InvestmentModel(household: home, service: services.investments, households: services.households)
+        let reloaded = InvestmentModel(household: home, service: services.investments)
         await reloaded.load()
         XCTAssertTrue(reloaded.holdings.isEmpty)
         XCTAssertTrue(reloaded.trades.isEmpty)
@@ -95,7 +94,7 @@ final class InvestmentModelTests: XCTestCase {
 
     func testFailingServiceLeavesModelAndStoreUntouched() async throws {
         let (services, backend, home) = try await demoHome()
-        let investments = InvestmentModel(household: home, service: services.investments, households: services.households)
+        let investments = InvestmentModel(household: home, service: services.investments)
         await investments.load()
         let saved = await investments.save(Holding(householdId: home.id, name: "Fondo de prueba", price: 10))
         let fund = try XCTUnwrap(saved)
@@ -131,6 +130,21 @@ final class InvestmentModelTests: XCTestCase {
 
 /// Los flujos con dos escrituras: el pago de la tarjeta (`FinanceModel.transfer`) y la compra y la venta
 /// con su movimiento en la cuenta (`InvestmentModel.buy` y `sell`). Las vistas solo llaman a esos métodos.
+/// ORC-492: con los importes ocultos, las participaciones de la persona se tapan como un importe; el precio, que es del mercado, no.
+final class ParticipacionesOcultasTests: XCTestCase {
+    func testConLosImportesOcultosSeTapanLasParticipaciones() {
+        let quantity = Decimal(string: "12.5")!
+        XCTAssertEqual(InvestmentText.shownQuantity(quantity, options: .standard), "12,5")
+        XCTAssertEqual(InvestmentText.shownQuantity(quantity, options: MoneyDisplayOptions(hidesAmounts: true)), "••••")
+        XCTAssertEqual(InvestmentText.quantity(quantity), "12,5", "lo que se escribe en un formulario se ve")
+
+        Money.display = MoneyDisplayOptions(hidesAmounts: true)
+        defer { Money.display = .standard }
+        XCTAssertEqual(InvestmentText.shownQuantity(quantity), "••••", "por defecto sigue a `Money.display`")
+        XCTAssertFalse(InvestmentText.price(Decimal(string: "10.25")!).contains("•"), "el precio se sigue viendo")
+    }
+}
+
 @MainActor
 final class MultiStepFlowTests: XCTestCase {
     private struct Setup {
@@ -245,7 +259,7 @@ final class MultiStepFlowTests: XCTestCase {
 
     private func investmentSetup() async throws -> (Setup, InvestmentModel, Holding) {
         let s = try await setup()
-        let investments = InvestmentModel(household: s.home, service: s.services.investments, households: s.services.households)
+        let investments = InvestmentModel(household: s.home, service: s.services.investments)
         await investments.load()
         let saved = await investments.save(Holding(householdId: s.home.id, name: "Fondo de prueba", price: 10, feeRate: Decimal(string: "0.2")!))
         return (s, investments, try XCTUnwrap(saved))

@@ -153,8 +153,14 @@ final class PlanningModel: ServerModel {
             }
         }
         var stale = false
-        for match in PendingCharges.matches(charges: charges, series: series, movements: movements) {
-            // Lo que se está deshaciendo no se empareja: su movimiento está a punto de borrarse.
+        // Se apartan antes de emparejar, no después: si no, tapan a un movimiento que sí es del otro pago (ORC-456). Lo que se está
+        // deshaciendo no se empareja, porque su movimiento está a punto de borrarse; lo que quedó a medio deshacer, solo con su cargo.
+        let halfUndone = Dictionary(undone.map { ($0.value.id, $0.key) }, uniquingKeysWith: { first, _ in first })
+        let pairs = PendingCharges.matches(charges: charges, series: series, movements: movements) { charge, movement in
+            !undoing.contains(movement) && (halfUndone[movement] ?? charge) == charge
+        }
+        for match in pairs {
+            // Mientras se unían los otros se ha podido tocar «Deshacer».
             guard !undoing.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
             do {
                 try await change(charge, to: .confirmed, movement: match.movement)

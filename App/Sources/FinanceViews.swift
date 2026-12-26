@@ -56,7 +56,7 @@ struct AccountRow: View {
                 Text(account.name)
                     .font(Typography.headline)
                     .foregroundStyle(Palette.label)
-                Text(account.isShared ? String(localized: "\(account.kind.title) · compartida") : account.kind.title)
+                Text(account.kind.title)
                     .font(Typography.footnote)
                     .foregroundStyle(Palette.labelSecondary)
                     .lineLimit(1)

@@ -9,7 +9,6 @@ import STMCore
 final class InvestmentModel: ServerModel {
     let household: Household
     private let service: any InvestmentService
-    private let households: any HouseholdService
     private let reminders: any ReminderScheduling
     private let today: () -> CalendarDay
 
@@ -17,7 +16,6 @@ final class InvestmentModel: ServerModel {
     private(set) var prices: [HoldingPrice] = []
     private(set) var trades: [InvestmentTrade] = []
     private(set) var plans: [InvestmentPlan] = []
-    private(set) var members: [HouseholdMember] = []
     /// Los activos y sus operaciones han llegado alguna vez: sin ellos no se sabe si el saldo de una cuenta de inversión suma.
     private(set) var isLoaded = false
     var isLoading = false
@@ -25,11 +23,10 @@ final class InvestmentModel: ServerModel {
     @ObservationIgnored var turns = ReadTurns()
     var range: ChartRange = .month
 
-    init(household: Household, service: any InvestmentService, households: any HouseholdService,
+    init(household: Household, service: any InvestmentService,
          reminders: any ReminderScheduling = NoReminders(), today: @escaping () -> CalendarDay = { CalendarDay() }) {
         self.household = household
         self.service = service
-        self.households = households
         self.reminders = reminders
         self.today = today
     }
@@ -65,18 +62,12 @@ final class InvestmentModel: ServerModel {
     var planCounts: (active: Int, paused: Int) { plans.counts(on: today()) }
     func charges(in month: MonthKey) -> [PlanCharge] { plans.charges(in: month) }
 
-    /// "Ana" o "Compartido", para el subtítulo de un activo o plan.
-    func ownerName(_ id: UUID?) -> String {
-        guard let id else { return String(localized: "Compartido") }
-        return members.first { $0.profile.id == id }?.profile.name ?? String(localized: "Otro miembro")
-    }
-
     // MARK: Carga
 
     func load() async {
         beginLoad()
         defer { endLoad() }
-        let service = service, households = households, id = household.id, turn = nextTurn()
+        let service = service, id = household.id, turn = nextTurn()
         let loaded = await perform(turn: turn) {
             async let holdings = service.holdings(in: id)
             async let prices = service.holdingPrices(in: id)
@@ -89,7 +80,6 @@ final class InvestmentModel: ServerModel {
             store(list.3, in: \.plans, turn: turn)
             if !Task.isCancelled { isLoaded = true }
         }
-        if let list = try? await households.members(of: id) { store(list, in: \.members, turn: turn) }
         // Si la carga falla (o se cancela), los avisos ya programados se quedan como estaban.
         if loaded, !Task.isCancelled { await reschedule() }
     }

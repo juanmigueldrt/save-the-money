@@ -28,6 +28,12 @@ enum InvestmentText {
         return formatter.string(from: value as NSDecimalNumber) ?? "\(value)"
     }
 
+    /// Las participaciones de la persona, para enseñarlas: con los importes ocultos, «••••» como un importe (ORC-492), porque con
+    /// el precio se sabría cuánto hay invertido. Lo que se escribe en un formulario no pasa por aquí.
+    static func shownQuantity(_ value: Decimal, options: MoneyDisplayOptions = Money.display) -> String {
+        options.hidesAmounts ? "••••" : quantity(value)
+    }
+
     /// "+12,3 %" o "−4,0 %".
     static func percent(_ fraction: Double) -> String {
         let value = (fraction * 1000).rounded() / 10
@@ -228,8 +234,7 @@ struct InvestmentsView: View {
             }
             ForEach(investments.activeHoldings) { holding in
                 NavigationLink(value: holding) {
-                    HoldingRow(position: investments.position(of: holding),
-                               owner: investments.ownerName(holding.ownerId))
+                    HoldingRow(position: investments.position(of: holding))
                 }
                 .buttonStyle(.plain)
             }
@@ -254,7 +259,6 @@ struct InvestmentsView: View {
 /// Fila de un activo: iniciales, nombre, participaciones, valor y rentabilidad.
 struct HoldingRow: View {
     let position: Position
-    let owner: String
 
     var body: some View {
         HStack(spacing: Spacing.s16) {
@@ -294,8 +298,8 @@ struct HoldingRow: View {
 
     private var subtitle: String {
         position.quantity > 0
-            ? String(localized: "\(InvestmentText.quantity(position.quantity)) participaciones · \(owner)")
-            : "\(position.holding.kind.title) · \(owner)"
+            ? String(localized: "\(InvestmentText.shownQuantity(position.quantity)) participaciones")
+            : position.holding.kind.title
     }
 }
 

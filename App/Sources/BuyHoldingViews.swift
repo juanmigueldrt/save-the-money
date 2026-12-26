@@ -49,7 +49,7 @@ struct BuyCard: View {
                 }
                 if let quote {
                     VStack(spacing: Spacing.s8) {
-                        QuoteLine(title: String(localized: "Participaciones"), text: InvestmentText.quantity(quote.quantity))
+                        QuoteLine(title: String(localized: "Participaciones"), text: InvestmentText.shownQuantity(quote.quantity))
                         QuoteLine(title: String(localized: "Comisión (\(InvestmentText.rate(holding.feeRate)))"), text: quote.fee.formatted())
                         QuoteLine(title: String(localized: "Total"), text: quote.total.formatted(), highlight: true)
                     }
@@ -93,7 +93,7 @@ struct BuyCard: View {
         tradeId = UUID()
         text = ""
         repeatMonthly = false
-        done = String(localized: "Compra apuntada: \(InvestmentText.quantity(quote.quantity)) participaciones.")
+        done = String(localized: "Compra apuntada: \(InvestmentText.shownQuantity(quote.quantity)) participaciones.")
         // El plan va aparte: la compra ya está guardada entera, y si el plan falla se dice solo eso.
         if monthly {
             // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.

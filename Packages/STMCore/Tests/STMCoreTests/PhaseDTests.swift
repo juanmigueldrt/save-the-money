@@ -1,6 +1,42 @@
 import XCTest
 @testable import STMCore
 
+/// `testdata/vectors/charge_matches.json`. En un pago, `account` ausente es la cuenta de siempre y `null`, ninguna.
+private struct ChargeVectors: Decodable {
+    var ignoredWords: [String]; var vectors: [ChargeVectorSingle]; var several: [ChargeVectorSeveral]
+}
+
+private struct ChargeVectorSingle: Decodable {
+    var payment: String; var amount: Int; var movement: String; var movementAmount: Int; var matches: Bool; var payee: String?
+}
+
+private struct ChargeVectorPayment: Decodable {
+    var name: String; var amount: Int; var due: String; var ends: String?; var archived: Bool?; var pending: Bool?
+    var series: String?
+    /// nil: la cuenta de siempre; .some(nil): sin cuenta; .some(otra): otra cuenta.
+    var account: String??
+    enum CodingKeys: String, CodingKey { case name, amount, due, ends, archived, pending, series, account }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        amount = try c.decode(Int.self, forKey: .amount)
+        due = try c.decode(String.self, forKey: .due)
+        ends = try c.decodeIfPresent(String.self, forKey: .ends)
+        archived = try c.decodeIfPresent(Bool.self, forKey: .archived)
+        pending = try c.decodeIfPresent(Bool.self, forKey: .pending)
+        series = try c.decodeIfPresent(String.self, forKey: .series)
+        if c.contains(.account) { account = .some(try c.decodeIfPresent(String.self, forKey: .account)) }
+    }
+}
+
+private struct ChargeVectorPay { let series: RecurringSeries, charge: RecurringCharge, pending: Bool }
+
+private struct ChargeVectorMove: Decodable { var text: String; var amount: Int; var on: String; var account: String? }
+
+private struct ChargeVectorSeveral: Decodable {
+    var name: String; var payments: [ChargeVectorPayment]; var movements: [ChargeVectorMove]; var matches: [[Int]]; var reserved: [[Int]]?
+}
+
 /// Fase D: cargos pendientes de los pagos fijos, emparejar con lo importado, resumen semanal
 /// y avisos de hábito. Datos inventados.
 final class PhaseDTests: XCTestCase {
@@ -68,6 +104,56 @@ final class PhaseDTests: XCTestCase {
         XCTAssertTrue(PendingCharges.matches(charges: [linked, next], series: [item], movements: [exact]).isEmpty)
     }
 
+    /// Los casos de `testdata/vectors/charge_matches.json`, los mismos que `PhaseDTest` en Android: qué movimiento es de verdad el
+    /// de un pago (ORC-457) y que uno apartado solo vale para su cargo (ORC-456).
+    func testMatchesFollowSharedVectors() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata/vectors/charge_matches.json")
+        let file = try JSONDecoder().decode(ChargeVectors.self, from: Data(contentsOf: url))
+        XCTAssertEqual(Set(file.ignoredWords), PendingCharges.ignoredWords)
+        func iso(_ text: String) -> CalendarDay {
+            let p = text.split(separator: "-").compactMap { Int($0) }
+            return day(p[0], p[1], p[2])
+        }
+        func vectorSeries(_ name: String, _ amount: Int, _ due: CalendarDay) -> RecurringSeries {
+            series(name, amount: abs(amount), starts: due, kind: amount > 0 ? .income : .subscription)
+        }
+        let due = day(2026, 12, 19)
+        for v in file.vectors {
+            let item = vectorSeries(v.payment, v.amount, due)
+            let pending = RecurringCharge(householdId: home, seriesId: item.id, dueOn: due, amount: Money(minor: v.amount))
+            var m = movement(v.movementAmount, on: due.adding(days: 1), v.movement)
+            m.payee = v.payee
+            let found = PendingCharges.matches(charges: [pending], series: [item], movements: [m]).map(\.movement)
+            XCTAssertEqual(found, v.matches ? [m.id] : [], "\(v.payment) con \(v.movement)")
+        }
+        let other = UUID()
+        for c in file.several {
+            var known: [String: RecurringSeries] = [:]
+            let pays: [ChargeVectorPay] = c.payments.map { p in
+                let due = iso(p.due)
+                var item = vectorSeries(p.name, p.amount, due)
+                if let account = p.account { item.accountId = account.map { _ in other } }
+                item.endsOn = p.ends.map(iso)
+                if p.archived == true { item.archivedAt = Date(timeIntervalSince1970: 1_793_491_200) }
+                var shared = item
+                if let key = p.series {
+                    if let seen = known[key] { shared = seen } else { known[key] = item }
+                }
+                let charge = RecurringCharge(householdId: home, seriesId: shared.id, dueOn: due, amount: Money(minor: p.amount))
+                return ChargeVectorPay(series: shared, charge: charge, pending: p.pending != false)
+            }
+            let moves = c.movements.map { movement($0.amount, on: iso($0.on), $0.text, accountId: $0.account == nil ? account : other) }
+            let reserved = Dictionary((c.reserved ?? []).map { (moves[$0[0]].id, pays[$0[1]].charge.id) }, uniquingKeysWith: { a, _ in a })
+            var seen = Set<UUID>()
+            let found = PendingCharges.matches(charges: pays.filter(\.pending).map(\.charge),
+                                               series: pays.map(\.series).filter { seen.insert($0.id).inserted },
+                                               movements: moves) { charge, movement in (reserved[movement] ?? charge) == charge }
+            XCTAssertEqual(Set(found.map { "\($0.charge)|\($0.movement)" }),
+                           Set(c.matches.map { "\(pays[$0[0]].charge.id)|\(moves[$0[1]].id)" }), c.name)
+        }
+    }
+
     func testConfirmSkipAndPendingListInMemory() async throws {
         let backend = InMemoryBackend()
         _ = try await backend.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
@@ -97,6 +183,20 @@ final class PhaseDTests: XCTestCase {
                 accountId: checking.id, bookedOn: created[0].dueOn, amount: Money(minor: -3200), description: "Otra vez"))
             XCTFail("no se confirma dos veces")
         } catch {}
+    }
+
+    /// ORC-458, como `weeklySummarySkipsUncategorizedTransfers` en Android: un traspaso sin categoría no sale en «Gastos más
+    /// grandes» ni en «Día a día», y un ingreso excluido del mismo día e importe no hace desaparecer un gasto.
+    func testWeeklySummarySkipsUncategorizedTransfers() {
+        var toSavings = movement(-30_000, on: day(2026, 11, 11), "AL AHORRO")
+        toSavings.transferId = UUID()
+        var refund = movement(5000, on: day(2026, 11, 10), "DEVOLUCIÓN", accountId: UUID())
+        refund.excluded = true
+        let movements = [toSavings, movement(-5000, on: day(2026, 11, 10), "SUPER"), refund]
+        let summary = WeeklySummary(movements: movements, categories: [], today: day(2026, 11, 18), heatmapWeeks: 1)
+        XCTAssertEqual(summary.week.spent.minor, 5000)
+        XCTAssertEqual(summary.biggest.map(\.description), ["SUPER"])
+        XCTAssertEqual(summary.heatmap.first?[1...2].map(\.spent.minor), [5000, 0])
     }
 
     func testWeeklySummary() {
