@@ -250,6 +250,7 @@ class IaTest {
         var llamada = false
         val ia = modelo { _, _ -> llamada = true; propone() }
         ia.comprueba(clave)
+        llamada = false
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
 
         val pidiendo = launch(enCola, start = CoroutineStart.UNDISPATCHED) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
