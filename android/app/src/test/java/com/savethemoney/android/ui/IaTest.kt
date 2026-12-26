@@ -21,6 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
@@ -193,6 +194,37 @@ class IaTest {
         withTimeout(5_000) { enviada.await() }
         pet.cancela()
         withTimeout(5_000) { pidiendo.join() }
+
+        assertTrue("la llamada a Anthropic se corta", cortada)
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertNull(pet.propuesta)
+        assertEquals("Marca mis suscripciones", pet.texto)
+    }
+
+    @Test
+    fun cancelarEnCuantoSaleLaPeticionTambienLaCorta() = runBlocking {
+        // Con Unconfined la petición sale antes de que `pide` termine de lanzarla. Es el orden que a veces da
+        // Dispatchers.Default, y con él «Cancelar» no cortaba nada.
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        var cortada = false
+        var espera = false
+        val ia = modelo { _, _ ->
+            if (espera) {
+                pet.cancela()
+                try {
+                    awaitCancellation()
+                } finally {
+                    cortada = true
+                }
+            }
+            propone()
+        }
+        ia.comprueba(clave)
+        espera = true
+
+        withTimeout(5_000) {
+            withContext(Dispatchers.Unconfined) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        }
 
         assertTrue("la llamada a Anthropic se corta", cortada)
         assertEquals(EstadoIa.Nada, pet.estado)
