@@ -341,7 +341,6 @@ object CsvImporter {
     internal fun swapSeparators(text: String): String =
         text.map { if (it == ',') '.' else if (it == '.') ',' else it }.joinToString("")
 
-
     fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }
