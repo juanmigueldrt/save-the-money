@@ -207,7 +207,8 @@ fun Pantalla68(nav: Nav) {
                     { FilaFuera(stringResource(R.string.ia_poner_limite), ConsolaAnthropic.LIMITES) },
                 )
             }
-            Ayuda(stringResource(R.string.ia_se_guarda_cifrada), Iconos.lock)
+            // Si no se ha podido guardar cifrada, la ayuda no sería cierta.
+            if (error != sinKeystore) Ayuda(stringResource(R.string.ia_se_guarda_cifrada), Iconos.lock)
         }
     }
 }

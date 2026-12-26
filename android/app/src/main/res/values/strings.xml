@@ -2040,7 +2040,7 @@
     <string name="ia_clave_no_valida">Anthropic no reconoce esta clave. Cópiala entera o crea otra.</string>
     <string name="ia_no_he_podido_comprobarla">No he podido comprobarla. Revisa la conexión.</string>
     <string name="ia_ocupado_al_comprobar">Anthropic está ocupado ahora mismo. Prueba en un minuto.</string>
-    <string name="ia_no_se_puede_guardar">Este dispositivo no deja guardarla cifrada, así que no se guarda.</string>
+    <string name="ia_no_se_puede_guardar">Este dispositivo no puede guardar la clave cifrada. No se ha guardado.</string>
     <string name="ia_clave_guardada">Clave guardada</string>
     <string name="ia_termina_en_hoy">Termina en %1$s · Comprobada hoy</string>
     <string name="ia_termina_en_dia">Termina en %1$s · Comprobada el %2$s</string>
@@ -2094,9 +2094,9 @@
     <string name="ia_ocupado_detalle">Anthropic está ocupado ahora mismo. Prueba en un minuto o sigue a mano.</string>
     <string name="ia_no_ha_salido">No ha salido bien</string>
     <string name="ia_no_ha_salido_detalle">Anthropic no ha contestado algo que se pueda usar. Prueba con otras palabras o sigue a mano.</string>
-    <string name="ia_parcial_detalle">La propuesta es de las demás. Vuelve a pedirlo o márcalas a mano.</string>
     <string name="ia_propuesta">Propuesta de la IA</string>
     <string name="ia_pagos_en_filas">%1$s en %2$s</string>
+    <string name="ia_ningun_pago_nuevo">Ningún pago nuevo</string>
     <string name="ia_nada_se_guarda">Nada se guarda hasta que toques «Importar».</string>
     <string name="ia_pedir_otra">Pedir otra cosa</string>
     <string name="ia_deshacer_todo">Deshacer todo</string>
@@ -2113,24 +2113,24 @@
     <string name="ia_marca_tu">Tú</string>
     <string name="ia_marca_ia_lee">Lo ha propuesto la IA</string>
     <string name="ia_marca_tu_lee">Lo has cambiado tú</string>
-    <string name="ia_duda_baja">%1$s. El concepto no dice qué es.</string>
-    <string name="ia_duda_suelta">%1$s. Puede ser una compra suelta.</string>
-    <!-- Provisionales (ORC-518): el diseño no los tiene. Pendientes de Pica Pau y del dueño. -->
-    <string name="ia_duda_irregular">%1$s. Las fechas no se repiten cada cierto tiempo.</string>
-    <string name="ia_duda_nombre">%1$s. Otro pago se llamaría igual.</string>
-    <string name="ia_duda_numeros">%1$s. El mismo recibo lleva otro número: puede ser otro pago.</string>
-    <string name="ia_duda_existe_otro_numero">%1$s. Ya tienes «%2$s» en Pagos, con otro número.</string>
-    <string name="ia_duda_existe_cual">%1$s. Ya tienes «%2$s» en Pagos y no sé si es este.</string>
-    <!-- Fin de los provisionales de las dudas. -->
+    <!-- Motivo de cada duda (textos aprobados el 26-12-2026). En la lista va detrás de «N filas.»; en la hoja, solo. -->
+    <string name="ia_motivo_baja">El concepto no dice qué es.</string>
+    <string name="ia_motivo_suelta">Puede ser una compra suelta.</string>
+    <string name="ia_motivo_irregular">Las fechas no siguen un ritmo fijo.</string>
+    <string name="ia_motivo_nombre">Se llama igual que otro pago: solo se creará uno.</string>
+    <string name="ia_motivo_numeros">Hay un recibo parecido con otro número.</string>
+    <string name="ia_motivo_numeros_hoja">Hay un recibo parecido con otro número. Puede ser otro pago.</string>
+    <string name="ia_motivo_existe_otro_numero">Se parece a «%1$s», que ya tienes en Pagos.</string>
+    <string name="ia_motivo_existe_cual">Ya tienes «%1$s» en Pagos: puede ser este recibo.</string>
     <string name="ia_razon_concepto_importe_dia">Tiene el mismo concepto y el mismo importe el %1$d de cada mes.</string>
     <string name="ia_razon_concepto_importe">Tiene el mismo concepto y el mismo importe.</string>
-    <string name="ia_razon_concepto_dia">Tiene el mismo concepto el %1$d de cada mes.</string>
-    <string name="ia_razon_concepto">Tiene el mismo concepto.</string>
-    <string name="ia_razon_importe_dia">Tiene el mismo importe el %1$d de cada mes.</string>
-    <string name="ia_razon_importe">Tiene el mismo importe.</string>
-    <string name="ia_razon_dia">Se repite el %1$d de cada mes.</string>
-    <string name="ia_razon_recibo">Es el mismo recibo, aunque cambie el concepto o el importe.</string>
-    <string name="ia_razon_una">Solo hay una fila.</string>
+    <string name="ia_razon_concepto_dia">Tiene el mismo concepto el %1$d de cada mes. El importe cambia.</string>
+    <string name="ia_razon_concepto">Tiene el mismo concepto. El importe cambia.</string>
+    <string name="ia_razon_importe_dia">Tiene el mismo importe el %1$d de cada mes. El concepto cambia.</string>
+    <string name="ia_razon_importe">Tiene el mismo importe. El concepto cambia.</string>
+    <string name="ia_razon_recibo">Es el mismo recibo, aunque cambien el concepto y el importe.</string>
+    <string name="ia_razon_recibo_dia">Es el mismo recibo el %1$d de cada mes. Cambian el concepto y el importe.</string>
+    <string name="ia_razon_una">Solo hay 1 fila. Comprueba si se repite.</string>
     <string name="ia_que_es">Qué es</string>
     <string name="ia_suscripcion">Suscripción</string>
     <string name="ia_pago_recurrente">Pago recurrente</string>
@@ -2150,10 +2150,10 @@
     <string name="ia_lista_coma">%1$s, %2$s</string>
     <string name="ia_lista_y">%1$s y %2$s</string>
     <string name="ia_pagos_creados_detalle">%1$s: %2$s.</string>
-    <string name="ia_no_creado_existe">«%1$s» no se ha creado: ya tienes «%2$s» en Pagos.</string>
-    <string name="ia_no_creado_repetido">«%1$s» no se ha creado: otra fila de este archivo ya crea «%2$s».</string>
-    <!-- Provisional: el diseño no tiene este caso (red de seguridad, ORC-518). -->
-    <string name="ia_no_creado_sin_fila">«%1$s» no se ha creado: ninguna de sus filas se importa como gasto.</string>
+    <string name="ia_no_creado_existe">Ya tenías «%1$s» en Pagos.</string>
+    <string name="ia_no_creado_repetido">Hay varios «%1$s» en el archivo: solo se ha creado el primero.</string>
+    <!-- Provisional: el diseño no tiene este caso (red de seguridad, ORC-518). Una línea del aviso de pagos sin crear. -->
+    <string name="ia_no_creado_sin_fila">Ninguna fila de «%1$s» entra como gasto.</string>
     <string name="ia_parar">Parar</string>
     <plurals name="ia_se_envian">
         <item quantity="one">Se envían la fecha, el concepto y el importe de la fila.</item>
@@ -2174,11 +2174,6 @@
         <item quantity="one">Anthropic está ocupado ahora mismo. Prueba en %1$d segundo o sigue a mano.</item>
         <item quantity="many">Anthropic está ocupado ahora mismo. Prueba en %1$d segundos o sigue a mano.</item>
         <item quantity="other">Anthropic está ocupado ahora mismo. Prueba en %1$d segundos o sigue a mano.</item>
-    </plurals>
-    <plurals name="ia_sin_mirar">
-        <item quantity="one">No se ha podido mirar %1$d fila</item>
-        <item quantity="many">No se han podido mirar %1$d filas</item>
-        <item quantity="other">No se han podido mirar %1$d filas</item>
     </plurals>
     <plurals name="ia_n_pagos">
         <item quantity="one">%1$d pago</item>
@@ -2224,5 +2219,40 @@
         <item quantity="one">%1$d impuesto</item>
         <item quantity="many">%1$d impuestos</item>
         <item quantity="other">%1$d impuestos</item>
+    </plurals>
+    <plurals name="ia_sin_mirar">
+        <item quantity="one">No se ha podido mirar %1$d fila. Vuelve a pedirlo o márcala a mano.</item>
+        <item quantity="many">No se han podido mirar %1$d filas. Vuelve a pedirlo o márcalas a mano.</item>
+        <item quantity="other">No se han podido mirar %1$d filas. Vuelve a pedirlo o márcalas a mano.</item>
+    </plurals>
+    <plurals name="ia_ocupado_minutos">
+        <item quantity="one">Anthropic está ocupado ahora mismo. Prueba en %1$d minuto o sigue a mano.</item>
+        <item quantity="many">Anthropic está ocupado ahora mismo. Prueba en %1$d minutos o sigue a mano.</item>
+        <item quantity="other">Anthropic está ocupado ahora mismo. Prueba en %1$d minutos o sigue a mano.</item>
+    </plurals>
+    <plurals name="ia_hay_impuestos_sueltos">
+        <item quantity="one">Hay %1$d impuesto suelto.</item>
+        <item quantity="many">Hay %1$d impuestos sueltos.</item>
+        <item quantity="other">Hay %1$d impuestos sueltos.</item>
+    </plurals>
+    <plurals name="ia_pagos_sin_crear">
+        <item quantity="one">%1$d pago no se ha creado</item>
+        <item quantity="many">%1$d pagos no se han creado</item>
+        <item quantity="other">%1$d pagos no se han creado</item>
+    </plurals>
+    <plurals name="ia_creadas_solo_suscripciones">
+        <item quantity="one">Se ha creado %1$d suscripción.</item>
+        <item quantity="many">Se han creado %1$d suscripciones.</item>
+        <item quantity="other">Se han creado %1$d suscripciones.</item>
+    </plurals>
+    <plurals name="ia_creados_solo_recurrentes">
+        <item quantity="one">Se ha creado %1$d pago recurrente.</item>
+        <item quantity="many">Se han creado %1$d pagos recurrentes.</item>
+        <item quantity="other">Se han creado %1$d pagos recurrentes.</item>
+    </plurals>
+    <plurals name="ia_creados_solo_impuestos">
+        <item quantity="one">Se ha creado %1$d pago de impuestos.</item>
+        <item quantity="many">Se han creado %1$d pagos de impuestos.</item>
+        <item quantity="other">Se han creado %1$d pagos de impuestos.</item>
     </plurals>
 </resources>

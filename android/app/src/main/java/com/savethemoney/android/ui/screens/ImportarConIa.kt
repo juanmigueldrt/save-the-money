@@ -162,6 +162,14 @@ private fun Ejemplos(pet: PeticionIa) = Column(Modifier.padding(top = 12.dp), ve
     }
 }
 
+/** Cuánto esperar: hasta 90 segundos, en segundos; más, en minutos hacia arriba. Si Anthropic no lo dice, «un minuto». */
+@Composable
+private fun esperaOcupado(segundos: Int?): String = when {
+    segundos == null || segundos < 1 -> stringResource(R.string.ia_ocupado_detalle)
+    segundos <= 90 -> pluralStringResource(R.plurals.ia_ocupado_segundos, segundos, segundos)
+    else -> ((segundos + 59) / 60).let { pluralStringResource(R.plurals.ia_ocupado_minutos, it, it) }
+}
+
 /** Lo que ha dicho la IA cuando no hay propuesta. */
 @Composable
 private fun Respuesta(icono: Icono, titulo: String, detalle: String, error: Boolean = false, acciones: (@Composable () -> Unit)? = null) =
@@ -175,7 +183,7 @@ private fun RespuestaFallo(fallo: FalloIa, onReintentar: () -> Unit, onPonerClav
         null -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_sin_conexion), stringResource(R.string.ia_sin_conexion_detalle), error = true, reintentar)
         is AiFailure.Busy -> Respuesta(
             Iconos.clock, stringResource(R.string.ia_ocupado),
-            f.retryAfter?.takeIf { it in 1..600 }?.let { pluralStringResource(R.plurals.ia_ocupado_segundos, it, it) } ?: stringResource(R.string.ia_ocupado_detalle),
+            esperaOcupado(f.retryAfter),
             acciones = reintentar,
         )
         AiFailure.SpendCap -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_tope), stringResource(R.string.ia_tope_detalle)) {
@@ -265,7 +273,11 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
         val pagos = p.creados.size
         val filas = p.filasDePagos
         Text(
-            stringResource(R.string.ia_pagos_en_filas, pluralStringResource(R.plurals.ia_n_pagos, pagos, pagos), pluralStringResource(R.plurals.ia_en_n_filas, filas, filas)),
+            if (pagos == 0) {
+                stringResource(R.string.ia_ningun_pago_nuevo)
+            } else {
+                stringResource(R.string.ia_pagos_en_filas, pluralStringResource(R.plurals.ia_n_pagos, pagos, pagos), pluralStringResource(R.plurals.ia_en_n_filas, filas, filas))
+            },
             Modifier.semantics {
                 heading()
                 liveRegion = LiveRegionMode.Polite
@@ -275,7 +287,9 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
         val sueltos = p.impuestosSueltos
         Text(
             if (sueltos > 0) {
-                stringResource(R.string.ia_dos_frases, pluralStringResource(R.plurals.ia_impuestos_sueltos, sueltos, sueltos), stringResource(R.string.ia_nada_se_guarda))
+                // Sin pagos: «Hay 1 impuesto suelto.»; con pagos, detrás del título: «Y 1 impuesto suelto.»
+                val frase = if (pagos == 0) R.plurals.ia_hay_impuestos_sueltos else R.plurals.ia_impuestos_sueltos
+                stringResource(R.string.ia_dos_frases, pluralStringResource(frase, sueltos, sueltos), stringResource(R.string.ia_nada_se_guarda))
             } else {
                 stringResource(R.string.ia_nada_se_guarda)
             },
@@ -283,7 +297,7 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
         )
         if (sinMirar != null) {
             Text(
-                stringResource(R.string.ia_frase_y_detalle, pluralStringResource(R.plurals.ia_sin_mirar, sinMirar.sinMirar.size, sinMirar.sinMirar.size), stringResource(R.string.ia_parcial_detalle)),
+                pluralStringResource(R.plurals.ia_sin_mirar, sinMirar.sinMirar.size, sinMirar.sinMirar.size),
                 style = StmType.detalle, color = t.sobreLima,
             )
         }
@@ -394,19 +408,23 @@ private fun detallePago(p: PagoPropuesto): String {
     val cuantas = pluralStringResource(R.plurals.ia_n_filas, n, n)
     val f = p.frecuencia
     return when {
-        p.dudoso -> when (p.grupo.doubt) {
-            ProposalDoubt.Irregular -> stringResource(R.string.ia_duda_irregular, cuantas)
-            ProposalDoubt.NameClash -> stringResource(R.string.ia_duda_nombre, cuantas)
-            ProposalDoubt.OtherNumbers -> stringResource(R.string.ia_duda_numeros, cuantas)
-            ProposalDoubt.ExistingOtherNumber -> stringResource(R.string.ia_duda_existe_otro_numero, cuantas, p.grupo.existingName.orEmpty())
-            ProposalDoubt.ExistingUnclear -> stringResource(R.string.ia_duda_existe_cual, cuantas, p.grupo.existingName.orEmpty())
-            ProposalDoubt.LowConfidence, null -> if (n == 1) stringResource(R.string.ia_duda_suelta, cuantas) else stringResource(R.string.ia_duda_baja, cuantas)
-        }
+        p.dudoso -> stringResource(R.string.ia_frase_y_detalle, cuantas, motivo(p, enHoja = false))
         p.grupo.existing -> stringResource(R.string.ia_ya_lo_tienes, cuantas)
         f == null -> stringResource(R.string.ia_una_vez_categoria)
         p.preguntaFrecuencia -> stringResource(R.string.ia_solo_una_fila, f.title)
         else -> stringResource(R.string.ia_frecuencia_filas, f.title, cuantas)
     }
+}
+
+/** Por qué es dudoso. En la hoja sale arriba, en lugar de la razón. */
+@Composable
+private fun motivo(p: PagoPropuesto, enHoja: Boolean): String = when (p.grupo.doubt) {
+    ProposalDoubt.Irregular -> stringResource(R.string.ia_motivo_irregular)
+    ProposalDoubt.NameClash -> stringResource(R.string.ia_motivo_nombre)
+    ProposalDoubt.OtherNumbers -> stringResource(if (enHoja) R.string.ia_motivo_numeros_hoja else R.string.ia_motivo_numeros)
+    ProposalDoubt.ExistingOtherNumber -> stringResource(R.string.ia_motivo_existe_otro_numero, p.grupo.existingName.orEmpty())
+    ProposalDoubt.ExistingUnclear -> stringResource(R.string.ia_motivo_existe_cual, p.grupo.existingName.orEmpty())
+    ProposalDoubt.LowConfidence, null -> stringResource(if (p.lineas.size == 1) R.string.ia_motivo_suelta else R.string.ia_motivo_baja)
 }
 
 /** Por qué la app los ha juntado. La calcula la app con las filas; no la escribe la IA. */
@@ -422,7 +440,7 @@ private fun razon(p: PagoPropuesto): String {
         r.sameConcept -> stringResource(R.string.ia_razon_concepto)
         r.sameAmount && dia != null -> stringResource(R.string.ia_razon_importe_dia, dia)
         r.sameAmount -> stringResource(R.string.ia_razon_importe)
-        dia != null -> stringResource(R.string.ia_razon_dia, dia)
+        dia != null -> stringResource(R.string.ia_razon_recibo_dia, dia)
         else -> stringResource(R.string.ia_razon_recibo)
     }
 }
@@ -465,9 +483,17 @@ internal fun BoxScope.HojaPago(
                     Eleccion(c.name, ultima?.categoryId == c.id) { ponCategoria(c.id) }
                 },
         ) { selector = null }
-        else -> Hoja(p.grupo.name, onDismiss, pluralStringResource(R.plurals.ia_filas_un_pago, p.lineas.size, p.lineas.size)) {
+        else -> Hoja(
+            p.grupo.name, onDismiss,
+            // Con una fila, «1 fila»: no hay nada que juntar.
+            if (p.lineas.size == 1) pluralStringResource(R.plurals.ia_n_filas, 1, 1) else pluralStringResource(R.plurals.ia_filas_un_pago, p.lineas.size, p.lineas.size),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Ayuda(if (p.grupo.existing) stringResource(R.string.ia_ya_lo_tienes, pluralStringResource(R.plurals.ia_n_filas, p.lineas.size, p.lineas.size)) else razon(p), Iconos.sparkles)
+                when {
+                    p.grupo.existing -> Ayuda(stringResource(R.string.ia_ya_lo_tienes, pluralStringResource(R.plurals.ia_n_filas, p.lineas.size, p.lineas.size)), Iconos.sparkles)
+                    p.dudoso -> Ayuda(motivo(p, enHoja = true), Iconos.info)
+                    else -> Ayuda(razon(p), Iconos.sparkles)
+                }
                 if (!p.grupo.existing) {
                     Text(stringResource(R.string.ia_que_es), Modifier.semantics { heading() }, style = StmType.detalleFuerte, color = Stm.tokens.texto)
                     ChipRow {
@@ -504,4 +530,3 @@ internal fun BoxScope.HojaPago(
         }
     }
 }
-

@@ -364,23 +364,31 @@ private fun CsvImportado(nav: Nav, hecho: Importado, onOtro: () -> Unit) = StmSc
     ).joinToString(" ")
     val titulo = pluralStringResource(R.plurals.importar_csv_movimientos_importados, n, n)
     Column(Modifier.anuncia("$titulo. $detalle"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EstadoPantalla(Iconos.circleCheck, titulo, detalle, stringResource(R.string.movimientos_ver_movimientos)) { nav.tab(Tab.Movimientos) }
+        // Los pagos que no se han creado, en un solo aviso encima de los botones: nunca se pierde uno sin decirlo.
+        val sinCrear = hecho.omitidos.map { o ->
+            if (o.reason == SkippedSeries.Reason.AlreadyExists) stringResource(R.string.ia_no_creado_existe, o.takenBy) else stringResource(R.string.ia_no_creado_repetido, o.name)
+        } + hecho.sinCrear.map { stringResource(R.string.ia_no_creado_sin_fila, it) }
+        val aviso: (@Composable () -> Unit)? = if (sinCrear.isEmpty()) {
+            null
+        } else {
+            { Alerta(pluralStringResource(R.plurals.ia_pagos_sin_crear, sinCrear.size, sinCrear.size), sinCrear.joinToString("\n"), icono = Iconos.info) }
+        }
+        EstadoPantalla(Iconos.circleCheck, titulo, detalle, stringResource(R.string.movimientos_ver_movimientos), antesDeLaAccion = aviso) { nav.tab(Tab.Movimientos) }
         if (hecho.conIa && hecho.fijos > 0) Boton(stringResource(R.string.ia_ver_pagos), { nav.go(Route.PagosFijos) }, tipo = TipoBoton.Secundario)
         Boton(stringResource(R.string.importar_csv_importar_otro_archivo), onOtro, tipo = TipoBoton.Texto)
-        // Los que no se han creado porque el nombre ya estaba cogido: nunca se pierden sin decirlo.
-        hecho.omitidos.forEach { o ->
-            Alerta(
-                if (o.reason == SkippedSeries.Reason.AlreadyExists) stringResource(R.string.ia_no_creado_existe, o.name, o.takenBy)
-                else stringResource(R.string.ia_no_creado_repetido, o.name, o.takenBy),
-            )
-        }
-        hecho.sinCrear.forEach { Alerta(stringResource(R.string.ia_no_creado_sin_fila, it)) }
     }
 }
 
 /** «Se han creado 6 pagos: 3 suscripciones, 2 recurrentes y 1 impuesto.» */
 @Composable
 private fun pagosCreados(hecho: Importado): String {
+    // De un solo tipo: «Se han creado 3 suscripciones.», sin repetir «1 pago: 1 suscripción».
+    val n = hecho.fijos
+    when (n) {
+        hecho.suscripciones -> return pluralStringResource(R.plurals.ia_creadas_solo_suscripciones, n, n)
+        hecho.recurrentes -> return pluralStringResource(R.plurals.ia_creados_solo_recurrentes, n, n)
+        hecho.deImpuestos -> return pluralStringResource(R.plurals.ia_creados_solo_impuestos, n, n)
+    }
     val partes = listOfNotNull(
         hecho.suscripciones.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ia_n_suscripciones, it, it) },
         hecho.recurrentes.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ia_n_recurrentes, it, it) },

@@ -70,13 +70,13 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 ### Tandas
 
-Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
+Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
 ### Errores
 
 | Respuesta | Fallo |
 | --- | --- |
-| 401 o 403 | Clave que no vale |
+| 401 o 403, o una clave con caracteres que no caben en una cabecera (no sale a la red) | Clave que no vale |
 | 402 | Sin saldo |
 | 429 con `enforced_spend_limit_reached` | Tope de gasto; no se reintenta |
 | 429, 5xx o 529 | Ocupado, con los segundos de `retry-after` si los hay |
@@ -90,4 +90,4 @@ Fuentes: [errores](https://platform.claude.com/docs/en/api/errors) y [salida est
 
 - iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
-- Los textos marcados como provisionales en `strings.xml` (dudas nuevas, pagos no creados y otros que el diseño no tiene), que decide el dueño.
+- El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.
