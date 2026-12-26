@@ -266,7 +266,8 @@ internal suspend fun seedSample(session: Session) {
  * Estado de la IA para las capturas de ORC-518 (`--es ia …`). Con la pantalla 68: `guardada` o `sin-saldo`. Con la 32,
  * la importación de [CSV_DE_MUESTRA] revisando sus filas: `caja`, `pensando`, `propuesta`, `clave-mala` u `ocupado`.
  * Sin el extra, como antes: sin clave. Para probar a mano, con la caja escrita y sin pedir aún: `lento` (contesta a los
- * 30 s), `sin-red` (no llega) y `largo` ([CSV_LARGO], la segunda tanda falla).
+ * 30 s), `sin-red` (no llega), `largo` ([CSV_LARGO], la segunda tanda falla) y `dudas` ([CSV_DUDAS], filas dudosas,
+ * un pago que ya existe y una fila marcada a mano).
  */
 internal var iaCapturas: String? = null
 
@@ -298,6 +299,31 @@ internal val CSV_DE_MUESTRA =
     """.trimIndent()
 
 private val DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+/**
+ * Para `--es ia dudas`: una dudosa por fechas, dos pólizas con otro número, un pago que ya existe (Gimnasio), uno cuyo
+ * importe cambia y «STREAMING», que la IA no marca: marcado a mano, al importar no se crea porque ya existe.
+ */
+internal val CSV_DUDAS =
+    """
+    Fecha;Concepto;Importe
+    03/08/2026;PELUQUERIA ROSA;-18,00
+    05/08/2026;SPOTIFY;-10,99
+    10/08/2026;GIMNASIO;-39,90
+    05/09/2026;SPOTIFY;-10,99
+    09/09/2026;AGUA CANAL;-36,15
+    10/09/2026;GIMNASIO;-39,90
+    15/09/2026;SEGURO POLIZA 123;-32,75
+    20/09/2026;Recibo 0482;-14,50
+    21/09/2026;PELUQUERIA ROSA;-18,00
+    28/09/2026;PELUQUERIA ROSA;-18,00
+    05/10/2026;SPOTIFY;-10,99
+    09/10/2026;AGUA CANAL;-38,40
+    10/10/2026;GIMNASIO;-39,90
+    12/10/2026;STREAMING;-12,99
+    15/10/2026;SEGURO POLIZA 456;-32,75
+    22/10/2026;Supermercado Lúpulo;-64,15
+    """.trimIndent()
 
 /** 320 filas inventadas: tres tandas. */
 internal val CSV_LARGO: String = buildString {
@@ -335,6 +361,7 @@ private fun transporteCapturas() = TransporteIa { _, cuerpo ->
                     concepto.startsWith("NETFLIX") || concepto.startsWith("SPOTIFY") -> "suscripcion" to "alta"
                     concepto.startsWith("IBI") -> "impuesto" to "alta"
                     concepto.startsWith("COMUNIDAD") || concepto.startsWith("LUZ") -> "recurrente" to "alta"
+                    listOf("PELUQUERIA", "SEGURO", "GIMNASIO", "AGUA").any { concepto.startsWith(it) } -> "recurrente" to "alta"
                     concepto.startsWith("Recibo") || concepto.startsWith("Pago") -> "recurrente" to "baja"
                     else -> return@mapNotNull null
                 }
@@ -351,7 +378,11 @@ private suspend fun prepararIa(session: Session, finance: FinanceModel, pantalla
     val estado = iaCapturas ?: return
     if (estado != "sin-clave") session.ia.comprueba(CLAVE_DE_MUESTRA)
     if (pantalla != 32) return
-    val texto = if (estado == "largo") CSV_LARGO else CSV_DE_MUESTRA
+    val texto = when (estado) {
+        "largo" -> CSV_LARGO
+        "dudas" -> CSV_DUDAS
+        else -> CSV_DE_MUESTRA
+    }
     session.ia.cambiaPermiso(true)
     val cuenta = finance.activeAccounts.first().id
     val tabla = CsvTable.parse(texto)
