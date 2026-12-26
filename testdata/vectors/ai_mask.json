@@ -1,0 +1,373 @@
+{
+  "_source": "Escrito a mano con la regla de ConceptMask (AiImport.kt) y AIImport.swift. Los IBAN son los de ejemplo de los registros públicos (ES91…, GB82 WEST…, DE89…), con su dígito de control comprobado con Python; las tarjetas, números de prueba con Luhn bueno (4111…, 5500…, 4000 0566…). Nada es real.",
+  "vectors": [
+    {
+      "name": "IBAN español con espacios",
+      "input": "TRF ES91 2100 0418 4502 0005 1332 ALQUILER",
+      "output": "TRF [cuenta] ALQUILER"
+    },
+    {
+      "name": "IBAN en minúsculas",
+      "input": "trf es91 2100 0418 4502 0005 1332",
+      "output": "trf [cuenta]"
+    },
+    {
+      "name": "IBAN junto",
+      "input": "RECIBO ES9121000418450200051332",
+      "output": "RECIBO [cuenta]"
+    },
+    {
+      "name": "IBAN con guiones",
+      "input": "ES91-2100-0418-4502-0005-1332 CUOTA",
+      "output": "[cuenta] CUOTA"
+    },
+    {
+      "name": "IBAN con espacios de no separación",
+      "input": "TRF ES91 2100 0418 4502 0005 1332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "IBAN británico con letras",
+      "input": "GB82 WEST 1234 5698 7654 32 PAGO",
+      "output": "[cuenta] PAGO"
+    },
+    {
+      "name": "IBAN británico en minúsculas",
+      "input": "gb82 west 1234 5698 7654 32",
+      "output": "[cuenta]"
+    },
+    {
+      "name": "IBAN alemán junto",
+      "input": "DE89370400440532013000",
+      "output": "[cuenta]"
+    },
+    {
+      "name": "IBAN seguido de un año: el año se queda",
+      "input": "ES91 2100 0418 4502 0005 1332 2026",
+      "output": "[cuenta] 2026"
+    },
+    {
+      "name": "IBAN con el control mal: lo tapan sus cifras",
+      "input": "ES00 2100 0418 4502 0005 1332",
+      "output": "ES[cuenta]"
+    },
+    {
+      "name": "País sin IBAN conocido: lo tapan sus cifras",
+      "input": "XX12 3456 7890 1234 5678 90",
+      "output": "XX[cuenta]"
+    },
+    {
+      "name": "Cuenta antigua de 20 cifras",
+      "input": "TRF 2100 0418 45 0200051332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "Tarjeta con espacios",
+      "input": "COMPRA 4111 1111 1111 1111 MERCADO",
+      "output": "COMPRA [tarjeta] MERCADO"
+    },
+    {
+      "name": "Tarjeta con guiones",
+      "input": "COMPRA 4111-1111-1111-1111",
+      "output": "COMPRA [tarjeta]"
+    },
+    {
+      "name": "Tarjeta junta",
+      "input": "5500000000000004",
+      "output": "[tarjeta]"
+    },
+    {
+      "name": "Tarjeta con espacios de no separación",
+      "input": "4000 0566 5566 5556",
+      "output": "[tarjeta]"
+    },
+    {
+      "name": "16 cifras sin Luhn: cuenta",
+      "input": "PAGO 1234 5678 9012 3456",
+      "output": "PAGO [cuenta]"
+    },
+    {
+      "name": "Tarjeta enmascarada con asteriscos",
+      "input": "TARJ **** **** **** 1234 GASOLINERA",
+      "output": "TARJ [tarjeta] GASOLINERA"
+    },
+    {
+      "name": "Tarjeta enmascarada con X",
+      "input": "XXXX1234 SUPER",
+      "output": "[tarjeta] SUPER"
+    },
+    {
+      "name": "Tarjeta con el centro tapado",
+      "input": "4111 **** **** 1111",
+      "output": "[tarjeta]"
+    },
+    {
+      "name": "Tarjeta seguida de un importe: el importe se queda",
+      "input": "COMPRA 4111 1111 1111 1111 24,99",
+      "output": "COMPRA [tarjeta] 24,99"
+    },
+    {
+      "name": "Fecha seguida de una cuenta",
+      "input": "TRF 17/12/2026 2100 0418 4502 0005 1332",
+      "output": "TRF 17/12/2026 [cuenta]"
+    },
+    {
+      "name": "Referencia de 10 cifras",
+      "input": "REF 1234567890",
+      "output": "REF [cuenta]"
+    },
+    {
+      "name": "Fechas e importes no se tapan",
+      "input": "RECIBO 17/12/2026 IMPORTE 1.234,56 REF 0482",
+      "output": "RECIBO 17/12/2026 IMPORTE 1.234,56 REF 0482"
+    },
+    {
+      "name": "Fecha ISO e importe",
+      "input": "COMPRA 2026-12-17 24,99",
+      "output": "COMPRA 2026-12-17 24,99"
+    },
+    {
+      "name": "Fecha corta con puntos",
+      "input": "CUOTA 17.12.26 GIMNASIO",
+      "output": "CUOTA 17.12.26 GIMNASIO"
+    },
+    {
+      "name": "Día y mes",
+      "input": "17/12 NETFLIX.COM",
+      "output": "17/12 NETFLIX.COM"
+    },
+    {
+      "name": "Teléfono de 9 cifras",
+      "input": "BIZUM 612345678",
+      "output": "BIZUM 612345678"
+    },
+    {
+      "name": "Importe grande con puntos",
+      "input": "TRASPASO 1.234.567,89",
+      "output": "TRASPASO 1.234.567,89"
+    },
+    {
+      "name": "Sin números",
+      "input": "Panadería Ñandú",
+      "output": "Panadería Ñandú"
+    },
+    {
+      "name": "Cuenta con puntos",
+      "input": "TRF 2100.0418.45.0200051332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "Tarjeta con puntos",
+      "input": "TARJ 4111.1111.1111.1111",
+      "output": "TARJ [tarjeta]"
+    },
+    {
+      "name": "IBAN con puntos",
+      "input": "TRF ES91.2100.0418.4502.0005.1332 ALQUILER",
+      "output": "TRF [cuenta] ALQUILER"
+    },
+    {
+      "name": "IBAN con barras en minúsculas",
+      "input": "es91/2100/0418/4502/0005/1332",
+      "output": "[cuenta]"
+    },
+    {
+      "name": "Tarjeta con guion bajo",
+      "input": "PAGO 4111_1111_1111_1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con dos espacios",
+      "input": "PAGO 4111  1111  1111  1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con raya",
+      "input": "PAGO 4111–1111–1111–1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Tarjeta con guion entre espacios",
+      "input": "PAGO 4111 - 1111 - 1111 - 1111",
+      "output": "PAGO [tarjeta]"
+    },
+    {
+      "name": "Cuenta con espacios finos",
+      "input": "TRF 2100 0418 45 0200051332",
+      "output": "TRF [cuenta]"
+    },
+    {
+      "name": "Tarjeta enmascarada con puntos",
+      "input": "COMPRA 4111.XXXX.XXXX.1111",
+      "output": "COMPRA [tarjeta]"
+    },
+    {
+      "name": "Tarjeta enmascarada con barras",
+      "input": "COMPRA ****/****/****/1234",
+      "output": "COMPRA [tarjeta]"
+    },
+    {
+      "name": "Fecha con puntos seguida de una cuenta con puntos",
+      "input": "17.12.2026 2100.0418.45.0200051332",
+      "output": "17.12.2026 [cuenta]"
+    },
+    {
+      "name": "Fecha con barras e importe con puntos",
+      "input": "COMPRA 17/12/2026 1.234,56",
+      "output": "COMPRA 17/12/2026 1.234,56"
+    },
+    {
+      "name": "Importe de millones",
+      "input": "PAGO 1.234.567,89 EUR",
+      "output": "PAGO 1.234.567,89 EUR"
+    },
+    {
+      "name": "Fecha ISO con barras",
+      "input": "2026/12/17 RECIBO",
+      "output": "2026/12/17 RECIBO"
+    },
+    {
+      "name": "Teléfono con puntos",
+      "input": "TEL 612.345.678",
+      "output": "TEL 612.345.678"
+    },
+    {
+      "name": "Cuenta pegada a un importe con coma",
+      "input": "REF 24,21000418450200051332",
+      "output": "REF 24,[cuenta]"
+    },
+    {
+      "name": "Cuenta partida por una coma",
+      "input": "2100041845,0200051332",
+      "output": "[cuenta],[cuenta]"
+    },
+    {
+      "name": "Importe con un decimal",
+      "input": "PAGO 24,5 EUR",
+      "output": "PAGO 24,5 EUR"
+    },
+    {
+      "name": "Importe y cuenta tras la coma",
+      "input": "PAGO 1.234,56 2100041845 0200051332",
+      "output": "PAGO 1.234,56 [cuenta]"
+    }
+  ],
+  "separators": {
+    "_note": "Cada separador entre los grupos de cada número, con «PAGO » delante y « FIN» detrás. Lo tapado tiene que ser output y no puede quedar ninguna tira de 10 cifras o más, quitando los separadores.",
+    "separators": [
+      " ",
+      "  ",
+      " ",
+      "  ",
+      " ",
+      " ",
+      " ",
+      ".",
+      "/",
+      "_",
+      "-",
+      "‐",
+      "‑",
+      "‒",
+      "–",
+      "—",
+      "―",
+      "−",
+      " - ",
+      " . ",
+      ". ",
+      " /",
+      " - "
+    ],
+    "numbers": [
+      {
+        "groups": [
+          "2100",
+          "0418",
+          "45",
+          "0200051332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "4111",
+          "1111",
+          "1111",
+          "1111"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "5500",
+          "0000",
+          "0000",
+          "0004"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "ES91",
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "es91",
+          "2100",
+          "0418",
+          "4502",
+          "0005",
+          "1332"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "GB82",
+          "WEST",
+          "1234",
+          "5698",
+          "7654",
+          "32"
+        ],
+        "output": "[cuenta]"
+      },
+      {
+        "groups": [
+          "4111",
+          "XXXX",
+          "XXXX",
+          "1111"
+        ],
+        "output": "[tarjeta]"
+      },
+      {
+        "groups": [
+          "****",
+          "****",
+          "****",
+          "1234"
+        ],
+        "output": "[tarjeta]"
+      }
+    ]
+  }
+}

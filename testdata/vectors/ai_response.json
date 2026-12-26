@@ -1,0 +1,280 @@
+{
+  "_source": "Escrito a mano con la regla de AiResponse (AiImport.kt) y AIResponse (AIImport.swift), según la documentación de errores y de salida estructurada de la API de Anthropic (platform.claude.com/docs/en/api/errors y build-with-claude/structured-outputs, leídas el 2026-12-26). Datos inventados.",
+  "failures": [
+    {
+      "name": "Clave no válida",
+      "status": 401,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "invalidKey"
+      }
+    },
+    {
+      "name": "Clave sin permiso",
+      "status": 403,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"no\"}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "invalidKey"
+      }
+    },
+    {
+      "name": "Sin saldo",
+      "status": 402,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"billing_error\",\"message\":\"no\"}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "noCredit"
+      }
+    },
+    {
+      "name": "Tope de gasto del nivel",
+      "status": 429,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"You have reached your API usage limits\",\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "spendCap"
+      }
+    },
+    {
+      "name": "Límite de uso con espera",
+      "status": 429,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"slow down\"}}",
+      "retryAfter": "40",
+      "expected": {
+        "kind": "busy",
+        "retryAfter": 40
+      }
+    },
+    {
+      "name": "Espera como fecha: no se usa",
+      "status": 429,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"x\"}}",
+      "retryAfter": "Wed, 21 Oct 2026 07:28:00 GMT",
+      "expected": {
+        "kind": "busy",
+        "retryAfter": null
+      }
+    },
+    {
+      "name": "Espera negativa: no se usa",
+      "status": 429,
+      "body": null,
+      "retryAfter": " -5",
+      "expected": {
+        "kind": "busy",
+        "retryAfter": null
+      }
+    },
+    {
+      "name": "Espera de más de un día: no se usa",
+      "status": 429,
+      "body": null,
+      "retryAfter": "90000",
+      "expected": {
+        "kind": "busy",
+        "retryAfter": null
+      }
+    },
+    {
+      "name": "429 con un cuerpo que no es JSON",
+      "status": 429,
+      "body": "<html>",
+      "retryAfter": null,
+      "expected": {
+        "kind": "busy",
+        "retryAfter": null
+      }
+    },
+    {
+      "name": "Sobrecargado",
+      "status": 529,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"x\"}}",
+      "retryAfter": " 12 ",
+      "expected": {
+        "kind": "busy",
+        "retryAfter": 12
+      }
+    },
+    {
+      "name": "Fallo del servidor",
+      "status": 500,
+      "body": null,
+      "retryAfter": null,
+      "expected": {
+        "kind": "busy",
+        "retryAfter": null
+      }
+    },
+    {
+      "name": "Petición rechazada",
+      "status": 400,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"x\"}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "rejected"
+      }
+    },
+    {
+      "name": "Modelo que ya no existe",
+      "status": 404,
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"x\"}}",
+      "retryAfter": null,
+      "expected": {
+        "kind": "rejected"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "name": "Terminada",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"{\\\"entendida\\\":true,\\\"filas\\\":[]}\"}], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "text": "{\"entendida\":true,\"filas\":[]}"
+      }
+    },
+    {
+      "name": "Con razonamiento delante: vale el último texto",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"thinking\", \"thinking\": \"\", \"signature\": \"x\"}, {\"type\": \"text\", \"text\": \"previo\"}, {\"type\": \"text\", \"text\": \"{\\\"entendida\\\":true,\\\"filas\\\":[]}\"}], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "text": "{\"entendida\":true,\"filas\":[]}"
+      }
+    },
+    {
+      "name": "Rechazada",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"refusal\", \"content\": [], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "failure": "refused"
+      }
+    },
+    {
+      "name": "Cortada",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"max_tokens\", \"content\": [{\"type\": \"text\", \"text\": \"{\\\"entendida\\\":tr\"}], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "No encaja con el esquema",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"schema_enforcement_failed\", \"content\": [{\"type\": \"text\", \"text\": \"x\"}], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "Sin texto",
+      "body": "{\"id\": \"msg_x\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-haiku-5-5\", \"stop_reason\": \"end_turn\", \"content\": [], \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "No es JSON",
+      "body": "Bad gateway",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    }
+  ],
+  "sent": {
+    "1": -1299,
+    "2": -6415,
+    "3": -1299,
+    "4": 215000,
+    "7": -4560
+  },
+  "answers": [
+    {
+      "name": "Buena",
+      "text": "{\"entendida\":true,\"filas\":[{\"fila\":1,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":3,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":7,\"tipo\":\"impuesto\",\"seguridad\":\"baja\"}]}",
+      "expected": {
+        "understood": true,
+        "picks": [
+          {
+            "line": 1,
+            "kind": "subscription",
+            "sure": true
+          },
+          {
+            "line": 3,
+            "kind": "subscription",
+            "sure": true
+          },
+          {
+            "line": 7,
+            "kind": "tax",
+            "sure": false
+          }
+        ],
+        "discarded": 0
+      }
+    },
+    {
+      "name": "Todo lo que no se puede comprobar se tira",
+      "text": "{\"entendida\":true,\"filas\":[{\"fila\":2,\"tipo\":\"recurrente\",\"seguridad\":\"alta\"},{\"fila\":2,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":99,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":4,\"tipo\":\"recurrente\",\"seguridad\":\"alta\"},{\"fila\":1,\"tipo\":\"otro\",\"seguridad\":\"alta\"},{\"fila\":1,\"tipo\":\"suscripcion\",\"seguridad\":\"media\"},{\"fila\":\"3\",\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":2.5,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":7,\"seguridad\":\"alta\"},\"texto\",{\"fila\":7,\"tipo\":\"impuesto\",\"seguridad\":\"alta\",\"importe\":\"-99.99\",\"nombre\":\"Otro nombre\"}],\"extra\":\"ignorado\"}",
+      "expected": {
+        "understood": true,
+        "picks": [
+          {
+            "line": 2,
+            "kind": "recurring",
+            "sure": true
+          },
+          {
+            "line": 7,
+            "kind": "tax",
+            "sure": true
+          }
+        ],
+        "discarded": 9
+      }
+    },
+    {
+      "name": "No entendida: sus filas no valen",
+      "text": "{\"entendida\":false,\"filas\":[{\"fila\":1,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}]}",
+      "expected": {
+        "understood": false,
+        "picks": [],
+        "discarded": 1
+      }
+    },
+    {
+      "name": "Ninguna encaja",
+      "text": "{\"entendida\":true,\"filas\":[]}",
+      "expected": {
+        "understood": true,
+        "picks": [],
+        "discarded": 0
+      }
+    },
+    {
+      "name": "Sin filas",
+      "text": "{\"entendida\":true}",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "Entendida como texto",
+      "text": "{\"entendida\":\"true\",\"filas\":[]}",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "Una lista",
+      "text": "[]",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    },
+    {
+      "name": "No es JSON",
+      "text": "Claro, aquí tienes",
+      "expected": {
+        "failure": "badAnswer"
+      }
+    }
+  ]
+}

@@ -150,41 +150,142 @@ public enum CSVRowMark: Hashable, Sendable {
     }
 }
 
+/// Qué pago fijo crea una fila al importarla (Android: `ImportPaymentKind`).
+public enum CSVImportPaymentKind: String, Hashable, Sendable {
+    case subscription, recurring, tax
+}
+
+/// El pago que crea una fila marcada. Con `recurrence` nil, solo un impuesto tiene sentido: es de una vez y no crea
+/// pago, solo pone la categoría de impuestos al movimiento. Una suscripción o un recurrente sin frecuencia son mensuales.
+public struct CSVImportPayment: Hashable, Sendable {
+    public var kind: CSVImportPaymentKind
+    public var recurrence: Recurrence?
+
+    public init(kind: CSVImportPaymentKind, recurrence: Recurrence? = .monthly) {
+        self.kind = kind
+        self.recurrence = recurrence
+    }
+}
+
+/// Los pagos que crean las filas además de sus marcas (los de la propuesta de la IA) y la categoría de impuestos.
+public struct CSVImportPayments: Hashable, Sendable {
+    /// Por número de fila.
+    public var lines: [Int: CSVImportPayment]
+    /// La categoría «Impuestos» del hogar, si la hay: la llevan los movimientos y pagos que son un impuesto.
+    public var taxCategoryId: UUID?
+
+    public init(lines: [Int: CSVImportPayment] = [:], taxCategoryId: UUID? = nil) {
+        self.lines = lines
+        self.taxCategoryId = taxCategoryId
+    }
+}
+
+/// Un pago fijo que la importación no crea porque su nombre ya está ocupado; `takenBy` es el nombre que lo ocupa.
+public struct CSVImportSkippedSeries: Hashable, Sendable {
+    public enum Reason: String, Hashable, Sendable {
+        /// Ya hay un pago fijo activo con ese nombre.
+        case alreadyExists
+        /// Otra fila de este archivo crea antes uno con ese nombre.
+        case repeatedInFile
+    }
+
+    public var line: Int
+    public var name: String
+    public var reason: Reason
+    public var takenBy: String
+}
+
 /// Lo que hay que guardar al importar con marcas.
 public struct CSVImportPlan: Hashable, Sendable {
     public var drafts: [MovementDraft]
     public var newSeries: [RecurringSeries]
+    /// Los pagos fijos que no se crean porque su nombre ya está ocupado: se dicen en vez de perderlos en silencio.
+    public var skipped: [CSVImportSkippedSeries]
 
-    /// Aplica las marcas a las filas válidas: cambia la cuenta de las compras con tarjeta
-    /// y prepara un pago mensual por cada fila marcada como recurrente o suscripción.
-    /// Sólo se marcan gastos; no se repite una serie activa con el mismo nombre
-    /// (ni dos filas marcadas con el mismo concepto: se queda la primera).
+    /// Aplica las marcas a las filas válidas: cambia la cuenta de las compras con tarjeta, pone la categoría
+    /// `payments.taxCategoryId` a los impuestos y prepara un pago por cada fila marcada como recurrente, suscripción o impuesto
+    /// periódico, con su frecuencia. Una marca de `payments.lines` manda sobre la de `marks`, salvo en una compra con tarjeta.
+    /// Sólo los gastos crean pagos. No se crea uno cuyo nombre (`seriesKey`) ya tenga un pago activo o lo haya cogido
+    /// antes otra fila del archivo: va a `skipped`. Mismo resultado que `ImportMarks` en Android (`import_marks.json`).
     public static func make(rows: [CSVImportRow], marks: [Int: CSVRowMark], householdId: UUID,
-                            existing: [RecurringSeries]) -> CSVImportPlan {
-        var known = Set(existing.filter { !$0.isArchived }.map { normalizedName($0.name) })
+                            existing: [RecurringSeries], payments: CSVImportPayments = .init()) -> CSVImportPlan {
+        let taxCategoryId = payments.taxCategoryId
+        var active: [String: String] = [:]
+        for series in existing where !series.isArchived {
+            let key = seriesKey(series.name)
+            if active[key] == nil { active[key] = seriesName(series.name) }
+        }
+        var created: [String: String] = [:]
         var drafts: [MovementDraft] = []
         var series: [RecurringSeries] = []
+        var skipped: [CSVImportSkippedSeries] = []
         for row in rows {
             guard var draft = row.draft else { continue }
-            let mark = draft.amount.isNegative ? (marks[row.line] ?? .none) : .none
-            if case .creditCard(let card) = mark { draft.accountId = card }
+            let mark = marks[row.line] ?? .none
+            if draft.amount.isNegative, case .creditCard(let card) = mark { draft.accountId = card }
+            let payment = Self.payment(for: mark, line: row.line, in: payments.lines)
+            if payment?.kind == .tax, let taxCategoryId { draft.categoryId = taxCategoryId }
             drafts.append(draft)
-            if let kind = mark.recurringKind {
-                let key = normalizedName(draft.description)
-                guard !key.isEmpty, !known.contains(key) else { continue }
-                known.insert(key)
-                let name = draft.description.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                series.append(RecurringSeries(householdId: householdId, name: String(name.prefix(60)),
-                                              kind: kind, amount: Money(minor: abs(draft.amount.minor), currency: draft.amount.currency),
-                                              accountId: draft.accountId, categoryId: draft.categoryId,
-                                              recurrence: .monthly, startsOn: draft.bookedOn, remindDaysBefore: 1))
+            guard let payment, draft.amount.isNegative else { continue }
+            guard let recurrence = payment.recurrence ?? (payment.kind == .tax ? nil : .monthly) else { continue }
+            let name = seriesName(draft.description)
+            let key = seriesKey(name)
+            guard !key.isEmpty else { continue }
+            if let taken = active[key] {
+                skipped.append(CSVImportSkippedSeries(line: row.line, name: name, reason: .alreadyExists, takenBy: taken))
+                continue
             }
+            if let taken = created[key] {
+                skipped.append(CSVImportSkippedSeries(line: row.line, name: name, reason: .repeatedInFile, takenBy: taken))
+                continue
+            }
+            created[key] = name
+            series.append(RecurringSeries(householdId: householdId, name: name,
+                                          kind: payment.kind == .subscription ? .subscription : .essential,
+                                          amount: Money(minor: abs(draft.amount.minor), currency: draft.amount.currency),
+                                          accountId: draft.accountId,
+                                          categoryId: draft.categoryId,
+                                          recurrence: recurrence, startsOn: draft.bookedOn, remindDaysBefore: 1))
         }
-        return CSVImportPlan(drafts: drafts, newSeries: series)
+        return CSVImportPlan(drafts: drafts, newSeries: series, skipped: skipped)
     }
 
-    static func normalizedName(_ name: String) -> String {
-        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    private static func payment(for mark: CSVRowMark, line: Int, in payments: [Int: CSVImportPayment]) -> CSVImportPayment? {
+        if case .creditCard = mark { return nil }
+        if let payment = payments[line] { return payment }
+        switch mark {
+        case .recurring: return CSVImportPayment(kind: .recurring)
+        case .subscription: return CSVImportPayment(kind: .subscription)
+        case .none, .creditCard: return nil
+        }
+    }
+
+    /// Nombre con el que se guarda un pago fijo sacado de un concepto: los espacios seguidos (White_Space de Unicode)
+    /// quedan en uno, sin espacios en los extremos, y como mucho 60 puntos de código (lo que admite la base de datos).
+    public static func seriesName(_ text: String) -> String {
+        var words: [String.UnicodeScalarView] = []
+        var current = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                if !current.isEmpty { words.append(current); current = String.UnicodeScalarView() }
+            } else {
+                current.append(scalar)
+            }
+        }
+        if !current.isEmpty { words.append(current) }
+        var joined = String.UnicodeScalarView()
+        for (index, word) in words.enumerated() {
+            if index > 0 { joined.append(" ") }
+            joined.append(contentsOf: word)
+        }
+        var cut = String.UnicodeScalarView(joined.prefix(60))
+        while cut.last?.properties.isWhitespace == true { cut.removeLast() }
+        return String(cut)
+    }
+
+    /// Clave para saber si dos pagos fijos son el mismo: el nombre como se guardaría (`seriesName`), plegado como la
+    /// huella de importación (`CSVMapping.normalize`) y sin ningún espacio. «Netflix com» y «NETFLIXCOM» son el mismo.
+    public static func seriesKey(_ name: String) -> String {
+        String(String.UnicodeScalarView(CSVMapping.normalize(seriesName(name)).unicodeScalars.filter { !$0.properties.isWhitespace }))
     }
 }

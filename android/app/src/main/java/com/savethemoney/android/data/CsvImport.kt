@@ -15,8 +15,20 @@ import kotlin.math.abs
 private fun Char.isSpace() = this == ' ' || this == '\t' || Character.getType(this) == Character.SPACE_SEPARATOR.toInt()
 
 /** Propiedad White_Space de Unicode, la de iOS: `isWhitespace` de Kotlin añade U+001C–001F y no tiene U+0085. */
-private fun Char.isWhiteSpace() = (isWhitespace() && this !in '\u001C'..'\u001F') || this == '\u0085'
+internal fun Char.isWhiteSpace() = (isWhitespace() && this !in '\u001C'..'\u001F') || this == '\u0085'
 private fun String.trimSpaces() = trim { it.isSpace() }
+
+/** Trozos entre separadores, sin trozos vacíos. */
+private fun String.split(isSeparator: (Char) -> Boolean): List<String> {
+    val parts = mutableListOf<String>()
+    val current = StringBuilder()
+    for (ch in this) {
+        if (!isSeparator(ch)) current.append(ch)
+        else if (current.isNotEmpty()) { parts += current.toString(); current.clear() }
+    }
+    if (current.isNotEmpty()) parts += current.toString()
+    return parts
+}
 
 /** Tabla leída de un CSV: comillas, saltos dentro de comillas, BOM, CRLF y separadores ";", "," y tabulador. */
 data class CsvTable(val rows: List<List<String>>, val delimiter: Char) {
@@ -329,17 +341,6 @@ object CsvImporter {
     internal fun swapSeparators(text: String): String =
         text.map { if (it == ',') '.' else if (it == '.') ',' else it }.joinToString("")
 
-    private fun String.split(isSeparator: (Char) -> Boolean): List<String> {
-        val parts = mutableListOf<String>()
-        val current = StringBuilder()
-        for (ch in this) {
-            if (!isSeparator(ch)) current.append(ch)
-            else if (current.isNotEmpty()) { parts += current.toString(); current.clear() }
-        }
-        if (current.isNotEmpty()) parts += current.toString()
-        return parts
-    }
-
     fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }
@@ -347,36 +348,107 @@ object CsvImporter {
 /** Lo que se puede marcar en una fila de la vista previa. Solo los gastos se marcan. */
 enum class ImportMark { None, Recurring, Subscription, Card }
 
+/** Qué pago fijo crea una fila al importarla (PaymentCalendar.swift: `CSVImportPayment`). */
+enum class ImportPaymentKind { Subscription, Recurring, Tax }
+
+/**
+ * El pago que crea una fila marcada. Con [recurrence] nula, solo un impuesto tiene sentido: es de una vez y no crea
+ * pago, solo pone la categoría de impuestos al movimiento. Una suscripción o un recurrente sin frecuencia son mensuales.
+ */
+data class ImportPayment(val kind: ImportPaymentKind, val recurrence: Recurrence? = Recurrence.Monthly)
+
+/** Un pago fijo que la importación no crea porque su nombre ya está ocupado. [takenBy] es el nombre que lo ocupa. */
+data class SkippedSeries(val line: Int, val name: String, val reason: Reason, val takenBy: String) {
+    enum class Reason {
+        /** Ya hay un pago fijo activo con ese nombre. */
+        AlreadyExists,
+
+        /** Otra fila de este archivo crea antes uno con ese nombre. */
+        RepeatedInFile,
+    }
+}
+
+/** Los pagos fijos que crea una importación y los que no, con el motivo. */
+data class SeriesPlan(val created: List<RecurringSeries>, val skipped: List<SkippedSeries>)
+
 object ImportMarks {
-    /** Los movimientos a guardar: las compras con tarjeta van a la cuenta de la tarjeta en vez de a la del CSV. */
-    fun drafts(rows: List<CsvImportRow>, marks: Map<Int, ImportMark>, cardAccountId: String?): List<MovementDraft> =
+    /**
+     * Los movimientos a guardar: las compras con tarjeta van a la cuenta de la tarjeta en vez de a la del CSV, y las
+     * filas que son un impuesto llevan la categoría [taxCategoryId] (si se conoce).
+     */
+    fun drafts(
+        rows: List<CsvImportRow>,
+        marks: Map<Int, ImportMark>,
+        cardAccountId: String?,
+        payments: Map<Int, ImportPayment> = emptyMap(),
+        taxCategoryId: String? = null,
+    ): List<MovementDraft> =
         rows.mapNotNull { row ->
             row.draft?.let { d ->
-                if (cardAccountId != null && d.amountMinor < 0 && marks[row.line] == ImportMark.Card) d.copy(accountId = cardAccountId) else d
+                val card = cardAccountId != null && d.amountMinor < 0 && marks[row.line] == ImportMark.Card
+                val tax = taxCategoryId != null && payment(row, marks, payments)?.kind == ImportPaymentKind.Tax
+                d.copy(accountId = if (card) cardAccountId!! else d.accountId, categoryId = if (tax) taxCategoryId else d.categoryId)
             }
         }
 
+    /** Pagos fijos nuevos para las filas marcadas; ver [plan]. */
+    fun series(rows: List<CsvImportRow>, marks: Map<Int, ImportMark>, existing: List<RecurringSeries>, householdId: String): List<RecurringSeries> =
+        plan(rows, marks, existing, householdId).created
+
     /**
-     * Pagos recurrentes nuevos para las filas marcadas: cada mes desde la fecha del movimiento, con su cuenta, categoría
-     * y aviso un día antes. No repite uno que ya esté activo con el mismo nombre (sin mayúsculas ni espacios).
+     * Pagos fijos nuevos para las filas marcadas, en el orden del archivo: desde la fecha del movimiento, con su cuenta,
+     * categoría, frecuencia y aviso un día antes. Una marca de [payments] manda sobre la de [marks], salvo en una compra
+     * con tarjeta. Solo los gastos crean pagos.
+     *
+     * No se crea uno cuyo nombre ([key]) ya tenga un pago activo o lo haya cogido antes otra fila del archivo; en vez de
+     * perderlo en silencio, sale en [SeriesPlan.skipped] con el nombre que lo ocupa. Mismo resultado que
+     * `CSVImportPlan.make` en iOS: vector `testdata/vectors/import_marks.json`.
      */
-    fun series(rows: List<CsvImportRow>, marks: Map<Int, ImportMark>, existing: List<RecurringSeries>, householdId: String): List<RecurringSeries> {
-        val taken = existing.filter { !it.isArchived }.map { key(it.name) }.toMutableSet()
-        return rows.mapNotNull { row ->
-            val d = row.draft ?: return@mapNotNull null
-            val kind = when (marks[row.line]) {
-                ImportMark.Recurring -> RecurringKind.Essential
-                ImportMark.Subscription -> RecurringKind.Subscription
-                else -> return@mapNotNull null
-            }
-            val name = d.description.trim().take(60).trim()
-            if (d.amountMinor >= 0 || !taken.add(key(name))) return@mapNotNull null
-            RecurringSeries(
-                "", householdId, name, kind, -d.amountMinor, d.accountId, d.categoryId,
+    fun plan(
+        rows: List<CsvImportRow>,
+        marks: Map<Int, ImportMark>,
+        existing: List<RecurringSeries>,
+        householdId: String,
+        payments: Map<Int, ImportPayment> = emptyMap(),
+        taxCategoryId: String? = null,
+    ): SeriesPlan {
+        val active = mutableMapOf<String, String>()
+        existing.filter { !it.isArchived }.forEach { active.putIfAbsent(key(it.name), seriesName(it.name)) }
+        val created = mutableMapOf<String, String>()
+        val series = mutableListOf<RecurringSeries>()
+        val skipped = mutableListOf<SkippedSeries>()
+        for (row in rows) {
+            val d = row.draft ?: continue
+            val p = payment(row, marks, payments) ?: continue
+            if (d.amountMinor >= 0) continue
+            val recurrence = p.recurrence ?: if (p.kind == ImportPaymentKind.Tax) continue else Recurrence.Monthly
+            val name = seriesName(d.description)
+            val k = key(name)
+            if (k.isEmpty()) continue
+            active[k]?.let { skipped += SkippedSeries(row.line, name, SkippedSeries.Reason.AlreadyExists, it); continue }
+            created[k]?.let { skipped += SkippedSeries(row.line, name, SkippedSeries.Reason.RepeatedInFile, it); continue }
+            created[k] = name
+            series += RecurringSeries(
+                "", householdId, name,
+                if (p.kind == ImportPaymentKind.Subscription) RecurringKind.Subscription else RecurringKind.Essential,
+                -d.amountMinor, d.accountId,
+                if (p.kind == ImportPaymentKind.Tax && taxCategoryId != null) taxCategoryId else d.categoryId,
+                every = recurrence.every, unit = recurrence.unit,
                 startsOn = d.bookedOn.toString(), remindDaysBefore = 1,
             )
         }
+        return SeriesPlan(series, skipped)
     }
+
+    private fun payment(row: CsvImportRow, marks: Map<Int, ImportMark>, payments: Map<Int, ImportPayment>): ImportPayment? =
+        when (marks[row.line]) {
+            ImportMark.Card -> null
+            else -> payments[row.line] ?: when (marks[row.line]) {
+                ImportMark.Recurring -> ImportPayment(ImportPaymentKind.Recurring)
+                ImportMark.Subscription -> ImportPayment(ImportPaymentKind.Subscription)
+                else -> null
+            }
+        }
 
     /**
      * Las series de [series] con el id ya fijado para su nombre en [ids], o con uno nuevo que queda fijado. Se llama al
@@ -385,5 +457,19 @@ object ImportMarks {
     fun pinned(series: List<RecurringSeries>, ids: MutableMap<String, String>): List<RecurringSeries> =
         series.map { it.copy(id = ids.getOrPut(key(it.name)) { java.util.UUID.randomUUID().toString() }) }
 
-    fun key(name: String): String = CsvMapping.normalize(name).filterNot { it.isWhitespace() }
+    /**
+     * Nombre con el que se guarda un pago fijo sacado de un concepto: los espacios seguidos (White_Space de Unicode)
+     * quedan en uno, sin espacios en los extremos, y como mucho 60 puntos de código (lo que admite la base de datos).
+     */
+    fun seriesName(text: String): String {
+        val collapsed = text.split { it.isWhiteSpace() }.joinToString(" ")
+        val cut = if (collapsed.codePointCount(0, collapsed.length) <= 60) collapsed else collapsed.substring(0, collapsed.offsetByCodePoints(0, 60))
+        return cut.trimEnd { it.isWhiteSpace() }
+    }
+
+    /**
+     * Clave para saber si dos pagos fijos son el mismo: el nombre como se guardaría ([seriesName]), plegado como la
+     * huella de importación ([CsvMapping.normalize]) y sin ningún espacio. «Netflix com» y «NETFLIXCOM» son el mismo.
+     */
+    fun key(name: String): String = CsvMapping.normalize(seriesName(name)).filterNot { it.isWhiteSpace() }
 }

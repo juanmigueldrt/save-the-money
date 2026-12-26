@@ -1,0 +1,669 @@
+{
+  "_source": "Escrito a mano con la regla de ImportMarks.plan / drafts (CsvImport.kt) y CSVImportPlan.make (PaymentCalendar.swift). Nombre del pago: espacios White_Space seguidos en uno, sin extremos, 60 puntos de código como mucho. Clave: ese nombre plegado como import_fingerprint.json y sin espacios. Los casos «Cambia en iOS» dan otro resultado que antes de ORC-518 en iPhone y Mac. Cuenta del CSV: banco. Datos inventados.",
+  "vectors": [
+    {
+      "name": "Sin IA: lo de hoy",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -1299,
+          "description": "NETFLIX com",
+          "category": "cat"
+        },
+        {
+          "line": 2,
+          "day": "2026-10-02",
+          "amount": -6420,
+          "description": "Supermercado",
+          "category": "cat"
+        },
+        {
+          "line": 3,
+          "day": "2026-10-03",
+          "amount": 215000,
+          "description": "Nómina",
+          "category": "cat"
+        },
+        {
+          "line": 4,
+          "day": "2026-10-04",
+          "amount": -1299,
+          "description": "netflix com",
+          "category": "cat"
+        },
+        {
+          "line": 5,
+          "day": "2026-10-05",
+          "amount": -4000,
+          "description": "Luz",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "subscription",
+        "2": "card",
+        "3": "recurring",
+        "4": "recurring",
+        "5": "recurring"
+      },
+      "payments": {},
+      "card": "visa",
+      "taxCategory": null,
+      "existing": [
+        {
+          "name": "Luz ",
+          "archived": false
+        }
+      ],
+      "expected": {
+        "series": [
+          {
+            "name": "NETFLIX com",
+            "kind": "subscription",
+            "amount": 1299,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [
+          {
+            "line": 4,
+            "name": "netflix com",
+            "reason": "repeatedInFile",
+            "takenBy": "NETFLIX com"
+          },
+          {
+            "line": 5,
+            "name": "Luz",
+            "reason": "alreadyExists",
+            "takenBy": "Luz"
+          }
+        ],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 2,
+            "account": "visa",
+            "category": "cat"
+          },
+          {
+            "line": 3,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 4,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 5,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sin IA: un pago archivado no impide otro, y sin tarjeta elegida la compra se queda",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -4000,
+          "description": "Luz",
+          "category": "cat"
+        },
+        {
+          "line": 2,
+          "day": "2026-10-02",
+          "amount": -990,
+          "description": "Bar",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "recurring",
+        "2": "card"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [
+        {
+          "name": "Luz",
+          "archived": true
+        }
+      ],
+      "expected": {
+        "series": [
+          {
+            "name": "Luz",
+            "kind": "essential",
+            "amount": 4000,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 2,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cambia en iOS: los espacios no cuentan",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -1299,
+          "description": "Netflix com",
+          "category": "cat"
+        },
+        {
+          "line": 2,
+          "day": "2026-11-01",
+          "amount": -1299,
+          "description": "Netflixcom",
+          "category": "cat"
+        },
+        {
+          "line": 3,
+          "day": "2026-11-02",
+          "amount": -899,
+          "description": "Spotify",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "subscription",
+        "2": "subscription",
+        "3": "subscription"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [
+        {
+          "name": "SPOTIFY  ",
+          "archived": false
+        }
+      ],
+      "expected": {
+        "series": [
+          {
+            "name": "Netflix com",
+            "kind": "subscription",
+            "amount": 1299,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [
+          {
+            "line": 2,
+            "name": "Netflixcom",
+            "reason": "repeatedInFile",
+            "takenBy": "Netflix com"
+          },
+          {
+            "line": 3,
+            "name": "Spotify",
+            "reason": "alreadyExists",
+            "takenBy": "SPOTIFY"
+          }
+        ],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 2,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 3,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cambia en iOS: dos conceptos iguales hasta el carácter 60 son el mismo pago, y se dice",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -3000,
+          "description": "Poliza de seguro de hogar con cobertura ampliada vivienda abc Madrid",
+          "category": "cat"
+        },
+        {
+          "line": 2,
+          "day": "2026-10-02",
+          "amount": -4500,
+          "description": "Poliza de seguro de hogar con cobertura ampliada vivienda abc Sevilla",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "recurring",
+        "2": "recurring"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [],
+      "expected": {
+        "series": [
+          {
+            "name": "Poliza de seguro de hogar con cobertura ampliada vivienda ab",
+            "kind": "essential",
+            "amount": 3000,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [
+          {
+            "line": 2,
+            "name": "Poliza de seguro de hogar con cobertura ampliada vivienda ab",
+            "reason": "repeatedInFile",
+            "takenBy": "Poliza de seguro de hogar con cobertura ampliada vivienda ab"
+          }
+        ],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 2,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "El corte a 60 cuenta puntos de código: un emoji es uno",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -500,
+          "description": "Cuota mensual del club de lectura y escritura creativa xyzw😀 extra",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "subscription"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [],
+      "expected": {
+        "series": [
+          {
+            "name": "Cuota mensual del club de lectura y escritura creativa xyzw😀",
+            "kind": "subscription",
+            "amount": 500,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Un espacio justo en el corte no queda al final",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -2500,
+          "description": "Gimnasio centro deportivo municipal de la zona norte barrio x",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "subscription"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [],
+      "expected": {
+        "series": [
+          {
+            "name": "Gimnasio centro deportivo municipal de la zona norte barrio",
+            "kind": "subscription",
+            "amount": 2500,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "month",
+            "category": "cat"
+          }
+        ],
+        "skipped": [],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ß y acentos descompuestos dan el mismo nombre",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -780,
+          "description": "STRAßE Bäckerei",
+          "category": "cat"
+        },
+        {
+          "line": 2,
+          "day": "2026-10-02",
+          "amount": -1200,
+          "description": "Café   Ñandú",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "1": "recurring",
+        "2": "recurring"
+      },
+      "payments": {},
+      "card": null,
+      "taxCategory": null,
+      "existing": [
+        {
+          "name": "Strasse Bäckerei",
+          "archived": false
+        },
+        {
+          "name": "cafe nandu",
+          "archived": false
+        }
+      ],
+      "expected": {
+        "series": [],
+        "skipped": [
+          {
+            "line": 1,
+            "name": "STRAßE Bäckerei",
+            "reason": "alreadyExists",
+            "takenBy": "Strasse Bäckerei"
+          },
+          {
+            "line": 2,
+            "name": "Café Ñandú",
+            "reason": "alreadyExists",
+            "takenBy": "cafe nandu"
+          }
+        ],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 2,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Con frecuencia e impuestos",
+      "rows": [
+        {
+          "line": 6,
+          "day": "2026-10-06",
+          "amount": -4560,
+          "description": "IBI AYUNTAMIENTO",
+          "category": "cat"
+        },
+        {
+          "line": 7,
+          "day": "2026-10-07",
+          "amount": -3150,
+          "description": "TASA BASURAS",
+          "category": "cat"
+        },
+        {
+          "line": 8,
+          "day": "2026-10-08",
+          "amount": -21000,
+          "description": "Seguro hogar",
+          "category": "cat"
+        },
+        {
+          "line": 9,
+          "day": "2026-10-09",
+          "amount": 5000,
+          "description": "Devolución",
+          "category": "cat"
+        },
+        {
+          "line": 10,
+          "day": "2026-10-10",
+          "amount": -2000,
+          "description": "Tienda",
+          "category": "cat"
+        },
+        {
+          "line": 11,
+          "day": "2026-10-11",
+          "amount": -1999,
+          "description": "Curso idiomas",
+          "category": "cat"
+        }
+      ],
+      "marks": {
+        "10": "card",
+        "11": "recurring"
+      },
+      "payments": {
+        "6": {
+          "kind": "tax",
+          "every": 3,
+          "unit": "month"
+        },
+        "7": {
+          "kind": "tax"
+        },
+        "8": {
+          "kind": "recurring",
+          "every": 1,
+          "unit": "year"
+        },
+        "9": {
+          "kind": "subscription",
+          "every": 1,
+          "unit": "month"
+        },
+        "10": {
+          "kind": "subscription",
+          "every": 1,
+          "unit": "month"
+        },
+        "11": {
+          "kind": "subscription",
+          "every": 2,
+          "unit": "week"
+        }
+      },
+      "card": "visa",
+      "taxCategory": "impuestos",
+      "existing": [],
+      "expected": {
+        "series": [
+          {
+            "name": "IBI AYUNTAMIENTO",
+            "kind": "essential",
+            "amount": 4560,
+            "startsOn": "2026-10-06",
+            "every": 3,
+            "unit": "month",
+            "category": "impuestos"
+          },
+          {
+            "name": "Seguro hogar",
+            "kind": "essential",
+            "amount": 21000,
+            "startsOn": "2026-10-08",
+            "every": 1,
+            "unit": "year",
+            "category": "cat"
+          },
+          {
+            "name": "Curso idiomas",
+            "kind": "subscription",
+            "amount": 1999,
+            "startsOn": "2026-10-11",
+            "every": 2,
+            "unit": "week",
+            "category": "cat"
+          }
+        ],
+        "skipped": [],
+        "drafts": [
+          {
+            "line": 6,
+            "account": "banco",
+            "category": "impuestos"
+          },
+          {
+            "line": 7,
+            "account": "banco",
+            "category": "impuestos"
+          },
+          {
+            "line": 8,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 9,
+            "account": "banco",
+            "category": "cat"
+          },
+          {
+            "line": 10,
+            "account": "visa",
+            "category": "cat"
+          },
+          {
+            "line": 11,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Impuesto sin categoría de impuestos conocida: se queda la suya",
+      "rows": [
+        {
+          "line": 1,
+          "day": "2026-10-01",
+          "amount": -4560,
+          "description": "IBI",
+          "category": null
+        },
+        {
+          "line": 2,
+          "day": "2026-10-02",
+          "amount": -3150,
+          "description": "Tasa",
+          "category": "cat"
+        }
+      ],
+      "marks": {},
+      "payments": {
+        "1": {
+          "kind": "tax",
+          "every": 1,
+          "unit": "year"
+        },
+        "2": {
+          "kind": "tax"
+        }
+      },
+      "card": null,
+      "taxCategory": null,
+      "existing": [],
+      "expected": {
+        "series": [
+          {
+            "name": "IBI",
+            "kind": "essential",
+            "amount": 4560,
+            "startsOn": "2026-10-01",
+            "every": 1,
+            "unit": "year",
+            "category": null
+          }
+        ],
+        "skipped": [],
+        "drafts": [
+          {
+            "line": 1,
+            "account": "banco",
+            "category": null
+          },
+          {
+            "line": 2,
+            "account": "banco",
+            "category": "cat"
+          }
+        ]
+      }
+    }
+  ]
+}
