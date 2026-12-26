@@ -99,6 +99,20 @@ final class PhaseDTests: XCTestCase {
         } catch {}
     }
 
+    /// ORC-458, como `weeklySummarySkipsUncategorizedTransfers` en Android: un traspaso sin categoría no sale en «Gastos más
+    /// grandes» ni en «Día a día», y un ingreso excluido del mismo día e importe no hace desaparecer un gasto.
+    func testWeeklySummarySkipsUncategorizedTransfers() {
+        var toSavings = movement(-30_000, on: day(2026, 11, 11), "AL AHORRO")
+        toSavings.transferId = UUID()
+        var refund = movement(5000, on: day(2026, 11, 10), "DEVOLUCIÓN", accountId: UUID())
+        refund.excluded = true
+        let movements = [toSavings, movement(-5000, on: day(2026, 11, 10), "SUPER"), refund]
+        let summary = WeeklySummary(movements: movements, categories: [], today: day(2026, 11, 18), heatmapWeeks: 1)
+        XCTAssertEqual(summary.week.spent.minor, 5000)
+        XCTAssertEqual(summary.biggest.map(\.description), ["SUPER"])
+        XCTAssertEqual(summary.heatmap.first?[1...2].map(\.spent.minor), [5000, 0])
+    }
+
     func testWeeklySummary() {
         let food = BudgetCategory(householdId: home, name: "Comida", kind: .expense, budgetGroup: .needs)
         let salary = BudgetCategory(householdId: home, name: "Nómina", kind: .income)
