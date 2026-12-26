@@ -1,0 +1,929 @@
+{
+  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados.",
+  "rows": [
+    {
+      "line": 1,
+      "day": "2026-10-17",
+      "amount": -1199,
+      "description": "Curso de idiomas"
+    },
+    {
+      "line": 2,
+      "day": "2026-11-17",
+      "amount": -1199,
+      "description": "Curso de idiomas"
+    },
+    {
+      "line": 3,
+      "day": "2026-12-17",
+      "amount": -1199,
+      "description": "Curso de idiomas"
+    },
+    {
+      "line": 4,
+      "day": "2026-11-05",
+      "amount": -299,
+      "description": "Almacén de fotos"
+    },
+    {
+      "line": 5,
+      "day": "2026-10-10",
+      "amount": -3840,
+      "description": "AGUA CANAL REF 0012"
+    },
+    {
+      "line": 6,
+      "day": "2026-12-10",
+      "amount": -4120,
+      "description": "AGUA CANAL REF 0013"
+    },
+    {
+      "line": 7,
+      "day": "2026-10-01",
+      "amount": -5500,
+      "description": "Comunidad propietarios"
+    },
+    {
+      "line": 8,
+      "day": "2026-11-01",
+      "amount": -5500,
+      "description": "Comunidad propietarios"
+    },
+    {
+      "line": 9,
+      "day": "2026-10-05",
+      "amount": -4560,
+      "description": "IBI AYTO"
+    },
+    {
+      "line": 10,
+      "day": "2026-11-05",
+      "amount": -4560,
+      "description": "IBI AYTO"
+    },
+    {
+      "line": 11,
+      "day": "2026-12-05",
+      "amount": -4560,
+      "description": "IBI AYTO"
+    },
+    {
+      "line": 12,
+      "day": "2026-12-12",
+      "amount": -3150,
+      "description": "Tasa de basuras"
+    },
+    {
+      "line": 13,
+      "day": "2026-10-20",
+      "amount": -1450,
+      "description": "Recibo 0482"
+    },
+    {
+      "line": 14,
+      "day": "2026-11-20",
+      "amount": -1450,
+      "description": "Recibo 0482"
+    },
+    {
+      "line": 15,
+      "day": "2026-10-02",
+      "amount": -300,
+      "description": "Parking centro"
+    },
+    {
+      "line": 16,
+      "day": "2026-10-23",
+      "amount": -300,
+      "description": "Parking centro"
+    },
+    {
+      "line": 17,
+      "day": "2026-10-30",
+      "amount": 19000,
+      "description": "Devolución"
+    },
+    {
+      "line": 18,
+      "day": "2026-10-15",
+      "amount": -999,
+      "description": "Spotify"
+    },
+    {
+      "line": 19,
+      "day": "2026-10-04",
+      "amount": -3000,
+      "description": "Poliza de seguro de hogar con cobertura ampliada vivienda abc Madrid"
+    },
+    {
+      "line": 20,
+      "day": "2026-10-06",
+      "amount": -4500,
+      "description": "Poliza de seguro de hogar con cobertura ampliada vivienda abc Sevilla"
+    },
+    {
+      "line": 21,
+      "day": "2026-10-03",
+      "amount": -2000,
+      "description": "Plan de pensiones con aportacion periodica mensual programado uno"
+    },
+    {
+      "line": 22,
+      "day": "2026-11-03",
+      "amount": -2000,
+      "description": "Plan de pensiones con aportacion periodica mensual programado dos"
+    },
+    {
+      "line": 23,
+      "day": "2026-10-08",
+      "amount": -3500,
+      "description": "Gimnasio Norte"
+    },
+    {
+      "line": 24,
+      "day": "2026-11-08",
+      "amount": -3500,
+      "description": "Gimnasio Norte"
+    },
+    {
+      "line": 25,
+      "day": "2026-12-08",
+      "amount": -3500,
+      "description": "Gimnasio Norte"
+    },
+    {
+      "line": 26,
+      "day": "2026-10-09",
+      "amount": -1500,
+      "description": "Seguro moto"
+    },
+    {
+      "line": 27,
+      "day": "2026-11-09",
+      "amount": -1500,
+      "description": "Seguro moto"
+    },
+    {
+      "line": 28,
+      "day": "2026-10-11",
+      "amount": -1000,
+      "description": "Cuota club"
+    },
+    {
+      "line": 29,
+      "day": "2026-10-11",
+      "amount": -1000,
+      "description": "Cuota club"
+    },
+    {
+      "line": 30,
+      "day": "2026-10-12",
+      "amount": -700,
+      "description": "12345"
+    },
+    {
+      "line": 31,
+      "day": "2026-10-17",
+      "amount": -1299,
+      "description": "NETFLIX.COM 17/10"
+    },
+    {
+      "line": 32,
+      "day": "2026-11-17",
+      "amount": -1299,
+      "description": "NETFLIX.COM 17/11"
+    },
+    {
+      "line": 33,
+      "day": "2026-10-25",
+      "amount": -800,
+      "description": "Sin marcar"
+    },
+    {
+      "line": 34,
+      "issue": true
+    }
+  ],
+  "picks": [
+    {
+      "line": 1,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 2,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 3,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 4,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 5,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 6,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 7,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 8,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 9,
+      "kind": "tax",
+      "sure": true
+    },
+    {
+      "line": 10,
+      "kind": "tax",
+      "sure": true
+    },
+    {
+      "line": 11,
+      "kind": "tax",
+      "sure": true
+    },
+    {
+      "line": 12,
+      "kind": "tax",
+      "sure": true
+    },
+    {
+      "line": 13,
+      "kind": "recurring",
+      "sure": false
+    },
+    {
+      "line": 14,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 15,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 16,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 17,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 18,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 19,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 20,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 21,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 22,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 23,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 24,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 25,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 26,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 27,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 28,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 29,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 30,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 31,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 32,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 34,
+      "kind": "subscription",
+      "sure": true
+    },
+    {
+      "line": 99,
+      "kind": "tax",
+      "sure": true
+    }
+  ],
+  "skipLines": [
+    18
+  ],
+  "existing": [
+    {
+      "name": "COMUNIDAD PROPIETARIOS",
+      "archived": false
+    },
+    {
+      "name": "netflix com",
+      "archived": false
+    },
+    {
+      "name": "Gimnasio Norte",
+      "archived": true
+    }
+  ],
+  "groups": [
+    {
+      "id": "curso de idiomas",
+      "kind": "subscription",
+      "lines": [
+        1,
+        2,
+        3
+      ],
+      "name": "Curso de idiomas",
+      "amount": 1199,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 17
+    },
+    {
+      "id": "almacen de fotos",
+      "kind": "subscription",
+      "lines": [
+        4
+      ],
+      "name": "Almacén de fotos",
+      "amount": 299,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "agua canal ref",
+      "kind": "recurring",
+      "lines": [
+        5,
+        6
+      ],
+      "name": "AGUA CANAL REF 0013",
+      "amount": 4120,
+      "recurrence": {
+        "every": 2,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": false,
+      "sameAmount": false,
+      "day": 10
+    },
+    {
+      "id": "comunidad propietarios",
+      "kind": "recurring",
+      "lines": [
+        7,
+        8
+      ],
+      "name": "Comunidad propietarios",
+      "amount": 5500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": true,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 1
+    },
+    {
+      "id": "ibi ayto",
+      "kind": "tax",
+      "lines": [
+        9,
+        10,
+        11
+      ],
+      "name": "IBI AYTO",
+      "amount": 4560,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 5
+    },
+    {
+      "id": "tasa de basuras",
+      "kind": "tax",
+      "lines": [
+        12
+      ],
+      "name": "Tasa de basuras",
+      "amount": 3150,
+      "recurrence": null,
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "recibo",
+      "kind": "recurring",
+      "lines": [
+        13,
+        14
+      ],
+      "name": "Recibo 0482",
+      "amount": 1450,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": "lowConfidence",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 20
+    },
+    {
+      "id": "parking centro",
+      "kind": "recurring",
+      "lines": [
+        15,
+        16
+      ],
+      "name": "Parking centro",
+      "amount": 300,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "irregular",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "poliza de seguro de hogar con cobertura ampliada vivienda abc madrid",
+      "kind": "recurring",
+      "lines": [
+        19
+      ],
+      "name": "Poliza de seguro de hogar con cobertura ampliada vivienda ab",
+      "amount": 3000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "poliza de seguro de hogar con cobertura ampliada vivienda abc sevilla",
+      "kind": "recurring",
+      "lines": [
+        20
+      ],
+      "name": "Poliza de seguro de hogar con cobertura ampliada vivienda ab",
+      "amount": 4500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "nameClash",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "plan de pensiones con aportacion periodica mensual programado uno",
+      "kind": "recurring",
+      "lines": [
+        21,
+        22
+      ],
+      "name": "Plan de pensiones con aportacion periodica mensual programad",
+      "amount": 2000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": false,
+      "sameAmount": true,
+      "day": 3
+    },
+    {
+      "id": "gimnasio norte",
+      "kind": "recurring",
+      "lines": [
+        23,
+        24,
+        25
+      ],
+      "name": "Gimnasio Norte",
+      "amount": 3500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 8
+    },
+    {
+      "id": "seguro moto",
+      "kind": "recurring",
+      "lines": [
+        26,
+        27
+      ],
+      "name": "Seguro moto",
+      "amount": 1500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 9
+    },
+    {
+      "id": "cuota club",
+      "kind": "subscription",
+      "lines": [
+        28,
+        29
+      ],
+      "name": "Cuota club",
+      "amount": 1000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "#30",
+      "kind": "subscription",
+      "lines": [
+        30
+      ],
+      "name": "12345",
+      "amount": 700,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "netflix com",
+      "kind": "subscription",
+      "lines": [
+        31,
+        32
+      ],
+      "name": "NETFLIX.COM 17/11",
+      "amount": 1299,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": true,
+      "doubt": null,
+      "sameConcept": false,
+      "sameAmount": true,
+      "day": 17
+    }
+  ],
+  "payments": {
+    "3": {
+      "kind": "subscription",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "4": {
+      "kind": "subscription",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "6": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 2,
+        "unit": "month"
+      }
+    },
+    "11": {
+      "kind": "tax",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "12": {
+      "kind": "tax",
+      "recurrence": null
+    },
+    "14": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "16": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "19": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "20": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "22": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "25": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "27": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "29": {
+      "kind": "subscription",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "30": {
+      "kind": "subscription",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    }
+  },
+  "recurrences": [
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-08"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "week"
+      }
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-15",
+        "2026-01-29"
+      ],
+      "expected": {
+        "every": 2,
+        "unit": "week"
+      }
+    },
+    {
+      "days": [
+        "2026-01-31",
+        "2026-02-28",
+        "2026-03-31"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2026-01-10",
+        "2026-03-10"
+      ],
+      "expected": {
+        "every": 2,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2026-01-05",
+        "2026-04-05",
+        "2026-07-05"
+      ],
+      "expected": {
+        "every": 3,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2026-01-05",
+        "2026-07-05"
+      ],
+      "expected": {
+        "every": 6,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2025-03-01",
+        "2026-03-01"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "year"
+      }
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-22"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-01"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-02-01",
+        "2026-02-04",
+        "2026-03-04",
+        "2026-04-04"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2026-03-01",
+        "2026-01-01",
+        "2026-02-01"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "month"
+      }
+    }
+  ]
+}

@@ -32,7 +32,7 @@ STMData (supabase-swift)              data/Supabase*.kt (supabase-kt)
 
 ## Vectores compartidos
 
-La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros van aparte: `dashboard_grid.json` y `rpc_paneles.json` los leen las pruebas de los paneles; `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real; `rpc_un_solo_paso.json`, de momento solo esos scripts.
+La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros van aparte: `dashboard_grid.json` y `rpc_paneles.json` los leen las pruebas de los paneles; `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real; `rpc_un_solo_paso.json`, de momento solo esos scripts. Los de la IA al importar (`ai_*.json`) e `import_marks.json` los leen `AIImportVectorsTests.swift` y `AiImportVectorsTest.kt`.
 
 ## Datos y permisos
 
@@ -65,6 +65,7 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Dinero prestado](decisiones/prestamos.md) | Hecho en Android y en iPhone y Mac |
 | [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; hecho en Android y en iPhone y Mac |
 | [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Hecho en Android y en iPhone y Mac |
+| [IA al importar un CSV](decisiones/ia-al-importar.md) | Reglas comunes hechas; pantallas pendientes |
 | [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
 | [«Deshacer»](decisiones/deshacer.md) | Reglas escritas; sin programar en ninguna app (ORC-486 y ORC-487) |
 | [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Hecho en Android y en iPhone y Mac |

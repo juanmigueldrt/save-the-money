@@ -21,17 +21,17 @@ class ImportMarksTest {
         // La nómina es un ingreso, la segunda Netflix repite nombre y la luz ya existía.
         assertEquals(1, created.size)
         val s = created.single()
-        assertEquals(listOf("NETFLIX  com", "1299", "Subscription", "2026-10-01", "banco", "cat", "1", "Month"),
+        assertEquals(listOf("NETFLIX com", "1299", "Subscription", "2026-10-01", "banco", "cat", "1", "Month"),
             listOf(s.name, "${s.amountMinor}", "${s.kind}", s.startsOn, s.accountId, s.categoryId, "${s.remindDaysBefore}", "${s.unit}"))
     }
 
     @Test fun recurringIsEssentialAndSubscriptionIsSubscription() {
         val created = ImportMarks.series(rows, marks, emptyList(), "h")
-        assertEquals(listOf("NETFLIX  com" to RecurringKind.Subscription, "Luz" to RecurringKind.Essential), created.map { it.name to it.kind })
+        assertEquals(listOf("NETFLIX com" to RecurringKind.Subscription, "Luz" to RecurringKind.Essential), created.map { it.name to it.kind })
     }
 
     @Test fun archivedSeriesDoNotBlockANewOne() {
         val archived = listOf(RecurringSeries("x", "h", "Luz", RecurringKind.Essential, 5000, startsOn = "2026-01-01", archivedAt = "2026-02-01T00:00:00Z"))
-        assertEquals(listOf("NETFLIX  com", "Luz"), ImportMarks.series(rows, marks, archived, "h").map { it.name })
+        assertEquals(listOf("NETFLIX com", "Luz"), ImportMarks.series(rows, marks, archived, "h").map { it.name })
     }
 }
