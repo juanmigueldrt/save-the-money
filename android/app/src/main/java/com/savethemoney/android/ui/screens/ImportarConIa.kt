@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -126,9 +127,11 @@ private fun CampoPeticion(pet: PeticionIa, pensando: Boolean, onPedir: () -> Uni
     val t = Stm.tokens
     var enfocado by remember { mutableStateOf(false) }
     val nombre = stringResource(R.string.ia_di_que_filas)
+    // Radio fijo, la mitad del alto mínimo: con una línea es redonda; con varias (texto grande) no recorta las letras.
+    val forma = RoundedCornerShape(26.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(StmShapes.completo).background(t.superficie)
-            .border(if (enfocado) 2.dp else 1.dp, if (enfocado) t.foco else t.bordeControl, StmShapes.completo)
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(forma).background(t.superficie)
+            .border(if (enfocado) 2.dp else 1.dp, if (enfocado) t.foco else t.bordeControl, forma)
             .padding(start = 18.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
