@@ -59,12 +59,12 @@ final class RemindersModelTests: XCTestCase {
         _ = try await backend.createPlan(InvestmentPlan(householdId: home.id, holdingId: fund.id, amount: Money(minor: 5_000),
                                                         startsOn: day(2026, 11, 15), remindDaysBefore: 1))
         let reminders = RecordedReminders()
-        await InvestmentModel(household: home, service: backend, households: backend, reminders: reminders, today: { today }).load()
+        await InvestmentModel(household: home, service: backend, reminders: reminders, today: { today }).load()
         let scheduled = await reminders.byPrefix[ReminderPlanner.investmentPrefix] ?? []
         XCTAssertEqual(scheduled.map(\.fireOn), [day(2026, 11, 14), day(2026, 12, 14)])
 
         await backend.failCalls()
-        let reopened = InvestmentModel(household: home, service: backend, households: backend, reminders: reminders, today: { today })
+        let reopened = InvestmentModel(household: home, service: backend, reminders: reminders, today: { today })
         await reopened.load()
         XCTAssertEqual(reopened.error, AppError.network.errorDescription)
         let calls = await reminders.count(ReminderPlanner.investmentPrefix)

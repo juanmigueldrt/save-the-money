@@ -25,7 +25,7 @@ final class ReferenciasYReintentosTests: XCTestCase {
         let finance = FinanceModel(household: home, service: services.finance)
         let budgets = BudgetModel(household: home, service: services.budgets)
         let planning = PlanningModel(household: home, recurring: services.recurring, goals: services.goals)
-        let investments = InvestmentModel(household: home, service: services.investments, households: services.households)
+        let investments = InvestmentModel(household: home, service: services.investments)
         let cards = CreditCardModel(household: home, service: services.creditCards, finance: services.finance)
         let tracking = TrackingModel(household: home, finance: services.finance, budgets: services.budgets, scores: services.creditScores)
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,

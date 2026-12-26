@@ -25,7 +25,6 @@ struct AccountFormView: View {
     @State private var name = ""
     @State private var kind: AccountKind = .checking
     @State private var openingBalance = ""
-    @State private var isShared = true
     @State private var isDefault = false
     @State private var includeInNetWorth = true
     /// Identificador de la cuenta nueva, uno por formulario: reintentar el alta con el mismo no crea otra.
@@ -45,13 +44,13 @@ struct AccountFormView: View {
                     .disabled(isCardLocked)
                     TextField("Saldo inicial, p. ej. 1.250,00", text: $openingBalance)
                         .decimalInput()
-                    Toggle("Compartida con el hogar", isOn: $isShared)
                 } footer: {
                     VStack(alignment: .leading, spacing: Spacing.s4) {
                         if isCardLocked {
                             Text("Una tarjeta de crédito no puede cambiar de tipo.")
                         }
                         Text("El saldo inicial es lo que había en la cuenta antes del primer movimiento que apuntes o importes.")
+                        Text("Solo tú ves esta cuenta.")
                     }
                 }
                 Section {
@@ -95,7 +94,6 @@ struct AccountFormView: View {
         name = account.name
         kind = account.kind
         openingBalance = account.openingBalance.minor == 0 ? "" : account.openingBalance.plainText
-        isShared = account.isShared
         isDefault = account.isDefault
         includeInNetWorth = account.includeInNetWorth
     }
@@ -104,9 +102,10 @@ struct AccountFormView: View {
         openingBalance.trimmingCharacters(in: .whitespaces).isEmpty ? .zero : Money(entered: openingBalance)
     }
 
+    /// Quién la ve lo decide quien la crea (`created_by`): al editar se queda como estaba; una nueva es de quien la crea.
     private var ownerId: UUID? {
-        guard !isShared else { return nil }
-        if case .ready(let profile, _) = session.state { return account?.ownerId ?? profile.id }
+        if let account { return account.ownerId }
+        if case .ready(let profile, _) = session.state { return profile.id }
         return nil
     }
 
