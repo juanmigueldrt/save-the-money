@@ -238,6 +238,34 @@ class IaTest {
     }
 
     @Test
+    fun cancelarAntesDeQueEmpieceDejaTodoComoEstaba() = runBlocking {
+        // Este despachador guarda los bloques y no los corre hasta que la prueba quiere: se cancela antes de que la
+        // petición empiece, y su bloque ya no llega a correr.
+        val cola = ArrayDeque<Runnable>()
+        val enCola = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                synchronized(cola) { cola.addLast(block) }
+            }
+        }
+        var llamada = false
+        val ia = modelo { _, _ -> llamada = true; propone() }
+        ia.comprueba(clave)
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+
+        val pidiendo = launch(enCola, start = CoroutineStart.UNDISPATCHED) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        assertTrue(pet.pensando)
+        pet.cancela()
+        withTimeout(5_000) {
+            while (!pidiendo.isCompleted) synchronized(cola) { cola.removeFirstOrNull() }?.run() ?: yield()
+        }
+
+        assertFalse("no se ha llamado a Anthropic", llamada)
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertNull(pet.propuesta)
+        assertEquals("Marca mis suscripciones", pet.texto)
+    }
+
+    @Test
     fun nadaSeGuardaHastaImportar() = runBlocking {
         val finance = InMemoryFinance()
         val ia = modelo()
