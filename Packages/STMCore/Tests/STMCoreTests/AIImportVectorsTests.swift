@@ -225,6 +225,43 @@ final class AIImportVectorsTests: XCTestCase {
         }
     }
 
+    /// Propiedad de `AIProposal.build` con recibos, números y fechas al azar (semilla fija), como en Android: ninguna fila
+    /// se pierde ni se repite, y dos filas con números distintos solo acaban en el mismo pago sin duda por la regla de la
+    /// referencia que cambia: tres filas o más, en fechas distintas, cada mes o menos a menudo, y sin ningún número (de
+    /// los que no llevan todas) que se repita en dos fechas.
+    func testDifferentNumbersNeverJoinSilently() {
+        var random = SplitMix(seed: 518)
+        let receipts = ["SEGURO POLIZA", "LUZ FRA", "CUOTA"]
+        let pool = ["123", "456", "2026", "99", "7001", "45/67"]
+        let days = ["2026-09-01", "2026-10-01", "2026-10-15", "2026-11-01", "2026-12-01", "2027-01-01"].map(day)
+        for round in 0..<3_000 {
+            let rows = (1...(2 + random.next(7))).map { line -> CSVImportRow in
+                var numbers = pool
+                for i in stride(from: numbers.count - 1, to: 0, by: -1) { numbers.swapAt(i, random.next(i + 1)) }
+                let text = ([receipts[random.next(receipts.count)]] + numbers.prefix(random.next(3))).joined(separator: " ")
+                let draft = MovementDraft(accountId: id("c"), categoryId: nil, bookedOn: days[random.next(days.count)],
+                                          amount: Money(minor: -1_000 * (1 + random.next(2)), currency: "EUR"), description: text)
+                return CSVImportRow(line: line, draft: draft, issue: nil)
+            }
+            let picks = rows.map { AIPick(line: $0.line, kind: .recurring, sure: true) }
+            let groups = AIProposal.build(rows: rows, picks: picks, existing: [])
+            XCTAssertEqual(groups.flatMap(\.lines).sorted(), rows.map(\.line), "ronda \(round)")
+            for group in groups where group.doubt == nil {
+                let drafts = group.lines.map { line in rows.first { $0.line == line }!.draft! }
+                let sets = drafts.map { AIProposal.numbers($0.description) }
+                guard Set(sets).count > 1 else { continue }
+                let common = sets.dropFirst().reduce(sets[0]) { $0.intersection($1) }
+                let dates = drafts.map(\.bookedOn)
+                let fixed = Set(sets.flatMap { $0 }).subtracting(common).filter { number in
+                    Set(drafts.indices.filter { sets[$0].contains(number) }.map { dates[$0] }).count >= 2
+                }
+                let rhythm = AIProposal.recurrence(dates)
+                let ruleTwo = group.lines.count >= 3 && Set(dates).count == dates.count && rhythm != nil && rhythm?.unit != .week && fixed.isEmpty
+                XCTAssertTrue(ruleTwo, "ronda \(round): \(drafts.map { "\($0.bookedOn.iso) \($0.description)" })")
+            }
+        }
+    }
+
     func testProposal() throws {
         struct Pick: Decodable { var line: Int; var kind: String; var sure: Bool }
         struct Group: Decodable {
@@ -258,5 +295,19 @@ final class AIImportVectorsTests: XCTestCase {
         for c in f.recurrences {
             XCTAssertEqual(AIProposal.recurrence(c.days.map(day)), recurrence(c.expected), c.days.joined(separator: " "))
         }
+    }
+}
+
+/// Generador con semilla fija (SplitMix64), para que la prueba de propiedad salga igual en cada pasada.
+private struct SplitMix {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    /// Un entero de 0 a `bound` - 1.
+    mutating func next(_ bound: Int) -> Int {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Int((z ^ (z >> 31)) % UInt64(bound))
     }
 }

@@ -16,7 +16,7 @@ import Foundation
 ///    `account`.
 /// 3. Cada tira de cifras unidas por separadores. Se quedan sin tapar, si van separadas del resto por un espacio, las
 ///    fechas de sus extremos («17/12/2026», «2026-12-17», «17.12.26», «17/12») y el importe del final («24,99»,
-///    «1.234,56»). Si lo que queda tiene 10 cifras o más: de 13 a 19 con Luhn bueno → `card`; si no → `account`. Ante
+///    «1.234,56»: una o dos cifras tras la coma; con más, lo de detrás de la coma es otra tira). Si lo que queda tiene 10 cifras o más: de 13 a 19 con Luhn bueno → `card`; si no → `account`. Ante
 ///    la duda se tapa: una fecha pegada a la cuenta sin espacio se tapa con ella.
 public enum ConceptMask {
     public static let account = "[cuenta]"
@@ -36,6 +36,13 @@ public enum ConceptMask {
     private static func isSpace(_ u: UInt16) -> Bool { u == 32 || u == 0xA0 || u == 0x2007 || u == 0x2009 || u == 0x202F }
     private static func isMark(_ u: UInt16) -> Bool { u == 46 || u == 47 || u == 95 || u == 45 || (0x2010...0x2015).contains(u) || u == 0x2212 }
     private static func isDigit(_ u: UInt16) -> Bool { (48...57).contains(u) }
+
+    /// Cuántas cifras seguidas hay desde `i`.
+    private static func digitsAt(_ t: [UInt16], _ i: Int) -> Int {
+        var j = i
+        while j < t.count, isDigit(t[j]) { j += 1 }
+        return j - i
+    }
 
     /// Cuántas unidades ocupa el separador que empieza en `i` (0 si no hay): `S`, `SS`, `M`, `SM`, `MS` o `SMS`.
     private static func joiner(_ t: [UInt16], _ i: Int) -> Int {
@@ -57,7 +64,8 @@ public enum ConceptMask {
         var out: [UInt16] = []
         var i = 0
         while i < t.count {
-            let starts = isDigit(t[i]) && !(i > 0 && isDigit(t[i - 1])) && !(i > 1 && t[i - 1] == 44 && isDigit(t[i - 2]))
+            // Las cifras tras la coma de un importe («24,99») no empiezan otra tira; con tres o más, sí.
+            let starts = isDigit(t[i]) && !(i > 0 && isDigit(t[i - 1])) && !(i > 1 && t[i - 1] == 44 && isDigit(t[i - 2]) && digitsAt(t, i) <= 2)
             guard starts else {
                 out.append(t[i])
                 i += 1
@@ -76,7 +84,7 @@ public enum ConceptMask {
                 joins.append(Array(t[j..<j + k]))
                 j += k
             }
-            let decimals = j + 1 < t.count && t[j] == 44 && isDigit(t[j + 1])
+            let decimals = j + 1 < t.count && t[j] == 44 && isDigit(t[j + 1]) && digitsAt(t, j + 1) <= 2
             out += maskRun(groups, joins, decimals: decimals)
             i = j
         }
@@ -503,6 +511,8 @@ public enum ProposalDoubt: String, Hashable, Sendable {
     case otherNumbers
     /// Ya hay un pago fijo de ese recibo, pero con otro número.
     case existingOtherNumber
+    /// Ya hay un pago fijo de ese recibo sin número (o con uno que vale para varios), y del archivo salen varios.
+    case existingUnclear
 }
 
 /// Datos de la razón que se lee en cada pago («Tiene el mismo concepto y el mismo importe el 17 de cada mes»).
@@ -561,8 +571,19 @@ public enum AIProposal {
     }
 
     // swiftlint:disable:next force_try
-    private static let dateWord = try! NSRegularExpression(
-        pattern: "^(?:[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-](?:[0-9]{2}|[0-9]{4}))?|[0-9]{4}[/.-][0-9]{1,2}[/.-][0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{4})$")
+    private static let dateShape = try! NSRegularExpression(pattern: "^[0-9]+(?:[/.-][0-9]+){1,2}$")
+
+    /// Una palabra que es una fecha de verdad: día y mes («12/10»), mes y año («12/2026»), día, mes y año («17.12.26»,
+    /// «17/12/2026») o año, mes y día («2026-12-17»). Los años de cuatro cifras, de 1900 a 2099. «45/67» no es fecha.
+    public static func isDateWord(_ word: String) -> Bool {
+        guard dateShape.firstMatch(in: word, range: NSRange(location: 0, length: (word as NSString).length)) != nil else { return false }
+        let p = word.split(whereSeparator: { "/.-".contains($0) }).map(String.init)
+        func day(_ x: String) -> Bool { x.count <= 2 && (1...31).contains(Int(x) ?? 0) }
+        func month(_ x: String) -> Bool { x.count <= 2 && (1...12).contains(Int(x) ?? 0) }
+        func year(_ x: String) -> Bool { x.count == 2 || (x.count == 4 && (1900...2099).contains(Int(x) ?? 0)) }
+        if p.count == 2 { return (day(p[0]) && month(p[1])) || (month(p[0]) && p[1].count == 4 && year(p[1])) }
+        return (day(p[0]) && month(p[1]) && year(p[2])) || (p[0].count == 4 && year(p[0]) && month(p[1]) && day(p[2]))
+    }
 
     private static func isWordScalar(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
@@ -575,7 +596,7 @@ public enum AIProposal {
     }
 
     /// Los números de un concepto: sus palabras (separadas por espacios) con alguna cifra, plegadas como la huella y sin
-    /// signos en los extremos, menos las que tienen forma de fecha («12/10», «17.12.26», «2026-12-17», «12/2026»).
+    /// signos en los extremos, menos las que son fechas (`isDateWord`).
     /// «SEGURO POLIZA 123» → {123}; «NETFLIX.COM 12/10» → {}.
     public static func numbers(_ concept: String) -> Set<String> {
         var words: [[Unicode.Scalar]] = []
@@ -594,15 +615,14 @@ public enum AIProposal {
             while let first = scalars.first, !isWordScalar(first) { scalars.removeFirst() }
             while let last = scalars.last, !isWordScalar(last) { scalars.removeLast() }
             let text = String(String.UnicodeScalarView(scalars))
-            let range = NSRange(location: 0, length: (text as NSString).length)
-            if scalars.contains(where: { $0.properties.generalCategory == .decimalNumber }), dateWord.firstMatch(in: text, range: range) == nil {
+            if scalars.contains(where: { $0.properties.generalCategory == .decimalNumber }), !isDateWord(text) {
                 result.insert(text)
             }
         }
         return result
     }
 
-    /// Un trozo de un recibo: sus filas, sus números y la duda, si la hay.
+    /// Un trozo de un recibo: sus filas, los números que llevan todas y la duda, si la hay.
     private struct Piece {
         var id: String
         var receipt: String
@@ -611,36 +631,63 @@ public enum AIProposal {
         var doubt: ProposalDoubt?
     }
 
-    /// Separa las filas de un mismo recibo (`receiptKey`) que llevan números distintos. Un número que sale en filas de
-    /// dos fechas o más es fijo (una póliza, un contrato): las filas con números fijos distintos son recibos distintos. Si
-    /// no hay ninguno fijo, los números cambian en cada fila: es una referencia que cambia (y van juntas) solo si son tres
-    /// filas o más, en fechas distintas y cada mes o menos a menudo. Lo que no se puede saber se separa y va a las dudosas.
+    /// Separa las filas de un mismo recibo (`receiptKey`) que llevan números distintos (`split`). Cada trozo lleva como
+    /// números los que tienen todas sus filas y, si el recibo se ha partido, los lleva también en su id.
     private static func pieces(_ key: String, _ lines: [Int], _ byLine: [Int: MovementDraft]) -> [Piece] {
-        func id(_ numbers: Set<String>) -> String { "\(key) [\(numbers.sorted().joined(separator: " "))]" }
         var nums: [Int: Set<String>] = [:]
         for line in lines { nums[line] = numbers(byLine[line]!.description) }
-        if Set(nums.values).count <= 1 { return [Piece(id: key, receipt: key, lines: lines, numbers: nums[lines[0]] ?? [], doubt: nil)] }
+        let found = split(lines, nums, byLine)
+        var ids = Set<String>()
+        return found.map { part in
+            let common = part.lines.dropFirst().reduce(nums[part.lines[0]]!) { $0.intersection(nums[$1]!) }
+            var id = found.count == 1 ? key : "\(key) [\(common.sorted().joined(separator: " "))]"
+            if !ids.insert(id).inserted {
+                id += " #\(part.lines[0])"
+                ids.insert(id)
+            }
+            return Piece(id: id, receipt: key, lines: part.lines, numbers: common, doubt: part.doubt)
+        }
+    }
+
+    /// Las reglas de los recibos con números distintos, sobre `lines`:
+    /// 0. Se quitan los números que llevan todas las filas (un año, un contrato, el final de una tarjeta).
+    /// 1. Un número de los que quedan que sale en dos fechas o más es fijo (una póliza): las filas con números fijos
+    ///    distintos son recibos distintos, y cada grupo vuelve a pasar por estas reglas. Las que no llevan ninguno, a dudas.
+    /// 2. Si ninguno es fijo, los números cambian en cada fila: es una referencia que cambia, y van juntas, solo si son
+    ///    tres filas o más, en fechas distintas y cada mes o menos a menudo.
+    /// 3. Si no, no se puede saber: cada número aparte y a las dudosas.
+    private static func split(_ lines: [Int], _ nums: [Int: Set<String>],
+                              _ byLine: [Int: MovementDraft]) -> [(lines: [Int], doubt: ProposalDoubt?)] {
+        let common = lines.dropFirst().reduce(nums[lines[0]]!) { $0.intersection(nums[$1]!) }
+        var rest: [Int: Set<String>] = [:]
+        for line in lines { rest[line] = nums[line]!.subtracting(common) }
+        if Set(rest.values).count <= 1 { return [(lines, nil)] }
+        func apart(_ part: [Int]) -> [(lines: [Int], doubt: ProposalDoubt?)] {
+            grouped(part) { rest[$0]! }.map { ($0.lines, ProposalDoubt.otherNumbers) }
+        }
         var daysOf: [String: Set<CalendarDay>] = [:]
         for line in lines {
-            for number in nums[line]! { daysOf[number, default: []].insert(byLine[line]!.bookedOn) }
+            for number in rest[line]! { daysOf[number, default: []].insert(byLine[line]!.bookedOn) }
         }
         let fixed = Set(daysOf.filter { $0.value.count >= 2 }.keys)
-        var order: [Set<String>] = []
-        var by: [Set<String>: [Int]] = [:]
-        func add(_ sig: Set<String>, _ line: Int) {
-            if by[sig] == nil { order.append(sig) }
-            by[sig, default: []].append(line)
-        }
         if !fixed.isEmpty {
-            for line in lines { add(nums[line]!.intersection(fixed), line) }
-            return order.map { Piece(id: id($0), receipt: key, lines: by[$0]!, numbers: $0, doubt: $0.isEmpty ? .otherNumbers : nil) }
+            return grouped(lines) { rest[$0]!.intersection(fixed) }.flatMap { $0.key.isEmpty ? apart($0.lines) : split($0.lines, nums, byLine) }
         }
         let days = lines.map { byLine[$0]!.bookedOn }
-        if lines.count >= 3, Set(days).count == days.count, let rhythm = recurrence(days), rhythm.unit != .week {
-            return [Piece(id: key, receipt: key, lines: lines, numbers: [], doubt: nil)]
+        if lines.count >= 3, Set(days).count == days.count, let rhythm = recurrence(days), rhythm.unit != .week { return [(lines, nil)] }
+        return apart(lines)
+    }
+
+    /// Las filas agrupadas por `key`, por orden de su primera fila.
+    private static func grouped(_ lines: [Int], by key: (Int) -> Set<String>) -> [(key: Set<String>, lines: [Int])] {
+        var order: [Set<String>] = []
+        var by: [Set<String>: [Int]] = [:]
+        for line in lines {
+            let k = key(line)
+            if by[k] == nil { order.append(k) }
+            by[k, default: []].append(line)
         }
-        for line in lines { add(nums[line]!, line) }
-        return order.map { Piece(id: id($0), receipt: key, lines: by[$0]!, numbers: $0, doubt: .otherNumbers) }
+        return order.map { ($0, by[$0]!) }
     }
 
     /// Los pagos que propone la IA con `picks`, calculados aquí: las filas del mismo recibo juntas aunque cambie el
@@ -671,7 +718,8 @@ public enum AIProposal {
         }
         let split = rawOrder.flatMap { pieces($0, raw[$0]!, byLine) }.sorted { $0.lines[0] < $1.lines[0] }
 
-        // Recibos distintos con el mismo nombre de pago: juntos si la última fila cuesta lo mismo; si no, dudosos.
+        // Recibos distintos con el mismo nombre de pago: juntos si la última fila cuesta lo mismo y llevan los mismos
+        // números; si no (también si son trozos del mismo recibo), dudosos.
         var order: [String] = []
         var merged: [String: Piece] = [:]
         var clashing = Set<String>()
@@ -680,8 +728,8 @@ public enum AIProposal {
             let last = byLine[sorted(piece.lines).last!]!
             let nameKey = CSVImportPlan.seriesKey(last.description)
             if let other = byName[nameKey] {
-                if piece.doubt == nil, merged[other]!.doubt == nil,
-                   byLine[sorted(merged[other]!.lines).last!]!.amount.minor == last.amount.minor {
+                if piece.doubt == nil, merged[other]!.doubt == nil, piece.receipt != merged[other]!.receipt,
+                   piece.numbers == merged[other]!.numbers, byLine[sorted(merged[other]!.lines).last!]!.amount.minor == last.amount.minor {
                     merged[other]!.lines += piece.lines
                 } else {
                     order.append(piece.id)
@@ -697,6 +745,18 @@ public enum AIProposal {
 
         let active = existing.filter { !$0.isArchived }
         let activeNames = Set(active.map { CSVImportPlan.seriesKey($0.name) })
+        // Qué trozos son un pago fijo que ya existe del mismo recibo: el de los mismos números; si no hay, el único cuyos
+        // números contienen los del pago o al revés. Si son varios, no se sabe cuál: `existingUnclear`.
+        var existingIds = Set<String>()
+        var unclear = Set<String>()
+        for series in active {
+            let receipt = receiptKey(series.name)
+            let mine = order.compactMap { merged[$0] }.filter { $0.receipt == receipt && !$0.receipt.hasPrefix("#") }
+            let n = numbers(series.name)
+            let exact = mine.filter { $0.numbers == n }
+            let maybe = exact.isEmpty ? mine.filter { n.isSuperset(of: $0.numbers) || $0.numbers.isSuperset(of: n) } : exact
+            if !exact.isEmpty || maybe.count == 1 { existingIds.formUnion(maybe.map(\.id)) } else { unclear.formUnion(maybe.map(\.id)) }
+        }
         return order.map { id in
             let piece = merged[id]!
             let lines = sorted(piece.lines)
@@ -712,18 +772,15 @@ public enum AIProposal {
             let detected = days.count > 1 ? recurrence(days) : nil
             let recurrence: Recurrence? = days.count == 1 && kind == .tax ? nil : (detected ?? .monthly)
             let name = CSVImportPlan.seriesName(last.description)
-            // El mismo recibo ya es un pago fijo: el mismo si los números coinciden o alguno no tiene; si no, se pregunta.
-            let sameReceipt = piece.receipt.hasPrefix("#") ? [] : active.filter { receiptKey($0.name) == piece.receipt }
-            let existingNumber = sameReceipt.contains { series in
-                let n = numbers(series.name)
-                return n.isEmpty || piece.numbers.isEmpty || n == piece.numbers
-            }
-            let isExisting = activeNames.contains(CSVImportPlan.seriesKey(name)) || existingNumber
+            let sameReceipt = !piece.receipt.hasPrefix("#") && active.contains { receiptKey($0.name) == piece.receipt }
+            let isExisting = activeNames.contains(CSVImportPlan.seriesKey(name)) || existingIds.contains(id)
             let doubt: ProposalDoubt? = if clashing.contains(id) {
                 .nameClash
             } else if let own = piece.doubt {
                 own
-            } else if !isExisting, !sameReceipt.isEmpty {
+            } else if !isExisting, unclear.contains(id) {
+                .existingUnclear
+            } else if !isExisting, sameReceipt {
                 .existingOtherNumber
             } else if lines.contains(where: { !pickOf[$0]!.sure }) {
                 .lowConfidence

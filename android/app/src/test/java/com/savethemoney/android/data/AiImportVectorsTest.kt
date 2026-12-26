@@ -256,6 +256,41 @@ class AiImportVectorsTest {
         }
     }
 
+    /**
+     * Propiedad de [AiProposal.build] con recibos, números y fechas al azar (semilla fija): ninguna fila se pierde ni se
+     * repite, y dos filas con números distintos solo acaban en el mismo pago sin duda por la regla de la referencia que
+     * cambia: tres filas o más, en fechas distintas, cada mes o menos a menudo, y sin ningún número (de los que no llevan
+     * todas) que se repita en dos fechas.
+     */
+    @Test
+    fun recibosConNumerosDistintosNuncaSeJuntanEnSilencio() {
+        val random = java.util.Random(518)
+        val receipts = listOf("SEGURO POLIZA", "LUZ FRA", "CUOTA")
+        val pool = listOf("123", "456", "2026", "99", "7001", "45/67")
+        val days = listOf("2026-09-01", "2026-10-01", "2026-10-15", "2026-11-01", "2026-12-01", "2027-01-01").map(LocalDate::parse)
+        repeat(3_000) { round ->
+            val rows = (1..2 + random.nextInt(7)).map { line ->
+                val numbers = pool.shuffled(random).take(random.nextInt(3))
+                val text = (listOf(receipts[random.nextInt(receipts.size)]) + numbers).joinToString(" ")
+                CsvImportRow(line, MovementDraft("c", null, days[random.nextInt(days.size)], -1_000L * (1 + random.nextInt(2)), text))
+            }
+            val picks = rows.map { AiPick(it.line, ImportPaymentKind.Recurring, true) }
+            val groups = AiProposal.build(rows, picks, emptyList())
+            assertEquals("ronda $round", rows.map { it.line }, groups.flatMap { it.lines }.sorted())
+            for (g in groups.filter { it.doubt == null }) {
+                val drafts = g.lines.map { l -> rows.first { it.line == l }.draft!! }
+                val sets = drafts.map { AiProposal.numbers(it.description) }
+                if (sets.distinct().size <= 1) continue
+                val common = sets.reduce { a, b -> a intersect b }
+                val dates = drafts.map { it.bookedOn }
+                val fixed = (sets.flatten().toSet() - common).filter { n -> drafts.filterIndexed { i, _ -> n in sets[i] }.map { it.bookedOn }.toSet().size >= 2 }
+                val rhythm = AiProposal.recurrence(dates)
+                val ruleTwo = g.lines.size >= 3 && dates.toSet().size == dates.size && rhythm != null && rhythm.unit != RecurrenceUnit.Week && fixed.isEmpty()
+                assertTrue("ronda $round: ${drafts.map { it.bookedOn to it.description }}", ruleTwo)
+            }
+        }
+    }
+
     private companion object {
         const val SEPARATORS = "[ \\u00A0\\u2007\\u2009\\u202F./_\\-\\u2010-\\u2015\\u2212]"
     }

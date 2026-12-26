@@ -41,17 +41,22 @@ Solo en lo que sale del dispositivo: los conceptos y la petición. La petición 
 
 Entre dos cifras, o dos caracteres de un IBAN, se admite como separador uno o dos espacios (también el de no separación, el de cifra y los finos), o un punto, barra, guion, guion bajo, guion tipográfico o signo menos, con un espacio opcional a cada lado. La coma no separa, porque es la de los decimales.
 
-Una tira de 13 a 19 cifras con Luhn bueno es una tarjeta; cualquier otra, una cuenta. Se quedan sin tapar las fechas de los extremos de la tira y el importe del final («17.12.2026», «1.234.567,89»), si van separados del resto por un espacio. Ante la duda se tapa: una fecha pegada a una cuenta sin espacio se tapa con ella. `ai_mask.json` recorre todos los separadores con una cuenta, una tarjeta y un IBAN, y comprueba que no queda ninguna tira de 10 cifras.
+Una tira de 13 a 19 cifras con Luhn bueno es una tarjeta; cualquier otra, una cuenta. Se quedan sin tapar las fechas de los extremos de la tira y el importe del final («17.12.2026», «1.234.567,89»), si van separados del resto por un espacio. Tras la coma de un importe solo van una o dos cifras: con más, lo de detrás de la coma es otra tira y se tapa si llega a 10 («REF 24,[cuenta]»). Ante la duda se tapa: una fecha pegada a una cuenta sin espacio se tapa con ella. `ai_mask.json` recorre todos los separadores con una cuenta, una tarjeta y un IBAN, y comprueba que no queda ninguna tira de 10 cifras.
 
 ### Recibos con números distintos
 
-Las filas se juntan por el concepto sin las palabras con cifras, para que «NETFLIX.COM 17/10» y «Netflix.com 17/11» sean el mismo pago. Pero «SEGURO POLIZA 123» y «SEGURO POLIZA 456» son dos pólizas, y juntarlas perdería una. Por eso, dentro de un mismo recibo se miran sus números (las palabras con cifras que no son fechas):
+Las filas se juntan por el concepto sin las palabras con cifras, para que «NETFLIX.COM 17/10» y «Netflix.com 17/11» sean el mismo pago. Pero «SEGURO POLIZA 123» y «SEGURO POLIZA 456» son dos pólizas, y juntarlas perdería una. Por eso, dentro de un mismo recibo se miran sus números: las palabras con cifras que no son fechas. Solo es fecha una con día y mes válidos, mes y un año de 1900 a 2099, o las dos cosas («12/10», «12/2026», «17.12.26»); «45/67» es un número.
 
-1. Un número que sale en dos fechas o más es fijo (una póliza, un contrato). Si hay números fijos, cada uno es un recibo aparte. Las filas sin ninguno van a las dudosas.
+0. Se quitan los números que llevan todas las filas (un año, un contrato, el final de una tarjeta): no distinguen nada.
+1. Un número de los que quedan que sale en dos fechas o más es fijo (una póliza). Si hay números fijos, cada uno es un recibo aparte y cada grupo vuelve a pasar por estas reglas. Las filas sin ninguno van a las dudosas.
 2. Si ningún número se repite, puede ser una referencia que cambia cada mes («FRA 5501», «FRA 5502», «FRA 5503»). Solo se juntan si son tres filas o más, en fechas distintas y cada mes o menos a menudo.
 3. Si no, no se puede saber: dos filas el mismo día, el 1 y el 15, o una sola fila de cada número. Cada número va aparte y a las dudosas (`otherNumbers`).
 
-Si ya hay un pago fijo del mismo recibo con otro número, no se da por existente: va a las dudosas (`existingOtherNumber`). Y si dos recibos distintos acaban con el mismo nombre de pago (60 caracteres), se juntan si cuestan lo mismo; si no, el segundo va a las dudosas (`nameClash`). Nada se junta ni se da por existente sin decirlo.
+Así, «SEGURO 2026 POLIZA 123» y «SEGURO 2026 POLIZA 456» no se juntan por el año, y «LUZ CONTRATO 99 FRA 5501, 5502, 5503» sigue siendo un pago. Una prueba de propiedad recorre miles de combinaciones de recibos, números y fechas y comprueba que dos filas con números distintos solo acaban en el mismo pago sin duda por la regla 2.
+
+Si ya hay un pago fijo del mismo recibo, es ese el trozo con los mismos números. Si ninguno los tiene iguales, vale el único trozo cuyos números contienen los del pago o al revés (un pago sin número y un solo trozo, por ejemplo). Si hay varios, no se sabe cuál es y van a las dudosas (`existingUnclear`). Si los números no tienen nada que ver, tampoco se da por existente: va a las dudosas (`existingOtherNumber`).
+
+Si dos recibos distintos acaban con el mismo nombre de pago (60 caracteres), se juntan solo si cuestan lo mismo y llevan los mismos números. Si no, y también si son trozos del mismo recibo, el segundo va a las dudosas (`nameClash`). Nada se junta ni se da por existente sin decirlo.
 
 Con dos filas de números distintos (por ejemplo «AGUA CANAL REF 0012» y «REF 0013») no hay forma de saber si es una referencia o dos recibos, así que van a las dudosas.
 

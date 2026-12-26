@@ -32,7 +32,7 @@ import kotlin.math.abs
  *    [ACCOUNT].
  * 3. Cada tira de cifras unidas por separadores. Se quedan sin tapar, si van separadas del resto por un espacio, las
  *    fechas de sus extremos («17/12/2026», «2026-12-17», «17.12.26», «17/12») y el importe del final («24,99»,
- *    «1.234,56»). Si lo que queda tiene 10 cifras o más: de 13 a 19 con Luhn bueno → [CARD]; si no → [ACCOUNT]. Ante
+ *    «1.234,56»: una o dos cifras tras la coma; con más, lo de detrás de la coma es otra tira). Si lo que queda tiene 10 cifras o más: de 13 a 19 con Luhn bueno → [CARD]; si no → [ACCOUNT]. Ante
  *    la duda se tapa: una fecha pegada a la cuenta sin espacio se tapa con ella.
  */
 object ConceptMask {
@@ -51,6 +51,13 @@ object ConceptMask {
     private fun isSpace(c: Char) = c == ' ' || c == '\u00A0' || c == '\u2007' || c == '\u2009' || c == '\u202F'
     private fun isMark(c: Char) = c == '.' || c == '/' || c == '_' || c == '-' || c in '\u2010'..'\u2015' || c == '\u2212'
     private fun isDigit(c: Char) = c in '0'..'9'
+
+    /** Cuántas cifras seguidas hay desde [i]. */
+    private fun digitsAt(t: String, i: Int): Int {
+        var j = i
+        while (j < t.length && isDigit(t[j])) j++
+        return j - i
+    }
 
     /** Cuántos caracteres ocupa el separador que empieza en [i] (0 si no hay): `S`, `SS`, `M`, `SM`, `MS` o `SMS`. */
     private fun joiner(t: String, i: Int): Int {
@@ -73,7 +80,8 @@ object ConceptMask {
         val out = StringBuilder()
         var i = 0
         while (i < t.length) {
-            val starts = isDigit(t[i]) && !(i > 0 && isDigit(t[i - 1])) && !(i > 1 && t[i - 1] == ',' && isDigit(t[i - 2]))
+            // Las cifras tras la coma de un importe («24,99») no empiezan otra tira; con tres o más, sí.
+            val starts = isDigit(t[i]) && !(i > 0 && isDigit(t[i - 1])) && !(i > 1 && t[i - 1] == ',' && isDigit(t[i - 2]) && digitsAt(t, i) <= 2)
             if (!starts) {
                 out.append(t[i])
                 i++
@@ -92,7 +100,7 @@ object ConceptMask {
                 joins += t.substring(j, j + k)
                 j += k
             }
-            val decimals = j + 1 < t.length && t[j] == ',' && isDigit(t[j + 1])
+            val decimals = j + 1 < t.length && t[j] == ',' && isDigit(t[j + 1]) && digitsAt(t, j + 1) <= 2
             out.append(maskRun(groups, joins, decimals))
             i = j
         }
@@ -483,6 +491,9 @@ enum class ProposalDoubt {
 
     /** Ya hay un pago fijo de ese recibo, pero con otro número. */
     ExistingOtherNumber,
+
+    /** Ya hay un pago fijo de ese recibo sin número (o con uno que vale para varios), y del archivo salen varios. */
+    ExistingUnclear,
 }
 
 /** Datos de la razón que se lee en cada pago («Tiene el mismo concepto y el mismo importe el 17 de cada mes»). */
@@ -537,7 +548,23 @@ object AiProposal {
         return words.joinToString(" ")
     }
 
-    private val dateWord = Regex("[0-9]{1,2}[/.-][0-9]{1,2}(?:[/.-](?:[0-9]{2}|[0-9]{4}))?|[0-9]{4}[/.-][0-9]{1,2}[/.-][0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{4}")
+    private val dateShape = Regex("[0-9]+(?:[/.-][0-9]+){1,2}")
+
+    /**
+     * Una palabra que es una fecha de verdad: día y mes («12/10»), mes y año («12/2026»), día, mes y año («17.12.26»,
+     * «17/12/2026») o año, mes y día («2026-12-17»). Los años de cuatro cifras, de 1900 a 2099. «45/67» no es fecha.
+     */
+    fun isDateWord(word: String): Boolean {
+        if (!dateShape.matches(word)) return false
+        val p = word.split('/', '.', '-')
+        fun day(x: String) = x.length <= 2 && x.toInt() in 1..31
+        fun month(x: String) = x.length <= 2 && x.toInt() in 1..12
+        fun year(x: String) = x.length == 2 || (x.length == 4 && x.toInt() in 1900..2099)
+        return when (p.size) {
+            2 -> (day(p[0]) && month(p[1])) || (month(p[0]) && p[1].length == 4 && year(p[1]))
+            else -> (day(p[0]) && month(p[1]) && year(p[2])) || (p[0].length == 4 && year(p[0]) && month(p[1]) && day(p[2]))
+        }
+    }
 
     private fun isWordChar(cp: Int) = when (Character.getType(cp)) {
         Character.DECIMAL_DIGIT_NUMBER.toInt(), Character.UPPERCASE_LETTER.toInt(), Character.LOWERCASE_LETTER.toInt(),
@@ -549,7 +576,7 @@ object AiProposal {
 
     /**
      * Los números de un concepto: sus palabras (separadas por espacios) con alguna cifra, plegadas como la huella y sin
-     * signos en los extremos, menos las que tienen forma de fecha («12/10», «17.12.26», «2026-12-17», «12/2026»).
+     * signos en los extremos, menos las que son fechas ([isDateWord]).
      * «SEGURO POLIZA 123» → {123}; «NETFLIX.COM 12/10» → {}.
      */
     fun numbers(concept: String): Set<String> {
@@ -571,39 +598,54 @@ object AiProposal {
             while (a < b && !isWordChar(cps[a])) a++
             while (b > a && !isWordChar(cps[b - 1])) b--
             val w = String(cps, a, b - a)
-            if (w.any { Character.getType(it) == Character.DECIMAL_DIGIT_NUMBER.toInt() } && !dateWord.matches(w)) result += w
+            if (w.any { Character.getType(it) == Character.DECIMAL_DIGIT_NUMBER.toInt() } && !isDateWord(w)) result += w
         }
         return result
     }
 
-    /** Un trozo de un recibo: sus filas, sus números y la duda, si la hay. */
+    /** Un trozo de un recibo: sus filas, los números que llevan todas y la duda, si la hay. */
     private class Piece(val id: String, val receipt: String, val lines: List<Int>, val numbers: Set<String>, val doubt: ProposalDoubt?)
 
     /**
-     * Separa las filas de un mismo recibo ([receiptKey]) que llevan números distintos. Un número que sale en filas de dos
-     * fechas o más es fijo (una póliza, un contrato): las filas con números fijos distintos son recibos distintos. Si no
-     * hay ninguno fijo, los números cambian en cada fila: es una referencia que cambia (y van juntas) solo si son tres
-     * filas o más, en fechas distintas y cada mes o menos a menudo. Lo que no se puede saber se separa y va a las dudosas.
+     * Separa las filas de un mismo recibo ([receiptKey]) que llevan números distintos ([split]). Cada trozo lleva como
+     * números los que tienen todas sus filas y, si el recibo se ha partido, los lleva también en su id.
      */
     private fun pieces(key: String, lines: List<Int>, byLine: Map<Int, MovementDraft>): List<Piece> {
-        fun id(n: Set<String>) = "$key [${n.sorted().joinToString(" ")}]"
         val nums = lines.associateWith { numbers(byLine.getValue(it).description) }
-        if (nums.values.toSet().size <= 1) return listOf(Piece(key, key, lines, nums.values.firstOrNull().orEmpty(), null))
+        val found = split(lines, nums, byLine)
+        val ids = mutableSetOf<String>()
+        return found.map { (ls, doubt) ->
+            val common = ls.map { nums.getValue(it) }.reduce { a, b -> a intersect b }
+            var id = if (found.size == 1) key else "$key [${common.sorted().joinToString(" ")}]"
+            if (!ids.add(id)) id = "$id #${ls.first()}".also { ids += it }
+            Piece(id, key, ls, common, doubt)
+        }
+    }
+
+    /**
+     * Las reglas de los recibos con números distintos, sobre [lines]:
+     * 0. Se quitan los números que llevan todas las filas (un año, un contrato, el final de una tarjeta).
+     * 1. Un número de los que quedan que sale en dos fechas o más es fijo (una póliza): las filas con números fijos
+     *    distintos son recibos distintos, y cada grupo vuelve a pasar por estas reglas. Las que no llevan ninguno, a dudas.
+     * 2. Si ninguno es fijo, los números cambian en cada fila: es una referencia que cambia, y van juntas, solo si son
+     *    tres filas o más, en fechas distintas y cada mes o menos a menudo.
+     * 3. Si no, no se puede saber: cada número aparte y a las dudosas.
+     */
+    private fun split(lines: List<Int>, nums: Map<Int, Set<String>>, byLine: Map<Int, MovementDraft>): List<Pair<List<Int>, ProposalDoubt?>> {
+        val common = lines.map { nums.getValue(it) }.reduce { a, b -> a intersect b }
+        val rest = lines.associateWith { nums.getValue(it) - common }
+        if (rest.values.toSet().size <= 1) return listOf(lines to null)
+        fun apart(ls: List<Int>) = ls.groupBy { rest.getValue(it) }.values.map { it to ProposalDoubt.OtherNumbers }
         val daysOf = mutableMapOf<String, MutableSet<LocalDate>>()
-        for (l in lines) nums.getValue(l).forEach { daysOf.getOrPut(it) { mutableSetOf() } += byLine.getValue(l).bookedOn }
+        for (l in lines) rest.getValue(l).forEach { daysOf.getOrPut(it) { mutableSetOf() } += byLine.getValue(l).bookedOn }
         val fixed = daysOf.filterValues { it.size >= 2 }.keys
-        val by = LinkedHashMap<Set<String>, MutableList<Int>>()
         if (fixed.isNotEmpty()) {
-            for (l in lines) by.getOrPut(nums.getValue(l) intersect fixed) { mutableListOf() } += l
-            return by.map { (sig, ls) -> Piece(id(sig), key, ls, sig, if (sig.isEmpty()) ProposalDoubt.OtherNumbers else null) }
+            return lines.groupBy { rest.getValue(it) intersect fixed }.flatMap { (sig, ls) -> if (sig.isEmpty()) apart(ls) else split(ls, nums, byLine) }
         }
         val days = lines.map { byLine.getValue(it).bookedOn }
         val rhythm = recurrence(days)
-        if (lines.size >= 3 && days.toSet().size == days.size && rhythm != null && rhythm.unit != RecurrenceUnit.Week) {
-            return listOf(Piece(key, key, lines, emptySet(), null))
-        }
-        for (l in lines) by.getOrPut(nums.getValue(l)) { mutableListOf() } += l
-        return by.map { (n, ls) -> Piece(id(n), key, ls, n, ProposalDoubt.OtherNumbers) }
+        if (lines.size >= 3 && days.toSet().size == days.size && rhythm != null && rhythm.unit != RecurrenceUnit.Week) return listOf(lines to null)
+        return apart(lines)
     }
 
     /**
@@ -625,7 +667,8 @@ object AiProposal {
         fun sorted(lines: List<Int>) = lines.sortedWith(compareBy({ byLine.getValue(it).bookedOn }, { it }))
         val split = raw.flatMap { (key, lines) -> pieces(key, lines, byLine) }.sortedBy { it.lines.first() }
 
-        // Recibos distintos con el mismo nombre de pago: juntos si la última fila cuesta lo mismo; si no, dudosos.
+        // Recibos distintos con el mismo nombre de pago: juntos si la última fila cuesta lo mismo y llevan los mismos
+        // números; si no (también si son trozos del mismo recibo), dudosos.
         val merged = LinkedHashMap<String, Piece>()
         val clashing = mutableSetOf<String>()
         val byName = mutableMapOf<String, String>()
@@ -636,8 +679,8 @@ object AiProposal {
             if (other == null) {
                 byName[nameKey] = piece.id
                 merged[piece.id] = piece
-            } else if (piece.doubt == null && merged.getValue(other).doubt == null &&
-                byLine.getValue(sorted(merged.getValue(other).lines).last()).amountMinor == last.amountMinor
+            } else if (piece.doubt == null && merged.getValue(other).doubt == null && piece.receipt != merged.getValue(other).receipt &&
+                piece.numbers == merged.getValue(other).numbers && byLine.getValue(sorted(merged.getValue(other).lines).last()).amountMinor == last.amountMinor
             ) {
                 val o = merged.getValue(other)
                 merged[other] = Piece(o.id, o.receipt, o.lines + piece.lines, o.numbers, null)
@@ -649,6 +692,17 @@ object AiProposal {
 
         val active = existing.filter { !it.isArchived }
         val activeNames = active.map { ImportMarks.key(it.name) }.toSet()
+        // Qué trozos son un pago fijo que ya existe del mismo recibo: el de los mismos números; si no hay, el único cuyos
+        // números contienen los del pago o al revés. Si son varios, no se sabe cuál: [ProposalDoubt.ExistingUnclear].
+        val existingIds = mutableSetOf<String>()
+        val unclear = mutableSetOf<String>()
+        for (series in active) {
+            val mine = merged.values.filter { it.receipt == receiptKey(series.name) && !it.receipt.startsWith("#") }
+            val n = numbers(series.name)
+            val exact = mine.filter { it.numbers == n }
+            val maybe = exact.ifEmpty { mine.filter { n.containsAll(it.numbers) || it.numbers.containsAll(n) } }
+            if (exact.isNotEmpty() || maybe.size == 1) existingIds += maybe.map { it.id } else unclear += maybe.map { it.id }
+        }
         return merged.values.map { piece ->
             val id = piece.id
             val lines = sorted(piece.lines)
@@ -664,10 +718,8 @@ object AiProposal {
                 else -> detected ?: Recurrence.Monthly
             }
             val name = ImportMarks.seriesName(last.description)
-            // El mismo recibo ya es un pago fijo: el mismo si los números coinciden o alguno no tiene; si no, se pregunta.
-            val sameReceipt = if (piece.receipt.startsWith("#")) emptyList() else active.filter { receiptKey(it.name) == piece.receipt }
-            val existingNumber = sameReceipt.any { numbers(it.name).let { n -> n.isEmpty() || piece.numbers.isEmpty() || n == piece.numbers } }
-            val isExisting = ImportMarks.key(name) in activeNames || existingNumber
+            val sameReceipt = !piece.receipt.startsWith("#") && active.any { receiptKey(it.name) == piece.receipt }
+            val isExisting = ImportMarks.key(name) in activeNames || id in existingIds
             ProposalGroup(
                 id = id,
                 kind = kind,
@@ -680,7 +732,8 @@ object AiProposal {
                 doubt = when {
                     id in clashing -> ProposalDoubt.NameClash
                     piece.doubt != null -> piece.doubt
-                    !isExisting && sameReceipt.isNotEmpty() -> ProposalDoubt.ExistingOtherNumber
+                    !isExisting && id in unclear -> ProposalDoubt.ExistingUnclear
+                    !isExisting && sameReceipt -> ProposalDoubt.ExistingOtherNumber
                     lines.any { !pickOf.getValue(it).sure } -> ProposalDoubt.LowConfidence
                     days.size > 1 && detected == null -> ProposalDoubt.Irregular
                     else -> null

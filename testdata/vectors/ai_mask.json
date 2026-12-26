@@ -230,6 +230,26 @@
       "name": "Teléfono con puntos",
       "input": "TEL 612.345.678",
       "output": "TEL 612.345.678"
+    },
+    {
+      "name": "Cuenta pegada a un importe con coma",
+      "input": "REF 24,21000418450200051332",
+      "output": "REF 24,[cuenta]"
+    },
+    {
+      "name": "Cuenta partida por una coma",
+      "input": "2100041845,0200051332",
+      "output": "[cuenta],[cuenta]"
+    },
+    {
+      "name": "Importe con un decimal",
+      "input": "PAGO 24,5 EUR",
+      "output": "PAGO 24,5 EUR"
+    },
+    {
+      "name": "Importe y cuenta tras la coma",
+      "input": "PAGO 1.234,56 2100041845 0200051332",
+      "output": "PAGO 1.234,56 [cuenta]"
     }
   ],
   "separators": {

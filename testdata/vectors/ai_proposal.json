@@ -1,5 +1,5 @@
 {
-  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa por el número que se repite en dos fechas o más; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber.",
+  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa así: primero se quitan los números que llevan todas sus filas (un año, un contrato); luego, el número que se repite en dos fechas o más separa recibos, y cada trozo vuelve a pasar por la regla; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber. Un pago existente del mismo recibo sin número (o con uno que vale para varios trozos): existingUnclear. Dos trozos con el mismo nombre de 60 caracteres y números distintos: nameClash aunque cuesten lo mismo. Solo es fecha una palabra con día y mes válidos, o mes y un año de 19xx o 20xx.",
   "rows": [
     {
       "line": 1,
@@ -316,6 +316,96 @@
       "day": "2026-12-14",
       "amount": -4475,
       "description": "LUZ ENERGIA FRA 5503"
+    },
+    {
+      "line": 54,
+      "day": "2026-10-01",
+      "amount": -3000,
+      "description": "SEGURO 2026 ACCIDENTES 123"
+    },
+    {
+      "line": 55,
+      "day": "2026-10-15",
+      "amount": -3000,
+      "description": "SEGURO 2026 ACCIDENTES 456"
+    },
+    {
+      "line": 56,
+      "day": "2026-10-20",
+      "amount": -5010,
+      "description": "LUZ CONTRATO 99 FRA 5501"
+    },
+    {
+      "line": 57,
+      "day": "2026-11-20",
+      "amount": -4870,
+      "description": "LUZ CONTRATO 99 FRA 5502"
+    },
+    {
+      "line": 58,
+      "day": "2026-12-20",
+      "amount": -5230,
+      "description": "LUZ CONTRATO 99 FRA 5503"
+    },
+    {
+      "line": 59,
+      "day": "2026-10-21",
+      "amount": -2500,
+      "description": "Poliza de seguro de vida con cobertura de fallecimiento e invalidez numero 7001"
+    },
+    {
+      "line": 60,
+      "day": "2026-10-21",
+      "amount": -2500,
+      "description": "Poliza de seguro de vida con cobertura de fallecimiento e invalidez numero 7002"
+    },
+    {
+      "line": 61,
+      "day": "2026-11-21",
+      "amount": -2500,
+      "description": "Poliza de seguro de vida con cobertura de fallecimiento e invalidez numero 7001"
+    },
+    {
+      "line": 62,
+      "day": "2026-11-21",
+      "amount": -2500,
+      "description": "Poliza de seguro de vida con cobertura de fallecimiento e invalidez numero 7002"
+    },
+    {
+      "line": 63,
+      "day": "2026-10-22",
+      "amount": -1800,
+      "description": "SEGURO DENTAL 123"
+    },
+    {
+      "line": 64,
+      "day": "2026-11-22",
+      "amount": -1800,
+      "description": "SEGURO DENTAL 123"
+    },
+    {
+      "line": 65,
+      "day": "2026-10-23",
+      "amount": -2100,
+      "description": "SEGURO DENTAL 456"
+    },
+    {
+      "line": 66,
+      "day": "2026-11-23",
+      "amount": -2100,
+      "description": "SEGURO DENTAL 456"
+    },
+    {
+      "line": 67,
+      "day": "2026-10-24",
+      "amount": -1100,
+      "description": "POLIZA ROBO 45/67"
+    },
+    {
+      "line": 68,
+      "day": "2026-10-24",
+      "amount": -1300,
+      "description": "POLIZA ROBO 45/99"
     }
   ],
   "picks": [
@@ -583,6 +673,81 @@
       "line": 53,
       "kind": "recurring",
       "sure": true
+    },
+    {
+      "line": 54,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 55,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 56,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 57,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 58,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 59,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 60,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 61,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 62,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 63,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 64,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 65,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 66,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 67,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 68,
+      "kind": "recurring",
+      "sure": true
     }
   ],
   "skipLines": [
@@ -603,6 +768,10 @@
     },
     {
       "name": "Seguro hogar 900",
+      "archived": false
+    },
+    {
+      "name": "Seguro dental",
       "archived": false
     }
   ],
@@ -1174,6 +1343,183 @@
       "sameConcept": false,
       "sameAmount": false,
       "day": 14
+    },
+    {
+      "id": "seguro accidentes [123 2026]",
+      "kind": "recurring",
+      "lines": [
+        54
+      ],
+      "name": "SEGURO 2026 ACCIDENTES 123",
+      "amount": 3000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "otherNumbers",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "seguro accidentes [2026 456]",
+      "kind": "recurring",
+      "lines": [
+        55
+      ],
+      "name": "SEGURO 2026 ACCIDENTES 456",
+      "amount": 3000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "otherNumbers",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "luz contrato fra",
+      "kind": "recurring",
+      "lines": [
+        56,
+        57,
+        58
+      ],
+      "name": "LUZ CONTRATO 99 FRA 5503",
+      "amount": 5230,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": false,
+      "sameAmount": false,
+      "day": 20
+    },
+    {
+      "id": "poliza de seguro de vida con cobertura de fallecimiento e invalidez numero [7001]",
+      "kind": "recurring",
+      "lines": [
+        59,
+        61
+      ],
+      "name": "Poliza de seguro de vida con cobertura de fallecimiento e in",
+      "amount": 2500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": null,
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 21
+    },
+    {
+      "id": "poliza de seguro de vida con cobertura de fallecimiento e invalidez numero [7002]",
+      "kind": "recurring",
+      "lines": [
+        60,
+        62
+      ],
+      "name": "Poliza de seguro de vida con cobertura de fallecimiento e in",
+      "amount": 2500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": "nameClash",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 21
+    },
+    {
+      "id": "seguro dental [123]",
+      "kind": "recurring",
+      "lines": [
+        63,
+        64
+      ],
+      "name": "SEGURO DENTAL 123",
+      "amount": 1800,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": "existingUnclear",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 22
+    },
+    {
+      "id": "seguro dental [456]",
+      "kind": "recurring",
+      "lines": [
+        65,
+        66
+      ],
+      "name": "SEGURO DENTAL 456",
+      "amount": 2100,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": false,
+      "existing": false,
+      "doubt": "existingUnclear",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": 23
+    },
+    {
+      "id": "poliza robo [45/67]",
+      "kind": "recurring",
+      "lines": [
+        67
+      ],
+      "name": "POLIZA ROBO 45/67",
+      "amount": 1100,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "otherNumbers",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
+    },
+    {
+      "id": "poliza robo [45/99]",
+      "kind": "recurring",
+      "lines": [
+        68
+      ],
+      "name": "POLIZA ROBO 45/99",
+      "amount": 1300,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "otherNumbers",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null
     }
   ],
   "payments": {
@@ -1357,6 +1703,69 @@
       }
     },
     "53": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "54": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "55": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "58": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "61": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "62": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "64": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "66": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "67": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    "68": {
       "kind": "recurring",
       "recurrence": {
         "every": 1,
