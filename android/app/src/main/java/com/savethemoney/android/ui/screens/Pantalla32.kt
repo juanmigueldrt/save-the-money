@@ -26,10 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +58,9 @@ import com.savethemoney.android.data.ImportMark
 import com.savethemoney.android.data.MerchantDirectory
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementText
+import com.savethemoney.android.data.Region
+import com.savethemoney.android.data.SkippedSeries
+import com.savethemoney.android.ui.EstadoIa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.ImportacionCsv
@@ -85,6 +90,7 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.icons.Iconos
@@ -96,6 +102,7 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -114,10 +121,24 @@ fun Pantalla32(nav: Nav, accountId: String?) {
         finance.importacion ?: ImportacionCsv(accountId ?: finance.defaultAccount?.id, tarjetas.firstOrNull()?.id).also { finance.importacion = it }
     }
     val actividad = LocalActivity.current
-    DisposableEffect(e) { onDispose { if (actividad?.isChangingConfigurations != true && finance.importacion === e) finance.importacion = null } }
+    // Al girar o al ir a «Tu clave de Anthropic» se queda; al salir de verdad, se corta lo que estuviera pidiendo a la IA.
+    DisposableEffect(e) {
+        onDispose {
+            if (actividad?.isChangingConfigurations != true && finance.importacion === e && nav.stack.none { it is Route.ImportarCsv }) {
+                e.ia.cancela()
+                finance.importacion = null
+            }
+        }
+    }
     var selector by remember { mutableStateOf<String?>(null) }
     // La fila con las opciones abiertas.
     var tocada by remember { mutableStateOf<CsvImportRow?>(null) }
+    // El pago de la propuesta con su hoja abierta, y la hoja del permiso. Sobreviven al giro.
+    var pagoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
+    var preguntaPermiso by rememberSaveable { mutableStateOf(false) }
+    val ia = session.ia
+    val pet = e.ia
+    val foco = LocalFocusManager.current
 
     fun quitar() {
         if (!e.enCurso) e.quitar()
@@ -169,6 +190,24 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val revisadas = revision.apply(filas)
     val validas = revisadas.mapNotNull { it.draft }
 
+    val porLinea = remember(filas) { filas.associateBy { it.line } }
+    // Lo que sale hacia Anthropic: las filas que no se han quitado.
+    val salen = e.salen(filas)
+    fun enviar() {
+        foco.clearFocus()
+        val moneda = finance.account(cuenta)?.currency ?: Region.CURRENCY
+        // Las filas quitadas no salen; lo marcado o quitado mientras piensa se mira al llegar la respuesta.
+        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series) { e.aMano } }
+    }
+    val pedir: () -> Unit = {
+        if (pet.texto.isNotBlank() && !pet.pensando) {
+            if (ia.permiso) enviar() else {
+                foco.clearFocus()
+                preguntaPermiso = true
+            }
+        }
+    }
+
     val importar: () -> Unit = {
         scope.launch {
             e.importar(finance, revisadas) { if (t != null && m != null) FormatosCsv.remember(context, CsvSavedFormat.of(t, m, cuenta)) }
@@ -207,8 +246,29 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             }
             else -> null
         },
-        snackbar = e.error?.let { fallo -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(fallo) } } },
-        overlay = tocada?.let { fila ->
+        snackbar = e.error?.let { fallo -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(fallo) } } }
+            ?: pet.quitado?.let { q ->
+                { AvisoIaConBoton(stringResource(R.string.ia_ya_no_es_un_pago, q.nombre), stringResource(R.string.comun_deshacer), { e.deshazQuitar(filas) }, pet::olvidaAvisos) }
+            }
+            ?: pet.deshecha?.let {
+                { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), { e.recupera(filas) }, pet::olvidaAvisos) }
+            },
+        overlay = if (preguntaPermiso && revisando) {
+            {
+                HojaPermiso(salen.count { it.draft != null }, {
+                    ia.cambiaPermiso(true)
+                    preguntaPermiso = false
+                    enviar()
+                }) { preguntaPermiso = false }
+            }
+        } else pet.propuesta?.pagos?.firstOrNull { it.id == pagoAbierto }?.takeIf { revisando }?.let { pago ->
+            {
+                HojaPago(pago, porLinea, revision, { e.revision = it }, finance, { cambio -> pet.cambia(pago.id, cambio) }, {
+                    pagoAbierto = null
+                    e.quitaPago(pago.id)
+                }) { pagoAbierto = null }
+            }
+        } ?: tocada?.let { fila ->
             {
                 HojaFila(fila, revision, { e.revision = it }, marcas[fila.line] ?: ImportMark.None, { e.marca(fila.line, it) }, tarjetas.isNotEmpty(), e.empezada, finance) { tocada = null }
             }
@@ -230,7 +290,22 @@ fun Pantalla32(nav: Nav, accountId: String?) {
         CambiaDeLado(if (revisando) 1 else 0) { puesto ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (puesto == 1) {
-                    FilasCsv(filas, revision, { e.revision = it }, marcas, finance) { tocada = it }
+                    val propuesta = pet.propuesta
+                    if (propuesta == null || pet.pidiendoOtra) {
+                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir) { nav.go(Route.ClaveIa) }
+                    }
+                    if (propuesta != null) {
+                        ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo)
+                        PagosPropuestos(propuesta, porLinea, { pago, si ->
+                            // Marcar un dudoso abre su hoja para decir qué es.
+                            if (si && pago.dudoso) pagoAbierto = pago.id else pet.cambia(pago.id) { it.copy(marcado = si, tuyo = true) }
+                        }) { pagoAbierto = it.id }
+                    }
+                    val enPagos = propuesta?.lineas.orEmpty()
+                    FilasCsv(
+                        filas.filter { it.line !in enPagos }, revision, { e.revision = it }, marcas, finance,
+                        titulo = if (propuesta != null) stringResource(R.string.ia_las_demas) else null,
+                    ) { tocada = it }
                     if (tarjetas.size > 1 && ImportMark.Card in marcas.values) {
                         Grupo(null, {
                             FilaDestino(R.string.importar_csv_tarjeta_de_las_compras, finance.account(e.tarjeta)?.name ?: stringResource(R.string.importar_csv_elige_una_tarjeta), e.empezada) { selector = "tarjeta" }
@@ -281,13 +356,67 @@ private fun CsvImportado(nav: Nav, hecho: Importado, onOtro: () -> Unit) = StmSc
     val repetidos = hecho.filas.duplicates
     val detalle = listOfNotNull(
         if (repetidos > 0) pluralStringResource(R.plurals.importar_csv_ya_estaban, repetidos, repetidos) else null,
-        if (hecho.fijos > 0) pluralStringResource(R.plurals.importar_csv_pagos_fijos_creados, hecho.fijos, hecho.fijos) else null,
+        when {
+            hecho.fijos == 0 -> null
+            hecho.conIa -> pagosCreados(hecho)
+            else -> pluralStringResource(R.plurals.importar_csv_pagos_fijos_creados, hecho.fijos, hecho.fijos)
+        },
     ).joinToString(" ")
     val titulo = pluralStringResource(R.plurals.importar_csv_movimientos_importados, n, n)
-    Column(Modifier.anuncia("$titulo. $detalle"), horizontalAlignment = Alignment.CenterHorizontally) {
-        EstadoPantalla(Iconos.circleCheck, titulo, detalle, stringResource(R.string.movimientos_ver_movimientos)) { nav.tab(Tab.Movimientos) }
+    Column(Modifier.anuncia("$titulo. $detalle"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Los pagos que no se han creado, en un solo aviso encima de los botones: nunca se pierde uno sin decirlo.
+        // El título cuenta pagos; el detalle lleva una línea por nombre (tres «Seguro del hogar» dan una sola).
+        val sinCrear = hecho.lineasSinCrear.map { (razon, nombre) ->
+            when (razon) {
+                SkippedSeries.Reason.AlreadyExists -> stringResource(R.string.ia_no_creado_existe, nombre)
+                SkippedSeries.Reason.RepeatedInFile -> stringResource(R.string.ia_no_creado_repetido, nombre)
+                null -> stringResource(R.string.ia_no_creado_sin_fila, nombre)
+            }
+        }
+        val cuantos = hecho.cuantosSinCrear
+        val aviso: (@Composable () -> Unit)? = if (cuantos == 0) {
+            null
+        } else {
+            { Alerta(pluralStringResource(R.plurals.ia_pagos_sin_crear, cuantos, cuantos), sinCrear.joinToString("\n"), icono = Iconos.info) }
+        }
+        EstadoPantalla(Iconos.circleCheck, titulo, detalle, stringResource(R.string.movimientos_ver_movimientos), antesDeLaAccion = aviso) { nav.tab(Tab.Movimientos) }
+        if (hecho.conIa && hecho.fijos > 0) Boton(stringResource(R.string.ia_ver_pagos), { nav.go(Route.PagosFijos) }, tipo = TipoBoton.Secundario)
         Boton(stringResource(R.string.importar_csv_importar_otro_archivo), onOtro, tipo = TipoBoton.Texto)
     }
+}
+
+/** «Se han creado 6 pagos: 3 suscripciones, 2 recurrentes y 1 impuesto.» */
+@Composable
+private fun pagosCreados(hecho: Importado): String {
+    // De un solo tipo: «Se han creado 3 suscripciones.», sin repetir «1 pago: 1 suscripción».
+    val n = hecho.fijos
+    when (n) {
+        hecho.suscripciones -> return pluralStringResource(R.plurals.ia_creadas_solo_suscripciones, n, n)
+        hecho.recurrentes -> return pluralStringResource(R.plurals.ia_creados_solo_recurrentes, n, n)
+        hecho.deImpuestos -> return pluralStringResource(R.plurals.ia_creados_solo_impuestos, n, n)
+    }
+    val partes = listOfNotNull(
+        hecho.suscripciones.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ia_n_suscripciones, it, it) },
+        hecho.recurrentes.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ia_n_recurrentes, it, it) },
+        hecho.deImpuestos.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ia_n_impuestos, it, it) },
+    )
+    var lista = partes.lastOrNull().orEmpty()
+    if (partes.size >= 2) {
+        val antes = partes.dropLast(1).reduce { a, b -> stringResource(R.string.ia_lista_coma, a, b) }
+        lista = stringResource(R.string.ia_lista_y, antes, lista)
+    }
+    return stringResource(R.string.ia_pagos_creados_detalle, pluralStringResource(R.plurals.ia_se_han_creado, hecho.fijos, hecho.fijos), lista)
+}
+
+/** Un aviso con su botón que se cierra solo pasado el tiempo de [duracionDeAviso]. */
+@Composable
+private fun AvisoIaConBoton(texto: String, boton: String, onBoton: () -> Unit, onSeVa: () -> Unit) {
+    val dura = duracionDeAviso(conBoton = true)
+    LaunchedEffect(texto) {
+        delay(dura)
+        onSeVa()
+    }
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(texto, boton, Iconos.circleCheck, onBoton) }
 }
 
 /** El archivo elegido: tocarlo abre otro y la ✕ lo quita. */
@@ -385,6 +514,7 @@ private fun FilasCsv(
     onRevision: (CsvRowReview) -> Unit,
     marcas: Map<Int, ImportMark>,
     finance: FinanceModel,
+    titulo: String? = null,
     onOpciones: (CsvImportRow) -> Unit,
 ) {
     var todas by remember { mutableStateOf(false) }
@@ -393,7 +523,7 @@ private fun FilasCsv(
     if (previas.isNotEmpty()) {
         StmCard(padding = 0.dp) {
             Text(
-                pluralStringResource(R.plurals.movimientos_movimientos_2, previas.size, previas.size), Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                titulo ?: pluralStringResource(R.plurals.movimientos_movimientos_2, previas.size, previas.size), Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
                 style = StmType.cabecera, color = Stm.tokens.texto,
             )
             (if (todas) previas else previas.take(FILAS_A_LA_VISTA)).forEachIndexed { i, fila ->

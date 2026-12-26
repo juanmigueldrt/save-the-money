@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.CsvMapping
 import com.savethemoney.android.data.CsvRowReview
@@ -11,6 +12,9 @@ import com.savethemoney.android.data.CsvTable
 import com.savethemoney.android.data.ImportMark
 import com.savethemoney.android.data.ImportMarks
 import com.savethemoney.android.data.ImportResult
+import com.savethemoney.android.data.RecurringKind
+import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.SkippedSeries
 import com.savethemoney.android.data.registrarError
 import kotlinx.coroutines.CancellationException
 
@@ -34,6 +38,9 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
     var marcas by mutableStateOf(emptyMap<Int, ImportMark>())
         private set
     var revisando by mutableStateOf(false)
+
+    /** Lo pedido a la IA y su propuesta. Nada se guarda hasta [importar]. */
+    val ia = PeticionIa()
 
     /** La cuenta a la que van las filas y la tarjeta a la que van las compras marcadas. */
     var cuenta by mutableStateOf(cuenta)
@@ -68,6 +75,29 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
         if (!empezada) tarjeta = id
     }
 
+    /** Las filas que salen hacia Anthropic: las que no se han quitado. */
+    fun salen(filas: List<CsvImportRow>) = filas.filter { it.line !in revision.skipped }
+
+    /** Las filas marcadas o quitadas a mano: la IA no las mete en ningún pago. */
+    val aMano: Set<Int> get() = marcas.filterValues { it != ImportMark.None }.keys + revision.skipped
+
+    /** «Deshacer todo», «Recuperar», quitar un pago y «Deshacer»: también la categoría de sus filas ([PeticionIa]). */
+    fun deshazTodo() {
+        revision = ia.deshazTodo(revision)
+    }
+
+    fun recupera(filas: List<CsvImportRow>) {
+        revision = ia.recupera(revision, aMano, filas)
+    }
+
+    fun quitaPago(id: String) {
+        revision = ia.quita(id, revision)
+    }
+
+    fun deshazQuitar(filas: List<CsvImportRow>) {
+        revision = ia.deshazQuitar(revision, aMano, filas)
+    }
+
     /** «Compra con tarjeta» cambia la fila de cuenta: con la importación empezada ya no se pone ni se quita. */
     fun marca(linea: Int, marca: ImportMark) {
         if (empezada && (marca == ImportMark.Card) != (marcas[linea] == ImportMark.Card)) return
@@ -76,6 +106,7 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
 
     /** Con otro separador las filas son otras: lo decidido para las de antes no vale. */
     fun otrasFilas() {
+        ia.otrasFilas()
         revision = CsvRowReview()
         marcas = emptyMap()
         guardado = null
@@ -102,6 +133,8 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
      */
     suspend fun importar(finance: FinanceModel, filas: List<CsvImportRow>, entran: () -> Unit = {}) {
         if (enCurso) return
+        // Lo que estuviera pidiendo a la IA ya no llegaría a tiempo: se importa lo que se ve.
+        ia.cancela()
         enCurso = true
         error = null
         escritura {
@@ -121,22 +154,54 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
     }
 
     private suspend fun apunta(finance: FinanceModel, filas: List<CsvImportRow>, entran: () -> Unit) {
-        val borradores = ImportMarks.drafts(filas, marcas, tarjeta)
+        val propuesta = ia.propuesta
+        val al = propuesta?.alImportar(filas, marcas)
+        val pagos = al?.pagos.orEmpty()
+        val impuestos = categoriaImpuestos(finance)
+        val borradores = ImportMarks.drafts(filas, marcas, tarjeta, pagos, impuestos)
         empezada = true
         val r = finance.importMovements(borradores)
         val antes = guardado?.inserted ?: 0
         val total = ImportResult(antes + r.inserted, (r.duplicates - antes).coerceAtLeast(0))
         guardado = total
         entran()
-        var fijos = 0
-        if (ImportMark.Recurring in marcas.values || ImportMark.Subscription in marcas.values) {
-            val nuevos = ImportMarks.series(filas, marcas, finance.planning.series, finance.planning.household.id)
-            finance.planning.save(ImportMarks.pinned(nuevos, idsSeries))
-            fijos = nuevos.size
-        }
-        hecho = Importado(total, fijos)
+        val plan = ImportMarks.plan(filas, marcas, finance.planning.series, finance.planning.household.id, pagos, impuestos)
+        if (plan.created.isNotEmpty()) finance.planning.save(ImportMarks.pinned(plan.created, idsSeries))
+        val sinCrear = if (propuesta != null && al != null) propuesta.sinCrear(al, filas, plan) else emptyList()
+        hecho = Importado(total, plan.created, plan.skipped, impuestos, conIa = propuesta != null, sinCrear = sinCrear)
     }
+
+    /** La categoría de gasto «Impuestos» del hogar, si la tiene: la llevan las filas que son un impuesto. */
+    private fun categoriaImpuestos(finance: FinanceModel): String? =
+        finance.categories(CategoryKind.Expense).firstOrNull { CsvMapping.normalize(it.name) == "impuestos" }?.id
 }
 
-/** Lo que ha entrado de un archivo y cuántos pagos fijos se han creado con él. */
-class Importado(val filas: ImportResult, val fijos: Int)
+/**
+ * Lo que ha entrado de un archivo, los pagos fijos creados con él y los que no se han creado porque su nombre ya estaba
+ * cogido ([omitidos]): nunca se pierde uno sin decirlo.
+ */
+class Importado(
+    val filas: ImportResult,
+    val creados: List<RecurringSeries> = emptyList(),
+    val omitidos: List<SkippedSeries> = emptyList(),
+    private val impuestos: String? = null,
+    /** Se ha importado con una propuesta de la IA: el resultado dice de qué tipo es cada pago. Sin ella, como siempre. */
+    val conIa: Boolean = false,
+    /** Pagos marcados de la propuesta que no se han podido crear por otra razón ([Propuesta.sinCrear]). */
+    val sinCrear: List<String> = emptyList(),
+) {
+    /** Cuántos pagos no se han creado: el número del título del aviso. */
+    val cuantosSinCrear get() = omitidos.size + sinCrear.size
+
+    /**
+     * Las líneas del aviso de pagos sin crear, una por nombre: tres «Seguro del hogar» en el archivo dan una sola. Con
+     * [SkippedSeries.Reason.AlreadyExists], el nombre es el del pago que ya existe; sin razón, uno de [sinCrear].
+     */
+    val lineasSinCrear: List<Pair<SkippedSeries.Reason?, String>>
+        get() = (omitidos.map { it.reason to if (it.reason == SkippedSeries.Reason.AlreadyExists) it.takenBy else it.name } + sinCrear.map { null to it }).distinct()
+
+    val fijos get() = creados.size
+    val suscripciones get() = creados.count { it.kind == RecurringKind.Subscription }
+    val deImpuestos get() = creados.count { it.kind != RecurringKind.Subscription && impuestos != null && it.categoryId == impuestos }
+    val recurrentes get() = fijos - suscripciones - deImpuestos
+}

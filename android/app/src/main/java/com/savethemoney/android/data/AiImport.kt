@@ -773,24 +773,29 @@ object AiProposal {
 
     /**
      * Cada cuánto se repiten unas fechas distintas: por la mediana (la menor de las dos del centro) de los días entre
-     * una y la siguiente. Nula si no cae cerca de una frecuencia del selector.
+     * una y la siguiente, si más de la mitad de esos huecos caen en su franja. Nula si no, o si no cae cerca de una
+     * frecuencia del selector: entonces el pago va a «No lo tengo claro» (las fechas no siguen un ritmo fijo).
      */
     fun recurrence(days: List<LocalDate>): Recurrence? {
         val sorted = days.distinct().sorted()
         if (sorted.size < 2) return null
         val gaps = sorted.zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b) }.sorted()
         val median = gaps[(gaps.size - 1) / 2]
-        return when (median) {
-            in 6L..8L -> Recurrence(1, RecurrenceUnit.Week)
-            in 13L..16L -> Recurrence(2, RecurrenceUnit.Week)
-            in 26L..35L -> Recurrence.Monthly
-            in 55L..66L -> Recurrence(2)
-            in 84L..98L -> Recurrence(3)
-            in 172L..193L -> Recurrence(6)
-            in 350L..380L -> Recurrence(1, RecurrenceUnit.Year)
-            else -> null
-        }
+        val (band, recurrence) = BANDS.firstOrNull { median in it.first } ?: return null
+        // Sin ritmo si la mitad de los huecos o más caen fuera de la franja de la mediana (con dos, tienen que caer los dos).
+        return recurrence.takeIf { gaps.count { it in band } * 2 > gaps.size }
     }
+
+    /** Las frecuencias del selector y la franja de días entre cargos que admite cada una. */
+    private val BANDS = listOf(
+        6L..8L to Recurrence(1, RecurrenceUnit.Week),
+        13L..16L to Recurrence(2, RecurrenceUnit.Week),
+        26L..35L to Recurrence.Monthly,
+        55L..66L to Recurrence(2),
+        84L..98L to Recurrence(3),
+        172L..193L to Recurrence(6),
+        350L..380L to Recurrence(1, RecurrenceUnit.Year),
+    )
 
     /**
      * Los pagos que crean los grupos elegidos, para [ImportMarks.plan]: uno por grupo, en su última fila. Los que ya

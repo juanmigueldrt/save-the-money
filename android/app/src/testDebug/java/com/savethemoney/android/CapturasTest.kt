@@ -15,6 +15,7 @@ class CapturasTest {
     fun withoutTheHookTheExtraIsIgnored() {
         assertNull(capturaPedida(false, 14))
         assertNull(capturaPedida(false, 33))
+        assertNull(capturaPedida(false, Route.ClaveIa.screen))
     }
 
     @Test
@@ -22,6 +23,8 @@ class CapturasTest {
         assertEquals(14, capturaPedida(true, 14))
         assertNull(capturaPedida(true, 0))
         assertNull(capturaPedida(true, SCREEN_COUNT + 1))
+        // ORC-518: la pantalla de la clave de Anthropic, con o sin los estados de la IA (--es ia …).
+        assertEquals(Route.ClaveIa.screen, capturaPedida(true, Route.ClaveIa.screen))
     }
 
     /** En release tiene que ir apagado; testReleaseUnitTest lo comprueba (pide la firma de release, como assembleRelease). */

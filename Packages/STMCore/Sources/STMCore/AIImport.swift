@@ -827,22 +827,28 @@ public enum AIProposal {
     }
 
     /// Cada cuánto se repiten unas fechas distintas: por la mediana (la menor de las dos del centro) de los días entre
-    /// una y la siguiente. Nil si no cae cerca de una frecuencia del selector.
+    /// una y la siguiente, si más de la mitad de esos huecos caen en su franja. Nil si no, o si no cae cerca de una
+    /// frecuencia del selector: entonces el pago va a «No lo tengo claro» (las fechas no siguen un ritmo fijo).
     public static func recurrence(_ days: [CalendarDay]) -> Recurrence? {
         let sorted = Array(Set(days)).sorted()
         guard sorted.count > 1 else { return nil }
         let gaps = zip(sorted, sorted.dropFirst()).map { $0.days(until: $1) }.sorted()
-        switch gaps[(gaps.count - 1) / 2] {
-        case 6...8: return Recurrence(every: 1, unit: .week)
-        case 13...16: return Recurrence(every: 2, unit: .week)
-        case 26...35: return .monthly
-        case 55...66: return Recurrence(every: 2, unit: .month)
-        case 84...98: return Recurrence(every: 3, unit: .month)
-        case 172...193: return Recurrence(every: 6, unit: .month)
-        case 350...380: return Recurrence(every: 1, unit: .year)
-        default: return nil
-        }
+        let median = gaps[(gaps.count - 1) / 2]
+        guard let match = recurrenceBands.first(where: { $0.band.contains(median) }) else { return nil }
+        // Sin ritmo si la mitad de los huecos o más caen fuera de la franja de la mediana (con dos, tienen que caer los dos).
+        return gaps.filter { match.band.contains($0) }.count * 2 > gaps.count ? match.recurrence : nil
     }
+
+    /// Las frecuencias del selector y la franja de días entre cargos que admite cada una.
+    private static let recurrenceBands: [(band: ClosedRange<Int>, recurrence: Recurrence)] = [
+        (6...8, Recurrence(every: 1, unit: .week)),
+        (13...16, Recurrence(every: 2, unit: .week)),
+        (26...35, .monthly),
+        (55...66, Recurrence(every: 2, unit: .month)),
+        (84...98, Recurrence(every: 3, unit: .month)),
+        (172...193, Recurrence(every: 6, unit: .month)),
+        (350...380, Recurrence(every: 1, unit: .year))
+    ]
 
     /// Los pagos que crean los grupos elegidos, para `CSVImportPayments.lines`: uno por grupo, en su última fila. Los que ya
     /// existen no crean nada.

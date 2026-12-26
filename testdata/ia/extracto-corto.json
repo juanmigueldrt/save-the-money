@@ -1,0 +1,276 @@
+{
+  "_source": "Extracto inventado de una cuenta corriente, de octubre a diciembre de 2026. La cuenta (ES91…, el IBAN de ejemplo del registro público) y la tarjeta (4111…, número de prueba) no son de nadie. «answer» es lo que contestaría la IA si acierta, con dos errores a propósito que la app tiene que tirar (una nómina y una fila que no existe). Lo leen AiCsvTest (Android) y la prueba de STMCore cuando se haga.",
+  "csv": "extracto-corto.csv",
+  "currency": "EUR",
+  "request": "Marca mis suscripciones, los recibos y los impuestos",
+  "existing": [
+    "Comunidad propietarios"
+  ],
+  "sent": {
+    "rows": 30,
+    "chunks": 1,
+    "never": [
+      "2100",
+      "0418",
+      "1332",
+      "4111",
+      "1.945",
+      "Saldo"
+    ],
+    "masked": [
+      "TRF [cuenta] ALQUILER",
+      "COMPRA TARJ [tarjeta] LIBRERIA"
+    ]
+  },
+  "answer": {
+    "entendida": true,
+    "filas": [
+      {
+        "fila": 2,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 3,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 4,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 5,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 6,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 8,
+        "tipo": "impuesto",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 9,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 10,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 13,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 14,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 15,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 16,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 17,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 19,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 20,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 23,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 24,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 25,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 26,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 27,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 28,
+        "tipo": "recurrente",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 29,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 12,
+        "tipo": "suscripcion",
+        "seguridad": "alta"
+      },
+      {
+        "fila": 99,
+        "tipo": "impuesto",
+        "seguridad": "baja"
+      }
+    ]
+  },
+  "discarded": 2,
+  "groups": [
+    {
+      "name": "COMUNIDAD PROPIETARIOS",
+      "lines": [
+        2,
+        13,
+        23
+      ],
+      "kind": "recurring",
+      "amount": 5500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": true,
+      "doubt": null
+    },
+    {
+      "name": "TRF ES91 2100 0418 4502 0005 1332 ALQUILER",
+      "lines": [
+        3,
+        14,
+        24
+      ],
+      "kind": "recurring",
+      "amount": 65000,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "SEGURO POLIZA 123",
+      "lines": [
+        4,
+        15,
+        25
+      ],
+      "kind": "recurring",
+      "amount": 2500,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "SEGURO POLIZA 456",
+      "lines": [
+        5,
+        16,
+        26
+      ],
+      "kind": "recurring",
+      "amount": 3210,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "SPOTIFY",
+      "lines": [
+        6,
+        17,
+        27
+      ],
+      "kind": "subscription",
+      "amount": 1099,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "IBI AYTO EJEMPLO",
+      "lines": [
+        8
+      ],
+      "kind": "tax",
+      "amount": 34560,
+      "recurrence": null,
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "LUZ ENERGIA FRA 5503",
+      "lines": [
+        9,
+        19,
+        28
+      ],
+      "kind": "recurring",
+      "amount": 4475,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    },
+    {
+      "name": "NETFLIX.COM 17/12",
+      "lines": [
+        10,
+        20,
+        29
+      ],
+      "kind": "subscription",
+      "amount": 1299,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "existing": false,
+      "doubt": null
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.RecurringKind
 
 /**
- * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–67).
+ * Las pantallas de la app con lo que necesitan para abrirse. [screen] es el número del diseño (01–68).
  *
  * Los argumentos son ids y enums, nunca filas, importes ni nombres: la pantalla busca la fila al pintarse, así ve siempre
  * lo último. Si el id ya no está (se borró o aún no ha cargado, p. ej. tras cerrar Android la app), la pantalla lo dice y
@@ -180,6 +180,9 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(holdingId)
     }
 
+    /** Tu clave de Anthropic, para la IA al importar (ORC-518). */
+    data object ClaveIa : Route(68)
+
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
 
@@ -187,7 +190,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 67
+        const val LAST = 68
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -261,6 +264,7 @@ sealed class Route(val screen: Int) {
                 65 -> BorrarCuenta
                 66 -> FormCategoria(a[0], a[1]!!.toBooleanStrict())
                 67 -> Comprar(a[0]!!)
+                68 -> ClaveIa
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

@@ -298,7 +298,7 @@ fun Ayuda(texto: String, icono: Icono? = null) = Row(Modifier.fillMaxWidth().pad
 
 /** Lo que conviene mirar antes de seguir. Con [error], en rojo. TalkBack lo lee al salir. */
 @Composable
-fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
+fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false, icono: Icono? = null) {
     val t = Stm.tokens
     val color = if (error) t.error else t.texto
     Row(
@@ -306,7 +306,7 @@ fun Alerta(titulo: String, detalle: String? = null, error: Boolean = false) {
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(10.dp),
     ) {
-        StmIcon(if (error) Iconos.circleAlert else Iconos.triangleAlert, color, size = 20.dp)
+        StmIcon(icono ?: if (error) Iconos.circleAlert else Iconos.triangleAlert, color, size = 20.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(titulo, style = StmType.cuerpoFuerte, color = color)
             if (detalle != null) Text(detalle, style = StmType.detalle, color = t.texto)
@@ -461,12 +461,23 @@ fun BoxScope.DialogoConfirmar(titulo: String, texto: String, accion: String, onD
 
 /** Vacío, sin resultados, con error o terminado: un dibujo, una frase y una acción, sin tarjeta. */
 @Composable
-fun EstadoPantalla(icono: Icono, frase: String, detalle: String, accion: String, iconoAccion: Icono? = null, error: Boolean = false, onClick: () -> Unit) = Column(
+fun EstadoPantalla(
+    icono: Icono,
+    frase: String,
+    detalle: String,
+    accion: String,
+    iconoAccion: Icono? = null,
+    error: Boolean = false,
+    /** Lo que va entre el texto y el botón (un aviso, por ejemplo). */
+    antesDeLaAccion: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) = Column(
     Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 72.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
 ) {
     Box(Modifier.size(112.dp).clip(StmShapes.completo).background(Stm.tokens.superficie), contentAlignment = Alignment.Center) { IconoGrande(icono, 72.dp) }
     Text(frase, Modifier.padding(top = 8.dp).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto, textAlign = TextAlign.Center)
     Text(detalle, Modifier.padding(bottom = 8.dp), style = StmType.cuerpo, color = Stm.tokens.texto2, textAlign = TextAlign.Center)
+    antesDeLaAccion?.let { Box(Modifier.padding(bottom = 8.dp)) { it() } }
     Boton(accion, onClick, tipo = if (error) TipoBoton.Contraste else TipoBoton.Primario, icono = iconoAccion)
 }
 

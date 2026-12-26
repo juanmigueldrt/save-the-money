@@ -1,6 +1,6 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore. Las pantallas de Android van en otro PR; las de iPhone y Mac están pendientes.
+Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes.
 
 Cada persona pone su propia clave de la API de Anthropic. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
@@ -43,6 +43,14 @@ Entre dos cifras, o dos caracteres de un IBAN, se admite como separador uno o do
 
 Una tira de 13 a 19 cifras con Luhn bueno es una tarjeta; cualquier otra, una cuenta. Se quedan sin tapar las fechas de los extremos de la tira y el importe del final («17.12.2026», «1.234.567,89»), si van separados del resto por un espacio. Tras la coma de un importe solo van una o dos cifras: con más, lo de detrás de la coma es otra tira y se tapa si llega a 10 («REF 24,[cuenta]»). Ante la duda se tapa: una fecha pegada a una cuenta sin espacio se tapa con ella. `ai_mask.json` recorre todos los separadores con una cuenta, una tarjeta y un IBAN, y comprueba que no queda ninguna tira de 10 cifras.
 
+### Cada cuánto se repite
+
+La frecuencia sale de los días entre una fecha y la siguiente (sin repetir fechas). Se toma la mediana de esos huecos (con un número par, la menor de las dos del centro) y se mira en qué franja cae: 6 a 8 días, cada semana; 13 a 16, cada dos semanas; 26 a 35, cada mes; 55 a 66, cada dos meses; 84 a 98, cada tres; 172 a 193, cada seis; 350 a 380, cada año.
+
+Solo hay frecuencia si más de la mitad de los huecos caen en esa franja; con dos huecos, tienen que caer los dos. Si no, las fechas no siguen un ritmo fijo: el pago va a «No lo tengo claro» (`irregular`), sin marcar. Así, 3/8, 21/9 y 28/9 (49 y 7 días) no son «cada semana», ni 7, 7, 30 y 30 días son nada. Un mes saltado con solo tres cargos (30 y 61 días) se pregunta. Con 30, 30 y 61 sigue siendo cada mes, y un cargo suelto a los 3 días entre cuatro mensuales, también.
+
+Si la persona quita filas de un pago, la frecuencia se vuelve a calcular con las que quedan. Si ya no se sostiene, el pago sigue como estaba y se pregunta (`PagoPropuesto.sin`).
+
 ### Recibos con números distintos
 
 Las filas se juntan por el concepto sin las palabras con cifras, para que «NETFLIX.COM 17/10» y «Netflix.com 17/11» sean el mismo pago. Pero «SEGURO POLIZA 123» y «SEGURO POLIZA 456» son dos pólizas, y juntarlas perdería una. Por eso, dentro de un mismo recibo se miran sus números: las palabras con cifras que no son fechas. Solo es fecha una con día y mes válidos, mes y un año de 1900 a 2099, o las dos cosas («12/10», «12/2026», «17.12.26»); «45/67» es un número.
@@ -70,13 +78,13 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 ### Tandas
 
-Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
+Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
 ### Errores
 
 | Respuesta | Fallo |
 | --- | --- |
-| 401 o 403 | Clave que no vale |
+| 401 o 403, o una clave con caracteres que no caben en una cabecera (no sale a la red) | Clave que no vale |
 | 402 | Sin saldo |
 | 429 con `enforced_spend_limit_reached` | Tope de gasto; no se reintenta |
 | 429, 5xx o 529 | Ocupado, con los segundos de `retry-after` si los hay |
@@ -86,8 +94,12 @@ Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una
 
 Fuentes: [errores](https://platform.claude.com/docs/en/api/errors) y [salida estructurada](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), leídas el 2026-12-26. Sin una clave real no se ha comprobado qué devuelve una cuenta sin saldo.
 
+## Diferencias con el diseño en Android
+
+- **TalkBack al llegar la propuesta.** El diseño dice que el foco va a «N pagos en M filas». En Android se anuncia ese título (región viva), pero el foco no se mueve. Llevar el foco con `FocusRequester` no lo movía para TalkBack, y además dejaba de anunciarse. Lo aceptó el coordinador el 2026-12-26.
+
 ## Pendiente
 
-- Pantallas de Android (otro PR).
-- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga estará en `docs/ia-al-importar-ios.md`, que se añade con el PR de Android.
-- Probar con una clave real los CSV inventados de `testdata/ia/`, que también se añaden con el PR de Android.
+- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
+- Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
+- El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.

@@ -1,0 +1,361 @@
+package com.savethemoney.android.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.savethemoney.android.data.AiProposal
+import com.savethemoney.android.data.CsvImportRow
+import com.savethemoney.android.data.CsvRowReview
+import com.savethemoney.android.data.FalloIa
+import com.savethemoney.android.data.ImportMark
+import com.savethemoney.android.data.ImportMarks
+import com.savethemoney.android.data.ImportPayment
+import com.savethemoney.android.data.ImportPaymentKind
+import com.savethemoney.android.data.ProposalGroup
+import com.savethemoney.android.data.Recurrence
+import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.SeriesPlan
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+
+/** Cómo va lo último que se ha pedido. Ninguno bloquea: la lista y «Importar» siguen ahí. */
+sealed interface EstadoIa {
+    data object Nada : EstadoIa
+
+    /** Esperando la respuesta: [tanda] de [tandas] (más de una si el archivo es largo). */
+    data class Pensando(val filas: Int, val tanda: Int = 0, val tandas: Int = 1) : EstadoIa
+
+    data class Fallo(val fallo: FalloIa) : EstadoIa
+
+    /** Ha entendido la petición, pero ninguna fila encaja. */
+    data object NoEncaja : EstadoIa
+
+    /** No ha entendido qué filas se buscan. */
+    data object NoEntendida : EstadoIa
+
+    /** Hay propuesta, pero algunas filas no se han podido mirar: [sinMirar], por [fallo]. */
+    data class Parcial(val sinMirar: List<Int>, val fallo: FalloIa?) : EstadoIa
+}
+
+/**
+ * Un pago de la propuesta con lo que ha decidido la persona. [tuyo]: lo ha cambiado o marcado ella, y una petición nueva
+ * no lo toca. [dudoso]: va en «No lo tengo claro» hasta que la persona dice qué es.
+ */
+data class PagoPropuesto(
+    val grupo: ProposalGroup,
+    val tipo: ImportPaymentKind = grupo.kind,
+    val frecuencia: Recurrence? = grupo.recurrence,
+    val marcado: Boolean = grupo.doubt == null && !grupo.existing,
+    val tuyo: Boolean = false,
+    val dudoso: Boolean = grupo.doubt != null,
+    /** La categoría puesta en su hoja y la que tenía cada fila antes, para devolverla al quitarlo o deshacer. */
+    val categoria: CategoriaPuesta? = null,
+) {
+    val id get() = grupo.id
+    val lineas get() = grupo.lines
+
+    /** Crea un pago al importar (si no, solo pone la categoría de impuestos o nada). */
+    val creaPago get() = marcado && !grupo.existing && frecuencia != null
+
+    /** Un impuesto de una vez: solo lleva la categoría. */
+    val impuestoSuelto get() = marcado && !grupo.existing && tipo == ImportPaymentKind.Tax && frecuencia == null
+
+    /** La frecuencia es una suposición de la app con una sola fila y la persona aún no la ha dicho. */
+    val preguntaFrecuencia get() = grupo.recurrenceGuessed && !tuyo
+
+    fun conTipo(nuevo: ImportPaymentKind) = copy(
+        tipo = nuevo,
+        // Solo un impuesto puede ser de una vez.
+        frecuencia = frecuencia ?: if (nuevo == ImportPaymentKind.Tax) null else Recurrence.Monthly,
+        tuyo = true,
+    )
+
+    fun conFrecuencia(nueva: Recurrence?) = copy(frecuencia = if (nueva == null && tipo != ImportPaymentKind.Tax) Recurrence.Monthly else nueva, tuyo = true)
+
+    /**
+     * Pone la categoría [id] a sus filas en [revision]. Devuelve el pago, que recuerda lo que había antes del primer
+     * cambio, y la revisión nueva.
+     */
+    fun conCategoria(id: String?, revision: CsvRowReview): Pair<PagoPropuesto, CsvRowReview> {
+        val antes = categoria?.let { it.antes to it.sinElegir }
+            ?: (revision.categories.filterKeys { it in lineas } to lineas.filter { it !in revision.categories }.toSet())
+        val pago = copy(categoria = CategoriaPuesta(id, antes.first, antes.second), tuyo = true)
+        return pago to revision.copy(categories = revision.categories + lineas.associateWith { id })
+    }
+
+    /** Sus filas vuelven a la categoría de antes de su hoja, salvo las que se hayan cambiado después a mano. */
+    fun devuelveCategoria(revision: CsvRowReview): CsvRowReview {
+        val c = categoria ?: return revision
+        var cats = revision.categories
+        for (l in lineas) {
+            if (l !in cats || cats[l] != c.id) continue
+            cats = if (l in c.sinElegir) cats - l else cats + (l to c.antes[l])
+        }
+        return revision.copy(categories = cats)
+    }
+
+    /** Vuelve a poner la categoría de su hoja en las filas que siguen como antes de ella. */
+    fun reponeCategoria(revision: CsvRowReview): CsvRowReview {
+        val c = categoria ?: return revision
+        var cats = revision.categories
+        for (l in lineas) {
+            val comoAntes = if (l in c.sinElegir) l !in cats else l in cats && cats[l] == c.antes[l]
+            if (comoAntes) cats = cats + (l to c.id)
+        }
+        return revision.copy(categories = cats)
+    }
+
+    /**
+     * Sin las filas de [fuera] (marcadas o quitadas a mano); nulo si no le queda ninguna. Lo que se ve es lo que se crea:
+     * el nombre y el importe pasan a ser los de la última fila que queda, y la frecuencia se vuelve a calcular con sus
+     * fechas (si la persona no la ha dicho). Si ya no se sostiene, se pregunta. [filas]: las del archivo, por línea.
+     */
+    fun sin(fuera: Set<Int>, filas: Map<Int, CsvImportRow>): PagoPropuesto? {
+        if (lineas.none { it in fuera }) return this
+        val quedan = lineas.filter { it !in fuera }
+        val ultima = filas[quedan.lastOrNull() ?: return null]?.draft ?: return null
+        val dias = quedan.mapNotNull { filas[it]?.draft?.bookedOn }.distinct()
+        val detectada = if (dias.size > 1) AiProposal.recurrence(dias) else null
+        val g = grupo.copy(
+            lines = quedan,
+            name = ImportMarks.seriesName(ultima.description),
+            amountMinor = -ultima.amountMinor,
+            recurrenceGuessed = detectada == null,
+            reason = grupo.reason.copy(dayOfMonth = dias.map { it.dayOfMonth }.distinct().singleOrNull()?.takeIf { dias.size > 1 }),
+        )
+        val nueva = when {
+            tuyo -> frecuencia
+            detectada != null -> detectada
+            // Un impuesto de una sola fila es de una vez; lo demás sigue como estaba y se pregunta.
+            tipo == ImportPaymentKind.Tax && dias.size == 1 -> null
+            else -> frecuencia ?: Recurrence.Monthly
+        }
+        return copy(grupo = g, frecuencia = nueva)
+    }
+}
+
+/** [id]: la categoría puesta en la hoja de un pago. [antes]: la elegida a mano antes en cada fila; [sinElegir]: las que no tenían. */
+data class CategoriaPuesta(val id: String?, val antes: Map<Int, String?>, val sinElegir: Set<Int>)
+
+/** La propuesta entera: los pagos, por orden de su primera fila. */
+data class Propuesta(val pagos: List<PagoPropuesto>) {
+    val creados get() = pagos.filter { it.creaPago }
+    val filasDePagos get() = creados.sumOf { it.lineas.size }
+    val impuestosSueltos get() = pagos.count { it.impuestoSuelto }
+    val lineas: Set<Int> get() = pagos.flatMap { it.lineas }.toSet()
+
+    /**
+     * Lo que crea cada fila al importar, para [com.savethemoney.android.data.ImportMarks.plan] y `drafts`: el pago va en
+     * la última fila de cada uno; las demás filas de un impuesto llevan solo su categoría.
+     */
+    fun pagosAlImportar(filas: List<CsvImportRow>? = null, marcas: Map<Int, ImportMark> = emptyMap()): Map<Int, ImportPayment> =
+        alImportar(filas, marcas).pagos
+
+    /**
+     * Lo que crea cada fila al importar [filas] (las que entran, ya revisadas) con [marcas]: el pago va en la última fila
+     * del pago que se importa como gasto y no es una compra con tarjeta. [AlImportar.sinFila]: los pagos que crearían uno
+     * y no tienen ninguna, para decirlo. Sin [filas], todas valen.
+     */
+    fun alImportar(filas: List<CsvImportRow>?, marcas: Map<Int, ImportMark>): AlImportar {
+        val vale = filas?.filter { (it.draft?.amountMinor ?: 0) < 0 }?.map { it.line }?.toSet()
+        val r = mutableMapOf<Int, ImportPayment>()
+        val sinFila = mutableListOf<PagoPropuesto>()
+        for (p in pagos) {
+            if (!p.marcado || p.grupo.existing) continue
+            val usables = p.lineas.filter { (vale == null || it in vale) && marcas[it] != ImportMark.Card }
+            if (p.tipo == ImportPaymentKind.Tax) usables.forEach { r[it] = ImportPayment(ImportPaymentKind.Tax, null) }
+            val ultima = usables.lastOrNull()
+            if (ultima == null) {
+                if (p.creaPago) sinFila += p
+                continue
+            }
+            r[ultima] = ImportPayment(p.tipo, p.frecuencia)
+        }
+        return AlImportar(r, sinFila)
+    }
+
+    fun cambia(id: String, cambio: (PagoPropuesto) -> PagoPropuesto) = copy(pagos = pagos.map { if (it.id == id) cambio(it) else it })
+
+    /**
+     * Red de seguridad al importar: los nombres de los pagos marcados que no se han creado ni salen en [plan] como
+     * omitidos (sin ninguna fila que lo lleve, o con un concepto del que no sale nombre). Ninguno se pierde sin decirlo.
+     */
+    fun sinCrear(al: AlImportar, filas: List<CsvImportRow>, plan: SeriesPlan): List<String> {
+        val creados = plan.created.map { ImportMarks.key(it.name) }.toSet()
+        val omitidas = plan.skipped.map { it.line }.toSet()
+        val porLinea = filas.associateBy { it.line }
+        val perdidos = creados(al).mapNotNull { (p, linea) ->
+            val k = porLinea[linea]?.draft?.let { ImportMarks.key(it.description) }.orEmpty()
+            if (linea in omitidas || (k.isNotEmpty() && k in creados)) null else p.grupo.name
+        }
+        return al.sinFila.map { it.grupo.name } + perdidos
+    }
+
+    /** Cada pago que crea uno al importar, con la fila que lo lleva. */
+    private fun creados(al: AlImportar) = pagos.filter { it.creaPago }.mapNotNull { p ->
+        p.lineas.lastOrNull { al.pagos[it]?.recurrence != null }?.let { p to it }
+    }
+}
+
+/** Un pago quitado de la propuesta y su [sitio] en ella. */
+data class Quitado(val pago: PagoPropuesto, val sitio: Int) {
+    val nombre get() = pago.grupo.name
+}
+
+/** Ver [Propuesta.alImportar]. */
+data class AlImportar(val pagos: Map<Int, ImportPayment>, val sinFila: List<PagoPropuesto>)
+
+/**
+ * Lo que se ha pedido a la IA en esta importación y lo que ha propuesto, con los cambios de la persona. Vive en
+ * [ImportacionCsv]: girar el móvil no borra lo escrito, la propuesta ni la petición en marcha. Nada se guarda hasta
+ * «Importar».
+ */
+class PeticionIa {
+    var texto by mutableStateOf("")
+    var estado by mutableStateOf<EstadoIa>(EstadoIa.Nada)
+        private set
+    var propuesta by mutableStateOf<Propuesta?>(null)
+        private set
+
+    /** «Pedir otra cosa»: vuelve la caja para escribir encima de la propuesta. */
+    var pidiendoOtra by mutableStateOf(false)
+
+    /** La propuesta que se acaba de deshacer, para «Recuperar». */
+    var deshecha by mutableStateOf<Propuesta?>(null)
+        private set
+
+    /** El pago que se acaba de quitar, para «Deshacer». */
+    var quitado by mutableStateOf<Quitado?>(null)
+        private set
+
+    private var trabajo: Job? = null
+
+    val pensando get() = estado is EstadoIa.Pensando
+
+    /**
+     * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
+     * respuesta llega igual. [cancela] la corta de verdad. Las filas de [aMano] (marcadas antes de pedirlo) y las de los
+     * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
+     * quitado mientras pensaba tampoco entra.
+     */
+    suspend fun pide(ia: IaModel, filas: List<CsvImportRow>, moneda: String, existentes: List<RecurringSeries>, aMano: () -> Set<Int>) {
+        if (pensando || texto.isBlank()) return
+        val peticion = texto
+        val validas = filas.filter { it.draft != null }
+        if (validas.isEmpty()) return
+        val antes = estado
+        estado = EstadoIa.Pensando(validas.size)
+        val pantalla = currentCoroutineContext().minusKey(Job)
+        val job = CoroutineScope(pantalla + SupervisorJob()).launch {
+            try {
+                val pedido = ia.pide(peticion, validas, moneda) { tanda, tandas ->
+                    estado = EstadoIa.Pensando(validas.size, tanda, tandas)
+                }
+                val respuesta = pedido.respuesta
+                if (respuesta == null) {
+                    estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                    return@launch
+                }
+                val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
+                val fuera = aMano() + tuyos.flatMap { it.lineas }
+                val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
+                when {
+                    // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
+                    grupos.isEmpty() && pedido.sinMirar.isNotEmpty() -> estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                    grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
+                    grupos.isEmpty() -> estado = EstadoIa.NoEncaja
+                    else -> {
+                        propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
+                        estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
+                        pidiendoOtra = false
+                        deshecha = null
+                        quitado = null
+                    }
+                }
+            } catch (e: CancellationException) {
+                // Cancelada: todo sigue como antes de pedirlo, también lo escrito.
+                estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+                throw e
+            }
+        }
+        trabajo = job
+        job.join()
+    }
+
+    /** Corta la petición en marcha. Lo escrito y la propuesta de antes se quedan. */
+    fun cancela() {
+        trabajo?.cancel()
+        trabajo = null
+    }
+
+    /**
+     * Las filas vuelven a como estaban antes de pedirlo, también su categoría (la que se haya cambiado después a mano se
+     * queda). «Recuperar» la trae otra vez. Devuelve la revisión nueva.
+     */
+    fun deshazTodo(revision: CsvRowReview): CsvRowReview {
+        val p = propuesta
+        deshecha = p
+        propuesta = null
+        quitado = null
+        estado = EstadoIa.Nada
+        return p?.pagos.orEmpty().fold(revision) { r, pago -> pago.devuelveCategoria(r) }
+    }
+
+    /** Trae la propuesta deshecha sin las filas marcadas o quitadas a mano entre medias ([aMano]). */
+    fun recupera(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
+        val p = deshecha ?: return revision
+        deshecha = null
+        val porLinea = filas.associateBy { it.line }
+        val pagos = p.pagos.mapNotNull { it.sin(aMano, porLinea) }
+        propuesta = Propuesta(pagos).takeIf { pagos.isNotEmpty() }
+        return pagos.fold(revision) { r, pago -> pago.reponeCategoria(r) }
+    }
+
+    fun cambia(id: String, cambio: (PagoPropuesto) -> PagoPropuesto) {
+        propuesta = propuesta?.cambia(id, cambio)
+    }
+
+    /**
+     * Quita un pago: sus filas se importan como movimientos normales, con la categoría de antes de su hoja. «Deshacer» lo
+     * vuelve a poner. Devuelve la revisión nueva.
+     */
+    fun quita(id: String, revision: CsvRowReview): CsvRowReview {
+        val p = propuesta ?: return revision
+        val i = p.pagos.indexOfFirst { it.id == id }
+        if (i < 0) return revision
+        val pago = p.pagos[i]
+        quitado = Quitado(pago, i)
+        propuesta = p.copy(pagos = p.pagos.filter { it.id != id }).takeIf { it.pagos.isNotEmpty() }
+        return pago.devuelveCategoria(revision)
+    }
+
+    /** Vuelve a poner el pago quitado en su sitio, sin tocar lo cambiado en los demás, y sin las filas marcadas a mano. */
+    fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
+        val q = quitado ?: return revision
+        quitado = null
+        val pago = q.pago.sin(aMano, filas.associateBy { it.line }) ?: return revision
+        val pagos = propuesta?.pagos.orEmpty().filter { it.id != pago.id }.toMutableList()
+        pagos.add(q.sitio.coerceAtMost(pagos.size), pago)
+        propuesta = Propuesta(pagos)
+        return pago.reponeCategoria(revision)
+    }
+
+    fun olvidaAvisos() {
+        deshecha = null
+        quitado = null
+    }
+
+    /** Con otras filas (otro archivo, separador o cuenta), lo pedido ya no vale. Lo escrito se queda. */
+    fun otrasFilas() {
+        cancela()
+        estado = EstadoIa.Nada
+        propuesta = null
+        pidiendoOtra = false
+        deshecha = null
+        quitado = null
+    }
+}

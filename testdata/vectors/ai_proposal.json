@@ -1,5 +1,5 @@
 {
-  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa así: primero se quitan los números que llevan todas sus filas (un año, un contrato); luego, el número que se repite en dos fechas o más separa recibos, y cada trozo vuelve a pasar por la regla; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber. Un pago existente del mismo recibo sin número (o con uno que vale para varios trozos): existingUnclear. Dos trozos con el mismo nombre de 60 caracteres y números distintos: nameClash aunque cuesten lo mismo. Solo es fecha una palabra con día y mes válidos, o mes y un año de 19xx o 20xx. existingName: con existingOtherNumber o existingUnclear, el nombre del pago que ya existe; si valen varios, el primero por la clave del nombre y luego por el nombre, comparando puntos de código («SEGURO HOGAR 800» antes que «Seguro hogar 900»).",
+  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas, solo si más de la mitad de esos huecos caen en la franja de la mediana (con dos huecos, los dos): 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa así: primero se quitan los números que llevan todas sus filas (un año, un contrato); luego, el número que se repite en dos fechas o más separa recibos, y cada trozo vuelve a pasar por la regla; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber. Un pago existente del mismo recibo sin número (o con uno que vale para varios trozos): existingUnclear. Dos trozos con el mismo nombre de 60 caracteres y números distintos: nameClash aunque cuesten lo mismo. Solo es fecha una palabra con día y mes válidos, o mes y un año de 19xx o 20xx. existingName: con existingOtherNumber o existingUnclear, el nombre del pago que ya existe; si valen varios, el primero por la clave del nombre y luego por el nombre, comparando puntos de código («SEGURO HOGAR 800» antes que «Seguro hogar 900»).",
   "rows": [
     {
       "line": 1,
@@ -406,6 +406,24 @@
       "day": "2026-10-24",
       "amount": -1300,
       "description": "POLIZA ROBO 45/99"
+    },
+    {
+      "line": 69,
+      "day": "2026-08-03",
+      "amount": -1800,
+      "description": "Peluquería"
+    },
+    {
+      "line": 70,
+      "day": "2026-09-21",
+      "amount": -1800,
+      "description": "Peluquería"
+    },
+    {
+      "line": 71,
+      "day": "2026-09-28",
+      "amount": -1800,
+      "description": "Peluquería"
     }
   ],
   "picks": [
@@ -746,6 +764,21 @@
     },
     {
       "line": 68,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 69,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 70,
+      "kind": "recurring",
+      "sure": true
+    },
+    {
+      "line": 71,
       "kind": "recurring",
       "sure": true
     }
@@ -1562,6 +1595,28 @@
       "sameAmount": true,
       "day": null,
       "existingName": null
+    },
+    {
+      "id": "peluqueria",
+      "kind": "recurring",
+      "lines": [
+        69,
+        70,
+        71
+      ],
+      "name": "Peluquería",
+      "amount": 1800,
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      },
+      "guessed": true,
+      "existing": false,
+      "doubt": "irregular",
+      "sameConcept": true,
+      "sameAmount": true,
+      "day": null,
+      "existingName": null
     }
   ],
   "payments": {
@@ -1813,6 +1868,13 @@
         "every": 1,
         "unit": "month"
       }
+    },
+    "71": {
+      "kind": "recurring",
+      "recurrence": {
+        "every": 1,
+        "unit": "month"
+      }
     }
   },
   "recurrences": [
@@ -1927,6 +1989,44 @@
         "2026-03-01",
         "2026-01-01",
         "2026-02-01"
+      ],
+      "expected": {
+        "every": 1,
+        "unit": "month"
+      }
+    },
+    {
+      "days": [
+        "2026-08-03",
+        "2026-09-21",
+        "2026-09-28"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-08",
+        "2026-01-15",
+        "2026-02-14",
+        "2026-03-16"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-31",
+        "2026-04-02"
+      ],
+      "expected": null
+    },
+    {
+      "days": [
+        "2026-01-01",
+        "2026-01-31",
+        "2026-03-02",
+        "2026-05-02"
       ],
       "expected": {
         "every": 1,

@@ -22,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import com.savethemoney.android.data.AppTheme
+import com.savethemoney.android.data.ClaveIa
+import com.savethemoney.android.data.TransporteKtor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -62,6 +64,7 @@ import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
 import com.savethemoney.android.ui.Bloqueo
+import com.savethemoney.android.ui.IaModel
 import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalDeshacer
 import com.savethemoney.android.ui.LocalSession
@@ -131,8 +134,8 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            // Tapa la app en recientes y no deja hacer capturas, sólo con el bloqueo activado.
-            val pantallaSegura = Bloqueo.app.activo
+            // Tapa la app en recientes y no deja hacer capturas con el bloqueo activado o con la clave de Anthropic en pantalla.
+            val pantallaSegura = Bloqueo.app.activo || session.ia.conClaveEnPantalla
             SideEffect {
                 if (pantallaSegura) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
@@ -281,6 +284,7 @@ class StmApp : android.app.Application() {
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
             },
+            ia = IaModel(ClaveIa.de(this), TransporteKtor()),
         ).also { session = it }
     }
 }
