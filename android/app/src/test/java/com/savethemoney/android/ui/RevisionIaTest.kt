@@ -120,7 +120,7 @@ class RevisionIaTest {
         e.deshazTodo()
         e.marca(3, ImportMark.Card)
         e.revision = e.revision.copy(skipped = setOf(4, 5))
-        e.recupera()
+        e.recupera(filas())
 
         assertEquals(listOf(listOf(2)), e.ia.propuesta!!.pagos.map { it.lineas })
     }
@@ -161,6 +161,57 @@ class RevisionIaTest {
         }
     }
 
+    @Test
+    fun sinSuUltimaFilaElPagoEnsenaYCreaElImporteYLaFrecuenciaDeLasQueQuedan() = runBlocking {
+        // Netflix sube de precio el último mes y se paga cada mes: 2 (17/10), 3 (17/11), 4 (17/12).
+        val filas = listOf(
+            fila(2, "NETFLIX.COM 17/10", 2),
+            fila(3, "NETFLIX.COM 17/11", 1),
+            fila(4, "NETFLIX.COM 17/12", 0, -1_499),
+        )
+        val ia = modelo()
+        ia.comprueba(clave)
+        val e = ImportacionCsv("cuenta", null)
+        e.ia.texto = "Marca mis suscripciones"
+        e.ia.pide(ia, filas, "EUR", emptyList()) { e.aMano }
+        assertEquals(1_499, e.ia.propuesta!!.pagos.single().grupo.amountMinor)
+
+        e.deshazTodo()
+        e.revision = e.revision.copy(skipped = setOf(4))
+        e.recupera(filas)
+
+        val pago = e.ia.propuesta!!.pagos.single()
+        assertEquals(listOf(2, 3), pago.lineas)
+        assertEquals("se ve el importe de la fila que queda", 1_299, pago.grupo.amountMinor)
+        assertEquals("NETFLIX.COM 17/11", pago.grupo.name)
+        assertEquals(Recurrence.Monthly, pago.frecuencia)
+        // Lo que se ve es lo que se crea.
+        val entran = CsvRowReview(skipped = setOf(4)).apply(filas)
+        val plan = ImportMarks.plan(entran, emptyMap(), emptyList(), "h", e.ia.propuesta!!.alImportar(entran, emptyMap()).pagos)
+        assertEquals(listOf(pago.grupo.name to pago.grupo.amountMinor), plan.created.map { it.name to it.amountMinor })
+
+        // Con una sola fila, la frecuencia ya no se sostiene: se pregunta.
+        e.deshazTodo()
+        e.revision = e.revision.copy(skipped = setOf(3, 4))
+        e.recupera(filas)
+        assertTrue(e.ia.propuesta!!.pagos.single().preguntaFrecuencia)
+    }
+
+    @Test
+    fun elAvisoDePagosSinCrearLlevaUnaLineaPorNombreYCuentaPagos() {
+        val hecho = Importado(
+            com.savethemoney.android.data.ImportResult(3, 0),
+            omitidos = listOf(
+                com.savethemoney.android.data.SkippedSeries(3, "Seguro del hogar", com.savethemoney.android.data.SkippedSeries.Reason.RepeatedInFile, "Seguro del hogar"),
+                com.savethemoney.android.data.SkippedSeries(4, "Seguro del hogar", com.savethemoney.android.data.SkippedSeries.Reason.RepeatedInFile, "Seguro del hogar"),
+                com.savethemoney.android.data.SkippedSeries(5, "Comunidad", com.savethemoney.android.data.SkippedSeries.Reason.AlreadyExists, "Comunidad"),
+            ),
+            sinCrear = listOf("***"),
+        )
+        assertEquals("el título cuenta pagos", 4, hecho.cuantosSinCrear)
+        assertEquals(3, hecho.lineasSinCrear.size)
+    }
+
     // 3. «Deshacer todo» y «Quitar» devuelven la categoría.
 
     @Test
@@ -176,14 +227,14 @@ class RevisionIaTest {
 
         revision = pet.quita(netflix.id, revision)
         assertEquals("cada fila vuelve a la suya", mapOf(3 to "manual"), revision.categories)
-        revision = pet.deshazQuitar(revision, emptySet())
+        revision = pet.deshazQuitar(revision, emptySet(), filas())
         assertEquals(mapOf(2 to "ocio", 3 to "ocio"), revision.categories)
 
         // Después de la hoja, la fila 2 se cambia a mano: «Deshacer todo» no la pisa.
         revision = revision.copy(categories = revision.categories + (2 to "comida"))
         revision = pet.deshazTodo(revision)
         assertEquals(mapOf(2 to "comida", 3 to "manual"), revision.categories)
-        revision = pet.recupera(revision, emptySet())
+        revision = pet.recupera(revision, emptySet(), filas())
         assertEquals("«Recuperar» la vuelve a poner donde no se ha tocado", mapOf(2 to "comida", 3 to "ocio"), revision.categories)
     }
 
@@ -197,7 +248,7 @@ class RevisionIaTest {
         // Con el aviso a la vista, se desmarca Spotify.
         pet.cambia(spotify.id) { it.copy(marcado = false, tuyo = true) }
 
-        pet.deshazQuitar(CsvRowReview(), emptySet())
+        pet.deshazQuitar(CsvRowReview(), emptySet(), filas())
 
         val pagos = pet.propuesta!!.pagos
         assertEquals(listOf(netflix.id, spotify.id), pagos.map { it.id })

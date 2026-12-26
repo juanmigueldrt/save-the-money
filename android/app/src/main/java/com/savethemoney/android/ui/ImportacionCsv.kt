@@ -86,16 +86,16 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
         revision = ia.deshazTodo(revision)
     }
 
-    fun recupera() {
-        revision = ia.recupera(revision, aMano)
+    fun recupera(filas: List<CsvImportRow>) {
+        revision = ia.recupera(revision, aMano, filas)
     }
 
     fun quitaPago(id: String) {
         revision = ia.quita(id, revision)
     }
 
-    fun deshazQuitar() {
-        revision = ia.deshazQuitar(revision, aMano)
+    fun deshazQuitar(filas: List<CsvImportRow>) {
+        revision = ia.deshazQuitar(revision, aMano, filas)
     }
 
     /** «Compra con tarjeta» cambia la fila de cuenta: con la importación empezada ya no se pone ni se quita. */
@@ -190,6 +190,16 @@ class Importado(
     /** Pagos marcados de la propuesta que no se han podido crear por otra razón ([Propuesta.sinCrear]). */
     val sinCrear: List<String> = emptyList(),
 ) {
+    /** Cuántos pagos no se han creado: el número del título del aviso. */
+    val cuantosSinCrear get() = omitidos.size + sinCrear.size
+
+    /**
+     * Las líneas del aviso de pagos sin crear, una por nombre: tres «Seguro del hogar» en el archivo dan una sola. Con
+     * [SkippedSeries.Reason.AlreadyExists], el nombre es el del pago que ya existe; sin razón, uno de [sinCrear].
+     */
+    val lineasSinCrear: List<Pair<SkippedSeries.Reason?, String>>
+        get() = (omitidos.map { it.reason to if (it.reason == SkippedSeries.Reason.AlreadyExists) it.takenBy else it.name } + sinCrear.map { null to it }).distinct()
+
     val fijos get() = creados.size
     val suscripciones get() = creados.count { it.kind == RecurringKind.Subscription }
     val deImpuestos get() = creados.count { it.kind != RecurringKind.Subscription && impuestos != null && it.categoryId == impuestos }

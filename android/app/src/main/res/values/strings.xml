@@ -2152,8 +2152,8 @@
     <string name="ia_pagos_creados_detalle">%1$s: %2$s.</string>
     <string name="ia_no_creado_existe">Ya tenías «%1$s» en Pagos.</string>
     <string name="ia_no_creado_repetido">Hay varios «%1$s» en el archivo: solo se ha creado el primero.</string>
-    <!-- Provisional: el diseño no tiene este caso (red de seguridad, ORC-518). Una línea del aviso de pagos sin crear. -->
-    <string name="ia_no_creado_sin_fila">Ninguna fila de «%1$s» entra como gasto.</string>
+    <!-- Provisional (ORC-518), pendiente del dueño: una línea del aviso de pagos sin crear cuando no hay fila que lo lleve o su concepto no da nombre. -->
+    <string name="ia_no_creado_sin_fila">No se ha podido crear «%1$s». Puedes añadirlo en Pagos.</string>
     <string name="ia_parar">Parar</string>
     <plurals name="ia_se_envian">
         <item quantity="one">Se envían la fecha, el concepto y el importe de la fila.</item>

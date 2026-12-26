@@ -248,10 +248,10 @@ fun Pantalla32(nav: Nav, accountId: String?) {
         },
         snackbar = e.error?.let { fallo -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(fallo) } } }
             ?: pet.quitado?.let { q ->
-                { AvisoIaConBoton(stringResource(R.string.ia_ya_no_es_un_pago, q.nombre), stringResource(R.string.comun_deshacer), e::deshazQuitar, pet::olvidaAvisos) }
+                { AvisoIaConBoton(stringResource(R.string.ia_ya_no_es_un_pago, q.nombre), stringResource(R.string.comun_deshacer), { e.deshazQuitar(filas) }, pet::olvidaAvisos) }
             }
             ?: pet.deshecha?.let {
-                { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), e::recupera, pet::olvidaAvisos) }
+                { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), { e.recupera(filas) }, pet::olvidaAvisos) }
             },
         overlay = if (preguntaPermiso && revisando) {
             {
@@ -365,13 +365,19 @@ private fun CsvImportado(nav: Nav, hecho: Importado, onOtro: () -> Unit) = StmSc
     val titulo = pluralStringResource(R.plurals.importar_csv_movimientos_importados, n, n)
     Column(Modifier.anuncia("$titulo. $detalle"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Los pagos que no se han creado, en un solo aviso encima de los botones: nunca se pierde uno sin decirlo.
-        val sinCrear = hecho.omitidos.map { o ->
-            if (o.reason == SkippedSeries.Reason.AlreadyExists) stringResource(R.string.ia_no_creado_existe, o.takenBy) else stringResource(R.string.ia_no_creado_repetido, o.name)
-        } + hecho.sinCrear.map { stringResource(R.string.ia_no_creado_sin_fila, it) }
-        val aviso: (@Composable () -> Unit)? = if (sinCrear.isEmpty()) {
+        // El título cuenta pagos; el detalle lleva una línea por nombre (tres «Seguro del hogar» dan una sola).
+        val sinCrear = hecho.lineasSinCrear.map { (razon, nombre) ->
+            when (razon) {
+                SkippedSeries.Reason.AlreadyExists -> stringResource(R.string.ia_no_creado_existe, nombre)
+                SkippedSeries.Reason.RepeatedInFile -> stringResource(R.string.ia_no_creado_repetido, nombre)
+                null -> stringResource(R.string.ia_no_creado_sin_fila, nombre)
+            }
+        }
+        val cuantos = hecho.cuantosSinCrear
+        val aviso: (@Composable () -> Unit)? = if (cuantos == 0) {
             null
         } else {
-            { Alerta(pluralStringResource(R.plurals.ia_pagos_sin_crear, sinCrear.size, sinCrear.size), sinCrear.joinToString("\n"), icono = Iconos.info) }
+            { Alerta(pluralStringResource(R.plurals.ia_pagos_sin_crear, cuantos, cuantos), sinCrear.joinToString("\n"), icono = Iconos.info) }
         }
         EstadoPantalla(Iconos.circleCheck, titulo, detalle, stringResource(R.string.movimientos_ver_movimientos), antesDeLaAccion = aviso) { nav.tab(Tab.Movimientos) }
         if (hecho.conIa && hecho.fijos > 0) Boton(stringResource(R.string.ia_ver_pagos), { nav.go(Route.PagosFijos) }, tipo = TipoBoton.Secundario)

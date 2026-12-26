@@ -109,11 +109,32 @@ data class PagoPropuesto(
         return revision.copy(categories = cats)
     }
 
-    /** Sin las filas de [fuera] (marcadas o quitadas a mano); nulo si no le queda ninguna. */
-    fun sin(fuera: Set<Int>): PagoPropuesto? {
+    /**
+     * Sin las filas de [fuera] (marcadas o quitadas a mano); nulo si no le queda ninguna. Lo que se ve es lo que se crea:
+     * el nombre y el importe pasan a ser los de la última fila que queda, y la frecuencia se vuelve a calcular con sus
+     * fechas (si la persona no la ha dicho). Si ya no se sostiene, se pregunta. [filas]: las del archivo, por línea.
+     */
+    fun sin(fuera: Set<Int>, filas: Map<Int, CsvImportRow>): PagoPropuesto? {
         if (lineas.none { it in fuera }) return this
         val quedan = lineas.filter { it !in fuera }
-        return if (quedan.isEmpty()) null else copy(grupo = grupo.copy(lines = quedan))
+        val ultima = filas[quedan.lastOrNull() ?: return null]?.draft ?: return null
+        val dias = quedan.mapNotNull { filas[it]?.draft?.bookedOn }.distinct()
+        val detectada = if (dias.size > 1) AiProposal.recurrence(dias) else null
+        val g = grupo.copy(
+            lines = quedan,
+            name = ImportMarks.seriesName(ultima.description),
+            amountMinor = -ultima.amountMinor,
+            recurrenceGuessed = detectada == null,
+            reason = grupo.reason.copy(dayOfMonth = dias.map { it.dayOfMonth }.distinct().singleOrNull()?.takeIf { dias.size > 1 }),
+        )
+        val nueva = when {
+            tuyo -> frecuencia
+            detectada != null -> detectada
+            // Un impuesto de una sola fila es de una vez; lo demás sigue como estaba y se pregunta.
+            tipo == ImportPaymentKind.Tax && dias.size == 1 -> null
+            else -> frecuencia ?: Recurrence.Monthly
+        }
+        return copy(grupo = g, frecuencia = nueva)
     }
 }
 
@@ -285,10 +306,11 @@ class PeticionIa {
     }
 
     /** Trae la propuesta deshecha sin las filas marcadas o quitadas a mano entre medias ([aMano]). */
-    fun recupera(revision: CsvRowReview, aMano: Set<Int>): CsvRowReview {
+    fun recupera(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
         val p = deshecha ?: return revision
         deshecha = null
-        val pagos = p.pagos.mapNotNull { it.sin(aMano) }
+        val porLinea = filas.associateBy { it.line }
+        val pagos = p.pagos.mapNotNull { it.sin(aMano, porLinea) }
         propuesta = Propuesta(pagos).takeIf { pagos.isNotEmpty() }
         return pagos.fold(revision) { r, pago -> pago.reponeCategoria(r) }
     }
@@ -312,10 +334,10 @@ class PeticionIa {
     }
 
     /** Vuelve a poner el pago quitado en su sitio, sin tocar lo cambiado en los demás, y sin las filas marcadas a mano. */
-    fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>): CsvRowReview {
+    fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
         val q = quitado ?: return revision
         quitado = null
-        val pago = q.pago.sin(aMano) ?: return revision
+        val pago = q.pago.sin(aMano, filas.associateBy { it.line }) ?: return revision
         val pagos = propuesta?.pagos.orEmpty().filter { it.id != pago.id }.toMutableList()
         pagos.add(q.sitio.coerceAtMost(pagos.size), pago)
         propuesta = Propuesta(pagos)
