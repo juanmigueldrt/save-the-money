@@ -2329,7 +2329,7 @@
     "El día de cobro tiene que estar entre 1 y 31." : {
 
     },
-    "El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto, y si llega antes por CSV se empareja solo." : {
+    "El día del cargo aparece en Movimientos para confirmarlo con el importe real. Hasta entonces no cuenta en saldos ni presupuesto. Si llega antes por CSV y está claro que es este pago, se empareja solo." : {
 
     },
     "El día del cargo va del 1 al 28." : {

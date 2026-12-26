@@ -502,6 +502,38 @@ final class PagosTests: XCTestCase {
         return paid
     }
 
+    private func pago(_ nombre: String, _ line: UInt = #line) throws -> ScheduledPayment {
+        try XCTUnwrap(delMes.first { $0.series.trimmedName == nombre }, line: line)
+    }
+
+    /// ORC-456: dos pagos del mismo importe y «Deshacer» a medias en uno. Al volver la red, su movimiento no paga al otro, que está
+    /// a menos de cinco días. «Cuota» no nombra a ningún pago, así que solo lo para el apartado, no la regla de las palabras.
+    func testDeshacerAMediasNoPagaOtroDelMismoImporte() async throws {
+        try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
+        XCTAssertEqual(try pago("Dentista").status, .overdue)
+        _ = try await deshazAMedias(try pago("Cuota"))
+        await planning.syncCharges(movements: try await movimientos())
+        XCTAssertEqual(try pago("Dentista").status, .overdue, "Dentista no sale pagado sin estarlo")
+
+        let otraVez = await marca(try pago("Cuota"))
+        let hay = try await movimientos()
+        XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id], "queda un solo movimiento")
+        XCTAssertEqual(saldo, -6_420)
+        XCTAssertEqual(try pago("Dentista").status, .overdue)
+    }
+
+    /// ORC-456: con «Cuota» a medio deshacer, Dentista se empareja con un movimiento suyo, aunque esté más lejos que el apartado.
+    func testConUnPagoAMedioDeshacerElOtroSeEmparejaConElSuyo() async throws {
+        try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
+        _ = try await deshazAMedias(try pago("Cuota"))
+        let suyo = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(12, 14), amount: Money(minor: -6_420),
+                                                                description: "Clínica", importHash: "huella"), in: casa.id)
+        await planning.syncCharges(movements: try await movimientos())
+        XCTAssertEqual(try pago("Dentista").status, .paid)
+        XCTAssertEqual(try pago("Dentista").charge?.transactionId, suyo.id)
+        XCTAssertNotEqual(try pago("Cuota").status, .paid)
+    }
+
     /// «Deshacer» a medias, y entretanto lo paga otro dispositivo: repetirlo no toca ese otro pago.
     func testRepetirDeshacerNoSueltaElPagoDeOtroDispositivo() async throws {
         try await prepara(serie("Luz", dia(12, 30)))
