@@ -94,7 +94,7 @@ final class PanelCardDataTests: XCTestCase {
         return Hogar(backend: backend, finance: FinanceModel(household: home, service: backend),
                      budgets: BudgetModel(household: home, service: backend, today: { hoy }),
                      cards: CreditCardModel(household: home, service: backend, finance: backend, today: { hoy }),
-                     investments: InvestmentModel(household: home, service: backend, households: backend, today: { hoy }), account: account)
+                     investments: InvestmentModel(household: home, service: backend, today: { hoy }), account: account)
     }
 
     private func apunta(_ hogar: Hogar, _ minor: Int, _ kind: CategoryKind, _ group: BudgetGroup? = nil, account: Account? = nil) async throws {

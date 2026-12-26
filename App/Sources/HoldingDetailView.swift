@@ -115,7 +115,7 @@ struct HoldingDetailView: View {
             if position.quantity > 0 {
                 Grid(alignment: .leading, horizontalSpacing: Spacing.s16, verticalSpacing: Spacing.s16) {
                     GridRow {
-                        figure(String(localized: "Participaciones"), InvestmentText.quantity(position.quantity))
+                        figure(String(localized: "Participaciones"), InvestmentText.shownQuantity(position.quantity))
                         figure(String(localized: "Precio medio"), InvestmentText.price(position.averagePrice, currency: position.holding.currency))
                     }
                     GridRow {
@@ -155,7 +155,7 @@ struct HoldingDetailView: View {
             ForEach(list) { trade in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(trade.side.title) · \(InvestmentText.quantity(trade.quantity)) a \(InvestmentText.price(trade.price, currency: holding.currency))")
+                        Text("\(trade.side.title) · \(InvestmentText.shownQuantity(trade.quantity)) a \(InvestmentText.price(trade.price, currency: holding.currency))")
                             .font(Typography.subheadline)
                             .foregroundStyle(Palette.label)
                             .lineLimit(1)
