@@ -87,6 +87,8 @@ class ClienteIa(private val transporte: TransporteIa) {
      * una fracción de céntimo). Nulo con el [FalloIa] si no se ha podido saber: sin red o Anthropic ocupado.
      */
     suspend fun comprueba(clave: String): Pair<Comprobacion?, FalloIa?> {
+        // Comillas tipográficas, tildes o un salto en medio: OkHttp no la mandaría y saldría «sin conexión».
+        if (!valeEnCabecera(clave)) return Comprobacion.Mala to null
         val cuerpo = buildJsonObject {
             put("model", AiRequest.MODEL)
             put("max_tokens", 1)
@@ -117,21 +119,25 @@ class ClienteIa(private val transporte: TransporteIa) {
         maxFilas: Int = AiRequest.MAX_ROWS,
         avance: (Int, Int) -> Unit = { _, _ -> },
     ): Pedido {
+        if (!valeEnCabecera(clave)) return Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), filas.filter { it.draft != null }.map { it.line })
         val tandas = AiRequest.chunks(filas, maxFilas)
         val respuestas = mutableListOf<AiAnswer>()
         val sinMirar = mutableListOf<Int>()
         var primerFallo: FalloIa? = null
+        var parar = false
         for ((i, tanda) in tandas.withIndex()) {
             avance(i, tandas.size)
-            if (primerFallo?.let(::para) == true) {
+            if (parar) {
                 sinMirar += tanda.map { it.line }
                 continue
             }
             val enviadas = tanda.associate { it.line to it.draft!!.amountMinor }
             val resultado = tanda(clave, AiRequest.body(peticion, tanda, moneda).toString(), enviadas)
             resultado.onSuccess { respuestas += it }.onFailure {
-                primerFallo = primerFallo ?: (it as FalloComoExcepcion).fallo
-                sinMirar += tanda.map { f -> f.line }
+                val f = it as FalloComoExcepcion
+                primerFallo = primerFallo ?: f.fallo
+                parar = f.parar || para(f.fallo)
+                sinMirar += tanda.map { l -> l.line }
             }
         }
         avance(tandas.size, tandas.size)
@@ -144,7 +150,9 @@ class ClienteIa(private val transporte: TransporteIa) {
 
     private suspend fun tanda(clave: String, cuerpo: String, enviadas: Map<Int, Long>): Result<AiAnswer> {
         val r = llama(clave, cuerpo).getOrElse { return Result.failure(it) }
-        if (r.estado !in 200..299) return falla(FalloIa.DeLaApi(AiResponse.failure(r.estado, r.cuerpo, r.retryAfter)))
+        // Tras un 429 (demasiadas peticiones), lanzar las siguientes seguidas solo traería más 429: se para y sus filas
+        // quedan sin mirar. Con un 529 o un 5xx suelto se sigue con las demás.
+        if (r.estado !in 200..299) return falla(FalloIa.DeLaApi(AiResponse.failure(r.estado, r.cuerpo, r.retryAfter)), parar = r.estado == 429)
         val texto = AiResponse.text(r.cuerpo).getOrElse { return falla(FalloIa.DeLaApi((it as AiFailureException).failure)) }
         return AiResponse.answer(texto, enviadas).fold({ Result.success(it) }) { falla(FalloIa.DeLaApi((it as AiFailureException).failure)) }
     }
@@ -158,8 +166,13 @@ class ClienteIa(private val transporte: TransporteIa) {
         falla(FalloIa.SinConexion)
     }
 
-    private fun <T> falla(fallo: FalloIa): Result<T> = Result.failure(FalloComoExcepcion(fallo))
+    private fun <T> falla(fallo: FalloIa, parar: Boolean = false): Result<T> = Result.failure(FalloComoExcepcion(fallo, parar))
 
     /** Un [FalloIa] dentro de un `Result`. Sin mensaje ni causa: nada que pueda acabar en un registro. */
-    private class FalloComoExcepcion(val fallo: FalloIa) : Exception(null, null, false, false)
+    private class FalloComoExcepcion(val fallo: FalloIa, val parar: Boolean) : Exception(null, null, false, false)
+
+    companion object {
+        /** Una clave que se puede mandar en la cabecera `x-api-key`: solo ASCII visible, sin espacios. */
+        fun valeEnCabecera(clave: String) = clave.isNotEmpty() && clave.all { it.code in 0x21..0x7E }
+    }
 }

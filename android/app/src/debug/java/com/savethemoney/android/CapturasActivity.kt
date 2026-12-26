@@ -1,6 +1,7 @@
 package com.savethemoney.android
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -32,6 +33,7 @@ import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.CardPaymentMode
 import com.savethemoney.android.data.CategoryKind
+import com.savethemoney.android.data.ClaveIa
 import com.savethemoney.android.data.CreditCardTerms
 import com.savethemoney.android.data.CreditScore
 import com.savethemoney.android.data.CsvImporter
@@ -67,10 +69,14 @@ import com.savethemoney.android.ui.theme.StmTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Solo depuración: abre la pantalla N del diseño con datos de muestra, para tools/capturar.sh.
@@ -85,6 +91,7 @@ class CapturasActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val pantalla = capturaPedida(BuildConfig.CAPTURAS, intent.getIntExtra("pantalla", 0))
         iaCapturas = intent.getStringExtra("ia")
+        if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
         if (pantalla == null) {
             finish()
             return
@@ -113,13 +120,27 @@ internal val CAPTURE_DAY: LocalDate = LocalDate.of(2026, 11, 5)
 /** Una por proceso, como la de StmApp; tools/capturar.sh cierra la app antes de cada pantalla. */
 private val sesionCapturas by lazy { sesionDeMuestra() }
 
-internal fun sesionDeMuestra() = Session(InMemoryBackend(), InMemoryFinance(), isDemo = true, today = { CAPTURE_DAY }, ia = IaModel.enMemoria(transporteCapturas()))
+internal fun sesionDeMuestra() = Session(
+    InMemoryBackend(), InMemoryFinance(), isDemo = true, today = { CAPTURE_DAY },
+    ia = claveCapturas?.let { IaModel(it, transporteCapturas()) } ?: IaModel.enMemoria(transporteCapturas()),
+)
+
+/** Con `--ez claveReal true`, la clave se guarda cifrada como en la app (para ver que se borra al salir). */
+private var claveCapturas: ClaveIa? = null
+
+/** Girar recrea la actividad: lo de muestra se prepara una vez por proceso, como la sesión. */
+private var preparada = false
 
 @Composable
 private fun Capturas(pantalla: Int) {
     val session = LocalSession.current
     var nav by remember { mutableStateOf<Nav?>(null) }
     LaunchedEffect(Unit) {
+        if (preparada) {
+            nav = Nav(if (pantalla == 32) Route.ImportarCsv() else rutaSinArgumentos(pantalla))
+            return@LaunchedEffect
+        }
+        preparada = true
         seedSample(session)
         session.start()
         session.finance?.let { prepararIa(session, it, pantalla) }
@@ -244,7 +265,8 @@ internal suspend fun seedSample(session: Session) {
 /**
  * Estado de la IA para las capturas de ORC-518 (`--es ia …`). Con la pantalla 68: `guardada` o `sin-saldo`. Con la 32,
  * la importación de [CSV_DE_MUESTRA] revisando sus filas: `caja`, `pensando`, `propuesta`, `clave-mala` u `ocupado`.
- * Sin el extra, como antes: sin clave.
+ * Sin el extra, como antes: sin clave. Para probar a mano, con la caja escrita y sin pedir aún: `lento` (contesta a los
+ * 30 s), `sin-red` (no llega) y `largo` ([CSV_LARGO], la segunda tanda falla).
  */
 internal var iaCapturas: String? = null
 
@@ -275,16 +297,38 @@ internal val CSV_DE_MUESTRA =
     28/10/2026;NOMINA EJEMPLO SL;2.150,00
     """.trimIndent()
 
+private val DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+/** 320 filas inventadas: tres tandas. */
+internal val CSV_LARGO: String = buildString {
+    append("Fecha;Concepto;Importe\n")
+    var dia = LocalDate.of(2026, 1, 1)
+    var n = 0
+    while (n < 320) {
+        if (dia.dayOfMonth == 5) append("${dia.format(DIA)};SPOTIFY;-10,99\n").also { n++ }
+        append("${dia.format(DIA)};Tienda ${'A' + n % 26} ${n % 7};-${3 + n % 40},${10 + n % 89}\n")
+        n++
+        dia = dia.plusDays(1)
+    }
+}
+
+/** Cuántas tandas se han pedido en este proceso. Va a logcat solo el número, para ver que girar no repite la petición. */
+private val tandasPedidas = AtomicInteger()
+
 /** Anthropic de mentira: acepta la clave y marca las filas por su concepto, o falla como pida [iaCapturas]. */
 private fun transporteCapturas() = TransporteIa { _, cuerpo ->
     val comprobar = cuerpo.contains("\"max_tokens\":1,")
+    val tanda = if (comprobar) 0 else tandasPedidas.incrementAndGet().also { Log.i("CapturasIa", "tanda pedida $it") }
     when {
         iaCapturas == "sin-saldo" -> RespuestaHttp(402, "{}")
         comprobar -> RespuestaHttp(200, "{}")
         iaCapturas == "pensando" -> awaitCancellation()
+        iaCapturas == "sin-red" -> throw IOException()
+        iaCapturas == "largo" && tanda == 2 -> RespuestaHttp(500, "{}")
         iaCapturas == "clave-mala" -> RespuestaHttp(401, "{}")
         iaCapturas == "ocupado" -> RespuestaHttp(529, "{}", "30")
         else -> {
+            if (iaCapturas == "lento") delay(30_000)
             val filas = Regex("\\{\\\\\"fila\\\\\":(\\d+),.*?\\\\\"concepto\\\\\":\\\\\"(.*?)\\\\\"").findAll(cuerpo).mapNotNull { m ->
                 val concepto = m.groupValues[2]
                 val (tipo, seguridad) = when {
@@ -305,23 +349,24 @@ private fun transporteCapturas() = TransporteIa { _, cuerpo ->
 /** Deja la clave y la importación como pide [iaCapturas]. La petición en marcha («pensando») no se espera. */
 private suspend fun prepararIa(session: Session, finance: FinanceModel, pantalla: Int) {
     val estado = iaCapturas ?: return
-    session.ia.comprueba(CLAVE_DE_MUESTRA)
+    if (estado != "sin-clave") session.ia.comprueba(CLAVE_DE_MUESTRA)
     if (pantalla != 32) return
+    val texto = if (estado == "largo") CSV_LARGO else CSV_DE_MUESTRA
     session.ia.cambiaPermiso(true)
     val cuenta = finance.activeAccounts.first().id
-    val tabla = CsvTable.parse(CSV_DE_MUESTRA)
+    val tabla = CsvTable.parse(texto)
     val mapeo = CsvMapping.detect(tabla)!!
     val e = ImportacionCsv(cuenta, null).apply {
-        textoCsv = CSV_DE_MUESTRA
-        nombre = "extracto-octubre.csv"
+        textoCsv = texto
+        nombre = if (estado == "largo") "extracto-anual.csv" else "extracto-octubre.csv"
         this.tabla = tabla
         this.mapeo = mapeo
         revisando = true
         ia.texto = "Marca mis suscripciones, los recibos y los impuestos"
     }
     finance.importacion = e
-    if (estado == "caja") return
+    if (estado in setOf("caja", "lento", "sin-red", "largo")) return
     val filas = CsvImporter.rows(tabla, mapeo, cuenta)
-    val pide: suspend () -> Unit = { e.ia.pide(session.ia, filas, "EUR", finance.planning.series, emptySet()) }
+    val pide: suspend () -> Unit = { e.ia.pide(session.ia, filas, "EUR", finance.planning.series) { emptySet() } }
     if (estado == "pensando") CoroutineScope(Dispatchers.Main).launch { pide() } else pide()
 }

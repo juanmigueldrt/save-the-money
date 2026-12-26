@@ -5,12 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.savethemoney.android.data.AiProposal
 import com.savethemoney.android.data.CsvImportRow
+import com.savethemoney.android.data.CsvRowReview
 import com.savethemoney.android.data.FalloIa
+import com.savethemoney.android.data.ImportMark
+import com.savethemoney.android.data.ImportMarks
 import com.savethemoney.android.data.ImportPayment
 import com.savethemoney.android.data.ImportPaymentKind
 import com.savethemoney.android.data.ProposalGroup
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurringSeries
+import com.savethemoney.android.data.SeriesPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -48,6 +52,8 @@ data class PagoPropuesto(
     val marcado: Boolean = grupo.doubt == null && !grupo.existing,
     val tuyo: Boolean = false,
     val dudoso: Boolean = grupo.doubt != null,
+    /** La categoría puesta en su hoja y la que tenía cada fila antes, para devolverla al quitarlo o deshacer. */
+    val categoria: CategoriaPuesta? = null,
 ) {
     val id get() = grupo.id
     val lineas get() = grupo.lines
@@ -69,7 +75,50 @@ data class PagoPropuesto(
     )
 
     fun conFrecuencia(nueva: Recurrence?) = copy(frecuencia = if (nueva == null && tipo != ImportPaymentKind.Tax) Recurrence.Monthly else nueva, tuyo = true)
+
+    /**
+     * Pone la categoría [id] a sus filas en [revision]. Devuelve el pago, que recuerda lo que había antes del primer
+     * cambio, y la revisión nueva.
+     */
+    fun conCategoria(id: String?, revision: CsvRowReview): Pair<PagoPropuesto, CsvRowReview> {
+        val antes = categoria?.let { it.antes to it.sinElegir }
+            ?: (revision.categories.filterKeys { it in lineas } to lineas.filter { it !in revision.categories }.toSet())
+        val pago = copy(categoria = CategoriaPuesta(id, antes.first, antes.second), tuyo = true)
+        return pago to revision.copy(categories = revision.categories + lineas.associateWith { id })
+    }
+
+    /** Sus filas vuelven a la categoría de antes de su hoja, salvo las que se hayan cambiado después a mano. */
+    fun devuelveCategoria(revision: CsvRowReview): CsvRowReview {
+        val c = categoria ?: return revision
+        var cats = revision.categories
+        for (l in lineas) {
+            if (l !in cats || cats[l] != c.id) continue
+            cats = if (l in c.sinElegir) cats - l else cats + (l to c.antes[l])
+        }
+        return revision.copy(categories = cats)
+    }
+
+    /** Vuelve a poner la categoría de su hoja en las filas que siguen como antes de ella. */
+    fun reponeCategoria(revision: CsvRowReview): CsvRowReview {
+        val c = categoria ?: return revision
+        var cats = revision.categories
+        for (l in lineas) {
+            val comoAntes = if (l in c.sinElegir) l !in cats else l in cats && cats[l] == c.antes[l]
+            if (comoAntes) cats = cats + (l to c.id)
+        }
+        return revision.copy(categories = cats)
+    }
+
+    /** Sin las filas de [fuera] (marcadas o quitadas a mano); nulo si no le queda ninguna. */
+    fun sin(fuera: Set<Int>): PagoPropuesto? {
+        if (lineas.none { it in fuera }) return this
+        val quedan = lineas.filter { it !in fuera }
+        return if (quedan.isEmpty()) null else copy(grupo = grupo.copy(lines = quedan))
+    }
 }
+
+/** [id]: la categoría puesta en la hoja de un pago. [antes]: la elegida a mano antes en cada fila; [sinElegir]: las que no tenían. */
+data class CategoriaPuesta(val id: String?, val antes: Map<Int, String?>, val sinElegir: Set<Int>)
 
 /** La propuesta entera: los pagos, por orden de su primera fila. */
 data class Propuesta(val pagos: List<PagoPropuesto>) {
@@ -82,18 +131,62 @@ data class Propuesta(val pagos: List<PagoPropuesto>) {
      * Lo que crea cada fila al importar, para [com.savethemoney.android.data.ImportMarks.plan] y `drafts`: el pago va en
      * la última fila de cada uno; las demás filas de un impuesto llevan solo su categoría.
      */
-    fun pagosAlImportar(): Map<Int, ImportPayment> {
+    fun pagosAlImportar(filas: List<CsvImportRow>? = null, marcas: Map<Int, ImportMark> = emptyMap()): Map<Int, ImportPayment> =
+        alImportar(filas, marcas).pagos
+
+    /**
+     * Lo que crea cada fila al importar [filas] (las que entran, ya revisadas) con [marcas]: el pago va en la última fila
+     * del pago que se importa como gasto y no es una compra con tarjeta. [AlImportar.sinFila]: los pagos que crearían uno
+     * y no tienen ninguna, para decirlo. Sin [filas], todas valen.
+     */
+    fun alImportar(filas: List<CsvImportRow>?, marcas: Map<Int, ImportMark>): AlImportar {
+        val vale = filas?.filter { (it.draft?.amountMinor ?: 0) < 0 }?.map { it.line }?.toSet()
         val r = mutableMapOf<Int, ImportPayment>()
+        val sinFila = mutableListOf<PagoPropuesto>()
         for (p in pagos) {
             if (!p.marcado || p.grupo.existing) continue
-            if (p.tipo == ImportPaymentKind.Tax) p.lineas.forEach { r[it] = ImportPayment(ImportPaymentKind.Tax, null) }
-            r[p.lineas.last()] = ImportPayment(p.tipo, p.frecuencia)
+            val usables = p.lineas.filter { (vale == null || it in vale) && marcas[it] != ImportMark.Card }
+            if (p.tipo == ImportPaymentKind.Tax) usables.forEach { r[it] = ImportPayment(ImportPaymentKind.Tax, null) }
+            val ultima = usables.lastOrNull()
+            if (ultima == null) {
+                if (p.creaPago) sinFila += p
+                continue
+            }
+            r[ultima] = ImportPayment(p.tipo, p.frecuencia)
         }
-        return r
+        return AlImportar(r, sinFila)
     }
 
     fun cambia(id: String, cambio: (PagoPropuesto) -> PagoPropuesto) = copy(pagos = pagos.map { if (it.id == id) cambio(it) else it })
+
+    /**
+     * Red de seguridad al importar: los nombres de los pagos marcados que no se han creado ni salen en [plan] como
+     * omitidos (sin ninguna fila que lo lleve, o con un concepto del que no sale nombre). Ninguno se pierde sin decirlo.
+     */
+    fun sinCrear(al: AlImportar, filas: List<CsvImportRow>, plan: SeriesPlan): List<String> {
+        val creados = plan.created.map { ImportMarks.key(it.name) }.toSet()
+        val omitidas = plan.skipped.map { it.line }.toSet()
+        val porLinea = filas.associateBy { it.line }
+        val perdidos = creados(al).mapNotNull { (p, linea) ->
+            val k = porLinea[linea]?.draft?.let { ImportMarks.key(it.description) }.orEmpty()
+            if (linea in omitidas || (k.isNotEmpty() && k in creados)) null else p.grupo.name
+        }
+        return al.sinFila.map { it.grupo.name } + perdidos
+    }
+
+    /** Cada pago que crea uno al importar, con la fila que lo lleva. */
+    private fun creados(al: AlImportar) = pagos.filter { it.creaPago }.mapNotNull { p ->
+        p.lineas.lastOrNull { al.pagos[it]?.recurrence != null }?.let { p to it }
+    }
 }
+
+/** Un pago quitado de la propuesta y su [sitio] en ella. */
+data class Quitado(val pago: PagoPropuesto, val sitio: Int) {
+    val nombre get() = pago.grupo.name
+}
+
+/** Ver [Propuesta.alImportar]. */
+data class AlImportar(val pagos: Map<Int, ImportPayment>, val sinFila: List<PagoPropuesto>)
 
 /**
  * Lo que se ha pedido a la IA en esta importación y lo que ha propuesto, con los cambios de la persona. Vive en
@@ -114,8 +207,8 @@ class PeticionIa {
     var deshecha by mutableStateOf<Propuesta?>(null)
         private set
 
-    /** El pago que se acaba de quitar y la propuesta de antes, para «Deshacer». */
-    var quitado by mutableStateOf<Pair<String, Propuesta>?>(null)
+    /** El pago que se acaba de quitar, para «Deshacer». */
+    var quitado by mutableStateOf<Quitado?>(null)
         private set
 
     private var trabajo: Job? = null
@@ -125,9 +218,10 @@ class PeticionIa {
     /**
      * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
      * respuesta llega igual. [cancela] la corta de verdad. Las filas de [aMano] (marcadas antes de pedirlo) y las de los
-     * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva.
+     * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
+     * quitado mientras pensaba tampoco entra.
      */
-    suspend fun pide(ia: IaModel, filas: List<CsvImportRow>, moneda: String, existentes: List<RecurringSeries>, aMano: Set<Int>) {
+    suspend fun pide(ia: IaModel, filas: List<CsvImportRow>, moneda: String, existentes: List<RecurringSeries>, aMano: () -> Set<Int>) {
         if (pensando || texto.isBlank()) return
         val peticion = texto
         val validas = filas.filter { it.draft != null }
@@ -146,7 +240,7 @@ class PeticionIa {
                     return@launch
                 }
                 val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
-                val fuera = aMano + tuyos.flatMap { it.lineas }
+                val fuera = aMano() + tuyos.flatMap { it.lineas }
                 val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
                 when {
                     // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
@@ -177,34 +271,55 @@ class PeticionIa {
         trabajo = null
     }
 
-    /** Las filas vuelven a como estaban antes de pedirlo; «Recuperar» la trae otra vez. */
-    fun deshazTodo() {
-        deshecha = propuesta
+    /**
+     * Las filas vuelven a como estaban antes de pedirlo, también su categoría (la que se haya cambiado después a mano se
+     * queda). «Recuperar» la trae otra vez. Devuelve la revisión nueva.
+     */
+    fun deshazTodo(revision: CsvRowReview): CsvRowReview {
+        val p = propuesta
+        deshecha = p
         propuesta = null
         quitado = null
         estado = EstadoIa.Nada
+        return p?.pagos.orEmpty().fold(revision) { r, pago -> pago.devuelveCategoria(r) }
     }
 
-    fun recupera() {
-        propuesta = deshecha ?: return
+    /** Trae la propuesta deshecha sin las filas marcadas o quitadas a mano entre medias ([aMano]). */
+    fun recupera(revision: CsvRowReview, aMano: Set<Int>): CsvRowReview {
+        val p = deshecha ?: return revision
         deshecha = null
+        val pagos = p.pagos.mapNotNull { it.sin(aMano) }
+        propuesta = Propuesta(pagos).takeIf { pagos.isNotEmpty() }
+        return pagos.fold(revision) { r, pago -> pago.reponeCategoria(r) }
     }
 
     fun cambia(id: String, cambio: (PagoPropuesto) -> PagoPropuesto) {
         propuesta = propuesta?.cambia(id, cambio)
     }
 
-    /** Quita un pago: sus filas se importan como movimientos normales. «Deshacer» lo vuelve a poner. */
-    fun quita(id: String) {
-        val p = propuesta ?: return
-        val nombre = p.pagos.firstOrNull { it.id == id }?.grupo?.name ?: return
-        quitado = nombre to p
+    /**
+     * Quita un pago: sus filas se importan como movimientos normales, con la categoría de antes de su hoja. «Deshacer» lo
+     * vuelve a poner. Devuelve la revisión nueva.
+     */
+    fun quita(id: String, revision: CsvRowReview): CsvRowReview {
+        val p = propuesta ?: return revision
+        val i = p.pagos.indexOfFirst { it.id == id }
+        if (i < 0) return revision
+        val pago = p.pagos[i]
+        quitado = Quitado(pago, i)
         propuesta = p.copy(pagos = p.pagos.filter { it.id != id }).takeIf { it.pagos.isNotEmpty() }
+        return pago.devuelveCategoria(revision)
     }
 
-    fun deshazQuitar() {
-        propuesta = quitado?.second ?: return
+    /** Vuelve a poner el pago quitado en su sitio, sin tocar lo cambiado en los demás, y sin las filas marcadas a mano. */
+    fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>): CsvRowReview {
+        val q = quitado ?: return revision
         quitado = null
+        val pago = q.pago.sin(aMano) ?: return revision
+        val pagos = propuesta?.pagos.orEmpty().filter { it.id != pago.id }.toMutableList()
+        pagos.add(q.sitio.coerceAtMost(pagos.size), pago)
+        propuesta = Propuesta(pagos)
+        return pago.reponeCategoria(revision)
     }
 
     fun olvidaAvisos() {

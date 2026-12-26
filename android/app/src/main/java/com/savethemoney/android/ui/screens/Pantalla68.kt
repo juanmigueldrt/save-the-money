@@ -325,11 +325,11 @@ private fun BotonPegar(texto: String, onPega: (String) -> Unit) {
 
 /** Un aviso de la cuenta de Anthropic con su enlace o botón debajo. */
 @Composable
-internal fun AvisoIa(icono: Icono, titulo: String, detalle: String, error: Boolean = false, acciones: (@Composable () -> Unit)? = null) {
+internal fun AvisoIa(icono: Icono, titulo: String, detalle: String, error: Boolean = false, gris: Boolean = false, acciones: (@Composable () -> Unit)? = null) {
     val t = Stm.tokens
     val color = if (error) t.error else t.texto
     Row(
-        Modifier.fillMaxWidth().clip(StmShapes.interior).background(if (error) t.errorSuave else t.acentoSuave)
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(if (error) t.errorSuave else if (gris) t.relleno else t.acentoSuave)
             .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(10.dp),
     ) {

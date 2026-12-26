@@ -75,6 +75,29 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
         if (!empezada) tarjeta = id
     }
 
+    /** Las filas que salen hacia Anthropic: las que no se han quitado. */
+    fun salen(filas: List<CsvImportRow>) = filas.filter { it.line !in revision.skipped }
+
+    /** Las filas marcadas o quitadas a mano: la IA no las mete en ningún pago. */
+    val aMano: Set<Int> get() = marcas.filterValues { it != ImportMark.None }.keys + revision.skipped
+
+    /** «Deshacer todo», «Recuperar», quitar un pago y «Deshacer»: también la categoría de sus filas ([PeticionIa]). */
+    fun deshazTodo() {
+        revision = ia.deshazTodo(revision)
+    }
+
+    fun recupera() {
+        revision = ia.recupera(revision, aMano)
+    }
+
+    fun quitaPago(id: String) {
+        revision = ia.quita(id, revision)
+    }
+
+    fun deshazQuitar() {
+        revision = ia.deshazQuitar(revision, aMano)
+    }
+
     /** «Compra con tarjeta» cambia la fila de cuenta: con la importación empezada ya no se pone ni se quita. */
     fun marca(linea: Int, marca: ImportMark) {
         if (empezada && (marca == ImportMark.Card) != (marcas[linea] == ImportMark.Card)) return
@@ -131,7 +154,9 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
     }
 
     private suspend fun apunta(finance: FinanceModel, filas: List<CsvImportRow>, entran: () -> Unit) {
-        val pagos = ia.propuesta?.pagosAlImportar().orEmpty()
+        val propuesta = ia.propuesta
+        val al = propuesta?.alImportar(filas, marcas)
+        val pagos = al?.pagos.orEmpty()
         val impuestos = categoriaImpuestos(finance)
         val borradores = ImportMarks.drafts(filas, marcas, tarjeta, pagos, impuestos)
         empezada = true
@@ -142,7 +167,8 @@ class ImportacionCsv(cuenta: String?, tarjeta: String?) {
         entran()
         val plan = ImportMarks.plan(filas, marcas, finance.planning.series, finance.planning.household.id, pagos, impuestos)
         if (plan.created.isNotEmpty()) finance.planning.save(ImportMarks.pinned(plan.created, idsSeries))
-        hecho = Importado(total, plan.created, plan.skipped, impuestos, conIa = ia.propuesta != null)
+        val sinCrear = if (propuesta != null && al != null) propuesta.sinCrear(al, filas, plan) else emptyList()
+        hecho = Importado(total, plan.created, plan.skipped, impuestos, conIa = propuesta != null, sinCrear = sinCrear)
     }
 
     /** La categoría de gasto «Impuestos» del hogar, si la tiene: la llevan las filas que son un impuesto. */
@@ -161,6 +187,8 @@ class Importado(
     private val impuestos: String? = null,
     /** Se ha importado con una propuesta de la IA: el resultado dice de qué tipo es cada pago. Sin ella, como siempre. */
     val conIa: Boolean = false,
+    /** Pagos marcados de la propuesta que no se han podido crear por otra razón ([Propuesta.sinCrear]). */
+    val sinCrear: List<String> = emptyList(),
 ) {
     val fijos get() = creados.size
     val suscripciones get() = creados.count { it.kind == RecurringKind.Subscription }

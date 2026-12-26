@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -164,7 +165,8 @@ private fun Ejemplos(pet: PeticionIa) = Column(Modifier.padding(top = 12.dp), ve
 /** Lo que ha dicho la IA cuando no hay propuesta. */
 @Composable
 private fun Respuesta(icono: Icono, titulo: String, detalle: String, error: Boolean = false, acciones: (@Composable () -> Unit)? = null) =
-    AvisoIa(icono, titulo, detalle, error, acciones)
+    // Lo que dice la IA va en gris; en rojo solo si la persona tiene que hacer algo (sin red o la clave). Captura 69.
+    AvisoIa(icono, titulo, detalle, error, gris = !error, acciones = acciones)
 
 @Composable
 private fun RespuestaFallo(fallo: FalloIa, onReintentar: () -> Unit, onPonerClave: () -> Unit) {
@@ -180,7 +182,7 @@ private fun RespuestaFallo(fallo: FalloIa, onReintentar: () -> Unit, onPonerClav
             EnlaceFuera(stringResource(R.string.ia_ver_mi_tope), ConsolaAnthropic.LIMITES)
         }
         AiFailure.NoCredit -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_sin_saldo), stringResource(R.string.ia_sin_saldo_pedir)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BotonesIa {
                 reintentar()
                 EnlaceFuera(stringResource(R.string.ia_anadir_saldo), ConsolaAnthropic.SALDO)
             }
@@ -216,6 +218,19 @@ private fun LoQueSale(icono: Icono, titulo: String, detalle: String) = Row(Modif
     Column(Modifier.weight(1f)) {
         Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
         Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+    }
+}
+
+/**
+ * Un botón y un enlace de la IA: a la par si caben y, si no, el segundo debajo; con la letra grande, uno debajo del
+ * otro (captura 75). Nunca se parte una palabra.
+ */
+@Composable
+private fun BotonesIa(contenido: @Composable () -> Unit) {
+    if (letraGrande()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { contenido() }
+    } else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { contenido() }
     }
 }
 
@@ -272,9 +287,11 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
                 style = StmType.detalle, color = t.sobreLima,
             )
         }
-        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Boton(stringResource(R.string.ia_pedir_otra), onPedirOtra, tipo = TipoBoton.Contraste)
-            Boton(stringResource(R.string.ia_deshacer_todo), onDeshacer, tipo = TipoBoton.Texto)
+        Box(Modifier.padding(top = 4.dp)) {
+            BotonesIa {
+                Boton(stringResource(R.string.ia_pedir_otra), onPedirOtra, tipo = TipoBoton.Contraste)
+                Boton(stringResource(R.string.ia_deshacer_todo), onDeshacer, tipo = TipoBoton.Texto)
+            }
         }
     }
 }
@@ -428,6 +445,12 @@ internal fun BoxScope.HojaPago(
     var selector by remember { mutableStateOf<String?>(null) }
     val ultima = filas[p.lineas.last()]?.draft?.let { revision.apply(it, p.lineas.last()) }
     val sinCategoria = stringResource(R.string.comun_sin_categoria)
+    // El pago recuerda la categoría de antes: quitarlo o «Deshacer todo» la devuelve.
+    fun ponCategoria(id: String?) {
+        val (pago, nueva) = p.conCategoria(id, revision)
+        onRevision(nueva)
+        onCambia { pago }
+    }
     val unaVez = stringResource(R.string.ia_una_vez)
     when (selector) {
         "frecuencia" -> HojaElegir(
@@ -437,9 +460,9 @@ internal fun BoxScope.HojaPago(
         ) { selector = null }
         "categoria" -> HojaElegir(
             stringResource(R.string.comun_categoria),
-            listOf(Eleccion(sinCategoria, ultima?.categoryId == null) { onRevision(revision.conCategoria(p.lineas, null)); onCambia { it.copy(tuyo = true) } }) +
+            listOf(Eleccion(sinCategoria, ultima?.categoryId == null) { ponCategoria(null) }) +
                 finance.categories(CategoryKind.Expense).map { c ->
-                    Eleccion(c.name, ultima?.categoryId == c.id) { onRevision(revision.conCategoria(p.lineas, c.id)); onCambia { it.copy(tuyo = true) } }
+                    Eleccion(c.name, ultima?.categoryId == c.id) { ponCategoria(c.id) }
                 },
         ) { selector = null }
         else -> Hoja(p.grupo.name, onDismiss, pluralStringResource(R.plurals.ia_filas_un_pago, p.lineas.size, p.lineas.size)) {
@@ -482,4 +505,3 @@ internal fun BoxScope.HojaPago(
     }
 }
 
-private fun CsvRowReview.conCategoria(lineas: List<Int>, id: String?) = copy(categories = categories + lineas.associateWith { id })

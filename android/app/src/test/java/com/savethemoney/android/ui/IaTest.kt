@@ -155,7 +155,7 @@ class IaTest {
 
         // La pantalla de antes del giro pide y desaparece con su scope.
         val pantalla = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        pantalla.launch(start = CoroutineStart.UNDISPATCHED) { pet.pide(ia, filas(), "EUR", emptyList(), emptySet()) }
+        pantalla.launch(start = CoroutineStart.UNDISPATCHED) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
         assertTrue(pet.pensando)
         pantalla.cancel()
         responde.complete(Unit)
@@ -189,7 +189,7 @@ class IaTest {
         espera = true
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
 
-        val pidiendo = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList(), emptySet()) }
+        val pidiendo = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
         withTimeout(5_000) { enviada.await() }
         pet.cancela()
         withTimeout(5_000) { pidiendo.join() }
@@ -207,7 +207,7 @@ class IaTest {
         ia.comprueba(clave)
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
 
-        pet.pide(ia, filas(), "EUR", emptyList(), emptySet())
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
 
         assertNotNull(pet.propuesta)
         assertTrue(finance.recurringSeries("h").isEmpty())
@@ -229,7 +229,7 @@ class IaTest {
         ia.comprueba(clave)
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
 
-        pet.pide(ia, filas(), "EUR", emptyList(), emptySet())
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
 
         val texto = Json.parseToJsonElement(cuerpo).jsonObject["messages"]!!.jsonArray.single().jsonObject["content"]!!.jsonPrimitive.content
         assertEquals(3, Regex("\\{\"fila\":").findAll(texto).count())
@@ -262,7 +262,7 @@ class IaTest {
                 val ia = modelo()
                 ia.comprueba(clave)
                 e.ia.texto = "Marca mis suscripciones"
-                e.ia.pide(ia, filas, "EUR", emptyList(), emptySet())
+                e.ia.pide(ia, filas, "EUR", emptyList()) { emptySet() }
                 assertTrue("nada antes de importar", memoria.recurringSeries("h").isEmpty())
             } else {
                 // Sin IA, como hoy: la marca a mano en la última fila.

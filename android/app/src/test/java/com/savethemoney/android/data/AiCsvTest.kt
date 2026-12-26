@@ -29,7 +29,7 @@ class AiCsvTest {
     private fun json(name: String) = Json.parseToJsonElement(File(dir, name).readText()).jsonObject
 
     private fun filas(csv: String): List<CsvImportRow> {
-        val table = CsvTable.parse(File(dir, csv).readText())
+        val table = CsvTable.parse(File(dir, "Fixtures/$csv").readText())
         val mapping = CsvMapping.detect(table)!!
         return CsvImporter.rows(table, mapping, "cuenta")
     }

@@ -2152,6 +2152,8 @@
     <string name="ia_pagos_creados_detalle">%1$s: %2$s.</string>
     <string name="ia_no_creado_existe">«%1$s» no se ha creado: ya tienes «%2$s» en Pagos.</string>
     <string name="ia_no_creado_repetido">«%1$s» no se ha creado: otra fila de este archivo ya crea «%2$s».</string>
+    <!-- Provisional: el diseño no tiene este caso (red de seguridad, ORC-518). -->
+    <string name="ia_no_creado_sin_fila">«%1$s» no se ha creado: ninguna de sus filas se importa como gasto.</string>
     <string name="ia_parar">Parar</string>
     <plurals name="ia_se_envian">
         <item quantity="one">Se envían la fecha, el concepto y el importe de la fila.</item>

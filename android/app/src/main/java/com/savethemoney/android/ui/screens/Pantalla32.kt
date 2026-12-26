@@ -191,11 +191,13 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val validas = revisadas.mapNotNull { it.draft }
 
     val porLinea = remember(filas) { filas.associateBy { it.line } }
+    // Lo que sale hacia Anthropic: las filas que no se han quitado.
+    val salen = e.salen(filas)
     fun enviar() {
         foco.clearFocus()
         val moneda = finance.account(cuenta)?.currency ?: Region.CURRENCY
-        val aMano = marcas.filterValues { it != ImportMark.None }.keys + revision.skipped
-        scope.launch { pet.pide(ia, filas, moneda, finance.planning.series, aMano) }
+        // Las filas quitadas no salen; lo marcado o quitado mientras piensa se mira al llegar la respuesta.
+        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series) { e.aMano } }
     }
     val pedir: () -> Unit = {
         if (pet.texto.isNotBlank() && !pet.pensando) {
@@ -245,15 +247,15 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             else -> null
         },
         snackbar = e.error?.let { fallo -> { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Snackbar(fallo) } } }
-            ?: pet.quitado?.let { (nombre, _) ->
-                { AvisoIaConBoton(stringResource(R.string.ia_ya_no_es_un_pago, nombre), stringResource(R.string.comun_deshacer), pet::deshazQuitar, pet::olvidaAvisos) }
+            ?: pet.quitado?.let { q ->
+                { AvisoIaConBoton(stringResource(R.string.ia_ya_no_es_un_pago, q.nombre), stringResource(R.string.comun_deshacer), e::deshazQuitar, pet::olvidaAvisos) }
             }
             ?: pet.deshecha?.let {
-                { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), pet::recupera, pet::olvidaAvisos) }
+                { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), e::recupera, pet::olvidaAvisos) }
             },
         overlay = if (preguntaPermiso && revisando) {
             {
-                HojaPermiso(filas.count { it.draft != null }, {
+                HojaPermiso(salen.count { it.draft != null }, {
                     ia.cambiaPermiso(true)
                     preguntaPermiso = false
                     enviar()
@@ -263,7 +265,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             {
                 HojaPago(pago, porLinea, revision, { e.revision = it }, finance, { cambio -> pet.cambia(pago.id, cambio) }, {
                     pagoAbierto = null
-                    pet.quita(pago.id)
+                    e.quitaPago(pago.id)
                 }) { pagoAbierto = null }
             }
         } ?: tocada?.let { fila ->
@@ -290,10 +292,10 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                 if (puesto == 1) {
                     val propuesta = pet.propuesta
                     if (propuesta == null || pet.pidiendoOtra) {
-                        CajaIa(pet, ia, filas.count { it.draft != null }, pedir) { nav.go(Route.ClaveIa) }
+                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir) { nav.go(Route.ClaveIa) }
                     }
                     if (propuesta != null) {
-                        ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, pet::deshazTodo)
+                        ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo)
                         PagosPropuestos(propuesta, porLinea, { pago, si ->
                             // Marcar un dudoso abre su hoja para decir qué es.
                             if (si && pago.dudoso) pagoAbierto = pago.id else pet.cambia(pago.id) { it.copy(marcado = si, tuyo = true) }
@@ -372,6 +374,7 @@ private fun CsvImportado(nav: Nav, hecho: Importado, onOtro: () -> Unit) = StmSc
                 else stringResource(R.string.ia_no_creado_repetido, o.name, o.takenBy),
             )
         }
+        hecho.sinCrear.forEach { Alerta(stringResource(R.string.ia_no_creado_sin_fila, it)) }
     }
 }
 

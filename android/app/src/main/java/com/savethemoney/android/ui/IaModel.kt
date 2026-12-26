@@ -12,6 +12,9 @@ import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.FalloIa
 import com.savethemoney.android.data.Pedido
 import com.savethemoney.android.data.TransporteIa
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import java.time.LocalDate
 import javax.crypto.KeyGenerator
 
@@ -46,17 +49,18 @@ class IaModel(private val clave: ClaveIa, transporte: TransporteIa, private val 
     var conClaveEnPantalla by mutableStateOf(false)
 
     /** Comprueba [texto] con Anthropic y, si la acepta (aunque no haya saldo), la guarda. */
-    suspend fun comprueba(texto: String): Pair<Comprobacion?, FalloIa?> {
+    suspend fun comprueba(texto: String): Pair<Comprobacion?, FalloIa?> = mientrasValga {
         val limpia = texto.trim()
         val (resultado, fallo) = cliente.comprueba(limpia)
+        sigueValiendo(it)
         if (resultado != null && resultado != Comprobacion.Mala) {
-            if (!clave.guarda(limpia, hoy())) return null to FalloIa.DeLaApi(AiFailure.Rejected)
+            if (!clave.guarda(limpia, hoy())) return@mientrasValga null to FalloIa.DeLaApi(AiFailure.Rejected)
             final = limpia.takeLast(4)
             comprobada = clave.comprobada()
             aviso = resultado.takeIf { it != Comprobacion.Buena }
             yaNoVale = false
         }
-        return resultado to fallo
+        resultado to fallo
     }
 
     /** «Volver a comprobar» tras añadir saldo: la clave guardada, otra vez. */
@@ -70,8 +74,35 @@ class IaModel(private val clave: ClaveIa, transporte: TransporteIa, private val 
         permiso = si
     }
 
-    /** Quita la clave, su día, el permiso y los avisos. */
+    /** Cambia con cada [borra]: lo que se pidió con la clave de antes no cambia nada al llegar. */
+    private var vuelta = 0
+
+    /** Las llamadas en marcha, para cortarlas en [borra]. */
+    private val enMarcha = mutableSetOf<Job>()
+
+    /**
+     * Corre [bloque] (que recibe la vuelta en la que empezó) de forma que [borra] lo corte: cancela la corrutina que
+     * llama y, si algo llega igual, [sigueValiendo] lo para antes de tocar nada.
+     */
+    private suspend fun <T> mientrasValga(bloque: suspend (Int) -> T): T {
+        val mia = vuelta
+        val job = currentCoroutineContext()[Job]
+        job?.let { synchronized(enMarcha) { enMarcha += it } }
+        try {
+            return bloque(mia)
+        } finally {
+            job?.let { synchronized(enMarcha) { enMarcha -= it } }
+        }
+    }
+
+    private fun sigueValiendo(vueltaDeLaLlamada: Int) {
+        if (vueltaDeLaLlamada != vuelta) throw CancellationException("La clave se ha quitado")
+    }
+
+    /** Quita la clave, su día, el permiso y los avisos, y corta lo que se esté pidiendo o comprobando con ella. */
     fun borra() {
+        vuelta++
+        synchronized(enMarcha) { enMarcha.toList().also { enMarcha.clear() } }.forEach { it.cancel() }
         clave.borra()
         final = null
         comprobada = null
@@ -81,9 +112,13 @@ class IaModel(private val clave: ClaveIa, transporte: TransporteIa, private val 
     }
 
     /** Pide [peticion] sobre [filas]. Sin clave, como si no la aceptara. */
-    suspend fun pide(peticion: String, filas: List<CsvImportRow>, moneda: String, avance: (Int, Int) -> Unit): Pedido {
-        val k = clave.lee() ?: return Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), emptyList())
-        val pedido = cliente.pide(k, peticion, filas, moneda, avance = avance)
+    suspend fun pide(peticion: String, filas: List<CsvImportRow>, moneda: String, avance: (Int, Int) -> Unit): Pedido = mientrasValga { mia ->
+        val k = clave.lee() ?: return@mientrasValga Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), emptyList())
+        val pedido = cliente.pide(k, peticion, filas, moneda) { tanda, tandas ->
+            sigueValiendo(mia)
+            avance(tanda, tandas)
+        }
+        sigueValiendo(mia)
         when ((pedido.fallo as? FalloIa.DeLaApi)?.fallo) {
             AiFailure.InvalidKey -> yaNoVale = true
             AiFailure.NoCredit -> aviso = Comprobacion.SinSaldo
@@ -93,7 +128,7 @@ class IaModel(private val clave: ClaveIa, transporte: TransporteIa, private val 
                 yaNoVale = false
             }
         }
-        return pedido
+        pedido
     }
 
     companion object {
