@@ -68,54 +68,84 @@ final class PhaseDTests: XCTestCase {
         XCTAssertTrue(PendingCharges.matches(charges: [linked, next], series: [item], movements: [exact]).isEmpty)
     }
 
+    /// `testdata/vectors/charge_matches.json`. En un pago, `account` ausente es la cuenta de siempre y `null`, ninguna.
+    private struct ChargeMatches: Decodable {
+        struct Single: Decodable {
+            var payment: String; var amount: Int; var movement: String; var movementAmount: Int; var matches: Bool; var payee: String?
+        }
+        struct Payment: Decodable {
+            var name: String; var amount: Int; var due: String; var ends: String?; var archived: Bool?; var pending: Bool?
+            var series: String?
+            /// nil: la cuenta de siempre; .some(nil): sin cuenta; .some(otra): otra cuenta.
+            var account: String??
+            enum CodingKeys: String, CodingKey { case name, amount, due, ends, archived, pending, series, account }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                name = try c.decode(String.self, forKey: .name)
+                amount = try c.decode(Int.self, forKey: .amount)
+                due = try c.decode(String.self, forKey: .due)
+                ends = try c.decodeIfPresent(String.self, forKey: .ends)
+                archived = try c.decodeIfPresent(Bool.self, forKey: .archived)
+                pending = try c.decodeIfPresent(Bool.self, forKey: .pending)
+                series = try c.decodeIfPresent(String.self, forKey: .series)
+                if c.contains(.account) { account = .some(try c.decodeIfPresent(String.self, forKey: .account)) }
+            }
+        }
+        struct Move: Decodable { var text: String; var amount: Int; var on: String; var account: String? }
+        struct Several: Decodable {
+            var name: String; var payments: [Payment]; var movements: [Move]; var matches: [[Int]]; var reserved: [[Int]]?
+        }
+        var ignoredWords: [String]; var vectors: [Single]; var several: [Several]
+    }
+
     /// Los casos de `testdata/vectors/charge_matches.json`, los mismos que `PhaseDTest` en Android: qué movimiento es de verdad el
     /// de un pago (ORC-457) y que uno apartado solo vale para su cargo (ORC-456).
     func testMatchesFollowSharedVectors() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata/vectors/charge_matches.json")
-        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        XCTAssertEqual(Set(try XCTUnwrap(file["ignoredWords"] as? [String])), PendingCharges.ignoredWords)
-        func iso(_ text: Any?) -> CalendarDay {
-            let p = (text as? String ?? "").split(separator: "-").compactMap { Int($0) }
+        let file = try JSONDecoder().decode(ChargeMatches.self, from: Data(contentsOf: url))
+        XCTAssertEqual(Set(file.ignoredWords), PendingCharges.ignoredWords)
+        func iso(_ text: String) -> CalendarDay {
+            let p = text.split(separator: "-").compactMap { Int($0) }
             return day(p[0], p[1], p[2])
         }
         func vectorSeries(_ name: String, _ amount: Int, _ due: CalendarDay) -> RecurringSeries {
             series(name, amount: abs(amount), starts: due, kind: amount > 0 ? .income : .subscription)
         }
         let due = day(2026, 12, 19)
-        for v in try XCTUnwrap(file["vectors"] as? [[String: Any]]) {
-            let name = v["payment"] as! String, text = v["movement"] as! String, amount = v["amount"] as! Int
-            let item = vectorSeries(name, amount, due)
-            let pending = RecurringCharge(householdId: home, seriesId: item.id, dueOn: due, amount: Money(minor: amount))
-            var m = movement(v["movementAmount"] as! Int, on: due.adding(days: 1), text)
-            m.payee = v["payee"] as? String
+        for v in file.vectors {
+            let item = vectorSeries(v.payment, v.amount, due)
+            let pending = RecurringCharge(householdId: home, seriesId: item.id, dueOn: due, amount: Money(minor: v.amount))
+            var m = movement(v.movementAmount, on: due.adding(days: 1), v.movement)
+            m.payee = v.payee
             let found = PendingCharges.matches(charges: [pending], series: [item], movements: [m]).map(\.movement)
-            XCTAssertEqual(found, v["matches"] as! Bool ? [m.id] : [], "\(name) con \(text)")
+            XCTAssertEqual(found, v.matches ? [m.id] : [], "\(v.payment) con \(v.movement)")
         }
         let other = UUID()
-        for c in try XCTUnwrap(file["several"] as? [[String: Any]]) {
-            func pairs(_ key: String) -> [[Int]] { c[key] as? [[Int]] ?? [] }
+        for c in file.several {
             var known: [String: RecurringSeries] = [:]
-            let pays: [(series: RecurringSeries, charge: RecurringCharge, pending: Bool)] = (c["payments"] as! [[String: Any]]).map { p in
-                let due = iso(p["due"]), amount = p["amount"] as! Int
-                var item = vectorSeries(p["name"] as! String, amount, due)
-                if p.keys.contains("account") { item.accountId = (p["account"] as? String).map { _ in other } }
-                if let ends = p["ends"] { item.endsOn = iso(ends) }
-                if p["archived"] as? Bool == true { item.archivedAt = Date(timeIntervalSince1970: 1_793_491_200) }
-                let shared = (p["series"] as? String).map { key in known[key] ?? { known[key] = item; return item }() } ?? item
-                let charge = RecurringCharge(householdId: home, seriesId: shared.id, dueOn: due, amount: Money(minor: amount))
-                return (shared, charge, p["pending"] as? Bool != false)
+            struct Pay { let series: RecurringSeries, charge: RecurringCharge, pending: Bool }
+            let pays: [Pay] = c.payments.map { p in
+                let due = iso(p.due)
+                var item = vectorSeries(p.name, p.amount, due)
+                if let account = p.account { item.accountId = account.map { _ in other } }
+                item.endsOn = p.ends.map(iso)
+                if p.archived == true { item.archivedAt = Date(timeIntervalSince1970: 1_793_491_200) }
+                var shared = item
+                if let key = p.series {
+                    if let seen = known[key] { shared = seen } else { known[key] = item }
+                }
+                let charge = RecurringCharge(householdId: home, seriesId: shared.id, dueOn: due, amount: Money(minor: p.amount))
+                return Pay(series: shared, charge: charge, pending: p.pending != false)
             }
-            let moves = (c["movements"] as! [[String: Any]]).map { m in
-                movement(m["amount"] as! Int, on: iso(m["on"]), m["text"] as! String, accountId: m["account"] is String ? other : account)
-            }
-            let reserved = Dictionary(pairs("reserved").map { (moves[$0[0]].id, pays[$0[1]].charge.id) }, uniquingKeysWith: { a, _ in a })
+            let moves = c.movements.map { movement($0.amount, on: iso($0.on), $0.text, accountId: $0.account == nil ? account : other) }
+            let reserved = Dictionary((c.reserved ?? []).map { (moves[$0[0]].id, pays[$0[1]].charge.id) }, uniquingKeysWith: { a, _ in a })
             var seen = Set<UUID>()
             let found = PendingCharges.matches(charges: pays.filter(\.pending).map(\.charge),
                                                series: pays.map(\.series).filter { seen.insert($0.id).inserted },
                                                movements: moves) { charge, movement in (reserved[movement] ?? charge) == charge }
             XCTAssertEqual(Set(found.map { "\($0.charge)|\($0.movement)" }),
-                           Set(pairs("matches").map { "\(pays[$0[0]].charge.id)|\(moves[$0[1]].id)" }), c["name"] as! String)
+                           Set(c.matches.map { "\(pays[$0[0]].charge.id)|\(moves[$0[1]].id)" }), c.name)
         }
     }
 
