@@ -537,6 +537,9 @@ public struct ProposalGroup: Hashable, Sendable, Identifiable {
     /// Ya hay un pago fijo activo con ese nombre o ese recibo: no se crea otro.
     public var existing: Bool
     public var doubt: ProposalDoubt?
+    /// Con `existingOtherNumber` o `existingUnclear`, el nombre del pago fijo que ya existe (`AIProposal.firstByName`
+    /// si valen varios). Nil con cualquier otra duda.
+    public var existingName: String?
     public var reason: ProposalReason
 }
 
@@ -748,14 +751,18 @@ public enum AIProposal {
         // Qué trozos son un pago fijo que ya existe del mismo recibo: el de los mismos números; si no hay, el único cuyos
         // números contienen los del pago o al revés. Si son varios, no se sabe cuál: `existingUnclear`.
         var existingIds = Set<String>()
-        var unclear = Set<String>()
+        var unclear: [String: [RecurringSeries]] = [:]
         for series in active {
             let receipt = receiptKey(series.name)
             let mine = order.compactMap { merged[$0] }.filter { $0.receipt == receipt && !$0.receipt.hasPrefix("#") }
             let n = numbers(series.name)
             let exact = mine.filter { $0.numbers == n }
             let maybe = exact.isEmpty ? mine.filter { n.isSuperset(of: $0.numbers) || $0.numbers.isSuperset(of: n) } : exact
-            if !exact.isEmpty || maybe.count == 1 { existingIds.formUnion(maybe.map(\.id)) } else { unclear.formUnion(maybe.map(\.id)) }
+            if !exact.isEmpty || maybe.count == 1 {
+                existingIds.formUnion(maybe.map(\.id))
+            } else {
+                for piece in maybe { unclear[piece.id, default: []].append(series) }
+            }
         }
         return order.map { id in
             let piece = merged[id]!
@@ -772,15 +779,15 @@ public enum AIProposal {
             let detected = days.count > 1 ? recurrence(days) : nil
             let recurrence: Recurrence? = days.count == 1 && kind == .tax ? nil : (detected ?? .monthly)
             let name = CSVImportPlan.seriesName(last.description)
-            let sameReceipt = !piece.receipt.hasPrefix("#") && active.contains { receiptKey($0.name) == piece.receipt }
+            let sameReceipt = piece.receipt.hasPrefix("#") ? [] : active.filter { receiptKey($0.name) == piece.receipt }
             let isExisting = activeNames.contains(CSVImportPlan.seriesKey(name)) || existingIds.contains(id)
             let doubt: ProposalDoubt? = if clashing.contains(id) {
                 .nameClash
             } else if let own = piece.doubt {
                 own
-            } else if !isExisting, unclear.contains(id) {
+            } else if !isExisting, unclear[id] != nil {
                 .existingUnclear
-            } else if !isExisting, sameReceipt {
+            } else if !isExisting, !sameReceipt.isEmpty {
                 .existingOtherNumber
             } else if lines.contains(where: { !pickOf[$0]!.sure }) {
                 .lowConfidence
@@ -789,6 +796,11 @@ public enum AIProposal {
             } else {
                 nil
             }
+            let existingName: String? = switch doubt {
+            case .existingUnclear: firstByName(unclear[id]!)
+            case .existingOtherNumber: firstByName(sameReceipt)
+            default: nil
+            }
             let monthDays = Set(days.map(\.day))
             return ProposalGroup(
                 id: id, kind: kind, lines: lines, name: name,
@@ -796,10 +808,22 @@ public enum AIProposal {
                 recurrence: recurrence, recurrenceGuessed: recurrence != nil && detected == nil,
                 existing: isExisting,
                 doubt: doubt,
+                existingName: existingName,
                 reason: ProposalReason(sameConcept: Set(drafts.map { CSVMapping.normalize($0.description) }).count == 1,
                                        sameAmount: Set(drafts.map(\.amount.minor)).count == 1,
                                        dayOfMonth: days.count > 1 && monthDays.count == 1 ? monthDays.first : nil))
         }
+    }
+
+    /// El nombre del pago que se dice cuando valen varios: el primero por la clave del nombre (`CSVImportPlan.seriesKey`)
+    /// y luego por el nombre, los dos comparados por puntos de código. Así sale el mismo en iOS y en Android.
+    public static func firstByName(_ series: [RecurringSeries]) -> String {
+        func before(_ a: String, _ b: String) -> Bool {
+            let (ka, kb) = (CSVImportPlan.seriesKey(a), CSVImportPlan.seriesKey(b))
+            if ka != kb { return ka.unicodeScalars.lexicographicallyPrecedes(kb.unicodeScalars) }
+            return a.unicodeScalars.lexicographicallyPrecedes(b.unicodeScalars)
+        }
+        return series.map(\.name).min(by: before)!
     }
 
     /// Cada cuánto se repiten unas fechas distintas: por la mediana (la menor de las dos del centro) de los días entre

@@ -515,6 +515,11 @@ data class ProposalGroup(
     /** Ya hay un pago fijo activo con ese nombre o ese recibo: no se crea otro. */
     val existing: Boolean,
     val doubt: ProposalDoubt?,
+    /**
+     * Con [ProposalDoubt.ExistingOtherNumber] o [ProposalDoubt.ExistingUnclear], el nombre del pago fijo que ya existe
+     * ([AiProposal.firstByName] si valen varios). Nulo con cualquier otra duda.
+     */
+    val existingName: String? = null,
     val reason: ProposalReason,
 )
 
@@ -695,13 +700,13 @@ object AiProposal {
         // Qué trozos son un pago fijo que ya existe del mismo recibo: el de los mismos números; si no hay, el único cuyos
         // números contienen los del pago o al revés. Si son varios, no se sabe cuál: [ProposalDoubt.ExistingUnclear].
         val existingIds = mutableSetOf<String>()
-        val unclear = mutableSetOf<String>()
+        val unclear = mutableMapOf<String, MutableList<RecurringSeries>>()
         for (series in active) {
             val mine = merged.values.filter { it.receipt == receiptKey(series.name) && !it.receipt.startsWith("#") }
             val n = numbers(series.name)
             val exact = mine.filter { it.numbers == n }
             val maybe = exact.ifEmpty { mine.filter { n.containsAll(it.numbers) || it.numbers.containsAll(n) } }
-            if (exact.isNotEmpty() || maybe.size == 1) existingIds += maybe.map { it.id } else unclear += maybe.map { it.id }
+            if (exact.isNotEmpty() || maybe.size == 1) existingIds += maybe.map { it.id } else maybe.forEach { unclear.getOrPut(it.id) { mutableListOf() } += series }
         }
         return merged.values.map { piece ->
             val id = piece.id
@@ -718,8 +723,17 @@ object AiProposal {
                 else -> detected ?: Recurrence.Monthly
             }
             val name = ImportMarks.seriesName(last.description)
-            val sameReceipt = !piece.receipt.startsWith("#") && active.any { receiptKey(it.name) == piece.receipt }
+            val sameReceipt = if (piece.receipt.startsWith("#")) emptyList() else active.filter { receiptKey(it.name) == piece.receipt }
             val isExisting = ImportMarks.key(name) in activeNames || id in existingIds
+            val doubt = when {
+                id in clashing -> ProposalDoubt.NameClash
+                piece.doubt != null -> piece.doubt
+                !isExisting && id in unclear -> ProposalDoubt.ExistingUnclear
+                !isExisting && sameReceipt.isNotEmpty() -> ProposalDoubt.ExistingOtherNumber
+                lines.any { !pickOf.getValue(it).sure } -> ProposalDoubt.LowConfidence
+                days.size > 1 && detected == null -> ProposalDoubt.Irregular
+                else -> null
+            }
             ProposalGroup(
                 id = id,
                 kind = kind,
@@ -729,13 +743,10 @@ object AiProposal {
                 recurrence = recurrence,
                 recurrenceGuessed = recurrence != null && detected == null,
                 existing = isExisting,
-                doubt = when {
-                    id in clashing -> ProposalDoubt.NameClash
-                    piece.doubt != null -> piece.doubt
-                    !isExisting && id in unclear -> ProposalDoubt.ExistingUnclear
-                    !isExisting && sameReceipt -> ProposalDoubt.ExistingOtherNumber
-                    lines.any { !pickOf.getValue(it).sure } -> ProposalDoubt.LowConfidence
-                    days.size > 1 && detected == null -> ProposalDoubt.Irregular
+                doubt = doubt,
+                existingName = when (doubt) {
+                    ProposalDoubt.ExistingUnclear -> firstByName(unclear.getValue(id))
+                    ProposalDoubt.ExistingOtherNumber -> firstByName(sameReceipt)
                     else -> null
                 },
                 reason = ProposalReason(
@@ -745,6 +756,19 @@ object AiProposal {
                 ),
             )
         }
+    }
+
+    /**
+     * El nombre del pago que se dice cuando valen varios: el primero por la clave del nombre ([ImportMarks.key]) y luego
+     * por el nombre, los dos comparados por puntos de código. Así sale el mismo en Android y en iOS.
+     */
+    fun firstByName(series: List<RecurringSeries>): String {
+        fun cps(text: String) = text.codePoints().toArray()
+        fun compare(a: IntArray, b: IntArray): Int {
+            for (i in 0 until minOf(a.size, b.size)) if (a[i] != b[i]) return a[i].compareTo(b[i])
+            return a.size.compareTo(b.size)
+        }
+        return series.map { it.name }.minWith { a, b -> compare(cps(ImportMarks.key(a)), cps(ImportMarks.key(b))).takeIf { it != 0 } ?: compare(cps(a), cps(b)) }
     }
 
     /**

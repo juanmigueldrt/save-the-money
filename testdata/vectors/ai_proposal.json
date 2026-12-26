@@ -1,5 +1,5 @@
 {
-  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa así: primero se quitan los números que llevan todas sus filas (un año, un contrato); luego, el número que se repite en dos fechas o más separa recibos, y cada trozo vuelve a pasar por la regla; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber. Un pago existente del mismo recibo sin número (o con uno que vale para varios trozos): existingUnclear. Dos trozos con el mismo nombre de 60 caracteres y números distintos: nameClash aunque cuesten lo mismo. Solo es fecha una palabra con día y mes válidos, o mes y un año de 19xx o 20xx.",
+  "_source": "Escrito a mano con la regla de AiProposal (AiImport.kt) y AIProposal (AIImport.swift). Recibo: concepto plegado como import_fingerprint.json, en palabras de letras y cifras, sin las palabras con cifras. Frecuencia por la mediana (la menor de las dos centrales) de los días entre fechas distintas: 6–8 semana, 13–16 dos semanas, 26–35 mes, 55–66 dos meses, 84–98 tres meses, 172–193 seis meses, 350–380 año. Datos inventados. Un recibo con números distintos («SEGURO POLIZA 123» y «456») se separa así: primero se quitan los números que llevan todas sus filas (un año, un contrato); luego, el número que se repite en dos fechas o más separa recibos, y cada trozo vuelve a pasar por la regla; si ninguno se repite, va junto solo con tres filas o más en fechas distintas y cada mes o menos a menudo (una referencia que cambia, «LUZ ENERGIA FRA 5501…5503»); si no, cada número aparte y a las dudosas (otherNumbers). Un pago existente del mismo recibo con otro número: existingOtherNumber. Un pago existente del mismo recibo sin número (o con uno que vale para varios trozos): existingUnclear. Dos trozos con el mismo nombre de 60 caracteres y números distintos: nameClash aunque cuesten lo mismo. Solo es fecha una palabra con día y mes válidos, o mes y un año de 19xx o 20xx. existingName: con existingOtherNumber o existingUnclear, el nombre del pago que ya existe; si valen varios, el primero por la clave del nombre y luego por el nombre, comparando puntos de código («SEGURO HOGAR 800» antes que «Seguro hogar 900»).",
   "rows": [
     {
       "line": 1,
@@ -773,6 +773,10 @@
     {
       "name": "Seguro dental",
       "archived": false
+    },
+    {
+      "name": "SEGURO HOGAR 800",
+      "archived": false
     }
   ],
   "groups": [
@@ -795,7 +799,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 17
+      "day": 17,
+      "existingName": null
     },
     {
       "id": "almacen de fotos",
@@ -814,7 +819,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "agua canal ref [0012]",
@@ -833,7 +839,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "agua canal ref [0013]",
@@ -852,7 +859,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "comunidad propietarios",
@@ -872,7 +880,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 1
+      "day": 1,
+      "existingName": null
     },
     {
       "id": "ibi ayto",
@@ -893,7 +902,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 5
+      "day": 5,
+      "existingName": null
     },
     {
       "id": "tasa de basuras",
@@ -909,7 +919,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "recibo",
@@ -929,7 +940,8 @@
       "doubt": "lowConfidence",
       "sameConcept": true,
       "sameAmount": true,
-      "day": 20
+      "day": 20,
+      "existingName": null
     },
     {
       "id": "parking centro",
@@ -949,7 +961,8 @@
       "doubt": "irregular",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "poliza de seguro de hogar con cobertura ampliada vivienda abc madrid",
@@ -968,7 +981,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "poliza de seguro de hogar con cobertura ampliada vivienda abc sevilla",
@@ -987,7 +1001,8 @@
       "doubt": "nameClash",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "plan de pensiones con aportacion periodica mensual programado uno",
@@ -1007,7 +1022,8 @@
       "doubt": null,
       "sameConcept": false,
       "sameAmount": true,
-      "day": 3
+      "day": 3,
+      "existingName": null
     },
     {
       "id": "gimnasio norte",
@@ -1028,7 +1044,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 8
+      "day": 8,
+      "existingName": null
     },
     {
       "id": "seguro moto",
@@ -1048,7 +1065,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 9
+      "day": 9,
+      "existingName": null
     },
     {
       "id": "cuota club",
@@ -1068,7 +1086,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "#30",
@@ -1087,7 +1106,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "netflix com",
@@ -1107,7 +1127,8 @@
       "doubt": null,
       "sameConcept": false,
       "sameAmount": true,
-      "day": 17
+      "day": 17,
+      "existingName": null
     },
     {
       "id": "seguro poliza [123]",
@@ -1126,7 +1147,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro poliza [456]",
@@ -1145,7 +1167,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro vida [111]",
@@ -1164,7 +1187,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro vida [222]",
@@ -1183,7 +1207,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro coche [777]",
@@ -1202,7 +1227,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro coche [888]",
@@ -1221,7 +1247,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro salud [301]",
@@ -1242,7 +1269,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": false,
-      "day": 3
+      "day": 3,
+      "existingName": null
     },
     {
       "id": "seguro salud [302]",
@@ -1263,7 +1291,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 3
+      "day": 3,
+      "existingName": null
     },
     {
       "id": "seguro decesos [41]",
@@ -1282,7 +1311,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro decesos [42]",
@@ -1301,7 +1331,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro hogar",
@@ -1321,7 +1352,8 @@
       "doubt": "existingOtherNumber",
       "sameConcept": true,
       "sameAmount": true,
-      "day": 6
+      "day": 6,
+      "existingName": "SEGURO HOGAR 800"
     },
     {
       "id": "luz energia fra",
@@ -1342,7 +1374,8 @@
       "doubt": null,
       "sameConcept": false,
       "sameAmount": false,
-      "day": 14
+      "day": 14,
+      "existingName": null
     },
     {
       "id": "seguro accidentes [123 2026]",
@@ -1361,7 +1394,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "seguro accidentes [2026 456]",
@@ -1380,7 +1414,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "luz contrato fra",
@@ -1401,7 +1436,8 @@
       "doubt": null,
       "sameConcept": false,
       "sameAmount": false,
-      "day": 20
+      "day": 20,
+      "existingName": null
     },
     {
       "id": "poliza de seguro de vida con cobertura de fallecimiento e invalidez numero [7001]",
@@ -1421,7 +1457,8 @@
       "doubt": null,
       "sameConcept": true,
       "sameAmount": true,
-      "day": 21
+      "day": 21,
+      "existingName": null
     },
     {
       "id": "poliza de seguro de vida con cobertura de fallecimiento e invalidez numero [7002]",
@@ -1441,7 +1478,8 @@
       "doubt": "nameClash",
       "sameConcept": true,
       "sameAmount": true,
-      "day": 21
+      "day": 21,
+      "existingName": null
     },
     {
       "id": "seguro dental [123]",
@@ -1461,7 +1499,8 @@
       "doubt": "existingUnclear",
       "sameConcept": true,
       "sameAmount": true,
-      "day": 22
+      "day": 22,
+      "existingName": "Seguro dental"
     },
     {
       "id": "seguro dental [456]",
@@ -1481,7 +1520,8 @@
       "doubt": "existingUnclear",
       "sameConcept": true,
       "sameAmount": true,
-      "day": 23
+      "day": 23,
+      "existingName": "Seguro dental"
     },
     {
       "id": "poliza robo [45/67]",
@@ -1500,7 +1540,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     },
     {
       "id": "poliza robo [45/99]",
@@ -1519,7 +1560,8 @@
       "doubt": "otherNumbers",
       "sameConcept": true,
       "sameAmount": true,
-      "day": null
+      "day": null,
+      "existingName": null
     }
   ],
   "payments": {

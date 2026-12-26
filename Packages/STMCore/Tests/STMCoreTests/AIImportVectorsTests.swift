@@ -266,7 +266,8 @@ final class AIImportVectorsTests: XCTestCase {
         struct Pick: Decodable { var line: Int; var kind: String; var sure: Bool }
         struct Group: Decodable {
             var id: String; var kind: String; var lines: [Int]; var name: String; var amount: Int; var recurrence: Rec?
-            var guessed: Bool; var existing: Bool; var doubt: String?; var sameConcept: Bool; var sameAmount: Bool; var day: Int?
+            var guessed: Bool; var existing: Bool; var doubt: String?; var existingName: String?; var sameConcept: Bool; var sameAmount: Bool
+            var day: Int?
         }
         struct Payment: Decodable { var kind: String; var recurrence: Rec? }
         struct Case: Decodable { var days: [String]; var expected: Rec? }
@@ -287,6 +288,7 @@ final class AIImportVectorsTests: XCTestCase {
             XCTAssertEqual(g.recurrenceGuessed, e.guessed, e.id)
             XCTAssertEqual(g.existing, e.existing, e.id)
             XCTAssertEqual(g.doubt?.rawValue, e.doubt, e.id)
+            XCTAssertEqual(g.existingName, e.existingName, e.id)
             XCTAssertEqual(g.reason, ProposalReason(sameConcept: e.sameConcept, sameAmount: e.sameAmount, dayOfMonth: e.day), e.id)
         }
         var expected: [Int: CSVImportPayment] = [:]

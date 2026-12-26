@@ -247,6 +247,7 @@ class AiImportVectorsTest {
             assertEquals(n, e["guessed"]!!.jsonPrimitive.boolean, g.recurrenceGuessed)
             assertEquals(n, e["existing"]!!.jsonPrimitive.boolean, g.existing)
             assertEquals(n, e.strOrNull("doubt"), g.doubt?.name?.replaceFirstChar { it.lowercase() })
+            assertEquals(n, e.strOrNull("existingName"), g.existingName)
             assertEquals(n, ProposalReason(e["sameConcept"]!!.jsonPrimitive.boolean, e["sameAmount"]!!.jsonPrimitive.boolean, e["day"]?.jsonPrimitive?.int), g.reason)
         }
         val payments = f["payments"]!!.jsonObject.mapKeys { it.key.toInt() }.mapValues { (_, p) -> ImportPayment(kind(p.str("kind")), recurrence(p["recurrence"])) }
