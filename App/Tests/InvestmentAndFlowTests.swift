@@ -128,8 +128,6 @@ final class InvestmentModelTests: XCTestCase {
     }
 }
 
-/// Los flujos con dos escrituras: el pago de la tarjeta (`FinanceModel.transfer`) y la compra y la venta
-/// con su movimiento en la cuenta (`InvestmentModel.buy` y `sell`). Las vistas solo llaman a esos métodos.
 /// ORC-492: con los importes ocultos, las participaciones de la persona se tapan como un importe; el precio, que es del mercado, no.
 final class ParticipacionesOcultasTests: XCTestCase {
     func testConLosImportesOcultosSeTapanLasParticipaciones() {
@@ -145,6 +143,8 @@ final class ParticipacionesOcultasTests: XCTestCase {
     }
 }
 
+/// Los flujos con dos escrituras: el pago de la tarjeta (`FinanceModel.transfer`) y la compra y la venta
+/// con su movimiento en la cuenta (`InvestmentModel.buy` y `sell`). Las vistas solo llaman a esos métodos.
 @MainActor
 final class MultiStepFlowTests: XCTestCase {
     private struct Setup {
