@@ -77,6 +77,19 @@ targets:
         "BUNDLE_LOADER[sdk=macosx*]": $(TEST_HOST)
     dependencies:
       - target: SaveTheMoney
+  # Pruebas que tocan la pantalla del simulador, con el modo demo (datos inventados). Solo iPhone,
+  # y en su propio esquema: las de `SaveTheMoney` siguen igual en iPhone y en Mac.
+  SaveTheMoneyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - App/UITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: SaveTheMoney
 schemes:
   SaveTheMoney:
     build:
@@ -86,3 +99,11 @@ schemes:
       targets:
         - SaveTheMoneyTests
       gatherCoverageData: true
+  SaveTheMoneyUITests:
+    build:
+      targets:
+        SaveTheMoney: all
+        SaveTheMoneyUITests: [test]
+    test:
+      targets:
+        - SaveTheMoneyUITests
