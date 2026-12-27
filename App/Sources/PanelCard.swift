@@ -86,8 +86,7 @@ struct CardPressStyle: ButtonStyle {
                     CardShape.shape.strokeBorder(tone.border, lineWidth: 1.5)
                 }
             }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
             .onHover { isHovered = $0 }
     }
 }

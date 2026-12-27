@@ -94,7 +94,7 @@ struct TabBar: View {
         .frame(height: 56)
         .padding(.horizontal, Spacing.s16)
         .padding(.bottom, Spacing.s8)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: selection)
+        .animation(Motion.recorrido(Motion.normal, reduceMotion: reduceMotion), value: selection)
     }
 
     private func tab(_ section: AppSection) -> some View {

@@ -19,6 +19,12 @@ struct SaveTheMoneyApp: App {
         #if DEBUG
         if ScreenshotMode.isActive { services = .demo() }
         #endif
+        // En las capturas y en las pruebas, los gráficos salen ya dibujados.
+        var drawsCharts = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        #if DEBUG
+        drawsCharts = drawsCharts && !ScreenshotMode.isActive
+        #endif
+        if drawsCharts { FirstTimeToday.app = FirstTimeToday() }
         _session = State(initialValue: SessionModel(services: services, clearLocalData: { await LocalAccountData.clear() }))
     }
 

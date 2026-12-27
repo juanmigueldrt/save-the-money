@@ -15,7 +15,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             // Desactivado: todo al 40 %.
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(Capsule())
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+            .animation(Motion.toque, value: configuration.isPressed)
     }
 }
 
@@ -32,7 +32,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(isDestructive ? Palette.errorSuave : configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
             .opacity(isEnabled ? (isDestructive && configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+            .animation(Motion.toque, value: configuration.isPressed)
     }
 }
 
