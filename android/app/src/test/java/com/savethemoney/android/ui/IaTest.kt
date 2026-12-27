@@ -13,6 +13,7 @@ import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.Username
 import com.savethemoney.android.data.lineaDeError
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
@@ -35,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import javax.crypto.KeyGenerator
+import kotlin.coroutines.CoroutineContext
 
 /** La clave de Anthropic en el dispositivo y la petición durante la importación. Servidor falso y datos inventados. */
 class IaTest {
@@ -195,6 +198,69 @@ class IaTest {
         withTimeout(5_000) { pidiendo.join() }
 
         assertTrue("la llamada a Anthropic se corta", cortada)
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertNull(pet.propuesta)
+        assertEquals("Marca mis suscripciones", pet.texto)
+    }
+
+    @Test
+    fun cancelarEnCuantoSaleLaPeticionTambienLaCorta() = runBlocking {
+        // Este despachador corre cada bloque en el acto: la petición sale antes de que `pide` termine de lanzarla. Es el
+        // orden que a veces da Dispatchers.Default, y con él «Cancelar» no cortaba nada.
+        val enElActo = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+        }
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        var cortada = false
+        var espera = false
+        val ia = modelo { _, _ ->
+            if (espera) {
+                pet.cancela()
+                try {
+                    awaitCancellation()
+                } finally {
+                    cortada = true
+                }
+            }
+            propone()
+        }
+        ia.comprueba(clave)
+        espera = true
+
+        withTimeout(5_000) {
+            withContext(enElActo) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        }
+
+        assertTrue("la llamada a Anthropic se corta", cortada)
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertNull(pet.propuesta)
+        assertEquals("Marca mis suscripciones", pet.texto)
+    }
+
+    @Test
+    fun cancelarAntesDeQueEmpieceDejaTodoComoEstaba() = runBlocking {
+        // Este despachador guarda los bloques y no los corre hasta que la prueba quiere: se cancela antes de que la
+        // petición empiece, y su bloque ya no llega a correr.
+        val cola = ArrayDeque<Runnable>()
+        val enCola = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                synchronized(cola) { cola.addLast(block) }
+            }
+        }
+        var llamada = false
+        val ia = modelo { _, _ -> llamada = true; propone() }
+        ia.comprueba(clave)
+        llamada = false
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+
+        val pidiendo = launch(enCola, start = CoroutineStart.UNDISPATCHED) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        assertTrue(pet.pensando)
+        pet.cancela()
+        withTimeout(5_000) {
+            while (!pidiendo.isCompleted) synchronized(cola) { cola.removeFirstOrNull() }?.run() ?: yield()
+        }
+
+        assertFalse("no se ha llamado a Anthropic", llamada)
         assertEquals(EstadoIa.Nada, pet.estado)
         assertNull(pet.propuesta)
         assertEquals("Marca mis suscripciones", pet.texto)

@@ -17,6 +17,7 @@ import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.SeriesPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
@@ -232,6 +233,8 @@ class PeticionIa {
     var quitado by mutableStateOf<Quitado?>(null)
         private set
 
+    // Se asigna en un hilo y se lee en otro: «Cancelar» llega desde la pantalla.
+    @Volatile
     private var trabajo: Job? = null
 
     val pensando get() = estado is EstadoIa.Pensando
@@ -250,7 +253,8 @@ class PeticionIa {
         val antes = estado
         estado = EstadoIa.Pensando(validas.size)
         val pantalla = currentCoroutineContext().minusKey(Job)
-        val job = CoroutineScope(pantalla + SupervisorJob()).launch {
+        // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
+        val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
             try {
                 val pedido = ia.pide(peticion, validas, moneda) { tanda, tandas ->
                     estado = EstadoIa.Pensando(validas.size, tanda, tandas)
@@ -283,7 +287,10 @@ class PeticionIa {
             }
         }
         trabajo = job
+        job.start()
         job.join()
+        // Cancelada antes de empezar: el bloque no ha corrido y nadie ha devuelto el estado de antes.
+        if (job.isCancelled && pensando) estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
     }
 
     /** Corta la petición en marcha. Lo escrito y la propuesta de antes se quedan. */
