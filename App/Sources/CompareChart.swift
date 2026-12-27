@@ -58,8 +58,7 @@ struct ComparisonBars: View {
     /// El grupo elegido, con el rótulo en negrita.
     let chosen: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// El último día que se vieron crecer: solo lo hacen la primera vez de cada día.
-    @AppStorage private var grownOn: String
+    /// Solo crecen la primera vez de cada día (G1).
     @State private var isGrown = false
 
     #if os(macOS)
@@ -76,7 +75,6 @@ struct ComparisonBars: View {
         self.today = today
         self.place = place
         self.chosen = chosen
-        _grownOn = AppStorage(wrappedValue: "", "stm.compare.grown.\(place)")
     }
 
     var body: some View {
@@ -112,26 +110,17 @@ struct ComparisonBars: View {
         // Con la letra más grande no cabrían los rótulos unos al lado de otros; lo que dicen está también en el detalle.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityHidden(true)
-        .onAppear(perform: grow)
+        .chartEntrance("compare.\(place)", today: today, isGrown: $isGrown)
     }
 
     private func shape(_ bar: ComparedBar, order: Int) -> some View {
         let hasArrived = bar.amount != nil
-        let curve = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.6).delay(Double(order) * 0.04)
         return UnevenRoundedRectangle(topLeadingRadius: Radius.grafico, topTrailingRadius: Radius.grafico)
             .fill(hasArrived ? bar.kind.fill : Palette.bordeControl)
             .strokeBorder(hasArrived ? bar.kind.border : .clear, lineWidth: 1)
             .scaleEffect(y: isGrown || reduceMotion ? 1 : 0, anchor: .bottom)
             .opacity(isGrown || !reduceMotion ? 1 : 0)
-            .animation(reduceMotion ? .easeOut(duration: 0.1) : curve, value: isGrown)
-    }
-
-    private func grow() {
-        guard !isGrown else { return }
-        var instant = Transaction()
-        instant.disablesAnimations = grownOn == today.iso
-        withTransaction(instant) { isGrown = true }
-        grownOn = today.iso
+            .animation(reduceMotion ? Motion.fundido : Motion.pieza(order), value: isGrown)
     }
 }
 
@@ -216,7 +205,7 @@ struct ComparisonChart: View {
         }
     }
 
-    private var tipAnimation: Animation? { reduceMotion ? nil : .easeOut(duration: 0.16) }
+    private var tipAnimation: Animation? { Motion.recorrido(Motion.rapido, reduceMotion: reduceMotion) }
 
     private func touch(_ index: Int) {
         #if os(macOS)

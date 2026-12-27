@@ -124,7 +124,9 @@ enum LocalAccountData {
     /// (`SessionModel.themeKey`), la vista de importes (`DisplayPreferences`) y los formatos de CSV guardados.
     static let accountKeys = [
         LocalReminders.enabledKey, LocalBudgetAlerts.enabledKey, LocalBudgetAlerts.sentKey,
-        HabitSettings.logReminderKey, HabitSettings.logHourKey, HabitSettings.weeklySummaryKey
+        HabitSettings.logReminderKey, HabitSettings.logHourKey, HabitSettings.weeklySummaryKey,
+        // Qué gráficos han entrado hoy: la siguiente cuenta los ve dibujarse.
+        FirstTimeToday.defaultsKey
     ]
 
     /// Qué panel quedó abierto: una clave por persona y hogar, con sus identificadores.
@@ -147,6 +149,7 @@ enum LocalAccountData {
         let delivered = await center.deliveredNotifications().map(\.request.identifier)
         center.removeDeliveredNotifications(withIdentifiers: ownIdentifiers(delivered))
         clearPreferences()
+        await MainActor.run { FirstTimeToday.app?.forget() }
         ExportFiles.clear()
     }
 }
