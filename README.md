@@ -68,6 +68,14 @@ xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoney -destinatio
 scripts/capturar-iphone.sh <carpeta> claro summary movements budget more
 ```
 
+Las que tocan la pantalla del iPhone simulado (la barra, «Añadir» y el teclado), con datos inventados del modo demo.
+Van en su propio esquema y piden el teclado de la pantalla: quita el teclado físico del simulador antes de arrancarlo.
+
+```sh
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoneyUITests -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/dd-sim CODE_SIGNING_ALLOWED=NO
+```
+
 ## Android
 
 Necesitas JDK 17 (`brew install openjdk@17`) y el SDK de Android. Apunta
