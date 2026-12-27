@@ -31,10 +31,12 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(controller.additionalSafeAreaInsets.bottom, TabBar.height)
         controller.pushViewController(UIViewController(), animated: false)
         XCTAssertEqual(controller.viewControllers.count, 2)
-        // UIKit no atiende otro cambio hasta que ha colocado el anterior.
-        try await Task.sleep(for: .milliseconds(200))
-        stack.popToRoot()
-        for _ in 0..<40 where controller.viewControllers.count > 1 { try await Task.sleep(for: .milliseconds(50)) }
+        // UIKit no atiende otro cambio hasta que ha colocado el anterior, y en un Mac lento eso tarda: se repite hasta que vuelve,
+        // sin una espera fija (ORC-455).
+        for _ in 0..<60 where controller.viewControllers.count > 1 {
+            stack.popToRoot()
+            try await Task.sleep(for: .milliseconds(50))
+        }
         XCTAssertEqual(controller.viewControllers.count, 1)
     }
     #endif

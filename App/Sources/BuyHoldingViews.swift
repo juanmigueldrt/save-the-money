@@ -20,7 +20,8 @@ struct BuyCard: View {
     /// Uno por compra: reintentar tras un fallo no la duplica. Se cambia al guardarla.
     @State private var tradeId = UUID()
     @State private var error: String?
-    @State private var done: String?
+    /// Las participaciones de la compra recién apuntada. El aviso se escribe al pintar, para que siga a los importes ocultos.
+    @State private var bought: Decimal?
     @State private var isWorking = false
 
     private var quote: BuyQuote? {
@@ -65,8 +66,8 @@ struct BuyCard: View {
                 Button(quote.map { "Comprar \($0.total.formatted())" } ?? "Comprar") { Task { await buy() } }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(quote == nil || isWorking)
-                if let done {
-                    Text(done)
+                if let bought {
+                    Text("Compra apuntada: \(InvestmentText.shownQuantity(bought)) participaciones.")
                         .font(Typography.subheadline)
                         .foregroundStyle(Palette.positiveText)
                 }
@@ -80,7 +81,7 @@ struct BuyCard: View {
     private func buy() async {
         guard let quote else { return }
         error = nil
-        done = nil
+        bought = nil
         isWorking = true
         defer { isWorking = false }
         let day = CalendarDay(tradedOn)
@@ -93,7 +94,7 @@ struct BuyCard: View {
         tradeId = UUID()
         text = ""
         repeatMonthly = false
-        done = String(localized: "Compra apuntada: \(InvestmentText.shownQuantity(quote.quantity)) participaciones.")
+        bought = quote.quantity
         // El plan va aparte: la compra ya está guardada entera, y si el plan falla se dice solo eso.
         if monthly {
             // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
