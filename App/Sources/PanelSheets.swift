@@ -166,6 +166,8 @@ struct DestinationSheet: View {
 struct PanelsSheet: View {
     @Binding var sheet: PanelView.Sheet?
     @Environment(DashboardModel.self) private var dashboards
+    /// Vibra al elegir otro panel (A4).
+    @State private var chosen = 0
 
     var body: some View {
         PanelSheet(title: String(localized: "Mis paneles")) {
@@ -174,6 +176,7 @@ struct PanelsSheet: View {
                     let isOpen = panel.id == dashboards.current.id
                     HStack(spacing: Spacing.s12) {
                         Button {
+                            if !isOpen { chosen += 1 }
                             dashboards.open(panel.id)
                             sheet = nil
                         } label: { PanelRow(panel: panel, isOpen: isOpen) }
@@ -191,6 +194,7 @@ struct PanelsSheet: View {
                     }
                 }
             }
+            .haptic(.selection, trigger: chosen)
         } footer: {
             Button { sheet = .new } label: { Label("Nuevo panel", systemImage: "plus") }
                 .buttonStyle(PrimaryButtonStyle())

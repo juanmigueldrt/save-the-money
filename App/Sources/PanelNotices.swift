@@ -78,6 +78,7 @@ private struct Notice: View {
         .foregroundStyle(Palette.texto)
         .padding(.leading, Spacing.s16)
         .frame(minHeight: ControlSize.hitTarget)
+        .transition(.opensGap)
         .background(Palette.superficie, in: shape)
         .overlay { if hasBorder { shape.strokeBorder(Palette.bordeControl, lineWidth: 1) } }
         .accessibilityElement(children: .contain)

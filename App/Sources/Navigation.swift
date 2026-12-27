@@ -65,9 +65,15 @@ struct TabBar: View {
     let selection: AppSection
     /// Hay pagos por confirmar: están en Movimientos.
     let hasPending: Bool
+    /// «Añadir» está abierto: el «+» es una ✕ (B3).
+    var isAdding = false
     let select: (AppSection) -> Void
     let add: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// La pastilla negra va de un destino a otro (B4).
+    @Namespace private var pill
+    /// Vibra al elegir otro destino; no cuando cambia por un enlace.
+    @State private var chosen = 0
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
@@ -81,7 +87,10 @@ struct TabBar: View {
             .accessibilityAddTraits(.isTabBar)
 
             Button(action: add) {
-                Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                // Gira hasta ser una ✕; sin movimiento, cambia sin girar.
+                Image(systemName: isAdding && reduceMotion ? "xmark" : "plus").font(.system(size: 22, weight: .semibold))
+                    .rotationEffect(.degrees(isAdding && !reduceMotion ? 45 : 0))
+                    .animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: isAdding)
                     .foregroundStyle(Palette.sobreAcento)
                     .frame(width: 56, height: 56)
                     .background { Circle().fill(Palette.acento).shadow(color: Palette.sombraFuerte, radius: 16, y: 8) }
@@ -94,21 +103,33 @@ struct TabBar: View {
         .frame(height: 56)
         .padding(.horizontal, Spacing.s16)
         .padding(.bottom, Spacing.s8)
-        .animation(Motion.recorrido(Motion.normal, reduceMotion: reduceMotion), value: selection)
+        // Sin movimiento, la pastilla sale ya en su sitio nuevo, con un fundido.
+        .animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: selection)
+        .haptic(.selection, trigger: chosen)
     }
 
     private func tab(_ section: AppSection) -> some View {
         let isOpen = section == selection, warns = hasPending && section == .movements
-        return Button { select(section) } label: {
+        return Button {
+            if !isOpen { chosen += 1 }
+            select(section)
+        } label: {
             HStack(spacing: 6) {
                 Image(systemName: section.systemImage).font(.system(size: 19, weight: .medium))
                 // La barra no crece con la letra: el nombre se ajusta a lo que cabe.
-                if isOpen { Text(section.title).textStyle(.detalleFuerte).lineLimit(1).minimumScaleFactor(0.7) }
+                if isOpen {
+                    Text(section.title).textStyle(.detalleFuerte).lineLimit(1).minimumScaleFactor(0.7)
+                        .transition(.opacity.animation(Motion.tinta(Motion.rapido, reduceMotion: reduceMotion)))
+                }
             }
             .foregroundStyle(isOpen ? Palette.sobreContraste : Palette.texto)
             .padding(.horizontal, isOpen ? Spacing.s12 : 0)
             .frame(minWidth: ControlSize.hitTarget, maxWidth: isOpen ? nil : .infinity, minHeight: 48)
-            .background { if isOpen { Capsule().fill(Palette.contraste) } }
+            .background {
+                if isOpen {
+                    if reduceMotion { Capsule().fill(Palette.contraste) } else { Capsule().fill(Palette.contraste).matchedGeometryEffect(id: "pill", in: pill) }
+                }
+            }
             .overlay(alignment: .top) {
                 if warns, !isOpen { Circle().fill(Palette.error).frame(width: 8, height: 8).offset(x: 12, y: 8) }
             }
