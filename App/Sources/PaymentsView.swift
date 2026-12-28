@@ -5,9 +5,15 @@ import STMUI
 /// Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día (docs/decisiones/pagos.md).
 struct PaymentsView: View {
     private enum Span: CaseIterable {
-        case month, week
+        case month, week, upcoming
 
-        var title: String { self == .month ? String(localized: "Mes") : String(localized: "Semana") }
+        var title: String {
+            switch self {
+            case .month: String(localized: "Mes")
+            case .week: String(localized: "Semana")
+            case .upcoming: String(localized: "Próximos")
+            }
+        }
     }
 
     private enum Sheet: Identifiable, Hashable {
@@ -98,7 +104,7 @@ struct PaymentsView: View {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
             HStack(spacing: Spacing.s8) {
-                spanPicker.frame(width: 180)
+                spanPicker.frame(width: 270)
                 Button { sheet = .add } label: { Label("Añadir pago", systemImage: "plus").labelStyle(.titleAndIcon) }
                     .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
             }
@@ -129,6 +135,28 @@ struct PaymentsView: View {
     }
 
     @ViewBuilder private var loaded: some View {
+        if span == .upcoming { upcoming } else { calendarView }
+    }
+
+    /// «Próximos»: los 14 días que vienen, en órbita y en lista.
+    private var upcoming: some View {
+        let today = planning.day
+        let orbit = PaymentOrbit(schedule: planning.schedule, calendar: PaymentCalendar(cards: cards, investments: investments), today: today)
+        let actions = PaymentActions(today: today, working: working, marked: Set(marked.map(\.id)), toggle: { toggle($0, day: nil) },
+                                     open: open, edit: { sheet = .edit($0) }, remind: remind)
+        return VStack(alignment: .leading, spacing: Spacing.s12) {
+            UpcomingPayments(orbit: orbit, actions: actions) { day in
+                span = .month
+                anchor = day
+                // Después de que `onChange(of: span)` lo borre.
+                DispatchQueue.main.async { touched = day }
+            }
+            fixedPayments
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+    }
+
+    @ViewBuilder private var calendarView: some View {
         let today = planning.day
         let shown = anchor ?? today
         let days = span == .month ? MonthKey(shown).period() : shown.startOfWeek...shown.startOfWeek.adding(days: 6)

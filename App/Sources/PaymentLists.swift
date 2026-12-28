@@ -161,7 +161,7 @@ struct PaymentNote: View {
 }
 
 /// Un pago con su casilla. Con letra grande, el importe y el estado bajan para no cortar el nombre.
-private struct PaymentRow: View {
+struct PaymentRow: View {
     let payment: ScheduledPayment
     let actions: PaymentActions
     @Environment(\.dynamicTypeSize) private var typeSize

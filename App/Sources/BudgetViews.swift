@@ -50,6 +50,7 @@ struct BudgetView: View {
                 }
 
                 if mode == .template {
+                    StairsCard(stairs: Stairs(report: report), period: budgets.period, isCurrent: budgets.isCurrentPeriod)
                     VStack(alignment: .leading, spacing: Spacing.s16) {
                         HStack(alignment: .top, spacing: Spacing.s16) {
                             ForEach(report.groups, id: \.group) { SemicircleGauge(progress: $0) }

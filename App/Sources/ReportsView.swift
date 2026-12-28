@@ -11,12 +11,13 @@ struct ReportsView: View {
     @State private var mode: ReportMode = .incomeAndExpenses
 
     enum ReportMode: String, CaseIterable, Hashable {
-        case incomeAndExpenses, byCategory, byTag, byPayee
+        case incomeAndExpenses, byCategory, byDay, byTag, byPayee
 
         var title: String {
             switch self {
             case .incomeAndExpenses: String(localized: "Ingresos y gastos")
             case .byCategory: String(localized: "Por categoría")
+            case .byDay: String(localized: "Por día")
             case .byTag: String(localized: "Por etiqueta")
             case .byPayee: String(localized: "Por beneficiario")
             }
@@ -30,6 +31,9 @@ struct ReportsView: View {
                 switch mode {
                 case .incomeAndExpenses: incomeAndExpenses
                 case .byCategory: byCategory
+                case .byDay:
+                    DailySpendingView(movements: tracking.sixMonthMovements, categories: finance.categories,
+                                      monthStartDay: tracking.household.monthStartDay, household: tracking.household.id)
                 case .byTag: grouped(.tag)
                 case .byPayee: grouped(.payee)
                 }

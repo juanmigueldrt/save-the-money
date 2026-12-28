@@ -92,6 +92,9 @@ public struct MonthKey: Hashable, Comparable, Sendable, Codable {
         return MonthKey(year: index / 12, month: index % 12 + 1)
     }
 
+    /// "noviembre".
+    public var name: String { MonthKey.nombres[month - 1] }
+
     /// "Noviembre de 2026".
     public var title: String {
         return "\(MonthKey.nombres[month - 1].capitalized) de \(year)"

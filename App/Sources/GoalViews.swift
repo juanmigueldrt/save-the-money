@@ -96,18 +96,45 @@ struct GoalDetailView: View {
 
     private func content(_ goal: Goal) -> some View {
         let progress = planning.progress(of: goal)
+        let coins = GoalCoins(goal: goal, contributions: planning.contributions(of: goal))
+        let today = CalendarDay()
         return List {
             Section {
-                GoalCard(progress: progress)
+                GoalCoinsCard(goal: goal, coins: coins, today: today)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
             Section {
-                Button(goal.kind == .savings ? "Añadir aportación" : "Apuntar un pago", systemImage: "plus") {
-                    contributing = true
+                if coins.isReached {
+                    if !goal.isArchived { Button("Archivar", systemImage: "archivebox") { Task { await archive(goal) } } }
+                } else {
+                    Button(goal.kind == .savings ? "Añadir aportación" : "Apuntar un pago", systemImage: "plus") {
+                        contributing = true
+                    }
                 }
             }
-            Section("Historial") {
+            if !coins.isReached {
+                Section {
+                    row(String(localized: "Te falta"), AmountText(Money(minor: coins.missing)))
+                    if let pace = progress.monthlyPace {
+                        row(String(localized: "Aportas cada mes"), AmountText(pace))
+                    } else {
+                        Button { editing = true } label: { row(String(localized: "Aportar cada mes"), Text("Elegir")) }
+                    }
+                    if let limit = progress.goal.targetOn {
+                        let late = limit < today
+                        let state = late ? String(localized: "Ya ha pasado")
+                            : progress.isOnTrack == true ? String(localized: "Vas bien")
+                            : String(localized: "Necesitas \((progress.neededMonthly ?? progress.remaining).formatted()) al mes")
+                        row(String(localized: "Para el \(GoalCoinsCard.date(limit, today: today))"), Text(state),
+                            color: late || progress.isOnTrack != true ? Palette.negativeText : Palette.label)
+                    }
+                    if let month = progress.projectedMonth {
+                        row(String(localized: "A este ritmo, acabas en"), Text(verbatim: "\(month.name) de \(String(month.year))"))
+                    }
+                }
+            }
+            Section("Tus aportaciones") {
                 let items = planning.contributions(of: goal)
                 if items.isEmpty {
                     Text("Todavía no hay aportaciones.")
@@ -156,6 +183,22 @@ struct GoalDetailView: View {
         } message: { _ in
             Text("La meta bajará en lo que sumaba esta aportación. No se puede deshacer.")
         }
+    }
+
+    /// Una fila de dato: el nombre y, a su lado o debajo, su valor.
+    private func row(_ name: String, _ value: some View, color: Color = Palette.label) -> some View {
+        BesideOrBelow {
+            Text(name).foregroundStyle(Palette.label)
+            value.textStyle(.cuerpoFuerte).foregroundStyle(color)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Conseguida, «Archivar» la quita de la lista; sigue en las archivadas.
+    private func archive(_ goal: Goal) async {
+        var item = goal
+        item.archivedAt = Date()
+        _ = await planning.save(item)
     }
 }
 
