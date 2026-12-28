@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.graficos
 
 import com.savethemoney.android.R
+import com.savethemoney.android.data.Escalera
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Rio
 import com.savethemoney.android.ui.TextosComparar
@@ -22,5 +23,23 @@ class FrasesGraficos(private val frases: TextosComparar.Frases, private val vist
         }
         val mayor = rio.mayorGasto ?: return cifras
         return "$cifras ${frases.texto(R.string.flujo_lector_mayor, mayor.nombre)}"
+    }
+
+    /**
+     * «Lo que queda del mes. De 2.150,00 € de ingresos te quedan 865,40 €. Los mayores gastos son Vivienda, Supermercado y
+     * Regalos.» [nombres] son los de los gastos mayores, como se enseñan.
+     */
+    fun escalera(escalera: Escalera, nombres: List<String> = escalera.mayores.map { it.nombre }): String {
+        val cifras = if (escalera.teQueda < 0) {
+            frases.texto(R.string.escalera_lector_faltan, euros(escalera.ingresos), euros(-escalera.teQueda))
+        } else {
+            frases.texto(R.string.escalera_lector_queda, euros(escalera.ingresos), euros(escalera.teQueda))
+        }
+        val mayores = when (nombres.size) {
+            0 -> return cifras
+            1 -> frases.texto(R.string.escalera_lector_mayor, nombres[0])
+            else -> frases.texto(R.string.escalera_lector_mayores, nombres.dropLast(1).joinToString(", "), nombres.last())
+        }
+        return "$cifras $mayores"
     }
 }

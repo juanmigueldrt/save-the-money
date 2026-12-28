@@ -495,6 +495,18 @@
     <string name="presupuesto_mientras_tanto" formatted="false">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
     <string name="presupuesto_partir_del_de">Partir del de %1$s</string>
     <string name="presupuesto_tus_cifras">Tus cifras</string>
+    <string name="escalera_lo_que_queda">Lo que queda del mes</string>
+    <string name="escalera_lo_que_falta">Lo que falta del mes</string>
+    <string name="escalera_de_lo_que_entra">De lo que entra a lo que te queda</string>
+    <string name="escalera_sale_mas">Este mes sale más de lo que entra</string>
+    <string name="escalera_falta_un_ingreso">Falta un ingreso de %1$s. Con él verás lo que te queda.</string>
+    <string name="escalera_anadir_ingreso">Añadir ingreso</string>
+    <string name="escalera_ingresos">Ingresos</string>
+    <string name="escalera_toca_una_barra">Toca una barra para ver su importe</string>
+    <string name="escalera_lector_queda">Lo que queda del mes. De %1$s de ingresos te quedan %2$s.</string>
+    <string name="escalera_lector_faltan">Lo que falta del mes. De %1$s de ingresos te faltan %2$s.</string>
+    <string name="escalera_lector_mayor">El mayor gasto es %1$s.</string>
+    <string name="escalera_lector_mayores">Los mayores gastos son %1$s y %2$s.</string>
     <string name="presupuesto_ingresos_del_periodo">Ingresos del periodo</string>
     <string name="presupuesto_te_queda">Te queda</string>
     <string name="presupuesto_te_queda_para_lo_flexible">Te queda para lo flexible</string>

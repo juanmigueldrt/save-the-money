@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -28,12 +31,15 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Budget
 import com.savethemoney.android.data.BudgetGroup
+import com.savethemoney.android.data.BudgetPeriod
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.BudgetTemplate
+import com.savethemoney.android.data.Escalera
 import com.savethemoney.android.data.FlexBudget
 import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.BudgetModel
+import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
@@ -60,6 +66,11 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.frases
+import com.savethemoney.android.ui.graficos.FrasesGraficos
+import com.savethemoney.android.ui.graficos.GraficoEscalera
+import com.savethemoney.android.ui.graficos.importeDe
+import com.savethemoney.android.ui.graficos.nombreDe
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
@@ -151,6 +162,7 @@ private fun Contenido(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
                     }
                 }
             }
+            TarjetaEscalera(Escalera.de(report), budgets.period, nav)
             Cifras(budgets, report, finance)
         }
     }
@@ -257,6 +269,39 @@ private fun Cifras(budgets: BudgetModel, report: BudgetReport, finance: FinanceM
         }),
         if (!conPresupuesto || !budgets.isCurrentPeriod) null else ({ FilaDato(stringResource(R.string.presupuesto_al_ritmo_de_hoy_gastaras), Money.escrito(insights.projectedSpent)) }),
     )
+}
+
+/**
+ * «Lo que queda del mes» (GRAFICOS.md, «Escalera»), encima de «Tus cifras» y con sus mismas cifras: de los ingresos a lo que
+ * queda. Sin ingresos no hay dibujo: se pide el primero. Con la letra grande, el dibujo va sin rótulos y sus datos, en filas.
+ */
+@Composable
+private fun TarjetaEscalera(escalera: Escalera, periodo: BudgetPeriod, nav: Nav) = StmCard {
+    val t = Stm.tokens
+    val falta = escalera.teQueda < 0
+    Text(
+        stringResource(if (falta) R.string.escalera_lo_que_falta else R.string.escalera_lo_que_queda), Modifier.semantics { heading() },
+        style = StmType.cabecera, color = t.texto,
+    )
+    Spacer(Modifier.height(4.dp))
+    if (escalera.vacia) {
+        Text(stringResource(R.string.escalera_falta_un_ingreso, Fechas.mes(periodo.end)), style = StmType.cuerpo, color = t.texto2)
+        Spacer(Modifier.height(12.dp))
+        Boton(stringResource(R.string.escalera_anadir_ingreso), { nav.go(Route.FormMovimiento(income = true)) }, tipo = TipoBoton.Secundario, icono = Iconos.plus)
+        return@StmCard
+    }
+    Text(stringResource(if (falta) R.string.escalera_sale_mas else R.string.escalera_de_lo_que_entra), style = StmType.detalle, color = t.texto2)
+    Spacer(Modifier.height(6.dp))
+    val nombres = escalera.barras.map { nombreDe(it) }
+    val frase = FrasesGraficos(LocalResources.current.frases(), Money.display).escalera(escalera)
+    GraficoEscalera(escalera, frase)
+    if (letraGrande()) {
+        escalera.barras.forEachIndexed { i, barra ->
+            LineaFila(0.dp)
+            val rojo = barra.tipo == Escalera.Tipo.TeQueda && barra.importe < 0
+            FilaDato(nombres[i], lado = 0.dp) { ImporteSuelto(importeDe(barra), StmType.cuerpoFuerte, if (rojo) t.error else t.texto) }
+        }
+    }
 }
 
 /** Si no se han escrito ingresos previstos, se reparte lo que ha entrado de verdad. */
