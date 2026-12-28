@@ -101,7 +101,8 @@ class Orbita(entradas: List<Entrada>, val hoy: LocalDate, despues: List<Entrada>
  * significa nada: reparte los pagos a partes iguales, sin ninguno arriba del todo (ahí van los rótulos de los aros), y dos
  * seguidos quedan lejos. Ningún pago pisa «Hoy» ni a otro pago, y ningún rótulo tapa «Hoy»: si a su distancia chocan, el pago
  * se aparta hacia fuera, sin pasar del aro de [Orbita.PLAZO] días (es la regla del tamaño grande de `cinco.py`, para todos).
- * Antes de apartarlo se prueba con el rótulo encima.
+ * Antes de apartarlo se prueba con el rótulo encima. Uno que vence antes nunca queda más lejos que uno que vence después,
+ * como dice la tarjeta («Más cerca del centro, antes se cobra»); si así no caben, se encogen todos ([escala]).
  */
 class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val grande: Boolean) {
     /** Un pago: su centro, su radio y si su rótulo va encima (cuando abajo no cabe). */
@@ -117,14 +118,42 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
     /** El radio de los [dias] que faltan. */
     fun aro(dias: Int): Double = 30 + dias.toDouble() / Orbita.PLAZO * (r1 - 30)
 
-    val piezas: List<Pieza> = run {
+    /**
+     * Lo que se han encogido todos los círculos para caber antes del aro de [Orbita.PLAZO] días: 1 si caben a su tamaño. Se
+     * encogen todos a la vez, así que el área sigue siendo la del importe; los diminutos no bajan de [MINIMO].
+     */
+    val escala: Double
+
+    val piezas: List<Pieza>
+
+    init {
         val pagos = orbita.dibujados
-        val mayor = pagos.maxOfOrNull { it.importe } ?: 1
-        val k = r1 * .235 / sqrt(mayor.toDouble())
+        val mayor = sqrt((pagos.maxOfOrNull { it.importe } ?: 1).toDouble())
+        val k = r1 * .235 / mayor
+        var e = 1.0
+        var intento = coloca(pagos, k)
+        while (!intento.second && mayor * k * e > MINIMO) {
+            e *= ENCOGE
+            intento = coloca(pagos, k * e)
+        }
+        escala = e
+        piezas = intento.first
+    }
+
+    /**
+     * Coloca [pagos], que vienen por día, con los círculos a [k] por la raíz del importe. Cada uno parte de lo más lejos entre
+     * sus días, lo que no pisa «Hoy» y el más lejano de los que vencen antes: uno que vence antes nunca queda más lejos que
+     * uno que vence después. Si choca, prueba el rótulo encima y después se aparta hacia fuera. Dice si todos caben antes del
+     * aro de [Orbita.PLAZO] días sin pisar «Hoy» ni a otro.
+     */
+    private fun coloca(pagos: List<Orbita.Pago>, k: Double): Pair<List<Pieza>, Boolean> {
         val puestas = mutableListOf<Pieza>()
+        var caben = true
+        val plazo = aro(Orbita.PLAZO)
         pagos.forEachIndexed { i, pago ->
             val g = angulo(i, pagos.size)
             val r = max(MINIMO, sqrt(pago.importe.toDouble()) * k)
+            val dias = pago.dias ?: 0
             val anchoDelRotulo = anchoRotulo(pago)
             // El rótulo va debajo, como en el diseño; encima si abajo no cabe o si abajo tapa «Hoy» y encima no.
             fun en(d: Double): Pieza {
@@ -136,11 +165,15 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
                 return if (sube) arriba else abajo
             }
             fun choca(p: Pieza) = (!grande && rotuloTapaHoy(p, anchoDelRotulo)) || puestas.any { hypot(p.x - it.x, p.y - it.y) < p.radio + it.radio + HUECO }
-            var d = max(aro(pago.dias ?: 0), centro + r + HUECO)
-            while (d < aro(Orbita.PLAZO) && choca(en(d))) d += 1.0
-            puestas += en(minOf(d, aro(Orbita.PLAZO)))
+            val antes = puestas.filter { (it.pago.dias ?: 0) < dias }.maxOfOrNull { it.distancia } ?: 0.0
+            var d = maxOf(aro(dias), centro + r + HUECO, antes)
+            if (d > plazo) caben = false
+            while (d < plazo && choca(en(d))) d += 1.0
+            val puesta = en(minOf(d, plazo))
+            if (choca(puesta)) caben = false
+            puestas += puesta
         }
-        puestas
+        return puestas to caben
     }
 
     /** El rectángulo del rótulo de [p] (izquierda, arriba, derecha, abajo), de [anchura], debajo o encima del pago. */
@@ -187,6 +220,9 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
                 else -> .58
             }
         }
+
+        /** Lo que se encogen los círculos en cada intento, cuando no caben. */
+        const val ENCOGE = .9
 
         /** Medio dedo: un pago pequeño también se puede tocar. */
         const val TOQUE = 22.0

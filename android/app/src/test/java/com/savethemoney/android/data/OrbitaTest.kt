@@ -19,6 +19,8 @@ import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /** Los próximos 14 días de Pagos: `testdata/vectors/orbita.json`, compartido con iOS, y dónde va cada pago. */
 class OrbitaTest {
@@ -135,28 +137,80 @@ class OrbitaTest {
         pagos(*Array(9) { 14 to 50_000L }),
     )
 
-    @Test
-    fun ningunoPisaHoyNiAOtroNiSeSaleDelPlazo() {
-        // 312, 356 y 380: la tarjeta en un móvil de 360 y de 412 de ancho, y el diseño.
-        for (lado in listOf(312.0, 356.0, 380.0)) for (grande in listOf(false, true)) for ((n, orbita) in juntos.withIndex()) {
-            val dibujo = OrbitaDibujo(orbita, lado, lado, grande)
-            val caso = "caso $n, $lado, grande=$grande"
-            dibujo.piezas.forEachIndexed { i, p ->
-                val d = hypot(p.x - dibujo.cx, p.y - dibujo.cy)
-                assertTrue("$caso: el pago $i pisa «Hoy»", d >= dibujo.centro + p.radio + OrbitaDibujo.HUECO - 1e-6)
-                assertTrue("$caso: el pago $i pasa del aro de 14 días", d <= dibujo.aro(Orbita.PLAZO) + 1e-6)
-                assertTrue("$caso: el pago $i está más cerca que sus días", d >= dibujo.aro(p.pago.dias!!) - 1e-6)
-                if (!grande) {
-                    assertFalse("$caso: el rótulo $i tapa «Hoy»", dibujo.rotuloTapaHoy(p, OrbitaDibujo.anchoRotulo(p.pago)))
-                    val (_, arriba, _, abajo) = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago)).toList()
-                    assertTrue("$caso: el rótulo $i se sale", arriba >= 0 && abajo <= lado)
-                }
-                for (j in 0 until i) {
-                    val q = dibujo.piezas[j]
-                    assertTrue("$caso: los pagos $j y $i se pisan", hypot(p.x - q.x, p.y - q.y) >= p.radio + q.radio + OrbitaDibujo.HUECO - 1e-6)
+    /**
+     * Lo que vale para cualquier dibujo: ningún pago pisa «Hoy» ni a otro, ni pasa del aro de 14 días, ni queda más cerca que
+     * sus días; uno que vence antes nunca queda más lejos que uno que vence después; ningún rótulo tapa «Hoy» ni se sale, y
+     * todos los círculos van a la misma escala del importe.
+     */
+    private fun compruebaDibujo(dibujo: OrbitaDibujo, caso: String) {
+        val k = dibujo.r1 * .235 / sqrt((dibujo.piezas.maxOfOrNull { it.pago.importe } ?: 1).toDouble()) * dibujo.escala
+        dibujo.piezas.forEachIndexed { i, p ->
+            val d = hypot(p.x - dibujo.cx, p.y - dibujo.cy)
+            val dias = p.pago.dias!!
+            assertTrue("$caso: el pago $i pisa «Hoy»", d >= dibujo.centro + p.radio + OrbitaDibujo.HUECO - 1e-6)
+            assertTrue("$caso: el pago $i pasa del aro de 14 días", d <= dibujo.aro(Orbita.PLAZO) + 1e-6)
+            assertTrue("$caso: el pago $i está más cerca que sus días", d >= dibujo.aro(dias) - 1e-6)
+            assertEquals("$caso: el pago $i no va a la escala de los demás", max(OrbitaDibujo.MINIMO, sqrt(p.pago.importe.toDouble()) * k), p.radio, 1e-6)
+            if (!dibujo.grande) {
+                assertFalse("$caso: el rótulo $i tapa «Hoy»", dibujo.rotuloTapaHoy(p, OrbitaDibujo.anchoRotulo(p.pago)))
+                val (_, arriba, _, abajo) = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago)).toList()
+                assertTrue("$caso: el rótulo $i se sale", arriba >= 0 && abajo <= dibujo.alto)
+            }
+            for (j in 0 until i) {
+                val q = dibujo.piezas[j]
+                assertTrue("$caso: los pagos $j y $i se pisan", hypot(p.x - q.x, p.y - q.y) >= p.radio + q.radio + OrbitaDibujo.HUECO - 1e-6)
+                val (antes, despues) = if (q.pago.dias!! <= dias) q to p else p to q
+                if (antes.pago.dias!! < despues.pago.dias!!) {
+                    assertTrue("$caso: ${antes.pago.nombre} vence antes y queda más lejos que ${despues.pago.nombre}", antes.distancia <= despues.distancia + 1e-6)
                 }
             }
         }
+    }
+
+    /** 312, 356 y 380: la tarjeta en un móvil de 360 y de 412 de ancho, y el diseño. */
+    private val lados = listOf(312.0, 356.0, 380.0)
+
+    @Test
+    fun ningunoPisaHoyNiAOtroNiSeSaleDelPlazo() {
+        for (lado in lados) for (grande in listOf(false, true)) for ((n, orbita) in juntos.withIndex()) {
+            compruebaDibujo(OrbitaDibujo(orbita, lado, lado, grande), "caso $n, $lado, grande=$grande")
+        }
+    }
+
+    @Test
+    fun elDeHoyNoQuedaMasLejosQueElDeManana() {
+        // Antes del arreglo, el alquiler de hoy quedaba a 61 y la luz de mañana a 40: lo contrario de lo que dice la tarjeta.
+        val dibujo = OrbitaDibujo(pagos(0 to 64_000, 1 to 6_420), 380.0, 380.0, grande = false)
+        val (alquiler, luz) = dibujo.piezas
+        assertTrue(alquiler.distancia <= luz.distancia)
+    }
+
+    @Test
+    fun alAzarConSemillaFija() {
+        // De 1 a 9 pagos, de vencidos a 14 días, de 1 € a 3.000 €, en los tres anchos y con las dos letras.
+        val azar = java.util.Random(531)
+        repeat(400) { vuelta ->
+            val entradas = List(1 + azar.nextInt(9)) { i ->
+                val dias = azar.nextInt(Orbita.PLAZO + 2) - 1
+                Orbita.Entrada("P$i", -(100L + azar.nextInt(300_000)), hoy.plusDays(dias.toLong()), Orbita.Origen.Fijo, vencido = dias < 0)
+            }
+            val orbita = Orbita(entradas, hoy)
+            for (lado in lados) for (grande in listOf(false, true)) {
+                val dibujo = OrbitaDibujo(orbita, lado, lado, grande)
+                compruebaDibujo(dibujo, "vuelta $vuelta, $lado, grande=$grande")
+                assertEquals("vuelta $vuelta: a estos anchos caben sin encoger", 1.0, dibujo.escala, 0.0)
+            }
+        }
+    }
+
+    @Test
+    fun siNoCabenSeEncogenTodosALaVez() {
+        // Con la letra grande y 106 de ancho, el sol y el aro de 14 días dejan menos sitio que el círculo mayor.
+        val dibujo = OrbitaDibujo(pagos(0 to 144_000, 0 to 100_000, 1 to 100_000), 106.0, 106.0, grande = true)
+        assertTrue(dibujo.escala < 1.0)
+        compruebaDibujo(dibujo, "encogido")
+        // El área sigue siendo la del importe: 1,44 veces el importe, 1,2 veces el radio.
+        assertEquals(1.2, dibujo.piezas[0].radio / dibujo.piezas[1].radio, 1e-9)
     }
 
     @Test
