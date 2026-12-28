@@ -1,0 +1,454 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Río · Flujo de caja»), ORC-531. Period 2026-12-01..2026-12-31, no budget, integer cents. Transfers and excluded movements are left out exactly as in uncategorized_transfers.json. Every category counts its net: an income source with a positive net and an expense category left in favour by refunds («reembolso», with its own name) go to entradas; an expense category with a positive net, the spending without category («Sin categoría») and an income source left negative («devolucion», with its own name) go to gastos. A net of zero appears in neither. A movement without category that comes in is the income source «Sin categoría». A category without budget group keeps its own name. entrado and salido are the sums of those lists, so entrado − salido always equals ingresos − gastado, the period report's income and total spent. Both lists go from largest to smallest, ties by name; percent = amount × 100 ÷ salido rounded down. cauces are the river from top to bottom: with more than five gastos, the four largest and «Otros» with the rest; then «Te queda» = entrado − salido when it is positive. teFaltan = salido − entrado when it is positive, and then there is no «Te queda». Names are plain ASCII so both platforms sort them the same.",
+  "categories": [
+    { "id": "viv", "name": "Vivienda", "kind": "expense", "group": "needs" },
+    { "id": "sup", "name": "Supermercado", "kind": "expense", "group": "needs" },
+    { "id": "reg", "name": "Regalos", "kind": "expense", "group": "wants" },
+    { "id": "tra", "name": "Transporte", "kind": "expense", "group": "needs" },
+    { "id": "sus", "name": "Suscripciones", "kind": "expense", "group": "wants" },
+    { "id": "oci", "name": "Ocio", "kind": "expense", "group": "wants" },
+    { "id": "rop", "name": "Ropa", "kind": "expense", "group": "wants" },
+    { "id": "lib", "name": "Libre", "kind": "expense" },
+    { "id": "nom", "name": "Nomina", "kind": "income" },
+    { "id": "ext", "name": "Extra", "kind": "income" },
+    { "id": "tsp", "name": "Traspaso", "kind": "transfer" }
+  ],
+  "vectors": [
+    {
+      "name": "Sin datos",
+      "movements": [],
+      "entradas": [],
+      "gastos": [],
+      "cauces": [],
+      "entrado": 0,
+      "salido": 0,
+      "teQueda": 0,
+      "teFaltan": 0,
+      "ingresos": 0,
+      "gastado": 0
+    },
+    {
+      "name": "Todo cero",
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-05", "amount": 0 },
+        { "key": "b", "account": "A", "category": "nom", "day": "2026-12-05", "amount": 0 }
+      ],
+      "entradas": [],
+      "gastos": [],
+      "cauces": [],
+      "entrado": 0,
+      "salido": 0,
+      "teQueda": 0,
+      "teFaltan": 0,
+      "ingresos": 0,
+      "gastado": 0
+    },
+    {
+      "name": "Un solo gasto: falta todo",
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-05", "amount": -100000 }
+      ],
+      "entradas": [],
+      "gastos": [
+        ["Vivienda", 100000, 100, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 100000, "gasto"]
+      ],
+      "entrado": 0,
+      "salido": 100000,
+      "teQueda": 0,
+      "teFaltan": 100000,
+      "ingresos": 0,
+      "gastado": 100000
+    },
+    {
+      "name": "Un solo ingreso: todo queda",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 200000 }
+      ],
+      "entradas": [
+        ["Nomina", 200000, "ingreso"]
+      ],
+      "gastos": [],
+      "cauces": [
+        ["Te queda", 200000, "teQueda"]
+      ],
+      "entrado": 200000,
+      "salido": 0,
+      "teQueda": 200000,
+      "teFaltan": 0,
+      "ingresos": 200000,
+      "gastado": 0
+    },
+    {
+      "name": "Como en el diseno",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 215000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "entradas": [
+        ["Nomina", 215000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 69500, 54, "gasto"],
+        ["Supermercado", 31240, 24, "gasto"],
+        ["Regalos", 14200, 11, "gasto"],
+        ["Transporte", 11820, 9, "gasto"],
+        ["Suscripciones", 1700, 1, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Transporte", 11820, "gasto"],
+        ["Suscripciones", 1700, "gasto"],
+        ["Te queda", 86540, "teQueda"]
+      ],
+      "entrado": 215000,
+      "salido": 128460,
+      "teQueda": 86540,
+      "teFaltan": 0,
+      "ingresos": 215000,
+      "gastado": 128460
+    },
+    {
+      "name": "Sale mas de lo que entra",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 110000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "entradas": [
+        ["Nomina", 110000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 69500, 54, "gasto"],
+        ["Supermercado", 31240, 24, "gasto"],
+        ["Regalos", 14200, 11, "gasto"],
+        ["Transporte", 11820, 9, "gasto"],
+        ["Suscripciones", 1700, 1, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Transporte", 11820, "gasto"],
+        ["Suscripciones", 1700, "gasto"]
+      ],
+      "entrado": 110000,
+      "salido": 128460,
+      "teQueda": 0,
+      "teFaltan": 18460,
+      "ingresos": 110000,
+      "gastado": 128460
+    },
+    {
+      "name": "Entra y sale lo mismo: ni queda ni falta",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 5000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -5000 }
+      ],
+      "entradas": [
+        ["Nomina", 5000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 5000, 100, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 5000, "gasto"]
+      ],
+      "entrado": 5000,
+      "salido": 5000,
+      "teQueda": 0,
+      "teFaltan": 0,
+      "ingresos": 5000,
+      "gastado": 5000
+    },
+    {
+      "name": "Mas de cinco, con empates: las cuatro mayores y Otros",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 300000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -10000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -5000 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -5000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -3000 },
+        { "key": "f", "account": "A", "category": "oci", "day": "2026-12-06", "amount": -3000 },
+        { "key": "g", "account": "A", "category": "rop", "day": "2026-12-07", "amount": -1000 }
+      ],
+      "entradas": [
+        ["Nomina", 300000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 10000, 37, "gasto"],
+        ["Regalos", 5000, 18, "gasto"],
+        ["Supermercado", 5000, 18, "gasto"],
+        ["Ocio", 3000, 11, "gasto"],
+        ["Transporte", 3000, 11, "gasto"],
+        ["Ropa", 1000, 3, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 10000, "gasto"],
+        ["Regalos", 5000, "gasto"],
+        ["Supermercado", 5000, "gasto"],
+        ["Ocio", 3000, "gasto"],
+        ["Otros", 4000, "otros"],
+        ["Te queda", 273000, "teQueda"]
+      ],
+      "entrado": 300000,
+      "salido": 27000,
+      "teQueda": 273000,
+      "teFaltan": 0,
+      "ingresos": 300000,
+      "gastado": 27000
+    },
+    {
+      "name": "Justo cinco: sin Otros",
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -500 },
+        { "key": "b", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -400 },
+        { "key": "c", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -300 },
+        { "key": "d", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -200 },
+        { "key": "e", "account": "A", "category": "sus", "day": "2026-12-06", "amount": -100 }
+      ],
+      "entradas": [],
+      "gastos": [
+        ["Vivienda", 500, 33, "gasto"],
+        ["Supermercado", 400, 26, "gasto"],
+        ["Regalos", 300, 20, "gasto"],
+        ["Transporte", 200, 13, "gasto"],
+        ["Suscripciones", 100, 6, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 500, "gasto"],
+        ["Supermercado", 400, "gasto"],
+        ["Regalos", 300, "gasto"],
+        ["Transporte", 200, "gasto"],
+        ["Suscripciones", 100, "gasto"]
+      ],
+      "entrado": 0,
+      "salido": 1500,
+      "teQueda": 0,
+      "teFaltan": 1500,
+      "ingresos": 0,
+      "gastado": 1500
+    },
+    {
+      "name": "Importe enorme junto a uno diminuto: 99,99 % no es 100",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 10000000000000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -9999999999999 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -1 }
+      ],
+      "entradas": [
+        ["Nomina", 10000000000000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 9999999999999, 99, "gasto"],
+        ["Supermercado", 1, 0, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 9999999999999, "gasto"],
+        ["Supermercado", 1, "gasto"]
+      ],
+      "entrado": 10000000000000,
+      "salido": 10000000000000,
+      "teQueda": 0,
+      "teFaltan": 0,
+      "ingresos": 10000000000000,
+      "gastado": 10000000000000
+    },
+    {
+      "name": "Reembolsos: restan en su categoria y, si la dejan a favor, sale en Entra",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "reg", "day": "2026-12-03", "amount": -5000 },
+        { "key": "c", "account": "A", "category": "reg", "day": "2026-12-10", "amount": 2000 },
+        { "key": "d", "account": "A", "category": "tra", "day": "2026-12-04", "amount": -1000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-11", "amount": 3000 },
+        { "key": "f", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -40000 }
+      ],
+      "entradas": [
+        ["Nomina", 100000, "ingreso"],
+        ["Transporte", 2000, "reembolso"]
+      ],
+      "gastos": [
+        ["Vivienda", 40000, 93, "gasto"],
+        ["Regalos", 3000, 6, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 40000, "gasto"],
+        ["Regalos", 3000, "gasto"],
+        ["Te queda", 59000, "teQueda"]
+      ],
+      "entrado": 102000,
+      "salido": 43000,
+      "teQueda": 59000,
+      "teFaltan": 0,
+      "ingresos": 100000,
+      "gastado": 41000
+    },
+    {
+      "name": "Un reembolso que deja la categoria en cero: no sale en ninguna lista",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 10000 },
+        { "key": "b", "account": "A", "category": "reg", "day": "2026-12-03", "amount": -2000 },
+        { "key": "c", "account": "A", "category": "reg", "day": "2026-12-05", "amount": 2000 },
+        { "key": "d", "account": "A", "category": "viv", "day": "2026-12-06", "amount": -1000 }
+      ],
+      "entradas": [
+        ["Nomina", 10000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 1000, 100, "gasto"]
+      ],
+      "cauces": [
+        ["Vivienda", 1000, "gasto"],
+        ["Te queda", 9000, "teQueda"]
+      ],
+      "entrado": 10000,
+      "salido": 1000,
+      "teQueda": 9000,
+      "teFaltan": 0,
+      "ingresos": 10000,
+      "gastado": 1000
+    },
+    {
+      "name": "Ingreso devuelto: si la fuente queda en negativo, sale en Sale",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "ext", "day": "2026-12-02", "amount": 5000 },
+        { "key": "c", "account": "A", "category": "ext", "day": "2026-12-09", "amount": -8000 },
+        { "key": "d", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -20000 }
+      ],
+      "entradas": [
+        ["Nomina", 100000, "ingreso"]
+      ],
+      "gastos": [
+        ["Vivienda", 20000, 86, "gasto"],
+        ["Extra", 3000, 13, "devolucion"]
+      ],
+      "cauces": [
+        ["Vivienda", 20000, "gasto"],
+        ["Extra", 3000, "gasto"],
+        ["Te queda", 77000, "teQueda"]
+      ],
+      "entrado": 100000,
+      "salido": 23000,
+      "teQueda": 77000,
+      "teFaltan": 0,
+      "ingresos": 97000,
+      "gastado": 20000
+    },
+    {
+      "name": "Transferencias y excluidos no cuentan; lo suelto es Sin categoria",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "tsp", "day": "2026-12-02", "amount": -50000 },
+        { "key": "c", "account": "A", "day": "2026-12-06", "amount": -30000 },
+        { "key": "d", "account": "B", "day": "2026-12-06", "amount": 30000 },
+        { "key": "e", "account": "A", "day": "2026-12-09", "amount": -20000, "transfer": "t1" },
+        { "key": "f", "account": "B", "day": "2026-12-09", "amount": 20000, "transfer": "t1" },
+        { "key": "g", "account": "A", "category": "viv", "day": "2026-12-05", "amount": -99999, "excluded": true },
+        { "key": "h", "account": "A", "day": "2026-12-07", "amount": -1234 },
+        { "key": "i", "account": "A", "day": "2026-12-08", "amount": 500 }
+      ],
+      "entradas": [
+        ["Nomina", 100000, "ingreso"],
+        ["Sin categoría", 500, "ingreso"]
+      ],
+      "gastos": [
+        ["Sin categoría", 1234, 100, "gasto"]
+      ],
+      "cauces": [
+        ["Sin categoría", 1234, "gasto"],
+        ["Te queda", 99266, "teQueda"]
+      ],
+      "entrado": 100500,
+      "salido": 1234,
+      "teQueda": 99266,
+      "teFaltan": 0,
+      "ingresos": 100500,
+      "gastado": 1234
+    },
+    {
+      "name": "Una categoria sin grupo sale con su nombre",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 10000 },
+        { "key": "b", "account": "A", "category": "lib", "day": "2026-12-02", "amount": -700 },
+        { "key": "c", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -300 }
+      ],
+      "entradas": [
+        ["Nomina", 10000, "ingreso"]
+      ],
+      "gastos": [
+        ["Libre", 700, 70, "gasto"],
+        ["Vivienda", 300, 30, "gasto"]
+      ],
+      "cauces": [
+        ["Libre", 700, "gasto"],
+        ["Vivienda", 300, "gasto"],
+        ["Te queda", 9000, "teQueda"]
+      ],
+      "entrado": 10000,
+      "salido": 1000,
+      "teQueda": 9000,
+      "teFaltan": 0,
+      "ingresos": 10000,
+      "gastado": 1000
+    },
+    {
+      "name": "Fuera del periodo no cuenta",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-11-30", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2027-01-01", "amount": -1000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-31", "amount": -2000 },
+        { "key": "d", "account": "A", "category": "ext", "day": "2026-12-01", "amount": 3000 }
+      ],
+      "entradas": [
+        ["Extra", 3000, "ingreso"]
+      ],
+      "gastos": [
+        ["Supermercado", 2000, 100, "gasto"]
+      ],
+      "cauces": [
+        ["Supermercado", 2000, "gasto"],
+        ["Te queda", 1000, "teQueda"]
+      ],
+      "entrado": 3000,
+      "salido": 2000,
+      "teQueda": 1000,
+      "teFaltan": 0,
+      "ingresos": 3000,
+      "gastado": 2000
+    },
+    {
+      "name": "Dos ingresos iguales: por nombre",
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "ext", "day": "2026-12-02", "amount": 100000 }
+      ],
+      "entradas": [
+        ["Extra", 100000, "ingreso"],
+        ["Nomina", 100000, "ingreso"]
+      ],
+      "gastos": [],
+      "cauces": [
+        ["Te queda", 200000, "teQueda"]
+      ],
+      "entrado": 200000,
+      "salido": 0,
+      "teQueda": 200000,
+      "teFaltan": 0,
+      "ingresos": 200000,
+      "gastado": 0
+    }
+  ]
+}

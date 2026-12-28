@@ -1,0 +1,233 @@
+import Foundation
+import XCTest
+@testable import STMCore
+
+/// Dónde va cada forma de los gráficos nuevos (ORC-531): las mismas medidas que en Android (RioTest.kt, EscaleraTest.kt,
+/// MesEnPuntosTest.kt, OrbitaTest.kt y MonedasTest.kt).
+final class GraficosDibujoTests: XCTestCase {
+    private func out(_ id: String, _ name: String, _ amount: Int) -> River.Outflow {
+        River.Outflow(categoryId: nil, name: name, amount: amount)
+    }
+
+    // MARK: Río
+
+    func testLosCaucesSumanLaBarraDeLaIzquierda() {
+        let river = River(inflows: [.init(name: "Nómina", amount: 215_000)],
+                          outflows: [out("v", "Vivienda", 69_500), out("s", "Súper", 31_240), out("x", "Suscripciones", 1_700)])
+        let layout = RiverLayout(river: river, width: 300, height: 356, labels: 112)
+        XCTAssertEqual(layout.mouthHeight, layout.traces.reduce(0) { $0 + $1.thickness }, accuracy: 1e-9)
+        XCTAssertEqual(layout.mouthHeight, layout.filled, accuracy: 1e-9)
+        XCTAssertFalse(layout.isShort)
+        for (a, b) in zip(layout.traces, layout.traces.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(b.y1 - a.y1, RiverLayout.room / 2 + RiverLayout.gap)
+        }
+        let last = layout.traces[layout.traces.count - 1]
+        XCTAssertLessThanOrEqual(last.y1 + max(last.thickness, RiverLayout.room) / 2, 356.5)
+    }
+
+    func testLoMuyPequenoDelRioTieneUnMinimo() {
+        let river = River(inflows: [], outflows: [out("v", "Vivienda", 9_999_999_999_999), out("s", "Súper", 1)])
+        let tiny = RiverLayout(river: river, width: 300, height: 356, labels: 112).traces[1]
+        XCTAssertLessThan(tiny.thickness, RiverLayout.minimumStream)
+        XCTAssertEqual(tiny.painted, RiverLayout.minimumStream)
+        XCTAssertEqual(tiny.cap, 4)
+        XCTAssertEqual(tiny.drops, 2)
+    }
+
+    func testSiFaltaLaBarraSeLlenaHastaLoQueHaEntrado() {
+        let river = River(inflows: [.init(name: "Nómina", amount: 110_000)], outflows: [out("v", "Vivienda", 128_460)])
+        let layout = RiverLayout(river: river, width: 300, height: 356, labels: 112)
+        XCTAssertTrue(layout.isShort)
+        XCTAssertEqual(layout.filled, layout.mouthHeight * 110_000 / 128_460, accuracy: 1e-9)
+    }
+
+    func testConLaLetraGrandeNoSeDejaSitioALosRotulos() {
+        let river = River(inflows: [.init(name: "Nómina", amount: 100)], outflows: [out("v", "Vivienda", 50)])
+        XCTAssertEqual(RiverLayout(river: river, width: 300, height: 356, labels: -8).xEnd, 294)
+        XCTAssertEqual(RiverLayout(river: river, width: 300, height: 356, labels: 112).xEnd, 174)
+    }
+
+    func testAlTocarSeEligeElCauceQuePasaPorAhi() {
+        let river = River(inflows: [.init(name: "Nómina", amount: 300)], outflows: [out("a", "A", 100), out("b", "B", 100)])
+        let layout = RiverLayout(river: river, width: 300, height: 356, labels: 112)
+        for (i, trace) in layout.traces.enumerated() {
+            XCTAssertEqual(layout.touched(x: layout.xa, y: trace.y0), i)
+            XCTAssertEqual(layout.touched(x: layout.xb, y: trace.y1), i)
+        }
+        XCTAssertNil(RiverLayout(river: River(inflows: [], outflows: []), width: 300, height: 356, labels: 112).touched(x: 10, y: 10))
+    }
+
+    func testElPorcentajeNoLlegaA100SiFaltaAlgo() {
+        XCTAssertEqual(Charts.wholePercent(999, of: 1000), 99)
+        XCTAssertEqual(Charts.wholePercent(1000, of: 1000), 100)
+        XCTAssertEqual(Charts.wholePercent(1500, of: 1000), 100)
+        XCTAssertEqual(Charts.wholePercent(1, of: Int.max), 0)
+        XCTAssertEqual(Charts.wholePercent(Int.max - 1, of: Int.max), 99)
+        XCTAssertEqual(Charts.wholePercent(5, of: 0), 0)
+        XCTAssertEqual(Charts.wholePercent(-5, of: 10), 0)
+    }
+
+    // MARK: Escalera
+
+    private func design(_ income: Int = 215_000) -> Stairs {
+        Stairs(income: income, outflows: [out("v", "Vivienda", 69_500), out("s", "Súper", 31_240), out("r", "Regalos", 14_200),
+                                          out("o", "Ocio", 13_520)], spent: 128_460)
+    }
+
+    func testLaEscaleraDelDiseno() {
+        let layout = StairsLayout(stairs: design(), width: 348, height: 252, large: false)
+        XCTAssertNil(layout.zero)
+        XCTAssertEqual(layout.step, 58, accuracy: 1e-9)
+        for (a, b) in zip(layout.pieces, layout.pieces.dropFirst()) where b.bar.kind == .expense || b.bar.kind == .others {
+            XCTAssertEqual(a.end, b.top, accuracy: 1e-9)
+        }
+        let last = layout.pieces[layout.pieces.count - 1]
+        XCTAssertEqual(layout.pieces[layout.pieces.count - 2].end, last.top, accuracy: 1e-9)
+        XCTAssertEqual(layout.base, last.top + last.height, accuracy: 1e-9)
+        for (a, b) in zip(layout.pieces, layout.pieces.dropFirst()) {
+            XCTAssertTrue(abs(a.figure - b.figure) >= 16 - 1e-9 || a.figure < b.figure)
+        }
+    }
+
+    func testSiFaltaLaUltimaBajaDeCero() {
+        let layout = StairsLayout(stairs: design(110_000), width: 348, height: 252, large: false)
+        let zero = try? XCTUnwrap(layout.zero)
+        let last = layout.pieces[layout.pieces.count - 1]
+        XCTAssertEqual(zero ?? -1, last.top, accuracy: 1e-9)
+        XCTAssertEqual(layout.base, last.top + last.height, accuracy: 1e-9)
+    }
+
+    func testLoMuyPequenoDeLaEscaleraTieneUnMinimo() {
+        let stairs = Stairs(income: 10_000_000_000_000, outflows: [out("v", "Vivienda", 9_999_999_999_999), out("s", "Súper", 1)],
+                            spent: 10_000_000_000_000)
+        let piece = StairsLayout(stairs: stairs, width: 348, height: 252, large: false).pieces.first { $0.bar.name == "Súper" }!
+        XCTAssertLessThan(piece.height, StairsLayout.minimum)
+        XCTAssertEqual(piece.painted, StairsLayout.minimum)
+    }
+
+    func testOtrosEnNegativoSubeSinSalirseDelDibujo() {
+        let stairs = Stairs(income: 1_000, outflows: [out("v", "Vivienda", 300)], spent: -500)
+        let layout = StairsLayout(stairs: stairs, width: 348, height: 252, large: false)
+        for piece in layout.pieces {
+            XCTAssertTrue(piece.top >= -1e-9 && piece.top + piece.height <= layout.base + 1e-9)
+        }
+        XCTAssertEqual(stairs.bars.last?.amount, 1_500)
+    }
+
+    func testEscaleraConLetraGrandeYFranjas() {
+        XCTAssertEqual(StairsLayout(stairs: design(), width: 348, height: 252, large: true).base, 248)
+        let layout = StairsLayout(stairs: design(), width: 348, height: 252, large: false)
+        XCTAssertEqual(layout.base, 228)
+        XCTAssertEqual(layout.touched(x: 1), 0)
+        XCTAssertEqual(layout.touched(x: 347), 5)
+        XCTAssertNil(layout.touched(x: -1))
+    }
+
+    // MARK: Monedas
+
+    func testLasMonedasSeLlenanDeAbajoArribaYDeIzquierdaADerecha() {
+        XCTAssertTrue(GoalCoins.place(0) == (0, 0))
+        XCTAssertTrue(GoalCoins.place(9) == (9, 0))
+        XCTAssertTrue(GoalCoins.place(10) == (0, 1))
+        XCTAssertTrue(GoalCoins.place(99) == (9, 9))
+    }
+
+    // MARK: Mes en puntos
+
+    private func december(_ spending: [(day: Int, amount: Int)]) -> MonthDots {
+        let home = UUID(), account = UUID()
+        let category = BudgetCategory(householdId: home, name: "Supermercado", kind: .expense, budgetGroup: .needs)
+        let movements = spending.map {
+            Movement(householdId: home, accountId: account, categoryId: category.id,
+                     bookedOn: CalendarDay(year: 2026, month: 12, day: $0.day)!, amount: Money(minor: -$0.amount), description: "m")
+        }
+        return MonthDots(movements: movements, categories: [category], month: MonthKey(year: 2026, month: 12),
+                         today: CalendarDay(year: 2026, month: 12, day: 21)!)
+    }
+
+    func testElAreaEsLoGastado() {
+        let layout = MonthDotsLayout(dots: december([(12, 40_000), (15, 10_000)]), width: 350, height: 300, large: false)
+        XCTAssertEqual(layout.pieces[11].radius, layout.background, accuracy: 1e-9)
+        XCTAssertEqual(layout.pieces[14].radius, layout.background / 2, accuracy: 1e-9)
+    }
+
+    func testLoDiminutoSeVeYBajaParaDejarElNumero() {
+        let layout = MonthDotsLayout(dots: december([(1, 1), (2, 99_999_999_999)]), width: 350, height: 300, large: false)
+        let one = layout.pieces[0]
+        XCTAssertEqual(one.radius, MonthDotsLayout.minimum, accuracy: 1e-9)
+        XCTAssertTrue(one.isSmall)
+        XCTAssertFalse(one.numberInside)
+        XCTAssertGreaterThan(one.dotY, one.y)
+        XCTAssertTrue(layout.pieces[1].numberInside)
+        XCTAssertEqual(layout.pieces[1].y, layout.pieces[1].dotY, accuracy: 1e-9)
+        XCTAssertEqual(layout.pieces[2].radius, 0)
+        let large = MonthDotsLayout(dots: december([(1, 1), (2, 99_999_999_999)]), width: 350, height: 342, large: true)
+        XCTAssertEqual(large.pieces[0].y, large.pieces[0].dotY, accuracy: 1e-9)
+        XCTAssertGreaterThan(large.background, 0)
+    }
+
+    func testCadaDiaEnSuColumnaDeLunesADomingo() {
+        let layout = MonthDotsLayout(dots: december([]), width: 350, height: 300, large: false)
+        // El 1 de diciembre de 2026 es martes; el 7, lunes.
+        XCTAssertEqual([layout.pieces[0].column, layout.pieces[0].row], [1, 0])
+        XCTAssertEqual([layout.pieces[6].column, layout.pieces[6].row], [0, 1])
+        XCTAssertEqual([layout.pieces[30].column, layout.pieces[30].row], [3, 4])
+        let twelve = layout.pieces[11]
+        XCTAssertEqual(layout.touched(x: twelve.x, y: twelve.y), 11)
+        XCTAssertNil(layout.touched(x: layout.columnWidth * 0.5, y: MonthDotsLayout.header + 1))
+        XCTAssertNil(layout.touched(x: twelve.x, y: 10))
+        XCTAssertTrue(layout.pieces.allSatisfy { $0.y + layout.background <= 300 })
+    }
+
+    // MARK: Órbita
+
+    private let today = CalendarDay(year: 2026, month: 12, day: 21)!
+
+    private func payments(_ list: [(days: Int, amount: Int)]) -> PaymentOrbit {
+        PaymentOrbit(entries: list.enumerated().map {
+            PaymentOrbit.Entry(name: "P\($0.offset)", amount: -$0.element.amount, day: today.adding(days: $0.element.days), source: .fixed)
+        }, today: today)
+    }
+
+    func testLaDistanciaSonLosDiasYElAreaElImporte() {
+        let layout = PaymentOrbitLayout(orbit: payments([(0, 64_000), (7, 16_000), (14, 1)]), width: 356, height: 356, large: false)
+        let distances = layout.pieces.map { hypot($0.x - layout.cx, $0.y - layout.cy) }
+        XCTAssertEqual(distances[0], layout.ring(0), accuracy: 1e-6)
+        XCTAssertEqual(distances[1], layout.ring(7), accuracy: 1e-6)
+        XCTAssertEqual(distances[2], layout.ring(14), accuracy: 1e-6)
+        XCTAssertEqual(layout.r1, layout.ring(14), accuracy: 1e-9)
+        XCTAssertEqual(layout.pieces[0].radius, layout.r1 * 0.235, accuracy: 1e-6)
+        XCTAssertEqual(layout.pieces[1].radius, layout.pieces[0].radius / 2, accuracy: 1e-6)
+        XCTAssertEqual(layout.pieces[2].radius, PaymentOrbitLayout.minimum, accuracy: 1e-9)
+    }
+
+    func testLosAngulosSeRepartenYNingunoVaArriba() {
+        for n in 1...PaymentOrbit.drawnCount {
+            let angles = (0..<n).map { PaymentOrbitLayout.angle($0, n).truncatingRemainder(dividingBy: 2 * .pi) }
+            XCTAssertEqual(Set(angles.map { Int(($0 * 1000).rounded()) }).count, n, "\(n)")
+            XCTAssertFalse(angles.contains { abs($0 - .pi / 2) < 1e-6 }, "\(n)")
+            if n > 4 {
+                for (a, b) in zip(angles, angles.dropFirst()) {
+                    XCTAssertGreaterThan(abs(remainder(a - b, 2 * .pi)), 2 * .pi / Double(n) + 1e-6, "\(n)")
+                }
+            }
+        }
+    }
+
+    func testOrbitaConMasDeSeisRotulosYLetraGrande() {
+        let many = PaymentOrbitLayout(orbit: payments((1...9).map { ($0, 100) }), width: 356, height: 356, large: false)
+        XCTAssertEqual(many.pieces.count, PaymentOrbit.drawnCount)
+        XCTAssertEqual(payments((1...9).map { ($0, 100) }).total, 900)
+        XCTAssertTrue(PaymentOrbitLayout(orbit: payments([(14, 100)]), width: 356, height: 356, large: false).pieces[0].labelAbove)
+        XCTAssertFalse(PaymentOrbitLayout(orbit: payments([(1, 100)]), width: 356, height: 356, large: false).pieces[0].labelAbove)
+        let large = PaymentOrbitLayout(orbit: payments([(0, 100), (0, 200)]), width: 356, height: 356, large: true)
+        XCTAssertTrue(large.pieces.allSatisfy { $0.distance >= large.center + 10 })
+    }
+
+    func testTocarUnPago() {
+        let layout = PaymentOrbitLayout(orbit: payments([(2, 6_420), (9, 2_499)]), width: 356, height: 356, large: false)
+        XCTAssertEqual(layout.touched(x: layout.pieces[0].x, y: layout.pieces[0].y), 0)
+        XCTAssertEqual(layout.touched(x: layout.pieces[1].x + 3, y: layout.pieces[1].y), 1)
+        XCTAssertNil(layout.touched(x: 0, y: 0))
+    }
+}

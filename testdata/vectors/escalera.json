@@ -1,0 +1,206 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Escalera · Presupuesto») and the owner's decision of 28 December 2026 (ORC-531). Period 2026-12-01..2026-12-31, integer cents. expectedIncome null means there is no budget. The first bar, «Ingresos», is the same income «Te queda» uses (te_queda.json): expected income or, without it, the income received, never below zero. Then the three largest expense categories with a positive net, largest first and ties by name (spending without category is «Sin categoría»; savings categories count). «Otros» is gastado minus those three, net: it is left out when zero and is negative, a step up, when refunds leave a category in favour. The last bar is «Te queda» = ingresos − gastado, or «Te faltan» with the same negative amount, so the steps always end exactly there. vacia: without income there is no drawing. Names are plain ASCII so both platforms sort them the same.",
+  "categories": [
+    { "id": "viv", "name": "Vivienda", "kind": "expense", "group": "needs" },
+    { "id": "sup", "name": "Supermercado", "kind": "expense", "group": "needs" },
+    { "id": "reg", "name": "Regalos", "kind": "expense", "group": "wants" },
+    { "id": "tra", "name": "Transporte", "kind": "expense", "group": "needs" },
+    { "id": "sus", "name": "Suscripciones", "kind": "expense", "group": "wants" },
+    { "id": "aho", "name": "Ahorro", "kind": "expense", "group": "savings" },
+    { "id": "nom", "name": "Nomina", "kind": "income" },
+    { "id": "tsp", "name": "Traspaso", "kind": "transfer" }
+  ],
+  "vectors": [
+    {
+      "name": "Como en el diseno",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 215000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "ingresos": 215000,
+      "gastado": 128460,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 215000, "ingresos"],
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Otros", 13520, "otros"],
+        ["Te queda", 86540, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sale mas de lo que entra: Te faltan",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 110000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "ingresos": 110000,
+      "gastado": 128460,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 110000, "ingresos"],
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Otros", 13520, "otros"],
+        ["Te faltan", -18460, "teQueda"]
+      ]
+    },
+    {
+      "name": "Con previstos: la primera barra son los previstos",
+      "expectedIncome": 300000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "ingresos": 300000,
+      "gastado": 50000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 300000, "ingresos"],
+        ["Vivienda", 50000, "gasto"],
+        ["Te queda", 250000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sin ingresos no hay dibujo",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -1000 }
+      ],
+      "ingresos": 0,
+      "gastado": 1000,
+      "vacia": true,
+      "barras": [
+        ["Ingresos", 0, "ingresos"],
+        ["Vivienda", 1000, "gasto"],
+        ["Te faltan", -1000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sin datos",
+      "expectedIncome": 0,
+      "movements": [],
+      "ingresos": 0,
+      "gastado": 0,
+      "vacia": true,
+      "barras": [
+        ["Ingresos", 0, "ingresos"],
+        ["Te queda", 0, "teQueda"]
+      ]
+    },
+    {
+      "name": "Cuatro empatados: tres por nombre y Otros",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -5000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -5000 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -5000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -5000 }
+      ],
+      "ingresos": 50000,
+      "gastado": 20000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 50000, "ingresos"],
+        ["Regalos", 5000, "gasto"],
+        ["Supermercado", 5000, "gasto"],
+        ["Transporte", 5000, "gasto"],
+        ["Otros", 5000, "otros"],
+        ["Te queda", 30000, "teQueda"]
+      ]
+    },
+    {
+      "name": "El ahorro cuenta como gasto",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "aho", "day": "2026-12-02", "amount": -40000 },
+        { "key": "c", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -10000 }
+      ],
+      "ingresos": 100000,
+      "gastado": 50000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 100000, "ingresos"],
+        ["Ahorro", 40000, "gasto"],
+        ["Vivienda", 10000, "gasto"],
+        ["Te queda", 50000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Un reembolso deja una categoria a favor: Otros sube y acaba en Te queda",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -30000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -20000 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -10000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -1000 },
+        { "key": "f", "account": "A", "category": "tra", "day": "2026-12-09", "amount": 6000 }
+      ],
+      "ingresos": 100000,
+      "gastado": 55000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 100000, "ingresos"],
+        ["Vivienda", 30000, "gasto"],
+        ["Supermercado", 20000, "gasto"],
+        ["Regalos", 10000, "gasto"],
+        ["Otros", -5000, "otros"],
+        ["Te queda", 45000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Transferencias y excluidos no cuentan; lo suelto es Sin categoria",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "tsp", "day": "2026-12-02", "amount": -10000 },
+        { "key": "c", "account": "A", "day": "2026-12-06", "amount": -3000 },
+        { "key": "d", "account": "B", "day": "2026-12-06", "amount": 3000 },
+        { "key": "e", "account": "A", "category": "viv", "day": "2026-12-05", "amount": -9999, "excluded": true },
+        { "key": "f", "account": "A", "day": "2026-12-07", "amount": -2000 },
+        { "key": "g", "account": "A", "day": "2026-12-08", "amount": 500 }
+      ],
+      "ingresos": 50500,
+      "gastado": 2000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 50500, "ingresos"],
+        ["Sin categoría", 2000, "gasto"],
+        ["Te queda", 48500, "teQueda"]
+      ]
+    },
+    {
+      "name": "Importe enorme junto a uno diminuto",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 10000000000000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -9999999999999 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -1 }
+      ],
+      "ingresos": 10000000000000,
+      "gastado": 10000000000000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 10000000000000, "ingresos"],
+        ["Vivienda", 9999999999999, "gasto"],
+        ["Supermercado", 1, "gasto"],
+        ["Te queda", 0, "teQueda"]
+      ]
+    }
+  ]
+}

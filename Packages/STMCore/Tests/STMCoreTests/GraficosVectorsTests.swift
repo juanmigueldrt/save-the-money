@@ -1,0 +1,185 @@
+import Foundation
+import XCTest
+@testable import STMCore
+
+/// Los gráficos nuevos (ORC-531) con los casos que comparte Android: `rio.json`, `escalera.json`, `te_queda.json`,
+/// `monedas.json`, `mes_en_puntos.json` y `orbita.json` (RioTest.kt, EscaleraTest.kt, MonedasTest.kt, MesEnPuntosTest.kt y
+/// OrbitaTest.kt). Si uno falla aquí y no allí, iPhone y Android ya no dibujan las mismas cifras.
+final class GraficosVectorsTests: XCTestCase {
+    private typealias Object = [String: Any]
+
+    private static let directory = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("testdata/vectors")
+
+    private func load(_ name: String) throws -> Object {
+        let data = try Data(contentsOf: Self.directory.appendingPathComponent(name))
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Object)
+    }
+
+    private func vectors(_ file: Object) throws -> [Object] {
+        let list = try XCTUnwrap(file["vectors"] as? [Object])
+        XCTAssertFalse(list.isEmpty)
+        return list
+    }
+
+    private func day(_ value: Any?) -> CalendarDay { CalendarDay(iso: value as! String)! }
+    private func int(_ value: Any?) -> Int { (value as! NSNumber).intValue }
+    private func optionalInt(_ value: Any?) -> Int? { (value as? NSNumber)?.intValue }
+
+    /// Las categorías y los movimientos de un caso, con un identificador estable por clave.
+    private final class Household {
+        let home = UUID()
+        var ids: [String: UUID] = [:]
+        var categories: [BudgetCategory] = []
+
+        func id(_ key: String) -> UUID {
+            if let known = ids[key] { return known }
+            let new = UUID()
+            ids[key] = new
+            return new
+        }
+
+        init(_ file: [String: Any]) {
+            for c in file["categories"] as? [[String: Any]] ?? [] {
+                let group = (c["group"] as? String).flatMap { BudgetGroup(rawValue: $0) }
+                categories.append(BudgetCategory(id: id(c["id"] as! String), householdId: home, name: c["name"] as! String,
+                                                 kind: CategoryKind(rawValue: c["kind"] as! String)!, budgetGroup: group))
+            }
+        }
+
+        func movements(_ vector: [String: Any]) -> [Movement] {
+            let name = vector["name"] as! String
+            return (vector["movements"] as! [[String: Any]]).map { m in
+                Movement(id: id("\(name)/\(m["key"] as! String)"), householdId: home, accountId: id(m["account"] as! String),
+                         categoryId: (m["category"] as? String).map(id), bookedOn: CalendarDay(iso: m["day"] as! String)!,
+                         amount: Money(minor: (m["amount"] as! NSNumber).intValue), description: m["key"] as! String,
+                         excluded: m["excluded"] as? Bool ?? false, transferId: (m["transfer"] as? String).map(id))
+            }
+        }
+
+        func report(_ vector: [String: Any]) -> BudgetReport {
+            let expected = (vector["expectedIncome"] as? NSNumber)?.intValue
+            let month = MonthKey(year: 2026, month: 12)
+            let budget = expected.map { Budget(householdId: home, month: month, expectedIncome: Money(minor: $0)) }
+            return BudgetReport(budget: budget, month: month, categories: categories, movements: movements(vector))
+        }
+    }
+
+    func testRio() throws {
+        let file = try load("rio.json")
+        let household = Household(file)
+        for v in try vectors(file) {
+            let name = v["name"] as! String
+            let report = household.report(v)
+            let river = River(report: report)
+            XCTAssertEqual(river.entered, int(v["entrado"]), name)
+            XCTAssertEqual(river.spent, int(v["salido"]), name)
+            XCTAssertEqual(river.left, int(v["teQueda"]), name)
+            XCTAssertEqual(river.short, int(v["teFaltan"]), name)
+            XCTAssertEqual(report.income.minor, int(v["ingresos"]), name)
+            XCTAssertEqual(report.totalSpent.minor, int(v["gastado"]), name)
+            XCTAssertEqual(river.entered - river.spent, report.income.minor - report.totalSpent.minor, name)
+            XCTAssertEqual((v["entradas"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+                           river.inflows.map { "\($0.name)|\($0.amount)|\($0.refund ? "reembolso" : "ingreso")" }, name)
+            XCTAssertEqual((v["gastos"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\(int($0[2]))|\($0[3])" },
+                           river.outflows.map {
+                               "\($0.name)|\($0.amount)|\(river.percent($0.amount))|\($0.returned ? "devolucion" : "gasto")"
+                           }, name)
+            XCTAssertEqual((v["cauces"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+                           river.streams.map { "\($0.name)|\($0.amount)|\($0.kind.rawValue)" }, name)
+        }
+    }
+
+    func testTeQueda() throws {
+        let file = try load("te_queda.json")
+        let household = Household(file)
+        for v in try vectors(file) {
+            let name = v["name"] as! String
+            let report = household.report(v)
+            XCTAssertEqual(report.base.minor, int(v["base"]), name)
+            XCTAssertEqual(report.totalSpent.minor, int(v["gastado"]), name)
+            XCTAssertEqual(report.remaining.minor, int(v["teQueda"]), name)
+            // La escalera empieza y acaba en esas mismas cifras.
+            let stairs = Stairs(report: report)
+            XCTAssertEqual(stairs.bars.first?.amount, int(v["base"]), name)
+            XCTAssertEqual(stairs.bars.last?.amount, int(v["teQueda"]), name)
+        }
+    }
+
+    func testEscalera() throws {
+        let file = try load("escalera.json")
+        let household = Household(file)
+        for v in try vectors(file) {
+            let name = v["name"] as! String
+            let stairs = Stairs(report: household.report(v))
+            XCTAssertEqual(stairs.income, int(v["ingresos"]), name)
+            XCTAssertEqual(stairs.spent, int(v["gastado"]), name)
+            XCTAssertEqual(stairs.isEmpty, v["vacia"] as? Bool, name)
+            XCTAssertEqual((v["barras"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+                           stairs.bars.map { "\($0.name)|\($0.amount)|\($0.kind.rawValue)" }, name)
+        }
+    }
+
+    func testMonedas() throws {
+        for v in try vectors(load("monedas.json")) {
+            let name = v["name"] as! String
+            let contributions = (v["contributions"] as! [[Any]]).map { (amount: int($0[0]), day: day($0[1])) }
+            let coins = GoalCoins(target: int(v["target"]), starting: int(v["starting"]), contributions: contributions)
+            XCTAssertEqual(coins.saved, int(v["ahorrado"]), name)
+            XCTAssertEqual(coins.filled, int(v["llenas"]), name)
+            XCTAssertEqual(coins.coinValue, int(v["valorMoneda"]), name)
+            XCTAssertEqual(coins.missing, int(v["teFalta"]), name)
+            XCTAssertEqual(coins.isReached, v["conseguida"] as? Bool, name)
+            XCTAssertEqual(coins.reachedOn?.iso, v["conseguidaEl"] as? String, name)
+        }
+    }
+
+    func testMesEnPuntos() throws {
+        let file = try load("mes_en_puntos.json")
+        let household = Household(file)
+        for v in try vectors(file) {
+            let name = v["name"] as! String
+            let parts = (v["month"] as! String).split(separator: "-").compactMap { Int($0) }
+            let dots = MonthDots(movements: household.movements(v), categories: household.categories,
+                                 month: MonthKey(year: parts[0], month: parts[1]), today: day(v["today"]),
+                                 notCounted: (v["notCounted"] as? String).map(household.id), monthStartDay: int(v["startDay"]))
+            XCTAssertEqual(dots.days.count, int(v["days"]), name)
+            XCTAssertEqual(dots.firstColumn, int(v["first"]), name)
+            XCTAssertEqual(dots.rows, int(v["rows"]), name)
+            XCTAssertEqual(dots.days.filter(\.isFuture).count, int(v["future"]), name)
+            XCTAssertEqual(dots.total, int(v["total"]), name)
+            XCTAssertEqual(dots.top, int(v["top"]), name)
+            XCTAssertEqual(dots.isEmpty, v["empty"] as? Bool, name)
+            XCTAssertEqual(dots.emptiness?.rawValue, v["emptyWhy"] as? String, name)
+            let spent = (v["spent"] as! [String: Any]).mapValues { int($0) }
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: dots.days.filter { $0.amount != 0 }.map { ($0.date.iso, $0.amount) }),
+                           spent, name)
+            XCTAssertEqual((v["highest"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2] as? String ?? "-")" },
+                           dots.highs.map { "\($0.date.iso)|\($0.amount)|\($0.category ?? "-")" }, name)
+        }
+    }
+
+    func testOrbita() throws {
+        func entries(_ list: Any?) -> [PaymentOrbit.Entry] {
+            (list as! [Object]).map { e in
+                PaymentOrbit.Entry(name: e["name"] as! String, amount: int(e["amount"]), day: day(e["day"]),
+                                   source: PaymentOrbit.Source(rawValue: e["source"] as! String)!,
+                                   isPaid: e["paid"] as? Bool ?? false, isOverdue: e["overdue"] as? Bool ?? false)
+            }
+        }
+        for v in try vectors(load("orbita.json")) {
+            let name = v["name"] as! String
+            let orbit = PaymentOrbit(entries: entries(v["entries"]), today: day(v["today"]), later: entries(v["later"]))
+            XCTAssertEqual((v["list"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\(optionalInt($0[2]).map(String.init) ?? "-")" },
+                           orbit.list.map { "\($0.name)|\($0.amount)|\($0.days.map(String.init) ?? "-")" }, name)
+            XCTAssertEqual(v["drawn"] as! [String], orbit.drawn.map(\.name), name)
+            XCTAssertEqual(orbit.total, int(v["total"]), name)
+            XCTAssertEqual(orbit.upcoming.count, int(v["count"]), name)
+            XCTAssertEqual(orbit.isEmpty, v["empty"] as? Bool, name)
+            let next = (v["next"] as? [Any]).map { "\($0[0])|\(int($0[1]))|\($0[2])" }
+            XCTAssertEqual(orbit.next.map { "\($0.name)|\($0.amount)|\($0.day.iso)" }, next, name)
+        }
+    }
+}

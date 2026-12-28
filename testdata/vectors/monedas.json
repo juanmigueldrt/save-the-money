@@ -1,0 +1,177 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Monedas · Ahorro»), ORC-531. Integer cents. contributions are [amount, day]; a negative amount takes money out. ahorrado = starting + contributions (the linked account's balance does not count). There are always one hundred coins: llenas = ahorrado × 100 ÷ target rounded down, between 0 and 100, computed without overflowing; each coin is worth target ÷ 100 rounded down to the cent. teFalta = target − ahorrado, never below zero. conseguida when ahorrado reaches target; conseguidaEl is the day of the contribution, in day order, that last took it from below the target to the target or above, or null when the starting amount was already enough. Coin i is in column i mod 10 from the left and row i div 10 from the bottom.",
+  "vectors": [
+    {
+      "name": "Sin aportes: cien monedas vacias",
+      "target": 120000,
+      "starting": 0,
+      "contributions": [],
+      "ahorrado": 0,
+      "llenas": 0,
+      "valorMoneda": 1200,
+      "teFalta": 120000,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Como en el diseno: 57 %",
+      "target": 120000,
+      "starting": 38400,
+      "contributions": [
+        [10000, "2026-10-01"],
+        [10000, "2026-11-01"],
+        [10000, "2026-12-01"]
+      ],
+      "ahorrado": 68400,
+      "llenas": 57,
+      "valorMoneda": 1200,
+      "teFalta": 51600,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "99,9 % no redondea a 100",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [99900, "2026-12-01"]
+      ],
+      "ahorrado": 99900,
+      "llenas": 99,
+      "valorMoneda": 1000,
+      "teFalta": 100,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Justo el objetivo",
+      "target": 120000,
+      "starting": 0,
+      "contributions": [
+        [60000, "2026-11-01"],
+        [60000, "2026-12-21"]
+      ],
+      "ahorrado": 120000,
+      "llenas": 100,
+      "valorMoneda": 1200,
+      "teFalta": 0,
+      "conseguida": true,
+      "conseguidaEl": "2026-12-21"
+    },
+    {
+      "name": "Pasada del 100 %: nunca mas de cien",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [50000, "2026-11-01"],
+        [80000, "2026-12-05"]
+      ],
+      "ahorrado": 130000,
+      "llenas": 100,
+      "valorMoneda": 1000,
+      "teFalta": 0,
+      "conseguida": true,
+      "conseguidaEl": "2026-12-05"
+    },
+    {
+      "name": "Con lo del principio ya basta: sin fecha",
+      "target": 50000,
+      "starting": 60000,
+      "contributions": [],
+      "ahorrado": 60000,
+      "llenas": 100,
+      "valorMoneda": 500,
+      "teFalta": 0,
+      "conseguida": true,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Objetivo con centimos: cada moneda, hacia abajo",
+      "target": 123456,
+      "starting": 0,
+      "contributions": [
+        [61728, "2026-12-01"]
+      ],
+      "ahorrado": 61728,
+      "llenas": 50,
+      "valorMoneda": 1234,
+      "teFalta": 61728,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Importe enorme sin desbordar",
+      "target": 900000000000000000,
+      "starting": 0,
+      "contributions": [
+        [899999999999999999, "2026-12-01"]
+      ],
+      "ahorrado": 899999999999999999,
+      "llenas": 99,
+      "valorMoneda": 9000000000000000,
+      "teFalta": 1,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Una retirada resta",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [50000, "2026-11-01"],
+        [-20000, "2026-12-01"]
+      ],
+      "ahorrado": 30000,
+      "llenas": 30,
+      "valorMoneda": 1000,
+      "teFalta": 70000,
+      "conseguida": false,
+      "conseguidaEl": null
+    },
+    {
+      "name": "Llega, baja y vuelve: cuenta la ultima vez",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [100000, "2026-10-01"],
+        [-10000, "2026-11-01"],
+        [20000, "2026-12-10"]
+      ],
+      "ahorrado": 110000,
+      "llenas": 100,
+      "valorMoneda": 1000,
+      "teFalta": 0,
+      "conseguida": true,
+      "conseguidaEl": "2026-12-10"
+    },
+    {
+      "name": "Aportes desordenados: cuenta el dia",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [40000, "2026-12-20"],
+        [70000, "2026-12-02"]
+      ],
+      "ahorrado": 110000,
+      "llenas": 100,
+      "valorMoneda": 1000,
+      "teFalta": 0,
+      "conseguida": true,
+      "conseguidaEl": "2026-12-20"
+    },
+    {
+      "name": "Menos del 1 %: ninguna llena",
+      "target": 100000,
+      "starting": 0,
+      "contributions": [
+        [900, "2026-12-01"]
+      ],
+      "ahorrado": 900,
+      "llenas": 0,
+      "valorMoneda": 1000,
+      "teFalta": 99100,
+      "conseguida": false,
+      "conseguidaEl": null
+    }
+  ]
+}

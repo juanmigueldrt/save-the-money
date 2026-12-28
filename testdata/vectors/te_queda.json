@@ -1,0 +1,127 @@
+{
+  "_source": "Decision of the owner, 28 December 2026 (ORC-531): «Te queda» in Presupuesto is the budget's expected income minus what has been spent; without expected income, or with it at zero, the income actually received, never below zero. It is the same in iPhone, Mac and Android, and it is the first bar of the Escalera (escalera.json). Period 2026-12-01..2026-12-31, integer cents. expectedIncome null means there is no budget. gastado is the period's total spent: every expense category net of refunds (savings categories included) plus spending without category; transfers and excluded movements do not count. teQueda = base − gastado and can be negative.",
+  "categories": [
+    { "id": "viv", "name": "Vivienda", "kind": "expense", "group": "needs" },
+    { "id": "sup", "name": "Supermercado", "kind": "expense", "group": "needs" },
+    { "id": "reg", "name": "Regalos", "kind": "expense", "group": "wants" },
+    { "id": "tra", "name": "Transporte", "kind": "expense", "group": "needs" },
+    { "id": "sus", "name": "Suscripciones", "kind": "expense", "group": "wants" },
+    { "id": "aho", "name": "Ahorro", "kind": "expense", "group": "savings" },
+    { "id": "nom", "name": "Nomina", "kind": "income" },
+    { "id": "tsp", "name": "Traspaso", "kind": "transfer" }
+  ],
+  "vectors": [
+    {
+      "name": "Con previstos y sin cobrar",
+      "expectedIncome": 200000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "base": 200000,
+      "gastado": 50000,
+      "teQueda": 150000
+    },
+    {
+      "name": "Con previstos y cobrado de mas: cuentan los previstos",
+      "expectedIncome": 200000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 250000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "base": 200000,
+      "gastado": 50000,
+      "teQueda": 150000
+    },
+    {
+      "name": "Con previstos y cobrado de menos: cuentan los previstos",
+      "expectedIncome": 200000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 150000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "base": 200000,
+      "gastado": 50000,
+      "teQueda": 150000
+    },
+    {
+      "name": "Sin presupuesto: cuentan los cobrados",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 180000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "base": 180000,
+      "gastado": 50000,
+      "teQueda": 130000
+    },
+    {
+      "name": "Previstos a cero: como no tenerlos",
+      "expectedIncome": 0,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 180000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "base": 180000,
+      "gastado": 50000,
+      "teQueda": 130000
+    },
+    {
+      "name": "Gastado de mas, con ahorro que cuenta como gasto",
+      "expectedIncome": 100000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -90000 },
+        { "key": "c", "account": "A", "category": "aho", "day": "2026-12-04", "amount": -30000 }
+      ],
+      "base": 100000,
+      "gastado": 120000,
+      "teQueda": -20000
+    },
+    {
+      "name": "Sin previstos ni cobrado",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -1000 }
+      ],
+      "base": 0,
+      "gastado": 1000,
+      "teQueda": -1000
+    },
+    {
+      "name": "Ingreso devuelto de mas: los cobrados no bajan de cero",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 1000 },
+        { "key": "b", "account": "A", "category": "nom", "day": "2026-12-05", "amount": -3000 }
+      ],
+      "base": 0,
+      "gastado": 0,
+      "teQueda": 0
+    },
+    {
+      "name": "Un reembolso de mas resta de lo gastado",
+      "expectedIncome": 100000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "reg", "day": "2026-12-03", "amount": -5000 },
+        { "key": "b", "account": "A", "category": "reg", "day": "2026-12-09", "amount": 7000 }
+      ],
+      "base": 100000,
+      "gastado": -2000,
+      "teQueda": 102000
+    },
+    {
+      "name": "Transferencias y excluidos no cuentan",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "tsp", "day": "2026-12-02", "amount": -10000 },
+        { "key": "c", "account": "A", "day": "2026-12-06", "amount": -3000 },
+        { "key": "d", "account": "B", "day": "2026-12-06", "amount": 3000 },
+        { "key": "e", "account": "A", "category": "viv", "day": "2026-12-05", "amount": -9999, "excluded": true }
+      ],
+      "base": 50000,
+      "gastado": 0,
+      "teQueda": 50000
+    }
+  ]
+}

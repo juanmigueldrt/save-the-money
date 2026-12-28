@@ -187,6 +187,8 @@ public struct BudgetReport: Hashable, Sendable {
     public var uncategorized: Money
     /// De dónde vienen los ingresos: nombre de la categoría (o "Sin categoría") e importe.
     public var incomeSources: [IncomeSource]
+    /// Lo neto de cada fuente de ingreso, también las que quedan en negativo porque se devolvió más de lo que entró (el río).
+    public var incomeTotals: [IncomeSource] = []
     /// Arrastre del periodo anterior por categoría (vacío si el presupuesto no arrastra).
     public var carried: [UUID: Money] = [:]
     /// % a partir del que avisa.
@@ -199,8 +201,10 @@ public struct BudgetReport: Hashable, Sendable {
     }
 
     public var totalSpent: Money { groups.reduce(Money.zero) { $0 + $1.spent } + uncategorized }
-    /// Ingresos menos gastos: positivo es lo que queda, negativo es que se ha gastado más.
-    public var remaining: Money { income - totalSpent }
+    /// «Te queda»: los ingresos previstos (o, sin ellos, los cobrados; `base`) menos lo gastado. Negativo es que se ha gastado
+    /// más. Decisión del dueño del 28-dic-2026, igual en las tres apps; casos en `testdata/vectors/te_queda.json`. En Flujo de
+    /// caja «Te queda» sale de lo que ha entrado y salido de verdad (`River`).
+    public var remaining: Money { base - totalSpent }
 
     public func lines(in group: BudgetGroup) -> [CategoryLine] {
         lines.filter { $0.category.budgetGroup == group }
@@ -260,6 +264,8 @@ public struct BudgetReport: Hashable, Sendable {
         self.income = Money(minor: income)
         incomeSources = incomeByTitle.filter { $0.value > 0 }
             .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .map { IncomeSource(title: $0.key, amount: Money(minor: $0.value)) }
+        incomeTotals = incomeByTitle.filter { $0.value != 0 }.sorted { $0.key < $1.key }
             .map { IncomeSource(title: $0.key, amount: Money(minor: $0.value)) }
         self.uncategorized = Money(minor: uncategorized)
         let template = budget?.template ?? .fiftyThirtyTwenty
