@@ -147,7 +147,7 @@ object Dimens {
 
 /**
  * Papeles de color de las pantallas que aún no se han rehecho, resueltos con los colores del diseño.
- * El naranja solo sale por `primaryContainer`, siempre relleno: ningún papel de texto es naranja.
+ * El acento solo sale por `primaryContainer`, siempre relleno y con texto blanco: ningún papel de texto lleva el acento.
  * Las pantallas nuevas usan [Stm.tokens].
  */
 class StmColors(t: StmTokens) {
@@ -208,9 +208,12 @@ private fun systemContrast(context: Context): Int {
 /**
  * El diseño solo trae claro y oscuro. Con más contraste se usan sus mismos colores un paso más fuertes:
  * en medio, los divisores pasan a `bordeControl`; en alto, además, texto secundario y bordes pasan a `texto`.
+ * [pareja] solo cambia `acento`, `acentoFuerte`, `acentoSuave`, `lima` y `limaFuerte`; `moneda` y lo demás, nunca.
  */
-fun palette(dark: Boolean, contrast: Int): StmTokens {
-    val t = if (dark) Palettes.oscuro else Palettes.claro
+fun palette(dark: Boolean, contrast: Int, pareja: Pareja = Pareja.Original): StmTokens {
+    val p = if (dark) pareja.oscuro else pareja.claro
+    val t = (if (dark) Palettes.oscuro else Palettes.claro)
+        .copy(acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte)
     return when (contrast) {
         2 -> t.copy(borde = t.texto, bordeControl = t.texto, texto2 = t.texto, sobreContraste2 = t.sobreContraste)
         1 -> t.copy(borde = t.bordeControl)
@@ -249,8 +252,8 @@ private val tipografia = Typography(
 private val formas = Shapes(StmShapes.interior, StmShapes.interior, StmShapes.interior, StmShapes.tarjeta, StmShapes.tarjeta)
 
 @Composable
-fun StmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val t = palette(dark, systemContrast(LocalContext.current))
+fun StmTheme(dark: Boolean = isSystemInDarkTheme(), pareja: Pareja = Pareja.Original, content: @Composable () -> Unit) {
+    val t = palette(dark, systemContrast(LocalContext.current), pareja)
     val c = remember(t) { StmColors(t) }
     CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
         MaterialTheme(colorScheme = remember(dark, t) { scheme(dark, c, t) }, shapes = formas, typography = tipografia) {

@@ -178,7 +178,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Icono a mano alzada: solo trazo hasta 31 dp; desde 32, con su mancha lima si la tiene.
- * Sobre la tarjeta de contraste, [reserva] es `iconoReservaContraste`. Sobre naranja o lima, [mancha] va en falso.
+ * Sobre la tarjeta de contraste, [reserva] es `iconoReservaContraste`. Sobre acento o lima, [mancha] va en falso.
  */
 @Composable
 fun StmIcon(
@@ -410,7 +410,7 @@ fun IconBtn(icon: Icono, onClick: (() -> Unit)?, tint: Color = Stm.colors.onSurf
 
 enum class BtnKind { Filled, Tonal, Outlined, Text, Error }
 
-/** «Botón»: naranja, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). [accion], como en [Boton]. */
+/** «Botón»: acento, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). [accion], como en [Boton]. */
 @Composable
 fun Btn(
     label: String,
@@ -462,7 +462,7 @@ fun Btn(
     }
 }
 
-/** «FAB» extendido: píldora naranja de 56 dp, con sombra. */
+/** «FAB» extendido: píldora de acento de 56 dp, con sombra. */
 @Composable
 fun Fab(label: String, icon: Icono = StmIcons.add, onClick: (() -> Unit)?) {
     val shape = StmShapes.completo
@@ -1001,7 +1001,7 @@ fun Divider(inset: Dp = 72.dp, endInset: Dp = 16.dp) {
 }
 
 /**
- * «Importe» de una fila o un total. Gasto: naranja, ▼ y −; ingreso: verde, ▲ y +. Es el único texto naranja de la app.
+ * «Importe» de una fila o un total. Gasto: frambuesa, ▼ y −; ingreso: verde, ▲ y +. Es el único texto de color de la app.
  * [neutro], para transferencias y saldos: color de texto y sin flecha. La flecha no se lee: el signo ya lo dice.
  * Con los importes ocultos se quedan el signo y el color. [contraste]: sobre la tarjeta de contraste. [rueda] y [clave], como en
  * [CifraQueRueda]: si cambia mientras se ve, ruedan sus dígitos; en una lista, la fila necesita su `key`.

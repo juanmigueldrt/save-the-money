@@ -7,9 +7,11 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** AA en los dos modos del diseño y con más contraste: 4,5 en texto y 3 en iconos, bordes y controles. */
+/** AA en los dos modos del diseño, con más contraste y con las dos parejas de colores: 4,5 en texto y 3 en iconos, bordes y controles. */
 class ContrasteTest {
-    private val paletas = listOf(false, true).flatMap { oscuro -> (0..2).map { "oscuro=$oscuro contraste=$it" to palette(oscuro, it) } }
+    private val paletas = Pareja.entries.flatMap { pareja ->
+        listOf(false, true).flatMap { oscuro -> (0..2).map { "$pareja oscuro=$oscuro contraste=$it" to palette(oscuro, it, pareja) } }
+    }
 
     private fun contraste(a: Color, b: Color): Float {
         val (claro, oscuro) = listOf(a.luminance(), b.luminance()).sortedDescending()
@@ -64,6 +66,8 @@ class ContrasteTest {
             "acento/contraste" to (t.acento to t.contraste),
             "foco/fondo" to (t.foco to t.fondo),
             "foco/superficie" to (t.foco to t.superficie),
+            "moneda/superficie" to (t.moneda to t.superficie),
+            "moneda/fondo" to (t.moneda to t.fondo),
         )
     }
 
@@ -87,9 +91,9 @@ class ContrasteTest {
         )
     }
 
-    /** Texto naranja es gasto, y nada más. */
+    /** El acento nunca es texto, y el texto de color es gasto. */
     @Test
-    fun ningunPapelDeTextoEsNaranja() = paletas.forEach { (modo, t) ->
+    fun ningunPapelDeTextoLlevaElAcento() = paletas.forEach { (modo, t) ->
         val c = StmColors(t)
         listOf(c.primary, c.secondary, c.tertiary, c.onSurface, c.onSurfaceVariant, c.inversePrimary).forEach {
             assertNotEquals(modo, t.acento, it)
@@ -107,6 +111,23 @@ class ContrasteTest {
         assertTrue(contraste(alto.sobreContraste2, alto.contraste) >= 7f)
     }
 
+    /** La pareja solo cambia sus cinco colores; ingreso, gasto, error y la moneda del logotipo son los de siempre. */
     @Test
-    fun hayUnaSolaLima() = paletas.forEach { (_, t) -> assertEquals(Color(0xFFB4F03C), t.lima) }
+    fun laParejaSoloCambiaSusCincoColores() = listOf(false, true).forEach { oscuro ->
+        val original = palette(oscuro, 0, Pareja.Original)
+        val chicle = palette(oscuro, 0, Pareja.Chicle)
+        val p = if (oscuro) Pareja.Chicle.oscuro else Pareja.Chicle.claro
+        assertEquals(original.copy(acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte), chicle)
+        assertNotEquals(original.acento, chicle.acento)
+        assertEquals(if (oscuro) Color(0xFFB4F03C) else Color(0xFF0B60FE), chicle.moneda)
+    }
+
+    /** «Original» es la de serie y la que da `palette()` si no se dice otra. */
+    @Test
+    fun originalEsLaDeSerie() {
+        assertEquals(Pareja.Original, Pareja.entries.first())
+        listOf(false, true).forEach { assertEquals(palette(it, 0, Pareja.Original), palette(it, 0)) }
+        assertEquals(Color(0xFF0B60FE), palette(false, 0).acento)
+        assertEquals(Color(0xFFFFFFFF), palette(false, 0).sobreAcento)
+    }
 }
