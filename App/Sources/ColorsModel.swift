@@ -152,6 +152,14 @@ final class ColorsModel {
         upload(user)
     }
 
+    /// Al saber que vuelve a haber conexión (una carga de datos ha salido bien): sube lo pendiente, sin esperar a volver a la
+    /// app. No lee la de la cuenta: eso lo hace `load`. No espera.
+    func retryPending() {
+        guard let user, store.isPending(user) else { return }
+        unsaved = true
+        upload(user)
+    }
+
     func forgetRejection() { rejection = nil }
 
     /// Sube lo pendiente de `who`, de una escritura en una: si ya hay una en marcha, al acabar sube lo último elegido. Si no

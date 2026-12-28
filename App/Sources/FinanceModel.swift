@@ -39,6 +39,9 @@ final class FinanceModel: ServerModel {
     @ObservationIgnored private var listShown = false
     /// Filas por página de la lista.
     nonisolated static let listPageSize = 200
+    /// Cuando `load` sale bien, que es cuando se sabe que vuelve a haber conexión: `SessionModel` sube entonces los colores
+    /// pendientes.
+    @ObservationIgnored var onLoaded: (@MainActor () -> Void)?
 
     init(household: Household, service: any FinanceService) {
         self.household = household
@@ -76,6 +79,7 @@ final class FinanceModel: ServerModel {
         }
         store(succeeded ? nil : error, in: \.loadError, turn: turn)
         if !Task.isCancelled { hasLoaded = true }
+        if succeeded { onLoaded?() }
         await reloadList()
     }
 
