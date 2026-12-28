@@ -176,7 +176,7 @@ fun Cristal(
     val filo = a.filo?.let { Modifier.border(1.dp, it, forma) } ?: Modifier
     Box(
         modifier.then(conSombra).clip(forma)
-            .then(if (cristal && fuente != null) DesenfocaElemento(fuente, trozo, a.desenfoque, t.fondo, visible, t.velo, velo) else Modifier)
+            .then(if (cristal) DesenfocaElemento(fuente, trozo, a.desenfoque, t.fondo, visible, t.velo, velo) else Modifier)
             .drawWithContent {
                 drawRect(a.fondo, alpha = visible())
                 drawContent()
