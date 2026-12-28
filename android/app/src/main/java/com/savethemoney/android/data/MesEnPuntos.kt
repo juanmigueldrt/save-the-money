@@ -25,6 +25,13 @@ class MesEnPuntos(
     /** Un día: lo gastado (cero o negativo, sin punto), si aún no ha llegado y si es hoy. */
     data class Dia(val fecha: LocalDate, val importe: Long, val futuro: Boolean, val hoy: Boolean)
 
+    /**
+     * Por qué no hay ningún punto: no hay ningún gasto ([Nada]), solo los hay de la categoría que no cuenta ([SinContar]), o
+     * lo devuelto deja cada día a cero o a favor ([Devuelto]). Cada uno se dice distinto: «no tiene gastos» solo es verdad
+     * en el primero.
+     */
+    enum class Vacio { Nada, SinContar, Devuelto }
+
     /** Uno de los días de más gasto, con la categoría que más pesa ese día («Sábado 12 · Juguetes y libros»). */
     data class Alto(val fecha: LocalDate, val importe: Long, val categoria: String?)
 
@@ -50,6 +57,12 @@ class MesEnPuntos(
     /** Sin un solo día con gasto: el mes con sus días vacíos y 0,00 €. */
     val vacio: Boolean get() = tope <= 0
 
+    /** Por qué está [vacio]; nulo si no lo está. */
+    val porQueVacio: Vacio?
+
+    /** El mes ya ha acabado: lo que se dice va en pasado. */
+    val pasado: Boolean = hoy > rango.endInclusive
+
     init {
         val hasta = if (hoy in rango) hoy else rango.endInclusive
         val cuenta = if (hoy < rango.start) null else rango.start..hasta
@@ -65,6 +78,15 @@ class MesEnPuntos(
         }
         total = (todo?.total ?: 0) - (fuera?.total ?: 0)
         tope = max(0, dias.maxOfOrNull { it.importe } ?: 0)
+        // Una fila de una categoría es que tiene algún movimiento, aunque sume cero o quede a favor.
+        val cuentan = todo?.byCategory.orEmpty().any { it.id != sinContar }
+        val quitados = fuera?.byCategory.orEmpty().isNotEmpty()
+        porQueVacio = when {
+            tope > 0 -> null
+            cuentan -> Vacio.Devuelto
+            quitados -> Vacio.SinContar
+            else -> Vacio.Nada
+        }
         altos = dias.filter { it.importe > 0 }.sortedWith(compareBy({ -it.importe }, { it.fecha })).take(ALTOS).map { dia ->
             val categoria = informe(dia.fecha..dia.fecha).byCategory.firstOrNull { it.id != sinContar && it.amount > 0 }
             Alto(dia.fecha, dia.importe, categoria?.title)

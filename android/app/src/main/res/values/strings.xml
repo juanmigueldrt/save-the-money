@@ -714,6 +714,11 @@
     <string name="puntos_sin_contar">%1$s, sin contar %2$s. Más grande, más gasto.</string>
     <string name="puntos_vacio">%1$s no tiene gastos todavía. Aquí saldrán por día.</string>
     <string name="puntos_vacio_pasado">%1$s no tuvo gastos.</string>
+    <string name="puntos_vacio_sin_contar">Sin contar %1$s, %2$s no tiene gastos todavía.</string>
+    <string name="puntos_vacio_sin_contar_pasado">Sin contar %1$s, %2$s no tuvo gastos.</string>
+    <string name="puntos_vacio_devuelto">En %1$s, lo devuelto compensa lo gastado.</string>
+    <string name="puntos_vacio_devuelto_pasado">En %1$s, lo devuelto compensó lo gastado.</string>
+    <string name="puntos_lector_vacio">Gasto por día de %1$s. %2$s</string>
     <string name="puntos_dias_de_mas_gasto">Los días de más gasto</string>
     <string name="puntos_lector">Gasto por día de %1$s: %2$s.</string>
     <string name="puntos_lector_sin_contar">Gasto por día de %1$s, sin contar %2$s: %3$s.</string>

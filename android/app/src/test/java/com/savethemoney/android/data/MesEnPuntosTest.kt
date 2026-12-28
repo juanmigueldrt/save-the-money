@@ -56,6 +56,7 @@ class MesEnPuntosTest {
             assertEquals(nombre, v.long("total"), p.total)
             assertEquals(nombre, v.long("top"), p.tope)
             assertEquals(nombre, v["empty"]!!.jsonPrimitive.boolean, p.vacio)
+            assertEquals(nombre, v["emptyWhy"]?.jsonPrimitive?.content?.let(VACIOS::getValue), p.porQueVacio)
             assertEquals(nombre, v.int("future"), p.dias.count { it.futuro })
             assertEquals(
                 nombre,
@@ -74,6 +75,10 @@ class MesEnPuntosTest {
             p.dias.forEach { assertTrue(nombre, p.radio(it) in 0.0..1.0) }
             if (!p.vacio) assertEquals(nombre, 1.0, p.dias.maxOf { p.radio(it) }, 1e-9)
         }
+    }
+
+    private companion object {
+        val VACIOS = mapOf("nothing" to MesEnPuntos.Vacio.Nada, "notCounted" to MesEnPuntos.Vacio.SinContar, "refunds" to MesEnPuntos.Vacio.Devuelto)
     }
 
     private fun diciembre(vararg gastos: Pair<Int, Long>): MesEnPuntos {

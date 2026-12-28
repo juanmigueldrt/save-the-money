@@ -1,5 +1,5 @@
 {
-  "_source": "Worked out by hand from GRAFICOS.md («Mes en puntos»), ORC-531. Integer cents. A day's amount is what SpendingReport (expense) gives for it, the same as Informes: transfers and excluded left out, a refund subtracts on its day, spending without category counts as «Sin categoría». notCounted is the category id left out («No cuenta»); its spending is taken out of each day and of the total. The month is the household month: with startDay 25, «2026-12» runs from 2026-11-25 to 2026-12-24. Only days up to today count; later days are future and empty. days is how many days the month has; first is the weekday column of its first day (0 Monday … 6 Sunday); rows = ceil((first + days) ÷ 7). top is the largest day amount, or 0; empty is top ≤ 0. spent lists only days with a non-zero amount. highest are up to three days with amount > 0, largest first, ties by earlier date, each with its largest category (not notCounted). The radius of a dot is radius × √(amount ÷ top), with a minimum of 4; that is drawing, not money.",
+  "_source": "Worked out by hand from GRAFICOS.md («Mes en puntos»), ORC-531. Integer cents. A day's amount is what SpendingReport (expense) gives for it, the same as Informes: transfers and excluded left out, a refund subtracts on its day, spending without category counts as «Sin categoría». notCounted is the category id left out («No cuenta»); its spending is taken out of each day and of the total. The month is the household month: with startDay 25, «2026-12» runs from 2026-11-25 to 2026-12-24. Only days up to today count; later days are future and empty. days is how many days the month has; first is the weekday column of its first day (0 Monday … 6 Sunday); rows = ceil((first + days) ÷ 7). top is the largest day amount, or 0; empty is top ≤ 0, and emptyWhy says why: nothing (no expense movement left in the month after notCounted and none of notCounted either), notCounted (the only expense movements are of notCounted) or refunds (there are expense movements that count, but refunds leave every day at zero or in favour); null when not empty. spent lists only days with a non-zero amount. highest are up to three days with amount > 0, largest first, ties by earlier date, each with its largest category (not notCounted). The radius of a dot is radius × √(amount ÷ top), with a minimum of 4; that is drawing, not money.",
   "categories": [
     {
       "id": "viv",
@@ -46,7 +46,8 @@
       "empty": true,
       "future": 10,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "nothing"
     },
     {
       "name": "Como en el diseno, sin contar Vivienda",
@@ -126,7 +127,8 @@
           6460,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Contando Vivienda",
@@ -207,7 +209,8 @@
           9230,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Solo Vivienda y sin contarla: vacio",
@@ -232,7 +235,8 @@
       "empty": true,
       "future": 10,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "notCounted"
     },
     {
       "name": "Un solo dia",
@@ -265,7 +269,8 @@
           500,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Todo cero: un gasto y su reembolso el mismo dia",
@@ -297,7 +302,8 @@
       "empty": true,
       "future": 10,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "refunds"
     },
     {
       "name": "Reembolso de mas: el dia queda en negativo y sin punto",
@@ -351,7 +357,8 @@
           1000,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Transferencias y excluidos no cuentan; lo suelto es Sin categoria",
@@ -412,7 +419,8 @@
           200,
           "Sin categoría"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Cuatro dias empatados: los tres primeros",
@@ -479,7 +487,8 @@
           1000,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Febrero de 28 dias que empieza en lunes: cuatro filas",
@@ -512,7 +521,8 @@
           1234,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Febrero bisiesto: 29 dias, hoy el ultimo",
@@ -545,7 +555,8 @@
           999,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Abril: 30 dias",
@@ -562,7 +573,8 @@
       "empty": true,
       "future": 0,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "nothing"
     },
     {
       "name": "Cambio de hora: marzo sigue con 31 dias y el domingo 28 cuenta entero",
@@ -595,7 +607,8 @@
           4321,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "El mes empieza el 25: del 25 de noviembre al 24 de diciembre",
@@ -655,7 +668,8 @@
           100,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
     },
     {
       "name": "Mes que aun no empieza: todo vacio",
@@ -680,7 +694,8 @@
       "empty": true,
       "future": 31,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "nothing"
     },
     {
       "name": "Agosto de 2026 empieza en sabado: seis filas",
@@ -697,7 +712,8 @@
       "empty": true,
       "future": 0,
       "spent": {},
-      "highest": []
+      "highest": [],
+      "emptyWhy": "nothing"
     },
     {
       "name": "Importe enorme junto a uno diminuto",
@@ -743,7 +759,97 @@
           1,
           "Supermercado"
         ]
-      ]
+      ],
+      "emptyWhy": null
+    },
+    {
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "future": 10,
+      "spent": {
+        "2026-12-04": -2500
+      },
+      "highest": [],
+      "top": 0,
+      "empty": true,
+      "name": "Solo un reembolso: el mes queda a favor",
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-04",
+          "amount": 2500
+        }
+      ],
+      "total": -2500,
+      "emptyWhy": "refunds"
+    },
+    {
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "future": 10,
+      "spent": {
+        "2026-12-04": -1500
+      },
+      "highest": [],
+      "top": 0,
+      "empty": true,
+      "name": "Vivienda sin contar y un reembolso en otra: no es que no haya gastos",
+      "notCounted": "viv",
+      "movements": [
+        {
+          "key": "v",
+          "account": "A",
+          "category": "viv",
+          "day": "2026-12-01",
+          "amount": -64000
+        },
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-04",
+          "amount": 1500
+        }
+      ],
+      "total": -1500,
+      "emptyWhy": "refunds"
+    },
+    {
+      "month": "2026-12",
+      "today": "2027-01-10",
+      "startDay": 1,
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "future": 0,
+      "spent": {},
+      "highest": [],
+      "top": 0,
+      "empty": true,
+      "name": "Mes pasado con solo Vivienda sin contar",
+      "notCounted": "viv",
+      "movements": [
+        {
+          "key": "v",
+          "account": "A",
+          "category": "viv",
+          "day": "2026-12-01",
+          "amount": -64000
+        }
+      ],
+      "total": 0,
+      "emptyWhy": "notCounted"
     }
   ]
 }

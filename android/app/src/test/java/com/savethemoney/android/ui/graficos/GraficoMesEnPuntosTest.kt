@@ -40,9 +40,41 @@ class GraficoMesEnPuntosTest {
         )
     }
 
+    private val frases = FrasesGraficos(DeStringsXml, Money.Display.Standard)
+    private fun mes(sinContar: String?, movs: List<Movement>, dia: LocalDate = hoy) = MesEnPuntos(movs, listOf(vivienda, juguetes), YearMonth.of(2026, 12), dia, sinContar)
+    private fun enero(sinContar: String?, movs: List<Movement>) = mes(sinContar, movs, LocalDate.of(2027, 1, 10))
+
     @Test
-    fun sinGastosNoHayDiaMayor() {
-        assertEquals("Gasto por día de diciembre: 0,00 €.", FrasesGraficos(DeStringsXml, Money.Display.Standard).mesEnPuntos(puntos(null, emptyList()), null))
+    fun sinGastosLoDiceComoEnElDiseno() {
+        val vacio = puntos(null, emptyList())
+        assertEquals("Diciembre no tiene gastos todavía. Aquí saldrán por día.", frases.vacioMesEnPuntos(vacio, null))
+        assertEquals("Gasto por día de diciembre. Diciembre no tiene gastos todavía. Aquí saldrán por día.", frases.mesEnPuntos(vacio, null))
+        assertEquals("Diciembre no tuvo gastos.", frases.vacioMesEnPuntos(enero(null, emptyList()), null))
+        // Con «No cuenta» puesto y nada de ella, tampoco hay nada que contar.
+        assertEquals("Diciembre no tiene gastos todavía. Aquí saldrán por día.", frases.vacioMesEnPuntos(mes("viv", emptyList()), "Vivienda"))
+    }
+
+    @Test
+    fun soloLoQueNoCuentaNoEsQueNoHayaGastos() {
+        val alquiler = listOf(Movement("a", "hogar", "A", "viv", "2026-12-01", -64_000, "a"))
+        assertEquals("Sin contar Vivienda, diciembre no tiene gastos todavía.", frases.vacioMesEnPuntos(mes("viv", alquiler), "Vivienda"))
+        assertEquals("Gasto por día de diciembre. Sin contar Vivienda, diciembre no tiene gastos todavía.", frases.mesEnPuntos(mes("viv", alquiler), "Vivienda"))
+        assertEquals("Sin contar Vivienda, diciembre no tuvo gastos.", frases.vacioMesEnPuntos(enero("viv", alquiler), "Vivienda"))
+    }
+
+    @Test
+    fun siLoDevueltoCompensaLoGastadoLoDice() {
+        val compensa = listOf(Movement("a", "hogar", "A", "jug", "2026-12-04", -2_000, "a"), Movement("b", "hogar", "A", "jug", "2026-12-04", 2_000, "b"))
+        assertEquals("En diciembre, lo devuelto compensa lo gastado.", frases.vacioMesEnPuntos(mes(null, compensa), null))
+        assertEquals("En diciembre, lo devuelto compensó lo gastado.", frases.vacioMesEnPuntos(enero(null, compensa), null))
+        // A favor, y con el alquiler quitado: tampoco es que no haya gastos.
+        val aFavor = listOf(Movement("v", "hogar", "A", "viv", "2026-12-01", -64_000, "v"), Movement("b", "hogar", "A", "jug", "2026-12-04", 1_500, "b"))
+        assertEquals("Gasto por día de diciembre. En diciembre, lo devuelto compensa lo gastado.", frases.mesEnPuntos(mes("viv", aFavor), "Vivienda"))
+    }
+
+    @Test
+    fun conPuntosNoHayFraseDeVacio() {
+        assertNull(frases.vacioMesEnPuntos(puntos("viv"), "Vivienda"))
     }
 
     @Test

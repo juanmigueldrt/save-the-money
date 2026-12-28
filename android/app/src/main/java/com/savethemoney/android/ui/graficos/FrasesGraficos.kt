@@ -53,11 +53,29 @@ class FrasesGraficos(private val frases: TextosComparar.Frases, private val vist
     )
 
     /**
+     * Lo que se dice de un mes sin puntos, en la tarjeta y al leerlo, según [MesEnPuntos.porQueVacio]: «Diciembre no tiene
+     * gastos todavía…» solo si no hay ninguno; «Sin contar Vivienda, diciembre no tiene gastos todavía.» si solo los hay de
+     * la que no cuenta; «En diciembre, lo devuelto compensa lo gastado.» si los reembolsos dejan cada día a cero o a favor. En
+     * pasado si el mes ya acabó. Nulo si hay puntos.
+     */
+    fun vacioMesEnPuntos(puntos: MesEnPuntos, sinContar: String?): String? {
+        val mes = Fechas.mes(puntos.mes.atDay(1))
+        val pasado = puntos.pasado
+        return when (puntos.porQueVacio) {
+            null -> null
+            MesEnPuntos.Vacio.Devuelto -> frases.texto(if (pasado) R.string.puntos_vacio_devuelto_pasado else R.string.puntos_vacio_devuelto, mes)
+            MesEnPuntos.Vacio.SinContar -> frases.texto(if (pasado) R.string.puntos_vacio_sin_contar_pasado else R.string.puntos_vacio_sin_contar, sinContar.orEmpty(), mes)
+            MesEnPuntos.Vacio.Nada -> frases.texto(if (pasado) R.string.puntos_vacio_pasado else R.string.puntos_vacio, mes.replaceFirstChar { it.uppercase() })
+        }
+    }
+
+    /**
      * «Gasto por día de diciembre, sin contar Vivienda: 589,60 €. El día de más gasto es el sábado 12, con 117,10 €.»
      * [sinContar] es el nombre de la categoría que no cuenta.
      */
     fun mesEnPuntos(puntos: MesEnPuntos, sinContar: String?): String {
         val mes = Fechas.mes(puntos.mes.atDay(1))
+        vacioMesEnPuntos(puntos, sinContar)?.let { return frases.texto(R.string.puntos_lector_vacio, mes, it) }
         val total = if (sinContar == null) {
             frases.texto(R.string.puntos_lector, mes, euros(puntos.total))
         } else {

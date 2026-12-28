@@ -205,7 +205,7 @@ fun Pantalla18(nav: Nav) {
                     { FilaElegir(stringResource(R.string.informes_periodo), stringResource(if (mesPasado) ReportPeriod.LastMonth.titulo else ReportPeriod.ThisMonth.titulo)) { encima = EnInformes.Mes } },
                     { FilaElegir(stringResource(R.string.puntos_no_cuenta), nombreSinContar ?: stringResource(R.string.puntos_nada)) { encima = EnInformes.NoCuenta } },
                 )
-                TarjetaPuntos(puntos, nombreSinContar, mesPasado)
+                TarjetaPuntos(puntos, nombreSinContar)
                 DiasDeMasGasto(puntos)
             } else {
                 if (vista == POR_CATEGORIA) {
@@ -338,14 +338,12 @@ private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: S
 
 /** «Gasto por día»: lo gastado en el mes, qué no cuenta y el mes en puntos. */
 @Composable
-private fun TarjetaPuntos(puntos: MesEnPuntos, sinContar: String?, pasado: Boolean) = StmCard {
+private fun TarjetaPuntos(puntos: MesEnPuntos, sinContar: String?) = StmCard {
     val t = Stm.tokens
     val mes = Fechas.mesTitulo(puntos.mes.atDay(1))
-    val detalle = when {
-        puntos.vacio -> stringResource(if (pasado) R.string.puntos_vacio_pasado else R.string.puntos_vacio, mes)
-        sinContar != null -> stringResource(R.string.puntos_sin_contar, mes, sinContar)
-        else -> stringResource(R.string.puntos_mas_grande, mes)
-    }
+    val textos = FrasesGraficos(LocalResources.current.frases(), Money.display)
+    val detalle = textos.vacioMesEnPuntos(puntos, sinContar)
+        ?: if (sinContar != null) stringResource(R.string.puntos_sin_contar, mes, sinContar) else stringResource(R.string.puntos_mas_grande, mes)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(R.string.puntos_gasto_por_dia), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
@@ -353,7 +351,7 @@ private fun TarjetaPuntos(puntos: MesEnPuntos, sinContar: String?, pasado: Boole
             Etiqueta(detalle)
         }
         Spacer(Modifier.height(4.dp))
-        GraficoMesEnPuntos(puntos, FrasesGraficos(LocalResources.current.frases(), Money.display).mesEnPuntos(puntos, sinContar))
+        GraficoMesEnPuntos(puntos, textos.mesEnPuntos(puntos, sinContar))
     }
 }
 
