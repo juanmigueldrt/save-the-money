@@ -127,7 +127,11 @@ struct TabBar: View {
             .frame(minWidth: ControlSize.hitTarget, maxWidth: isOpen ? nil : .infinity, minHeight: 48)
             .background {
                 if isOpen {
-                    if reduceMotion { Capsule().fill(Palette.contraste).transition(.opacity.animation(Motion.fundido)) } else { Capsule().fill(Palette.contraste).matchedGeometryEffect(id: "pill", in: pill) }
+                    if reduceMotion {
+                        Capsule().fill(Palette.contraste).transition(.opacity.animation(Motion.fundido))
+                    } else {
+                        Capsule().fill(Palette.contraste).matchedGeometryEffect(id: "pill", in: pill)
+                    }
                 }
             }
             .overlay(alignment: .top) {
