@@ -125,7 +125,9 @@ private struct ColorsSample: View {
                         .frame(width: 28, height: 28)
                         .background(Palette.lima, in: Circle())
                         .overlay { Circle().strokeBorder(Palette.texto, lineWidth: 1) }
+                    // Es una muestra de 28 puntos: con letra grande encoge en vez de quedarse en «…».
                     Text(verbatim: "23").textStyle(.detalleFuerte).foregroundStyle(Palette.sobreAcento)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                         .frame(width: 28, height: 28)
                         .background(Palette.acento, in: Circle())
                     Spacer()
