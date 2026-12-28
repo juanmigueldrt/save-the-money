@@ -198,13 +198,23 @@ struct DrawnCheck: View {
 // MARK: - Huecos que se abren
 
 extension AnyTransition {
-    /// Lo que aparece en una lista o un formulario: el hueco se abre (lo de abajo se aparta con la animación del cambio) y lo
-    /// nuevo se funde. Sin movimiento, solo se funde.
-    static let opensGap = AnyTransition.opacity
+    /// Lo que aparece en una lista o un formulario: el hueco se abre (lo de abajo se aparta con la animación del contenedor) y lo
+    /// nuevo se funde. Sin movimiento el contenedor no se anima: el hueco se abre de golpe y esto se funde con su propio fundido.
+    static func opensGap(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity.animation(Motion.fundido) : .opacity
+    }
+
+    /// Lo que cambia por otro en el mismo sitio (A4, A15): lo nuevo se funde en `normal` y lo viejo se apaga en `toque`, sin que
+    /// nada se deslice. Lleva su propia animación: el contenedor no se anima, para no mover posiciones ni tamaños.
+    static func swapsInPlace(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion)),
+                    removal: .opacity.animation(Motion.tinta(Motion.toque, reduceMotion: reduceMotion)))
+    }
 }
 
 extension View {
-    /// Anima con `Motion.normal` los huecos que se abren y se cierran cuando cambia `value`; sin movimiento, solo se funden.
+    /// Anima con `Motion.normal` los huecos que se abren y se cierran cuando cambia `value`. Sin movimiento no se anima el
+    /// contenedor: lo que entra o sale lleva `opensGap(reduceMotion:)` y solo se funde.
     func opensGap<V: Equatable>(on value: V) -> some View {
         modifier(OpensGap(value: value))
     }
@@ -215,7 +225,7 @@ private struct OpensGap<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: value)
+        content.animation(Motion.recorrido(Motion.normal, reduceMotion: reduceMotion), value: value)
     }
 }
 

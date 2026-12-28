@@ -145,6 +145,16 @@ final class DashboardModel: ServerModel {
         return true
     }
 
+    /// «+» en «Añadir widget» (A18): la añade y devuelve la que hay que señalar, la nueva, si ha ido al final. Si no cabe, lo
+    /// avisa y no señala ninguna.
+    func addCard(_ kind: WidgetKind, at index: Int?) -> UUID? {
+        guard add(kind, at: index) else {
+            notice = Dashboard.Issue.tooManyWidgets.text
+            return nil
+        }
+        return index == nil ? current.visible.last?.id : nil
+    }
+
     /// «Deshacer» de «Quitar del panel»: la misma tarjeta, con sus ajustes, en el sitio de la lista que tenía.
     func restore(_ widget: DashboardWidget, at index: Int) {
         edit { widgets in

@@ -103,8 +103,8 @@ struct TabBar: View {
         .frame(height: 56)
         .padding(.horizontal, Spacing.s16)
         .padding(.bottom, Spacing.s8)
-        // Sin movimiento, la pastilla sale ya en su sitio nuevo, con un fundido.
-        .animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: selection)
+        // La pastilla se desliza; sin movimiento, sale ya en su sitio nuevo y solo se funde (su transición).
+        .animation(Motion.recorrido(Motion.normal, reduceMotion: reduceMotion), value: selection)
         .haptic(.selection, trigger: chosen)
     }
 
@@ -127,7 +127,7 @@ struct TabBar: View {
             .frame(minWidth: ControlSize.hitTarget, maxWidth: isOpen ? nil : .infinity, minHeight: 48)
             .background {
                 if isOpen {
-                    if reduceMotion { Capsule().fill(Palette.contraste) } else { Capsule().fill(Palette.contraste).matchedGeometryEffect(id: "pill", in: pill) }
+                    if reduceMotion { Capsule().fill(Palette.contraste).transition(.opacity.animation(Motion.fundido)) } else { Capsule().fill(Palette.contraste).matchedGeometryEffect(id: "pill", in: pill) }
                 }
             }
             .overlay(alignment: .top) {
