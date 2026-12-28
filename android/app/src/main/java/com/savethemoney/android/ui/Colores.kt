@@ -85,11 +85,14 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
     /** La que tiene el servidor de esta cuenta, si se sabe: la que vuelve si rechaza un cambio. */
     private var confirmada: Pareja? = null
 
-    /** Sube con cada elección. Una lectura que empezó antes de un cambio ya no pinta. */
-    private var cambios = 0
+    /** Los cambios de cada cuenta: suben con cada elección. Una lectura que empezó antes de un cambio ya no pinta. */
+    private val cambios = mutableMapOf<String, Int>()
+    private fun cambiosDe(quien: String) = cambios[quien] ?: 0
 
     private var lectura: Job? = null
-    private var escritura: Job? = null
+
+    /** Una escritura por cuenta: la que sigue en marcha de otra cuenta no frena a la de quien entra. */
+    private val escrituras = mutableMapOf<String, Job>()
 
     private fun pinta(quien: String, nueva: Pareja) {
         almacen.recuerda(quien, nueva)
@@ -117,7 +120,7 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
 
     private fun lee(usuario: String) {
         if (lectura?.isActive == true) return
-        val desde = cambios
+        val desde = cambiosDe(usuario)
         lectura = scope.launch {
             val leida = try {
                 cuenta.leerPareja()
@@ -127,7 +130,7 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
                 // Sin red (o cualquier otro fallo al leer): se queda la última que se supo de esta cuenta.
                 return@launch
             }
-            if (this@ColoresModel.usuario != usuario || cambios != desde || almacen.pendiente(usuario)) return@launch
+            if (this@ColoresModel.usuario != usuario || cambiosDe(usuario) != desde || almacen.pendiente(usuario)) return@launch
             val enLaCuenta = if (leida is ParejaGuardada.Valor) parejaDe(leida.clave) else Pareja.Original
             confirmada = enLaCuenta
             pinta(usuario, enLaCuenta)
@@ -138,7 +141,7 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
     fun elige(nueva: Pareja) {
         val quien = usuario ?: return
         if (nueva == pareja) return
-        cambios++
+        cambios[quien] = cambiosDe(quien) + 1
         rechazo = null
         pinta(quien, nueva)
         almacen.pendiente(quien, true)
@@ -155,13 +158,14 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
      * olvida y vuelve la de antes.
      */
     private fun sube(quien: String) {
-        if (escritura?.isActive == true) return
-        escritura = scope.launch {
+        if (escrituras[quien]?.isActive == true) return
+        escrituras[quien] = scope.launch {
             // Rechazado sin saber qué tiene la cuenta: se pregunta al acabar.
             var releer = false
-            while (almacen.pendiente(quien)) {
+            // Solo con su sesión: con otra cuenta dentro, se escribiría en la fila de esa. Lo que falte sube cuando vuelva.
+            while (usuario == quien && almacen.pendiente(quien)) {
                 val subida = almacen.ultima(quien) ?: Pareja.Original
-                val desde = cambios
+                val desde = cambiosDe(quien)
                 val error = try {
                     cuenta.guardarPareja(subida.clave)
                     null
@@ -173,7 +177,7 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
                 val esta = usuario == quien
                 when {
                     error == null -> if (esta) confirmada = subida
-                    error.rechazoDefinitivo -> if (cambios == desde) {
+                    error.rechazoDefinitivo -> if (cambiosDe(quien) == desde) {
                         pinta(quien, (if (esta) confirmada else null) ?: Pareja.Original)
                         if (esta) rechazo = error
                         releer = esta && confirmada == null
@@ -183,9 +187,8 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
                         return@launch
                     }
                 }
-                // Mientras subía se eligió otra: se sube esa. Si no, ya no queda nada.
-                if (cambios == desde) almacen.pendiente(quien, false)
-                if (!esta) return@launch
+                // Mientras subía se eligió otra: se sube esa. Si no, ya no queda nada, aunque entretanto haya entrado otra cuenta.
+                if (cambiosDe(quien) == desde) almacen.pendiente(quien, false)
             }
             if (usuario != quien) return@launch
             sinGuardar = false
@@ -207,6 +210,6 @@ class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: Almac
     /** Para las pruebas: espera a que acaben la lectura y la escritura en marcha. */
     internal suspend fun espera() {
         lectura?.join()
-        escritura?.join()
+        escrituras.values.toList().forEach { it.join() }
     }
 }

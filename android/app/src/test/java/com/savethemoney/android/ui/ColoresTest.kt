@@ -35,6 +35,9 @@ class ColoresTest {
         var puertaLectura: CompletableDeferred<Unit>? = null
         var puertaEscritura: CompletableDeferred<Unit>? = null
 
+        /** Si no es nulo, la puerta de escritura solo frena las de esa cuenta. */
+        var puertaSoloPara: String? = null
+
         /** Lo que llega al servidor, en orden, y cuántas escrituras hubo a la vez como mucho. */
         val escritas = mutableListOf<String>()
         private var enCurso = 0
@@ -54,7 +57,7 @@ class ColoresTest {
             enCurso++
             aLaVez = maxOf(aLaVez, enCurso)
             try {
-                puertaEscritura?.await()
+                if (puertaSoloPara == null || puertaSoloPara == quien) puertaEscritura?.await()
                 if (sinRed) throw AppError.Network
                 falloAlEscribir?.let { throw it }
                 guardadas[quien] = clave
@@ -327,5 +330,66 @@ class ColoresTest {
         cuenta.puertaLectura = CompletableDeferred()
         colores.carga("ana")
         assertEquals(Pareja.Original, colores.pareja)
+    }
+
+    /**
+     * Ana elige y su escritura se queda esperando; sale y entra Luis, que elige la suya. La de Luis no espera a la de Ana, la de
+     * Ana no queda pendiente al llegar, y no pisa después lo que Ana cambie en otro dispositivo.
+     */
+    @Test
+    fun laEscrituraDeUnaCuentaNoFrenaALaSiguiente() = runBlocking {
+        val colores = modelo().cargada()
+        val puerta = CompletableDeferred<Unit>().also {
+            cuenta.puertaEscritura = it
+            cuenta.puertaSoloPara = "ana"
+        }
+        colores.elige(Pareja.Chicle)
+        yield()
+        colores.alSalir()
+
+        cuenta.usuario = "luis"
+        colores.carga("luis")
+        yield()
+        colores.elige(Pareja.Chicle)
+        repeat(3) { yield() }
+        assertEquals("la de Luis no espera a la de Ana", "chicle", cuenta.guardadas["luis"])
+        assertFalse(almacen.pendiente("luis"))
+        assertFalse(colores.sinGuardar)
+
+        puerta.complete(Unit)
+        colores.espera()
+        assertEquals("chicle", cuenta.guardadas["ana"])
+        assertFalse("lo de Ana llegó: no queda pendiente", almacen.pendiente("ana"))
+        assertEquals("la de Ana no pinta en la sesión de Luis", Pareja.Chicle, colores.pareja)
+
+        // Ana la cambia en otro dispositivo y vuelve a este: lo que ya llegó no se sube otra vez encima.
+        cuenta.guardadas["ana"] = "original"
+        colores.alSalir()
+        cuenta.usuario = "ana"
+        colores.cargada()
+        assertEquals("original", cuenta.guardadas["ana"])
+        assertEquals(Pareja.Original, colores.pareja)
+    }
+
+    /** Lo que Ana no pudo subir antes de salir no se escribe con la sesión de Luis: sube cuando ella vuelve. */
+    @Test
+    fun loPendienteDeUnaCuentaNoSeEscribeEnLaDeOtra() = runBlocking {
+        val colores = modelo().cargada()
+        cuenta.sinRed = true
+        colores.elige(Pareja.Chicle)
+        colores.espera()
+        colores.alSalir()
+
+        cuenta.sinRed = false
+        cuenta.usuario = "luis"
+        colores.cargada("luis")
+        assertNull(cuenta.guardadas["luis"])
+        assertTrue(almacen.pendiente("ana"))
+        colores.alSalir()
+
+        cuenta.usuario = "ana"
+        colores.cargada()
+        assertEquals("chicle", cuenta.guardadas["ana"])
+        assertFalse(almacen.pendiente("ana"))
     }
 }
