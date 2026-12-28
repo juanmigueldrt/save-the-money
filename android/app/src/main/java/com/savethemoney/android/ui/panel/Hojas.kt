@@ -140,6 +140,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.movimiento.sinToques
+import com.savethemoney.android.ui.movimiento.vuelveAlBoton
 import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
