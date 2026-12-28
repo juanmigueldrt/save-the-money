@@ -49,6 +49,7 @@ import com.savethemoney.android.data.InvestmentKind
 import com.savethemoney.android.data.InvestmentPlan
 import com.savethemoney.android.data.InvestmentTrade
 import com.savethemoney.android.data.InviteCode
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.Orbita
 import com.savethemoney.android.data.RecurringKind
@@ -84,6 +85,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Solo depuración: abre la pantalla N del diseño con datos de muestra, para tools/capturar.sh.
  * adb shell am start -n com.savethemoney.android/.CapturasActivity --ei pantalla 14
+ * Extras: --es pareja chicle (la otra pareja de colores) y --ez ocultos true (los importes ocultos).
  *
  * Usa su propia sesión en memoria, con fecha fija: nunca la del usuario, ni su bloqueo, su vista,
  * sus avisos o el aviso de modo demo. Las pantallas no saben que es una captura.
@@ -102,6 +104,8 @@ class CapturasActivity : ComponentActivity() {
         if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
         // --es pareja chicle: la pantalla con esa pareja de colores (ORC-529), elegida como la elegiría Ana.
         parejaCapturas = parejaDe(intent.getStringExtra("pareja"))
+        // --ez ocultos true: con los importes ocultos (ORC-531), como con «Ocultar importes» en Vista, que aquí no se lee.
+        Money.display = Money.Display(hidesAmounts = intent.getBooleanExtra("ocultos", false))
         setContent {
             val dark = isSystemInDarkTheme()
             SideEffect {
