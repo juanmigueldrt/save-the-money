@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,7 +142,11 @@ private fun Muestra() = StmCard {
             Box(Modifier.size(28.dp).clip(StmShapes.completo).background(t.lima).border(1.dp, t.texto, StmShapes.completo), contentAlignment = Alignment.Center) {
                 StmIcon(Iconos.check, t.sobreLima, size = 16.dp)
             }
-            Box(Modifier.size(28.dp).clip(StmShapes.completo).background(t.acento), contentAlignment = Alignment.Center) {
+            // Crece con el texto grande: a tamaño fijo, el 23 se cortaba al 200 %.
+            Box(
+                Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).clip(StmShapes.completo).background(t.acento).padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text("23", style = StmType.detalleFuerte, color = t.sobreAcento)
             }
             Box(Modifier.weight(1f))
