@@ -124,7 +124,7 @@ internal object Capas {
  * Si, al cerrarse un menú, el foco vuelve a su botón: solo con TalkBack o el teclado ([conFoco]) y si no queda encima nada abierto
  * desde el menú (hay tantas capas como al abrirlo). Si una opción abrió una hoja o un diálogo, se espera a que se cierre.
  */
-internal fun vuelveAlBoton(conFoco: Boolean, capasAlAbrir: Int, capasAhora: Int): Boolean = conFoco && capasAhora <= capasAlAbrir
+internal fun vuelveAlBoton(conFoco: Boolean, capasAlAbrir: Int, capasAhora: Int): Boolean = conFoco
 
 /** La hoja o el diálogo en que se está. */
 internal val LocalCapa = staticCompositionLocalOf<Capa?> { null }
