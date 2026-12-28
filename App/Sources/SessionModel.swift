@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if os(macOS)
+import AppKit
+#endif
 import STMCore
 
 /// Estado de la sesión: quién ha entrado y en qué hogar está.
@@ -46,6 +49,15 @@ final class SessionModel {
         // En modo demo las cuentas se pierden al cerrar: sus colores también.
         colors = ColorsModel(service: services.colors,
                              store: colorStore ?? (services.isDemo ? MemoryColorPairStore() : DefaultsColorPairStore(defaults: defaults)))
+        #if os(macOS)
+        // En Mac la ventana puede seguir activa horas y `scenePhase` no cambia al pasar a otra app y volver: el aviso de la app
+        // sí llega cada vez.
+        // shortcut: el observador no se quita; con `weak self` no hace nada al irse la sesión, que vive lo que la app.
+        _ = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshColors() }
+        }
+        #endif
     }
 
     var isDemo: Bool { services.isDemo }
@@ -57,6 +69,8 @@ final class SessionModel {
         }
         if models?.householdId != household.id || models?.monthStartDay != household.monthStartDay {
             models = HouseholdModels(household: household, userId: profile.id, services: services)
+            // Con conexión otra vez, lo pendiente de los colores sube ya: «Al volver la conexión se guardan en tu perfil».
+            models?.finance.onLoaded = { [weak self] in self?.colors.retryPending() }
         }
     }
 

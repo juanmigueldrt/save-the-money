@@ -1,4 +1,7 @@
 import XCTest
+#if os(macOS)
+import AppKit
+#endif
 @testable import SaveTheMoney
 import STMCore
 import STMUI
@@ -123,6 +126,20 @@ final class ColoresTests: XCTestCase {
         model.load(ana)
         await model.waitForIdle()
         row = await account.row(ana)
+        XCTAssertEqual(row, "chicle")
+        XCTAssertFalse(model.unsaved)
+    }
+
+    /// «Al volver la conexión se guardan en tu perfil»: sin esperar a salir y volver a la app.
+    func testConConexionOtraVezLoPendienteSubeSinVolverALaApp() async {
+        let model = await loaded()
+        await account.set(writeError: .network)
+        model.choose(.chicle)
+        await model.waitForIdle()
+        await account.set(writeError: nil)
+        model.retryPending()
+        await model.waitForIdle()
+        let row = await account.row(ana)
         XCTAssertEqual(row, "chicle")
         XCTAssertFalse(model.unsaved)
     }
@@ -347,4 +364,52 @@ final class ColoresTests: XCTestCase {
         XCTAssertEqual(session.colors.pair, .original)
         XCTAssertEqual(PaletteChoice.shared.pair, .original)
     }
+
+    /// Una sesión de prueba con un hogar abierto, sobre el backend en memoria.
+    private func sessionWithHousehold(_ backend: InMemoryBackend) async throws -> SessionModel {
+        let services = AppServices(auth: backend, households: backend, finance: backend, budgets: backend, recurring: backend,
+                                   goals: backend, creditScores: backend, investments: backend, creditCards: backend,
+                                   dashboards: backend, loans: backend, circles: backend, colors: backend, isDemo: true)
+        let session = SessionModel(services: services, colorStore: MemoryColorPairStore())
+        try await session.signUp(SignUpForm(username: "ana", password: "contrasena-de-prueba", passwordConfirmation: "contrasena-de-prueba"))
+        try await session.createHousehold(name: "Casa")
+        await session.colors.waitForIdle()
+        return session
+    }
+
+    /// Elegida sin conexión: se ve, pero no ha llegado a la cuenta.
+    private func chooseOffline(_ session: SessionModel, _ backend: InMemoryBackend) async throws {
+        await backend.failCalls("setColorPair(_:)", with: AppError.network)
+        session.colors.choose(.chicle)
+        await session.colors.waitForIdle()
+        XCTAssertTrue(session.colors.unsaved)
+        await backend.clearFailures()
+    }
+
+    /// Una carga de datos que sale bien dice que hay conexión: lo pendiente sube entonces, con la app abierta.
+    func testUnaCargaDeDatosBuenaSubeLosColoresPendientes() async throws {
+        let backend = InMemoryBackend()
+        let session = try await sessionWithHousehold(backend)
+        try await chooseOffline(session, backend)
+        let models = try XCTUnwrap(session.models)
+        await models.finance.load()
+        await session.colors.waitForIdle()
+        let stored = try await backend.colorPair()
+        XCTAssertEqual(stored, .value("chicle"))
+        XCTAssertFalse(session.colors.unsaved)
+    }
+
+    #if os(macOS)
+    /// En Mac la ventana puede seguir activa horas sin que cambie `scenePhase`: al volver a la app desde otra, lo pendiente sube.
+    func testEnMacAlVolverALaAppSubeLoPendiente() async throws {
+        let backend = InMemoryBackend()
+        let session = try await sessionWithHousehold(backend)
+        try await chooseOffline(session, backend)
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApplication.shared)
+        await session.colors.waitForIdle()
+        let stored = try await backend.colorPair()
+        XCTAssertEqual(stored, .value("chicle"))
+        XCTAssertFalse(session.colors.unsaved)
+    }
+    #endif
 }
