@@ -8,8 +8,12 @@ import androidx.core.content.edit
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.ColoresCuenta
 import com.savethemoney.android.data.ParejaGuardada
+import com.savethemoney.android.data.rechazoDefinitivo
 import com.savethemoney.android.ui.theme.Pareja
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** La pareja de esa clave; una que no se conoce, o ninguna, es «Original». */
 fun parejaDe(clave: String?): Pareja = Pareja.entries.firstOrNull { it.clave == clave } ?: Pareja.Original
@@ -59,96 +63,150 @@ class AlmacenColoresEnMemoria : AlmacenColores {
  * La pareja de colores de quien tiene la sesión (ORC-529). Se guarda en su cuenta, como el tema, así sale igual en el móvil y en
  * el Mac. Sin sesión, «Original». Cambia la app entera al momento; sin conexión se queda en este móvil y sube al volver, y si hay dos
  * cambios vale el último. Las reglas están en la página «Móvil · Colores» del diseño.
+ *
+ * Lee y escribe en [scope], que no es el de ninguna pantalla: un guardado termina aunque se salga de ella, y nadie espera por los
+ * colores. Todo corre en el hilo de [scope] (el principal en la app), así que el estado no necesita cerrojos.
  */
-class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: AlmacenColores) {
+class ColoresModel(private val cuenta: ColoresCuenta, private val almacen: AlmacenColores, private val scope: CoroutineScope) {
     /** La que pinta la app. Al abrir, la que se veía antes de cerrar, para no enseñar otra hasta que llegue la de la cuenta. */
     var pareja by mutableStateOf(almacen.alAbrir ?: Pareja.Original)
         private set
 
-    /** El último cambio no ha llegado al servidor por falta de conexión: se ve aquí y se guarda al volver. */
+    /** El último cambio no ha llegado al servidor: se ve aquí y se guarda al volver. */
     var sinGuardar by mutableStateOf(false)
+        private set
+
+    /** El servidor no aceptó el último cambio y volvió la de antes. Lo enseña la pantalla y lo borra con [olvidaRechazo]. */
+    var rechazo by mutableStateOf<AppError?>(null)
         private set
 
     private var usuario: String? = null
 
-    private fun pinta(usuario: String, nueva: Pareja) {
+    /** La que tiene el servidor de esta cuenta, si se sabe: la que vuelve si rechaza un cambio. */
+    private var confirmada: Pareja? = null
+
+    /** Sube con cada elección. Una lectura que empezó antes de un cambio ya no pinta. */
+    private var cambios = 0
+
+    private var lectura: Job? = null
+    private var escritura: Job? = null
+
+    private fun pinta(quien: String, nueva: Pareja) {
+        almacen.recuerda(quien, nueva)
+        if (usuario != quien) return
         pareja = nueva
-        almacen.recuerda(usuario, nueva)
         almacen.alAbrir = nueva
     }
 
     /**
      * Al cargar el perfil de [usuario], al entrar y al volver a la app: trae la de la cuenta, que puede haber cambiado en otro
-     * dispositivo. Si esta cuenta cambió la suya aquí sin conexión, la sube antes: es la última. Nunca lanza.
+     * dispositivo. Si esta cuenta cambió la suya aquí sin guardarla, la sube en su lugar: es la última. No espera ni lanza.
      */
-    suspend fun carga(usuario: String) {
+    fun carga(usuario: String) {
         if (usuario != this.usuario) {
             this.usuario = usuario
+            confirmada = null
+            rechazo = null
+            lectura?.cancel()
             // Otra cuenta en el mismo móvil: la suya, no la de la anterior.
             pinta(usuario, almacen.ultima(usuario) ?: Pareja.Original)
         }
         sinGuardar = almacen.pendiente(usuario)
-        if (sinGuardar && sube(usuario, pareja)) return
-        val leida = try {
-            cuenta.leerPareja()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: AppError) {
-            // Sin red (o cualquier otro fallo al leer): se queda la última que se supo de esta cuenta.
-            return
+        if (sinGuardar) sube(usuario) else lee(usuario)
+    }
+
+    private fun lee(usuario: String) {
+        if (lectura?.isActive == true) return
+        val desde = cambios
+        lectura = scope.launch {
+            val leida = try {
+                cuenta.leerPareja()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: AppError) {
+                // Sin red (o cualquier otro fallo al leer): se queda la última que se supo de esta cuenta.
+                return@launch
+            }
+            if (this@ColoresModel.usuario != usuario || cambios != desde || almacen.pendiente(usuario)) return@launch
+            val enLaCuenta = if (leida is ParejaGuardada.Valor) parejaDe(leida.clave) else Pareja.Original
+            confirmada = enLaCuenta
+            pinta(usuario, enLaCuenta)
         }
-        if (this.usuario != usuario || almacen.pendiente(usuario)) return
-        pinta(usuario, if (leida is ParejaGuardada.Valor) parejaDe(leida.clave) else Pareja.Original)
+    }
+
+    /** Al tocar una pareja: la app cambia ya, sin botón de guardar, y se sube por detrás. No espera. */
+    fun elige(nueva: Pareja) {
+        val quien = usuario ?: return
+        if (nueva == pareja) return
+        cambios++
+        rechazo = null
+        pinta(quien, nueva)
+        almacen.pendiente(quien, true)
+        sube(quien)
+    }
+
+    fun olvidaRechazo() {
+        rechazo = null
     }
 
     /**
-     * Al tocar una pareja: la app cambia ya, sin botón de guardar. Sin conexión se queda y sube al volver. Si el servidor no la
-     * acepta, vuelve la de antes y lanza el error, para decirlo.
+     * Sube lo pendiente de [quien], de una escritura en una: si ya hay una en marcha, al acabar sube lo último elegido. Si no
+     * llega (sin red, un fallo pasajero), sigue pendiente para la próxima [carga]. Si el servidor no lo va a aceptar nunca, se
+     * olvida y vuelve la de antes.
      */
-    suspend fun elige(nueva: Pareja) {
-        val quien = usuario ?: return
-        val antes = pareja
-        if (nueva == antes) return
-        pinta(quien, nueva)
-        almacen.pendiente(quien, true)
-        try {
-            sube(quien, nueva, lanza = true)
-        } catch (e: AppError) {
-            if (usuario == quien && pareja == nueva) pinta(quien, antes)
-            throw e
-        }
-    }
-
-    /** Si ha llegado al servidor. Sin red, queda pendiente; si el servidor no la acepta, se olvida y lanza solo con [lanza]. */
-    private suspend fun sube(quien: String, p: Pareja, lanza: Boolean = false): Boolean {
-        try {
-            cuenta.guardarPareja(p.clave)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: AppError) {
-            if (e == AppError.Network) {
-                if (usuario == quien) sinGuardar = true
-                return false
+    private fun sube(quien: String) {
+        if (escritura?.isActive == true) return
+        escritura = scope.launch {
+            // Rechazado sin saber qué tiene la cuenta: se pregunta al acabar.
+            var releer = false
+            while (almacen.pendiente(quien)) {
+                val subida = almacen.ultima(quien) ?: Pareja.Original
+                val desde = cambios
+                val error = try {
+                    cuenta.guardarPareja(subida.clave)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: AppError) {
+                    e
+                }
+                val esta = usuario == quien
+                when {
+                    error == null -> if (esta) confirmada = subida
+                    error.rechazoDefinitivo -> if (cambios == desde) {
+                        pinta(quien, (if (esta) confirmada else null) ?: Pareja.Original)
+                        if (esta) rechazo = error
+                        releer = esta && confirmada == null
+                    }
+                    else -> {
+                        if (esta) sinGuardar = true
+                        return@launch
+                    }
+                }
+                // Mientras subía se eligió otra: se sube esa. Si no, ya no queda nada.
+                if (cambios == desde) almacen.pendiente(quien, false)
+                if (!esta) return@launch
             }
-            // Rechazada (o la base aún no tiene la columna): no tiene sentido repetirla.
-            if (pareja == p || usuario != quien) almacen.pendiente(quien, false)
-            if (usuario == quien) sinGuardar = false
-            if (lanza) throw e
-            return false
+            if (usuario != quien) return@launch
+            sinGuardar = false
+            if (releer) lee(quien)
         }
-        // Si mientras tanto se eligió otra, esa sigue pendiente.
-        if (usuario != quien || pareja == p) {
-            almacen.pendiente(quien, false)
-            if (usuario == quien) sinGuardar = false
-        }
-        return true
     }
 
     /** Al salir de la cuenta en este móvil: sin sesión, «Original». Lo de cada cuenta se recuerda para cuando vuelva. */
     fun alSalir() {
         usuario = null
+        confirmada = null
+        lectura?.cancel()
         pareja = Pareja.Original
         sinGuardar = false
+        rechazo = null
         almacen.alAbrir = null
+    }
+
+    /** Para las pruebas: espera a que acaben la lectura y la escritura en marcha. */
+    internal suspend fun espera() {
+        lectura?.join()
+        escritura?.join()
     }
 }

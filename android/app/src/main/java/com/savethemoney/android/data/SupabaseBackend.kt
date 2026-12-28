@@ -156,7 +156,7 @@ class SupabaseBackend(url: String, anonKey: String) : Backend {
             ParejaGuardada.Valor(fila["color_pair"]?.jsonPrimitive?.contentOrNull.orEmpty())
         } catch (e: PostgrestRestException) {
             // Antes de que [mapped] lo registre: no es un fallo, y saldría en cada carga hasta que la base tenga la columna.
-            if (e.code == COLUMNA_QUE_FALTA) ParejaGuardada.SinColumna else throw e
+            if (e.code in COLUMNA_QUE_FALTA) ParejaGuardada.SinColumna else throw e
         }
     }
 

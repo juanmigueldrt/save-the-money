@@ -21,5 +21,15 @@ interface ColoresCuenta {
     suspend fun guardarPareja(clave: String)
 }
 
-/** El error de Postgres de una columna que no existe: la base todavía no tiene `color_pair`. */
-const val COLUMNA_QUE_FALTA = "42703"
+/**
+ * La base todavía no tiene `color_pair`. Al leer, Postgres da `42703`; al escribir, PostgREST no encuentra la columna en su caché
+ * y da `PGRST204`.
+ */
+val COLUMNA_QUE_FALTA = setOf("42703", "PGRST204")
+
+/**
+ * El servidor no va a aceptar nunca ese cambio: un valor que no admite, una base sin la columna o sin permiso para cambiarla.
+ * Repetirlo no sirve. Lo demás (sin red, un fallo pasajero, la sesión caducada) puede salir bien más tarde.
+ */
+val AppError.rechazoDefinitivo: Boolean
+    get() = this is AppError.InvalidInput || (this is AppError.Unknown && code in COLUMNA_QUE_FALTA + "42501")

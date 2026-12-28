@@ -293,6 +293,8 @@ class StmApp : android.app.Application() {
             ia = IaModel(ClaveIa.de(this), TransporteKtor()),
             // En modo demo las cuentas se pierden al cerrar: sus colores también.
             almacenColores = if (demo) com.savethemoney.android.ui.AlmacenColoresEnMemoria() else com.savethemoney.android.ui.AlmacenColoresEnAjustes(ajustes),
+            // El hilo principal, que no se cancela con ninguna pantalla: un guardado termina aunque se salga de «Colores».
+            coloresScope = kotlinx.coroutines.MainScope(),
         ).also { session = it }
     }
 }

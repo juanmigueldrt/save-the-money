@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
-import com.savethemoney.android.data.AppError
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Alerta
@@ -57,7 +56,6 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * 69 Colores: la pareja de colores de la app (ORC-529, página «Móvil · Colores» del diseño). Cambia al tocar, sin botón de guardar,
@@ -66,25 +64,20 @@ import kotlinx.coroutines.launch
 @Composable
 fun Pantalla69(nav: Nav) {
     val colores = LocalSession.current.colores
-    val scope = rememberCoroutineScope()
     // La que había antes del último cambio, para «Deshacer». Nula sin aviso.
     var antes by remember { mutableStateOf<Pareja?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // El guardado sigue en el modelo aunque se salga de aquí; el aviso de un rechazo, en cambio, es de esta pantalla.
+    DisposableEffect(Unit) { onDispose { colores.olvidaRechazo() } }
     val elige = { nueva: Pareja, conAviso: Boolean ->
         val previa = colores.pareja
         if (nueva != previa) {
-            error = null
             antes = if (conAviso) previa else null
-            scope.launch {
-                try {
-                    colores.elige(nueva)
-                } catch (e: AppError) {
-                    antes = null
-                    error = e.message
-                }
-            }
+            colores.elige(nueva)
         }
     }
+    val rechazo = colores.rechazo
+    // Rechazado: vuelve la de antes, y ya no hay nada que deshacer.
+    LaunchedEffect(rechazo) { if (rechazo != null) antes = null }
     val duracion = duracionDeAviso(conBoton = true)
     LaunchedEffect(antes) {
         if (antes == null) return@LaunchedEffect
@@ -95,7 +88,7 @@ fun Pantalla69(nav: Nav) {
         topBar = { CabeceraInterna(stringResource(R.string.colores_titulo), nav::back) },
         destino = Destino(Tab.Mas, nav),
         snackbar = when {
-            error != null -> ({ AvisoAbajo(error!!) })
+            rechazo != null -> ({ AvisoAbajo(rechazo.message) })
             antes != null -> ({
                 AvisoAbajo(stringResource(R.string.colores_aviso, stringResource(colores.pareja.nombre)), stringResource(R.string.comun_deshacer)) {
                     antes?.let { elige(it, false) }
