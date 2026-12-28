@@ -45,6 +45,30 @@ data class ImporteEscrito(val trozos: List<Trozo>) {
 
     operator fun plus(otro: ImporteEscrito) = ImporteEscrito(trozos + otro.trozos)
 
+    /**
+     * Los renglones de un importe que no cabe en una línea (`testdata/vectors/amount_lines.json`): uno por importe, cortando solo
+     * en el espacio que los separa. Lo que los une («de») empieza el renglón del segundo, y lo que va pegado («/mes») sigue con el
+     * suyo. Un importe solo, o «de X», es un renglón.
+     */
+    fun lineas(): List<ImporteEscrito> {
+        val lineas = mutableListOf<List<Trozo>>()
+        var actual = mutableListOf<Trozo>()
+        for (t in trozos) {
+            val hueco = t.texto.indexOfFirst { it.isWhitespace() }
+            if (t.pieza != Pieza.Texto || actual.none { it.pieza != Pieza.Texto } || hueco < 0) {
+                actual += t
+                continue
+            }
+            val cabeza = t.texto.substring(0, hueco)
+            val cola = t.texto.substring(hueco).trimStart()
+            if (cabeza.isNotEmpty()) actual += Trozo(Pieza.Texto, cabeza)
+            lineas += actual
+            actual = if (cola.isEmpty()) mutableListOf() else mutableListOf(Trozo(Pieza.Texto, cola))
+        }
+        if (actual.isNotEmpty()) lineas += actual
+        return lineas.map(::ImporteEscrito)
+    }
+
     override fun toString() = texto
 
     companion object {
