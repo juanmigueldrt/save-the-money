@@ -499,6 +499,7 @@
     <string name="escalera_lo_que_falta">Lo que falta del mes</string>
     <string name="escalera_de_lo_que_entra">De lo que entra a lo que te queda</string>
     <string name="escalera_sale_mas">Este mes sale más de lo que entra</string>
+    <string name="escalera_sale_mas_otro">Sale más de lo que entra</string>
     <string name="escalera_falta_un_ingreso">Falta un ingreso de %1$s. Con él verás lo que te queda.</string>
     <string name="escalera_anadir_ingreso">Añadir ingreso</string>
     <string name="escalera_ingresos">Ingresos</string>
@@ -512,8 +513,12 @@
     <string name="monedas_llevas_pagado">Llevas pagado</string>
     <string name="monedas_porcentaje">%1$d %%</string>
     <string name="monedas_de_cada_moneda">De %1$s. Cada moneda son %2$s.</string>
-    <string name="monedas_conseguida_el">Meta conseguida el %1$d de %2$s</string>
-    <string name="monedas_pagada_el">Deuda pagada el %1$d de %2$s</string>
+    <string name="monedas_conseguida_el">Meta conseguida el %1$s</string>
+    <string name="monedas_pagada_el">Deuda pagada el %1$s</string>
+    <string name="monedas_para_el">Para el %1$s</string>
+    <string name="monedas_vas_bien">Vas bien</string>
+    <string name="monedas_necesitas_al_mes">Necesitas %1$s al mes</string>
+    <string name="monedas_ya_ha_pasado">Ya ha pasado</string>
     <string name="monedas_te_falta">Te falta</string>
     <string name="monedas_aportas_cada_mes">Aportas cada mes</string>
     <string name="monedas_aportar_cada_mes">Aportar cada mes</string>

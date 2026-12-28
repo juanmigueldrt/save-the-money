@@ -162,7 +162,7 @@ private fun Contenido(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
                     }
                 }
             }
-            TarjetaEscalera(Escalera.de(report), budgets.period, nav)
+            TarjetaEscalera(Escalera.de(report), budgets.period, budgets.isCurrentPeriod, nav)
             Cifras(budgets, report, finance)
         }
     }
@@ -271,12 +271,19 @@ private fun Cifras(budgets: BudgetModel, report: BudgetReport, finance: FinanceM
     )
 }
 
+/** Lo que dice la escalera debajo del título: «Este mes sale más…» solo si es el periodo de ahora. */
+internal fun saleMas(falta: Boolean, actual: Boolean): Int = when {
+    !falta -> R.string.escalera_de_lo_que_entra
+    actual -> R.string.escalera_sale_mas
+    else -> R.string.escalera_sale_mas_otro
+}
+
 /**
  * «Lo que queda del mes» (GRAFICOS.md, «Escalera»), encima de «Tus cifras» y con sus mismas cifras: de los ingresos a lo que
  * queda. Sin ingresos no hay dibujo: se pide el primero. Con la letra grande, el dibujo va sin rótulos y sus datos, en filas.
  */
 @Composable
-private fun TarjetaEscalera(escalera: Escalera, periodo: BudgetPeriod, nav: Nav) = StmCard {
+private fun TarjetaEscalera(escalera: Escalera, periodo: BudgetPeriod, actual: Boolean, nav: Nav) = StmCard {
     val t = Stm.tokens
     val falta = escalera.teQueda < 0
     Text(
@@ -290,7 +297,7 @@ private fun TarjetaEscalera(escalera: Escalera, periodo: BudgetPeriod, nav: Nav)
         Boton(stringResource(R.string.escalera_anadir_ingreso), { nav.go(Route.FormMovimiento(income = true)) }, tipo = TipoBoton.Secundario, icono = Iconos.plus)
         return@StmCard
     }
-    Text(stringResource(if (falta) R.string.escalera_sale_mas else R.string.escalera_de_lo_que_entra), style = StmType.detalle, color = t.texto2)
+    Text(stringResource(saleMas(falta, actual)), style = StmType.detalle, color = t.texto2)
     Spacer(Modifier.height(6.dp))
     val nombres = escalera.barras.map { nombreDe(it) }
     val frase = FrasesGraficos(LocalResources.current.frases(), Money.display).escalera(escalera)

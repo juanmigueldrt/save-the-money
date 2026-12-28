@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.TextosMeta
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BottomSheet
 import com.savethemoney.android.ui.components.CargandoLista
@@ -97,6 +98,10 @@ fun Pantalla23(nav: Nav, goalId: String) {
     val p = planning.progress(goal)
     val aportes = key(goal.id) { alLlegar(planning.contributions(goal)) }
     val monedas = Monedas(goal, aportes)
+    val hoy = planning.today()
+    val textos = TextosMeta(LocalResources.current.frases(), hoy)
+    val aportar = { nav.go(Route.Aportar(goal.id)) }
+    val textoAportar = stringResource(if (goal.kind == GoalKind.Savings) R.string.metas_aportar else R.string.metas_apuntar_pago)
     val miembros by produceState(emptyList<HouseholdMember>(), planning.household.id) {
         value = runCatching { session.backend.members(planning.household.id) }.getOrDefault(emptyList())
     }
@@ -159,6 +164,13 @@ fun Pantalla23(nav: Nav, goalId: String) {
         } else if (opciones) {
             {
                 BottomSheet(goal.trimmedName, onDismiss = { opciones = false }) {
+                    // Conseguida, el botón es «Archivar»: aportar o sacar dinero sigue aquí.
+                    if (monedas.conseguida) {
+                        SheetItem(Iconos.plus, textoAportar) {
+                            opciones = false
+                            aportar()
+                        }
+                    }
                     SheetItem(StmIcons.edit, stringResource(R.string.comun_editar)) {
                         opciones = false
                         editarMeta()
@@ -176,19 +188,17 @@ fun Pantalla23(nav: Nav, goalId: String) {
         } else null,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TarjetaMonedas(goal, monedas)
+            TarjetaMonedas(goal, monedas, textos)
             if (monedas.conseguida) {
                 if (!goal.isArchived) Boton(stringResource(R.string.comun_archivar), { archivar() }, Modifier.fillMaxWidth(), tipo = TipoBoton.Secundario, accion = action)
             } else {
-                Boton(
-                    stringResource(if (goal.kind == GoalKind.Savings) R.string.metas_aportar else R.string.metas_apuntar_pago), { nav.go(Route.Aportar(goal.id)) },
-                    Modifier.fillMaxWidth(), icono = Iconos.plus,
-                )
+                Boton(textoAportar, aportar, Modifier.fillMaxWidth(), icono = Iconos.plus)
                 Grupo(
                     null,
                     { FilaDato(stringResource(R.string.monedas_te_falta), importeEscrito(monedas.teFalta)) },
                     p.monthlyPace?.let { ritmo -> @Composable { FilaDato(stringResource(R.string.monedas_aportas_cada_mes), importeEscrito(ritmo)) } }
                         ?: @Composable { FilaElegir(stringResource(R.string.monedas_aportar_cada_mes), stringResource(R.string.monedas_elegir), onClick = editarMeta) },
+                    textos.plazo(p)?.let { plazo -> @Composable { FilaDato(plazo.nombre, plazo.estado) } },
                     p.projectedMonth?.let { mes ->
                         @Composable { FilaDato(stringResource(R.string.monedas_a_este_ritmo), stringResource(R.string.monedas_mes_de, Fechas.mes(mes.atDay(1)), mes.year)) }
                     },
@@ -198,7 +208,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
                 GrupoVivo(stringResource(R.string.monedas_tus_aportaciones), aportes.sortedByDescending { it.day }, { it.id }, "meta:${goal.id}") { item ->
                     val nombre = miembros.firstOrNull { it.profile.id == item.createdBy }?.profile?.name
                     FilaElegir(
-                        stringResource(R.string.comun_dia_de_mes, item.day.dayOfMonth, Fechas.mes(item.day)),
+                        Fechas.fecha(item.day, hoy),
                         detalle = listOfNotNull(nombre, item.note).joinToString(" · ").ifEmpty { null },
                         cifra = { ImporteSuelto(importeEscrito(item.amountMinor), StmType.cuerpoFuerte, Stm.tokens.texto) },
                     ) { borrando = item }
@@ -214,7 +224,7 @@ fun Pantalla23(nav: Nav, goalId: String) {
  * dibujo, «Vacaciones, 57 %. Llevas 684,00 € de 1.200,00 €.»
  */
 @Composable
-private fun TarjetaMonedas(goal: Goal, monedas: Monedas) {
+private fun TarjetaMonedas(goal: Goal, monedas: Monedas, textos: TextosMeta) {
     val t = Stm.tokens
     val deuda = goal.kind != GoalKind.Savings
     val porcentaje = stringResource(R.string.monedas_porcentaje, monedas.llenas)
@@ -230,7 +240,7 @@ private fun TarjetaMonedas(goal: Goal, monedas: Monedas) {
                     Text(porcentaje, style = StmType.cifra.numeros, color = t.sobreContraste)
                 }
             }
-            Text(detalle(goal, monedas), style = StmType.detalle, color = t.sobreContraste2)
+            Text(detalle(goal, monedas, textos), style = StmType.detalle, color = t.sobreContraste2)
         }
         Spacer(Modifier.height(8.dp))
         val frase = FrasesGraficos(LocalResources.current.frases(), Money.display).monedas(goal.trimmedName, monedas, deuda)
@@ -238,11 +248,11 @@ private fun TarjetaMonedas(goal: Goal, monedas: Monedas) {
     }
 }
 
-/** «De 1.200,00 €. Cada moneda son 12,00 €.» o, si ya está, «Meta conseguida el 21 de diciembre». */
+/** «De 1.200,00 €. Cada moneda son 12,00 €.» o, si ya está, «Meta conseguida el 21 de diciembre» (con el año si no es este). */
 @Composable
-private fun detalle(goal: Goal, monedas: Monedas): String {
+private fun detalle(goal: Goal, monedas: Monedas, textos: TextosMeta): String {
     val deuda = goal.kind != GoalKind.Savings
     if (!monedas.conseguida) return stringResource(R.string.monedas_de_cada_moneda, Money.format(monedas.objetivo), Money.format(monedas.valorMoneda))
     val dia = monedas.conseguidaEl ?: return stringResource(if (deuda) R.string.metas_deuda_pagada else R.string.metas_meta_conseguida)
-    return stringResource(if (deuda) R.string.monedas_pagada_el else R.string.monedas_conseguida_el, dia.dayOfMonth, Fechas.mes(dia))
+    return textos.conseguida(goal.kind, dia)
 }
