@@ -2,6 +2,7 @@ package com.savethemoney.android.ui.graficos
 
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Escalera
+import com.savethemoney.android.data.Monedas
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Rio
 import com.savethemoney.android.ui.TextosComparar
@@ -42,4 +43,10 @@ class FrasesGraficos(private val frases: TextosComparar.Frases, private val vist
         }
         return "$cifras $mayores"
     }
+
+    /** «Vacaciones, 57 %. Llevas 684,00 € de 1.200,00 €.» Las de pagar una deuda dicen «Llevas pagado». */
+    fun monedas(nombre: String, monedas: Monedas, deuda: Boolean): String = frases.texto(
+        if (deuda) R.string.monedas_lector_deuda else R.string.monedas_lector_ahorro,
+        nombre, monedas.llenas, euros(monedas.ahorrado), euros(monedas.objetivo),
+    )
 }
