@@ -1,19 +1,20 @@
 # Diseño y accesibilidad
 
-Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos a mano alzada. La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
+Hay un rediseño en curso: azul, lima y negro, con Inter y dibujos a mano alzada. El naranja se quitó el 28 de diciembre de 2026 y cada persona elige su pareja de colores (ORC-529). La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; la marca nueva (azul, logotipo dibujado e icono con degradado) solo en Android, y en Apple sigue pendiente (ORC-493); las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
 
 ## Fuentes de verdad
 
 | Qué | iPhone y Mac | Android |
 | --- | --- | --- |
-| Colores | `Packages/STMUI/Sources/STMUI/Palette.swift`, con los mismos valores que `Palette.kt` | `ui/theme/Palette.kt`, generado: no se edita a mano |
+| Colores | `Packages/STMUI/Sources/STMUI/Palette.swift`, con los mismos valores que `Palette.kt` | `ui/theme/Palette.kt` y `Parejas.kt`, generados: no se editan a mano |
+| Logotipo | — | `ui/theme/Logotipo.kt`; sus trazados, en `LogotipoTrazos.kt`, generado |
 | Iconos | SF Symbols | `ui/icons/Iconos.kt`, generado: no se edita a mano |
 | Tipografía y medidas | `Metrics.swift` y `Fonts.swift` de STMUI | `ui/theme/Theme.kt` |
 | Componentes | STMUI y `App/Sources/Components.swift` | `ui/components/` |
 | Navegación | `RootView.swift` y `Navigation.swift` de `App/Sources` | `ui/Nav.kt` y `ui/Route.kt` |
 
 - Las rutas de Android cuelgan de `android/app/src/main/java/com/savethemoney/android/`.
-- `Palette.kt` e `Iconos.kt` se regeneran con `python3 -I android/tools/build_tokens.py <carpeta del diseño> <carpeta ui>`. La carpeta del diseño (`TOKENS.md` y los SVG) no está en el repositorio.
+- `Palette.kt`, `Parejas.kt`, `LogotipoTrazos.kt` e `Iconos.kt` se regeneran con `python3 -I android/tools/build_tokens.py <carpeta del diseño> <carpeta ui>`. La carpeta del diseño (`TOKENS.md`, los SVG de los iconos y el del logotipo) no está en el repositorio.
 - `android/design/screens.json` es una exportación del diseño anterior.
 - Cada `Route` de Android lleva el número de su pantalla en el diseño (1 a 49).
 
@@ -22,7 +23,7 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 - Usa los tokens semánticos, no colores sueltos.
 - Inter en todo, con cifras tabulares. La licencia va junto a la fuente: en `Fonts/` de STMUI y en `assets/licencias/` de Android.
 - Claro y oscuro, con sus versiones de más contraste: cuatro temas en Apple y seis en Android. El rediseño solo define claro y oscuro; `palette()` en Android y `Tokens.tema()` en Apple sacan los demás con los mismos colores un paso más fuertes. «Aumentar contraste» de Apple usa el paso alto de Android.
-- El naranja es sólo para lo interactivo y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
+- El acento es sólo para lo interactivo o lo que vence, y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.
 - iPhone y Android, en vertical, con la barra de navegación y «+». En Mac, barra lateral.
 - El modo incógnito debe ocultar cualquier importe nuevo, y también las participaciones de la persona (con el precio se sabría cuánto hay invertido, ORC-492). El precio, que es del mercado, se ve.
@@ -31,14 +32,17 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 ## Rediseño en Android
 
 - **Pantallas nuevas:** `Stm.tokens`, los estilos en español de `StmType`, `StmShapes` e `Iconos`. `Stm.colors`, los nombres Material de `StmType` y `StmIcons` son puentes para las pantallas sin rehacer; se borran con la última.
-- **Naranja macizo con texto negro** se toca. **Texto naranja** es gasto, y sólo sale del componente `Importe`: gasto con ▼ y −, ingreso con ▲ y +. Las transferencias van en color de texto.
-- **Una sola lima**, `#B4F03C`. No llega a 3:1 sobre blanco: todo relleno lima que informe lleva borde de 1 en `texto`.
+- **Acento macizo con texto o icono blanco** (`sobreAcento`) se toca. **Texto frambuesa** (`gasto`) es gasto, y sólo sale del componente `Importe`: gasto con ▼ y −, ingreso con ▲ y +. Las transferencias van en color de texto.
+- **Parejas de colores** (`Pareja`): «Original», azul y lima, la de serie, y «Chicle», rosa y amarillo. Solo cambian `acento`, `acentoFuerte`, `acentoSuave`, `lima` y `limaFuerte`; se pasan a `StmTheme(pareja = …)`. Ingreso, gasto, error, el logotipo y el icono de la app no cambian.
+- **Color de apoyo**, `lima` (amarillo en «Chicle»). No llega a 3:1 sobre blanco: todo relleno suyo que informe lleva borde de 1 en `texto`.
+- **Logotipo:** `Logotipo()`, un dibujo, sin el icono al lado. Su moneda es `moneda` (azul en claro, lima en oscuro) y no cambia con la pareja. El lector de pantalla lo lee como «Save the Money».
+- **Icono de la app:** fondo, delante y una sola tinta en `drawable-*/ic_launcher_*.png`, copiados de `exportar/icono-app/android` del diseño. Las notificaciones usan la capa de una tinta, en blanco (`ic_aviso.xml`).
 - **Iconos:** `StmIcon` elige el dibujo por tamaño: sólo trazo hasta 31 dp y mancha lima desde 32. Signos y avisos, nunca con mancha.
 - **Letra grande:** los altos de los componentes son mínimos (`heightIn`), no fijos.
 - **Panel de inicio** (`ui/panel/`): `Rejilla.kt` coloca y decide a qué puesto va lo que se arrastra; `RejillaPanel.kt` pinta, anima y recoge el gesto. Con la letra por encima del 130 % pasa a una columna de alto libre. Todo lo que se hace arrastrando está también en «Más opciones» de cada tarjeta.
 - **Tarjeta nueva del panel:** su entrada en `WidgetKind`, su ficha en `Catalogo.kt`, sus datos en `Datos.kt` (sin pantalla, con prueba) y su contenido en `Tarjetas.kt`, en los tres tamaños, con letra grande y con los estados cargando, vacía y error.
 - **Navegación** (`ui/components/Navegacion.kt`): una pantalla pide la barra con `StmScreen(destino = …)`. La barra flota sobre el contenido y trae el «+», que abre «Añadir». Una sección nueva se suma a `Pantalla30.kt` (Más) y, si se puede apuntar, a `HojaCrear`; sólo cuando funciona.
-- `ContrasteTest` comprueba 4,5:1 en texto y 3:1 en controles en los seis temas.
+- `ContrasteTest` comprueba 4,5:1 en texto y 3:1 en controles en los seis temas, con las dos parejas de colores.
 
 ## Rediseño en iPhone y Mac
 
