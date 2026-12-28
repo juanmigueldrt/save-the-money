@@ -95,7 +95,7 @@ final class LimpiezaAlSalirTests: XCTestCase {
         for existe in [false, true, nil] {
             let auth = CuentaQueFalla(existe: existe), real = auth.real, llamadas = LlamadasDeLimpieza()
             let services = AppServices(auth: auth, households: real, finance: real, budgets: real, recurring: real, goals: real, creditScores: real,
-                                       investments: real, creditCards: real, dashboards: real, loans: real, circles: real, isDemo: true)
+                                       investments: real, creditCards: real, dashboards: real, loans: real, circles: real, colors: real, isDemo: true)
             let session = SessionModel(services: services, clearLocalData: { await llamadas.sumar() }, defaults: defaults)
             try await session.signUp(SignUpForm(username: "ana", password: clave, passwordConfirmation: clave))
             try await session.createHousehold(name: "Casa")

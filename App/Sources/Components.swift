@@ -80,7 +80,7 @@ struct PillButtonStyle: ButtonStyle {
     var minHeight: CGFloat = STMUI.ControlSize.hitTarget
     @Environment(\.isEnabled) private var isEnabled
 
-    static let accent = PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento)
+    static var accent: PillButtonStyle { PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento) }
     static let secondary = PillButtonStyle(fill: Palette.relleno, foreground: Palette.texto)
     static let contrast = PillButtonStyle(fill: Palette.contraste, foreground: Palette.sobreContraste)
 

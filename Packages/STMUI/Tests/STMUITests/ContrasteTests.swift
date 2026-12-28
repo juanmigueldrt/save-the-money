@@ -1,17 +1,32 @@
 import SwiftUI
 import XCTest
+import STMCore
 @testable import STMUI
 
-/// AA en los cuatro temas de Apple (claro, oscuro y sus versiones de más contraste): 4,5 en texto y 3 en iconos,
-/// bordes y controles. Los pares son los de la tabla «Contraste» del diseño; es el espejo del `ContrasteTest` de Android.
+/// AA en los cuatro temas de Apple (claro, oscuro y sus versiones de más contraste), con las dos parejas de colores: 4,5 en
+/// texto y 3 en iconos, bordes y controles. Los pares son los de la tabla «Contraste» del diseño; es el espejo del
+/// `ContrasteTest` de Android.
 final class ContrasteTests: XCTestCase {
     private typealias Token = KeyPath<Tokens, UInt32>
 
-    private typealias Tema = (oscuro: Bool, masContraste: Bool)
+    private struct Tema {
+        var oscuro: Bool
+        var masContraste: Bool
+        var pareja: ColorPair
+    }
 
-    private let temas: [Tema] = [false, true].flatMap { oscuro in [false, true].map { (oscuro, $0) } }
+    private let temas: [Tema] = ColorPair.allCases.flatMap { pareja in
+        [false, true].flatMap { oscuro in [false, true].map { Tema(oscuro: oscuro, masContraste: $0, pareja: pareja) } }
+    }
 
-    private func tokens(_ tema: Tema) -> Tokens { Tokens.tema(oscuro: tema.oscuro, masContraste: tema.masContraste) }
+    private func tokens(_ tema: Tema) -> Tokens {
+        Tokens.tema(oscuro: tema.oscuro, masContraste: tema.masContraste, pareja: tema.pareja)
+    }
+
+    override func tearDown() {
+        PaletteChoice.shared.pair = .original
+        super.tearDown()
+    }
 
     /// Luminancia relativa de WCAG de un 0xAARRGGBB opaco.
     private func luminancia(_ argb: UInt32) -> Double {
@@ -109,15 +124,46 @@ final class ContrasteTests: XCTestCase {
         }
     }
 
-    func testHayUnaSolaLima() {
-        XCTAssertEqual(Set(temas.map { tokens($0).lima }).count, 1)
+    func testHayUnaSolaLimaEnCadaPareja() {
+        for pareja in ColorPair.allCases {
+            XCTAssertEqual(Set(temas.filter { $0.pareja == pareja }.map { tokens($0).lima }).count, 1, "\(pareja)")
+        }
+    }
+
+    /// Tabla «Parejas de colores» de `TOKENS.md`: «Chicle», rosa y amarillo.
+    func testChicleEsLaDelDiseno() {
+        let claro = Tokens.tema(oscuro: false, masContraste: false, pareja: .chicle)
+        let oscuro = Tokens.tema(oscuro: true, masContraste: false, pareja: .chicle)
+        XCTAssertEqual([claro.acento, claro.acentoFuerte, claro.acentoSuave, claro.lima, claro.limaFuerte],
+                       [0xFFD30186, 0xFFB50071, 0xFFFFE2ED, 0xFFF9E50C, 0xFFE0CE05])
+        XCTAssertEqual([oscuro.acento, oscuro.acentoFuerte, oscuro.acentoSuave, oscuro.lima, oscuro.limaFuerte],
+                       [0xFFD30186, 0xFFB50071, 0xFF4D1632, 0xFFF9E50C, 0xFFFFF69D])
+    }
+
+    /// Ingresos, gastos, avisos, `moneda` y lo demás no cambian con la pareja; «Original» es la de serie.
+    func testLaParejaSoloCambiaSusCincoColores() {
+        for oscuro in [false, true] {
+            for masContraste in [false, true] {
+                let deSerie = Tokens.tema(oscuro: oscuro, masContraste: masContraste)
+                XCTAssertEqual(Tokens.tema(oscuro: oscuro, masContraste: masContraste, pareja: .original), deSerie)
+                var chicle = Tokens.tema(oscuro: oscuro, masContraste: masContraste, pareja: .chicle)
+                XCTAssertNotEqual(chicle, deSerie)
+                chicle.acento = deSerie.acento
+                chicle.acentoFuerte = deSerie.acentoFuerte
+                chicle.acentoSuave = deSerie.acentoSuave
+                chicle.lima = deSerie.lima
+                chicle.limaFuerte = deSerie.limaFuerte
+                XCTAssertEqual(chicle, deSerie, "oscuro \(oscuro), más contraste \(masContraste)")
+            }
+        }
+        XCTAssertEqual(PaletteChoice().pair, .original)
     }
 
     #if canImport(AppKit)
     /// Lo que pinta la app con ese `Color` en un tema, como 0xAARRGGBB. Sin «Aumentar contraste» activado en el
     /// sistema, macOS no da las apariencias de más contraste: de esos dos temas solo se comprueban aquí los tokens.
     private func pintado(_ color: Color, _ tema: Tema) -> UInt32? {
-        let nombre: NSAppearance.Name = switch tema {
+        let nombre: NSAppearance.Name = switch (tema.oscuro, tema.masContraste) {
         case (false, false): .aqua
         case (true, false): .darkAqua
         case (false, true): .accessibilityHighContrastAqua
@@ -133,9 +179,21 @@ final class ContrasteTests: XCTestCase {
         return argb
     }
 
-    /// Los `Color` que usa la app pintan, en cada uno de los cuatro temas, el token que comprueban las pruebas de arriba.
+    /// Los `Color` que usa la app pintan, en cada uno de los cuatro temas y con la pareja elegida, el token que comprueban
+    /// las pruebas de arriba.
     func testCadaColorPintaSuToken() {
-        let colores: [(Color, Token)] = [
+        for tema in temas {
+            PaletteChoice.shared.pair = tema.pareja
+            for (color, token) in coloresDeLaApp() {
+                guard let valor = pintado(color, tema) else { continue }
+                XCTAssertEqual(valor, tokens(tema)[keyPath: token], "\(token) \(tema)")
+            }
+        }
+    }
+
+    /// Se leen cada vez: los de la pareja cambian con `PaletteChoice`.
+    private func coloresDeLaApp() -> [(Color, Token)] {
+        [
             (Palette.fondo, \.fondo), (Palette.superficie, \.superficie),
             (Palette.relleno, \.relleno), (Palette.rellenoFuerte, \.rellenoFuerte),
             (Palette.contraste, \.contraste), (Palette.contrasteRelleno, \.contrasteRelleno),
@@ -152,17 +210,12 @@ final class ContrasteTests: XCTestCase {
             (Palette.errorSuave, \.errorSuave), (Palette.foco, \.foco),
             (Palette.velo, \.velo), (Palette.sombraFuerte, \.sombraFuerte)
         ]
-        for tema in temas {
-            for (color, token) in colores {
-                guard let valor = pintado(color, tema) else { continue }
-                XCTAssertEqual(valor, tokens(tema)[keyPath: token], "\(token) \(tema)")
-            }
-        }
     }
 
     /// Las pantallas sin rehacer pintan con los nombres anteriores: ninguna pareja de las que usan puede quedar ilegible.
     func testLosPuentesSonLegibles() {
-        let pares: [String: (Color, Color)] = [
+        // Se leen con cada pareja: los de la pareja cambian con `PaletteChoice`.
+        func pares() -> [String: (Color, Color)] { [
             "label/bgGrouped": (Palette.label, Palette.bgGrouped),
             "label/bgGrouped2": (Palette.label, Palette.bgGrouped2),
             "label/bgGrouped3": (Palette.label, Palette.bgGrouped3),
@@ -179,9 +232,10 @@ final class ContrasteTests: XCTestCase {
             "positiveText/bgGrouped2": (Palette.positiveText, Palette.bgGrouped2),
             "negativeText/bgGrouped": (Palette.negativeText, Palette.bgGrouped),
             "negativeText/bgGrouped2": (Palette.negativeText, Palette.bgGrouped2)
-        ]
+        ] }
         for tema in temas {
-            for (par, colores) in pares {
+            PaletteChoice.shared.pair = tema.pareja
+            for (par, colores) in pares() {
                 guard let texto = pintado(colores.0, tema), let fondo = pintado(colores.1, tema) else { continue }
                 XCTAssertGreaterThanOrEqual(contraste(texto, fondo), 4.5, "\(par) \(tema)")
             }
@@ -193,6 +247,7 @@ final class ContrasteTests: XCTestCase {
         let textos = [Palette.label, Palette.labelSecondary, Palette.labelTertiary, Palette.accentText,
                       Palette.positiveText, Palette.negativeText]
         for tema in temas {
+            PaletteChoice.shared.pair = tema.pareja
             for texto in textos {
                 guard let valor = pintado(texto, tema) else { continue }
                 XCTAssertNotEqual(valor, tokens(tema).acento, "\(tema)")

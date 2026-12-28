@@ -82,7 +82,7 @@ public struct SupabaseBackend: AuthService, HouseholdService {
     /// Renueva la sesión si ha caducado. Sólo es «sin sesión» si ya no hay ninguna guardada
     /// (no la había o el servidor la rechazó y supabase-swift la borró); si sigue guardada, el
     /// fallo es de red o del servidor y no debe mandar al login.
-    private func userId() async throws -> UUID {
+    func userId() async throws -> UUID {
         do {
             return try await client.auth.session.user.id
         } catch {

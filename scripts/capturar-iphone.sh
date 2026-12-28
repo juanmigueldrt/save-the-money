@@ -3,6 +3,7 @@
 # Las secciones son los casos de AppSection (summary, movements, budget…). Datos inventados y sin red (ScreenshotMode).
 # Otro simulador: SIMULADOR="iPhone 17e". Otro tamaño de letra: LETRA=accessibility-extra-large.
 # Otro estado del panel: OPCIONES="-STMPanelEstado varias -STMPanelTarjetas cards:2x2" (ver ScreenshotMode).
+# Otra pareja de colores: OPCIONES="-STMColorPair chicle".
 # -lastTheme system: la app recuerda el último tema, y el que dejen las pruebas saldría en la carga.
 # Usa la última compilación de build/dd-sim, la carpeta de las pruebas en simulador del README.
 set -eu

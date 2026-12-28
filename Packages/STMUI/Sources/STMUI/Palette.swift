@@ -6,9 +6,19 @@ import UIKit
 #elseif canImport(AppKit)
 import AppKit
 #endif
+import Observation
+
+/// La pareja de colores que pinta la app (ORC-529). La pone `ColorsModel`; sin sesión, «Original». Los cinco colores que
+/// cambian con ella la leen al pintarse, así que una vista que los usa se vuelve a pintar sola al cambiarla, sin rehacerse.
+@Observable
+public final class PaletteChoice {
+    public static let shared = PaletteChoice()
+    public var pair: ColorPair = .original
+}
 
 /// Colores del diseño (azul, lima y negro), con sus nombres. La interfaz usa solo estos tokens, que cambian con
 /// los cuatro temas: claro, oscuro y sus versiones de más contraste (Ajustes > Accesibilidad > Aumentar contraste).
+/// `acento`, `acentoFuerte`, `acentoSuave`, `lima` y `limaFuerte` cambian además con la pareja de `PaletteChoice`.
 public enum Palette {
     // MARK: Fondos
 
@@ -43,11 +53,11 @@ public enum Palette {
     // MARK: Acento
 
     /// Se puede tocar o vence. Siempre relleno, nunca texto.
-    public static let acento = Color(\.acento)
+    public static var acento: Color { elegido(acentos) }
     /// Acento al pasar el cursor o al pulsar.
-    public static let acentoFuerte = Color(\.acentoFuerte)
+    public static var acentoFuerte: Color { elegido(acentosFuertes) }
     /// Fondo de avisos de vencimiento y de destino al arrastrar.
-    public static let acentoSuave = Color(\.acentoSuave)
+    public static var acentoSuave: Color { elegido(acentosSuaves) }
     /// Texto e iconos sobre acento: blanco.
     public static let sobreAcento = Color(\.sobreAcento)
 
@@ -61,10 +71,10 @@ public enum Palette {
     public static let ingreso = Color(\.ingreso)
     /// Cifras de ingreso sobre la tarjeta de contraste.
     public static let ingresoContraste = Color(\.ingresoContraste)
-    /// Color de apoyo: pagado, metas, juntas, asistente y mancha de los iconos.
-    public static let lima = Color(\.lima)
+    /// Color de apoyo: pagado, metas, juntas, asistente y mancha de los iconos. Amarillo en «Chicle».
+    public static var lima: Color { elegido(limas) }
     /// Lima al pasar el cursor o al pulsar.
-    public static let limaFuerte = Color(\.limaFuerte)
+    public static var limaFuerte: Color { elegido(limasFuertes) }
     /// Borde entre el trazo blanco y la mancha; solo se ve en oscuro.
     public static let iconoReserva = Color(\.iconoReserva)
     /// Lo mismo sobre la tarjeta de contraste; solo se ve en claro.
@@ -87,6 +97,28 @@ public enum Palette {
     /// Tarjeta que se arrastra y capas flotantes.
     public static let sombraFuerte = Color(\.sombraFuerte)
 
+    // MARK: Pareja
+
+    private static func porPareja(_ token: KeyPath<Tokens, UInt32>) -> [ColorPair: Color] {
+        Dictionary(uniqueKeysWithValues: ColorPair.allCases.map { ($0, Color(token, pareja: $0)) })
+    }
+
+    private static let acentos = porPareja(\.acento)
+    private static let acentosFuertes = porPareja(\.acentoFuerte)
+    private static let acentosSuaves = porPareja(\.acentoSuave)
+    private static let limas = porPareja(\.lima)
+    private static let limasFuertes = porPareja(\.limaFuerte)
+
+    /// El acento de una pareja, elegida o no: para enseñarlas en «Colores».
+    public static func acento(of pair: ColorPair) -> Color { acentos[pair] ?? .accentColor }
+    /// El color de apoyo de una pareja, elegida o no.
+    public static func lima(of pair: ColorPair) -> Color { limas[pair] ?? .accentColor }
+
+    /// El de la pareja elegida. Leer `PaletteChoice` aquí es lo que hace que la vista se repinte al cambiarla.
+    private static func elegido(_ colores: [ColorPair: Color]) -> Color {
+        colores[PaletteChoice.shared.pair] ?? colores[.original] ?? .accentColor
+    }
+
     // MARK: Puentes
     // Nombres del manual anterior, para las pantallas que aún no se han rehecho. Las nuevas usan los de arriba.
 
@@ -107,7 +139,7 @@ public enum Palette {
     /// Líneas entre filas: `borde`.
     public static let separator = borde
     /// Relleno de lo que se toca: `acento`.
-    public static let accent = acento
+    public static var accent: Color { acento }
     /// Texto y símbolos sobre `accent`: `sobreAcento`.
     public static let onAccent = sobreAcento
     /// El acento como texto ya no existe (texto de color es gasto, y nada más): `texto`.
@@ -123,7 +155,7 @@ public enum Palette {
 }
 
 /// Los colores del diseño en un tema, como 0xAARRGGBB: los mismos valores que el `Palette.kt` de Android.
-struct Tokens {
+struct Tokens: Equatable {
     var fondo: UInt32
     var superficie: UInt32
     var relleno: UInt32
@@ -225,9 +257,16 @@ struct Tokens {
     )
 
     /// El diseño solo trae claro y oscuro. Con «Aumentar contraste» se usan sus mismos colores un paso más fuertes,
-    /// como el contraste alto de Android (`palette()`): el texto secundario y los bordes pasan a `texto`.
-    static func tema(oscuro: Bool, masContraste: Bool) -> Tokens {
+    /// como el contraste alto de Android (`palette()`): el texto secundario y los bordes pasan a `texto`. La pareja solo
+    /// cambia sus cinco colores; `claro` y `oscuro` traen los de «Original».
+    static func tema(oscuro: Bool, masContraste: Bool, pareja: ColorPair = .original) -> Tokens {
         var tema = oscuro ? Tokens.oscuro : Tokens.claro
+        let colores = pareja.tokens(oscuro: oscuro)
+        tema.acento = colores.acento
+        tema.acentoFuerte = colores.acentoFuerte
+        tema.acentoSuave = colores.acentoSuave
+        tema.lima = colores.lima
+        tema.limaFuerte = colores.limaFuerte
         if masContraste {
             tema.borde = tema.texto
             tema.bordeControl = tema.texto
@@ -235,6 +274,28 @@ struct Tokens {
             tema.sobreContraste2 = tema.sobreContraste
         }
         return tema
+    }
+}
+
+/// Los cinco colores de una pareja en un modo, como 0xAARRGGBB (tabla «Parejas de colores» de `TOKENS.md`).
+struct PairTokens: Equatable {
+    var acento: UInt32
+    var acentoFuerte: UInt32
+    var acentoSuave: UInt32
+    var lima: UInt32
+    var limaFuerte: UInt32
+}
+
+extension ColorPair {
+    func tokens(oscuro: Bool) -> PairTokens {
+        switch self {
+        case .original:
+            PairTokens(acento: 0xFF0B60FE, acentoFuerte: 0xFF004FDF, acentoSuave: oscuro ? 0xFF132B5A : 0xFFE1ECFF,
+                       lima: 0xFFB4F03C, limaFuerte: oscuro ? 0xFFC9F76C : 0xFF9FDB24)
+        case .chicle:
+            PairTokens(acento: 0xFFD30186, acentoFuerte: 0xFFB50071, acentoSuave: oscuro ? 0xFF4D1632 : 0xFFFFE2ED,
+                       lima: 0xFFF9E50C, limaFuerte: oscuro ? 0xFFFFF69D : 0xFFE0CE05)
+        }
     }
 }
 
@@ -250,12 +311,12 @@ public extension BudgetGroup {
 }
 
 extension Color {
-    /// Un color del diseño, que cambia con el modo claro u oscuro y con «Aumentar contraste».
-    init(_ token: KeyPath<Tokens, UInt32>) {
-        self.init(light: Tokens.tema(oscuro: false, masContraste: false)[keyPath: token],
-                  dark: Tokens.tema(oscuro: true, masContraste: false)[keyPath: token],
-                  hcLight: Tokens.tema(oscuro: false, masContraste: true)[keyPath: token],
-                  hcDark: Tokens.tema(oscuro: true, masContraste: true)[keyPath: token])
+    /// Un color del diseño, que cambia con el modo claro u oscuro y con «Aumentar contraste», en esa pareja.
+    init(_ token: KeyPath<Tokens, UInt32>, pareja: ColorPair = .original) {
+        self.init(light: Tokens.tema(oscuro: false, masContraste: false, pareja: pareja)[keyPath: token],
+                  dark: Tokens.tema(oscuro: true, masContraste: false, pareja: pareja)[keyPath: token],
+                  hcLight: Tokens.tema(oscuro: false, masContraste: true, pareja: pareja)[keyPath: token],
+                  hcDark: Tokens.tema(oscuro: true, masContraste: true, pareja: pareja)[keyPath: token])
     }
 
     /// Los cuatro temas, como 0xAARRGGBB.

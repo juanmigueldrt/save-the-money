@@ -46,6 +46,8 @@ public actor InMemoryBackend: AuthService, HouseholdService {
     var loanList: [Loan] = []
     var circleList: [SavingsCircle] = []
     var circleContributionList: [CircleContribution] = []
+    /// `profiles.color_pair` de cada persona; sin fila, «original», como el valor de serie de la columna.
+    var colorPairs: [UUID: String] = [:]
 
     public init(now: @escaping @Sendable () -> Date = { Date() }) {
         self.now = now

@@ -35,11 +35,17 @@ final class SessionModel {
     /// Dónde se recuerda el hogar elegido en este dispositivo.
     private let defaults: UserDefaults
 
+    /// La pareja de colores de quien tiene la sesión (ORC-529).
+    let colors: ColorsModel
+
     init(services: AppServices, clearLocalData: @escaping @Sendable () async -> Void = {},
-         defaults: UserDefaults = .standard) {
+         defaults: UserDefaults = .standard, colorStore: (any ColorPairStore)? = nil) {
         self.services = services
         self.clearLocalData = clearLocalData
         self.defaults = defaults
+        // En modo demo las cuentas se pierden al cerrar: sus colores también.
+        colors = ColorsModel(service: services.colors,
+                             store: colorStore ?? (services.isDemo ? MemoryColorPairStore() : DefaultsColorPairStore(defaults: defaults)))
     }
 
     var isDemo: Bool { services.isDemo }
@@ -87,6 +93,7 @@ final class SessionModel {
         signOutError = nil
         guard await services.auth.currentUserId() != nil else {
             state = .signedOut
+            colors.signedOut()
             return
         }
         do {
@@ -102,8 +109,12 @@ final class SessionModel {
             } else {
                 state = .needsHousehold(profile)
             }
+            // Después de enseñar la app, que ya sale con la última pareja de esta cuenta: la de la cuenta llega por detrás,
+            // sin que nadie espere. Lo pendiente sube ahora.
+            colors.load(profile.id)
         } catch AppError.notSignedIn {
             state = .signedOut
+            colors.signedOut()
         } catch let cancelled as CancellationError {
             throw cancelled
         } catch {
@@ -144,7 +155,12 @@ final class SessionModel {
             guard (try? await services.auth.accountExists()) == false else { throw error }
             try? await services.auth.signOut()
         }
-        if let userId { defaults.removeObject(forKey: Self.openHouseholdKey(userId)) }
+        if let userId {
+            defaults.removeObject(forKey: Self.openHouseholdKey(userId))
+            colors.forget(userId)
+        } else {
+            colors.signedOut()
+        }
         await clearLocalData()
         households = []
         removedHouseholds = []
@@ -166,6 +182,15 @@ final class SessionModel {
         households = []
         removedHouseholds = []
         state = .signedOut
+        colors.signedOut()
+    }
+
+    /// Al volver a la app: la pareja puede haber cambiado en otro dispositivo, y lo pendiente sube ahora. No espera.
+    func refreshColors() {
+        switch state {
+        case .ready(let profile, _), .needsHousehold(let profile): colors.load(profile.id)
+        case .loading, .signedOut, .offline: break
+        }
     }
 
     func createHousehold(name: String) async throws {

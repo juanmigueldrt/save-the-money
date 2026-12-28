@@ -51,6 +51,7 @@ struct SaveTheMoneyApp: App {
                 // Con la app bloqueada, el enlace espera a que se desbloquee.
                 .onOpenURL { url in AppLockModel.shared.whenUnlocked { session.handle(url: url) } }
                 .modifier(AppLockModifier(appPhase: scenePhase))
+                .onChange(of: scenePhase) { _, phase in if phase == .active { session.refreshColors() } }
         }
         .commands { AppCommands() }
         #if os(macOS)
