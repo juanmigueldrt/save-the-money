@@ -2255,4 +2255,18 @@
         <item quantity="many">Se han creado %1$d pagos de impuestos.</item>
         <item quantity="other">Se han creado %1$d pagos de impuestos.</item>
     </plurals>
+
+    <!-- colores (ORC-529) -->
+    <string name="colores_titulo">Colores</string>
+    <string name="colores_asi_se_ve">Así se ve</string>
+    <string name="colores_muestra_meta">Vacaciones</string>
+    <string name="colores_original">Original</string>
+    <string name="colores_original_detalle">Azul y lima</string>
+    <string name="colores_chicle">Chicle</string>
+    <string name="colores_chicle_detalle">Rosa y amarillo</string>
+    <string name="colores_elegida">elegida</string>
+    <string name="colores_no_cambian">Ingresos, gastos y avisos no cambian: así siempre se entienden igual.</string>
+    <string name="colores_se_guarda">Se guarda en tu perfil. En tu hogar, cada persona ve los suyos.</string>
+    <string name="colores_sin_conexion">Ya los ves aquí. Al volver la conexión se guardan en tu perfil.</string>
+    <string name="colores_aviso">Colores: %1$s</string>
 </resources>

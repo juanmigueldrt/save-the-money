@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
             SideEffect {
                 if (pantallaSegura) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            StmTheme(dark) {
+            StmTheme(dark, session.colores.pareja) {
                 val bloqueada = Bloqueo.app.bloqueada
                 val foco = LocalFocusManager.current
                 // Que el teclado no siga escribiendo en el formulario de debajo (lo escrito se conserva).
@@ -279,12 +279,20 @@ class StmApp : android.app.Application() {
             },
             hogarElegido = { usuario -> ajustes.getString("$HOGAR_ABIERTO$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("$HOGAR_ABIERTO$usuario", hogar) } },
-            olvidaHogar = { usuario -> ajustes.edit { remove("$HOGAR_ABIERTO$usuario") } },
+            olvidaHogar = { usuario ->
+                ajustes.edit {
+                    remove("$HOGAR_ABIERTO$usuario")
+                    remove("pareja.$usuario")
+                    remove("pareja_pendiente.$usuario")
+                }
+            },
             panelAbierto = { usuario, hogar ->
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
             },
             ia = IaModel(ClaveIa.de(this), TransporteKtor()),
+            // En modo demo las cuentas se pierden al cerrar: sus colores también.
+            almacenColores = if (demo) com.savethemoney.android.ui.AlmacenColoresEnMemoria() else com.savethemoney.android.ui.AlmacenColoresEnAjustes(ajustes),
         ).also { session = it }
     }
 }

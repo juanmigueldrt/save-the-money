@@ -62,6 +62,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.parejaDe
 import com.savethemoney.android.ui.screens.SCREEN_COUNT
 import com.savethemoney.android.ui.screens.ScreenFor
 import com.savethemoney.android.ui.theme.Stm
@@ -97,6 +98,8 @@ class CapturasActivity : ComponentActivity() {
         }
         iaCapturas = intent.getStringExtra("ia")
         if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
+        // --es pareja chicle: la pantalla con esa pareja de colores (ORC-529).
+        val pareja = parejaDe(intent.getStringExtra("pareja"))
         setContent {
             val dark = isSystemInDarkTheme()
             SideEffect {
@@ -105,7 +108,7 @@ class CapturasActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            StmTheme(dark) {
+            StmTheme(dark, pareja) {
                 CompositionLocalProvider(LocalSession provides sesionCapturas) { Capturas(pantalla) }
             }
         }

@@ -27,7 +27,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.time.Instant
@@ -146,6 +148,21 @@ class SupabaseBackend(url: String, anonKey: String) : Backend {
             select(Columns.raw(PROFILE))
             filter { eq("id", userId()) }
         }.decodeSingle()
+    }
+
+    override suspend fun leerPareja(): ParejaGuardada = mapped {
+        try {
+            val fila = client.from("profiles").select(Columns.raw("color_pair")) { filter { eq("id", userId()) } }.decodeSingle<JsonObject>()
+            ParejaGuardada.Valor(fila["color_pair"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        } catch (e: PostgrestRestException) {
+            // Antes de que [mapped] lo registre: no es un fallo, y saldría en cada carga hasta que la base tenga la columna.
+            if (e.code == COLUMNA_QUE_FALTA) ParejaGuardada.SinColumna else throw e
+        }
+    }
+
+    override suspend fun guardarPareja(clave: String) = mapped {
+        client.from("profiles").update(buildJsonObject { put("color_pair", clave) }) { filter { eq("id", userId()) } }
+        Unit
     }
 
     override suspend fun households(): List<Household> = mapped {

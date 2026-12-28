@@ -41,7 +41,12 @@ class Session(
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
     /** La clave de Anthropic de este dispositivo. Se borra al salir de la cuenta en él. */
     val ia: IaModel = IaModel.enMemoria(),
+    /** Lo que el móvil recuerda de la pareja de colores de cada cuenta. */
+    almacenColores: AlmacenColores = AlmacenColoresEnMemoria(),
 ) {
+    /** La pareja de colores de quien tiene la sesión (ORC-529). */
+    val colores = ColoresModel(backend, almacenColores)
+
     sealed interface State {
         data object Loading : State
         data object SignedOut : State
@@ -116,6 +121,8 @@ class Session(
         val model = finance ?: return
         if (model.isLoading || lastResumeLoad?.let { now - it < RESUME_INTERVAL_MS } == true) return
         lastResumeLoad = now
+        // La pareja puede haber cambiado en otro dispositivo, y lo pendiente sube ahora.
+        profile?.let { colores.carga(it.id) }
         model.load()
     }
 
@@ -207,6 +214,14 @@ class Session(
         }
         opening = null
         state = next
+        // Después de enseñar la app, que ya sale con la última pareja de esta cuenta: la de la cuenta llega sin hacer esperar.
+        when (next) {
+            is State.Ready -> colores.carga(next.profile.id)
+            is State.NeedsHousehold -> colores.carga(next.profile.id)
+            // El servidor rechazó la sesión: sin sesión, «Original».
+            State.SignedOut -> colores.alSalir()
+            else -> {}
+        }
     }
 
     suspend fun signIn(username: String, password: String) {
@@ -385,6 +400,7 @@ class Session(
         households = emptyList()
         removedHouseholds = emptyList()
         forgetAccountResult()
+        colores.alSalir()
         state = State.SignedOut
     }
 

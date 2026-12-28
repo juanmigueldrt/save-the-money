@@ -20,6 +20,7 @@ import com.savethemoney.android.data.PayFrequency
 import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.data.ReportPeriod
 import com.savethemoney.android.data.TradeSide
+import com.savethemoney.android.ui.theme.Pareja
 
 // ORC-110: el dominio da el valor tipado y la app pone aquí, en un solo sitio, el texto que ve la persona (como
 // KindTitles.swift en iOS). Se lee con stringResource(x.titulo) o, fuera de una función @Composable, resources.getString(x.titulo).
@@ -191,4 +192,15 @@ val ImportMark.titulo: Int get() = when (this) {
     ImportMark.Recurring -> R.string.marca_importar_recurrente
     ImportMark.Subscription -> R.string.marca_importar_suscripcion
     ImportMark.Card -> R.string.marca_importar_compra_con_tarjeta
+}
+
+val Pareja.nombre: Int get() = when (this) {
+    Pareja.Original -> R.string.colores_original
+    Pareja.Chicle -> R.string.colores_chicle
+}
+
+/** Sus dos colores, en palabras: el color nunca es la única pista. */
+val Pareja.detalle: Int get() = when (this) {
+    Pareja.Original -> R.string.colores_original_detalle
+    Pareja.Chicle -> R.string.colores_chicle_detalle
 }
