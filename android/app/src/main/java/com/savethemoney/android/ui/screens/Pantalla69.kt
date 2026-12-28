@@ -56,6 +56,7 @@ import com.savethemoney.android.ui.theme.Pareja
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 
 /**
@@ -128,11 +129,11 @@ private fun Muestra() = StmCard {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (grande) {
                     Text(stringResource(R.string.colores_muestra_meta), style = StmType.cuerpoFuerte, color = t.texto)
-                    Text("57\u00A0%", style = StmType.cuerpoFuerte, color = t.texto)
+                    Text("57\u00A0%", style = StmType.cuerpoFuerte.numeros, color = t.texto)
                 } else {
                     Row {
                         Text(stringResource(R.string.colores_muestra_meta), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                        Text("57\u00A0%", style = StmType.cuerpoFuerte, color = t.texto)
+                        Text("57\u00A0%", style = StmType.cuerpoFuerte.numeros, color = t.texto)
                     }
                 }
                 Progress(0.57f)
@@ -147,7 +148,7 @@ private fun Muestra() = StmCard {
                 Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).clip(StmShapes.completo).background(t.acento).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("23", style = StmType.detalleFuerte, color = t.sobreAcento)
+                Text("23", style = StmType.detalleFuerte.numeros, color = t.sobreAcento)
             }
             Box(Modifier.weight(1f))
             StmSwitch(true)
