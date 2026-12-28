@@ -96,7 +96,7 @@ fun GraficoRio(rio: Rio, descripcion: String, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(6.dp))
         val elegido = rio.cauces.getOrNull(toque.parte)
-        PieDeToque(elegido?.let { nombres[toque.parte] }, elegido?.let(::importeDe), stringResource(R.string.flujo_toca_un_cauce), t.sobreContraste, t.sobreContraste2)
+        PieDeToque(elegido?.let { nombres[toque.parte] }, elegido?.let { importeDe(it) }, stringResource(R.string.flujo_toca_un_cauce), t.sobreContraste, t.sobreContraste2)
     }
 }
 
