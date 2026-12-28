@@ -92,13 +92,15 @@ final class WrittenAmountTests: XCTestCase {
     /// Con el formato de moneda de otras regiones: en negrita solo el signo, las cifras enteras y sus separadores de miles; los
     /// céntimos y el símbolo, nunca. El texto es el del sistema.
     func testConElFormatoDeOtrasRegiones() {
-        let cases: [(Int, String, String)] = [
-            (-123_456, "USD", "en_US"), (-123_456, "EUR", "de_DE"), (123_456, "EUR", "fr_FR"), (-123_456, "CHF", "de_CH"),
-            (123_456, "JPY", "ja_JP"), (0, "EUR", "es_ES"), (12_345_678, "INR", "hi_IN"), (-12_345_678, "EUR", "es_ES")
+        let cases: [(Money, String)] = [
+            (Money(minor: -123_456, currency: "USD"), "en_US"), (Money(minor: -123_456, currency: "EUR"), "de_DE"),
+            (Money(minor: 123_456, currency: "EUR"), "fr_FR"), (Money(minor: -123_456, currency: "CHF"), "de_CH"),
+            (Money(minor: 123_456, currency: "JPY"), "ja_JP"), (Money(minor: 0, currency: "EUR"), "es_ES"),
+            (Money(minor: 12_345_678, currency: "INR"), "hi_IN"), (Money(minor: -12_345_678, currency: "EUR"), "es_ES")
         ]
-        for (minor, code, id) in cases {
+        for (money, id) in cases {
             let locale = Locale(identifier: id)
-            let money = Money(minor: minor, currency: code)
+            let code = money.currency
             let written = money.written(locale: locale, options: .standard)
             let name = "\(code) en \(id)"
             let system = money.decimal.formatted(.currency(code: code).locale(locale)).replacingOccurrences(of: "-", with: "\u{2212}")
