@@ -13,4 +13,3 @@ fun porcentajeEntero(parte: Long, total: Long): Int {
     if (parte >= total) return 100
     return BigInteger.valueOf(parte).multiply(BigInteger.valueOf(100)).divide(BigInteger.valueOf(total)).toInt()
 }
-

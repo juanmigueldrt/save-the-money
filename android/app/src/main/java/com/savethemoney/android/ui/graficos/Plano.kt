@@ -126,4 +126,3 @@ internal fun PieDeToque(nombre: String?, importe: ImporteEscrito?, pista: String
         }
     }
 }
-
