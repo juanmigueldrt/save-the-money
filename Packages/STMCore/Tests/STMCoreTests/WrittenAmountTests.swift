@@ -141,4 +141,24 @@ final class WrittenAmountTests: XCTestCase {
     func testVariasMonedasVaEnNormal() {
         XCTAssertEqual(runs(Money.mixed.written()), [Run(text: Money.mixedText, strong: false)])
     }
+
+    /// Lo guardado por forma («−0.000,00 €») da los mismos trozos que pedir los atributos a cada importe, también cuando dos
+    /// importes comparten forma y cuando el signo o el símbolo cambian de sitio.
+    func testLosTrozosGuardadosSonLosDeLosAtributos() {
+        let locales = ["es_ES", "en_US", "de_CH", "fr_FR", "ja_JP", "nl_NL", "da_DK"].map { Locale(identifier: $0) }
+        let values: [Decimal] = [0, 1, -1, 9.99, -9.99, 1234.56, -1234.56, 9876.54, 1_234_567.89, -1_234_567.89, 999.5]
+        for locale in locales {
+            for currency in ["EUR", "USD", "JPY", "CHF", "DKK"] {
+                for digits in [nil, 0] as [Int?] {
+                    for value in values {
+                        var style = Decimal.FormatStyle.Currency(code: currency, locale: locale)
+                        if let digits { style = style.precision(.fractionLength(digits)) }
+                        let expected = WrittenAmount.attributedParts(value, style: style).groupingFourDigits(locale: locale)
+                        let written = WrittenAmount.formatted(value, currency: currency, locale: locale, fractionDigits: digits)
+                        XCTAssertEqual(written, expected, "\(value) \(currency) \(locale.identifier) \(String(describing: digits))")
+                    }
+                }
+            }
+        }
+    }
 }

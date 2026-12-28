@@ -220,11 +220,16 @@ struct MovementsView: View {
             Text(report.count == 1 ? "1 movimiento" : "\(report.count) movimientos")
                 .font(Typography.subheadlineEmphasis)
                 .foregroundStyle(Palette.label)
-            HStack(spacing: Spacing.s16) {
-                Text(String(localized: "Gastos ") + spent.signedText())
-                Text(String(localized: "Ingresos ") + earned.signedText())
+            let totals = Group {
+                AmountText(.text(String(localized: "Gastos ")) + spent.signedWritten())
+                AmountText(.text(String(localized: "Ingresos ")) + earned.signedWritten())
             }
-            .font(Typography.footnote)
+            // Uno al lado del otro si caben; si no, uno debajo del otro.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s16) { totals }
+                VStack(alignment: .leading, spacing: Spacing.s4) { totals }
+            }
+            .textStyle(.detalle)
             .foregroundStyle(Palette.labelSecondary)
             Button("Quitar filtros") {
                 filter = MovementFilter()

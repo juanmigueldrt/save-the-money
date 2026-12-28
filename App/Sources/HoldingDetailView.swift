@@ -119,10 +119,9 @@ struct HoldingDetailView: View {
                         figure(String(localized: "Precio medio"), InvestmentText.price(position.averagePrice, currency: position.holding.currency))
                     }
                     GridRow {
-                        figure(String(localized: "Valor"), position.value.formatted())
-                        figure(String(localized: "Rentabilidad"), [InvestmentText.signed(position.gain),
-                                                position.gainFraction.map(InvestmentText.percent)]
-                            .compactMap { $0 }.joined(separator: " · "),
+                        figure(String(localized: "Valor"), position.value.written())
+                        figure(String(localized: "Rentabilidad"),
+                               position.gain.signedWritten() + .text(position.gainFraction.map { " · " + InvestmentText.percent($0) } ?? ""),
                                color: InvestmentText.gainColor(position.gain))
                     }
                 }
@@ -190,6 +189,20 @@ struct HoldingDetailView: View {
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Un importe suelto con su nombre encima.
+    private func figure(_ title: String, _ value: WrittenAmount, color: Color = Palette.label) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(Typography.footnote)
+                .foregroundStyle(Palette.labelSecondary)
+            AmountText(value)
+                .textStyle(.cuerpoFuerte)
+                .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

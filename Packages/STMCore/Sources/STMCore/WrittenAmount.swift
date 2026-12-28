@@ -81,6 +81,47 @@ extension WrittenAmount {
     static func formatted(_ value: Decimal, currency: String, locale: Locale, fractionDigits: Int? = nil) -> WrittenAmount {
         var style = Decimal.FormatStyle.Currency(code: currency, locale: locale)
         if let fractionDigits { style = style.precision(.fractionLength(fractionDigits)) }
+        // Formatear con atributos es unas cinco veces más lento que en texto plano. Dos importes con el mismo formato y las
+        // mismas cifras en los mismos sitios («−0.000,00 €») tienen los mismos trozos: se piden los atributos una vez por forma
+        // y el resto se escribe en plano.
+        let text = value.formatted(style)
+        let shape = ShapeKey(style: style, shape: String(text.map { $0.isNumber ? "0" : $0 }))
+        shapesLock.lock()
+        let known = shapes[shape]
+        shapesLock.unlock()
+        let kinds: [Kind]
+        if let known {
+            kinds = known
+        } else {
+            let attributed = attributedParts(value, style: style)
+            kinds = attributed.parts.flatMap { part in part.text.map { _ in part.kind } }
+            guard attributed.text == text, kinds.count == text.count else { return attributed.groupingFourDigits(locale: locale) }
+            shapesLock.lock()
+            shapes[shape] = kinds
+            shapesLock.unlock()
+        }
+        var parts: [Part] = []
+        for (character, kind) in zip(text, kinds) {
+            if let last = parts.last, last.kind == kind {
+                parts[parts.count - 1].text.append(character)
+            } else {
+                parts.append(Part(kind, String(character)))
+            }
+        }
+        return WrittenAmount(parts: parts).groupingFourDigits(locale: locale)
+    }
+
+    private struct ShapeKey: Hashable {
+        var style: Decimal.FormatStyle.Currency
+        var shape: String
+    }
+
+    private static let shapesLock = NSLock()
+    /// Los trozos de cada forma ya vista, carácter a carácter. Solo se lee y se escribe con el candado cogido.
+    nonisolated(unsafe) private static var shapes: [ShapeKey: [Kind]] = [:]
+
+    /// Los trozos según los atributos del formato.
+    static func attributedParts(_ value: Decimal, style: Decimal.FormatStyle.Currency) -> WrittenAmount {
         let attributed = value.formatted(style.attributed)
         var parts: [Part] = []
         for run in attributed.runs {
@@ -100,12 +141,12 @@ extension WrittenAmount {
                 parts.append(Part(kind, text))
             }
         }
-        return WrittenAmount(parts: parts).groupingFourDigits(locale: locale)
+        return WrittenAmount(parts: parts)
     }
 
     /// Miles siempre agrupados, también con cuatro cifras («1.234»), como en Android: en España el formato del sistema no
     /// agrupa hasta las cinco.
-    private func groupingFourDigits(locale: Locale) -> WrittenAmount {
+    func groupingFourDigits(locale: Locale) -> WrittenAmount {
         guard !parts.contains(where: { $0.kind == .group }),
               let index = parts.firstIndex(where: { $0.kind == .integer }),
               parts[index].text.count == 4, parts[index].text.allSatisfy(\.isNumber),

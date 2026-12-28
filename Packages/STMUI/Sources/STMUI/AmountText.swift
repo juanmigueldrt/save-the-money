@@ -2,8 +2,10 @@ import STMCore
 import SwiftUI
 
 /// El importe suelto: el de una fila, un total o una tarjeta (ORC-530). Es el único sitio que lo parte en sus dos pesos: el
-/// signo y los euros en Outfit 700, la coma, los céntimos y el € en 400, sea cual sea el estilo. Ocupa siempre una línea y no
-/// encoge; si no cabe al lado de su nombre, `BesideOrBelow` lo baja. Es un solo texto: VoiceOver lee el importe entero.
+/// signo y los euros en Outfit 700, la coma, los céntimos y el € en 400, sea cual sea el estilo. Un importe nunca se corta ni se
+/// sale: si no cabe al lado de su nombre, `BesideOrBelow` lo baja; si «X de Y» no cabe en una línea, pasa a dos entre los dos
+/// importes (`lines`); y si un importe solo no cabe ni en todo el ancho (letras grandes de accesibilidad en un iPhone estrecho),
+/// encoge lo justo, en una línea. VoiceOver lee el importe entero.
 ///
 /// Su tamaño es el del `textStyle(_:)` que lo rodea, puesto antes o después.
 public struct AmountText: View {
@@ -26,10 +28,52 @@ public struct AmountText: View {
     public var body: some View {
         // Leer el tamaño de letra vuelve a calcular el espacio entre letras al cambiarlo con la app abierta.
         _ = dynamicTypeSize
-        return Text(Self.attributed(written, style: style))
+        if shrinks {
+            return AnyView(line(written))
+        }
+        return AnyView(ViewThatFits(in: .horizontal) {
+            line(written).fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(Self.lines(written).enumerated()), id: \.offset) { _, piece in
+                    line(piece).minimumScaleFactor(Self.smallestScale)
+                }
+            }
+        }
+        // En un `HStack`, el importe pide su ancho antes que el nombre, como cuando era de tamaño fijo.
+        .layoutPriority(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(written.text)))
+    }
+
+    /// Lo menos que encoge un importe que solo no cabe: con el tamaño de accesibilidad máximo, «−1.234.567,89 €» en un iPhone de
+    /// 375 puntos se queda en algo más de la mitad; por debajo de esto se cortaría.
+    static let smallestScale: CGFloat = 0.3
+
+    private func line(_ written: WrittenAmount) -> some View {
+        Text(Self.attributed(written, style: style))
             .tracking(style.tracking)
             .lineLimit(1)
-            .fixedSize(horizontal: !shrinks, vertical: false)
+    }
+
+    /// Los renglones de un importe que no cabe en una línea: uno por importe, cortando solo en el espacio que los separa. Lo que
+    /// los une («de») empieza el renglón del segundo, y lo que va pegado («/mes») sigue con el suyo.
+    static func lines(_ written: WrittenAmount) -> [WrittenAmount] {
+        var lines: [[WrittenAmount.Part]] = []
+        var current: [WrittenAmount.Part] = []
+        for part in written.parts {
+            guard part.kind == .text, current.contains(where: { $0.kind != .text }),
+                  let space = part.text.firstIndex(where: \.isWhitespace) else {
+                current.append(part)
+                continue
+            }
+            let head = part.text[..<space]
+            let tail = part.text[space...].drop(while: \.isWhitespace)
+            if !head.isEmpty { current.append(.init(.text, String(head))) }
+            lines.append(current)
+            current = tail.isEmpty ? [] : [.init(.text, String(tail))]
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines.map(WrittenAmount.init(parts:))
     }
 
     /// Los tramos del importe con su letra.
@@ -43,7 +87,7 @@ public struct AmountText: View {
 }
 
 /// Un nombre a la izquierda y su valor a la derecha. Si el valor ocupa más de `part` del ancho (un importe largo), o la letra es
-/// de las grandes de accesibilidad, va debajo del nombre: así un importe nunca se parte ni encoge. El primer hijo es el nombre y
+/// de las grandes de accesibilidad, va debajo del nombre, con todo el ancho de la fila. El primer hijo es el nombre y
 /// el segundo, el valor.
 public struct BesideOrBelow<Content: View>: View {
     let spacing: CGFloat
@@ -86,7 +130,8 @@ struct BesideOrBelowLayout: Layout {
             let name = subviews[0].sizeThatFits(ProposedViewSize(width: max(0, width - value.width - spacing), height: nil))
             return Measure(beside: true, name: name, value: value)
         }
-        return Measure(beside: false, name: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)), value: value)
+        let below = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return Measure(beside: false, name: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)), value: below)
     }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -106,8 +151,9 @@ struct BesideOrBelowLayout: Layout {
         } else {
             subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
                               proposal: ProposedViewSize(width: bounds.width, height: nil))
+            // Con el ancho de la fila: así un importe que no cabe ni debajo pasa a dos líneas o encoge en vez de salirse.
             subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + m.name.height + 2), anchor: .topLeading,
-                              proposal: .unspecified)
+                              proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
     }
 }

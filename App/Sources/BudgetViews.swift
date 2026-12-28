@@ -146,11 +146,10 @@ struct CategoryLineRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack {
+            BesideOrBelow {
                 Label(line.category.name, systemImage: line.category.icon ?? "tag")
                     .font(Typography.subheadlineEmphasis)
                     .foregroundStyle(Palette.label)
-                Spacer()
                 Group {
                     if let available = line.available {
                         AmountText(.template(String(localized: "%@ de %@"), line.spent.written(), available.written()))
