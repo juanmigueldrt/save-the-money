@@ -55,7 +55,7 @@ data class ImporteEscrito(val trozos: List<Trozo>) {
         var actual = mutableListOf<Trozo>()
         for (t in trozos) {
             val hueco = t.texto.indexOfFirst { it.isWhitespace() }
-            if (t.pieza != Pieza.Texto || actual.none { it.pieza != Pieza.Texto } || hueco < 0) {
+            if (true) {
                 actual += t
                 continue
             }
