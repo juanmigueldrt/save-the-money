@@ -41,6 +41,7 @@ La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros 
 - Las altas y los cambios de formularios van por funciones SQL idempotentes.
 - En Android, salir de un formulario con algo sin guardar pregunta antes. Lo hace `ui/SinGuardar.kt` para todos; cada formulario solo dice sus campos con `recuerdaCambios`, y `FormulariosTest` tiene la lista. Un enlace de invitación también es salir: `ui/Invitacion.kt` cierra el formulario, con la misma pregunta, antes de enseñar la hoja de unirse.
 - En una tarjeta o un préstamo, un saldo escrito sin el menos avisa sin impedir guardar (ORC-502). La regla es `data/DebtWithoutMinus.kt` y sus casos, `testdata/vectors/debt_without_minus.json`; en iPhone y Mac está pendiente.
+- Los gráficos nuevos (`GRAFICOS.md` del diseño, ORC-531) separan el cálculo, en `data/`, del dibujo, en `ui/graficos/`. Sus casos van en un vector por gráfico: `testdata/vectors/rio.json` lo lee `RioTest.kt`. En iPhone y Mac está pendiente (ORC-493).
 - Un trabajo diario de `pg_cron` borra los datos de los miembros quitados cuando vence su plazo.
 
 ## Migraciones

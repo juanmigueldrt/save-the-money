@@ -555,9 +555,28 @@
     <string name="flujo_trimestre">Trimestre</string>
     <string name="flujo_ano">Año</string>
     <string name="flujo_de_donde_viene_y_a_donde">De dónde viene y a dónde va</string>
-    <string name="flujo_no_hay_movimientos_en_este_periodo">No hay movimientos en este periodo. Cuando apuntes o importes ingresos y gastos, aquí verás a dónde va tu dinero.</string>
     <string name="flujo_entra">Entra</string>
     <string name="flujo_sale">Sale</string>
+    <string name="flujo_ha_entrado">Ha entrado</string>
+    <string name="flujo_cuanto_mas_ancho">Cuanto más ancho el río, más dinero</string>
+    <string name="flujo_faltan_es_el_hueco">Faltan %1$s: es el hueco de la izquierda</string>
+    <string name="flujo_te_queda">Te queda</string>
+    <string name="flujo_te_faltan">Te faltan</string>
+    <string name="flujo_lo_que_entra_menos">Lo que entra menos lo que sale, hasta hoy</string>
+    <string name="flujo_ha_salido_mas">Ha salido más de lo que ha entrado, hasta hoy</string>
+    <string name="flujo_no_cuentan">No cuentan transferencias ni excluidos.</string>
+    <string name="flujo_del_gasto">%1$d\u00A0%% del gasto</string>
+    <string name="flujo_otros">Otros</string>
+    <string name="flujo_toca_un_cauce">Toca un cauce para ver su importe</string>
+    <string name="flujo_nada_en">Nada en %1$s</string>
+    <string name="flujo_este_periodo">este periodo</string>
+    <string name="flujo_apunta_un_ingreso">Apunta un ingreso o un gasto y verás por dónde va el dinero.</string>
+    <string name="flujo_anadir_movimiento">Añadir movimiento</string>
+    <string name="flujo_no_llega">No llega tu flujo de caja</string>
+    <string name="flujo_lector_queda">Flujo de caja de %1$s. Han entrado %2$s, han salido %3$s y te quedan %4$s.</string>
+    <string name="flujo_lector_faltan">Flujo de caja de %1$s. Han entrado %2$s, han salido %3$s y te faltan %4$s.</string>
+    <string name="flujo_lector_justo">Flujo de caja de %1$s. Han entrado %2$s y han salido %3$s.</string>
+    <string name="flujo_lector_mayor">El mayor gasto es %1$s.</string>
 
     <!-- patrimonio -->
     <string name="patrimonio_patrimonio_neto">Patrimonio neto</string>

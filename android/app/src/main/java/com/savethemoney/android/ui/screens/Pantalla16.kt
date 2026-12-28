@@ -1,19 +1,13 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,59 +15,68 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.BudgetPeriod
-import com.savethemoney.android.data.CashFlow
 import com.savethemoney.android.data.Money
-import com.savethemoney.android.data.SankeyLayout
+import com.savethemoney.android.data.Rio
+import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.FilaDato
+import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LargeTitle
+import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
+import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TopBar
+import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.frases
+import com.savethemoney.android.ui.graficos.FrasesGraficos
+import com.savethemoney.android.ui.graficos.GraficoRio
+import com.savethemoney.android.ui.iconoCategoria
+import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
-import kotlin.math.roundToLong
+import java.time.LocalDate
+import java.time.YearMonth
 
-/** 16 Flujo de caja: periodo, diagrama de flujo de ingresos a gastos y totales de entrada y salida. */
+/**
+ * 16 Flujo de caja: periodo, el río de lo que entra a lo que sale (GRAFICOS.md, «Río») y, debajo, los mismos datos en filas:
+ * lo que entra, lo que sale por categoría y lo que te queda.
+ */
 @Composable
 fun Pantalla16(nav: Nav) {
-    val c = Stm.colors
     val session = LocalSession.current
     val finance = session.finance ?: return
     val budgets = finance.budgets
-    val scope = rememberCoroutineScope()
+    val action = rememberAction()
     var period by remember { mutableIntStateOf(0) }
     var eligiendo by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { budgets.load() }
     val months = listOf(1, 3, 12)[period]
-    val report = budgets.report(finance.categories, months)
-    val flow = CashFlow(report)
-    val hoy = finance.today()
     val rango = budgets.range(months)
     val titulo = if (months == 1) budgets.period.title else BudgetPeriod(rango.start, rango.endInclusive).title
     StmScreen(
@@ -84,7 +87,7 @@ fun Pantalla16(nav: Nav) {
             LargeTitle(stringResource(R.string.flujo_flujo_de_caja), titulo)
         },
         destino = Destino(Tab.Mas, nav),
-        snackbar = budgets.error?.let { e -> { Snackbar(e) } },
+        snackbar = budgets.error?.takeIf { budgets.isLoaded }?.let { e -> { Snackbar(e) } },
         overlay = if (eligiendo) {
             { SelectorPeriodos(budgets, { eligiendo = false }) }
         } else null,
@@ -93,115 +96,101 @@ fun Pantalla16(nav: Nav) {
         Spacer(Modifier.height(16.dp))
         Segmented(listOf(stringResource(R.string.flujo_mes), stringResource(R.string.flujo_trimestre), stringResource(R.string.flujo_ano)), period, { period = it }, Modifier, hug = true)
         Spacer(Modifier.height(16.dp))
-        StmCard(Modifier.seFunde(period)) {
-            Text(stringResource(R.string.flujo_de_donde_viene_y_a_donde), style = StmType.titleMedium, color = c.onSurface)
-            Spacer(Modifier.height(12.dp))
-            if (flow.isEmpty) {
-                Text(
-                    stringResource(R.string.flujo_no_hay_movimientos_en_este_periodo),
-                    style = StmType.bodyMedium, color = c.onSurfaceVariant,
-                )
-            } else {
-                Sankey(flow)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowStat(stringResource(R.string.flujo_entra), report.income, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
-            FlowStat(stringResource(R.string.flujo_sale), -report.totalSpent, Modifier.weight(1f)) { nav.go(Route.Movimientos) }
-        }
-    }
-}
-
-/** Tarjeta de total: etiqueta y cifra con su signo. */
-@Composable
-private fun FlowStat(label: String, minor: Long, modifier: Modifier, onClick: () -> Unit) {
-    StmCard(modifier, onClick = onClick) {
-        Text(label, style = StmType.labelMedium, color = Stm.colors.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Importe(minor, style = StmType.titleLarge, decimals = false, rueda = true)
-    }
-}
-
-/** «Sankey»: ingresos → grupos 50/30/20 → categorías, con las medidas del diseño. */
-@Composable
-private fun Sankey(flow: CashFlow) {
-    val c = Stm.colors
-    val alto = maxOf(300, flow.nodes.count { it.column == 2 } * 34)
-    val colores = flow.nodes.associate { node ->
-        node.id to when (val r = node.role) {
-            CashFlow.Role.Income -> c.success
-            CashFlow.Role.FromBalance -> c.error
-            CashFlow.Role.Uncategorized -> c.outline
-            CashFlow.Role.Unspent -> c.outlineVariant
-            is CashFlow.Role.Group -> colorGrupo(r.group)
-        }
-    }
-    // El diseño deja 8 dp a cada lado: nodos en x = 8, 169 y 330 con 348 de ancho.
-    BoxWithConstraints(Modifier.fillMaxWidth().height(alto.dp)) {
-        val layout = remember(flow.nodes, maxWidth) { SankeyLayout(flow, maxWidth.value - 16.0, alto.toDouble(), gap = 10.0) }
-        Canvas(Modifier.matchParentSize()) {
-            val u = 1.dp.toPx()
-            val inicio = 8 * u
-            layout.bands.forEach { b ->
-                val x0 = inicio + b.sourceX.toFloat() * u
-                val x1 = inicio + b.targetX.toFloat() * u
-                val mid = (x0 + x1) / 2
-                val s0 = b.sourceTop.toFloat() * u
-                val d0 = b.targetTop.toFloat() * u
-                val t = b.thickness.toFloat() * u
-                val path = Path().apply {
-                    moveTo(x0, s0)
-                    cubicTo(mid, s0, mid, d0, x1, d0)
-                    lineTo(x1, d0 + t)
-                    cubicTo(mid, d0 + t, mid, s0 + t, x0, s0 + t)
-                    close()
-                }
-                drawPath(path, (colores[b.to] ?: c.outline).copy(alpha = 0.28f))
-            }
-            flow.nodes.forEach { n ->
-                val r = layout.nodes[n.id] ?: return@forEach
-                drawRoundRect(
-                    colores[n.id] ?: c.outline, Offset(inicio + r.x.toFloat() * u, r.y.toFloat() * u),
-                    Size(r.width.toFloat() * u, maxOf(r.height.toFloat() * u, u)), CornerRadius(2 * u),
-                )
-            }
-        }
-        // Si dos nodos quedan muy juntos, la etiqueta baja para no pisar la anterior.
-        (0..2).forEach { columna ->
-            var ultimo = -100f
-            flow.nodes.filter { it.column == columna }.forEach { n ->
-                val r = layout.nodes[n.id] ?: return@forEach
-                val importe = Money.escrito(n.value.roundToLong(), decimals = false)
-                val y = maxOf(if (columna == 0) r.y.toFloat() + 6 else r.midY.toFloat() - 8, ultimo + if (columna == 0) 32 else 16)
-                ultimo = y
-                when (columna) {
-                    0 -> Column(
-                        Modifier.offset((r.x + 22).dp, y.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerLowest).padding(horizontal = 4.dp),
-                    ) {
-                        Text(n.title, style = StmType.labelSmall, color = c.onSurface, maxLines = 1)
-                        ImporteSuelto(importe, StmType.labelSmall, c.onSurface)
-                    }
-                    1 -> SankeyLabel("${n.title} · ${importe.texto}", r.x.toFloat() + 4, y, chip = true)
-                    else -> SankeyLabel(n.title, r.x.toFloat() + 4, y)
+        val periodo = nombreDelPeriodo(rango, months)
+        when {
+            budgets.isLoaded -> {
+                val rio = Rio.de(budgets.report(finance.categories, months))
+                if (rio.vacio) {
+                    EstadoPantalla(
+                        Iconos.banknote, stringResource(R.string.flujo_nada_en, periodo), stringResource(R.string.flujo_apunta_un_ingreso),
+                        stringResource(R.string.flujo_anadir_movimiento), Iconos.plus,
+                    ) { nav.go(Route.FormMovimiento()) }
+                } else {
+                    Column(Modifier.seFunde(period), verticalArrangement = Arrangement.spacedBy(12.dp)) { Contenido(rio, periodo, finance, nav) }
                 }
             }
+            budgets.error != null -> EstadoPantalla(
+                Iconos.circleAlert, stringResource(R.string.flujo_no_llega), stringResource(R.string.prestado_revisa_la_conexion),
+                stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
+            ) { action.run { budgets.load() } }
+            else -> CargandoLista()
         }
     }
 }
 
-/** Etiqueta alineada a la derecha que acaba en [endX] dp; con [chip], sobre fondo de tarjeta. */
+/** «diciembre» si el periodo es un mes natural; si no, «este periodo». */
 @Composable
-private fun SankeyLabel(text: String, endX: Float, y: Float, chip: Boolean = false) {
-    val c = Stm.colors
-    Box(Modifier.width(endX.dp).offset(y = y.dp), contentAlignment = Alignment.TopEnd) {
-        if (chip) {
+private fun nombreDelPeriodo(rango: ClosedRange<LocalDate>, months: Int): String {
+    val mes = YearMonth.from(rango.start)
+    val natural = months == 1 && rango.start.dayOfMonth == 1 && rango.endInclusive == mes.atEndOfMonth()
+    return if (natural) Fechas.mes(rango.start) else stringResource(R.string.flujo_este_periodo)
+}
+
+@Composable
+private fun Contenido(rio: Rio, periodo: String, finance: FinanceModel, nav: Nav) {
+    val t = Stm.tokens
+    val resources = LocalResources.current
+    val frase = FrasesGraficos(resources.frases(), Money.display).rio(rio, periodo)
+    StmCard(color = t.contraste) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.flujo_ha_entrado), style = StmType.detalle, color = t.sobreContraste2)
+            ImporteSuelto(Money.escrito(rio.entrado), StmType.cifraGrande, t.sobreContraste, rueda = true, clave = "flujo:entrado")
+            val faltan = Money.escrito(rio.teFaltan).texto
             Text(
-                text, Modifier.clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerLowest).padding(horizontal = 4.dp),
-                style = StmType.labelSmall, color = c.onSurface, maxLines = 1,
+                if (rio.teFaltan > 0) stringResource(R.string.flujo_faltan_es_el_hueco, faltan) else stringResource(R.string.flujo_cuanto_mas_ancho),
+                style = StmType.detalle, color = t.sobreContraste2,
             )
-        } else {
-            Text(text, style = StmType.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.height(8.dp))
+        GraficoRio(rio, frase)
+    }
+    if (rio.teFaltan > 0) TeQueda(rio)
+    if (rio.entradas.isNotEmpty()) {
+        Grupo(
+            stringResource(R.string.flujo_entra),
+            *rio.entradas.map { (nombre, importe) -> @Composable { FilaDato(nombre) { Importe(importe) } } }.toTypedArray(),
+        )
+    }
+    if (rio.gastos.isNotEmpty()) {
+        Grupo(
+            stringResource(R.string.flujo_sale),
+            *rio.gastos.map { gasto -> @Composable { FilaGasto(gasto, rio.porcentaje(gasto.importe), finance) { nav.go(Route.Movimientos) } } }.toTypedArray(),
+        )
+    }
+    if (rio.teFaltan == 0L) TeQueda(rio)
+    Text(stringResource(R.string.flujo_no_cuentan), Modifier.padding(horizontal = 4.dp), style = StmType.detalle, color = t.texto2)
+}
+
+/** Una categoría de «Sale»: su icono, su parte del gasto y su importe. Abre los movimientos. */
+@Composable
+private fun FilaGasto(gasto: Rio.Gasto, porcentaje: Int, finance: FinanceModel, onClick: () -> Unit) {
+    val t = Stm.tokens
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(StmShapes.interior, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LeadIcon(iconoCategoria(gasto.categoriaId?.let(finance::category)), t.relleno, t.texto, 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(gasto.nombre, style = StmType.cuerpo, color = t.texto)
+            Text(stringResource(R.string.flujo_del_gasto, porcentaje), style = StmType.detalle, color = t.texto2)
+        }
+        Importe(-gasto.importe)
+        StmIcon(Iconos.chevronRight, t.texto2, size = 18.dp)
+    }
+}
+
+/** Lo que entra menos lo que sale; si sale más, lo que falta, en rojo. */
+@Composable
+private fun TeQueda(rio: Rio) {
+    val t = Stm.tokens
+    val falta = rio.teFaltan > 0
+    StmCard {
+        Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(if (falta) R.string.flujo_te_faltan else R.string.flujo_te_queda), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
+                ImporteSuelto(Money.escrito(if (falta) rio.teFaltan else rio.teQueda), StmType.cifra, if (falta) t.error else t.texto)
+            }
+            Text(stringResource(if (falta) R.string.flujo_ha_salido_mas else R.string.flujo_lo_que_entra_menos), style = StmType.detalle, color = t.texto2)
         }
     }
 }
