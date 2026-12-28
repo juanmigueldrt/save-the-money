@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -287,14 +288,15 @@ internal fun AvisoDeFallo(action: Action) =
 @Composable
 private fun CabeceraMovimientos(nav: Nav, puedeSeleccionar: Boolean, filtrando: Boolean, onOjo: () -> Unit, onSeleccionar: () -> Unit, onQuitarFiltros: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val boton = remember { FocusRequester() }
     CabeceraInterna(stringResource(R.string.movimientos_movimientos), if (nav.canGoBack) nav::back else null) {
         BotonIcono(
             if (Vista.incognito) Iconos.eyeOff else Iconos.eye, stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
             onOjo, tipo = TipoBoton.Tarjeta,
         )
         Box {
-            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta)
-            Menu(menu, { menu = false }) {
+            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta)
+            Menu(menu, { menu = false }, boton) {
                 OpcionMenu(Iconos.check, stringResource(R.string.movimientos_seleccionar), enabled = puedeSeleccionar) {
                     menu = false
                     onSeleccionar()

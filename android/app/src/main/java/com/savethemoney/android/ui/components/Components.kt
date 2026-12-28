@@ -83,7 +83,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -98,7 +97,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
@@ -109,7 +107,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -185,7 +182,6 @@ import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -310,24 +306,20 @@ fun StmScreen(
     val aviso = if (overlay != null) null else snackbar ?: deshacer?.let { { AvisoDeshacer(it) } }
     // Lo que tapan la cabecera fija y lo fijo de abajo (ORC-532): el contenido pasa por debajo y empieza y acaba fuera de ellos.
     val tapado = remember { Tapado() }
-    // Los menús se pintan aquí, encima de todo. Al cerrar uno con el teclado, el foco vuelve a donde estaba.
+    // Los menús se pintan aquí, encima de todo.
     val menus = remember { Menus() }
-    val focoPantalla = remember { FocusRequester() }
-    val modoTeclado = LocalInputModeManager.current
-    LaunchedEffect(menus) {
-        snapshotFlow { menus.abierto }.drop(1).collect { abierto ->
-            if (!abierto && modoTeclado.inputMode == InputMode.Keyboard) runCatching { focoPantalla.requestFocus() }
-        }
-    }
     val fuentePantalla = recuerdaFuenteCristal()
     val fuenteContenido = recuerdaFuenteCristal()
     val hayCristal = LocalHayCristal.current
+    // La pantalla entera solo se graba con algo encima que la desenfoque (hoja, diálogo o menú, también mientras se cierran). Se
+    // graba en el mismo fotograma en que se abre, antes de pintar lo de encima: sale ya desenfocado.
+    val grabaPantalla = hayCristal && (overlay != null || creando || menus.abierto)
     // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
     Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
         CompositionLocalProvider(LocalMenus provides menus) {
             // Con una hoja, un diálogo o un menú encima, TalkBack no lee lo de debajo.
             Column(
-                Modifier.fillMaxSize().fuenteCristal(fuentePantalla.takeIf { hayCristal }).focusRequester(focoPantalla).focusRestorer()
+                Modifier.fillMaxSize().fuenteCristal(fuentePantalla.takeIf { grabaPantalla })
                     .let { if (overlay != null || creando || menus.abierto) it.clearAndSetSemantics {} else it },
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {

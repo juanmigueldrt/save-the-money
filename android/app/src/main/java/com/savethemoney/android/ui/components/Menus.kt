@@ -42,7 +42,7 @@ class Menus {
     internal var actual by mutableStateOf<MenuPuesto?>(null)
     internal var sitio: LayoutCoordinates? = null
 
-    /** Con un menú abierto, lo de debajo no se lee con TalkBack ni se alcanza con el teclado. */
+    /** Con un menú abierto o cerrándose, lo de debajo no se lee con TalkBack ni se alcanza con el teclado. */
     val abierto: Boolean get() = actual != null
 }
 

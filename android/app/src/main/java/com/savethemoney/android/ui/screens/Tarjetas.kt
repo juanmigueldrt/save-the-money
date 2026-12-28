@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -132,8 +133,9 @@ internal fun AvisoAbajo(texto: String, accion: String? = null, onAccion: (() -> 
 @Composable
 internal fun MenuTarjeta(enabled: Boolean, onArchivar: () -> Unit, onBorrar: () -> Unit) = Box {
     var menu by remember { mutableStateOf(false) }
-    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta, enabled)
-    Menu(menu, { menu = false }) {
+    val boton = remember { FocusRequester() }
+    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta, enabled)
+    Menu(menu, { menu = false }, boton) {
         OpcionMenu(Iconos.eyeOff, stringResource(R.string.tarjetas_archivar_tarjeta)) {
             menu = false
             onArchivar()

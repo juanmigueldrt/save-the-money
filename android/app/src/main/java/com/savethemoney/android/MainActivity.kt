@@ -35,6 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -346,9 +348,11 @@ fun App() {
     val dinero = LocalDinero.current
     LaunchedEffect(nav.stack) { dinero?.cambiaLaPantalla() }
     BackHandler(enabled = nav.canGoBack) { nav.back() }
-    // Lo que desenfoca el diálogo de «Salir sin guardar», que es otra ventana (ORC-532).
+    // Lo que desenfoca el diálogo de «Salir sin guardar», que es otra ventana (ORC-532). Solo se graba si hay cambios sin guardar,
+    // que es cuando puede salir: así ya está grabado cuando se abre, aunque esa ventana se pinte antes que la de la app.
     val fuente = recuerdaFuenteCristal()
-    Column(Modifier.fillMaxSize().fuenteCristal(fuente.takeIf { LocalHayCristal.current }).background(Stm.colors.surface)) {
+    val conCambios by remember(nav) { derivedStateOf { nav.sinGuardar.hayCambios() } }
+    Column(Modifier.fillMaxSize().fuenteCristal(fuente.takeIf { LocalHayCristal.current && conCambios }).background(Stm.colors.surface)) {
         if (session.isDemo) AvisoDemo()
         Box(Modifier.weight(1f)) {
             // Cada pantalla mueve lo suyo: la barra de abajo se queda quieta.

@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -247,12 +248,13 @@ private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
 @Composable
 private fun MenuCuenta(account: Account, enabled: Boolean, onImportar: () -> Unit, onArchivar: () -> Unit, onBorrar: () -> Unit) = Box {
     var menu by remember { mutableStateOf(false) }
+    val boton = remember { FocusRequester() }
     val elige = { hace: () -> Unit ->
         menu = false
         hace()
     }
-    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta, enabled)
-    Menu(menu, { menu = false }) {
+    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta, enabled)
+    Menu(menu, { menu = false }, boton) {
         OpcionMenu(Iconos.download, stringResource(R.string.importar_csv_importar_csv)) { elige(onImportar) }
         OpcionMenu(if (account.isArchived) Iconos.eye else Iconos.eyeOff, stringResource(if (account.isArchived) R.string.comun_desarchivar else R.string.comun_archivar)) { elige(onArchivar) }
         OpcionMenu(Iconos.trash2, stringResource(R.string.cuenta_borrar_cuenta_y_movimientos), color = Stm.tokens.error) { elige(onBorrar) }

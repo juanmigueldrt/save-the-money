@@ -36,8 +36,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -415,6 +415,7 @@ fun PanelAbriendo(finance: FinanceModel?) {
 private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre: () -> Unit) {
     val session = LocalSession.current
     var menu by remember { mutableStateOf(false) }
+    val boton = remember { FocusRequester() }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -433,8 +434,8 @@ private fun CabeceraPanel(panel: DashboardModel, onPaneles: () -> Unit, onNombre
             }
         }
         Box {
-            BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.current.name), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta)
-            Menu(menu, { menu = false }) {
+            BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.current.name), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta)
+            Menu(menu, { menu = false }, boton) {
                 OpcionMenu(Iconos.layoutGrid, stringResource(R.string.panel_editar_panel), panel.canEdit) {
                     menu = false
                     panel.startEditing()
@@ -471,8 +472,8 @@ private fun CabeceraEdicion(nombre: String, onListo: () -> Unit) = Row(
 
 @Composable
 private fun BarraEdicion(panel: DashboardModel, onDeshacer: () -> Unit, onAnadir: () -> Unit) {
-    // Las tarjetas pasan por debajo, esmeriladas: lo que se toca aquí no les llega.
-    Cristal(TipoCristal.Fondo, Modifier.fillMaxWidth().pointerInput(Unit) {}) {
+    // Las tarjetas pasan por debajo, esmeriladas; el cristal no deja que les lleguen los toques.
+    Cristal(TipoCristal.Fondo, Modifier.fillMaxWidth()) {
         Row(
             Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,

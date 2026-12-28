@@ -326,6 +326,7 @@ fun BoxScope.HojaPaneles(
         Column(Modifier.semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
             paneles.forEachIndexed { i, panel ->
                 var menu by remember { mutableStateOf(false) }
+                val boton = remember { FocusRequester() }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FilaPanel(
                         panel, panel.id == abierto,
@@ -333,8 +334,8 @@ fun BoxScope.HojaPaneles(
                             .tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) },
                     )
                     Box {
-                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu))
-                        Menu(menu, { menu = false }) {
+                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu, boton))
+                        Menu(menu, { menu = false }, boton) {
                             OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre), puede) {
                                 menu = false
                                 onRename(panel)
@@ -373,9 +374,23 @@ private fun FilaPanel(panel: Dashboard, abierto: Boolean, modifier: Modifier) = 
 @Composable
 fun cuantasTarjetas(n: Int): String = pluralStringResource(R.plurals.panel_widgets, n, n)
 
-/** «Menú de widget» del diseño: crece desde la esquina del botón que lo abre, y al cerrarse se apaga antes de irse. */
+/**
+ * «Menú de widget» del diseño: crece desde la esquina del botón que lo abre, y al cerrarse se apaga antes de irse. [boton] es el
+ * de [menuAbierto]: con TalkBack o el teclado, la lectura entra en el menú al abrirlo y vuelve al botón al cerrarlo. TalkBack lo
+ * anuncia con [titulo].
+ */
 @Composable
-fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+fun Menu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    boton: FocusRequester,
+    titulo: String = stringResource(R.string.comun_mas_opciones),
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    val modo = LocalInputModeManager.current
+    // Sin TalkBack ni teclado no hay foco que mover: se toca.
+    val conFoco = { modo.inputMode == InputMode.Keyboard || context.conLector() }
     val tinta = remember { Animatable(0f) }
     val escala = remember { Animatable(MENU_CERRADO) }
     var puesto by remember { mutableStateOf(false) }
@@ -385,9 +400,15 @@ fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable Column
             launch { escala.recorre(1f, Movimiento.rapido()) }
             tinta.funde(1f, Movimiento.rapido())
         } else {
+            val estaba = puesto
             tinta.funde(0f, Movimiento.toque())
             escala.snapTo(MENU_CERRADO)
             puesto = false
+            // Ya sin el menú y con la pantalla otra vez legible, la lectura vuelve al botón.
+            if (estaba && conFoco()) {
+                withFrameNanos {}
+                runCatching { boton.requestFocus() }
+            }
         }
     }
     if (!expanded && !puesto) return
@@ -400,24 +421,37 @@ fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable Column
     val cierra = rememberUpdatedState(onDismiss)
     val abierto = rememberUpdatedState(expanded)
     val foco = remember { FocusRequester() }
-    val teclado = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val nombre = rememberUpdatedState(titulo)
     val puestoAqui = remember {
         MenuPuesto({ ancla }, sobreCristal, { cierra.value() }) { encima ->
-            CuerpoMenu(tinta::value, escala::value, abierto.value, foco, encima, actual.value)
+            CuerpoMenu(tinta::value, escala::value, abierto.value, foco, nombre.value, encima, actual.value)
         }
     }
     DisposableEffect(menus) {
         menus.actual = puestoAqui
         onDispose { if (menus.actual === puestoAqui) menus.actual = null }
     }
-    // Con el teclado, el foco entra en el menú y no sale; al cerrarlo, StmScreen lo devuelve al botón.
-    LaunchedEffect(expanded) { if (expanded && teclado) runCatching { foco.requestFocus() } }
+    // Con TalkBack o el teclado, el foco entra en el menú (cuando ya está pintado) y no sale hasta cerrarlo.
+    LaunchedEffect(expanded) {
+        if (expanded && conFoco()) {
+            withFrameNanos {}
+            runCatching { foco.requestFocus() }
+        }
+    }
 }
 
 private const val MENU_CERRADO = 0.92f
 
 @Composable
-private fun CuerpoMenu(tinta: () -> Float, escala: () -> Float, expanded: Boolean, foco: FocusRequester, encima: () -> Boolean, contenido: @Composable ColumnScope.() -> Unit) =
+private fun CuerpoMenu(
+    tinta: () -> Float,
+    escala: () -> Float,
+    expanded: Boolean,
+    foco: FocusRequester,
+    titulo: String,
+    encima: () -> Boolean,
+    contenido: @Composable ColumnScope.() -> Unit,
+) =
     Cristal(
         TipoCristal.Hoja,
         Modifier.graphicsLayer {
@@ -432,7 +466,8 @@ private fun CuerpoMenu(tinta: () -> Float, escala: () -> Float, expanded: Boolea
         StmShapes.tarjeta, sombra = 12.dp,
     ) {
         Column(
-            Modifier.then(if (expanded) Modifier else Modifier.sinToques()).focusRequester(foco)
+            // Ya no es otra ventana: con el título del panel, TalkBack anuncia que se abre.
+            Modifier.semantics { paneTitle = titulo }.then(if (expanded) Modifier else Modifier.sinToques()).focusRequester(foco)
                 // Con el teclado no se sale del menú: se cierra con Atrás o Escape.
                 .focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
                 .verticalScroll(rememberScrollState()).padding(8.dp),
@@ -461,12 +496,13 @@ fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Colo
 @Composable
 fun SeparadorMenu() = Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
 
-/** El botón que tiene su menú abierto se queda oscurecido y con borde. */
+/** El botón que tiene su menú abierto se queda oscurecido y con borde. [boton] es el de [Menu]: ahí vuelve la lectura al cerrarlo. */
 @Composable
-fun Modifier.menuAbierto(abierto: Boolean): Modifier {
-    if (!abierto) return this
+fun Modifier.menuAbierto(abierto: Boolean, boton: FocusRequester): Modifier {
+    val conBoton = focusRequester(boton)
+    if (!abierto) return conBoton
     val tinta = Stm.tokens.texto
-    return border(2.dp, tinta, StmShapes.completo).drawWithContent {
+    return conBoton.border(2.dp, tinta, StmShapes.completo).drawWithContent {
         drawContent()
         drawCircle(tinta, alpha = 0.12f)
     }
