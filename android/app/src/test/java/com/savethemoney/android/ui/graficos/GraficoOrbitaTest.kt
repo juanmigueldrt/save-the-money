@@ -4,6 +4,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Orbita
 import com.savethemoney.android.ui.DeStringsXml
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
@@ -37,9 +38,22 @@ class GraficoOrbitaTest {
 
     @Test
     fun sinPagosDiceElSiguiente() {
-        val vacia = Orbita(listOf(pago("Comunidad", 5_500, -3, vencido = true)), hoy)
-        assertEquals("Próximos 14 días: sin pagos.", frases.orbita(vacia))
-        assertEquals("Próximos 14 días: sin pagos. El siguiente es Luz, el 23 de enero de 2027.", frases.orbita(vacia, "Luz" to LocalDate.of(2027, 1, 23)))
+        val vencido = listOf(pago("Comunidad", 5_500, -3, vencido = true))
+        assertEquals("Próximos 14 días: sin pagos.", frases.orbita(Orbita(vencido, hoy)))
+        assertNull(frases.orbitaSiguiente(Orbita(vencido, hoy)))
+        val conLuz = Orbita(vencido, hoy, listOf(pago("Luz", 6_420, 33)))
+        assertEquals("Próximos 14 días: sin pagos. El siguiente es Luz, el 23 de enero de 2027.", frases.orbita(conLuz))
+    }
+
+    @Test
+    fun elSiguientePuedeSerUnaTarjetaOUnaInversion() {
+        val tarjeta = Orbita.Entrada("Tarjeta de diario", -28_016, LocalDate.of(2027, 1, 20), Orbita.Origen.Tarjeta)
+        val inversion = Orbita.Entrada("Plan indexado", -10_000, LocalDate.of(2027, 1, 10), Orbita.Origen.Inversion)
+        val luz = pago("Luz", 6_420, 33)
+        assertEquals("El siguiente es Tarjeta de diario, el 20 de enero de 2027.", frases.orbitaSiguiente(Orbita(emptyList(), hoy, listOf(luz, tarjeta))))
+        assertEquals("El siguiente es Plan indexado, el 10 de enero de 2027.", frases.orbitaSiguiente(Orbita(emptyList(), hoy, listOf(luz, tarjeta, inversion))))
+        // Con algo en el plazo, la frase es la de siempre y no hay siguiente.
+        assertNull(frases.orbitaSiguiente(Orbita(listOf(pago("Agua", 300, 2)), hoy, listOf(tarjeta))))
     }
 
     @Test

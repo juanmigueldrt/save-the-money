@@ -305,7 +305,7 @@ fun Pantalla43(nav: Nav) {
                         ancla = d
                         tocado = d
                     }
-                    Proximos(finance, Orbita.de(agenda, previstos, hoy), agenda.next, hoy, enCurso, quitando, estadoDe, cargoDe, marca, abrePago, enElMes)
+                    Proximos(finance, Orbita.de(agenda, previstos, hoy), hoy, enCurso, quitando, estadoDe, cargoDe, marca, abrePago, enElMes)
                     StmCard {
                         FilaGrande(Iconos.repeat, stringResource(R.string.pagos_fijos_pagos_fijos), stringResource(R.string.pagos_fijos_detalle), flecha = true) { nav.go(Route.PagosFijos) }
                     }
@@ -342,7 +342,6 @@ fun Pantalla43(nav: Nav) {
 private fun Proximos(
     finance: FinanceModel,
     orbita: Orbita,
-    siguiente: ScheduledPayment?,
     hoy: LocalDate,
     enCurso: Set<String>,
     quitando: String?,
@@ -354,11 +353,9 @@ private fun Proximos(
 ) {
     val t = Stm.tokens
     val textos = FrasesGraficos(LocalResources.current.frases(), Money.display)
-    val proximo = siguiente?.let { it.series.trimmedName to it.due }
     val detalle = when {
         !orbita.vacia -> stringResource(R.string.orbita_detalle)
-        proximo != null -> stringResource(R.string.orbita_siguiente, proximo.first, Fechas.fecha(proximo.second, hoy))
-        else -> stringResource(R.string.orbita_nada_a_la_vista)
+        else -> textos.orbitaSiguiente(orbita) ?: stringResource(R.string.orbita_nada_a_la_vista)
     }
     StmCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -368,7 +365,7 @@ private fun Proximos(
                 Text(detalle, style = StmType.detalle, color = t.texto2)
             }
             Spacer(Modifier.height(4.dp))
-            GraficoOrbita(orbita, textos.orbita(orbita, proximo))
+            GraficoOrbita(orbita, textos.orbita(orbita))
         }
     }
     if (orbita.vacia) Nota(stringResource(R.string.orbita_despues))

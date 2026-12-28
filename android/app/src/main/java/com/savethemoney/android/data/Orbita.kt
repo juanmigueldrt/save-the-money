@@ -13,9 +13,10 @@ import kotlin.math.sqrt
  * Lo que vas a pagar en los próximos [PLAZO] días (GRAFICOS.md, «Órbita»), en céntimos: pagos fijos, cargos de tarjeta y
  * aportaciones automáticas. Fuera quedan los ingresos, lo ya pagado y lo que no se sabe si se pagó. Lo vencido no tiene
  * distancia: va el primero en la lista y no suma en el total (diseño). Se dibujan los [DIBUJADOS] primeros; la lista los tiene
- * todos y el total los suma todos. Se comparte con iOS por `testdata/vectors/orbita.json`.
+ * todos y el total los suma todos. [despues] es lo que viene más tarde, hasta un año: de ahí sale el [siguiente]. Se comparte
+ * con iOS por `testdata/vectors/orbita.json`.
  */
-class Orbita(entradas: List<Entrada>, val hoy: LocalDate) {
+class Orbita(entradas: List<Entrada>, val hoy: LocalDate, despues: List<Entrada> = emptyList()) {
     enum class Origen { Fijo, Tarjeta, Inversion }
 
     /**
@@ -55,12 +56,19 @@ class Orbita(entradas: List<Entrada>, val hoy: LocalDate) {
 
     val vacia: Boolean get() = proximos.isEmpty()
 
+    /**
+     * Si no hay nada en el plazo, el primer pago después y hasta dentro de un año, de todo lo que cuenta la órbita: pagos
+     * fijos, tarjetas e inversiones. A igual día, en el orden de la lista. Es el «El siguiente es…»; nulo si hay algo en el plazo.
+     */
+    val siguiente: Pago?
+
     init {
-        val orden = Collator.getInstance(Region.locale)
+        val orden = compareBy<Pago> { !it.vencido }.thenBy { it.dia }.thenBy { -it.importe }.thenBy(Collator.getInstance(Region.locale)) { it.nombre }
         val hasta = hoy.plusDays(PLAZO.toLong())
-        lista = entradas.filter { it.importe < 0 && !it.pagado && (it.vencido || it.dia in hoy..hasta) }
-            .map { Pago(it, -it.importe, if (it.vencido) null else ChronoUnit.DAYS.between(hoy, it.dia).toInt()) }
-            .sortedWith(compareBy<Pago> { !it.vencido }.thenBy { it.dia }.thenBy { -it.importe }.thenBy(orden) { it.nombre })
+        fun pago(e: Entrada) = Pago(e, -e.importe, if (e.vencido) null else ChronoUnit.DAYS.between(hoy, e.dia).toInt())
+        lista = entradas.filter { it.importe < 0 && !it.pagado && (it.vencido || it.dia in hoy..hasta) }.map(::pago).sortedWith(orden)
+        siguiente = if (lista.any { !it.vencido }) null else despues.filter { it.importe < 0 && !it.pagado && !it.vencido && it.dia > hasta && it.dia <= hoy.plusYears(1) }
+            .map(::pago).sortedWith(orden).firstOrNull()
     }
 
     companion object {
@@ -69,16 +77,19 @@ class Orbita(entradas: List<Entrada>, val hoy: LocalDate) {
 
         /**
          * De lo que ya sabe Pagos: lo vencido y los cargos de los pagos fijos ([schedule]), y lo que también se espera ([otros]):
-         * los cargos de tarjeta, con el extracto abierto, y las aportaciones de los planes de inversión.
+         * los cargos de tarjeta, con el extracto abierto, y las aportaciones de los planes de inversión. Para el siguiente, el
+         * día del próximo pago fijo ([PaymentSchedule.next]) con todos los de ese día, y lo de [otros] hasta dentro de un año.
          */
         fun de(schedule: PaymentSchedule, otros: PaymentCalendar, hoy: LocalDate): Orbita {
             val hasta = hoy.plusDays(PLAZO.toLong())
-            val vencidos = schedule.overdue.map { Entrada(it.series.trimmedName, it.amount, it.due, Origen.Fijo, vencido = true, pago = it) }
-            val fijos = schedule.between(hoy, hasta).filter { it.isExpense && it.isOpen }.map { Entrada(it.series.trimmedName, it.amount, it.due, Origen.Fijo, pago = it) }
-            val demas = otros.between(hoy, hasta).map {
-                Entrada(it.name, it.amount, it.day, if (it.source == PaymentCalendar.FUENTE_INVERSION) Origen.Inversion else Origen.Tarjeta, fuente = it.source)
-            }
-            return Orbita(vencidos + fijos + demas, hoy)
+            fun fijo(p: ScheduledPayment, vencido: Boolean = false) = Entrada(p.series.trimmedName, p.amount, p.due, Origen.Fijo, vencido = vencido, pago = p)
+            fun otro(c: CalendarPayment) =
+                Entrada(c.name, c.amount, c.day, if (c.source == PaymentCalendar.FUENTE_INVERSION) Origen.Inversion else Origen.Tarjeta, fuente = c.source)
+            val vencidos = schedule.overdue.map { fijo(it, vencido = true) }
+            val fijos = schedule.between(hoy, hasta).filter { it.isExpense && it.isOpen }.map { fijo(it) }
+            val siguienteFijo = schedule.next?.due?.let { d -> schedule.between(d, d).filter { it.isExpense && it.isOpen } }.orEmpty().map { fijo(it) }
+            val despues = otros.between(hasta.plusDays(1), hoy.plusYears(1)).map(::otro)
+            return Orbita(vencidos + fijos + otros.between(hoy, hasta).map(::otro), hoy, siguienteFijo + despues)
         }
     }
 }

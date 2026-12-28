@@ -28,12 +28,11 @@ class OrbitaTest {
 
     private val origenes = mapOf("fijo" to Orbita.Origen.Fijo, "tarjeta" to Orbita.Origen.Tarjeta, "inversion" to Orbita.Origen.Inversion)
 
-    private fun orbita(v: JsonElement) = Orbita(
-        v["entries"]!!.jsonArray.map {
-            Orbita.Entrada(it.str("name"), it["amount"]!!.jsonPrimitive.long, LocalDate.parse(it.str("day")), origenes.getValue(it.str("source")), it.flag("paid"), it.flag("overdue"))
-        },
-        LocalDate.parse(v.str("today")),
-    )
+    private fun entradas(lista: JsonElement?) = lista?.jsonArray.orEmpty().map {
+        Orbita.Entrada(it.str("name"), it["amount"]!!.jsonPrimitive.long, LocalDate.parse(it.str("day")), origenes.getValue(it.str("source")), it.flag("paid"), it.flag("overdue"))
+    }
+
+    private fun orbita(v: JsonElement) = Orbita(entradas(v["entries"]), LocalDate.parse(v.str("today")), entradas(v["later"]))
 
     @Test
     fun vectoresCompartidos() {
@@ -51,6 +50,11 @@ class OrbitaTest {
             assertEquals(nombre, v["total"]!!.jsonPrimitive.long, o.total)
             assertEquals(nombre, v["count"]!!.jsonPrimitive.long.toInt(), o.proximos.size)
             assertEquals(nombre, v.flag("empty"), o.vacia)
+            assertEquals(
+                nombre,
+                v["next"]?.jsonArray?.let { Triple(it[0].jsonPrimitive.content, it[1].jsonPrimitive.long, LocalDate.parse(it[2].jsonPrimitive.content)) },
+                o.siguiente?.let { Triple(it.nombre, it.importe, it.dia) },
+            )
             // Lo dibujado es lo mismo que la lista, en su orden, y nunca lo vencido.
             assertEquals(nombre, o.proximos.take(Orbita.DIBUJADOS), o.dibujados)
             assertTrue(nombre, o.dibujados.none { it.vencido })
