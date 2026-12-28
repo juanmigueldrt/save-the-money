@@ -522,6 +522,21 @@ final class DashboardModelTests: XCTestCase {
         XCTAssertEqual(model.current.widgets.count, 50)
     }
 
+    /// La luz lima (A18) señala la tarjeta nueva, y solo si se ha añadido: con el panel lleno no señala la última que ya había.
+    func testAnadirDesdeLaHojaSenalaSoloLaNueva() async {
+        let model = await modelo()
+        model.startEditing()
+        let nueva = model.addCard(.cards, at: nil)
+        XCTAssertNotNil(nueva)
+        XCTAssertEqual(nueva, model.current.visible.last?.id)
+        XCTAssertNil(model.addCard(.cards, at: 1), "Soltada en un puesto, no se baja a enseñarla")
+        while model.add(.cards) {}
+        XCTAssertNil(model.notice)
+        XCTAssertNil(model.addCard(.cards, at: nil), "No cabe: no hay ninguna que señalar")
+        XCTAssertEqual(model.notice, Dashboard.Issue.tooManyWidgets.text)
+        XCTAssertEqual(model.current.widgets.count, 50)
+    }
+
     /// Soltar una de la biblioteca de Mac: cae en su puesto entre las que se ven y es un solo paso de «Deshacer».
     func testAnadirEnUnPuesto() async {
         let model = await modelo()

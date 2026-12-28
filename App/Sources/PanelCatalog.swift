@@ -108,10 +108,3 @@ extension WidgetSize {
         }
     }
 }
-
-/// Las curvas del diseño para el panel.
-extension Animation {
-    static let panelLift = Animation.interpolatingSpring(stiffness: 500, damping: 32)
-    static let panelReflow = Animation.interpolatingSpring(stiffness: 300, damping: 30)
-    static let panelDrop = Animation.interpolatingSpring(stiffness: 380, damping: 27)
-}

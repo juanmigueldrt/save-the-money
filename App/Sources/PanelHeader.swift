@@ -153,7 +153,7 @@ struct PanelHeader: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("Editar panel", systemImage: "rectangle.3.group") { withAnimation { dashboards.startEditing() } }
+            Button("Editar panel", systemImage: "rectangle.3.group") { dashboards.startEditing() }
                 .disabled(!dashboards.canEdit)
             Button("Cambiar nombre", systemImage: "pencil") { sheet = .rename(dashboards.current.id) }
                 .disabled(!dashboards.canEdit)
@@ -195,6 +195,6 @@ extension DashboardModel {
         #else
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         #endif
-        withAnimation(reduceMotion ? nil : .panelReflow) { undo() }
+        withAnimation(reduceMotion ? nil : Motion.reacomodo) { undo() }
     }
 }
