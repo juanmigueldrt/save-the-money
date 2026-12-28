@@ -566,6 +566,8 @@
     <string name="flujo_ha_salido_mas">Ha salido más de lo que ha entrado, hasta hoy</string>
     <string name="flujo_no_cuentan">No cuentan transferencias ni excluidos.</string>
     <string name="flujo_del_gasto">%1$d\u00A0%% del gasto</string>
+    <string name="flujo_ingreso_devuelto_del_gasto">Ingreso devuelto · %1$d\u00A0%% del gasto</string>
+    <string name="flujo_dinero_devuelto">Dinero devuelto</string>
     <string name="flujo_otros">Otros</string>
     <string name="flujo_toca_un_cauce">Toca un cauce para ver su importe</string>
     <string name="flujo_nada_en">Nada en %1$s</string>

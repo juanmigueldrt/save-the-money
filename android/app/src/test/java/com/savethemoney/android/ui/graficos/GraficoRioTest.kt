@@ -11,7 +11,7 @@ import org.junit.Test
 /** Lo que dice TalkBack del río y cómo se para el agua. */
 class GraficoRioTest {
     private val diseno = Rio(
-        listOf("Nómina" to 215_000L),
+        listOf(Rio.Entrada("Nómina", 215_000)),
         listOf(
             Rio.Gasto("v", "Vivienda", 69_500), Rio.Gasto("s", "Supermercado", 31_240), Rio.Gasto("r", "Regalos", 14_200),
             Rio.Gasto("t", "Transporte", 11_820), Rio.Gasto("x", "Suscripciones", 1_700),
@@ -28,7 +28,7 @@ class GraficoRioTest {
 
     @Test
     fun siFaltaDiceLoQueFalta() {
-        val rio = Rio(listOf("Nómina" to 110_000L), diseno.gastos)
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 110_000)), diseno.gastos)
         assertEquals(
             "Flujo de caja de diciembre. Han entrado 1.100,00 €, han salido 1.284,60 € y te faltan 184,60 €. El mayor gasto es Vivienda.",
             FrasesGraficos(DeStringsXml, Money.Display.Standard).rio(rio, "diciembre"),
@@ -37,7 +37,7 @@ class GraficoRioTest {
 
     @Test
     fun sinGastosNoHayMayorGasto() {
-        val rio = Rio(listOf("Nómina" to 100_000L), emptyList())
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 100_000)), emptyList())
         assertEquals(
             "Flujo de caja de este periodo. Han entrado 1.000,00 €, han salido 0,00 € y te quedan 1.000,00 €.",
             FrasesGraficos(DeStringsXml, Money.Display.Standard).rio(rio, "este periodo"),

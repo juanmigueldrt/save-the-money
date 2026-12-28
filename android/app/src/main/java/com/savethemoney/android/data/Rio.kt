@@ -4,22 +4,28 @@ import java.text.Collator
 
 /**
  * El río de Flujo de caja (GRAFICOS.md, «Río»): lo que ha entrado, a dónde ha ido y lo que queda, en céntimos y con
- * movimientos reales. Transferencias y excluidos ya no llegan: los quita [BudgetReport]. Mismo criterio que el diagrama
- * anterior ([CashFlow]): entra la suma de las fuentes de ingreso positivas, y sale la de las categorías con gasto neto
- * positivo más lo que no tiene categoría. Una categoría que se queda en cero o en negativo por un reembolso no sale.
- * Se comparte con iOS por `testdata/vectors/rio.json`.
+ * movimientos reales. Transferencias y excluidos ya no llegan: los quita [BudgetReport]. Cada categoría cuenta lo neto: una
+ * de gasto con saldo a favor (un reembolso de más) sale en lo que ha entrado, con su nombre, y una fuente de ingreso que
+ * queda en negativo (un ingreso devuelto) sale en lo que ha salido. Así siempre `entrado − salido` es lo que entra menos lo
+ * gastado en el informe del periodo. Se comparte con iOS por `testdata/vectors/rio.json`.
  */
-class Rio(entradas: List<Pair<String, Long>>, gastos: List<Gasto>) {
-    /** Lo que ha salido por una categoría; [categoriaId] nulo es «Sin categoría». */
-    data class Gasto(val categoriaId: String?, val nombre: String, val importe: Long)
+class Rio(entradas: List<Entrada>, gastos: List<Gasto>) {
+    /** Lo que ha entrado por una fuente; [devuelto] si es una categoría de gasto que ha quedado a favor. */
+    data class Entrada(val nombre: String, val importe: Long, val devuelto: Boolean = false)
+
+    /**
+     * Lo que ha salido por una categoría; [categoriaId] nulo es «Sin categoría» o una fuente de ingreso. [devuelto] si es un
+     * ingreso que ha quedado en negativo.
+     */
+    data class Gasto(val categoriaId: String?, val nombre: String, val importe: Long, val devuelto: Boolean = false)
 
     enum class Tipo { Gasto, Otros, TeQueda }
 
     /** Un cauce del dibujo, de arriba abajo. */
     data class Cauce(val nombre: String, val importe: Long, val tipo: Tipo)
 
-    /** Las fuentes de ingreso con algo, de mayor a menor. */
-    val entradas: List<Pair<String, Long>>
+    /** Lo que ha entrado, de mayor a menor; a igual importe, por nombre. Es la lista de «Entra». */
+    val entradas: List<Entrada>
 
     /** Todas las categorías con gasto, de mayor a menor; a igual importe, por nombre. Es la lista de «Sale». */
     val gastos: List<Gasto>
@@ -40,10 +46,10 @@ class Rio(entradas: List<Pair<String, Long>>, gastos: List<Gasto>) {
 
     init {
         val orden = Collator.getInstance(Region.locale)
-        this.entradas = entradas.filter { it.second > 0 }.sortedWith(compareBy<Pair<String, Long>> { -it.second }.thenBy(orden) { it.first })
+        this.entradas = entradas.filter { it.importe > 0 }.sortedWith(compareBy<Entrada> { -it.importe }.thenBy(orden) { it.nombre })
         this.gastos = gastos.filter { it.importe > 0 }
             .sortedWith(compareBy<Gasto> { -it.importe }.thenBy(orden) { it.nombre }.thenBy { it.categoriaId.orEmpty() })
-        entrado = this.entradas.sumOf { it.second }
+        entrado = this.entradas.sumOf { it.importe }
         salido = this.gastos.sumOf { it.importe }
         val principales = if (this.gastos.size > MAXIMO) this.gastos.take(MAXIMO - 1) else this.gastos
         val resto = this.gastos.drop(principales.size).sumOf { it.importe }
@@ -66,15 +72,22 @@ class Rio(entradas: List<Pair<String, Long>>, gastos: List<Gasto>) {
         const val OTROS = "Otros"
         const val TE_QUEDA = "Te queda"
 
-        /** Del informe del periodo: sus fuentes de ingreso y lo gastado por categoría, con o sin grupo, y sin categoría. */
+        /**
+         * Del informe del periodo: lo neto de cada fuente de ingreso y de cada categoría de gasto, con o sin grupo, y lo que
+         * no tiene categoría. Lo que queda del lado contrario cambia de lista.
+         */
         fun de(report: BudgetReport): Rio {
             val conGrupo = report.lines.filter { it.category.budgetGroup != null }
             val sinGrupo = report.lines.filter { it.category.budgetGroup == null }
             // [BudgetReport.uncategorized] junta lo que no tiene categoría con las categorías sin grupo: aquí van aparte.
             val suelto = report.uncategorized - sinGrupo.sumOf { it.spent }
-            val gastos = (conGrupo + sinGrupo).map { Gasto(it.category.id, it.category.name, it.spent) } +
-                listOfNotNull(if (suelto > 0) Gasto(null, SIN_CATEGORIA, suelto) else null)
-            return Rio(report.incomeSources, gastos)
+            val categorias = conGrupo + sinGrupo
+            val entradas = report.incomeTotals.filter { it.second > 0 }.map { (nombre, importe) -> Entrada(nombre, importe) } +
+                categorias.filter { it.spent < 0 }.map { Entrada(it.category.name, -it.spent, devuelto = true) }
+            val gastos = categorias.filter { it.spent > 0 }.map { Gasto(it.category.id, it.category.name, it.spent) } +
+                listOfNotNull(if (suelto > 0) Gasto(null, SIN_CATEGORIA, suelto) else null) +
+                report.incomeTotals.filter { it.second < 0 }.map { (nombre, importe) -> Gasto(null, nombre, -importe, devuelto = true) }
+            return Rio(entradas, gastos)
         }
 
         const val SIN_CATEGORIA = "Sin categoría"

@@ -31,14 +31,14 @@ class RioTest {
     }
     private val diciembre = LocalDate.of(2026, 12, 1)..LocalDate.of(2026, 12, 31)
 
-    private fun rio(v: JsonElement): Rio {
+    private fun informe(v: JsonElement): BudgetReport {
         val movimientos = v["movements"]!!.jsonArray.map { m ->
             Movement(
                 m.str("key"), "hogar", m.str("account"), m["category"]?.jsonPrimitive?.content, m.str("day"), m.long("amount"), m.str("key"),
                 excluded = m["excluded"]?.jsonPrimitive?.boolean ?: false, transferId = m["transfer"]?.jsonPrimitive?.content,
             )
         }
-        return Rio.de(BudgetReport(null, diciembre, categorias, movimientos))
+        return BudgetReport(null, diciembre, categorias, movimientos)
     }
 
     @Test
@@ -47,16 +47,25 @@ class RioTest {
         assertFalse(vectores.isEmpty())
         for (v in vectores) {
             val nombre = v.str("name")
-            val rio = rio(v)
+            val informe = informe(v)
+            val rio = Rio.de(informe)
             assertEquals(nombre, v.long("entrado"), rio.entrado)
             assertEquals(nombre, v.long("salido"), rio.salido)
             assertEquals(nombre, v.long("teQueda"), rio.teQueda)
             assertEquals(nombre, v.long("teFaltan"), rio.teFaltan)
-            assertEquals(nombre, v["entradas"]!!.jsonArray.map { it.jsonArray[0].jsonPrimitive.content to it.jsonArray[1].jsonPrimitive.long }, rio.entradas)
+            // Siempre cuadra con el informe del periodo, que es de donde sale «Te queda» con movimientos reales.
+            assertEquals(nombre, v.long("ingresos"), informe.income)
+            assertEquals(nombre, v.long("gastado"), informe.totalSpent)
+            assertEquals(nombre, informe.income - informe.totalSpent, rio.entrado - rio.salido)
             assertEquals(
                 nombre,
-                v["gastos"]!!.jsonArray.map { Triple(it.jsonArray[0].jsonPrimitive.content, it.jsonArray[1].jsonPrimitive.long, it.jsonArray[2].jsonPrimitive.int) },
-                rio.gastos.map { Triple(it.nombre, it.importe, rio.porcentaje(it.importe)) },
+                v["entradas"]!!.jsonArray.map { Triple(it.jsonArray[0].jsonPrimitive.content, it.jsonArray[1].jsonPrimitive.long, it.jsonArray[2].jsonPrimitive.content) },
+                rio.entradas.map { Triple(it.nombre, it.importe, if (it.devuelto) "reembolso" else "ingreso") },
+            )
+            assertEquals(
+                nombre,
+                v["gastos"]!!.jsonArray.map { listOf(it.jsonArray[0].jsonPrimitive.content, it.jsonArray[1].jsonPrimitive.long, it.jsonArray[2].jsonPrimitive.int, it.jsonArray[3].jsonPrimitive.content) },
+                rio.gastos.map { listOf(it.nombre, it.importe, rio.porcentaje(it.importe), if (it.devuelto) "devolucion" else "gasto") },
             )
             assertEquals(
                 nombre,
@@ -68,7 +77,7 @@ class RioTest {
 
     @Test
     fun losCaucesSumanLaBarraDeLaIzquierda() {
-        val rio = Rio(listOf("Nómina" to 215_000L), listOf(Rio.Gasto("v", "Vivienda", 69_500), Rio.Gasto("s", "Súper", 31_240), Rio.Gasto("x", "Suscripciones", 1_700)))
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 215_000)), listOf(Rio.Gasto("v", "Vivienda", 69_500), Rio.Gasto("s", "Súper", 31_240), Rio.Gasto("x", "Suscripciones", 1_700)))
         val dibujo = RioDibujo(rio, 300.0, 356.0, 112.0)
         assertEquals(dibujo.bocaAlto, dibujo.trazos.sumOf { it.grosor }, 1e-9)
         assertEquals(dibujo.bocaAlto, dibujo.lleno, 1e-9)
@@ -91,7 +100,7 @@ class RioTest {
 
     @Test
     fun siFaltaLaBarraSeLlenaHastaLoQueHaEntrado() {
-        val rio = Rio(listOf("Nómina" to 110_000L), listOf(Rio.Gasto("v", "Vivienda", 128_460)))
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 110_000)), listOf(Rio.Gasto("v", "Vivienda", 128_460)))
         val dibujo = RioDibujo(rio, 300.0, 356.0, 112.0)
         assertTrue(dibujo.falta)
         assertEquals(dibujo.bocaAlto * 110_000 / 128_460, dibujo.lleno, 1e-9)
@@ -99,7 +108,7 @@ class RioTest {
 
     @Test
     fun conLaLetraGrandeNoSeDejaSitioALosRotulos() {
-        val rio = Rio(listOf("Nómina" to 100L), listOf(Rio.Gasto("v", "Vivienda", 50)))
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 100)), listOf(Rio.Gasto("v", "Vivienda", 50)))
         assertEquals(294.0, RioDibujo(rio, 300.0, 356.0, -8.0).xFin, 0.0)
         assertEquals(174.0, RioDibujo(rio, 300.0, 356.0, 112.0).xFin, 0.0)
     }
@@ -113,7 +122,7 @@ class RioTest {
 
     @Test
     fun alTocarSeEligeElCauceQuePasaPorAhi() {
-        val rio = Rio(listOf("Nómina" to 300L), listOf(Rio.Gasto("a", "A", 100), Rio.Gasto("b", "B", 100)))
+        val rio = Rio(listOf(Rio.Entrada("Nómina", 300)), listOf(Rio.Gasto("a", "A", 100), Rio.Gasto("b", "B", 100)))
         val dibujo = RioDibujo(rio, 300.0, 356.0, 112.0)
         dibujo.trazos.forEachIndexed { i, t ->
             assertEquals(i, dibujo.tocado(dibujo.xa, t.y0))

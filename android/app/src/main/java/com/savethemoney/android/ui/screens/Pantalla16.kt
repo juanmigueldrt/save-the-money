@@ -148,7 +148,9 @@ private fun Contenido(rio: Rio, periodo: String, finance: FinanceModel, nav: Nav
     if (rio.entradas.isNotEmpty()) {
         Grupo(
             stringResource(R.string.flujo_entra),
-            *rio.entradas.map { (nombre, importe) -> @Composable { FilaDato(nombre) { Importe(importe) } } }.toTypedArray(),
+            *rio.entradas.map { e ->
+                @Composable { FilaDato(e.nombre, if (e.devuelto) stringResource(R.string.flujo_dinero_devuelto) else null) { Importe(e.importe) } }
+            }.toTypedArray(),
         )
     }
     if (rio.gastos.isNotEmpty()) {
@@ -172,7 +174,10 @@ private fun FilaGasto(gasto: Rio.Gasto, porcentaje: Int, finance: FinanceModel, 
         LeadIcon(iconoCategoria(gasto.categoriaId?.let(finance::category)), t.relleno, t.texto, 36.dp)
         Column(Modifier.weight(1f)) {
             Text(gasto.nombre, style = StmType.cuerpo, color = t.texto)
-            Text(stringResource(R.string.flujo_del_gasto, porcentaje), style = StmType.detalle, color = t.texto2)
+            Text(
+                stringResource(if (gasto.devuelto) R.string.flujo_ingreso_devuelto_del_gasto else R.string.flujo_del_gasto, porcentaje),
+                style = StmType.detalle, color = t.texto2,
+            )
         }
         Importe(-gasto.importe)
         StmIcon(Iconos.chevronRight, t.texto2, size = 18.dp)
