@@ -392,4 +392,29 @@ class ColoresTest {
         assertEquals("chicle", cuenta.guardadas["ana"])
         assertFalse(almacen.pendiente("ana"))
     }
+
+    /** Ana elige dos veces con la primera escritura en vuelo y sale: la segunda no se escribe con la sesión de Luis. */
+    @Test
+    fun unaEscrituraEnVueloNoSigueConLaSesionDeOtro() = runBlocking {
+        val colores = modelo().cargada()
+        val puerta = CompletableDeferred<Unit>().also {
+            cuenta.puertaEscritura = it
+            cuenta.puertaSoloPara = "ana"
+        }
+        colores.elige(Pareja.Chicle)
+        yield()
+        colores.elige(Pareja.Original)
+        colores.alSalir()
+        cuenta.usuario = "luis"
+        colores.carga("luis")
+        puerta.complete(Unit)
+        colores.espera()
+
+        assertNull("lo de Ana, en la fila de Luis", cuenta.guardadas["luis"])
+        assertTrue("sube cuando vuelva Ana", almacen.pendiente("ana"))
+        colores.alSalir()
+        cuenta.usuario = "ana"
+        colores.cargada()
+        assertEquals("original", cuenta.guardadas["ana"])
+    }
 }

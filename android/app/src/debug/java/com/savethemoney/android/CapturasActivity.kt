@@ -65,6 +65,7 @@ import com.savethemoney.android.ui.Session
 import com.savethemoney.android.ui.parejaDe
 import com.savethemoney.android.ui.screens.SCREEN_COUNT
 import com.savethemoney.android.ui.screens.ScreenFor
+import com.savethemoney.android.ui.theme.Pareja
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmTheme
 import kotlinx.coroutines.CoroutineScope
@@ -98,8 +99,8 @@ class CapturasActivity : ComponentActivity() {
         }
         iaCapturas = intent.getStringExtra("ia")
         if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
-        // --es pareja chicle: la pantalla con esa pareja de colores (ORC-529).
-        val pareja = parejaDe(intent.getStringExtra("pareja"))
+        // --es pareja chicle: la pantalla con esa pareja de colores (ORC-529), elegida como la elegiría Ana.
+        parejaCapturas = parejaDe(intent.getStringExtra("pareja"))
         setContent {
             val dark = isSystemInDarkTheme()
             SideEffect {
@@ -108,7 +109,7 @@ class CapturasActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            StmTheme(dark, pareja) {
+            StmTheme(dark, sesionCapturas.colores.pareja) {
                 CompositionLocalProvider(LocalSession provides sesionCapturas) { Capturas(pantalla) }
             }
         }
@@ -116,7 +117,8 @@ class CapturasActivity : ComponentActivity() {
 }
 
 /** Pantalla que pide el extra de capturas, o nulo si el gancho no va compilado (-Pentrega) o el número no existe. */
-internal fun capturaPedida(habilitado: Boolean, extra: Int): Int? = extra.takeIf { habilitado && (it in 1..SCREEN_COUNT || it == Route.ClaveIa.screen) }
+internal fun capturaPedida(habilitado: Boolean, extra: Int): Int? =
+    extra.takeIf { habilitado && (it in 1..SCREEN_COUNT || it in setOf(Route.ClaveIa.screen, Route.Apariencia.screen, Route.Colores.screen)) }
 
 /** Día que muestra el diseño. */
 internal val CAPTURE_DAY: LocalDate = LocalDate.of(2026, 11, 5)
@@ -131,6 +133,9 @@ internal fun sesionDeMuestra() = Session(
 
 /** Con `--ez claveReal true`, la clave se guarda cifrada como en la app (para ver que se borra al salir). */
 private var claveCapturas: ClaveIa? = null
+
+/** La pareja de colores que pidió `--es pareja`. */
+private var parejaCapturas = Pareja.Original
 
 /** Girar recrea la actividad: lo de muestra se prepara una vez por proceso, como la sesión. */
 private var preparada = false
@@ -147,6 +152,7 @@ private fun Capturas(pantalla: Int) {
         preparada = true
         seedSample(session)
         session.start()
+        session.colores.elige(parejaCapturas)
         session.finance?.let { prepararIa(session, it, pantalla) }
         nav = Nav(session.finance?.let { prepararPantalla(it, pantalla) } ?: rutaSinArgumentos(pantalla))
     }
