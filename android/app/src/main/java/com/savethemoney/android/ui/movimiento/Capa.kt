@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -107,8 +108,23 @@ internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Floa
     val sinGuardar = LocalSinGuardar.current
     val capa = remember { Capa(scope, ultimo, salida, sinGuardar) }
     LaunchedEffect(capa) { capa.entra() }
+    DisposableEffect(capa) {
+        Capas.abiertas++
+        onDispose { Capas.abiertas-- }
+    }
     return capa
 }
+
+/** Cuántas hojas y diálogos hay abiertos, contando los que se están yendo. Lo mira el menú para saber si una opción abrió algo. */
+internal object Capas {
+    var abiertas by mutableIntStateOf(0)
+}
+
+/**
+ * Si, al cerrarse un menú, el foco vuelve a su botón: solo con TalkBack o el teclado ([conFoco]) y si no queda encima nada abierto
+ * desde el menú (hay tantas capas como al abrirlo). Si una opción abrió una hoja o un diálogo, se espera a que se cierre.
+ */
+internal fun vuelveAlBoton(conFoco: Boolean, capasAlAbrir: Int, capasAhora: Int): Boolean = conFoco && capasAhora <= capasAlAbrir
 
 /** La hoja o el diálogo en que se está. */
 internal val LocalCapa = staticCompositionLocalOf<Capa?> { null }

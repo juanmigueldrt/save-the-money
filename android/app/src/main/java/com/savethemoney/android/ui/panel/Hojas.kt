@@ -127,6 +127,7 @@ import com.savethemoney.android.ui.components.vuelve
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.leido
+import com.savethemoney.android.ui.movimiento.Capas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -149,6 +150,7 @@ import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
@@ -394,8 +396,10 @@ fun Menu(
     val tinta = remember { Animatable(0f) }
     val escala = remember { Animatable(MENU_CERRADO) }
     var puesto by remember { mutableStateOf(false) }
+    var capasAlAbrir by remember { mutableIntStateOf(0) }
     LaunchedEffect(expanded) {
         if (expanded) {
+            if (!puesto) capasAlAbrir = Capas.abiertas
             puesto = true
             launch { escala.recorre(1f, Movimiento.rapido()) }
             tinta.funde(1f, Movimiento.rapido())
@@ -404,8 +408,10 @@ fun Menu(
             tinta.funde(0f, Movimiento.toque())
             escala.snapTo(MENU_CERRADO)
             puesto = false
-            // Ya sin el menú y con la pantalla otra vez legible, la lectura vuelve al botón.
+            // Ya sin el menú y con la pantalla otra vez legible, la lectura vuelve al botón. Si la opción abrió una hoja o un diálogo,
+            // no se le quita el foco: vuelve al botón cuando se cierre, si sigue en pantalla.
             if (estaba && conFoco()) {
+                snapshotFlow { Capas.abiertas }.first { vuelveAlBoton(true, capasAlAbrir, it) }
                 withFrameNanos {}
                 runCatching { boton.requestFocus() }
             }
