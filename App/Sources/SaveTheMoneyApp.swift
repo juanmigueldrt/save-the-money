@@ -35,7 +35,7 @@ struct SaveTheMoneyApp: App {
         WindowGroup {
             AppRootView()
                 .environment(session)
-                // El tinte pinta también el texto de los botones del sistema, y el naranja nunca es texto.
+                // El tinte pinta también el texto de los botones del sistema, y el acento nunca es texto.
                 .tint(Palette.texto)
                 // La app está en español: fechas, meses de los gráficos y selectores, aunque el dispositivo no lo esté.
                 .environment(\.locale, AppRegion.locale)

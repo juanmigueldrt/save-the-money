@@ -328,13 +328,12 @@ struct Sidebar: View {
         }
     }
 
+    /// El nombre dibujado, sin el icono al lado (guía de marca).
     private var brand: some View {
-        HStack(spacing: Spacing.s8) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
-            Text(verbatim: "Save the Money").textStyle(.cabecera).foregroundStyle(Palette.texto)
-        }
-        .padding(.horizontal, Spacing.s12)
-        .padding(.vertical, Spacing.s8)
+        Logotipo()
+            .frame(minHeight: 28, alignment: .leading)
+            .padding(.horizontal, Spacing.s12)
+            .padding(.vertical, Spacing.s8)
     }
 
     private func row(_ section: AppSection) -> some View {

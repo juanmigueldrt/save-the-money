@@ -1,8 +1,26 @@
 import SwiftUI
 import STMUI
 
+/// «Save the Money» en una línea, como dibujo: el nombre ya no se escribe ni lleva el icono al lado. Sale del catálogo
+/// (`Logotipo`, con su versión para oscuro); la moneda es `moneda` y no cambia con la pareja de colores. Si no cabe, se
+/// encoge: la guía pide al menos 140 de ancho, y con 16 de alto mide 187. VoiceOver lo lee como el nombre de la app.
+struct Logotipo: View {
+    var height: CGFloat = 16
+
+    /// Ancho entre alto del dibujo (1000 × 85,6).
+    static let aspectRatio: CGFloat = 1000 / 85.6
+
+    var body: some View {
+        Image("Logotipo")
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: height * Self.aspectRatio, maxHeight: height)
+            .accessibilityLabel(Text(verbatim: "Save the Money"))
+    }
+}
+
 /// Botón principal del diseño: píldora `acento` maciza de 50 pt a ancho completo, con texto `sobreAcento`
-/// (negro: el blanco sobre el naranja no llega a AA). Sin sombra en reposo.
+/// (blanco). Sin sombra en reposo.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
@@ -38,7 +56,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Botón de texto del diseño: subrayado y en `texto`. Nunca naranja: el texto naranja es gasto, y nada más.
+/// Botón de texto del diseño: subrayado y en `texto`. Nunca de color: el texto de color es gasto, y nada más.
 struct TextButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -161,7 +179,7 @@ struct LabeledField<Field: View>: View {
     }
 }
 
-/// Mensaje de error bajo un formulario: en `error` y siempre con icono, porque el rojo queda cerca del naranja.
+/// Mensaje de error bajo un formulario: en `error` y siempre con icono, porque el rojo queda cerca del frambuesa del gasto.
 struct ErrorText: View {
     let message: String?
 

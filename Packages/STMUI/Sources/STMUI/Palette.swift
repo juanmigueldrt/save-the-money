@@ -7,7 +7,7 @@ import UIKit
 import AppKit
 #endif
 
-/// Colores del diseño (naranja, negro y lima), con sus nombres. La interfaz usa solo estos tokens, que cambian con
+/// Colores del diseño (azul, lima y negro), con sus nombres. La interfaz usa solo estos tokens, que cambian con
 /// los cuatro temas: claro, oscuro y sus versiones de más contraste (Ajustes > Accesibilidad > Aumentar contraste).
 public enum Palette {
     // MARK: Fondos
@@ -48,7 +48,7 @@ public enum Palette {
     public static let acentoFuerte = Color(\.acentoFuerte)
     /// Fondo de avisos de vencimiento y de destino al arrastrar.
     public static let acentoSuave = Color(\.acentoSuave)
-    /// Texto e iconos sobre acento (decisión del dueño).
+    /// Texto e iconos sobre acento: blanco.
     public static let sobreAcento = Color(\.sobreAcento)
 
     // MARK: Dinero y estado (siempre con signo o símbolo, nunca solo color)
@@ -61,7 +61,7 @@ public enum Palette {
     public static let ingreso = Color(\.ingreso)
     /// Cifras de ingreso sobre la tarjeta de contraste.
     public static let ingresoContraste = Color(\.ingresoContraste)
-    /// La única lima: pagado, metas, juntas, asistente y mancha de los iconos.
+    /// Color de apoyo: pagado, metas, juntas, asistente y mancha de los iconos.
     public static let lima = Color(\.lima)
     /// Lima al pasar el cursor o al pulsar.
     public static let limaFuerte = Color(\.limaFuerte)
@@ -71,6 +71,8 @@ public enum Palette {
     public static let iconoReservaContraste = Color(\.iconoReservaContraste)
     /// Texto e iconos sobre lima.
     public static let sobreLima = Color(\.sobreLima)
+    /// La moneda del logotipo; no cambia con la pareja de colores.
+    public static let moneda = Color(\.moneda)
     /// Error y vencido, siempre con icono y palabra.
     public static let error = Color(\.error)
     /// Fondo de error y vencido.
@@ -108,7 +110,7 @@ public enum Palette {
     public static let accent = acento
     /// Texto y símbolos sobre `accent`: `sobreAcento`.
     public static let onAccent = sobreAcento
-    /// El acento como texto ya no existe (texto naranja es gasto, y nada más): `texto`.
+    /// El acento como texto ya no existe (texto de color es gasto, y nada más): `texto`.
     public static let accentText = texto
     /// Relleno de ingreso en gráficos: `ingreso`.
     public static let positive = ingreso
@@ -147,6 +149,7 @@ struct Tokens {
     var iconoReserva: UInt32
     var iconoReservaContraste: UInt32
     var sobreLima: UInt32
+    var moneda: UInt32
     var error: UInt32
     var errorSuave: UInt32
     var foco: UInt32
@@ -166,12 +169,12 @@ struct Tokens {
         texto2: 0xFF5F5F5F,
         borde: 0xFFE0E0E0,
         bordeControl: 0xFF767676,
-        acento: 0xFFFF5933,
-        acentoFuerte: 0xFFF04A24,
-        acentoSuave: 0xFFFFE6DD,
-        sobreAcento: 0xFF000000,
-        gasto: 0xFFBF3510,
-        gastoContraste: 0xFFFF7A5A,
+        acento: 0xFF0B60FE,
+        acentoFuerte: 0xFF004FDF,
+        acentoSuave: 0xFFE1ECFF,
+        sobreAcento: 0xFFFFFFFF,
+        gasto: 0xFFC50263,
+        gastoContraste: 0xFFFE82A8,
         ingreso: 0xFF0B7A34,
         ingresoContraste: 0xFF34D64C,
         lima: 0xFFB4F03C,
@@ -179,6 +182,7 @@ struct Tokens {
         iconoReserva: 0x001E1E1E,
         iconoReservaContraste: 0xFF1E1E1E,
         sobreLima: 0xFF000000,
+        moneda: 0xFF0B60FE,
         error: 0xFFB3151B,
         errorSuave: 0xFFFBE3E4,
         foco: 0xFF1A5FD0,
@@ -199,12 +203,12 @@ struct Tokens {
         texto2: 0xFFAAAAAA,
         borde: 0xFF383838,
         bordeControl: 0xFF8C8C8C,
-        acento: 0xFFFF5933,
-        acentoFuerte: 0xFFFF7A5A,
-        acentoSuave: 0xFF43231A,
-        sobreAcento: 0xFF000000,
-        gasto: 0xFFFF7A5A,
-        gastoContraste: 0xFFBF3510,
+        acento: 0xFF0B60FE,
+        acentoFuerte: 0xFF004FDF,
+        acentoSuave: 0xFF132B5A,
+        sobreAcento: 0xFFFFFFFF,
+        gasto: 0xFFFE82A8,
+        gastoContraste: 0xFFC50263,
         ingreso: 0xFF34D64C,
         ingresoContraste: 0xFF0B7A34,
         lima: 0xFFB4F03C,
@@ -212,6 +216,7 @@ struct Tokens {
         iconoReserva: 0xFF1E1E1E,
         iconoReservaContraste: 0x00FFFFFF,
         sobreLima: 0xFF000000,
+        moneda: 0xFFB4F03C,
         error: 0xFFFF8A8A,
         errorSuave: 0xFF432022,
         foco: 0xFF7FB0FF,

@@ -189,7 +189,7 @@ public extension View {
     }
 }
 
-/// Etiqueta corta en mayúsculas sobre un título, en `texto2`: el naranja nunca es texto.
+/// Etiqueta corta en mayúsculas sobre un título, en `texto2`: el acento nunca es texto.
 public struct Eyebrow: View {
     let text: String
 

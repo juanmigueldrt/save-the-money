@@ -106,7 +106,7 @@ struct WidgetAccess: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        // Al arrastrarla manda el borde naranja.
+        // Al arrastrarla manda el borde de acento.
         let isFocused = focused == actions.widget.id && !isLifted
         accessible(content)
             .contextMenu { if canEdit { WidgetMenu(actions: actions) } }

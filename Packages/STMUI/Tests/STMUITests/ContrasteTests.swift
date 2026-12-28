@@ -73,9 +73,27 @@ final class ContrasteTests: XCTestCase {
             "bordeControl/fondo": (\.bordeControl, \.fondo),
             "acento/superficie": (\.acento, \.superficie),
             "acento/contraste": (\.acento, \.contraste),
+            "moneda/superficie": (\.moneda, \.superficie),
+            "moneda/fondo": (\.moneda, \.fondo),
             "foco/fondo": (\.foco, \.fondo),
             "foco/superficie": (\.foco, \.superficie)
         ])
+    }
+
+    /// La marca del 28 de diciembre de 2026 (tabla «Color» de `TOKENS.md`): azul en vez de naranja, blanco sobre el acento,
+    /// gasto en frambuesa y la moneda del logotipo, azul en claro y lima en oscuro.
+    func testLaMarcaEsLaDelDiseno() {
+        let marca: [Token: (claro: UInt32, oscuro: UInt32)] = [
+            \.acento: (0xFF0B60FE, 0xFF0B60FE), \.acentoFuerte: (0xFF004FDF, 0xFF004FDF),
+            \.acentoSuave: (0xFFE1ECFF, 0xFF132B5A), \.sobreAcento: (0xFFFFFFFF, 0xFFFFFFFF),
+            \.gasto: (0xFFC50263, 0xFFFE82A8), \.gastoContraste: (0xFFFE82A8, 0xFFC50263),
+            \.lima: (0xFFB4F03C, 0xFFB4F03C), \.limaFuerte: (0xFF9FDB24, 0xFFC9F76C),
+            \.moneda: (0xFF0B60FE, 0xFFB4F03C)
+        ]
+        for (token, (claro, oscuro)) in marca {
+            XCTAssertEqual(Tokens.claro[keyPath: token], claro, "\(token) claro")
+            XCTAssertEqual(Tokens.oscuro[keyPath: token], oscuro, "\(token) oscuro")
+        }
     }
 
     /// El diseño no trae los temas de más contraste: salen de sus colores, un paso más fuertes, y el paso tiene que notarse.
@@ -130,7 +148,7 @@ final class ContrasteTests: XCTestCase {
             (Palette.ingreso, \.ingreso), (Palette.ingresoContraste, \.ingresoContraste),
             (Palette.lima, \.lima), (Palette.limaFuerte, \.limaFuerte),
             (Palette.iconoReserva, \.iconoReserva), (Palette.iconoReservaContraste, \.iconoReservaContraste),
-            (Palette.sobreLima, \.sobreLima), (Palette.error, \.error),
+            (Palette.sobreLima, \.sobreLima), (Palette.moneda, \.moneda), (Palette.error, \.error),
             (Palette.errorSuave, \.errorSuave), (Palette.foco, \.foco),
             (Palette.velo, \.velo), (Palette.sombraFuerte, \.sombraFuerte)
         ]
@@ -170,8 +188,8 @@ final class ContrasteTests: XCTestCase {
         }
     }
 
-    /// Texto naranja es gasto, y nada más: ningún nombre anterior de texto acaba en `acento` ni en `gasto`.
-    func testNingunPuenteDeTextoEsNaranja() {
+    /// Texto de color es gasto, y nada más: ningún nombre anterior de texto acaba en `acento` ni en `gasto`.
+    func testNingunPuenteDeTextoEsDeColor() {
         let textos = [Palette.label, Palette.labelSecondary, Palette.labelTertiary, Palette.accentText,
                       Palette.positiveText, Palette.negativeText]
         for tema in temas {

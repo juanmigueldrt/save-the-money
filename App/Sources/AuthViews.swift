@@ -13,9 +13,7 @@ struct AuthFlowView: View {
             ScrollView {
                 VStack(spacing: Spacing.s32) {
                     VStack(spacing: Spacing.s8) {
-                        Text("Save the Money")
-                            .titleFont(.largeTitle)
-                            .foregroundStyle(Palette.label)
+                        Logotipo(height: 24)
                         Text(showingSignUp ? "Crea tu cuenta para empezar." : "Tu dinero, claro.")
                             .font(Typography.body)
                             .foregroundStyle(Palette.labelSecondary)
