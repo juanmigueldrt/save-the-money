@@ -43,6 +43,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -339,7 +340,7 @@ private fun FilaPrestado(prestamo: Loan, hoy: LocalDate, onClick: () -> Unit) {
     val importe = @Composable {
         // Lo devuelto ya no entra ni sale: va sin signo ni color.
         val sitio = Modifier.sitioDelDinero(Cifras.prestamo(prestamo.id))
-        if (prestamo.isSettled) Text(Money.format(prestamo.amountMinor), sitio, style = StmType.cuerpoFuerte, color = t.texto) else Importe(prestamo.signedAmount, sitio)
+        if (prestamo.isSettled) ImporteSuelto(Money.escrito(prestamo.amountMinor), StmType.cuerpoFuerte, t.texto, sitio) else Importe(prestamo.signedAmount, sitio)
     }
     Column(Modifier.fillMaxWidth().tap(StmShapes.interior, onClick = onClick).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

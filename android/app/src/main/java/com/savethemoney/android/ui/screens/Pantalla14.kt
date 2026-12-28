@@ -31,6 +31,7 @@ import com.savethemoney.android.data.BudgetGroup
 import com.savethemoney.android.data.BudgetReport
 import com.savethemoney.android.data.BudgetTemplate
 import com.savethemoney.android.data.FlexBudget
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.BudgetModel
 import com.savethemoney.android.ui.FinanceModel
@@ -48,6 +49,7 @@ import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Segmented
@@ -61,7 +63,6 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.haLlegadoA
@@ -156,7 +157,7 @@ private fun Contenido(budgets: BudgetModel, finance: FinanceModel, nav: Nav) {
     if (report.uncategorized > 0) {
         StmCard(onClick = { nav.go(Route.Movimientos) }) {
             FilaDato(stringResource(R.string.presupuesto_gastos_sin_categoria), stringResource(R.string.presupuesto_ponles_categoria_en_movimientos), 0.dp) {
-                Text(Money.format(report.uncategorized), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                ImporteSuelto(Money.escrito(report.uncategorized), StmType.cuerpoFuerte, Stm.tokens.texto)
             }
         }
     }
@@ -202,27 +203,29 @@ private fun LineaGasto(
     val sePasa = limite != null && gastado > limite
     val pasado = sePasa && medida.haLlegadoA()
     val color by recuerdaColor(if (pasado) t.error else t.texto)
-    val cuanto = if (limite == null) Money.format(gastado) else stringResource(R.string.presupuesto_de_2, Money.format(gastado, symbol = false), Money.format(limite))
+    // «80 de 120,00 €» es un importe suelto: los euros en negrita y lo demás en normal.
+    val cuanto = if (limite == null) Money.escrito(gastado) else ImporteEscrito.conPlantilla(stringResource(R.string.presupuesto_de_2), Money.escrito(gastado, symbol = false), Money.escrito(limite))
     val grande = letraGrande()
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
-                if (grande) CifraQueRueda(cuanto, StmType.detalleFuerte, color, clave = clave)
+                if (grande) ImporteSuelto(cuanto, StmType.detalleFuerte, color, rueda = true, clave = clave)
             }
-            if (!grande) CifraQueRueda(cuanto, StmType.detalleFuerte, color, clave = clave)
+            if (!grande) ImporteSuelto(cuanto, StmType.detalleFuerte, color, rueda = true, clave = clave)
         }
         if (limite != null) {
+            // El porcentaje y «12,00 € por encima», sueltos: en Outfit, con los euros en negrita.
             val detalle = listOfNotNull(
-                if (limite > 0 && !fuerte) "${gastado.coerceAtLeast(0) * 100 / limite}\u00A0%" else null,
-                if (pasado) stringResource(R.string.presupuesto_por_encima, Money.format(gastado - limite)) else null,
-            ).joinToString(" · ")
+                if (limite > 0 && !fuerte) ImporteEscrito.texto("${gastado.coerceAtLeast(0) * 100 / limite}\u00A0%") else null,
+                if (pasado) ImporteEscrito.conPlantilla(stringResource(R.string.presupuesto_por_encima), Money.escrito(gastado - limite)) else null,
+            ).reduceOrNull { a, b -> a + ImporteEscrito.texto(" · ") + b }
             // Juntas: el hueco del detalle se abre con su separación.
             Column {
                 Progress(parte, color = if (sePasa) t.error else t.lima, entrada = entrada, orden = orden, medida = medida)
-                SeAbre(detalle.takeIf { it.isNotEmpty() }) {
-                    CifraQueRueda(it, StmType.detalle, if (pasado) t.error else t.texto2, Modifier.padding(top = 6.dp).seFunde(pasado))
+                SeAbre(detalle) {
+                    ImporteSuelto(it, StmType.detalle, if (pasado) t.error else t.texto2, Modifier.padding(top = 6.dp).seFunde(pasado), rueda = true)
                 }
             }
         }
@@ -244,15 +247,15 @@ private fun Cifras(budgets: BudgetModel, report: BudgetReport, finance: FinanceM
     Grupo(
         stringResource(R.string.presupuesto_tus_cifras),
         // Con ingresos previstos, los de verdad se dicen aparte.
-        if (!previstos) null else ({ FilaDato(stringResource(R.string.presupuesto_ingresos_del_periodo), Money.format(report.income)) }),
-        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.format(report.base)) },
+        if (!previstos) null else ({ FilaDato(stringResource(R.string.presupuesto_ingresos_del_periodo), Money.escrito(report.income)) }),
+        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.escrito(report.base)) },
         { FilaDato(stringResource(R.string.editar_presupuesto_gastado)) { Importe(-report.totalSpent) } },
-        { FilaDato(stringResource(if (queda < 0) R.string.editar_presupuesto_gastado_de_mas else R.string.presupuesto_te_queda), Money.format(abs(queda))) },
+        { FilaDato(stringResource(if (queda < 0) R.string.editar_presupuesto_gastado_de_mas else R.string.presupuesto_te_queda), Money.escrito(abs(queda))) },
         if (!conPresupuesto) null else ({
             val libre = insights.unbudgeted
-            FilaDato(stringResource(if (libre < 0) R.string.presupuesto_limites_por_encima_de_lo_previsto else R.string.presupuesto_queda_por_presupuestar), Money.format(abs(libre)))
+            FilaDato(stringResource(if (libre < 0) R.string.presupuesto_limites_por_encima_de_lo_previsto else R.string.presupuesto_queda_por_presupuestar), Money.escrito(abs(libre)))
         }),
-        if (!conPresupuesto || !budgets.isCurrentPeriod) null else ({ FilaDato(stringResource(R.string.presupuesto_al_ritmo_de_hoy_gastaras), Money.format(insights.projectedSpent)) }),
+        if (!conPresupuesto || !budgets.isCurrentPeriod) null else ({ FilaDato(stringResource(R.string.presupuesto_al_ritmo_de_hoy_gastaras), Money.escrito(insights.projectedSpent)) }),
     )
 }
 
@@ -267,7 +270,7 @@ private fun Flexible(flex: FlexBudget, previstos: Boolean) {
     StmCard {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (pasado) R.string.presupuesto_gastado_de_mas_en_lo_flexible else R.string.presupuesto_te_queda_para_lo_flexible), style = StmType.detalle, color = t.texto2)
-            Text(Money.format(abs(flex.remaining)), style = StmType.cifraGrande, color = if (pasado) t.error else t.texto)
+            ImporteSuelto(Money.escrito(abs(flex.remaining)), StmType.cifraGrande, if (pasado) t.error else t.texto)
             Progress(
                 if (flex.flexible > 0) (flex.flexibleSpent.toDouble() / flex.flexible).coerceIn(0.0, 1.0).toFloat() else if (flex.flexibleSpent > 0) 1f else 0f,
                 color = if (pasado) t.error else t.lima, entrada = recuerdaEntrada("presupuesto.flexible"),
@@ -277,10 +280,10 @@ private fun Flexible(flex: FlexBudget, previstos: Boolean) {
     }
     Grupo(
         stringResource(R.string.presupuesto_de_donde_sale),
-        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.format(flex.income)) },
-        { FilaDato(stringResource(R.string.pagos_fijos_pagos_fijos), Money.format(flex.fixed), stringResource(R.string.presupuesto_gastados_en_sus_categorias, Money.format(flex.fixedSpent))) },
-        { FilaDato(stringResource(R.string.presupuesto_ahorro_previsto), Money.format(flex.savings)) },
-        { FilaDato(stringResource(R.string.presupuesto_para_lo_flexible), Money.format(flex.flexible)) },
+        { FilaDato(stringResource(if (previstos) R.string.editar_presupuesto_ingresos_previstos else R.string.presupuesto_ingresos_del_periodo), Money.escrito(flex.income)) },
+        { FilaDato(stringResource(R.string.pagos_fijos_pagos_fijos), Money.escrito(flex.fixed), stringResource(R.string.presupuesto_gastados_en_sus_categorias, Money.format(flex.fixedSpent))) },
+        { FilaDato(stringResource(R.string.presupuesto_ahorro_previsto), Money.escrito(flex.savings)) },
+        { FilaDato(stringResource(R.string.presupuesto_para_lo_flexible), Money.escrito(flex.flexible)) },
         { FilaDato(stringResource(R.string.presupuesto_gastado_en_lo_flexible)) { Importe(-flex.flexibleSpent) } },
     )
     Ayuda(stringResource(R.string.presupuesto_lo_flexible_es))

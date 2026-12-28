@@ -2,6 +2,7 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,9 @@ import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.noVale
 import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import com.savethemoney.android.ui.trasladoDeOperacion
 import java.math.BigDecimal
 import java.util.UUID
@@ -113,11 +117,14 @@ fun Pantalla67(nav: Nav, holdingId: String) {
             Grupo(
                 null,
                 {
-                    if (porCantidad) FilaDato(stringResource(R.string.comun_importe), calculo?.let { Money.format(it.amount) } ?: "—")
-                    else FilaDato(stringResource(R.string.activo_participaciones), calculo?.let { InvestmentText.shownQuantity(it.quantity) } ?: "—", stringResource(R.string.activo_a_precio, InvestmentText.price(h.price, h.currency)))
+                    if (porCantidad) FilaImporte(stringResource(R.string.comun_importe), calculo?.amount)
+                    else FilaDato(stringResource(R.string.activo_participaciones), stringResource(R.string.activo_a_precio, InvestmentText.price(h.price, h.currency))) {
+                        // Las participaciones son una cifra suelta que no es dinero.
+                        Text(calculo?.let { InvestmentText.shownQuantity(it.quantity) } ?: "—", style = StmType.cuerpoFuerte.numeros, color = Stm.tokens.texto)
+                    }
                 },
-                { FilaDato(stringResource(R.string.activo_comision), calculo?.let { Money.format(it.fee) } ?: "—") },
-                { FilaDato(stringResource(R.string.activo_total), calculo?.let { Money.format(it.total) } ?: "—") },
+                { FilaImporte(stringResource(R.string.activo_comision), calculo?.fee) },
+                { FilaImporte(stringResource(R.string.activo_total), calculo?.total) },
             )
             Grupo(
                 null,
@@ -130,3 +137,8 @@ fun Pantalla67(nav: Nav, holdingId: String) {
     }
     if (eligeFecha) SelectorFecha(fecha, { if (!it.isAfter(hoy)) fecha = it }) { eligeFecha = false }
 }
+
+/** Un importe suelto o, mientras no se puede calcular, «—». */
+@Composable
+private fun FilaImporte(nombre: String, importe: Long?) =
+    if (importe == null) FilaDato(nombre, "—") else FilaDato(nombre, Money.escrito(importe))

@@ -41,15 +41,23 @@ object Brand {
     val paper = Color(0xFFFFFFFF)
 }
 
-private val Inter = FontFamily(
-    listOf(400, 500, 600).map {
-        Font(R.font.inter, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
-    },
+/**
+ * Una letra variable con los pesos que pide el diseño. Cada peso sale del mismo archivo con su `wght`: así funciona desde la API 26,
+ * y la app pide la 28.
+ */
+private fun variable(archivo: Int, pesos: List<Int>) = FontFamily(
+    pesos.map { Font(archivo, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
 )
+
+/** Los textos. */
+private val Figtree = variable(R.font.figtree, listOf(400, 500, 600))
+
+/** Las cifras sueltas y los importes ([numeros], [StmImporte]). */
+internal val Outfit = variable(R.font.outfit, listOf(400, 500, 600, 700))
 
 /** [spacing] en tanto por ciento del tamaño, como en el diseño. */
 private fun style(weight: Int, size: Int, line: Int, spacing: Double = 0.0) = TextStyle(
-    fontFamily = Inter,
+    fontFamily = Figtree,
     fontWeight = FontWeight(weight),
     fontSize = size.sp,
     lineHeight = line.sp,
@@ -59,7 +67,10 @@ private fun style(weight: Int, size: Int, line: Int, spacing: Double = 0.0) = Te
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-/** Estilos de texto del diseño: Inter, siempre con cifras tabulares. */
+/**
+ * Estilos de texto del diseño: Figtree, siempre con cifras tabulares. Cada uno tiene su variante de cifras sueltas ([numeros]) y
+ * los importes sueltos van con [StmImporte] (`ui/components/ImporteSuelto.kt`).
+ */
 object StmType {
     /** Total de una pantalla. */
     val cifraEnorme = style(600, 48, 52, -3.0)
@@ -115,6 +126,18 @@ object StmType {
     val labelLarge = cuerpoFuerte
     val labelMedium = micro
     val labelSmall = micro
+}
+
+/**
+ * Una cifra suelta que no es dinero (porcentaje, día del calendario, contador): Outfit, con el peso del estilo. También lo que se
+ * escribe en un campo de importe.
+ */
+val TextStyle.numeros: TextStyle get() = copy(fontFamily = Outfit)
+
+/** Los dos pesos de un importe suelto, sea cual sea el estilo: el signo y la parte entera, y lo demás. */
+object StmImporte {
+    val fuerte = FontWeight(700)
+    val normal = FontWeight(400)
 }
 
 /** Radios del diseño. */

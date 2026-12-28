@@ -35,7 +35,10 @@ internal fun normalizar(valores: List<Long>): List<Float> {
     return valores.map { if (max == min) 0.5f else (it - min).toFloat() / (max - min) }
 }
 
-internal fun euros(minor: Long, signed: Boolean = false) = Money.format(minor, decimals = minor % 100 != 0L, signed = signed)
+internal fun euros(minor: Long, signed: Boolean = false) = eurosEscritos(minor, signed).texto
+
+/** [euros] por trozos, para pintarlo suelto. */
+internal fun eurosEscritos(minor: Long, signed: Boolean = false) = Money.escrito(minor, decimals = minor % 100 != 0L, signed = signed)
 
 // ───────────────────────── Piezas privadas ─────────────────────────
 

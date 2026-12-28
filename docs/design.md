@@ -1,6 +1,6 @@
 # Diseño y accesibilidad
 
-Hay un rediseño en curso: azul, lima y negro, con Inter y dibujos a mano alzada. El naranja se quitó el 28 de diciembre de 2026 y cada persona elige su pareja de colores (ORC-529). La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; la marca nueva (azul, logotipo dibujado e icono con degradado) solo en Android, y en Apple sigue pendiente (ORC-493); las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
+Hay un rediseño en curso: azul, lima y negro, con Figtree y Outfit (Inter en Apple hasta ORC-493) y dibujos a mano alzada. El naranja se quitó el 28 de diciembre de 2026 y cada persona elige su pareja de colores (ORC-529). La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; la marca nueva (azul, logotipo dibujado e icono con degradado) solo en Android, y en Apple sigue pendiente (ORC-493); las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
 
 ## Fuentes de verdad
 
@@ -21,7 +21,11 @@ Hay un rediseño en curso: azul, lima y negro, con Inter y dibujos a mano alzada
 ## Reglas
 
 - Usa los tokens semánticos, no colores sueltos.
-- Inter en todo, con cifras tabulares. La licencia va junto a la fuente: en `Fonts/` de STMUI y en `assets/licencias/` de Android.
+- Letra (ORC-530, «Tipografía» en `TOKENS.md`): Figtree en los textos y Outfit en las cifras, siempre con cifras tabulares. En Apple sigue Inter hasta ORC-493. Las licencias van junto a las fuentes: en `Fonts/` de STMUI y en `assets/licencias/` de Android. En Android:
+  - Los estilos de `StmType` son Figtree; `estilo.numeros` es la variante en Outfit para una cifra suelta que no es dinero (porcentaje, día, contador) y para lo que se escribe en un campo de cifras.
+  - Un importe suelto (fila, total, tarjeta) se pinta solo con `ImporteSuelto` (`ui/components/ImporteSuelto.kt`) a partir de `Money.escrito`: el signo y la parte entera en Outfit 700, lo demás en 400, sea cual sea el estilo. El corte sale de los trozos del formato (`ImporteEscrito`), nunca de buscar la coma; la regla está en `testdata/vectors/amount_parts.json`. «X de Y» y «X/mes» se hacen con `ImporteEscrito.conPlantilla`. Un importe dentro de una frase o de un botón va como texto, en Figtree.
+  - Un importe suelto no se parte ni encoge: `AlLadoODebajo` lo baja bajo su nombre si no cabe. Solo encoge en las tarjetas del panel (`Cifra`), que tienen un tamaño fijo.
+  - El PDF y las notificaciones usan la letra del sistema.
 - Claro y oscuro, con sus versiones de más contraste: cuatro temas en Apple y seis en Android. El rediseño solo define claro y oscuro; `palette()` en Android y `Tokens.tema()` en Apple sacan los demás con los mismos colores un paso más fuertes. «Aumentar contraste» de Apple usa el paso alto de Android.
 - El acento es sólo para lo interactivo o lo que vence, y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.

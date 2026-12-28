@@ -21,6 +21,7 @@ import com.savethemoney.android.data.GoalContribution
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
 import com.savethemoney.android.data.HouseholdMember
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
@@ -33,6 +34,7 @@ import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.Fab
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineChart
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
@@ -45,7 +47,6 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.icons.StmIcons
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.alLlegar
@@ -156,9 +157,10 @@ fun Pantalla23(nav: Nav, goalId: String) {
         Spacer(Modifier.height(8.dp))
         Text(if (goal.kind == GoalKind.Savings) stringResource(R.string.metas_ahorrado) else stringResource(R.string.metas_pagado), style = StmType.labelMedium, color = c.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        CifraQueRueda(importe(p.saved), StmType.displaySmall, c.onSurface, Modifier.sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
+        ImporteSuelto(importeEscrito(p.saved), StmType.displaySmall, c.onSurface, Modifier.sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.metas_de_2, importe(goal.targetMinor), p.percent), style = StmType.bodyMedium, color = c.onSurfaceVariant)
+        // «de 1.500 € · 57 %» es un importe suelto: el hueco del importe se deja en la plantilla y se rellena con sus pesos.
+        ImporteSuelto(ImporteEscrito.conPlantilla(stringResource(R.string.metas_de_2, "%1\$s", p.percent), importeEscrito(goal.targetMinor)), StmType.bodyMedium, c.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         Progress(p.fraction, entrada = recuerdaEntrada("meta", cosa = goal.id), clave = "meta:${goal.id}")
         Spacer(Modifier.height(16.dp))

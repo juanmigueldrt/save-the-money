@@ -30,6 +30,7 @@ import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.Goal
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
 import com.savethemoney.android.ui.Action
@@ -46,6 +47,7 @@ import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.FilaTurnos
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -74,6 +76,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 
 /** 22 y 53 Ahorro: las metas y las juntas. [juntas]: por cuál se abre. */
@@ -189,7 +192,7 @@ private fun LlevasAhorrado(metas: List<GoalProgress>) {
     StmCard(color = t.contraste) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.metas_llevas_ahorrado), style = StmType.detalle, color = t.sobreContraste2)
-            CifraQueRueda(Money.format(metas.sumOf { it.saved }), StmType.cifraGrande, t.sobreContraste, clave = "ahorro.total")
+            ImporteSuelto(Money.escrito(metas.sumOf { it.saved }), StmType.cifraGrande, t.sobreContraste, clave = "ahorro.total")
             val alMes = metas.filter { !it.isReached }.sumOf { it.goal.monthlyPlanMinor ?: 0 }
             if (alMes > 0) Text(stringResource(R.string.metas_aportas_al_mes, Money.format(alMes)), style = StmType.detalle, color = t.sobreContraste2)
         }
@@ -199,8 +202,8 @@ private fun LlevasAhorrado(metas: List<GoalProgress>) {
 /** Una meta: icono, nombre, porcentaje, progreso e importes. */
 @Composable
 private fun TarjetaMeta(p: GoalProgress, entrada: Entrada, onClick: () -> Unit) = TarjetaConProgreso(
-    iconoMeta(p.goal), p.goal.trimmedName, resumenMeta(p), p.fraction, p.percent, Money.format(p.saved),
-    stringResource(R.string.metas_de, Money.format(p.goal.targetMinor)), entrada, Cifras.tarjetaDeMeta(p.goal.id), p.isReached, onClick,
+    iconoMeta(p.goal), p.goal.trimmedName, resumenMeta(p), p.fraction, p.percent, Money.escrito(p.saved),
+    ImporteEscrito.conPlantilla(stringResource(R.string.metas_de), Money.escrito(p.goal.targetMinor)), entrada, Cifras.tarjetaDeMeta(p.goal.id), p.isReached, onClick,
 )
 
 @Composable
@@ -209,8 +212,9 @@ private fun TarjetaJunta(p: CircleProgress, entrada: Entrada, onClick: () -> Uni
     val junta = p.circle
     if (junta.kind == CircleKind.Pot) {
         TarjetaConProgreso(
-            iconoJunta(junta), junta.trimmedName, formaYPersonas(junta), p.fraction, p.percent, stringResource(R.string.juntas_tu_parte_cuanto, Money.format(p.put)),
-            stringResource(R.string.metas_de, Money.format(p.target)), entrada, Cifras.tarjetaDeJunta(junta.id), p.isComplete, onClick,
+            iconoJunta(junta), junta.trimmedName, formaYPersonas(junta), p.fraction, p.percent,
+            ImporteEscrito.conPlantilla(stringResource(R.string.juntas_tu_parte_cuanto), Money.escrito(p.put)),
+            ImporteEscrito.conPlantilla(stringResource(R.string.metas_de), Money.escrito(p.target)), entrada, Cifras.tarjetaDeJunta(junta.id), p.isComplete, onClick,
         )
         return
     }
@@ -245,8 +249,8 @@ private fun TarjetaConProgreso(
     detalle: String,
     fraction: Float,
     percent: Int,
-    puesto: String,
-    total: String,
+    puesto: ImporteEscrito,
+    total: ImporteEscrito,
     entrada: Entrada,
     clave: String,
     completa: Boolean,
@@ -259,7 +263,7 @@ private fun TarjetaConProgreso(
     val estabaHecha = remember { hecha }
     val porcentaje = @Composable {
         val texto = stringResource(R.string.panel_por_ciento, percent)
-        if (hecha) SelloConseguido(texto, estrena = !estabaHecha) else CifraQueRueda(texto, StmType.cifra, t.texto, clave = "$clave:parte")
+        if (hecha) SelloConseguido(texto, estrena = !estabaHecha) else CifraQueRueda(texto, StmType.cifra.numeros, t.texto, clave = "$clave:parte")
     }
     StmCard(onClick = onClick) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -274,12 +278,12 @@ private fun TarjetaConProgreso(
             if (letraGrande()) porcentaje()
             Bloques(fraction, entrada = entrada, medida = medida)
             if (letraGrande()) {
-                CifraQueRueda(puesto, StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(clave), clave = clave)
-                Text(total, style = StmType.detalle, color = t.texto2)
+                ImporteSuelto(puesto, StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(clave), clave = clave)
+                ImporteSuelto(total, StmType.detalle, t.texto2)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { CifraQueRueda(puesto, StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(clave), clave = clave) }
-                    Text(total, style = StmType.detalle, color = t.texto2)
+                    Box(Modifier.weight(1f)) { ImporteSuelto(puesto, StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(clave), clave = clave) }
+                    ImporteSuelto(total, StmType.detalle, t.texto2)
                 }
             }
         }

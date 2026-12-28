@@ -130,7 +130,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.zIndex
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Pieza
+import com.savethemoney.android.data.Trozo
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AvisoDeshacer
 import com.savethemoney.android.ui.LocalDeshacer
@@ -167,6 +170,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -768,14 +772,16 @@ fun OutlinedField(
 
 @Composable
 private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboard: KeyboardType, password: Boolean, modifier: Modifier) {
+    // Lo que se escribe en un campo de cifras va en Outfit, en un solo peso: el del estilo (ORC-530).
+    val estilo = if (keyboard == KeyboardType.Decimal || keyboard == KeyboardType.Number) StmType.bodyLarge.numeros else StmType.bodyLarge
     val c = Stm.colors
     if (onValueChange == null) {
-        Text(value, Modifier.seFunde(value), style = StmType.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, Modifier.seFunde(value), style = estilo, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
         val escrito = recuerdaCampo(value)
         BasicTextField(
             escrito.campo, { escrito.escribe(it)?.let(onValueChange) }, modifier.fillMaxWidth(), singleLine = true,
-            textStyle = StmType.bodyLarge.copy(color = c.onSurface),
+            textStyle = estilo.copy(color = c.onSurface),
             cursorBrush = SolidColor(c.primary),
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
             visualTransformation = if (password) PasswordVisualTransformation('•') else VisualTransformation.None,
@@ -945,6 +951,8 @@ fun ListItem(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     trailingText: String? = null,
+    /** El importe suelto del final, en vez de [trailingText]. */
+    trailingImporte: ImporteEscrito? = null,
     trailingColor: Color = Stm.colors.onSurface,
     supportingColor: Color = Stm.colors.onSurfaceVariant,
     supportingLines: Int = 1,
@@ -967,7 +975,12 @@ fun ListItem(
             if (supporting != null) {
                 Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = if (grande) Int.MAX_VALUE else supportingLines, overflow = TextOverflow.Ellipsis)
             }
+            if (trailingImporte != null && grande) ImporteSuelto(trailingImporte, StmType.labelLarge, trailingColor)
             if (trailingText != null && grande) Text(trailingText, style = StmType.labelLarge, color = trailingColor)
+        }
+        if (trailingImporte != null && !grande) {
+            Spacer(Modifier.width(16.dp))
+            ImporteSuelto(trailingImporte, StmType.labelLarge, trailingColor, textAlign = TextAlign.End)
         }
         if (trailingText != null && !grande) {
             Spacer(Modifier.width(16.dp))
@@ -1018,10 +1031,10 @@ fun Importe(
     clave: String? = null,
 ) {
     val t = Stm.tokens
-    val texto = Money.format(minor, decimals = decimals, signed = true)
+    val escrito = Money.escrito(minor, decimals = decimals, signed = true)
     if (neutro || minor == 0L) {
         val color = if (contraste) t.sobreContraste else t.texto
-        if (rueda) CifraQueRueda(texto, style.copy(textAlign = TextAlign.End), color, modifier, clave = clave) else Text(texto, modifier, style = style, color = color, textAlign = TextAlign.End)
+        ImporteSuelto(escrito, style, color, modifier, rueda = rueda, clave = clave, textAlign = TextAlign.End)
         return
     }
     val gasto = minor < 0
@@ -1032,8 +1045,9 @@ fun Importe(
     val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Triangulo(gasto, style, color)
-        val conSigno = if (texto.startsWith(signo)) texto else signo + texto
-        if (rueda) CifraQueRueda(conSigno, style.copy(textAlign = TextAlign.End), color, clave = clave) else Text(conSigno, style = style, color = color, textAlign = TextAlign.End)
+        // Oculto, «••••» no lleva signo: se le pone, que el signo se queda.
+        val conSigno = if (escrito.texto.startsWith(signo)) escrito else ImporteEscrito(listOf(Trozo(Pieza.Signo, signo)) + escrito.trozos)
+        ImporteSuelto(conSigno, style, color, rueda = rueda, clave = clave, textAlign = TextAlign.End)
     }
 }
 

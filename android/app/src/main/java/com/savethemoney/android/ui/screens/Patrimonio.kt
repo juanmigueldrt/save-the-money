@@ -26,11 +26,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Account
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
@@ -41,7 +43,6 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
@@ -123,18 +124,18 @@ internal fun porQueNoSuma(cuenta: Account, finance: FinanceModel): String? = whe
 
 /** Un grupo con su total al lado del título, que rueda al cambiar. [lista], como en [FilasVivas]. */
 @Composable
-internal fun <T : Any> GrupoConTotal(titulo: String, total: String, items: List<T>, id: (T) -> Any, lista: String, fila: @Composable (T) -> Unit) = StmCard(padding = 0.dp) {
+internal fun <T : Any> GrupoConTotal(titulo: String, total: ImporteEscrito, items: List<T>, id: (T) -> Any, lista: String, fila: @Composable (T) -> Unit) = StmCard(padding = 0.dp) {
     val t = Stm.tokens
     val base = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
     if (letraGrande()) {
         Column(base) {
             Text(titulo, style = StmType.cabecera, color = t.texto)
-            CifraQueRueda(total, StmType.cuerpoFuerte, t.texto, clave = lista)
+            ImporteSuelto(total, StmType.cuerpoFuerte, t.texto, rueda = true, clave = lista)
         }
     } else {
         Row(base, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(titulo, Modifier.weight(1f), style = StmType.cabecera, color = t.texto)
-            CifraQueRueda(total, StmType.cuerpoFuerte, t.texto, clave = lista)
+            ImporteSuelto(total, StmType.cuerpoFuerte, t.texto, rueda = true, clave = lista)
         }
     }
     FilasVivas(items, id, lista = lista, separador = { LineaFila() }, fila = fila)
@@ -171,7 +172,8 @@ internal fun FilaConIcono(icono: Icono, nombre: String, detalle: String? = null,
 
 /** La cifra de una fila; [apagada] si no suma. */
 @Composable
-internal fun CifraFila(texto: String, apagada: Boolean = false) = Text(texto, style = StmType.cuerpoFuerte, color = if (apagada) Stm.tokens.texto2 else Stm.tokens.texto)
+internal fun CifraFila(escrito: ImporteEscrito, apagada: Boolean = false) =
+    ImporteSuelto(escrito, StmType.cuerpoFuerte, if (apagada) Stm.tokens.texto2 else Stm.tokens.texto)
 
 /** Los periodos de un gráfico: segmentos o, con la letra grande, uno debajo de otro para que no se corten. */
 @Composable

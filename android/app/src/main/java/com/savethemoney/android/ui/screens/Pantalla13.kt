@@ -131,9 +131,9 @@ fun Pantalla13(nav: Nav, cardId: String?, movementId: String?) {
                 val cuota = CardInstallment.payment(importe, meses, interes)
                 Grupo(
                     stringResource(R.string.aplazar_compra_lo_que_pagaras),
-                    { FilaCifra(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) },
-                    { FilaCifra(stringResource(R.string.aplazar_compra_total), Money.format(cuota * meses)) },
-                    { FilaCifra(stringResource(R.string.aplazar_compra_intereses), Money.format(cuota * meses - importe), stringResource(R.string.tarjeta_tin, tasa(interes))) },
+                    { FilaCifra(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.escrito(cuota)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_total), Money.escrito(cuota * meses)) },
+                    { FilaCifra(stringResource(R.string.aplazar_compra_intereses), Money.escrito(cuota * meses - importe), stringResource(R.string.tarjeta_tin, tasa(interes))) },
                 )
             }
             if (plan == null) {

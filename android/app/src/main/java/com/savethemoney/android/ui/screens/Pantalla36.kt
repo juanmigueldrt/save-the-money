@@ -30,6 +30,7 @@ import com.savethemoney.android.ui.compartir
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.PieAccion
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -43,6 +44,7 @@ import com.savethemoney.android.ui.panel.datosPdfPagos
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -88,33 +90,36 @@ fun Pantalla36(nav: Nav) {
             StmCard {
                 Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.pagos_del_mes_total_de, Fechas.mes(mes.atDay(1))), style = StmType.detalle, color = Stm.tokens.texto2)
-                    Text(Money.format(bills.total), style = StmType.cifraGrande, color = Stm.tokens.texto)
+                    ImporteSuelto(Money.escrito(bills.total), StmType.cifraGrande, Stm.tokens.texto)
                     if (!siguiente) Text(stringResource(R.string.pagos_del_mes_quedan_por_pagar, Money.format(bills.open)), style = StmType.detalle, color = Stm.tokens.texto2)
                 }
             }
             if (bills.lines.isEmpty()) {
                 Ayuda(stringResource(R.string.pagos_del_mes_no_hay_pagos_fijos_este_mes))
             } else {
-                Grupo(null, *bills.lines.map { l -> @Composable { FilaDelPdf(l, if (YearMonth.from(l.due) == mes) "${l.due.dayOfMonth}" else Fechas.cercana(l.due, hoy)) } }.toTypedArray())
+                Grupo(null, *bills.lines.map { l -> @Composable { FilaDelPdf(l, if (YearMonth.from(l.due) == mes) "${l.due.dayOfMonth}" else Fechas.cercana(l.due, hoy), YearMonth.from(l.due) == mes) } }.toTypedArray())
             }
             Ayuda(stringResource(R.string.pagos_del_mes_salen_los_cargos_de_suscripciones))
         }
     }
 }
 
-/** Un cargo, con su [dia] (y el mes, si viene de antes). Con la letra grande, el importe y el estado bajan para no cortar el nombre. */
+/**
+ * Un cargo, con su [dia] (y el mes, si viene de antes). Con la letra grande, el importe y el estado bajan para no cortar el nombre.
+ * [soloNumero]: el día es una cifra suelta, en Outfit.
+ */
 @Composable
-private fun FilaDelPdf(linea: MonthlyBills.Line, dia: String) = Row(
+private fun FilaDelPdf(linea: MonthlyBills.Line, dia: String, soloNumero: Boolean) = Row(
     Modifier.fillMaxWidth().heightIn(min = 68.dp).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp),
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
     val t = Stm.tokens
     val grande = letraGrande()
     val importe = @Composable {
-        Text(Money.format(linea.amount), style = StmType.cuerpoFuerte, color = t.texto)
+        ImporteSuelto(Money.escrito(linea.amount), StmType.cuerpoFuerte, t.texto)
         Etiqueta(linea.status)
     }
-    Text(dia, Modifier.widthIn(min = 24.dp), style = StmType.cuerpoFuerte, color = t.texto2)
+    Text(dia, Modifier.widthIn(min = 24.dp), style = if (soloNumero) StmType.cuerpoFuerte.numeros else StmType.cuerpoFuerte, color = t.texto2)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (grande) 4.dp else 0.dp)) {
         Text(linea.name, style = StmType.cuerpoFuerte, color = t.texto)
         linea.accountName?.let { Text(it, style = StmType.detalle, color = t.texto2) }

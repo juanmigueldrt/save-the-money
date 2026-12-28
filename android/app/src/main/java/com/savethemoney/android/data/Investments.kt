@@ -503,6 +503,13 @@ object InvestmentText {
 
     /** "12,5034 €": de 2 a 4 decimales. */
     fun price(value: BigDecimal, currency: String = Region.CURRENCY) = format(value, "#,##0.00##") + if (currency == "EUR") " €" else " $currency"
+
+    /** [price] por trozos, para pintarlo como importe suelto: los trozos salen de los campos del mismo formato. */
+    fun priceEscrito(value: BigDecimal, currency: String = Region.CURRENCY): ImporteEscrito {
+        val formato = DecimalFormat("#,##0.00##", spain).apply { roundingMode = RoundingMode.HALF_EVEN }
+        val numero = ImporteEscrito.deCampos(formato.formatToCharacterIterator(value))
+        return numero + ImporteEscrito(listOf(Trozo(Pieza.Espacio, " "), Trozo(Pieza.Moneda, if (currency == "EUR") "€" else currency)))
+    }
     /** "12,5" participaciones, hasta 6 decimales. */
     fun quantity(value: BigDecimal) = format(value, "#,##0.######")
     /**

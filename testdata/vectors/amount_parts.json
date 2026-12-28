@@ -1,0 +1,553 @@
+{
+  "description": "Pesos de un importe suelto (ORC-530): el signo, la parte entera y sus separadores de miles en negrita (700); la coma decimal, los céntimos, el símbolo, los espacios y lo que acompaña («de», «/mes») en normal (400). «cut»: el corte a partir de los trozos que da el formato del número de cada región (sign, integer, group, decimal, fraction, currency, space, text), sin buscar comas: los tramos seguidos del mismo peso se unen. «euros»: el formato de la app (Money.format / Money.escrito en Android, Money en iOS) con sus opciones de vista; por defecto decimals y symbol son true y signed, hidden, roundsToUnits son false, plusSign true.",
+  "cut": [
+    {
+      "name": "España: negativo con miles",
+      "pieces": [
+        [
+          "sign",
+          "−"
+        ],
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          "."
+        ],
+        [
+          "integer",
+          "234"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "56"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ]
+      ],
+      "expected": [
+        [
+          "−1.234",
+          true
+        ],
+        [
+          ",56 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Estados Unidos: signo y símbolo delante, coma de miles y punto decimal",
+      "pieces": [
+        [
+          "sign",
+          "-"
+        ],
+        [
+          "currency",
+          "$"
+        ],
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          ","
+        ],
+        [
+          "integer",
+          "234"
+        ],
+        [
+          "decimal",
+          "."
+        ],
+        [
+          "fraction",
+          "56"
+        ]
+      ],
+      "expected": [
+        [
+          "-",
+          true
+        ],
+        [
+          "$",
+          false
+        ],
+        [
+          "1,234",
+          true
+        ],
+        [
+          ".56",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Suiza: símbolo delante y signo detrás de él",
+      "pieces": [
+        [
+          "currency",
+          "CHF"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "sign",
+          "-"
+        ],
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          "’"
+        ],
+        [
+          "integer",
+          "234"
+        ],
+        [
+          "decimal",
+          "."
+        ],
+        [
+          "fraction",
+          "56"
+        ]
+      ],
+      "expected": [
+        [
+          "CHF ",
+          false
+        ],
+        [
+          "-1’234",
+          true
+        ],
+        [
+          ".56",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Yenes: sin decimales",
+      "pieces": [
+        [
+          "currency",
+          "¥"
+        ],
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          ","
+        ],
+        [
+          "integer",
+          "235"
+        ]
+      ],
+      "expected": [
+        [
+          "¥",
+          false
+        ],
+        [
+          "1,235",
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Francia: los miles con espacio fijo",
+      "pieces": [
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          " "
+        ],
+        [
+          "integer",
+          "234"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "56"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ]
+      ],
+      "expected": [
+        [
+          "1 234",
+          true
+        ],
+        [
+          ",56 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "cero",
+      "pieces": [
+        [
+          "integer",
+          "0"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "00"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ]
+      ],
+      "expected": [
+        [
+          "0",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "tapado: los puntos en negrita y el € en normal",
+      "pieces": [
+        [
+          "integer",
+          "••••"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ]
+      ],
+      "expected": [
+        [
+          "••••",
+          true
+        ],
+        [
+          " €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "«de» entre dos importes: cada parte de euros en negrita y lo demás en normal",
+      "pieces": [
+        [
+          "integer",
+          "982"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "90"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ],
+        [
+          "text",
+          " de "
+        ],
+        [
+          "integer",
+          "1"
+        ],
+        [
+          "group",
+          "."
+        ],
+        [
+          "integer",
+          "500"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "00"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ]
+      ],
+      "expected": [
+        [
+          "982",
+          true
+        ],
+        [
+          ",90 € de ",
+          false
+        ],
+        [
+          "1.500",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "«/mes» detrás",
+      "pieces": [
+        [
+          "integer",
+          "41"
+        ],
+        [
+          "decimal",
+          ","
+        ],
+        [
+          "fraction",
+          "66"
+        ],
+        [
+          "space",
+          " "
+        ],
+        [
+          "currency",
+          "€"
+        ],
+        [
+          "text",
+          "/mes"
+        ]
+      ],
+      "expected": [
+        [
+          "41",
+          true
+        ],
+        [
+          ",66 €/mes",
+          false
+        ]
+      ]
+    }
+  ],
+  "euros": [
+    {
+      "name": "negativo con miles",
+      "minor": -123456,
+      "expected": [
+        [
+          "−1.234",
+          true
+        ],
+        [
+          ",56 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "cero",
+      "minor": 0,
+      "expected": [
+        [
+          "0",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "millones",
+      "minor": 123456789,
+      "expected": [
+        [
+          "1.234.567",
+          true
+        ],
+        [
+          ",89 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "cuatro cifras: también con punto de miles",
+      "minor": 123400,
+      "expected": [
+        [
+          "1.234",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "sin céntimos",
+      "minor": 150000,
+      "decimals": false,
+      "expected": [
+        [
+          "1.500",
+          true
+        ],
+        [
+          " €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "ingreso con +",
+      "minor": 2500,
+      "signed": true,
+      "expected": [
+        [
+          "+25",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "ingreso sin + si la vista lo quita",
+      "minor": 2500,
+      "signed": true,
+      "plusSign": false,
+      "expected": [
+        [
+          "25",
+          true
+        ],
+        [
+          ",00 €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "tapado",
+      "minor": -98290,
+      "hidden": true,
+      "expected": [
+        [
+          "••••",
+          true
+        ],
+        [
+          " €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "redondeado a euros",
+      "minor": 123456,
+      "roundsToUnits": true,
+      "expected": [
+        [
+          "1.235",
+          true
+        ],
+        [
+          " €",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "sin símbolo, para «X de Y»",
+      "minor": 98290,
+      "symbol": false,
+      "expected": [
+        [
+          "982",
+          true
+        ],
+        [
+          ",90",
+          false
+        ]
+      ]
+    }
+  ]
+}

@@ -22,6 +22,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.CardPayment
 import com.savethemoney.android.data.CardPaymentMode
 import com.savethemoney.android.data.CreditCardSummary
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Cifras
@@ -30,6 +31,7 @@ import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.TipoBoton
@@ -95,7 +97,12 @@ internal fun Uso(s: CreditCardSummary, medida: Medida, entrada: Entrada, orden: 
     )
     DosLados(
         { Text(stringResource(R.string.tarjetas_disponible), it, style = StmType.detalle, color = t.texto2) },
-        { CifraQueRueda(stringResource(R.string.tarjetas_de, Money.format(s.available), Money.format(s.terms.creditLimit)), StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(Cifras.disponible(s.terms.accountId))) },
+        {
+            ImporteSuelto(
+                ImporteEscrito.conPlantilla(stringResource(R.string.tarjetas_de), Money.escrito(s.available), Money.escrito(s.terms.creditLimit)),
+                StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(Cifras.disponible(s.terms.accountId)), rueda = true,
+            )
+        },
     )
 }
 

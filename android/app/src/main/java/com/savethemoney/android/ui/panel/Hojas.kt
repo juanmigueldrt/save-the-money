@@ -141,6 +141,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -615,7 +616,8 @@ fun CampoNombre(
                     contentDescription = etiqueta
                     campoMal(error)
                 },
-                singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                // Un importe, un porcentaje o un número se escriben en Outfit, en un solo peso (ORC-530).
+                singleLine = lineas == 1, maxLines = lineas, textStyle = (if (dinero || porcentaje || numero) StmType.cuerpo.numeros else StmType.cuerpo).copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 // En una nota, la tecla de acción cambia de línea.
                 keyboardOptions = if (clave) {
                     KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)

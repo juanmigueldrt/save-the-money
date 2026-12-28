@@ -61,6 +61,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 
 /** 52 Suscripciones: cuánto suman al mes y cuáles son, de más cara a más barata. Se apuntan y cambian como cualquier pago fijo. */
@@ -185,7 +186,7 @@ private fun Fila(puesto: Int?, s: Subscription, icono: Icono, detalle: String, o
         Modifier.fillMaxWidth().heightIn(min = 68.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (puesto != null) Text("$puesto", Modifier.widthIn(min = 16.dp), style = StmType.cuerpoFuerte, color = t.texto2)
+        if (puesto != null) Text("$puesto", Modifier.widthIn(min = 16.dp), style = StmType.cuerpoFuerte.numeros, color = t.texto2)
         LeadIcon(icono, t.relleno, t.texto, size = 44.dp)
         Column(Modifier.weight(1f)) {
             Text(s.series.trimmedName, style = StmType.cuerpoFuerte, color = t.texto)

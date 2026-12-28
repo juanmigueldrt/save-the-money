@@ -37,6 +37,7 @@ import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.GraficoLinea
 import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.HojaElegir
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -113,7 +114,11 @@ private fun Cartera(cartera: Portfolio, inv: InvestmentModel, rangos: List<Chart
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.cartera_tu_cartera))
-            CifraQueRueda(if (cartera.mixedCurrencies) Money.MIXED else Money.format(cartera.value), StmType.cifraGrande, Stm.tokens.texto)
+            if (cartera.mixedCurrencies) {
+                CifraQueRueda(Money.MIXED, StmType.cifraGrande, Stm.tokens.texto)
+            } else {
+                ImporteSuelto(Money.escrito(cartera.value), StmType.cifraGrande, Stm.tokens.texto, rueda = true)
+            }
         }
         // Con varias monedas no hay total: ni ganancia ni línea, que las sumarían sin convertir.
         if (cartera.mixedCurrencies) return@Column

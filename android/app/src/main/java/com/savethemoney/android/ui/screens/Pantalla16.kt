@@ -45,6 +45,7 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.IconBtn
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LargeTitle
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.Snackbar
@@ -171,7 +172,7 @@ private fun Sankey(flow: CashFlow) {
             var ultimo = -100f
             flow.nodes.filter { it.column == columna }.forEach { n ->
                 val r = layout.nodes[n.id] ?: return@forEach
-                val importe = Money.format(n.value.roundToLong(), decimals = false)
+                val importe = Money.escrito(n.value.roundToLong(), decimals = false)
                 val y = maxOf(if (columna == 0) r.y.toFloat() + 6 else r.midY.toFloat() - 8, ultimo + if (columna == 0) 32 else 16)
                 ultimo = y
                 when (columna) {
@@ -179,9 +180,9 @@ private fun Sankey(flow: CashFlow) {
                         Modifier.offset((r.x + 22).dp, y.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceContainerLowest).padding(horizontal = 4.dp),
                     ) {
                         Text(n.title, style = StmType.labelSmall, color = c.onSurface, maxLines = 1)
-                        Text(importe, style = StmType.labelSmall, color = c.onSurface, maxLines = 1)
+                        ImporteSuelto(importe, StmType.labelSmall, c.onSurface)
                     }
-                    1 -> SankeyLabel("${n.title} · $importe", r.x.toFloat() + 4, y, chip = true)
+                    1 -> SankeyLabel("${n.title} · ${importe.texto}", r.x.toFloat() + 4, y, chip = true)
                     else -> SankeyLabel(n.title, r.x.toFloat() + 4, y)
                 }
             }

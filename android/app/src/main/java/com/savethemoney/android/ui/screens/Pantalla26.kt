@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.ChartRange
@@ -49,12 +50,13 @@ import com.savethemoney.android.ui.components.GraficoLinea
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.GrupoVivo
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.anotado
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbre
 import com.savethemoney.android.ui.movimiento.alLlegar
@@ -66,6 +68,7 @@ import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import com.savethemoney.android.ui.titulo
 import java.time.LocalDate
 import kotlin.math.abs
@@ -133,7 +136,7 @@ fun Pantalla26(nav: Nav, holdingId: String, apuntaPrecio: Boolean = false) {
                             stringResource(R.string.activo_a, stringResource(op.side.titulo), InvestmentText.shownQuantity(op.quantity), InvestmentText.price(op.price, h.currency)),
                             detalle = Fechas.largo(op.day, hoy).let { if (op.feeMinor > 0) stringResource(R.string.activo_fecha_y_comision, it, dinero(op.feeMinor, h.currency)) else it },
                             cifra = {
-                                Text(dinero(abs(op.cashImpact), h.currency), Modifier.sitioDelDinero(Cifras.operacion(op.id)), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                                ImporteSuelto(dineroEscrito(abs(op.cashImpact), h.currency), StmType.cuerpoFuerte, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.operacion(op.id)))
                             },
                         ) { borrando = op }
                     }
@@ -161,7 +164,7 @@ private fun Precio(h: Holding, inv: InvestmentModel, hoy: LocalDate, onApuntar: 
                     else -> stringResource(R.string.activo_precio_apuntado_el, Fechas.cercana(dia, hoy))
                 },
             )
-            CifraQueRueda(InvestmentText.price(h.price, h.currency), StmType.cifraGrande, t.texto)
+            ImporteSuelto(InvestmentText.priceEscrito(h.price, h.currency), StmType.cifraGrande, t.texto, rueda = true)
         }
         if (historia.size > 1) {
             GraficoLinea(
@@ -175,14 +178,15 @@ private fun Precio(h: Holding, inv: InvestmentModel, hoy: LocalDate, onApuntar: 
         Periodos(rangos.map { stringResource(it.titulo) }, rango) { rango = it }
         val extremos = inv.yearRange(h)
         val datos = listOfNotNull(
-            extremos?.let { stringResource(R.string.activo_min_1_ano) to InvestmentText.price(it.first, h.currency) },
-            extremos?.let { stringResource(R.string.activo_max_1_ano) to InvestmentText.price(it.second, h.currency) },
-            stringResource(R.string.activo_comision) to InvestmentText.rate(h.feeRate),
+            extremos?.let { stringResource(R.string.activo_min_1_ano) to InvestmentText.priceEscrito(it.first, h.currency).anotado() },
+            extremos?.let { stringResource(R.string.activo_max_1_ano) to InvestmentText.priceEscrito(it.second, h.currency).anotado() },
+            stringResource(R.string.activo_comision) to AnnotatedString(InvestmentText.rate(h.feeRate)),
         )
-        val dato = @Composable { m: Modifier, nombre: String, valor: String ->
+        // Los precios, con sus dos pesos; la comisión es una cifra suelta: Outfit con el peso del estilo.
+        val dato = @Composable { m: Modifier, nombre: String, valor: AnnotatedString ->
             Column(m.semantics(mergeDescendants = true) {}) {
                 Text(nombre, style = StmType.micro, color = t.texto2)
-                Text(valor, style = StmType.detalleFuerte, color = t.texto)
+                Text(valor, style = StmType.detalleFuerte.numeros, color = t.texto, maxLines = 1, softWrap = false)
             }
         }
         if (letraGrande()) {
@@ -202,11 +206,11 @@ private fun Posicion(p: Position) {
         Grupo(
             stringResource(R.string.activo_tu_posicion),
             { FilaCifra(stringResource(R.string.activo_participaciones), InvestmentText.shownQuantity(p.quantity), clave = "activo:${h.id}:cuantas") },
-            { FilaCifra(stringResource(R.string.activo_precio_medio), InvestmentText.price(p.averagePrice, h.currency), clave = "activo:${h.id}:medio") },
-            { FilaCifra(stringResource(R.string.activo_valor), dinero(p.value, h.currency), clave = "activo:${h.id}:valor", cifra = Modifier.sitioDelDinero(Cifras.valor(h.id))) },
+            { FilaCifra(stringResource(R.string.activo_precio_medio), InvestmentText.priceEscrito(p.averagePrice, h.currency), clave = "activo:${h.id}:medio") },
+            { FilaCifra(stringResource(R.string.activo_valor), dineroEscrito(p.value, h.currency), clave = "activo:${h.id}:valor", cifra = Modifier.sitioDelDinero(Cifras.valor(h.id))) },
             {
                 FilaDato(stringResource(R.string.activo_ganancia), p.gainFraction?.let(::porcentaje)) {
-                    if (propia) Importe(p.gain, rueda = true, clave = "activo:${h.id}:ganancia") else CifraFila(dinero(p.gain, h.currency))
+                    if (propia) Importe(p.gain, rueda = true, clave = "activo:${h.id}:ganancia") else CifraFila(dineroEscrito(p.gain, h.currency))
                 }
             },
         )
