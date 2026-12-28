@@ -53,7 +53,7 @@ data class ImporteEscrito(val trozos: List<Trozo>) {
         /** Lo que acompaña a un importe, en normal. */
         fun texto(texto: String) = ImporteEscrito(listOf(Trozo(Pieza.Texto, texto)))
 
-        private val HUECO = Regex("""%(\d+)\$s|%s""")
+        private val HUECO = Regex("%(\\d+)\\\$s|%s")
 
         /**
          * Varios importes en una [plantilla] de `strings.xml` («%1$s de %2$s», «%1$s/mes»): cada importe con sus pesos y el resto
