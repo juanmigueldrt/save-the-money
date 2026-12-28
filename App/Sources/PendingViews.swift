@@ -52,13 +52,14 @@ struct PendingChargeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(item.series.trimmedName, systemImage: item.series.kind.systemImage)
-                    .font(Typography.subheadlineEmphasis)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Text(item.charge.amount.formatted())
-                    .font(Typography.subheadlineEmphasis)
+            BesideOrBelow {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(item.series.trimmedName, systemImage: item.series.kind.systemImage)
+                        .font(Typography.subheadlineEmphasis)
+                        .foregroundStyle(Palette.label)
+                }
+                AmountText(item.charge.amount)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(item.charge.amount.isNegative ? Palette.label : Palette.positiveText)
             }
             Text([item.charge.dueOn.shortText, accountName].compactMap { $0 }.joined(separator: " · "))
@@ -171,7 +172,7 @@ struct WeeklySummaryCard: View {
         } label: {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 Eyebrow(String(localized: "La semana pasada · \(summary.title)"))
-                Text(summary.week.spent.formatted())
+                AmountText(summary.week.spent)
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
                 Text(WeeklySummaryView.changeText(summary))
@@ -199,7 +200,7 @@ struct WeeklySummaryView: View {
 
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Eyebrow(summary.title)
-                    Text(summary.week.spent.formatted())
+                    AmountText(summary.week.spent)
                         .titleFont(.largeTitle)
                         .foregroundStyle(Palette.label)
                     Text(Self.changeText(summary))
@@ -220,19 +221,20 @@ struct WeeklySummaryView: View {
                         EmptyHint(text: String(localized: "No hay gastos esta semana."))
                     }
                     ForEach(summary.biggest) { movement in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(movement.description)
-                                    .font(Typography.subheadlineEmphasis)
-                                    .foregroundStyle(Palette.label)
-                                    .lineLimit(1)
-                                Text("\(movement.bookedOn.weekdayName.capitalized), \(movement.bookedOn.shortText)")
-                                    .font(Typography.footnote)
-                                    .foregroundStyle(Palette.labelSecondary)
+                        BesideOrBelow {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(movement.description)
+                                        .font(Typography.subheadlineEmphasis)
+                                        .foregroundStyle(Palette.label)
+                                        .lineLimit(1)
+                                    Text("\(movement.bookedOn.weekdayName.capitalized), \(movement.bookedOn.shortText)")
+                                        .font(Typography.footnote)
+                                        .foregroundStyle(Palette.labelSecondary)
+                                }
                             }
-                            Spacer()
-                            Text(Money(minor: -movement.amount.minor).formatted())
-                                .font(Typography.subheadlineEmphasis)
+                            AmountText(Money(minor: -movement.amount.minor))
+                                .textStyle(.cuerpoFuerte)
                                 .foregroundStyle(Palette.label)
                         }
                         .accessibilityElement(children: .combine)
@@ -248,13 +250,14 @@ struct WeeklySummaryView: View {
                             .foregroundStyle(Palette.label)
                         ForEach(summary.topCategories) { row in
                             VStack(alignment: .leading, spacing: Spacing.s4) {
-                                HStack {
-                                    Label(row.title, systemImage: row.icon ?? "tag")
-                                        .font(Typography.subheadline)
-                                        .foregroundStyle(Palette.label)
-                                    Spacer()
-                                    Text(row.amount.formatted())
-                                        .font(Typography.subheadlineEmphasis)
+                                BesideOrBelow {
+                                    HStack {
+                                        Label(row.title, systemImage: row.icon ?? "tag")
+                                            .font(Typography.subheadline)
+                                            .foregroundStyle(Palette.label)
+                                    }
+                                    AmountText(row.amount)
+                                        .textStyle(.cuerpoFuerte)
                                         .foregroundStyle(Palette.label)
                                 }
                                 ProgressBar(fraction: row.share)

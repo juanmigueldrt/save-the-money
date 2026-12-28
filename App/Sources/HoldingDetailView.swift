@@ -165,8 +165,8 @@ struct HoldingDetailView: View {
                     }
                     .layoutPriority(1)
                     Spacer()
-                    Text(trade.cashImpact.formatted())
-                        .font(Typography.subheadlineEmphasis.monospacedDigit())
+                    AmountText(trade.cashImpact)
+                        .textStyle(.cuerpoFuerte)
                         .foregroundStyle(trade.side == .sell ? Palette.positiveText : Palette.label)
                         .fixedSize()
                     Button("Borrar", systemImage: "trash") { deleting = trade }

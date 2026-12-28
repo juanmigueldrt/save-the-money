@@ -28,7 +28,7 @@ struct CreditCardsView: View {
                     if accounts.count > 1, cards.nextPaymentsTotal.minor > 0 {
                         VStack(alignment: .leading, spacing: Spacing.s8) {
                             Eyebrow(String(localized: "Próximos cargos de todas las tarjetas"))
-                            Text(cards.nextPaymentsTotal.formatted())
+                            AmountText(cards.nextPaymentsTotal)
                                 .titleFont(.largeTitle)
                                 .foregroundStyle(Palette.label)
                         }
@@ -95,7 +95,7 @@ struct CardOverview: View {
             }
             VStack(alignment: .leading, spacing: Spacing.s4) {
                 Eyebrow(String(localized: "Próximo cargo"))
-                Text((summary.next?.amount ?? .zero).formatted())
+                AmountText((summary.next?.amount ?? .zero))
                     .titleFont(.largeTitle)
                     .foregroundStyle(Palette.label)
                     .contentTransition(.numericText())
@@ -153,8 +153,8 @@ struct CardFigure: View {
             Text(title)
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
-            Text(value.formatted())
-                .font(Typography.subheadlineEmphasis.monospacedDigit())
+            AmountText(value)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(Palette.label)
             Text(detail)
                 .font(Typography.caption1)

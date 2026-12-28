@@ -73,7 +73,7 @@ struct BillsSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow(String(localized: "Pagos de \(bills.month.title.lowercased())"))
-            Text(bills.total.formatted())
+            AmountText(bills.total)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
             if showsOpen {
@@ -96,8 +96,8 @@ struct BillsSummary: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: Spacing.s8) {
-                        Text(line.amount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(line.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                         PaymentStatusTag(status: line.status)
                     }
@@ -144,8 +144,8 @@ struct BillsPDFPage: View {
                         Text(kind.pluralTitle)
                             .font(Typography.footnote)
                             .foregroundStyle(Palette.labelSecondary)
-                        Text(bills.total(of: kind).formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(bills.total(of: kind))
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

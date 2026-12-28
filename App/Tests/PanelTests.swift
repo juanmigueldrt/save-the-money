@@ -233,7 +233,7 @@ final class PanelCardDataTests: XCTestCase {
     }
 
     func testLaPrimeraCifraVaSinSimboloTambienOculta() {
-        XCTAssertEqual(Money(minor: 151_710).withoutSymbol, "1517,10")
+        XCTAssertEqual(Money(minor: 151_710).withoutSymbol, "1.517,10")
         Money.display = MoneyDisplayOptions(hidesAmounts: true)
         defer { Money.display = .standard }
         XCTAssertEqual(Money(minor: 51_710).withoutSymbol, "••••")

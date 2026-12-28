@@ -195,6 +195,6 @@ struct SavingsCard<Content: View>: View {
     }
 
     @ViewBuilder private var percentText: some View {
-        if let percent { Text("\(percent) %").textStyle(.cifra).lineLimit(1).fixedSize() }
+        if let percent { Text("\(percent) %").numberStyle(.cifra).lineLimit(1).fixedSize() }
     }
 }

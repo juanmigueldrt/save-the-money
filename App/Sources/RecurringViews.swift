@@ -71,7 +71,7 @@ struct RecurringView: View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow(String(localized: "Pagos fijos al mes"))
             let fixed = planning.monthlyTotal(of: .subscription) + planning.monthlyTotal(of: .essential)
-            Text(fixed.formatted())
+            AmountText(fixed)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -84,8 +84,8 @@ struct RecurringView: View {
                         Text(kind.pluralTitle)
                             .font(Typography.footnote)
                             .foregroundStyle(Palette.labelSecondary)
-                        Text(planning.monthlyTotal(of: kind).formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(planning.monthlyTotal(of: kind))
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,8 +110,8 @@ struct RecurringView: View {
                         .foregroundStyle(Palette.label)
                     Spacer()
                     VStack(alignment: .trailing, spacing: Spacing.s8) {
-                        Text(charge.signedAmount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(charge.signedAmount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                         Text(charge.isIntro ? String(localized: "\(charge.due.shortText) · oferta") : charge.due.shortText)
                             .font(Typography.footnote)
@@ -167,8 +167,8 @@ struct RecurringRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: Spacing.s8) {
-                Text(currentAmount.formatted())
-                    .font(Typography.subheadlineEmphasis)
+                AmountText(currentAmount)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(Palette.label)
                 if currentAmount != series.amount {
                     Text("luego \(series.amount.formatted())")

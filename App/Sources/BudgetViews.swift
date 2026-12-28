@@ -125,13 +125,14 @@ struct SummaryLine: View {
     var highlight = false
 
     var body: some View {
-        HStack {
-            Text(title)
-                .font(highlight ? Typography.headline : Typography.subheadline)
-                .foregroundStyle(highlight ? Palette.label : Palette.labelSecondary)
-            Spacer()
-            Text(amount.formatted())
-                .font(highlight ? Typography.headline : Typography.subheadlineEmphasis)
+        BesideOrBelow {
+            HStack {
+                Text(title)
+                    .font(highlight ? Typography.headline : Typography.subheadline)
+                    .foregroundStyle(highlight ? Palette.label : Palette.labelSecondary)
+            }
+            AmountText(amount)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(amount.isNegative && highlight ? Palette.negativeText : Palette.label)
         }
         .accessibilityElement(children: .combine)
@@ -152,12 +153,12 @@ struct CategoryLineRow: View {
                 Spacer()
                 Group {
                     if let available = line.available {
-                        Text("\(line.spent.formatted()) de \(available.formatted())")
+                        AmountText(.template(String(localized: "%@ de %@"), line.spent.written(), available.written()))
                     } else {
-                        Text(line.spent.formatted())
+                        AmountText(line.spent)
                     }
                 }
-                .font(Typography.subheadline)
+                .textStyle(.cuerpo)
                 .foregroundStyle(line.isOver ? Palette.negativeText : Palette.labelSecondary)
             }
             if let fraction = line.fraction {

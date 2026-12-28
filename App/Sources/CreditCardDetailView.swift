@@ -96,8 +96,8 @@ struct CreditCardDetailView: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(payment.amount.formatted())
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(payment.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                         if payment.isEstimate {
                             Text("estimado")
@@ -158,18 +158,20 @@ struct CreditCardDetailView: View {
             }
             ForEach(plans) { plan in
                 if let movement = cards.movements(of: account).first(where: { $0.id == plan.movementId }) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(MovementText.display(movement.description))
-                                .font(Typography.subheadlineEmphasis)
-                                .foregroundStyle(Palette.label)
-                            Text("\((-movement.amount).formatted()) en \(plan.months) meses · \(movement.bookedOn.shortText)")
-                                .font(Typography.footnote)
-                                .foregroundStyle(Palette.labelSecondary)
+                    BesideOrBelow {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(MovementText.display(movement.description))
+                                    .font(Typography.subheadlineEmphasis)
+                                    .foregroundStyle(Palette.label)
+                                Text("\((-movement.amount).formatted()) en \(plan.months) meses · \(movement.bookedOn.shortText)")
+                                    .font(Typography.footnote)
+                                    .foregroundStyle(Palette.labelSecondary)
+                            }
                         }
-                        Spacer()
-                        Text("\(CardInstallment.payment(principal: -movement.amount, months: plan.months, rate: plan.rate).formatted())/mes")
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(.template(String(localized: "%@/mes"),
+                                                 CardInstallment.payment(principal: -movement.amount, months: plan.months, rate: plan.rate).written()))
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     .contextMenu {

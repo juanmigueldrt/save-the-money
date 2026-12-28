@@ -37,7 +37,7 @@ struct SavingsPanelCard: View {
     }
 
     @ViewBuilder private func single(_ item: GoalProgress) -> some View {
-        Text("\(item.percent) %").textStyle(context.isFree ? .encabezado : .cifra)
+        Text("\(item.percent) %").numberStyle(context.isFree ? .encabezado : .cifra)
         Spacer(minLength: 0)
         BlockBar(fraction: item.fraction, count: 5, height: context.isFree ? 32 : 28)
         Text(item.saved.outOf(item.goal.target)).textStyle(.detalle).foregroundStyle(context.tone.text2).lineLimit(context.isFree ? nil : 1)
@@ -179,7 +179,7 @@ struct CirclePanelCard: View {
                 BlockBar(fraction: item.fraction, height: 28)
                 HStack(spacing: Spacing.s8) {
                     detail(partOf).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(item.percent) %").textStyle(.detalleFuerte)
+                    Text("\(item.percent) %").numberStyle(.detalleFuerte)
                 }
             }
         }

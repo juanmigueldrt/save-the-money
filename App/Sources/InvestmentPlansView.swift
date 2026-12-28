@@ -19,7 +19,7 @@ struct InvestmentPlansView: View {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Eyebrow(String(localized: "Aportaciones automáticas"))
-                    Text(investments.monthlyPlanned.formatted())
+                    AmountText(investments.monthlyPlanned)
                         .titleFont(.largeTitle)
                         .foregroundStyle(Palette.label)
                     Text(summary(counts))
@@ -102,8 +102,8 @@ struct InvestmentPlansView: View {
                             .font(Typography.footnote)
                             .foregroundStyle(Palette.labelSecondary)
                             .lineLimit(1)
-                        Text(charge.plan.amount.formatted())
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(charge.plan.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                             .fixedSize()
                     }

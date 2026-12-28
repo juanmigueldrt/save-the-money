@@ -120,7 +120,7 @@ struct AppRootView: View {
         // Aquí y no en la escena: un modificador más en el contenido de WindowGroup cambia la identidad de la ventana
         // que macOS guarda, y tras un cierre forzado la app arrancaba sin ventana.
         .toggleStyle(AccentToggleStyle())
-        // Inter también en lo que no pide un estilo: formularios, listas y barra lateral.
+        // Figtree también en lo que no pide un estilo: formularios, listas y barra lateral.
         .font(TextStyle.cuerpo.font)
     }
 }

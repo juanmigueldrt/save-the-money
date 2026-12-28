@@ -143,7 +143,7 @@ struct InvestmentsView: View {
     private func header(_ portfolio: Portfolio) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Eyebrow(String(localized: "Tu cartera"))
-            Text(portfolio.value.formatted())
+            AmountText(portfolio.value)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -208,10 +208,10 @@ struct InvestmentsView: View {
                         .foregroundStyle(Palette.label)
                     Spacer()
                     Text("\(Int((slice.fraction * 100).rounded())) %")
-                        .font(Typography.subheadlineEmphasis)
+                        .numberStyle(.cuerpoFuerte)
                         .foregroundStyle(Palette.label)
-                    Text(slice.value.formatted())
-                        .font(Typography.subheadline.monospacedDigit())
+                    AmountText(slice.value)
+                        .textStyle(.cuerpo)
                         .foregroundStyle(Palette.labelSecondary)
                         .frame(minWidth: 96, alignment: .trailing)
                 }
@@ -280,8 +280,8 @@ struct HoldingRow: View {
             .layoutPriority(1)
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(position.value.formatted())
-                    .font(Typography.headline.monospacedDigit())
+                AmountText(position.value)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(Palette.label)
                     .lineLimit(1)
                     .fixedSize()

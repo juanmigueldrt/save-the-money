@@ -138,7 +138,7 @@ struct MovementsView: View {
                         Text(day.day.dayHeader)
                         Spacer()
                         if day.total.minor != 0 {
-                            Text(day.total.signedText())
+                            AmountText(day.total, signed: true)
                                 .monospacedDigit()
                         }
                     }

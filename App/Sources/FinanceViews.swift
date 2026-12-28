@@ -47,24 +47,25 @@ struct AccountRow: View {
     let balance: Money
 
     var body: some View {
-        HStack(spacing: Spacing.s16) {
-            Image(systemName: account.kind.systemImage)
-                .frame(width: 32, height: 32)
-                .foregroundStyle(Palette.label)
-                .background(Palette.bgGrouped, in: RoundedRectangle(cornerRadius: Radius.input))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(account.name)
-                    .font(Typography.headline)
+        BesideOrBelow {
+            HStack(spacing: Spacing.s16) {
+                Image(systemName: account.kind.systemImage)
+                    .frame(width: 32, height: 32)
                     .foregroundStyle(Palette.label)
-                Text(account.kind.title)
-                    .font(Typography.footnote)
-                    .foregroundStyle(Palette.labelSecondary)
-                    .lineLimit(1)
+                    .background(Palette.bgGrouped, in: RoundedRectangle(cornerRadius: Radius.input))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.name)
+                        .font(Typography.headline)
+                        .foregroundStyle(Palette.label)
+                    Text(account.kind.title)
+                        .font(Typography.footnote)
+                        .foregroundStyle(Palette.labelSecondary)
+                        .lineLimit(1)
+                }
+                .layoutPriority(1)
             }
-            .layoutPriority(1)
-            Spacer()
-            Text(balance.formatted())
-                .font(Typography.headline.monospacedDigit())
+            AmountText(balance)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(balance.isNegative ? Palette.negativeText : Palette.label)
                 .lineLimit(1)
                 .fixedSize()
@@ -114,36 +115,38 @@ struct MovementRow: View {
     var body: some View {
         HStack(spacing: Spacing.s16) {
             MerchantBadge(description: movement.description, categoryIcon: finance.category(movement.categoryId)?.icon)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MovementText.display(movement.description))
-                    .font(Typography.body)
-                    .foregroundStyle(Palette.label)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(Typography.footnote)
-                    .foregroundStyle(Palette.labelSecondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(showsPlusSign ? movement.amount.signedText() : movement.amount.formatted())
-                    .font(Typography.headline)
-                    .foregroundStyle(movement.excluded ? Palette.labelSecondary : amountColor)
-                    .strikethrough(movement.excluded)
-                if movement.excluded || movement.isReviewed {
-                    HStack(spacing: Spacing.s4) {
-                        if movement.excluded {
-                            Image(systemName: "eye.slash")
-                                .accessibilityLabel("Excluido del presupuesto")
+            // Si el importe no cabe al lado, va debajo: nunca se parte ni encoge (ORC-530).
+            BesideOrBelow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(MovementText.display(movement.description))
+                        .font(Typography.body)
+                        .foregroundStyle(Palette.label)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(Typography.footnote)
+                        .foregroundStyle(Palette.labelSecondary)
+                        .lineLimit(1)
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    AmountText(movement.amount, signed: showsPlusSign)
+                        .textStyle(.cuerpoFuerte)
+                        .foregroundStyle(movement.excluded ? Palette.labelSecondary : amountColor)
+                        .strikethrough(movement.excluded)
+                    if movement.excluded || movement.isReviewed {
+                        HStack(spacing: Spacing.s4) {
+                            if movement.excluded {
+                                Image(systemName: "eye.slash")
+                                    .accessibilityLabel("Excluido del presupuesto")
+                            }
+                            if movement.isReviewed {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Palette.positiveText)
+                                    .accessibilityLabel("Revisado")
+                            }
                         }
-                        if movement.isReviewed {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(Palette.positiveText)
-                                .accessibilityLabel("Revisado")
-                        }
+                        .font(Typography.footnote)
+                        .foregroundStyle(Palette.labelSecondary)
                     }
-                    .font(Typography.footnote)
-                    .foregroundStyle(Palette.labelSecondary)
                 }
             }
         }

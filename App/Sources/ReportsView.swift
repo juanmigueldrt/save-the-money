@@ -152,7 +152,7 @@ struct ReportsView: View {
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow("\(tracking.kind.title) · \(tracking.period.title.lowercased())")
-            Text(report.total.formatted())
+            AmountText(report.total)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -190,13 +190,14 @@ struct ReportsView: View {
             }
             ForEach(report.byCategory) { row in
                 VStack(alignment: .leading, spacing: Spacing.s8) {
-                    HStack {
-                        Label(row.title, systemImage: row.icon ?? "tag")
-                            .font(Typography.subheadlineEmphasis)
-                            .foregroundStyle(Palette.label)
-                        Spacer()
-                        Text(row.amount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                    BesideOrBelow {
+                        HStack {
+                            Label(row.title, systemImage: row.icon ?? "tag")
+                                .font(Typography.subheadlineEmphasis)
+                                .foregroundStyle(Palette.label)
+                        }
+                        AmountText(row.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     ProgressBar(fraction: row.share)
@@ -236,14 +237,15 @@ struct ReportsView: View {
             }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: Spacing.s8) {
-                    HStack {
-                        Label(grouping == .tag ? "#" + row.title : row.title,
-                              systemImage: grouping == .tag ? "number" : "person")
-                            .font(Typography.subheadlineEmphasis)
-                            .foregroundStyle(Palette.label)
-                        Spacer()
-                        Text(row.spent.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                    BesideOrBelow {
+                        HStack {
+                            Label(grouping == .tag ? "#" + row.title : row.title,
+                                  systemImage: grouping == .tag ? "number" : "person")
+                                .font(Typography.subheadlineEmphasis)
+                                .foregroundStyle(Palette.label)
+                        }
+                        AmountText(row.spent)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     ProgressBar(fraction: Double(row.spent.minor) / Double(top))

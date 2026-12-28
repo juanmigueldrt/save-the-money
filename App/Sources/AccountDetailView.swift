@@ -22,7 +22,7 @@ struct AccountDetailView: View {
                     Text("Saldo")
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.labelSecondary)
-                    Text(finance.balance(of: current).formatted())
+                    AmountText(finance.balance(of: current))
                         .titleFont(.title1)
                         .foregroundStyle(finance.balance(of: current).isNegative ? Palette.negativeText : Palette.label)
                 }

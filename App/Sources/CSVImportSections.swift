@@ -165,21 +165,22 @@ struct PreviewRow: View {
     }
 
     private var content: some View {
-        HStack {
-            MerchantBadge(description: draft.description, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MovementText.display(draft.description))
-                    .font(Typography.subheadline)
-                    .foregroundStyle(isSkipped ? Palette.labelTertiary : Palette.label)
-                    .strikethrough(isSkipped)
-                    .lineLimit(1)
-                Text(detail)
-                    .font(Typography.footnote)
-                    .foregroundStyle(mark == .none ? Palette.labelSecondary : Palette.accentText)
+        BesideOrBelow {
+            HStack {
+                MerchantBadge(description: draft.description, size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(MovementText.display(draft.description))
+                        .font(Typography.subheadline)
+                        .foregroundStyle(isSkipped ? Palette.labelTertiary : Palette.label)
+                        .strikethrough(isSkipped)
+                        .lineLimit(1)
+                    Text(detail)
+                        .font(Typography.footnote)
+                        .foregroundStyle(mark == .none ? Palette.labelSecondary : Palette.accentText)
+                }
             }
-            Spacer()
-            Text(draft.amount.formatted())
-                .font(Typography.subheadlineEmphasis)
+            AmountText(draft.amount)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(draft.amount.isNegative ? Palette.label : Palette.positiveText)
         }
         .contentShape(Rectangle())

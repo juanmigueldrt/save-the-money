@@ -4,7 +4,8 @@ import XCTest
 
 /// ORC-106: los atajos de rendimiento no cambian ningún número ni ningún texto.
 final class RendimientoTests: XCTestCase {
-    /// Lo que hacía `formatted` antes de guardar los formateadores: uno nuevo por importe.
+    /// Lo que hacía `formatted` antes de guardar los formateadores: uno nuevo por importe. Desde ORC-530 los miles se agrupan
+    /// también con cuatro cifras («1.234»), como en Android, aunque el formato de España no lo haga.
     private func freshText(_ money: Money, locale: Locale, options: MoneyDisplayOptions) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
@@ -17,7 +18,11 @@ final class RendimientoTests: XCTestCase {
             formatter.minimumFractionDigits = 0
         }
         let text = formatter.string(from: money.decimal as NSDecimalNumber) ?? "\(money.decimal) \(money.currency)"
-        return text.replacingOccurrences(of: "-", with: "\u{2212}")
+        // Cuatro cifras enteras sin separador de miles delante ni detrás.
+        let group = NSRegularExpression.escapedPattern(for: formatter.groupingSeparator ?? "")
+        let grouped = text.replacingOccurrences(of: "(?<![\\d\(group)])(\\d)(\\d{3})(?!\\d|\(group)\\d)",
+                                                with: "$1\(formatter.groupingSeparator ?? "")$2", options: .regularExpression)
+        return grouped.replacingOccurrences(of: "-", with: "\u{2212}")
     }
 
     func testFormateadorGuardadoDaElMismoTextoQueUnoNuevo() {

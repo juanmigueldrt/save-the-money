@@ -14,7 +14,7 @@ struct SpendTodayCard: View {
         let insights = budgets.insights(categories: finance.categories)
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Eyebrow(String(localized: "Puedes gastar hoy"))
-            Text(insights.perDay.formatted())
+            AmountText(insights.perDay)
                 .titleFont(.title1)
                 .foregroundStyle(insights.left.isNegative ? Palette.negativeText : Palette.label)
                 .contentTransition(.numericText())
@@ -211,13 +211,14 @@ struct ExtraBudgetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack {
-                Label(extra.name, systemImage: extra.isFavorite ? "star.fill" : "flag")
-                    .font(Typography.subheadlineEmphasis)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Text("\(spent.formatted()) de \(extra.limit.formatted())")
-                    .font(Typography.subheadline)
+            BesideOrBelow {
+                HStack {
+                    Label(extra.name, systemImage: extra.isFavorite ? "star.fill" : "flag")
+                        .font(Typography.subheadlineEmphasis)
+                        .foregroundStyle(Palette.label)
+                }
+                AmountText(.template(String(localized: "%@ de %@"), spent.written(), extra.limit.written()))
+                    .textStyle(.cuerpo)
                     .foregroundStyle(spent.minor > extra.limit.minor ? Palette.negativeText : Palette.labelSecondary)
             }
             ProgressBar(fraction: fraction)

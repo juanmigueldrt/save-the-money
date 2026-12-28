@@ -45,7 +45,8 @@ public enum ControlSize {
     public static let small: CGFloat = 32
 }
 
-/// Un estilo de texto del diseño: Inter, siempre con cifras tabulares, a un tamaño que sigue el de letra del sistema.
+/// Un estilo de texto del diseño: Figtree, siempre con cifras tabulares, a un tamaño que sigue el de letra del sistema. Cada
+/// uno tiene su variante en Outfit para una cifra suelta (`numbers`); los importes sueltos van con `AmountText`.
 public struct TextStyle {
     let weight: Font.Weight
     let size: CGFloat
@@ -80,8 +81,17 @@ public struct TextStyle {
     public static let micro = TextStyle(weight: .medium, size: 12, spacing: 0, relativeTo: .caption)
 
     /// Para `.font(_:)`. El espacio entre letras no cabe en un `Font`: lo pone `textStyle(_:)`.
-    public var font: Font {
-        Font.custom(BrandFonts.family, size: size, relativeTo: relativeTo).weight(weight).monospacedDigit()
+    public var font: Font { font(BrandFonts.family, weight) }
+
+    /// Una cifra suelta que no es dinero (porcentaje, día del calendario, contador) y lo que se escribe en un campo de cifras:
+    /// Outfit, con el peso del estilo.
+    public var numbers: Font { font(BrandFonts.numbers, weight) }
+
+    /// Las dos partes de un importe suelto, sea cual sea el estilo: el signo y los euros en 700, lo demás en 400.
+    public func amount(strong: Bool) -> Font { font(BrandFonts.numbers, strong ? .bold : .regular) }
+
+    private func font(_ family: String, _ weight: Font.Weight) -> Font {
+        Font.custom(family, size: size, relativeTo: relativeTo).weight(weight).monospacedDigit()
     }
 
     /// Calculado cada vez y no guardado: sigue al tamaño de letra del sistema sin relanzar la app (ORC-110).
@@ -170,8 +180,14 @@ private struct TextStyleModifier: ViewModifier {
     func body(content: Content) -> some View {
         // El valor no se usa: basta con depender de él.
         _ = dynamicTypeSize
-        return content.font(style.font).tracking(style.tracking)
+        return content.font(style.font).tracking(style.tracking).environment(\.textStyle, style)
     }
+}
+
+extension EnvironmentValues {
+    /// El último `textStyle(_:)` puesto: lo usan `AmountText` y los campos de importe para pintar las cifras al tamaño de lo que
+    /// las rodea. Sin ninguno, `cuerpo`, que es lo que pone la app en la raíz.
+    @Entry public var textStyle = TextStyle.cuerpo
 }
 
 public extension View {
@@ -179,6 +195,9 @@ public extension View {
 
     /// Un estilo de texto del diseño, con su espacio entre letras.
     func textStyle(_ style: TextStyle) -> some View { modifier(TextStyleModifier(style: style)) }
+
+    /// Una cifra suelta que no es dinero (porcentaje, día del calendario, contador): el estilo en Outfit (ORC-530).
+    func numberStyle(_ style: TextStyle) -> some View { font(style.numbers).textStyle(style) }
 
     /// Puente: un título del manual anterior, con el estilo del diseño que le toca.
     func titleFont(_ size: TitleSize) -> some View { textStyle(size.style) }

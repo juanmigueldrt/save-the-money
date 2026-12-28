@@ -17,7 +17,7 @@ let package = Package(
         .target(
             name: "STMUI",
             dependencies: ["STMCore"],
-            // Inter (licencia SIL OFL 1.1, texto al lado de la fuente).
+            // Figtree y Outfit (licencia SIL OFL 1.1, texto al lado de cada fuente).
             resources: [.copy("Fonts"), .process("Localizable.xcstrings")]
         ),
         .testTarget(name: "STMUITests", dependencies: ["STMUI"])

@@ -14,7 +14,7 @@ struct GoalCard: View {
                     .foregroundStyle(Palette.label)
                 Spacer()
                 Text("\(progress.percent) %")
-                    .font(Typography.subheadlineEmphasis)
+                    .numberStyle(.cuerpoFuerte)
                     .foregroundStyle(progress.isReached ? Palette.positiveText : Palette.labelSecondary)
             }
             ProgressBar(fraction: progress.fraction)
@@ -114,19 +114,20 @@ struct GoalDetailView: View {
                         .foregroundStyle(Palette.labelSecondary)
                 }
                 ForEach(items) { item in
-                    HStack {
-                        VStack(alignment: .leading, spacing: Spacing.s8) {
-                            Text(item.madeOn.shortText)
-                                .font(Typography.subheadlineEmphasis)
-                            if let note = item.note {
-                                Text(note)
-                                    .font(Typography.footnote)
-                                    .foregroundStyle(Palette.labelSecondary)
+                    BesideOrBelow {
+                        HStack {
+                            VStack(alignment: .leading, spacing: Spacing.s8) {
+                                Text(item.madeOn.shortText)
+                                    .font(Typography.subheadlineEmphasis)
+                                if let note = item.note {
+                                    Text(note)
+                                        .font(Typography.footnote)
+                                        .foregroundStyle(Palette.labelSecondary)
+                                }
                             }
                         }
-                        Spacer()
-                        Text(item.amount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(item.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(item.amount.isNegative ? Palette.negativeText : Palette.label)
                     }
                     .swipeActions {

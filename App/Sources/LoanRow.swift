@@ -118,7 +118,7 @@ struct LoanRow: View {
     /// Lo devuelto ya no entra ni sale: va sin signo ni color.
     @ViewBuilder private var amount: some View {
         if loan.isSettled {
-            Text(loan.amount.formatted()).textStyle(.cuerpoFuerte).lineLimit(1)
+            AmountText(loan.amount).textStyle(.cuerpoFuerte).lineLimit(1)
         } else {
             SignedAmount(amount: loan.signedAmount, tone: .normal)
         }

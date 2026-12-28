@@ -1,6 +1,6 @@
 # Diseño y accesibilidad
 
-Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos a mano alzada. La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
+Hay un rediseño en curso: dirección naranja, negro y lima, con Figtree y Outfit y dibujos a mano alzada. La base visual (colores, letra, formas e icono de la app) ya está puesta en **Android** y en **iPhone y Mac**; las pantallas conservan su estructura y se rehacen después. Los iconos a mano sólo están en Android; Apple sigue con SF Symbols. Los archivos de diseño no están en el repositorio.
 
 ## Fuentes de verdad
 
@@ -20,7 +20,12 @@ Hay un rediseño en curso: dirección naranja, negro y lima, con Inter y dibujos
 ## Reglas
 
 - Usa los tokens semánticos, no colores sueltos.
-- Inter en todo, con cifras tabulares. La licencia va junto a la fuente: en `Fonts/` de STMUI y en `assets/licencias/` de Android.
+- Letra (ORC-530, «Tipografía» en `TOKENS.md`): Figtree en los textos y Outfit en las cifras, siempre con cifras tabulares. Las licencias van junto a las fuentes: en `Fonts/` de STMUI y en `assets/licencias/` de Android. En iPhone y Mac:
+  - Los estilos de `TextStyle` son Figtree; `numberStyle(_:)` (o `estilo.numbers`) es la variante en Outfit para una cifra suelta que no es dinero (porcentaje, día, contador) y lo que se escribe en un campo de importe (`AmountField`).
+  - Un importe suelto (fila, total, tarjeta) se pinta solo con `AmountText` (STMUI) a partir de `Money.written`: el signo y la parte entera en Outfit 700, lo demás en 400, sea cual sea el estilo, al tamaño del `textStyle` que lo rodea. El corte sale de los atributos del formato del número (`WrittenAmount`), nunca de buscar la coma; la regla está en `testdata/vectors/amount_parts.json`. «X de Y» y «X/mes» se hacen con `WrittenAmount.template`. Un importe dentro de una frase o de un botón va como texto, en Figtree.
+  - Los miles se agrupan también con cuatro cifras («1.234,56 €»), como en Android, aunque el formato de España del sistema no lo haga.
+  - Un importe suelto no se parte ni encoge: `BesideOrBelow` lo baja bajo su nombre si no cabe o con las letras grandes de accesibilidad (filas de movimientos, cuentas, pendientes, presupuesto e informes). Solo encoge en las tarjetas del panel (`MainFigure`), que tienen un tamaño fijo.
+  - Pendiente: hay filas que aún ponen el importe con `HStack` y `Spacer` en vez de `BesideOrBelow`.
 - Claro y oscuro, con sus versiones de más contraste: cuatro temas en Apple y seis en Android. El rediseño solo define claro y oscuro; `palette()` en Android y `Tokens.tema()` en Apple sacan los demás con los mismos colores un paso más fuertes. «Aumentar contraste» de Apple usa el paso alto de Android.
 - El acento es sólo para lo interactivo o lo que vence, y siempre relleno, nunca texto. Positivo y negativo llevan signo o símbolo, nunca sólo color.
 - En Apple, los estilos de texto siguen Dynamic Type y el área táctil no baja de 44 pt.

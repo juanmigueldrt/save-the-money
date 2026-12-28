@@ -62,7 +62,7 @@ private struct BalanceCard: View {
 
     @ViewBuilder
     private func content(_ data: BalanceCardData) -> some View {
-        MainFigure(text: data.total.formatted(), context: context)
+        MainFigure(amount: data.total, context: context)
         if context.isShort {
             Spacer(minLength: 0)
             // En 1x1 no caben los rótulos: el signo y la flecha dicen cuál es cuál.
@@ -99,7 +99,7 @@ private struct BalanceCard: View {
                     .accessibilityHidden(true)
                 Text(item.account.name).textStyle(.cuerpo).lineLimit(context.isFree ? nil : 1)
                 Spacer(minLength: Spacing.s8)
-                Text(item.balance.formatted()).textStyle(.cuerpoFuerte).lineLimit(1).minimumScaleFactor(0.6)
+                AmountText(item.balance, shrinks: true).textStyle(.cuerpoFuerte).minimumScaleFactor(0.6)
             }
             .frame(maxHeight: context.isFree ? nil : 44)
         }
@@ -159,7 +159,7 @@ private struct BudgetPanelCard: View {
                         detail: String(localized: "Crea uno y verás qué puedes gastar."), action: String(localized: "Crear")) { creating = true }
         case .ready(let data):
             CardFrame(context: context, title: context.isShort ? WidgetKind.budget.title : String(localized: "Puedes gastar hoy")) {
-                MainFigure(text: data.perDay.formatted(), context: context)
+                MainFigure(amount: data.perDay, context: context)
                 if context.isShort { short(data) } else { wide(data) }
             }
         }
@@ -183,7 +183,7 @@ private struct BudgetPanelCard: View {
         CardFacts(context: context) {
             CardFact(label: data.left.isNegative ? String(localized: "Te has pasado") : String(localized: "Te quedan"), context: context,
                      isWarning: data.left.isNegative) {
-                Text(Money(minor: abs(data.left.minor)).formatted())
+                AmountText(Money(minor: abs(data.left.minor)))
             }
             CardFact(label: data.hasPayday ? String(localized: "Cobras en") : String(localized: "El mes acaba en"), context: context) {
                 Text(days(data))
@@ -317,7 +317,7 @@ private struct CreditCardsPanelCard: View {
                     Text(available.isNegative ? "Pasada \((-available).formatted())" : "Quedan \(available.formatted())")
                 }
             } else {
-                CardFact(label: String(localized: "Disponible"), context: context) { Text(data.available.formatted()) }
+                CardFact(label: String(localized: "Disponible"), context: context) { AmountText(data.available) }
             }
         }
     }
@@ -341,7 +341,7 @@ private struct CreditCardsPanelCard: View {
         Spacer(minLength: 0)
         // Con tres tarjetas ya no cabe.
         if shown.rows.count < 3, shown.more == 0 {
-            CardFooter(label: String(localized: "Disponible"), context: context) { Text(data.available.formatted()) }
+            CardFooter(label: String(localized: "Disponible"), context: context) { AmountText(data.available) }
         }
     }
 }
@@ -377,7 +377,7 @@ private struct CreditCardRow: View {
                         Text("Usado \(summary.used.withoutSymbol) de \(summary.terms.creditLimit.formatted())").textStyle(.detalle)
                     }
                 } trailing: {
-                    Text("\(Int((summary.usedFraction * 100).rounded())) %").textStyle(.detalleFuerte)
+                    Text("\(Int((summary.usedFraction * 100).rounded())) %").numberStyle(.detalleFuerte)
                         .foregroundStyle(row.isNearLimit ? Palette.error : context.tone.text)
                 }
                 .foregroundStyle(row.isNearLimit ? Palette.error : context.tone.text2)

@@ -103,13 +103,13 @@ struct CircleView: View {
     private func yourPart(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             header("Tu parte")
-            Text(item.put.formatted()).textStyle(.cifraGrande).lineLimit(1).minimumScaleFactor(0.4)
+            AmountText(item.put).textStyle(.cifraGrande)
             CardBar(fraction: item.fraction, fill: Palette.lima, tone: .normal)
             PairRow {
                 Text(item.isComplete ? String(localized: "Ya has puesto tu parte") : String(localized: "Te quedan \(item.remaining.formatted())"))
                     .textStyle(.detalleFuerte)
             } trailing: {
-                Text("de \(item.target.formatted())").textStyle(.detalle).foregroundStyle(Palette.texto2)
+                AmountText(.template(String(localized: "de %@"), item.target.written())).textStyle(.detalle).foregroundStyle(Palette.texto2)
             }
             if !item.isComplete {
                 if let next = item.nextText { Text(next).textStyle(.detalle).foregroundStyle(Palette.texto2) }
@@ -143,7 +143,7 @@ struct CircleView: View {
     private func yourTurn(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Label(item.payoutText, systemImage: "banknote").textStyle(.cabecera).accessibilityAddTraits(.isHeader)
-            Text(item.payout.formatted()).textStyle(.cifraEnorme).lineLimit(1).minimumScaleFactor(0.4)
+            AmountText(item.payout).textStyle(.cifraEnorme)
             Text("Confirma cuando tengas el dinero.").textStyle(.cuerpo)
             Button {
                 save {
@@ -235,7 +235,7 @@ struct CircleView: View {
                     Button("Borrar este aporte", systemImage: "trash", role: .destructive) { remove(contribution) }
                 } label: {
                     PairRow { Text(contribution.madeOn.title(from: item.today)).textStyle(.cuerpo) } trailing: {
-                        Text(contribution.amount.formatted()).textStyle(.cuerpoFuerte)
+                        AmountText(contribution.amount).textStyle(.cuerpoFuerte)
                     }
                     .foregroundStyle(Palette.texto)
                     .frame(minHeight: ControlSize.hitTarget)

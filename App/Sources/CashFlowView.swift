@@ -91,8 +91,8 @@ struct SankeyDiagram: View {
                 .font(Typography.footnote.weight(.medium))
                 .foregroundStyle(Palette.label)
                 .lineLimit(1)
-            Text(Money(minor: Int(node.value.rounded())).formatted())
-                .font(Typography.footnote)
+            AmountText(Money(minor: Int(node.value.rounded())))
+                .textStyle(.detalle)
                 .foregroundStyle(Palette.labelSecondary)
                 .lineLimit(1)
         }

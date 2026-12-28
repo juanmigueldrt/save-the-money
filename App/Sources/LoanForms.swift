@@ -158,7 +158,7 @@ struct BigAmountField: View {
             Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
             AmountField(label, text: $text, prompt: Text(verbatim: ""), showsKeysBelow: true)
                 .textFieldStyle(.plain)
-                .font(TextStyle.cifraEnorme.font)
+                .textStyle(.cifraEnorme)
                 .focused($isFocused)
                 .padding(.trailing, Spacing.s40)
                 .overlay(alignment: .topLeading) { currency }
@@ -176,7 +176,9 @@ struct BigAmountField: View {
             Text(verbatim: "€").fixedSize()
         }
         .foregroundStyle(text.isEmpty ? Palette.texto2 : Palette.texto)
-        .font(TextStyle.cifraEnorme.font)
+        // La misma letra que el campo: lo escrito, repetido e invisible, empuja el €.
+        .font(TextStyle.cifraEnorme.numbers)
+        .textStyle(.cifraEnorme)
         .lineLimit(1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
