@@ -2,9 +2,11 @@ package com.savethemoney.android.ui.graficos
 
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Escalera
+import com.savethemoney.android.data.MesEnPuntos
 import com.savethemoney.android.data.Monedas
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Rio
+import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.TextosComparar
 import com.savethemoney.android.ui.leido
 
@@ -49,4 +51,19 @@ class FrasesGraficos(private val frases: TextosComparar.Frases, private val vist
         if (deuda) R.string.monedas_lector_deuda else R.string.monedas_lector_ahorro,
         nombre, monedas.llenas, euros(monedas.ahorrado), euros(monedas.objetivo),
     )
+
+    /**
+     * «Gasto por día de diciembre, sin contar Vivienda: 589,60 €. El día de más gasto es el sábado 12, con 117,10 €.»
+     * [sinContar] es el nombre de la categoría que no cuenta.
+     */
+    fun mesEnPuntos(puntos: MesEnPuntos, sinContar: String?): String {
+        val mes = Fechas.mes(puntos.mes.atDay(1))
+        val total = if (sinContar == null) {
+            frases.texto(R.string.puntos_lector, mes, euros(puntos.total))
+        } else {
+            frases.texto(R.string.puntos_lector_sin_contar, mes, sinContar, euros(puntos.total))
+        }
+        val alto = puntos.altos.firstOrNull() ?: return total
+        return "$total ${frases.texto(R.string.puntos_lector_mayor, Fechas.diaSemana(alto.fecha).lowercase(), euros(alto.importe))}"
+    }
 }

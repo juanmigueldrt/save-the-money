@@ -1,0 +1,749 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Mes en puntos»), ORC-531. Integer cents. A day's amount is what SpendingReport (expense) gives for it, the same as Informes: transfers and excluded left out, a refund subtracts on its day, spending without category counts as «Sin categoría». notCounted is the category id left out («No cuenta»); its spending is taken out of each day and of the total. The month is the household month: with startDay 25, «2026-12» runs from 2026-11-25 to 2026-12-24. Only days up to today count; later days are future and empty. days is how many days the month has; first is the weekday column of its first day (0 Monday … 6 Sunday); rows = ceil((first + days) ÷ 7). top is the largest day amount, or 0; empty is top ≤ 0. spent lists only days with a non-zero amount. highest are up to three days with amount > 0, largest first, ties by earlier date, each with its largest category (not notCounted). The radius of a dot is radius × √(amount ÷ top), with a minimum of 4; that is drawing, not money.",
+  "categories": [
+    {
+      "id": "viv",
+      "name": "Vivienda",
+      "kind": "expense",
+      "group": "needs"
+    },
+    {
+      "id": "sup",
+      "name": "Supermercado",
+      "kind": "expense",
+      "group": "needs"
+    },
+    {
+      "id": "jug",
+      "name": "Juguetes",
+      "kind": "expense",
+      "group": "wants"
+    },
+    {
+      "id": "nom",
+      "name": "Nomina",
+      "kind": "income"
+    },
+    {
+      "id": "tra",
+      "name": "Traspaso",
+      "kind": "transfer"
+    }
+  ],
+  "vectors": [
+    {
+      "name": "Sin datos",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 10,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Como en el diseno, sin contar Vivienda",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": "viv",
+      "movements": [
+        {
+          "key": "v",
+          "account": "A",
+          "category": "viv",
+          "day": "2026-12-01",
+          "amount": -64000
+        },
+        {
+          "key": "n",
+          "account": "A",
+          "category": "nom",
+          "day": "2026-12-01",
+          "amount": 215000
+        },
+        {
+          "key": "j",
+          "account": "A",
+          "category": "jug",
+          "day": "2026-12-12",
+          "amount": -10000
+        },
+        {
+          "key": "s1",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-12",
+          "amount": -1710
+        },
+        {
+          "key": "s2",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-15",
+          "amount": -9230
+        },
+        {
+          "key": "s3",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-17",
+          "amount": -6460
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 27400,
+      "top": 11710,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-12": 11710,
+        "2026-12-15": 9230,
+        "2026-12-17": 6460
+      },
+      "highest": [
+        [
+          "2026-12-12",
+          11710,
+          "Juguetes"
+        ],
+        [
+          "2026-12-15",
+          9230,
+          "Supermercado"
+        ],
+        [
+          "2026-12-17",
+          6460,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Contando Vivienda",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "v",
+          "account": "A",
+          "category": "viv",
+          "day": "2026-12-01",
+          "amount": -64000
+        },
+        {
+          "key": "n",
+          "account": "A",
+          "category": "nom",
+          "day": "2026-12-01",
+          "amount": 215000
+        },
+        {
+          "key": "j",
+          "account": "A",
+          "category": "jug",
+          "day": "2026-12-12",
+          "amount": -10000
+        },
+        {
+          "key": "s1",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-12",
+          "amount": -1710
+        },
+        {
+          "key": "s2",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-15",
+          "amount": -9230
+        },
+        {
+          "key": "s3",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-17",
+          "amount": -6460
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 91400,
+      "top": 64000,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-01": 64000,
+        "2026-12-12": 11710,
+        "2026-12-15": 9230,
+        "2026-12-17": 6460
+      },
+      "highest": [
+        [
+          "2026-12-01",
+          64000,
+          "Vivienda"
+        ],
+        [
+          "2026-12-12",
+          11710,
+          "Juguetes"
+        ],
+        [
+          "2026-12-15",
+          9230,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Solo Vivienda y sin contarla: vacio",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": "viv",
+      "movements": [
+        {
+          "key": "v",
+          "account": "A",
+          "category": "viv",
+          "day": "2026-12-01",
+          "amount": -64000
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 10,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Un solo dia",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-03",
+          "amount": -500
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 500,
+      "top": 500,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-03": 500
+      },
+      "highest": [
+        [
+          "2026-12-03",
+          500,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Todo cero: un gasto y su reembolso el mismo dia",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-05",
+          "amount": -500
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-05",
+          "amount": 500
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 10,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Reembolso de mas: el dia queda en negativo y sin punto",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-04",
+          "amount": -1000
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-06",
+          "amount": 3000
+        },
+        {
+          "key": "c",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-08",
+          "amount": -2000
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 0,
+      "top": 2000,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-04": 1000,
+        "2026-12-06": -3000,
+        "2026-12-08": 2000
+      },
+      "highest": [
+        [
+          "2026-12-08",
+          2000,
+          "Supermercado"
+        ],
+        [
+          "2026-12-04",
+          1000,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Transferencias y excluidos no cuentan; lo suelto es Sin categoria",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "tra",
+          "day": "2026-12-02",
+          "amount": -5000
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-02",
+          "amount": -700,
+          "excluded": true
+        },
+        {
+          "key": "c",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-02",
+          "amount": -300
+        },
+        {
+          "key": "d",
+          "account": "A",
+          "category": null,
+          "day": "2026-12-09",
+          "amount": -200
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 500,
+      "top": 300,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-02": 300,
+        "2026-12-09": 200
+      },
+      "highest": [
+        [
+          "2026-12-02",
+          300,
+          "Supermercado"
+        ],
+        [
+          "2026-12-09",
+          200,
+          "Sin categoría"
+        ]
+      ]
+    },
+    {
+      "name": "Cuatro dias empatados: los tres primeros",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-10",
+          "amount": -1000
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-07",
+          "amount": -1000
+        },
+        {
+          "key": "c",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-03",
+          "amount": -1000
+        },
+        {
+          "key": "d",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-02",
+          "amount": -1000
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 4000,
+      "top": 1000,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-02": 1000,
+        "2026-12-03": 1000,
+        "2026-12-07": 1000,
+        "2026-12-10": 1000
+      },
+      "highest": [
+        [
+          "2026-12-02",
+          1000,
+          "Supermercado"
+        ],
+        [
+          "2026-12-03",
+          1000,
+          "Supermercado"
+        ],
+        [
+          "2026-12-07",
+          1000,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Febrero de 28 dias que empieza en lunes: cuatro filas",
+      "month": "2027-02",
+      "today": "2027-03-10",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2027-02-28",
+          "amount": -1234
+        }
+      ],
+      "days": 28,
+      "first": 0,
+      "rows": 4,
+      "total": 1234,
+      "top": 1234,
+      "empty": false,
+      "future": 0,
+      "spent": {
+        "2027-02-28": 1234
+      },
+      "highest": [
+        [
+          "2027-02-28",
+          1234,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Febrero bisiesto: 29 dias, hoy el ultimo",
+      "month": "2028-02",
+      "today": "2028-02-29",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2028-02-29",
+          "amount": -999
+        }
+      ],
+      "days": 29,
+      "first": 1,
+      "rows": 5,
+      "total": 999,
+      "top": 999,
+      "empty": false,
+      "future": 0,
+      "spent": {
+        "2028-02-29": 999
+      },
+      "highest": [
+        [
+          "2028-02-29",
+          999,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Abril: 30 dias",
+      "month": "2027-04",
+      "today": "2027-05-02",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [],
+      "days": 30,
+      "first": 3,
+      "rows": 5,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 0,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Cambio de hora: marzo sigue con 31 dias y el domingo 28 cuenta entero",
+      "month": "2027-03",
+      "today": "2027-04-01",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2027-03-28",
+          "amount": -4321
+        }
+      ],
+      "days": 31,
+      "first": 0,
+      "rows": 5,
+      "total": 4321,
+      "top": 4321,
+      "empty": false,
+      "future": 0,
+      "spent": {
+        "2027-03-28": 4321
+      },
+      "highest": [
+        [
+          "2027-03-28",
+          4321,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "El mes empieza el 25: del 25 de noviembre al 24 de diciembre",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 25,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-11-24",
+          "amount": -1500
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-11-25",
+          "amount": -2500
+        },
+        {
+          "key": "c",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-23",
+          "amount": -800
+        },
+        {
+          "key": "d",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-21",
+          "amount": -100
+        }
+      ],
+      "days": 30,
+      "first": 2,
+      "rows": 5,
+      "total": 2600,
+      "top": 2500,
+      "empty": false,
+      "future": 3,
+      "spent": {
+        "2026-11-25": 2500,
+        "2026-12-21": 100
+      },
+      "highest": [
+        [
+          "2026-11-25",
+          2500,
+          "Supermercado"
+        ],
+        [
+          "2026-12-21",
+          100,
+          "Supermercado"
+        ]
+      ]
+    },
+    {
+      "name": "Mes que aun no empieza: todo vacio",
+      "month": "2027-01",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2027-01-05",
+          "amount": -100
+        }
+      ],
+      "days": 31,
+      "first": 4,
+      "rows": 5,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 31,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Agosto de 2026 empieza en sabado: seis filas",
+      "month": "2026-08",
+      "today": "2026-09-15",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [],
+      "days": 31,
+      "first": 5,
+      "rows": 6,
+      "total": 0,
+      "top": 0,
+      "empty": true,
+      "future": 0,
+      "spent": {},
+      "highest": []
+    },
+    {
+      "name": "Importe enorme junto a uno diminuto",
+      "month": "2026-12",
+      "today": "2026-12-21",
+      "startDay": 1,
+      "notCounted": null,
+      "movements": [
+        {
+          "key": "a",
+          "account": "A",
+          "category": "sup",
+          "day": "2026-12-01",
+          "amount": -1
+        },
+        {
+          "key": "b",
+          "account": "A",
+          "category": "jug",
+          "day": "2026-12-02",
+          "amount": -99999999999
+        }
+      ],
+      "days": 31,
+      "first": 1,
+      "rows": 5,
+      "total": 100000000000,
+      "top": 99999999999,
+      "empty": false,
+      "future": 10,
+      "spent": {
+        "2026-12-01": 1,
+        "2026-12-02": 99999999999
+      },
+      "highest": [
+        [
+          "2026-12-02",
+          99999999999,
+          "Juguetes"
+        ],
+        [
+          "2026-12-01",
+          1,
+          "Supermercado"
+        ]
+      ]
+    }
+  ]
+}
