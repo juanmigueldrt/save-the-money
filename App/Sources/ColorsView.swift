@@ -83,9 +83,8 @@ struct ColorsView: View {
         if let rejection = colors.rejection {
             Snackbar(text: rejection.text ?? "", isError: true) { colors.forgetRejection() }
         } else if let previous {
-            Snackbar(text: String(localized: "Colores: \(colors.pair.title)"), undo: { choose(previous, withUndo: false) }) {
-                self.previous = nil
-            }
+            Snackbar(text: String(localized: "Colores: \(colors.pair.title)"), undo: { choose(previous, withUndo: false) },
+                     close: { self.previous = nil })
             .id(colors.pair)
         }
     }

@@ -2,13 +2,13 @@ import Foundation
 import STMCore
 import Supabase
 
+private struct ColorPairRow: Codable, Sendable {
+    var colorPair: String?
+    enum CodingKeys: String, CodingKey { case colorPair = "color_pair" }
+}
+
 /// La pareja de colores de la cuenta, en `profiles.color_pair` (ORC-529). Se lee y se escribe aparte del perfil.
 extension SupabaseBackend: ColorPairService {
-    private struct ColorPairRow: Codable, Sendable {
-        var colorPair: String?
-        enum CodingKeys: String, CodingKey { case colorPair = "color_pair" }
-    }
-
     public func colorPair() async throws -> StoredColorPair {
         let id = try await userId()
         do {
