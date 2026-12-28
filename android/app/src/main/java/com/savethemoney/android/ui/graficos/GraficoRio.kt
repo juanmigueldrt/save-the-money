@@ -73,7 +73,7 @@ fun GraficoRio(rio: Rio, descripcion: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(ALTO.dp).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
             val ancho = maxWidth.value.toDouble()
-            val dibujo = remember(rio, ancho, grande) { RioDibujo(rio, ancho, ALTO, if (grande) -8.0 else ROTULOS) }
+            val dibujo = remember(rio.cauces, rio.entrado, ancho, grande) { RioDibujo(rio, ancho, ALTO, if (grande) -8.0 else ROTULOS) }
             val gotas = remember(dibujo) { gotasDe(dibujo) }
             Canvas(
                 Modifier.matchParentSize().pointerInput(dibujo, toque) {
