@@ -1,0 +1,151 @@
+package com.savethemoney.android.ui.graficos
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.savethemoney.android.R
+import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Orbita
+import com.savethemoney.android.data.OrbitaDibujo
+import com.savethemoney.android.ui.components.ImporteSuelto
+import com.savethemoney.android.ui.movimiento.Movimiento
+import com.savethemoney.android.ui.movimiento.recuerdaEntrada
+import com.savethemoney.android.ui.movimiento.seVe
+import com.savethemoney.android.ui.theme.Stm
+import com.savethemoney.android.ui.theme.StmType
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** G20: 2 s. Los aros se abren, «Hoy» bota y cada pago llega girando hasta su día, 120 ms después del anterior. */
+private const val DURA = 2000
+private const val LLEGA = 1150f
+
+/** Los dos aros: a una semana y al final del plazo. */
+private val AROS = listOf(7, Orbita.PLAZO)
+
+/** De 0 a 1, lo que lleva el pago [i] en llegar a su sitio. */
+private fun llegada(ms: Float, i: Int) = tramo(ms, 300f + i * 120, LLEGA, Movimiento.curvaGrafico)
+
+/** Dónde está el pago a los [u] de su llegada: entra desde fuera del aro grande girando 2,6 radianes. */
+private fun sitio(dibujo: OrbitaDibujo, pieza: OrbitaDibujo.Pieza, u: Float): Offset {
+    val lejos = dibujo.r1 * 1.3
+    val d = lejos + (pieza.distancia - lejos) * u
+    val g = pieza.angulo - (1 - u) * 2.6
+    return Offset((dibujo.cx + cos(g) * d).toFloat(), (dibujo.cy - sin(g) * d).toFloat())
+}
+
+/** El nombre y lo que sale: «Luz · −64,20 €». */
+internal fun importeDe(pago: Orbita.Pago) = Money.escrito(-pago.importe, signed = true)
+
+/**
+ * Los próximos 14 días de Pagos: «Hoy» en el centro, aros a 7 y 14 días, y cada pago a la distancia de los días que faltan,
+ * con el área de su importe. Un solo elemento para TalkBack, con [descripcion]; tocar un pago enseña su nombre e importe
+ * debajo (G21). Con la letra grande, los pagos van sin rótulo: están en la lista de debajo.
+ */
+@Composable
+fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modifier) {
+    val t = Stm.tokens
+    val grande = letraGrande()
+    val pagos = orbita.dibujados
+    val toque = recuerdaToque(pagos.size, pagos)
+    val entrada = recuerdaEntrada("orbita", dura = DURA, curva = LinearEasing)
+    val ms = { entrada.crece() * DURA }
+    val textoDias = AROS.map { stringResource(R.string.orbita_dias, it) }
+    Column(modifier) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
+            val ancho = maxWidth.value.toDouble()
+            val alto = maxHeight.value.toDouble()
+            val dibujo = remember(pagos, ancho, alto, grande) { OrbitaDibujo(orbita, ancho, alto, grande) }
+            val centro = Offset(dibujo.cx.toFloat(), dibujo.cy.toFloat())
+            // Debajo: los aros y «Hoy».
+            Canvas(Modifier.matchParentSize()) {
+                val tinta = entrada.tinta
+                if (tinta <= 0f) return@Canvas
+                val u = density
+                AROS.forEachIndexed { i, dias ->
+                    val r = dibujo.aro(dias).toFloat() * tramo(ms(), i * 100f, 700f, Movimiento.curvaGrafico)
+                    if (r > 0f) drawCircle(t.bordeControl, (r - .5f) * u, centro * u, alpha = tinta, style = Stroke(u))
+                }
+                val hoy = dibujo.centro.toFloat() * if (ms() >= DURA) 1f else muelle(ms())
+                if (hoy > 0f) drawCircle(t.contraste, hoy * u, centro * u, alpha = tinta)
+            }
+            val rotulo = if (grande) 74f else 56f
+            AROS.forEachIndexed { i, dias ->
+                val y = dibujo.cy - dibujo.aro(dias) - if (grande) 11 else 9
+                Box(
+                    Modifier.width(rotulo.dp).offset((dibujo.cx - rotulo / 2).dp, y.dp)
+                        .graphicsLayer { alpha = tramoRapido(ms(), 500f + i * 100) * entrada.tinta }.background(t.superficie),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(textoDias[i], style = StmType.micro, color = t.texto2, maxLines = 1)
+                }
+            }
+            Box(
+                Modifier.width((dibujo.centro * 2).dp).height((dibujo.centro * 2).dp).offset((dibujo.cx - dibujo.centro).dp, (dibujo.cy - dibujo.centro).dp)
+                    .graphicsLayer { alpha = tramoRapido(ms(), 100f) * entrada.tinta },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.orbita_hoy), style = StmType.micro, color = t.sobreContraste, maxLines = 1)
+            }
+            if (!grande) {
+                dibujo.piezas.forEachIndexed { i, pieza ->
+                    val y = if (pieza.rotuloArriba) pieza.y - pieza.radio - 2 - OrbitaDibujo.ROTULO else pieza.y + pieza.radio + 2
+                    Box(
+                        Modifier.width(ROTULO_ANCHO.dp).offset((pieza.x - ROTULO_ANCHO / 2).dp, y.dp)
+                            .graphicsLayer { alpha = ((llegada(ms(), i) - .96f) / .04f).coerceIn(0f, 1f) * entrada.tinta * toque.tinta(i) },
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.background(t.superficie, RoundedCornerShape(6.dp)).padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(pieza.pago.nombre, style = StmType.micro, color = t.texto, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            ImporteSuelto(importeDe(pieza.pago), StmType.micro, t.texto, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+            // Encima de todo: los pagos, que no tapa ningún rótulo.
+            Canvas(Modifier.matchParentSize().pointerInput(dibujo, toque) { detectTapGestures { toque.toca(dibujo.tocado(it.x / density.toDouble(), it.y / density.toDouble())) } }) {
+                val tinta = entrada.tinta
+                if (tinta <= 0f) return@Canvas
+                val u = density
+                dibujo.piezas.forEachIndexed { i, pieza ->
+                    val llega = if (ms() >= DURA) 1f else llegada(ms(), i)
+                    val r = pieza.radio.toFloat() * (llega * 4).coerceIn(0f, 1f)
+                    if (r > 0f) drawCircle(t.acento, r * u, sitio(dibujo, pieza, llega) * u, alpha = tinta * toque.tinta(i))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        val elegido = pagos.getOrNull(toque.parte)
+        PieDeToque(elegido?.nombre, elegido?.let { importeDe(it) }, stringResource(R.string.orbita_toca_un_pago), t.texto, t.texto2)
+    }
+}
+
+/** Lo ancho que puede ser el rótulo de un pago: el nombre largo se corta. */
+private const val ROTULO_ANCHO = 120.0

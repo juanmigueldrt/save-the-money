@@ -1,0 +1,119 @@
+package com.savethemoney.android.data
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.LocalDate
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** Los próximos 14 días de Pagos: `testdata/vectors/orbita.json`, compartido con iOS, y dónde va cada pago. */
+class OrbitaTest {
+    private operator fun JsonElement.get(key: String): JsonElement? = jsonObject[key]?.takeUnless { it is JsonNull }
+    private fun JsonElement.str(key: String) = this[key]!!.jsonPrimitive.content
+    private fun JsonElement.flag(key: String) = this[key]?.jsonPrimitive?.boolean ?: false
+
+    private val origenes = mapOf("fijo" to Orbita.Origen.Fijo, "tarjeta" to Orbita.Origen.Tarjeta, "inversion" to Orbita.Origen.Inversion)
+
+    private fun orbita(v: JsonElement) = Orbita(
+        v["entries"]!!.jsonArray.map {
+            Orbita.Entrada(it.str("name"), it["amount"]!!.jsonPrimitive.long, LocalDate.parse(it.str("day")), origenes.getValue(it.str("source")), it.flag("paid"), it.flag("overdue"))
+        },
+        LocalDate.parse(v.str("today")),
+    )
+
+    @Test
+    fun vectoresCompartidos() {
+        val vectores = Json.parseToJsonElement(File("../../testdata/vectors/orbita.json").readText()).jsonObject["vectors"]!!.jsonArray
+        assertFalse(vectores.isEmpty())
+        for (v in vectores) {
+            val nombre = v.str("name")
+            val o = orbita(v)
+            assertEquals(
+                nombre,
+                v["list"]!!.jsonArray.map { Triple(it.jsonArray[0].jsonPrimitive.content, it.jsonArray[1].jsonPrimitive.long, it.jsonArray[2].jsonPrimitive.intOrNull) },
+                o.lista.map { Triple(it.nombre, it.importe, it.dias) },
+            )
+            assertEquals(nombre, v["drawn"]!!.jsonArray.map { it.jsonPrimitive.content }, o.dibujados.map { it.nombre })
+            assertEquals(nombre, v["total"]!!.jsonPrimitive.long, o.total)
+            assertEquals(nombre, v["count"]!!.jsonPrimitive.long.toInt(), o.proximos.size)
+            assertEquals(nombre, v.flag("empty"), o.vacia)
+            // Lo dibujado es lo mismo que la lista, en su orden, y nunca lo vencido.
+            assertEquals(nombre, o.proximos.take(Orbita.DIBUJADOS), o.dibujados)
+            assertTrue(nombre, o.dibujados.none { it.vencido })
+            assertTrue(nombre, o.proximos.all { it.dias!! in 0..Orbita.PLAZO })
+        }
+    }
+
+    private val hoy = LocalDate.of(2026, 12, 21)
+    private fun pagos(vararg p: Pair<Int, Long>) = Orbita(p.mapIndexed { i, (dias, importe) -> Orbita.Entrada("P$i", -importe, hoy.plusDays(dias.toLong()), Orbita.Origen.Fijo) }, hoy)
+
+    @Test
+    fun laDistanciaSonLosDiasYElAreaElImporte() {
+        val dibujo = OrbitaDibujo(pagos(0 to 64_000, 7 to 16_000, 14 to 1), 356.0, 356.0, grande = false)
+        val (hoyMismo, semana, plazo) = dibujo.piezas
+        assertEquals(dibujo.aro(0), hypot(hoyMismo.x - dibujo.cx, hoyMismo.y - dibujo.cy), 1e-6)
+        assertEquals(dibujo.aro(7), hypot(semana.x - dibujo.cx, semana.y - dibujo.cy), 1e-6)
+        assertEquals(dibujo.aro(14), hypot(plazo.x - dibujo.cx, plazo.y - dibujo.cy), 1e-6)
+        assertEquals(dibujo.r1, dibujo.aro(14), 1e-9)
+        // El mayor, al 23,5 % del radio; la cuarta parte del importe, la mitad del radio.
+        assertEquals(dibujo.r1 * .235, hoyMismo.radio, 1e-6)
+        assertEquals(hoyMismo.radio / 2, semana.radio, 1e-6)
+        // Lo diminuto se ve: 10 de diámetro.
+        assertEquals(OrbitaDibujo.MINIMO, plazo.radio, 1e-9)
+    }
+
+    @Test
+    fun losAngulosSeRepartenYNingunoVaArriba() {
+        for (n in 1..Orbita.DIBUJADOS) {
+            val angulos = (0 until n).map { OrbitaDibujo.angulo(it, n) % (2 * PI) }
+            assertEquals("$n", n, angulos.map { Math.round(it * 1000) }.toSet().size)
+            assertTrue("$n", angulos.none { abs(it - PI / 2) < 1e-6 })
+            // Dos seguidos, nunca en huecos de al lado. Con cuatro o menos no se puede: siempre hay dos vecinos.
+            if (n > 4) angulos.zipWithNext { a, b -> assertTrue("$n", abs(Math.IEEEremainder(a - b, 2 * PI)) > 2 * PI / n + 1e-6) }
+        }
+    }
+
+    @Test
+    fun conMasDeSeisSeDibujanSeis() {
+        val dibujo = OrbitaDibujo(pagos(*Array(9) { it + 1 to 100L }), 356.0, 356.0, grande = false)
+        assertEquals(Orbita.DIBUJADOS, dibujo.piezas.size)
+        assertEquals(900L, dibujo.orbita.total)
+    }
+
+    @Test
+    fun siAbajoNoCabeElRotuloVaEncima() {
+        // Uno solo va abajo del todo; a 14 días, su rótulo no cabe debajo.
+        val dibujo = OrbitaDibujo(pagos(14 to 100), 356.0, 356.0, grande = false)
+        assertTrue(dibujo.piezas.single().rotuloArriba)
+        assertFalse(OrbitaDibujo(pagos(1 to 100), 356.0, 356.0, grande = false).piezas.single().rotuloArriba)
+    }
+
+    @Test
+    fun conLaLetraGrandeNingunoTapaHoy() {
+        val dibujo = OrbitaDibujo(pagos(0 to 100, 0 to 200), 356.0, 356.0, grande = true)
+        assertTrue(dibujo.piezas.all { it.distancia >= dibujo.centro + 10 })
+    }
+
+    @Test
+    fun tocarUnPago() {
+        val dibujo = OrbitaDibujo(pagos(2 to 6_420, 9 to 2_499), 356.0, 356.0, grande = false)
+        val luz = dibujo.piezas[0]
+        assertEquals(0, dibujo.tocado(luz.x, luz.y))
+        assertEquals(1, dibujo.tocado(dibujo.piezas[1].x + 3, dibujo.piezas[1].y))
+        assertNull(dibujo.tocado(0.0, 0.0))
+    }
+}

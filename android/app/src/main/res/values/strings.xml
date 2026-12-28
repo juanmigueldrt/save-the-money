@@ -1276,6 +1276,25 @@
     <!-- pagos -->
     <string name="pagos_mes">Mes</string>
     <string name="pagos_semana">Semana</string>
+    <string name="pagos_proximos">Próximos</string>
+    <string name="orbita_titulo">En los próximos 14 días</string>
+    <string name="orbita_detalle">Más cerca del centro, antes se cobra</string>
+    <string name="orbita_siguiente">El siguiente es %1$s, el %2$s.</string>
+    <string name="orbita_nada_a_la_vista">No hay pagos a la vista.</string>
+    <string name="orbita_despues">Los pagos de después están en «Mes».</string>
+    <string name="orbita_hoy">Hoy</string>
+    <string name="orbita_dias">%1$d días</string>
+    <string name="orbita_toca_un_pago">Toca un pago para ver su importe</string>
+    <string name="orbita_lector">Próximos 14 días: %1$s, %2$s.</string>
+    <string name="orbita_lector_vacio">Próximos 14 días: sin pagos.</string>
+    <string name="orbita_lector_primero">El primero es %1$s, %2$s, %3$s.</string>
+    <string name="orbita_cuando_hoy">hoy</string>
+    <string name="orbita_cuando_manana">mañana</string>
+    <string name="orbita_cuando_dias">dentro de %1$d días</string>
+    <plurals name="orbita_pagos">
+        <item quantity="one">%1$d pago</item>
+        <item quantity="other">%1$d pagos</item>
+    </plurals>
     <string name="pagos_semana_anterior">Semana anterior</string>
     <string name="pagos_semana_siguiente">Semana siguiente</string>
     <string name="pagos_anadir_pago">Añadir pago</string>

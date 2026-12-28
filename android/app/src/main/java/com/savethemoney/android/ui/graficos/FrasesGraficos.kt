@@ -5,10 +5,12 @@ import com.savethemoney.android.data.Escalera
 import com.savethemoney.android.data.MesEnPuntos
 import com.savethemoney.android.data.Monedas
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Orbita
 import com.savethemoney.android.data.Rio
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.TextosComparar
 import com.savethemoney.android.ui.leido
+import java.time.LocalDate
 
 /**
  * Lo que dice TalkBack de cada gráfico nuevo: una frase con su resultado (GRAFICOS.md, «Lector»). Después se leen las filas de
@@ -83,5 +85,25 @@ class FrasesGraficos(private val frases: TextosComparar.Frases, private val vist
         }
         val alto = puntos.altos.firstOrNull() ?: return total
         return "$total ${frases.texto(R.string.puntos_lector_mayor, Fechas.diaSemana(alto.fecha).lowercase(), euros(alto.importe))}"
+    }
+
+    /**
+     * «Próximos 14 días: 5 pagos, 1.016,34 €. El primero es Luz, 64,20 €, dentro de 2 días.» Sin pagos en el plazo, dice cuál
+     * es el [siguiente], si lo hay (nombre y día). Lo vencido no está: no tiene distancia y lo leen las filas de debajo.
+     */
+    fun orbita(orbita: Orbita, siguiente: Pair<String, LocalDate>? = null): String {
+        val primero = orbita.proximos.firstOrNull()
+        if (primero == null) {
+            val vacio = frases.texto(R.string.orbita_lector_vacio)
+            val (nombre, dia) = siguiente ?: return vacio
+            return "$vacio ${frases.texto(R.string.orbita_siguiente, nombre, Fechas.fecha(dia, orbita.hoy))}"
+        }
+        val cuantos = frases.plural(R.plurals.orbita_pagos, orbita.proximos.size)
+        val cuando = when (val dias = primero.dias ?: 0) {
+            0 -> frases.texto(R.string.orbita_cuando_hoy)
+            1 -> frases.texto(R.string.orbita_cuando_manana)
+            else -> frases.texto(R.string.orbita_cuando_dias, dias)
+        }
+        return "${frases.texto(R.string.orbita_lector, cuantos, euros(orbita.total))} ${frases.texto(R.string.orbita_lector_primero, primero.nombre, euros(primero.importe), cuando)}"
     }
 }
