@@ -1,0 +1,107 @@
+package com.savethemoney.android.ui.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
+
+/**
+ * Los menús de una pantalla (ORC-532). Se pintan dentro de la ventana de la app, encima de la cabecera y de la barra: así llevan
+ * el mismo cristal que las hojas, y la tapa del bloqueo y la pantalla segura de recientes los tapan como a lo demás.
+ */
+@Stable
+class Menus {
+    internal var actual by mutableStateOf<MenuPuesto?>(null)
+    internal var sitio: LayoutCoordinates? = null
+
+    /** Con un menú abierto, lo de debajo no se lee con TalkBack ni se alcanza con el teclado. */
+    val abierto: Boolean get() = actual != null
+}
+
+/** Un menú abierto: de dónde sale, cómo se cierra y qué pinta. [sobreCristal]: sale de una hoja, así que es macizo. */
+internal class MenuPuesto(
+    val ancla: () -> LayoutCoordinates?,
+    val sobreCristal: Boolean,
+    val alCerrar: () -> Unit,
+    val cuerpo: @Composable (encima: () -> Boolean) -> Unit,
+)
+
+val LocalMenus = staticCompositionLocalOf<Menus?> { null }
+
+/**
+ * Dónde cae un menú de [menu] de alto y ancho junto al botón [ancla], en un hueco de [hueco]: debajo y pegado a su derecha,
+ * separado [separa]; si no cabe debajo y sí encima, encima. Nunca se sale por los lados. Devuelve el sitio y si va encima.
+ */
+internal fun sitioDelMenu(ancla: IntRect, hueco: IntSize, menu: IntSize, separa: Int): Pair<IntOffset, Boolean> {
+    val debajo = ancla.bottom + separa
+    val encima = debajo + menu.height > hueco.height && ancla.top - separa - menu.height >= 0
+    val x = (ancla.right - menu.width).coerceIn(0, (hueco.width - menu.width).coerceAtLeast(0))
+    val y = if (encima) ancla.top - separa - menu.height else debajo.coerceAtMost((hueco.height - menu.height).coerceAtLeast(0))
+    return IntOffset(x, y) to encima
+}
+
+/**
+ * Pinta el menú abierto de [menus]: un toque fuera lo cierra sin llegar a lo de debajo, Atrás lo cierra, y se queda dentro del
+ * hueco, también con la letra al 200 %. [fuente] es lo que desenfoca.
+ */
+@Composable
+internal fun BoxScope.CapaMenus(menus: Menus, fuente: FuenteCristal?) {
+    val m = menus.actual
+    Box(Modifier.matchParentSize().onPlaced { menus.sitio = it })
+    if (m == null) return
+    BackHandler(onBack = m.alCerrar)
+    Box(
+        Modifier.matchParentSize().zIndex(3f).clearAndSetSemantics {}
+            .pointerInput(m) { detectTapGestures(onPress = { m.alCerrar() }) },
+    )
+    val separa = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val margen = with(LocalDensity.current) { 8.dp.roundToPx() }
+    var encima by remember(m) { mutableStateOf(false) }
+    CompositionLocalProvider(LocalFuenteCristal provides fuente.takeIf { !m.sobreCristal }) {
+        // Escape lo cierra también donde Android no lo toma por Atrás.
+        val escape = Modifier.onPreviewKeyEvent { if (it.key == Key.Escape) { if (it.type == KeyEventType.KeyUp) m.alCerrar(); true } else false }
+        Layout({ m.cuerpo { encima } }, Modifier.matchParentSize().zIndex(4f).then(escape)) { piezas, limites ->
+            val hueco = IntSize(limites.maxWidth, limites.maxHeight)
+            val pieza = piezas.first().measure(
+                Constraints(maxWidth = (hueco.width - margen * 2).coerceAtLeast(0), maxHeight = (hueco.height - margen * 2).coerceAtLeast(0)),
+            )
+            layout(hueco.width, hueco.height) {
+                val donde = menus.sitio
+                val boton = m.ancla()?.takeIf { it.isAttached && donde?.isAttached == true }?.let { donde!!.localBoundingBoxOf(it) } ?: Rect.Zero
+                val (sitio, va) = sitioDelMenu(boton.redondea(), hueco, IntSize(pieza.width, pieza.height), separa)
+                encima = va
+                pieza.place(sitio)
+            }
+        }
+    }
+}
+
+private fun Rect.redondea() = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())

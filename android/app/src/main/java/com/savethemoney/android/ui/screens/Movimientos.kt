@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.MismaPantallaSegura
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
@@ -60,6 +62,7 @@ import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.DesenfocaVentana
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
@@ -68,6 +71,7 @@ import com.savethemoney.android.ui.components.MerchantLogo
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.fondoDeOtraVentana
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.frases
@@ -329,8 +333,11 @@ fun SelectorFecha(inicial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: ()
     val state = rememberDatePickerState(initialSelectedDateMillis = inicial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     // Bloqueada, el diálogo (otra ventana) no se pinta; la fecha elegida se conserva y vuelve al desbloquear.
     if (Bloqueo.app.bloqueada) return
+    // Es otra ventana: el desenfoque lo pone el sistema, si el fabricante lo deja (ORC-532).
+    val (fondo, cristal) = fondoDeOtraVentana()
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = fondo),
         confirmButton = {
             Btn(stringResource(R.string.comun_aceptar), {
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
@@ -338,7 +345,11 @@ fun SelectorFecha(inicial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: ()
             }, kind = BtnKind.Text)
         },
         dismissButton = { Btn(stringResource(R.string.comun_cancelar), onDismiss, kind = BtnKind.Text) },
-    ) { DatePicker(state) }
+    ) {
+        DesenfocaVentana(cristal, 24.dp)
+        MismaPantallaSegura()
+        DatePicker(state, colors = DatePickerDefaults.colors(containerColor = fondo))
+    }
 }
 
 /** Buscador: píldora con lupa, texto de ejemplo y, con algo escrito, la ✕ que lo borra. */

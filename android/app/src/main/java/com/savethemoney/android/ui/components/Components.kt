@@ -3,13 +3,17 @@ package com.savethemoney.android.ui.components
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,8 +63,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +83,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -90,15 +98,18 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -124,6 +135,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -155,6 +167,7 @@ import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.aParte
 import com.savethemoney.android.ui.movimiento.encoge
 import com.savethemoney.android.ui.movimiento.entraYSale
+import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.movimiento.mezcla
 import com.savethemoney.android.ui.movimiento.recuerdaCapa
 import com.savethemoney.android.ui.movimiento.recuerdaColor
@@ -171,11 +184,13 @@ import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.theme.numeros
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
 // Los altos son mínimos, para que la letra grande no se corte.
@@ -268,6 +283,7 @@ private fun Modifier.soloElegido(isSelected: Boolean, kind: Role) = semantics {
  * y sube esta en su sitio. [alMedir] corre con el contenido ya medido y sin colocar: lo que mueva entonces [scrollState] se ve en el
  * mismo fotograma.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StmScreen(
     topBar: @Composable ColumnScope.() -> Unit = {},
@@ -292,43 +308,140 @@ fun StmScreen(
     // Lo que se dice abajo espera a que se cierre lo que hay encima, que dice lo suyo.
     val deshacer = LocalDeshacer.current?.takeIf { it.hayAviso }
     val aviso = if (overlay != null) null else snackbar ?: deshacer?.let { { AvisoDeshacer(it) } }
+    // Lo que tapan la cabecera fija y lo fijo de abajo (ORC-532): el contenido pasa por debajo y empieza y acaba fuera de ellos.
+    val tapado = remember { Tapado() }
+    // Los menús se pintan aquí, encima de todo. Al cerrar uno con el teclado, el foco vuelve a donde estaba.
+    val menus = remember { Menus() }
+    val focoPantalla = remember { FocusRequester() }
+    val modoTeclado = LocalInputModeManager.current
+    LaunchedEffect(menus) {
+        snapshotFlow { menus.abierto }.drop(1).collect { abierto ->
+            if (!abierto && modoTeclado.inputMode == InputMode.Keyboard) runCatching { focoPantalla.requestFocus() }
+        }
+    }
+    val fuentePantalla = recuerdaFuenteCristal()
+    val fuenteContenido = recuerdaFuenteCristal()
+    val hayCristal = LocalHayCristal.current
     // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
     Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
-        // Con una hoja o un diálogo encima, TalkBack no lee lo de debajo.
-        Column(Modifier.fillMaxSize().let { if (overlay != null || creando) it.clearAndSetSemantics {} else it }) {
-            Column(Modifier.entraYSale().statusBarsPadding(), content = topBar)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.trasMedir(alMedir).verticalScroll(scrollState) else it }
-                Column(body.padding(horizontal = contentPadding)) {
-                    Spacer(Modifier.height(4.dp))
-                    content()
-                    // Espacio para que el FAB no tape lo último.
-                    Spacer(Modifier.height(if (fab != null) 88.dp else 24.dp))
-                    // Y para que lo último se pueda subir por encima de la barra flotante.
-                    if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
-                }
-                val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
-                Column(Modifier.align(Alignment.BottomEnd).entraYSale(quieta = true).then(sobreBarra).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
-                    fab?.invoke()
-                    if (aviso != null) {
-                        Spacer(Modifier.height(12.dp))
-                        aviso()
+        CompositionLocalProvider(LocalMenus provides menus) {
+            // Con una hoja, un diálogo o un menú encima, TalkBack no lee lo de debajo.
+            Column(
+                Modifier.fillMaxSize().fuenteCristal(fuentePantalla.takeIf { hayCristal }).focusRequester(focoPantalla).focusRestorer()
+                    .let { if (overlay != null || creando || menus.abierto) it.clearAndSetSemantics {} else it },
+            ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // La cabecera va primero, para TalkBack y el teclado, y se pinta encima.
+                    CompositionLocalProvider(LocalFuenteCristal provides fuenteContenido) {
+                        Cabecera(scrollState, tapado, Modifier.align(Alignment.TopCenter).zIndex(1f).entraYSale(), topBar)
                     }
-                    if (fab != null || aviso != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
-                }
-                if (destino != null) {
-                    DosBarras(acciones, Modifier.align(Alignment.BottomCenter).entraYSale(quieta = true, yaEstaba = yaHabiaBarra)) {
-                        BarraNavegacion(destino, creando, { anadiendo = true })
+                    val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.trasMedir(alMedir).verticalScroll(scrollState) else it }
+                    Box(Modifier.fillMaxSize().fuenteCristal(fuenteContenido.takeIf { hayCristal })) {
+                        // Solo para este desplazamiento: los carruseles y las listas de dentro, como siempre.
+                        val comoSiempre = LocalBringIntoViewSpec.current
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides tapado.acercar) {
+                            Column(body.padding(horizontal = contentPadding)) {
+                                Spacer(Modifier.altoDe { tapado.arriba })
+                                Spacer(Modifier.height(4.dp))
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides comoSiempre) { content() }
+                                // Espacio para que el FAB no tape lo último.
+                                Spacer(Modifier.height(if (fab != null) 88.dp else 24.dp))
+                                // Y para que lo último se pueda subir por encima de la barra flotante o de lo fijo de abajo.
+                                if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
+                                Spacer(Modifier.altoDe { tapado.pie })
+                            }
+                        }
+                    }
+                    CompositionLocalProvider(LocalFuenteCristal provides fuenteContenido) {
+                        val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
+                        Column(
+                            Modifier.align(Alignment.BottomEnd).entraYSale(quieta = true).then(sobreBarra).offset { IntOffset(0, -tapado.pie) }
+                                .padding(horizontal = 16.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            fab?.invoke()
+                            if (aviso != null) {
+                                Spacer(Modifier.height(12.dp))
+                                aviso()
+                            }
+                            if (fab != null || aviso != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
+                        }
+                        if (destino != null) {
+                            DosBarras(acciones, Modifier.align(Alignment.BottomCenter).entraYSale(quieta = true, yaEstaba = yaHabiaBarra)) {
+                                BarraNavegacion(destino, creando, { anadiendo = true })
+                            }
+                        }
+                        if (bottomBar != null) {
+                            // Lo fijo de abajo: el contenido pasa por debajo, esmerilado.
+                            Cristal(
+                                TipoCristal.Fondo, Modifier.align(Alignment.BottomCenter).fillMaxWidth().entraYSale().onSizeChanged { tapado.pie = it.height },
+                            ) { Box { bottomBar() } }
+                        } else {
+                            SideEffect { tapado.pie = 0 }
+                        }
                     }
                 }
+                if (bottomBar == null && destino == null) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
-            when {
-                bottomBar != null -> Box(Modifier.entraYSale()) { bottomBar() }
-                destino == null -> Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            CompositionLocalProvider(LocalFuenteCristal provides fuentePantalla) {
+                if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
+                if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
             }
+            CapaMenus(menus, fuentePantalla.takeIf { hayCristal })
         }
-        if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
-        if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
+    }
+}
+
+/**
+ * Cuánto tapan, en píxeles, la cabecera fija ([arriba]) y lo fijo de abajo ([pie]). [acercar] lleva lo que pide verse (el foco del
+ * teclado, el de TalkBack, el campo que se escribe) a la parte que no tapan.
+ */
+@Stable
+internal class Tapado {
+    var arriba by mutableIntStateOf(0)
+    var pie by mutableIntStateOf(0)
+
+    @OptIn(ExperimentalFoundationApi::class)
+    val acercar = object : BringIntoViewSpec {
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+            distanciaParaVer(offset, size, containerSize, arriba.toFloat(), pie.toFloat())
+    }
+}
+
+/**
+ * Cuánto desplazar para que algo de [size] en [offset] se vea entero en un hueco de [containerSize] del que se tapan [arriba] y
+ * [abajo]. Como hace Compose sin nada encima: no se mueve si ya se ve o si es más grande que el hueco y lo llena, y si no, lo justo.
+ */
+internal fun distanciaParaVer(offset: Float, size: Float, containerSize: Float, arriba: Float, abajo: Float): Float {
+    val inicio = offset - arriba
+    val hueco = containerSize - arriba - abajo
+    val fin = inicio + size
+    return when {
+        inicio >= 0f && fin <= hueco -> 0f
+        inicio < 0f && fin > hueco -> 0f
+        abs(inicio) < abs(fin - hueco) -> inicio
+        else -> fin - hueco
+    }
+}
+
+/** Un hueco tan alto como diga [alto], en píxeles, leído al medir: cambia sin recomponer. */
+private fun Modifier.altoDe(alto: () -> Int) = layout { medible, limites ->
+    val pieza = medible.measure(limites.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val h = alto()
+    layout(pieza.width, h) { pieza.place(0, 0) }
+}
+
+/**
+ * La cabecera fija del móvil: sin desplazar se ve como siempre; al pasar algo por debajo aparece la banda de cristal, sin
+ * transición con «Quitar animaciones».
+ */
+@Composable
+private fun Cabecera(scroll: ScrollState, tapado: Tapado, modifier: Modifier, topBar: @Composable ColumnScope.() -> Unit) {
+    val debajo by remember { derivedStateOf { scroll.value > 0 } }
+    val tinta = remember { Animatable(if (debajo) 1f else 0f) }
+    LaunchedEffect(debajo) { if (sinMovimiento()) tinta.snapTo(if (debajo) 1f else 0f) else tinta.funde(if (debajo) 1f else 0f, Movimiento.rapido()) }
+    Cristal(TipoCristal.Cabecera, modifier.fillMaxWidth().onSizeChanged { tapado.arriba = it.height }, visible = { tinta.value }) {
+        Column(Modifier.statusBarsPadding(), content = topBar)
     }
 }
 
@@ -1156,10 +1269,15 @@ fun BoxScope.BottomSheet(
     val capa = recuerdaCapa(onDismiss)
     Velo(capa, tieneCerrar)
     val shape = StmShapes.hoja
+    Cristal(TipoCristal.Hoja, Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().then(capa.hoja()).fillMaxWidth(), shape, sombra = 8.dp, velo = { capa.velo }) {
+        HojaPorDentro(capa, title, subtitle, content)
+    }
+}
+
+@Composable
+private fun HojaPorDentro(capa: Capa, title: String?, subtitle: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().then(capa.hoja()).fillMaxWidth().shadow(8.dp, shape).clip(shape)
-            .background(Stm.colors.surfaceContainerLow)
-            .pointerInput(Unit) { detectTapGestures {} }
+        Modifier.pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
@@ -1220,11 +1338,24 @@ fun BoxScope.StmDialog(
     val shape = StmShapes.tarjeta
     // Al abrirse, TalkBack lee el título. En su propia ventana ya lee el de la ventana.
     val ventana = LocalView.current.parent is DialogWindowProvider
+    // Con el teclado abierto, el diálogo se centra en lo que queda.
+    Cristal(TipoCristal.Hoja, Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(ANCHO_DIALOGO.dp), shape, sombra = 6.dp, velo = { capa.velo }) {
+        DialogoPorDentro(capa, title, text, icon, ventana, actions, content)
+    }
+}
+
+@Composable
+private fun DialogoPorDentro(
+    capa: Capa,
+    title: String,
+    text: String?,
+    icon: Icono?,
+    ventana: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
-        // Con el teclado abierto, el diálogo se centra en lo que queda.
-        Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(ANCHO_DIALOGO.dp).shadow(6.dp, shape).clip(shape)
-            .background(Stm.colors.surfaceContainerHigh)
-            .pointerInput(Unit) { detectTapGestures {} }
+        Modifier.pointerInput(Unit) { detectTapGestures {} }
             .then(if (ventana) Modifier else Modifier.semantics { paneTitle = title })
             .padding(RELLENO_DIALOGO.dp),
         horizontalAlignment = if (icon != null) Alignment.CenterHorizontally else Alignment.Start,

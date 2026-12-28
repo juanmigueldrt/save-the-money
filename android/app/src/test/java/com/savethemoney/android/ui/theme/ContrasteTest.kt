@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -111,13 +112,19 @@ class ContrasteTest {
         assertTrue(contraste(alto.sobreContraste2, alto.contraste) >= 7f)
     }
 
-    /** La pareja solo cambia sus cinco colores; ingreso, gasto, error y la moneda del logotipo son los de siempre. */
+    /** La pareja solo cambia sus seis colores; ingreso, gasto, error y la moneda del logotipo son los de siempre. */
     @Test
-    fun laParejaSoloCambiaSusCincoColores() = listOf(false, true).forEach { oscuro ->
+    fun laParejaSoloCambiaSusSeisColores() = listOf(false, true).forEach { oscuro ->
         val original = palette(oscuro, 0, Pareja.Original)
         val chicle = palette(oscuro, 0, Pareja.Chicle)
         val p = if (oscuro) Pareja.Chicle.oscuro else Pareja.Chicle.claro
-        assertEquals(original.copy(acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte), chicle)
+        assertEquals(
+            original.copy(
+                acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte,
+                liquidoAcento = Color(0xF0D30186),
+            ),
+            chicle,
+        )
         assertNotEquals(original.acento, chicle.acento)
         assertEquals(if (oscuro) Color(0xFFB4F03C) else Color(0xFF0B60FE), chicle.moneda)
     }
@@ -129,5 +136,52 @@ class ContrasteTest {
         listOf(false, true).forEach { assertEquals(palette(it, 0, Pareja.Original), palette(it, 0)) }
         assertEquals(Color(0xFF0B60FE), palette(false, 0).acento)
         assertEquals(Color(0xFFFFFFFF), palette(false, 0).sobreAcento)
+    }
+
+    /** Los siete tokens del cristal (CRISTAL.md, ORC-532), con las dos parejas: solo `liquidoAcento` cambia con la pareja. */
+    @Test
+    fun losTokensDelCristalSonLosDeLaFicha() {
+        val ficha = mapOf(
+            "Original claro" to listOf(0xA8FFFFFFL, 0xEBFFFFFFL, 0xF0EAEAEAL, 0x12000000L, 0x80FFFFFFL, 0xEBFFFFFFL, 0xF00B60FEL),
+            "Original oscuro" to listOf(0xA81E1E1EL, 0xDB1E1E1EL, 0xD6000000L, 0x14FFFFFFL, 0x9C1E1E1EL, 0xDB1E1E1EL, 0xF00B60FEL),
+            "Chicle claro" to listOf(0xA8FFFFFFL, 0xEBFFFFFFL, 0xF0EAEAEAL, 0x12000000L, 0x80FFFFFFL, 0xEBFFFFFFL, 0xF0D30186L),
+            "Chicle oscuro" to listOf(0xA81E1E1EL, 0xDB1E1E1EL, 0xD6000000L, 0x14FFFFFFL, 0x9C1E1E1EL, 0xDB1E1E1EL, 0xF0D30186L),
+        )
+        Pareja.entries.forEach { pareja ->
+            listOf(false, true).forEach { oscuro ->
+                val t = palette(oscuro, 0, pareja)
+                val modo = "$pareja ${if (oscuro) "oscuro" else "claro"}"
+                val tokens = listOf(t.cristal, t.cristalFuerte, t.cristalFondo, t.cristalBorde, t.liquido, t.liquidoFuerte, t.liquidoAcento)
+                assertEquals(modo, ficha.getValue(modo).map { Color(it) }, tokens)
+            }
+        }
+    }
+
+    /**
+     * El peor caso de la ficha: una tarjeta entera debajo del cristal, sin contar el desenfoque. Detrás, la superficie, la tarjeta de
+     * contraste, el fondo, el acento y la lima, con las dos parejas y con más contraste. Lo de `cristalFuerte` solo sale en hojas,
+     * menús y diálogos, así que se mide con el velo debajo.
+     */
+    @Test
+    fun elTextoSobreCristalLlegaA4coma5() = paletas.forEach { (modo, t) ->
+        val detras = mapOf("superficie" to t.superficie, "contraste" to t.contraste, "fondo" to t.fondo, "acento" to t.acento, "lima" to t.lima)
+        val pares = listOf(
+            Triple("texto", t.texto, t.cristal) to false,
+            Triple("texto", t.texto, t.liquido) to false,
+            Triple("texto2", t.texto2, t.cristalFuerte) to true,
+            Triple("error", t.error, t.cristalFuerte) to true,
+            Triple("gasto", t.gasto, t.cristalFuerte) to true,
+            Triple("ingreso", t.ingreso, t.cristalFuerte) to true,
+            Triple("texto2", t.texto2, t.cristalFondo) to false,
+            Triple("sobreAcento", t.sobreAcento, t.liquidoAcento) to false,
+        )
+        pares.forEach { (par, conVelo) ->
+            val (nombre, texto, cristal) = par
+            detras.forEach { (debajo, color) ->
+                val fondo = cristal.compositeOver(if (conVelo) t.velo.compositeOver(color) else color)
+                val c = contraste(texto, fondo)
+                assertTrue("$nombre sobre cristal y $debajo da $c ($modo)", c >= 4.5f)
+            }
+        }
     }
 }

@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,6 +60,7 @@ import com.savethemoney.android.ui.Vista
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.Cristal
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Eleccion
@@ -80,6 +80,7 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TipoCristal
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
@@ -477,11 +478,15 @@ private fun CabeceraSeleccion(cuantos: Int, todos: Boolean, onCerrar: () -> Unit
 /** Abajo, en modo «Seleccionar»: qué hacer con todos. */
 @Composable
 private fun BarraSeleccion(enabled: Boolean, onRevisado: () -> Unit, onEditar: () -> Unit, onBorrar: () -> Unit) {
+    Cristal(TipoCristal.Barra, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth(), StmShapes.completo, sombra = 8.dp, colorSombra = Stm.tokens.sombraFuerte) {
+        BarraSeleccionBotones(enabled, onRevisado, onEditar, onBorrar)
+    }
+}
+
+@Composable
+private fun BarraSeleccionBotones(enabled: Boolean, onRevisado: () -> Unit, onEditar: () -> Unit, onBorrar: () -> Unit) {
     val t = Stm.tokens
-    Row(
-        Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth()
-            .shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte).clip(StmShapes.completo).background(t.superficie).padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
+    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
         listOf(
             Triple(Iconos.check, R.string.movimientos_revisado, onRevisado),
             Triple(Iconos.pencil, R.string.comun_editar, onEditar),

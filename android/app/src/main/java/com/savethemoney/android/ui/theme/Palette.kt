@@ -65,6 +65,20 @@ data class StmTokens(
     val foco: Color,
     /** Detrás de hojas y diálogos. */
     val velo: Color,
+    /** Android: barra y cabecera esmeriladas, sobre desenfoque de 24. */
+    val cristal: Color,
+    /** Android: menús, hojas y diálogos esmerilados. */
+    val cristalFuerte: Color,
+    /** Zona del botón fijo de abajo; hojas de Mac con tarjetas dentro. */
+    val cristalFondo: Color,
+    /** Filo del cristal esmerilado. */
+    val cristalBorde: Color,
+    /** iPhone y Mac: tinte del Liquid Glass en barras y botones. */
+    val liquido: Color,
+    /** iPhone y Mac: menús, hojas y diálogos. */
+    val liquidoFuerte: Color,
+    /** iPhone y Mac: botón principal de cristal. */
+    val liquidoAcento: Color,
     /** Tarjeta que se arrastra y capas flotantes. */
     val sombraFuerte: Color,
 )
@@ -102,6 +116,13 @@ object Palettes {
         errorSuave = Color(0xFFFBE3E4),
         foco = Color(0xFF1A5FD0),
         velo = Color(0x80000000),
+        cristal = Color(0xA8FFFFFF),
+        cristalFuerte = Color(0xEBFFFFFF),
+        cristalFondo = Color(0xF0EAEAEA),
+        cristalBorde = Color(0x12000000),
+        liquido = Color(0x80FFFFFF),
+        liquidoFuerte = Color(0xEBFFFFFF),
+        liquidoAcento = Color(0xF00B60FE),
         sombraFuerte = Color(0x2E000000),
     )
 
@@ -136,6 +157,13 @@ object Palettes {
         errorSuave = Color(0xFF432022),
         foco = Color(0xFF7FB0FF),
         velo = Color(0xA6000000),
+        cristal = Color(0xA81E1E1E),
+        cristalFuerte = Color(0xDB1E1E1E),
+        cristalFondo = Color(0xD6000000),
+        cristalBorde = Color(0x14FFFFFF),
+        liquido = Color(0x9C1E1E1E),
+        liquidoFuerte = Color(0xDB1E1E1E),
+        liquidoAcento = Color(0xF00B60FE),
         sombraFuerte = Color(0x99000000),
     )
 }

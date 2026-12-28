@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
+import com.savethemoney.android.ui.components.LocalHayCristal
+import com.savethemoney.android.ui.components.recuerdaHayCristal
 import com.savethemoney.android.ui.movimiento.Oscurece
 
 /** Colores del código QR: iguales en claro y en oscuro, para que cualquier cámara lo lea. */
@@ -231,18 +233,25 @@ private fun systemContrast(context: Context): Int {
 /**
  * El diseño solo trae claro y oscuro. Con más contraste se usan sus mismos colores un paso más fuertes:
  * en medio, los divisores pasan a `bordeControl`; en alto, además, texto secundario y bordes pasan a `texto`.
- * [pareja] solo cambia `acento`, `acentoFuerte`, `acentoSuave`, `lima` y `limaFuerte`; `moneda` y lo demás, nunca.
+ * [pareja] solo cambia `acento`, `acentoFuerte`, `acentoSuave`, `lima`, `limaFuerte` y `liquidoAcento` (el acento al 94 %); `moneda`
+ * y lo demás, nunca.
  */
 fun palette(dark: Boolean, contrast: Int, pareja: Pareja = Pareja.Original): StmTokens {
     val p = if (dark) pareja.oscuro else pareja.claro
     val t = (if (dark) Palettes.oscuro else Palettes.claro)
-        .copy(acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte)
+        .copy(
+            acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte,
+            liquidoAcento = p.acento.copy(alpha = LIQUIDO_ACENTO),
+        )
     return when (contrast) {
         2 -> t.copy(borde = t.texto, bordeControl = t.texto, texto2 = t.texto, sobreContraste2 = t.sobreContraste)
         1 -> t.copy(borde = t.bordeControl)
         else -> t
     }
 }
+
+/** `liquidoAcento` es el acento de la pareja al 94 % (TOKENS.md): `F0`. */
+private const val LIQUIDO_ACENTO = 0xF0 / 255f
 
 /** Lo que usan los componentes de Material (menús, diálogos y calendario). */
 private fun scheme(dark: Boolean, c: StmColors, t: StmTokens): ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
@@ -278,9 +287,29 @@ private val formas = Shapes(StmShapes.interior, StmShapes.interior, StmShapes.in
 fun StmTheme(dark: Boolean = isSystemInDarkTheme(), pareja: Pareja = Pareja.Original, content: @Composable () -> Unit) {
     val t = palette(dark, systemContrast(LocalContext.current), pareja)
     val c = remember(t) { StmColors(t) }
-    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
+    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c, LocalHayCristal provides recuerdaHayCristal()) {
         MaterialTheme(colorScheme = remember(dark, t) { scheme(dark, c, t) }, shapes = formas, typography = tipografia) {
             CompositionLocalProvider(LocalIndication provides Oscurece(), content = content)
         }
+    }
+}
+
+/** Dentro de menús, hojas y diálogos (ORC-532): los grises de `relleno` pasan a `rellenoFuerte`, para no confundirse con el cristal. */
+fun StmTokens.dentroDeCristal(): StmTokens = copy(relleno = rellenoFuerte)
+
+/** [content] con los colores de dentro de un cristal ([dentroDeCristal]), también en los papeles de Material que salen de `relleno`. */
+@Composable
+fun ConRellenoFuerte(content: @Composable () -> Unit) {
+    val t = Stm.tokens.dentroDeCristal()
+    val c = remember(t) { StmColors(t) }
+    val base = MaterialTheme.colorScheme
+    val colores = remember(base, c) {
+        base.copy(
+            secondaryContainer = c.secondaryContainer, tertiaryContainer = c.tertiaryContainer,
+            surfaceVariant = c.surfaceContainerHighest, surfaceContainerHighest = c.surfaceContainerHighest,
+        )
+    }
+    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
+        MaterialTheme(colorScheme = colores, content = content)
     }
 }

@@ -64,12 +64,14 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.Cristal
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TipoCristal
 import com.savethemoney.android.ui.components.TituloSinPartir
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
@@ -109,11 +111,11 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 
 /** Lo que hay abierto encima del panel. */
 private sealed interface Capa {
@@ -469,13 +471,15 @@ private fun CabeceraEdicion(nombre: String, onListo: () -> Unit) = Row(
 
 @Composable
 private fun BarraEdicion(panel: DashboardModel, onDeshacer: () -> Unit, onAnadir: () -> Unit) {
-    Row(
-        // Las tarjetas pasan por debajo: lo que se toca aquí no les llega.
-        Modifier.fillMaxWidth().pointerInput(Unit) {}.background(Stm.colors.surface).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.weight(1f), icono = Iconos.plus)
-        BotonIcono(Iconos.undo2, stringResource(R.string.comun_deshacer), onDeshacer, tipo = TipoBoton.Tarjeta, enabled = panel.canUndo)
+    // Las tarjetas pasan por debajo, esmeriladas: lo que se toca aquí no les llega.
+    Cristal(TipoCristal.Fondo, Modifier.fillMaxWidth().pointerInput(Unit) {}) {
+        Row(
+            Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Boton(stringResource(R.string.panel_anadir_widget), onAnadir, Modifier.weight(1f), icono = Iconos.plus)
+            BotonIcono(Iconos.undo2, stringResource(R.string.comun_deshacer), onDeshacer, tipo = TipoBoton.Tarjeta, enabled = panel.canUndo)
+        }
     }
 }
 
