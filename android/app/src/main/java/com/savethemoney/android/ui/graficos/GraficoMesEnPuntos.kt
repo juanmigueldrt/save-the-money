@@ -99,7 +99,8 @@ fun GraficoMesEnPuntos(puntos: MesEnPuntos, descripcion: String, modifier: Modif
         PieDeToque(
             elegido?.let { Fechas.diaSemana(it.fecha) },
             elegido?.takeUnless { it.futuro }?.let { Money.escrito(-it.importe, signed = it.importe != 0L) },
-            stringResource(R.string.puntos_toca_un_dia), t.texto, t.texto2,
+            // Un mes sin gasto no tiene nada que enseñar al tocar: sin la pista.
+            stringResource(R.string.puntos_toca_un_dia).takeUnless { puntos.vacio }, t.texto, t.texto2,
         )
     }
 }

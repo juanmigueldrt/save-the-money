@@ -116,9 +116,9 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
             }
             if (!grande) {
                 dibujo.piezas.forEachIndexed { i, pieza ->
-                    val y = if (pieza.rotuloArriba) pieza.y - pieza.radio - 2 - OrbitaDibujo.ROTULO else pieza.y + pieza.radio + 2
+                    val y = dibujo.rotulo(pieza, OrbitaDibujo.ROTULO_ANCHO)[1]
                     Box(
-                        Modifier.width(ROTULO_ANCHO.dp).offset((pieza.x - ROTULO_ANCHO / 2).dp, y.dp)
+                        Modifier.width(OrbitaDibujo.ROTULO_ANCHO.dp).offset((pieza.x - OrbitaDibujo.ROTULO_ANCHO / 2).dp, y.dp)
                             .graphicsLayer { alpha = ((llegada(ms(), i) - .96f) / .04f).coerceIn(0f, 1f) * entrada.tinta * toque.tinta(i) },
                         contentAlignment = Alignment.TopCenter,
                     ) {
@@ -143,9 +143,7 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
         }
         Spacer(Modifier.height(6.dp))
         val elegido = pagos.getOrNull(toque.parte)
-        PieDeToque(elegido?.nombre, elegido?.let { importeDe(it) }, stringResource(R.string.orbita_toca_un_pago), t.texto, t.texto2)
+        // Sin pagos no hay nada que tocar: ni la pista.
+        PieDeToque(elegido?.nombre, elegido?.let { importeDe(it) }, stringResource(R.string.orbita_toca_un_pago).takeUnless { orbita.vacia }, t.texto, t.texto2)
     }
 }
-
-/** Lo ancho que puede ser el rótulo de un pago: el nombre largo se corta. */
-private const val ROTULO_ANCHO = 120.0
