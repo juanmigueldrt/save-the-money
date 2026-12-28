@@ -1,7 +1,5 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,9 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,8 +39,8 @@ import com.savethemoney.android.ui.panel.CampoNombre
 import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Dimens
+import com.savethemoney.android.ui.theme.Logotipo
 import com.savethemoney.android.ui.theme.Stm
-import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.titulo
 
@@ -113,14 +106,10 @@ fun Pantalla03(nav: Nav) {
     }
 }
 
-/** El dibujo de la app y su nombre. */
+/** El logotipo, sin el icono al lado (guía de marca). */
 @Composable
-private fun Marca() = Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-    Box(Modifier.size(32.dp).clip(StmShapes.interior).background(colorResource(R.color.icono_fondo)), contentAlignment = Alignment.Center) {
-        // El dibujo del icono ocupa el centro de su lienzo: a 48 llena estos 32.
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(48.dp))
-    }
-    Text(stringResource(R.string.app_name), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+private fun Marca() = Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Dimens.margenPantalla), contentAlignment = Alignment.CenterStart) {
+    Logotipo()
 }
 
 /** Una de las dos formas de empezar: qué es y lo que hay que rellenar. */

@@ -27,6 +27,7 @@ import com.savethemoney.android.ui.components.OutlinedField
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.rememberAction
+import com.savethemoney.android.ui.theme.Logotipo
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
 
@@ -42,7 +43,7 @@ fun Pantalla01(nav: Nav) {
     val canSubmit = user.isNotBlank() && password.isNotEmpty()
     StmScreen {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 48.dp)) {
-            Text(stringResource(R.string.app_name), style = StmType.labelLarge, color = c.primary)
+            Logotipo()
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.iniciar_sesion_tu_dinero_claro), style = StmType.displayMedium, color = c.onSurface)
             Spacer(Modifier.height(8.dp))
