@@ -143,8 +143,9 @@ struct AppLockModifier: ViewModifier {
             .accessibilityHidden(covered)
             // Tapa la vista raíz desde el primer fotograma; la ventana de encima tapa además hojas, alertas y menús.
             .overlay {
-                if covered { AppLockCover(lock: lock) }
+                if covered { AppLockCover(lock: lock).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
             }
+            .animation(covered ? nil : Motion.rapido, value: covered)
             .onChange(of: appPhase, initial: true) { _, phase in
                 Task { await lock.sceneChanged(to: phase) }
             }
@@ -179,8 +180,15 @@ enum AppLockCoverWindow {
                 windows.append(window)
             }
         } else if !windows.isEmpty {
-            windows.forEach { $0.isHidden = true }
+            // Se destapa con un fundido (A27) y ya se puede tocar lo de debajo. Se tapa en el acto, sin fundido.
+            let leaving = windows
             windows.removeAll()
+            leaving.forEach { $0.isUserInteractionEnabled = false }
+            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0.1 : 0.16, delay: 0, options: [.curveEaseOut]) {
+                leaving.forEach { $0.alpha = 0 }
+            } completion: { _ in
+                leaving.forEach { $0.isHidden = true }
+            }
             scenes.flatMap(\.windows).first { $0.windowLevel == .normal }?.makeKey()
         }
         applyFocus()

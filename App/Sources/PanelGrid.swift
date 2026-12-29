@@ -52,7 +52,7 @@ struct PanelGrid<Card: View>: View {
                     // Sin esto, la sombra la echaría cada texto por su cuenta.
                     .compositingGroup()
                     .shadow(color: isLifted ? Palette.sombraFuerte : .clear, radius: 16, y: 12)
-                    .animation(reduceMotion ? nil : .panelLift, value: isLifted)
+                    .animation(reduceMotion ? nil : Motion.levantar, value: isLifted)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[widget.id] = $0 }
                     .layoutValue(key: PanelLayout.Role.self, value: .card(widget.size, floating: isLifted ? drag?.origin : nil))
                     .zIndex(isLifted ? 2 : settling == widget.id ? 1 : 0)
@@ -123,7 +123,7 @@ struct PanelGrid<Card: View>: View {
 
     private func drop(saving: Bool) {
         guard let done = drag else { return }
-        withAnimation(reduceMotion ? nil : .panelDrop) {
+        withAnimation(reduceMotion ? nil : Motion.soltar) {
             settling = done.id
             drag = nil
             if saving, done.place != done.from { onMove?(done.id, done.place) }
@@ -137,7 +137,7 @@ struct PanelGrid<Card: View>: View {
         guard let candidate = drag?.candidate, candidate != drag?.place else { return }
         try? await Task.sleep(for: .milliseconds(120))
         guard !Task.isCancelled else { return }
-        withAnimation(reduceMotion ? nil : .panelReflow) { drag?.place = candidate }
+        withAnimation(reduceMotion ? nil : Motion.reacomodo) { drag?.place = candidate }
     }
 
     /// Con el dedo cerca de un borde, el panel se desplaza y la tarjeta sigue bajo el dedo.

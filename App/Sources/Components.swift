@@ -4,6 +4,7 @@ import STMUI
 /// Botón principal del diseño: píldora `acento` maciza de 50 pt a ancho completo, con texto `sobreAcento`
 /// (negro: el blanco sobre el naranja no llega a AA). Sin sombra en reposo.
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -15,12 +16,13 @@ struct PrimaryButtonStyle: ButtonStyle {
             // Desactivado: todo al 40 %.
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(Capsule())
-            .animation(Motion.toque, value: configuration.isPressed)
+            .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }
 
 /// Botón secundario del diseño: píldora `relleno` con texto `texto`. El que borra, en `errorSuave` y `error`.
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isDestructive = false
     @Environment(\.isEnabled) private var isEnabled
 
@@ -32,7 +34,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(isDestructive ? Palette.errorSuave : configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
             .opacity(isEnabled ? (isDestructive && configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
-            .animation(Motion.toque, value: configuration.isPressed)
+            .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }
 
@@ -54,6 +56,7 @@ struct TextButtonStyle: ButtonStyle {
 
 /// Píldora que mide lo que su texto: los botones de dentro de una tarjeta y los de la cabecera.
 struct PillButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color
     var foreground: Color
     var minHeight: CGFloat = STMUI.ControlSize.hitTarget
@@ -72,11 +75,13 @@ struct PillButtonStyle: ButtonStyle {
             .background(fill, in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
+            .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }
 
 /// Botón redondo de icono: 44 en iPhone y 32 en Mac, donde el puntero no necesita más.
 struct CircleButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color = Palette.superficie
     var foreground: Color = Palette.texto
     @Environment(\.isEnabled) private var isEnabled
@@ -96,11 +101,13 @@ struct CircleButtonStyle: ButtonStyle {
             .background(fill, in: Circle())
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Circle())
+            .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }
 
 /// «Chip» del diseño: píldora con borde; el elegido, en `contraste` y con ✓.
 struct ChipButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isSelected = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -119,6 +126,7 @@ struct ChipButtonStyle: ButtonStyle {
         .opacity(configuration.isPressed ? 0.6 : 1)
         // Se ve de 32 y su zona táctil es de 44.
         .contentShape(Rectangle().inset(by: -6))
+        .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }
 
