@@ -53,7 +53,6 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 ### Diferencias con Android que se quedan
 
 - **La ficha de una compra o venta en otra moneda.** En iPhone y Mac viaja con su moneda; en Android no viaja (`trasladoDeOperacion`), porque la ficha va en euros.
-- **«Tarjeta archivada» y «Tarjeta recuperada».** iPhone y Mac lo dicen así; Android dice «Cuenta archivada» y «Cuenta recuperada» también para una tarjeta.
 
 ## Lo que no tiene «Deshacer»
 
