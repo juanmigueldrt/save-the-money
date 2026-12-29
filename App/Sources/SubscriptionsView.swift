@@ -306,7 +306,7 @@ struct SubscriptionsView: View {
         Task {
             let saved = await undo.archive(series, true, text: String(localized: "Archivada: \(series.trimmedName)"), save: planning.saved,
                                            read: { planning.series.first { $0.id == series.id } })
-            if saved == nil, let error = planning.error { undo.cannot(error) }
+            if saved == nil, let error = planning.error { undo.failed(error) }
             isWorking = false
         }
     }

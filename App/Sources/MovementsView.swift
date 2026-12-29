@@ -304,7 +304,8 @@ struct MovementsView: View {
     /// «Movimiento eliminado · Deshacer», como el aviso de Android.
     @ViewBuilder
     private var undoBar: some View {
-        if finance.lastDeleted != nil {
+        // Mientras se ve el error de otro guardado, este espera: nunca hay dos avisos. Al volver, tiene otra vez su tiempo.
+        if finance.lastDeleted != nil, !undo.showsSaveError {
             HStack {
                 Text("Movimiento eliminado")
                     .font(Typography.subheadline)

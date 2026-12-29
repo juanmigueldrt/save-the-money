@@ -41,7 +41,7 @@ struct PanelView: View {
     #if os(macOS)
     @State private var addingMovement = false
     /// El aviso de «Deshacer» de la última quitada: solo vale en el panel que se ve.
-    @State private var removedNotice: ObjectIdentifier?
+    @State private var removedNotice: UUID?
     #else
     @Environment(\.scenePhase) private var scenePhase
     @State private var leaving = UIBackgroundTaskIdentifier.invalid

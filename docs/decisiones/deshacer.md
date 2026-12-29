@@ -43,9 +43,17 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 - **Plan mensual de una compra.** Si el plan ha cambiado, no se deshace nada, tampoco la compra. Si cambia a mitad, con la operación ya quitada, el plan se queda como está y se sigue con el movimiento.
 - **Deshacer a medias.** Si ya se ha quitado una parte y lo demás cambia entre la lectura y el borrado, el aviso dice «Se ha deshecho solo una parte: algo ha cambiado desde entonces.», sin «Reintentar».
 - **Un solo aviso.** Toda escritura deja su «Deshacer» o quita el de antes, también las que no se deshacen (editar, saltar un pago, importar). Si se guarda pero después no se encuentra lo guardado, el formulario se cierra como guardado y no hay «Deshacer». En Mac, ⌘Z hace lo mismo que el botón del aviso. Los ajustes del hogar y del perfil no cuentan, como en Android.
+- **Un guardado que falla no sustituye a nada.** Su error se ve en el sitio del aviso, sin quitar lo de antes; al cerrarse, vuelve el aviso de antes con su tiempo entero y ⌘Z sigue siendo suyo. El aviso del movimiento borrado espera mientras tanto. Lo que sí limpia el aviso es que falle el propio «Deshacer».
+- **Meta a medias.** Si la aportación ya se ha borrado y al quitar la marca de conseguida la meta ha cambiado, se ha deshecho solo una parte, con ese aviso.
+- **Sin cifras en el texto.** El aviso no lleva importes (por ejemplo, «Aporte borrado»): con los importes ocultos se leería en el aviso y, en Mac, en el menú Edición.
 - **El dinero no vuelve a ninguna cuenta** en metas, juntas y préstamos: no salió de ninguna.
 - **Aportaciones y aportes no se cambian,** solo se apuntan o se borran. En las juntas ni siquiera tienen versión: basta con el id.
 - **Archivar no borra nada,** así que deshacerlo solo toca `archived_at`. Si otro dispositivo ya lo recuperó, está deshecho.
+
+### Diferencias con Android que se quedan
+
+- **La ficha de una compra o venta en otra moneda.** En iPhone y Mac viaja con su moneda; en Android no viaja (`trasladoDeOperacion`), porque la ficha va en euros.
+- **«Tarjeta archivada» y «Tarjeta recuperada».** iPhone y Mac lo dicen así; Android dice «Cuenta archivada» y «Cuenta recuperada» también para una tarjeta.
 
 ## Lo que no tiene «Deshacer»
 

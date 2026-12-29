@@ -29,6 +29,8 @@ final class UndoCenter {
 
     /// Lo hecho: qué dice el aviso y cómo se deshace, si se puede.
     private final class Done {
+        /// Quién es: un `ObjectIdentifier` se puede repetir al soltar el objeto.
+        let id = UUID()
         let text: String
         let undo: (@MainActor () async throws -> Void)?
         /// No se hizo, por la conexión: el botón es «Reintentar» y lo repite.
@@ -45,20 +47,27 @@ final class UndoCenter {
 
     private var done: Done?
     private(set) var failure: Failure?
+    /// Un guardado que no ha salido: su error se ve encima del aviso de antes, sin quitarlo. Al cerrarse, vuelve el de antes.
+    private var saveError: (id: UUID, text: String)?
     /// Lo que se está deshaciendo, aunque mientras tanto se guarde otra cosa.
     private var running: Done?
 
     /// Mientras se deshace no se puede volver a tocar (regla 8).
     var isBusy: Bool { running != nil }
-    var hasNotice: Bool { done != nil || failure != nil }
+    /// Hay algo hecho en el aviso (con «Deshacer» o sin él), no solo un error.
+    var hasDone: Bool { done != nil }
+    /// Lo que se ve ahora es el error de un guardado que no ha salido.
+    var showsSaveError: Bool { saveError != nil }
     /// Lo que dice el aviso de lo hecho; nulo si ya no hay nada que deshacer.
     var text: String? { done?.text }
     /// Falso: el aviso solo cuenta lo hecho.
     var canUndo: Bool { done?.undo != nil }
     /// Lo último no se pudo hacer, y el aviso ofrece repetirlo.
     var isPending: Bool { done?.isPending == true }
-    /// Cambia con cada guardado, para que su aviso dure lo suyo.
-    var signal: ObjectIdentifier? { done.map(ObjectIdentifier.init) }
+    /// Cambia con cada guardado que sale bien; un error encima no lo cambia.
+    var signal: UUID? { done?.id }
+    /// Cambia con cada aviso que se ve, para que dure lo suyo: también al volver el de antes tras un error.
+    var noticeId: UUID? { saveError?.id ?? done?.id }
 
     /// El viaje del dinero de lo último. Se pone después de guardar.
     var trip: MoneyTrip? {
@@ -69,30 +78,45 @@ final class UndoCenter {
     /// Un guardado nuevo sustituye al anterior: solo se deshace lo último (regla 7).
     func offer(_ text: String, undo: @escaping @MainActor () async throws -> Void) {
         failure = nil
+        saveError = nil
         done = Done(text: text, undo: undo)
     }
 
     /// No se ha podido hacer, por la conexión: `text` dice cómo queda y «Reintentar» llama a `retry`. No se va solo.
     func offerRetry(_ text: String, retry: @escaping @MainActor () async throws -> Void) {
         failure = nil
+        saveError = nil
         done = Done(text: text, undo: retry, isPending: true)
     }
 
-    /// No se ha podido hacer, y repetirlo no lo arregla.
+    /// No se ha podido deshacer, y repetirlo no lo arregla: ya no queda nada que deshacer.
     func cannot(_ reason: String) {
         done = nil
+        saveError = nil
         failure = .cannot(reason)
+    }
+
+    /// Un guardado no ha salido: se ve su error, pero lo de antes sigue (solo un guardado que sale bien lo sustituye, regla 7).
+    func failed(_ text: String) {
+        saveError = (UUID(), text)
+    }
+
+    /// Se cierra el aviso, a mano o porque se acaba su tiempo. Si era el error de un guardado, vuelve el de antes.
+    func close() {
+        if saveError != nil { saveError = nil } else { forget() }
     }
 
     /// Lo hecho, sin «Deshacer». También sustituye a lo anterior.
     func notify(_ text: String) {
         failure = nil
+        saveError = nil
         done = Done(text: text, undo: nil)
     }
 
     func forget() {
         done = nil
         failure = nil
+        saveError = nil
     }
 
     /// En Mac, ⌘Z deshace lo último, como el botón del aviso: `perform` es lo que hace ese botón. Sin nada que deshacer, ⌘Z
@@ -109,6 +133,7 @@ final class UndoCenter {
     func undo() async -> Bool {
         guard let current = done, let undo = current.undo, !isBusy else { return false }
         running = current
+        saveError = nil
         let result: Failure?
         do {
             try await undo()
@@ -170,6 +195,7 @@ final class UndoCenter {
     /// El aviso de ahora, o nulo si no hay.
     var notice: Notice? {
         let retry = String(localized: "Reintentar")
+        if let saveError { return Notice(text: saveError.text, isError: true) }
         switch failure {
         case .changed: return Notice(text: Self.changedText, isError: true)
         case .cannot(let reason): return Notice(text: reason, isError: true)

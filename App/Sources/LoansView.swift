@@ -265,7 +265,7 @@ struct LoansView: View {
     }
 
     /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
-    private func fail() { if let error = loans.error { undo.cannot(error) } }
+    private func fail() { if let error = loans.error { undo.failed(error) } }
 
     private func reload() { Task { await loans.load() } }
 }

@@ -283,7 +283,7 @@ struct CircleView: View {
     private func remove(_ contribution: CircleContribution) {
         work {
             guard await circles.delete(contribution) else { return fail() }
-            undo.offer(String(localized: "Aporte de \(contribution.amount.formatted()) borrado")) {
+            undo.offer(String(localized: "Aporte borrado")) {
                 guard await circles.restore(contribution) else {
                     throw circles.error == AppError.network.text ? AppError.network : AppError.unknown("restore")
                 }
@@ -322,5 +322,5 @@ struct CircleView: View {
     }
 
     /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
-    private func fail() { if let error = circles.error { undo.cannot(error) } }
+    private func fail() { if let error = circles.error { undo.failed(error) } }
 }

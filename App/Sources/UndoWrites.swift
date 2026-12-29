@@ -106,28 +106,33 @@ extension FinanceModel {
         let text = String(localized: "Gasto apuntado")
         switch purchase.kind {
         case .installments:
-            guard await cards.deferPurchase(created, months: purchase.months, in: purchase.card) else {
+            let deferred = await cards.deferPurchase(created, months: purchase.months, in: purchase.card)
+            // Si falla, se ha vuelto a leer: si el aplazado está, solo se perdió la respuesta y está hecho (como `addPlan`).
+            guard let plan = cards.installment(for: created) else {
                 undo.offer(text) { [self] in try await removeSaved([created]) }
                 let reason = cards.error ?? String(localized: "inténtalo desde la tarjeta.")
                 return CardPurchaseResult(saved: created, error: String(localized: "El gasto se ha guardado, pero no se ha podido aplazar: \(reason)"))
             }
+            if !deferred { cards.error = nil }
             // El servidor borra el aplazado con su movimiento.
-            let plan = cards.installment(for: created)
             undo.offer(text) { [self] in
-                try await removeSaved([created], check: { if let plan { try await cards.requireUnchanged(plan) } })
+                try await removeSaved([created], check: { try await cards.requireUnchanged(plan) })
             }
         case .recurring:
             let series = RecurringSeries.fromPurchase(created, recurrence: purchase.recurrence)
-            guard await planning.save(series) else {
+            let stored = await planning.save(series)
+            // Si falla, se ha vuelto a leer: si el pago fijo está, solo se perdió la respuesta y se sigue como si hubiera salido.
+            guard let saved = planning.series.first(where: { $0.id == series.id }) else {
+                if stored {
+                    undo.forget()
+                    return CardPurchaseResult(saved: created, error: nil)
+                }
                 undo.offer(text) { [self] in try await removeSaved([created]) }
                 let reason = planning.error ?? String(localized: "créalo en Pagos fijos.")
                 return CardPurchaseResult(saved: created,
                                           error: String(localized: "El gasto se ha guardado, pero no se ha podido crear el pago fijo: \(reason)"))
             }
-            guard let saved = planning.series.first(where: { $0.id == series.id }) else {
-                undo.forget()
-                return CardPurchaseResult(saved: created, error: nil)
-            }
+            if !stored { planning.error = nil }
             // Como `reloadAll` de Android: se crean y emparejan sus cargos antes de apuntar los cerrados. Lo que la propia app
             // empareja al guardar no es un cambio; si se emparejara después, deshacer diría que ha cambiado sin que nadie lo tocara.
             await planning.syncCharges(movements: recent, reread: true)

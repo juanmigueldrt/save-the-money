@@ -615,7 +615,14 @@ final class PlanningModel: ServerModel {
         guard var goal = goals.first(where: { $0.id == contribution.goalId }), goal.completedAt == mark,
               !progress(of: goal).isReached else { return }
         goal.completedAt = nil
-        let saved = try await goalService.updateGoal(goal)
+        let saved: Goal
+        do {
+            saved = try await goalService.updateGoal(goal)
+        } catch AppError.movementChanged {
+            // La aportación ya se ha borrado: lo que no se ha podido es quitar la marca, porque la meta ha cambiado.
+            try? await reloadGoals()
+            throw UndoPartial()
+        }
         markChanged(\.goals)
         if let index = goals.firstIndex(where: { $0.id == saved.id }) { goals[index] = saved }
     }

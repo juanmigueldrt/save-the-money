@@ -41,7 +41,7 @@ struct PaymentsView: View {
     /// Lo que se ha marcado desde que se abrió la pantalla, para poder deshacerlo.
     @State private var marked: [PaidMark] = []
     /// El último que se ha marcado y el aviso que lo dice.
-    @State private var lastMark: (mark: PaidMark, signal: ObjectIdentifier?)?
+    @State private var lastMark: (mark: PaidMark, signal: UUID?)?
     /// El pago que se está guardando.
     @State private var working: String?
     @State private var isReloading = false
@@ -352,7 +352,7 @@ struct PaymentsView: View {
     }
 
     /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
-    private func fail() { if let error = planning.error { undo.cannot(error) } }
+    private func fail() { if let error = planning.error { undo.failed(error) } }
 
     private func retry() {
         Task {

@@ -451,11 +451,11 @@ struct UndoNotice: View {
             if let notice = undo.notice {
                 Snackbar(text: notice.text, isDone: !notice.isError, isError: notice.isError,
                          undo: notice.action == nil ? nil : tap, actionTitle: notice.action ?? "",
-                         stays: notice.stays || undo.isBusy, close: { undo.forget() })
-                    .id(undo.signal)
+                         stays: notice.stays || undo.isBusy, close: { undo.close() })
+                    .id(undo.noticeId)
             }
         }
-        .animation(Motion.normal, value: undo.signal)
+        .animation(Motion.normal, value: undo.noticeId)
         .haptic(.light, trigger: undone)
         .haptic(.error, trigger: failed)
         #if os(macOS)
