@@ -151,10 +151,15 @@ class OrbitaTest {
             assertTrue("$caso: el pago $i pasa del aro de 14 días", d <= dibujo.aro(Orbita.PLAZO) + 1e-6)
             assertTrue("$caso: el pago $i está más cerca que sus días", d >= dibujo.aro(dias) - 1e-6)
             assertEquals("$caso: el pago $i no va a la escala de los demás", max(OrbitaDibujo.MINIMO, sqrt(p.pago.importe.toDouble()) * k), p.radio, 1e-6)
-            if (!dibujo.grande) {
-                assertFalse("$caso: el rótulo $i tapa «Hoy»", dibujo.rotuloTapaHoy(p, OrbitaDibujo.anchoRotulo(p.pago)))
-                val (_, arriba, _, abajo) = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago)).toList()
-                assertTrue("$caso: el rótulo $i se sale", arriba >= 0 && abajo <= dibujo.alto)
+            dibujo.rotulos[i]?.let { encima ->
+                val r = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago), encima)
+                assertTrue("$caso: el rótulo $i se sale", r[1] >= 0 && r[3] <= dibujo.alto)
+                assertFalse("$caso: el rótulo $i tapa «Hoy»", pisa(r, caja(dibujo.cx, dibujo.cy, dibujo.centro)))
+                OrbitaDibujo.AROS.forEach { assertFalse("$caso: el rótulo $i tapa los días del aro de $it", pisa(r, dibujo.diasDelAro(it))) }
+                dibujo.piezas.forEachIndexed { j, q -> if (j != i) assertFalse("$caso: el rótulo $i pisa el pago $j", pisa(r, caja(q.x, q.y, q.radio))) }
+                for ((j, encimaJ) in dibujo.rotulos) {
+                    if (j < i) assertFalse("$caso: los rótulos $j y $i se pisan", pisa(r, dibujo.rotulo(dibujo.piezas[j], OrbitaDibujo.anchoRotulo(dibujo.piezas[j].pago), encimaJ)))
+                }
             }
             for (j in 0 until i) {
                 val q = dibujo.piezas[j]
@@ -165,6 +170,22 @@ class OrbitaTest {
                 }
             }
         }
+    }
+
+    private fun caja(x: Double, y: Double, r: Double) = doubleArrayOf(x - r, y - r, x + r, y + r)
+    private fun pisa(a: DoubleArray, b: DoubleArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+
+    @Test
+    fun unRotuloQuePisariaVaAlOtroLadoONoVa() {
+        // Con la letra grande no hay rótulos; con la normal, los del diseño llevan todos el suyo, cada uno en su sitio.
+        assertTrue(OrbitaDibujo(juntos[5], 356.0, 356.0, grande = true).rotulos.isEmpty())
+        val diseno = OrbitaDibujo(juntos[5], 356.0, 356.0, grande = false)
+        assertEquals(diseno.piezas.indices.toSet(), diseno.rotulos.keys)
+        diseno.piezas.forEachIndexed { i, p -> assertEquals(p.rotuloArriba, diseno.rotulos[i]) }
+        // Dos pagos grandes el mismo día y uno pequeño al lado: alguno pierde el rótulo o lo cambia de lado, y ninguno pisa nada.
+        val apretado = OrbitaDibujo(pagos(3 to 90_000, 3 to 80_000, 4 to 70_000, 4 to 60_000, 5 to 50_000, 5 to 40_000), 312.0, 312.0, grande = false)
+        assertTrue(apretado.rotulos.size < apretado.piezas.size || apretado.piezas.indices.any { apretado.rotulos[it] != apretado.piezas[it].rotuloArriba })
+        compruebaDibujo(apretado, "apretado")
     }
 
     /** 312, 356 y 380: la tarjeta en un móvil de 360 y de 412 de ancho, y el diseño. */

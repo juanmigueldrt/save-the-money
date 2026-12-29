@@ -101,7 +101,9 @@ fun GraficoEscalera(escalera: Escalera, descripcion: String, modifier: Modifier 
                         val falta = pieza.barra.tipo == Escalera.Tipo.TeQueda && pieza.barra.importe < 0
                         ImporteSuelto(importeDe(pieza.barra), StmType.micro, if (falta) t.error else t.texto, textAlign = TextAlign.Center)
                     }
-                    Box(Modifier.width(80.dp).offset((pieza.x - 40).dp, (dibujo.base + 7).dp).graphicsLayer { alpha = entrada.tinta * toque.tinta(i) }, contentAlignment = Alignment.TopCenter) {
+                    // Nunca más ancho que su franja: si no cabe, se corta en vez de pisar al de al lado.
+                    val nombre = minOf(80.0, dibujo.paso - 4)
+                    Box(Modifier.width(nombre.dp).offset((pieza.x - nombre / 2).dp, (dibujo.base + 7).dp).graphicsLayer { alpha = entrada.tinta * toque.tinta(i) }, contentAlignment = Alignment.TopCenter) {
                         Text(nombres[i], style = StmType.micro, color = t.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
