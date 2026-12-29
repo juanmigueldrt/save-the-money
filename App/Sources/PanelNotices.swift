@@ -143,7 +143,7 @@ struct EmptyPanel: View {
         VStack(spacing: Spacing.s12) {
             PanelThumbnail(cells: [.init(column: 0, row: 0, columns: 2, rows: 1), .init(column: 0, row: 1, columns: 1, rows: 1),
                                    .init(column: 1, row: 1, columns: 1, rows: 1)].map { ($0, Palette.bordeControl) }, side: 88)
-            Text("Este panel está vacío").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText("Este panel está vacío").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Text("Añade lo que quieras ver cada día. Puedes moverlo después.").textStyle(.cuerpo).foregroundStyle(Palette.texto2)
             Button(action: add) { Label("Añadir widget", systemImage: "plus") }
                 .buttonStyle(PrimaryButtonStyle())

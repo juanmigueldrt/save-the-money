@@ -16,7 +16,7 @@ struct PendingChargesCard: View {
         if !pending.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 VStack(alignment: .leading, spacing: Spacing.s4) {
-                    Text("Pendientes de confirmar")
+                    WholeWordsText("Pendientes de confirmar")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     Text("Aún no cuentan en tus saldos ni en el presupuesto.")
@@ -54,7 +54,7 @@ struct PendingChargeRow: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             BesideOrBelow {
                 HStack(alignment: .firstTextBaseline) {
-                    Label(item.series.trimmedName, systemImage: item.series.kind.systemImage)
+                    Label { WholeWordsText(item.series.trimmedName) } icon: { Image(systemName: item.series.kind.systemImage) }
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.label)
                 }
@@ -214,7 +214,7 @@ struct WeeklySummaryView: View {
                 .card()
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Gastos más grandes")
+                    WholeWordsText("Gastos más grandes")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     if summary.biggest.isEmpty {
@@ -245,14 +245,14 @@ struct WeeklySummaryView: View {
 
                 if !summary.topCategories.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("En qué se fue")
+                        WholeWordsText("En qué se fue")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(summary.topCategories) { row in
                             VStack(alignment: .leading, spacing: Spacing.s4) {
                                 BesideOrBelow {
                                     HStack {
-                                        Label(row.title, systemImage: row.icon ?? "tag")
+                                        Label { WholeWordsText(row.title) } icon: { Image(systemName: row.icon ?? "tag") }
                                             .font(Typography.subheadline)
                                             .foregroundStyle(Palette.label)
                                     }
@@ -270,7 +270,7 @@ struct WeeklySummaryView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Día a día")
+                    WholeWordsText("Día a día")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     SpendingHeatmap(weeks: summary.heatmap)

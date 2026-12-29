@@ -98,7 +98,7 @@ struct InvestmentsView: View {
                 header(portfolio)
                 if investments.activeHoldings.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Sin inversiones todavía")
+                        WholeWordsText("Sin inversiones todavía")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         EmptyHint(text: investments.isLoading ? String(localized: "Cargando…") : String(localized: "Añade un fondo, un ETF o una acción y apunta tus compras. Los precios los apuntas tú cuando quieras; la app no se conecta a ningún bróker."))
@@ -168,7 +168,7 @@ struct InvestmentsView: View {
         @Bindable var investments = investments
         let points = investments.evolution
         return VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Evolución")
+            WholeWordsText("Evolución")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             CapsuleSegmented(String(localized: "Periodo"), selection: $investments.range, options: ChartRange.portfolio) { $0.title }
@@ -192,7 +192,7 @@ struct InvestmentsView: View {
 
     private func allocationCard(_ portfolio: Portfolio) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Distribución")
+            WholeWordsText("Distribución")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             SemicircleDonut(slices: portfolio.allocation)
@@ -224,7 +224,7 @@ struct InvestmentsView: View {
     private var holdingsCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Tus activos")
+                WholeWordsText("Tus activos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()

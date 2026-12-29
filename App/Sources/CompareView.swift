@@ -127,7 +127,7 @@ struct CompareView: View {
 
     private func chart(_ texts: ComparisonTexts) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            Text(texts.headline).textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText(texts.headline).textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Text(texts.line).textStyle(.detalle).foregroundStyle(Palette.texto2)
             #if os(iOS)
             ComparisonChart(texts: texts, chosen: Binding { chosen ?? texts.comparison.currentGroup } set: { chosen = $0 })

@@ -31,7 +31,7 @@ struct MoreView: View {
 
     private var header: some View {
         HStack(spacing: Spacing.s8) {
-            Text(AppSection.more.title).textStyle(.titulo).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText(AppSection.more.title).textStyle(.titulo).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.s8)
             NavigationLink { screen(for: .settings) } label: { Label(AppSection.settings.title, systemImage: AppSection.settings.systemImage) }
                 .buttonStyle(CircleButtonStyle())

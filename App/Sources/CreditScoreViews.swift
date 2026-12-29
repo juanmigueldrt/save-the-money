@@ -53,7 +53,7 @@ struct CreditScoreView: View {
 
                 if tracking.creditScores.count >= 2 {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Evolución")
+                        WholeWordsText("Evolución")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         Chart(tracking.creditScores.reversed()) { item in
@@ -70,7 +70,7 @@ struct CreditScoreView: View {
 
                 if !tracking.creditScores.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Historial")
+                        WholeWordsText("Historial")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(tracking.creditScores) { item in

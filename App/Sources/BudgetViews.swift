@@ -79,7 +79,7 @@ struct BudgetView: View {
                     let lines = report.lines(in: group)
                     if !lines.isEmpty {
                         VStack(alignment: .leading, spacing: Spacing.s16) {
-                            Text(group.title)
+                            WholeWordsText(group.title)
                                 .titleFont(.title2)
                                 .foregroundStyle(Palette.label)
                             ForEach(lines) { CategoryLineRow(line: $0, tint: group.color) }
@@ -128,7 +128,7 @@ struct SummaryLine: View {
     var body: some View {
         BesideOrBelow {
             HStack {
-                Text(title)
+                WholeWordsText(title)
                     .font(highlight ? Typography.headline : Typography.subheadline)
                     .foregroundStyle(highlight ? Palette.label : Palette.labelSecondary)
             }
@@ -148,7 +148,7 @@ struct CategoryLineRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             BesideOrBelow {
-                Label(line.category.name, systemImage: line.category.icon ?? "tag")
+                Label { WholeWordsText(line.category.name) } icon: { Image(systemName: line.category.icon ?? "tag") }
                     .font(Typography.subheadlineEmphasis)
                     .foregroundStyle(Palette.label)
                 Group {

@@ -86,9 +86,10 @@ public struct AmountText: View {
     }
 }
 
-/// Un nombre a la izquierda y su valor a la derecha. Si el valor ocupa más de `part` del ancho (un importe largo), o la letra es
-/// de las grandes de accesibilidad, va debajo del nombre, con todo el ancho de la fila. El primer hijo es el nombre y
-/// el segundo, el valor.
+/// Un nombre a la izquierda y su valor a la derecha. Si el valor ocupa más de `part` del ancho (un importe largo), si al nombre
+/// no le queda sitio para su palabra más larga, o si la letra es de las grandes de accesibilidad, va debajo del nombre, con todo
+/// el ancho de la fila. El primer hijo es el nombre y el segundo, el valor. La palabra más larga la sabe un `WholeWordsText`
+/// del nombre, que tampoco se parte con todo el ancho.
 public struct BesideOrBelow<Content: View>: View {
     let spacing: CGFloat
     let part: CGFloat
@@ -111,8 +112,12 @@ struct BesideOrBelowLayout: Layout {
     var part: CGFloat
     var alwaysBelow: Bool
 
-    /// Si un valor de `valueWidth` cabe al lado de su nombre en una fila de `width`.
-    static func fitsBeside(valueWidth: CGFloat, width: CGFloat, part: CGFloat) -> Bool { valueWidth <= width * part }
+    /// Si un valor de `valueWidth` cabe al lado de su nombre en una fila de `width`: ocupa como mucho `part` de ella y, con el
+    /// `spacing` entre los dos, deja sitio a la palabra más larga del nombre (`word`). Si no, el nombre se partiría dentro de una
+    /// palabra. Como `cabeAlLado` de Android.
+    static func fitsBeside(valueWidth: CGFloat, width: CGFloat, part: CGFloat, word: CGFloat = 0, spacing: CGFloat = 0) -> Bool {
+        valueWidth <= width * part && word <= width - valueWidth - spacing
+    }
 
     private struct Measure {
         var beside: Bool
@@ -126,7 +131,9 @@ struct BesideOrBelowLayout: Layout {
         guard let width = proposal.width, width.isFinite else {
             return Measure(beside: true, name: subviews[0].sizeThatFits(.unspecified), value: value)
         }
-        if !alwaysBelow, Self.fitsBeside(valueWidth: value.width, width: width, part: part) {
+        // Lo que no se puede partir del nombre: con ancho cero, un `WholeWordsText` mide su palabra más larga.
+        let word = subviews[0].sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
+        if !alwaysBelow, Self.fitsBeside(valueWidth: value.width, width: width, part: part, word: word, spacing: spacing) {
             let name = subviews[0].sizeThatFits(ProposedViewSize(width: max(0, width - value.width - spacing), height: nil))
             return Measure(beside: true, name: name, value: value)
         }
@@ -155,5 +162,54 @@ struct BesideOrBelowLayout: Layout {
             subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + m.name.height + 2), anchor: .topLeading,
                               proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
+    }
+}
+
+/// Un texto que nunca se parte dentro de una palabra (ORC-530, como `TituloSinPartir` de Android): pasa de línea entre palabras
+/// y, si su palabra más larga no cabe sola en una línea, encoge lo justo, sin tope. Lleva el tipo de letra de fuera.
+public struct WholeWordsText: View {
+    let text: String
+
+    /// Un texto del catálogo, como `Text("…")`.
+    public init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
+
+    /// Un texto ya hecho (un nombre, un título calculado), como `Text(verbatim:)`.
+    @_disfavoredOverload public init(_ text: some StringProtocol) { self.text = String(text) }
+
+    public var body: some View {
+        WholeWordsLayout {
+            Text(verbatim: text).minimumScaleFactor(0.01)
+            // Sus palabras, una por línea y sin partir: lo ancho de la más larga.
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(text.split(whereSeparator: \.isWhitespace).enumerated()), id: \.offset) { Text(verbatim: String($0.element)).fixedSize() }
+            }
+            .hidden()
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// El texto (primer hijo) y sus palabras ocultas (segundo). Con ancho cero mide la palabra más larga, para `BesideOrBelow`.
+struct WholeWordsLayout: Layout {
+    /// Cuánto encoge para que una palabra de `word` quepa en `width`: lo justo, sin tope.
+    static func scale(width: CGFloat, word: CGFloat) -> CGFloat { word > width ? max(0, width) / word : 1 }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let word = subviews[1].sizeThatFits(.unspecified).width
+        guard let width = proposal.width, width.isFinite else { return subviews[0].sizeThatFits(proposal) }
+        if width <= 0 { return CGSize(width: word, height: subviews[0].sizeThatFits(ProposedViewSize(width: word, height: nil)).height) }
+        let scale = Self.scale(width: width, word: word)
+        if scale >= 1 { return subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        // A esa escala, en ese ancho: ninguna palabra se parte. Con ese alto, el texto encoge (`minimumScaleFactor`) lo mismo.
+        let natural = subviews[0].sizeThatFits(ProposedViewSize(width: width / scale, height: nil))
+        return CGSize(width: min(width, natural.width * scale), height: natural.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+                          proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        subviews[1].place(at: bounds.origin, proposal: .unspecified)
     }
 }

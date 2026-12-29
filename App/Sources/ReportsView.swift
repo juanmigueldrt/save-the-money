@@ -77,7 +77,7 @@ struct ReportsView: View {
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Ingresos y gastos")
+                WholeWordsText("Ingresos y gastos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -186,7 +186,7 @@ struct ReportsView: View {
         .card()
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Por categoría")
+            WholeWordsText("Por categoría")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if report.byCategory.isEmpty {
@@ -196,7 +196,7 @@ struct ReportsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     BesideOrBelow {
                         HStack {
-                            Label(row.title, systemImage: row.icon ?? "tag")
+                            Label { WholeWordsText(row.title) } icon: { Image(systemName: row.icon ?? "tag") }
                                 .font(Typography.subheadlineEmphasis)
                                 .foregroundStyle(Palette.label)
                         }
@@ -231,7 +231,7 @@ struct ReportsView: View {
         .card()
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(grouping.title)
+            WholeWordsText(grouping.title)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if rows.isEmpty {
@@ -243,8 +243,9 @@ struct ReportsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     BesideOrBelow {
                         HStack {
-                            Label(grouping == .tag ? "#" + row.title : row.title,
-                                  systemImage: grouping == .tag ? "number" : "person")
+                            Label { WholeWordsText(grouping == .tag ? "#" + row.title : row.title) } icon: {
+                                Image(systemName: grouping == .tag ? "number" : "person")
+                            }
                                 .font(Typography.subheadlineEmphasis)
                                 .foregroundStyle(Palette.label)
                         }

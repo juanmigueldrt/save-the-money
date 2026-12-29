@@ -29,7 +29,7 @@ struct ResetHouseholdView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
                         Eyebrow(String(localized: "Empezar de cero"))
-                        Text("Se borrará lo que creaste en «\(household.name)»")
+                        WholeWordsText("Se borrará lo que creaste en «\(household.name)»")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         Text("Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan.")

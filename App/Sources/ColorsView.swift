@@ -20,7 +20,7 @@ struct ColorsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 if isSheet {
-                    Text("Colores").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+                    WholeWordsText("Colores").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
                 }
                 if colors.unsaved { offlineNotice }
                 ColorsSample()

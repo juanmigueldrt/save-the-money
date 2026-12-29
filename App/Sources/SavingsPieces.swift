@@ -172,7 +172,7 @@ struct SavingsCard<Content: View>: View {
             HStack(spacing: Spacing.s12) {
                 SavingsIcon(systemImage: systemImage)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).textStyle(.cuerpoFuerte)
+                    WholeWordsText(title).textStyle(.cuerpoFuerte)
                     Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)
                 }
                 .fixedSize(horizontal: false, vertical: true)

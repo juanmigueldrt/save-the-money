@@ -58,7 +58,7 @@ struct PeriodSwitcher: View {
             .labelStyle(.iconOnly)
             Spacer()
             VStack(spacing: 2) {
-                Text(budgets.period.title)
+                WholeWordsText(budgets.period.title)
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Text(subtitle)
@@ -171,7 +171,7 @@ struct ExtraBudgetsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Presupuestos extra")
+                WholeWordsText("Presupuestos extra")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -220,7 +220,7 @@ struct ExtraBudgetRow: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             BesideOrBelow {
                 HStack {
-                    Label(extra.name, systemImage: extra.isFavorite ? "star.fill" : "flag")
+                    Label { WholeWordsText(extra.name) } icon: { Image(systemName: extra.isFavorite ? "star.fill" : "flag") }
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.label)
                 }
