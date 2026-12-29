@@ -14,6 +14,8 @@ struct MovementFormView: View {
     @Environment(FinanceModel.self) private var finance
     @Environment(CreditCardModel.self) private var cards
     @Environment(PlanningModel.self) private var planning
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     /// Uno por formulario: si «Guardar» se repite tras un fallo de red, el movimiento no se apunta dos veces.
     @State private var newMovementId = UUID()
@@ -36,6 +38,7 @@ struct MovementFormView: View {
     @State private var reviewed = false
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
     /// Tras cambiar la categoría: otros con el mismo concepto a los que ofrecer el mismo cambio.
     @State private var similar: [Movement] = []
     @State private var confirmingTransferDelete = false
@@ -143,7 +146,7 @@ struct MovementFormView: View {
             .formStyle(.grouped)
             .sheetBackground()
             .navigationTitle(movement == nil ? "Nuevo movimiento" : "Editar movimiento")
-            .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
+            .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
             .onChange(of: concept) { _, newValue in suggestCategory(for: newValue) }
             .confirmationDialog("¿Borrar la transferencia?", isPresented: $confirmingTransferDelete, titleVisibility: .visible) {
                 Button("Borrar los dos movimientos", role: .destructive) { Task { await delete() } }
@@ -308,7 +311,18 @@ struct MovementFormView: View {
                 ok = true
             }
         } else {
-            ok = await finance.add(draft)
+            // D2 y D3: con la hoja cerrada, la ficha va del saldo a la fila nueva o al revés.
+            let saved = await flight.still {
+                guard let created = await finance.addMovement(draft) else { return false }
+                undo.offer(isExpense ? String(localized: "Gasto apuntado") : String(localized: "Ingreso apuntado")) {
+                    try await finance.removeSaved([created])
+                }
+                await flight.close(showing: $isDone, trip: .movement(created, onPanel: finance.countsOnPanel(created)), undo: undo,
+                                   dismiss: { dismiss() })
+                return true
+            }
+            if !saved { error = finance.error }
+            return
         }
         if ok { dismiss() } else { error = finance.error }
     }

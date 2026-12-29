@@ -42,4 +42,11 @@ extension InMemoryBackend: LoanService {
         let user = try requireUser()
         loanList.removeAll { $0.id == loanId && isMine($0.id, in: $0.householdId, user: user) }
     }
+
+    public func deleteLoan(_ loanId: UUID, version: String) async throws {
+        let user = try requireUser()
+        guard let loan = loanList.first(where: { $0.id == loanId }), isMine(loanId, in: loan.householdId, user: user) else { return }
+        guard loan.updatedAt == version else { throw AppError.movementChanged }
+        loanList.removeAll { $0.id == loanId }
+    }
 }

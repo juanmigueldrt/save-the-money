@@ -315,3 +315,70 @@ extension View {
         modifier(ChartEntrance(key: key, thing: thing, today: today, isGrown: isGrown))
     }
 }
+
+// MARK: - Botón que guarda (B2)
+
+/// Cómo está un botón que guarda: los primeros 300 ms no cambia nada; si tarda, dice «Guardando…»; al guardarse, su ✓.
+enum SavePhase: Equatable {
+    case idle, slow, done
+
+    /// Lo que se espera antes de decir que está guardando: si va rápido, no hay giro.
+    static let quietTime = Duration.milliseconds(300)
+    /// Lo que se ve el ✓ antes de cerrar la hoja, como en Android.
+    static let doneTime = Duration.milliseconds(340)
+
+    static func of(isWorking: Bool, isSlow: Bool, isDone: Bool) -> SavePhase {
+        isDone ? .done : isWorking && isSlow ? .slow : .idle
+    }
+}
+
+/// «Guardar», o cualquier botón que tarde. No se puede pulsar dos veces. Si falla, vuelve a ser el de antes y quien lo lleva
+/// enseña el error encima, con lo escrito donde estaba. Vibra al guardarse; en Mac, no.
+struct SaveButton: View {
+    let title: String
+    let isWorking: Bool
+    var isDone = false
+    var workingTitle = String(localized: "Guardando…")
+    let action: () -> Void
+    @State private var isSlow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var phase: SavePhase { .of(isWorking: isWorking, isSlow: isSlow, isDone: isDone) }
+
+    var body: some View {
+        Group {
+            if phase == .done {
+                Button(action: {}) { label }.buttonStyle(.borderedProminent).tint(Palette.lima).allowsHitTesting(false)
+            } else {
+                Button(action: action) { label }.disabled(isWorking)
+            }
+        }
+        // El giro se queda con «Reducir movimiento», porque dice que está trabajando; los textos cambian con un fundido.
+        .animation(Motion.tinta(Motion.rapido, reduceMotion: reduceMotion), value: phase)
+        .task(id: isWorking) {
+            isSlow = false
+            guard isWorking else { return }
+            try? await Task.sleep(for: SavePhase.quietTime)
+            if !Task.isCancelled { isSlow = true }
+        }
+        .haptic(.success, trigger: isDone) { !$0 && $1 }
+    }
+
+    @ViewBuilder private var label: some View {
+        switch phase {
+        case .idle:
+            Text(title)
+        case .slow:
+            HStack(spacing: Spacing.s8) {
+                ProgressView().controlSize(.small)
+                Text(workingTitle)
+            }
+        case .done:
+            HStack(spacing: Spacing.s8) {
+                DrawnCheck(isDone: true, color: Palette.sobreLima, side: 16, isNew: true)
+                Text("Guardado")
+            }
+            .foregroundStyle(Palette.sobreLima)
+        }
+    }
+}

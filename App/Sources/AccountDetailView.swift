@@ -22,9 +22,14 @@ struct AccountDetailView: View {
                     Text("Saldo")
                         .font(Typography.subheadlineEmphasis)
                         .foregroundStyle(Palette.labelSecondary)
-                    AmountText(finance.balance(of: current))
-                        .titleFont(.title1)
-                        .foregroundStyle(finance.balance(of: current).isNegative ? Palette.negativeText : Palette.label)
+                    // D2 y D3: el saldo cambia cuando llega la ficha.
+                    WhenArrived(value: finance.balance(of: current), figuresOnly: true) { balance in
+                        AmountText(balance)
+                            .titleFont(.title1)
+                            .foregroundStyle(balance.isNegative ? Palette.negativeText : Palette.label)
+                            .rollingNumber(balance)
+                    }
+                    .moneySpot(MoneyKeys.account(current.id))
                 }
                 Spacer()
             }

@@ -29,6 +29,7 @@ private actor ServidorQuePierde: LoanService {
     }
     func updateLoan(_ loan: Loan) async throws -> Loan { try await real.updateLoan(loan) }
     func deleteLoan(_ loanId: UUID) async throws { try await real.deleteLoan(loanId) }
+    func deleteLoan(_ loanId: UUID, version: String) async throws { try await real.deleteLoan(loanId, version: version) }
 }
 
 /// Apuntar, devolver y deshacer un préstamo, con el servidor en memoria. Las mismas pruebas que `PrestamosTest` en Android.

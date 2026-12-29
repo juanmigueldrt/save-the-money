@@ -62,7 +62,9 @@ private struct BalanceCard: View {
 
     @ViewBuilder
     private func content(_ data: BalanceCardData) -> some View {
-        MainFigure(amount: data.total, context: context)
+        // D4: las cifras cambian cuando llega la ficha.
+        WhenArrived(value: data.total, figuresOnly: true) { MainFigure(amount: $0, context: context).rollingNumber($0) }
+            .moneySpot(MoneyKeys.panelBalance)
         if context.isShort {
             Spacer(minLength: 0)
             // En 1x1 no caben los rótulos: el signo y la flecha dicen cuál es cuál.
@@ -77,10 +79,12 @@ private struct BalanceCard: View {
             if context.size != .large, !context.isFree { Spacer(minLength: 0) }
             CardFacts(context: context) {
                 CardFact(label: String(localized: "Ingresos de \(data.month.shortName)"), context: context) {
-                    SignedAmount(amount: data.income, tone: context.tone)
+                    WhenArrived(value: data.income, figuresOnly: true) { SignedAmount(amount: $0, tone: context.tone).rollingNumber($0) }
+                        .moneySpot(MoneyKeys.panelIncome)
                 }
                 CardFact(label: String(localized: "Gastos hasta hoy"), context: context) {
-                    SignedAmount(amount: -data.spent, tone: context.tone)
+                    WhenArrived(value: data.spent, figuresOnly: true) { SignedAmount(amount: -$0, tone: context.tone).rollingNumber($0) }
+                        .moneySpot(MoneyKeys.panelSpent)
                 }
             }
             if context.size == .large { accounts(data) }

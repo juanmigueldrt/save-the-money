@@ -19,6 +19,7 @@ struct LoansView: View {
     }
 
     @Environment(LoanModel.self) private var loans
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.undoManager) private var undoManager
     /// Hasta que se toca, se abre el lado que tiene algo; si los dos, «Me deben».
@@ -151,8 +152,12 @@ struct LoansView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// D9 y D10: cambia cuando llega la ficha.
     private func total(_ book: LoanBook) -> some View {
-        SignedAmount(amount: book.signedTotal, tone: .normal, style: .cifraGrande, glyph: 13).minimumScaleFactor(0.4)
+        WhenArrived(value: book.signedTotal, figuresOnly: true) {
+            SignedAmount(amount: $0, tone: .normal, style: .cifraGrande, glyph: 13).minimumScaleFactor(0.4).rollingNumber($0)
+        }
+        .moneySpot(MoneyKeys.loans(book.direction))
     }
 
     private func rows(_ list: [Loan]) -> some View {
@@ -162,6 +167,7 @@ struct LoansView: View {
             ForEach(list) { loan in
                 if loan.id != list.first?.id { Divider().overlay(Palette.borde) }
                 LoanRow(loan: loan, actions: actions)
+                    .moneySpot(MoneyKeys.loan(loan.id))
                     #if os(macOS)
                     .modifier(ChosenRow(isChosen: chosen == loan.id, isFocused: isFocused))
                     .onTapGesture {
@@ -253,7 +259,8 @@ struct LoansView: View {
         guard let loan = loans.loan(loan.id) else { return }
         if loan.isSettled { return undo(loan.id) }
         work {
-            guard let settled = await loans.settle(loan) else { return fail() }
+            // D10: la ficha sale de lo que te deben y espera sobre esa persona hasta que está guardado.
+            guard let settled = await flight.carry(.settle(loan), ok: { $0 != nil }, { await loans.settle(loan) }) else { return fail() }
             let mark = SettledMark(settled)
             marks[mark.id] = mark
             settledCount += 1

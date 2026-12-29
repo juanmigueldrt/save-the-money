@@ -17,7 +17,8 @@ struct CreditCardDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 if let summary = cards.summary(for: account) {
-                    CardOverview(name: account.name, summary: summary).card()
+                    // shortcut: la ficha llega a la tarjeta entera, no a «Disponible», y sus cifras no la esperan.
+                    CardOverview(name: account.name, summary: summary).card().moneySpot(MoneyKeys.cardAvailable(account.id))
                     if summary.isOverAlert, let percent = summary.terms.alertPercent {
                         Label("Has pasado del \(percent) % del límite. Te quedan \(summary.available.formatted()).",
                               systemImage: "exclamationmark.triangle")
@@ -197,6 +198,7 @@ struct CreditCardDetailView: View {
             }
             Button("Apuntar el pago de la tarjeta") { recordingPayment = true }
                 .buttonStyle(SecondaryButtonStyle())
+                .moneySpot(MoneyKeys.cardPays(account.id))
             Text("El pago se apunta como transferencia de la cuenta a la tarjeta, así el gasto no cuenta dos veces.")
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)

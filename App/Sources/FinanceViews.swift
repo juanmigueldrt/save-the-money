@@ -64,11 +64,16 @@ struct AccountRow: View {
                 }
                 .layoutPriority(1)
             }
-            AmountText(balance)
-                .textStyle(.cuerpoFuerte)
-                .foregroundStyle(balance.isNegative ? Palette.negativeText : Palette.label)
-                .lineLimit(1)
-                .fixedSize()
+            // D1: el saldo cambia cuando llega la ficha.
+            WhenArrived(value: balance, figuresOnly: true) { balance in
+                AmountText(balance)
+                    .textStyle(.cuerpoFuerte)
+                    .foregroundStyle(balance.isNegative ? Palette.negativeText : Palette.label)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .rollingNumber(balance)
+            }
+            .moneySpot(MoneyKeys.accountRow(account.id))
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -132,6 +137,7 @@ struct MovementRow: View {
                         .textStyle(.cuerpoFuerte)
                         .foregroundStyle(movement.excluded ? Palette.labelSecondary : amountColor)
                         .strikethrough(movement.excluded)
+                        .moneySpot(MoneyKeys.movement(movement.id))
                     if movement.excluded || movement.isReviewed {
                         HStack(spacing: Spacing.s4) {
                             if movement.excluded {

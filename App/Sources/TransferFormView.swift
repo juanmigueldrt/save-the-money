@@ -9,6 +9,8 @@ struct TransferFormView: View {
     let fromId: UUID?
 
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     @State private var from: UUID?
     @State private var to: UUID?
@@ -17,6 +19,7 @@ struct TransferFormView: View {
     @State private var date = Date()
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     var body: some View {
         NavigationStack {
@@ -44,7 +47,7 @@ struct TransferFormView: View {
             .formStyle(.grouped)
             .sheetBackground()
             .navigationTitle("Transferencia")
-            .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
+            .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
             .onAppear {
                 if from == nil { from = fromId ?? finance.defaultAccount?.id }
                 if to == nil { to = finance.activeAccounts.first { $0.id != from }?.id }
@@ -64,10 +67,17 @@ struct TransferFormView: View {
         }
         isWorking = true
         defer { isWorking = false }
-        if await finance.transfer(from: source, to: target, amount: money, on: CalendarDay(date), description: concept) {
-            dismiss()
-        } else {
-            error = finance.error
+        // D1: la ficha va de la cuenta que paga a la que recibe.
+        let saved = await flight.still {
+            guard await finance.transfer(from: source, to: target, amount: money, on: CalendarDay(date), description: concept) else {
+                return false
+            }
+            let legs = finance.savedLegs
+            undo.offer(String(localized: "Transferencia apuntada")) { try await finance.removeSaved(legs) }
+            await flight.close(showing: $isDone, trip: .betweenAccounts(money, from: source.id, to: target.id), undo: undo,
+                               dismiss: { dismiss() })
+            return true
         }
+        if !saved { error = finance.error }
     }
 }

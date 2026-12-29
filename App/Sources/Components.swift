@@ -280,12 +280,14 @@ extension View {
         frame(maxWidth: 420)
     }
 
-    /// Barra común de los formularios: «Cancelar» y «Guardar», que se desactiva mientras se guarda.
-    func formToolbar(isWorking: Bool, cancel: @escaping () -> Void, save: @escaping @MainActor () async -> Void) -> some View {
+    /// Barra común de los formularios: «Cancelar» y «Guardar», que no se puede pulsar dos veces y, si tarda, dice «Guardando…».
+    /// Con `isDone`, ya está guardado: se llena de lima con su ✓ antes de cerrar (B2).
+    func formToolbar(isWorking: Bool, isDone: Bool = false, cancel: @escaping () -> Void,
+                     save: @escaping @MainActor () async -> Void) -> some View {
         toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cancel() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Guardar") { Task { await save() } }.disabled(isWorking)
+                SaveButton(title: String(localized: "Guardar"), isWorking: isWorking, isDone: isDone) { Task { await save() } }
             }
         }
     }

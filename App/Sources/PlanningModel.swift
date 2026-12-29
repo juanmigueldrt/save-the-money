@@ -593,6 +593,22 @@ final class PlanningModel: ServerModel {
         return ok
     }
 
+    /// «Deshacer» de una aportación recién apuntada: se borra y, si la marca de conseguida la puso ese guardado y sin ella ya no
+    /// llega, se quita sobre la meta recién leída (docs/decisiones/deshacer.md). Una que ya no está cuenta como deshecha.
+    func undoContribution(_ contribution: GoalContribution, mark: Date?) async throws {
+        try await goalService.deleteContribution(contribution.id)
+        markChanged(\.contributions)
+        contributions.removeAll { $0.id == contribution.id }
+        guard let mark else { return }
+        try await reloadGoals()
+        guard var goal = goals.first(where: { $0.id == contribution.goalId }), goal.completedAt == mark,
+              !progress(of: goal).isReached else { return }
+        goal.completedAt = nil
+        let saved = try await goalService.updateGoal(goal)
+        markChanged(\.goals)
+        if let index = goals.firstIndex(where: { $0.id == saved.id }) { goals[index] = saved }
+    }
+
     @discardableResult
     func delete(_ contribution: GoalContribution) async -> Bool {
         await perform {

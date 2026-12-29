@@ -31,6 +31,7 @@ struct PaymentsView: View {
     }
 
     @Environment(PlanningModel.self) private var planning
+    @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
     @Environment(CreditCardModel.self) private var cards
     @Environment(InvestmentModel.self) private var investments
@@ -230,7 +231,7 @@ struct PaymentsView: View {
                 HStack(spacing: Spacing.s8) {
                     Text("Por pagar").textStyle(.detalle).foregroundStyle(Palette.sobreContraste2)
                     Spacer(minLength: 0)
-                    SignedAmount(amount: payments.openTotal, tone: .contrast)
+                    SignedAmount(amount: payments.openTotal, tone: .contrast).rollingNumber(payments.openTotal).moneySpot(MoneyKeys.toPay)
                 }
                 .padding(.horizontal, Spacing.s12)
                 .padding(.vertical, Spacing.s8)
@@ -329,7 +330,10 @@ struct PaymentsView: View {
 
     private func pay(_ payment: ScheduledPayment, from accountId: UUID) {
         work(on: payment.id) {
-            guard let paid = await planning.markPaid(payment, from: accountId, finance: finance) else { return fail() }
+            // D12: la ficha sale de «Por pagar» y espera sobre «Pagado» hasta que está guardado; si falla, vuelve.
+            guard let paid = await flight.carry(.bill(payment.amount), ok: { $0 != nil }, {
+                await planning.markPaid(payment, from: accountId, finance: finance)
+            }) else { return fail() }
             let mark = PaidMark(payment, paid)
             // El mismo pago, si se había marcado antes: ese movimiento ya no está.
             marked.filter { $0.id == mark.id }.forEach(forget)
@@ -353,7 +357,9 @@ struct PaymentsView: View {
         work(on: mark.id) {
             // Si vuelve a fallar, el aviso sale otra vez entero.
             setNotice(nil)
-            guard await planning.undoPaid(mark.paid, finance: finance) else {
+            guard await flight.carry(MoneyTrip.bill(mark.payment.amount).reversed(), ok: { $0 }, {
+                await planning.undoPaid(mark.paid, finance: finance)
+            }) else {
                 guard planning.canUndo(mark.paid) else {
                     forget(mark)
                     return fail()

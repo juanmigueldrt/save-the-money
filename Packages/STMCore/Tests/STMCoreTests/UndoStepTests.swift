@@ -56,4 +56,23 @@ final class UndoStepTests: XCTestCase {
         // Ya no está: está deshecho.
         try await backend.deleteMovement(saved.id, version: try XCTUnwrap(now.updatedAt))
     }
+
+    func testUnPrestamoSoloSeBorraEnLaVersionQueSeGuardo() async throws {
+        let backend = InMemoryBackend()
+        _ = try await backend.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
+        let home = try await backend.createHousehold(name: "Casa")
+        let day = CalendarDay(year: 2026, month: 12, day: 1)!
+        let saved = try await backend.createLoan(Loan(householdId: home.id, direction: .owedToMe, person: "Marta",
+                                                      amount: Money(minor: 8_000), lentOn: day))
+        var settled = saved
+        settled.settledOn = day
+        let now = try await backend.updateLoan(settled)
+        do {
+            try await backend.deleteLoan(saved.id, version: try XCTUnwrap(saved.updatedAt))
+            XCTFail("Ya se dio por devuelto: ha cambiado")
+        } catch AppError.movementChanged {}
+        try await backend.deleteLoan(saved.id, version: try XCTUnwrap(now.updatedAt))
+        let left = try await backend.loans(in: home.id)
+        XCTAssertTrue(left.isEmpty)
+    }
 }

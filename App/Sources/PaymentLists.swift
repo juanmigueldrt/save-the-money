@@ -13,8 +13,8 @@ struct PaymentTotals: View {
         let out = others.reduce(Money.zero) { $0 + $1.amount }
         VStack(alignment: .leading, spacing: Spacing.s12) {
             layout {
-                total("Por pagar", payments.openTotal)
-                total("Pagado", payments.paidTotal)
+                total("Por pagar", payments.openTotal).moneySpot(MoneyKeys.toPay)
+                total("Pagado", payments.paidTotal).moneySpot(MoneyKeys.paid)
             }
             if out.minor != 0 {
                 HStack(spacing: Spacing.s8) {
@@ -31,7 +31,7 @@ struct PaymentTotals: View {
     private func total(_ label: LocalizedStringKey, _ amount: Money) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).textStyle(.detalle).foregroundStyle(Palette.texto2)
-            SignedAmount(amount: amount, tone: .normal, style: .cifra, glyph: 11).minimumScaleFactor(0.5)
+            SignedAmount(amount: amount, tone: .normal, style: .cifra, glyph: 11).minimumScaleFactor(0.5).rollingNumber(amount)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

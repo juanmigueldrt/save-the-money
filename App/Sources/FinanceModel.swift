@@ -295,6 +295,39 @@ final class FinanceModel: ServerModel {
 
     var archivedAccounts: [Account] { accounts.filter(\.isArchived) }
 
+    /// Las dos patas de la última transferencia guardada, para «Deshacer».
+    @ObservationIgnored private(set) var savedLegs: [Movement] = []
+
+    /// «Deshacer» de lo que acaba de apuntar un guardado: un movimiento o las dos patas de una transferencia
+    /// (docs/decisiones/deshacer.md). Primero se comprueba que siguen como se guardaron y, si alguno ha cambiado, no se toca
+    /// ninguno. Lo que ya no está cuenta como hecho, así que repetirlo sigue por donde se quedó. Después se recarga todo.
+    func removeSaved(_ saved: [Movement]) async throws {
+        do {
+            let now = try await service.movements(in: household.id, ids: saved.map(\.id))
+            let left = try saved.filter { mine in
+                let row = now.first { $0.id == mine.id }
+                switch UndoStep.created(saved: mine.updatedAt, exists: row != nil, now: row?.updatedAt) {
+                case .undo: return true
+                case .done: return false
+                case .changed: throw AppError.movementChanged
+                }
+            }
+            // El cargo de un pago fijo emparejado con ellos vuelve a «por pagar» en el mismo borrado (ORC-490).
+            if let transferId = left.first?.transferId {
+                try await service.deleteTransfer(transferId)
+            } else {
+                for movement in left {
+                    guard let version = movement.updatedAt else { throw AppError.movementChanged }
+                    try await service.deleteMovement(movement.id, version: version)
+                }
+            }
+        } catch {
+            await reloadAfterSave { try await reloadAll() }
+            throw error
+        }
+        await reloadAfterSave { try await reloadAll() }
+    }
+
     /// Transferencia entre dos cuentas: dos movimientos con la categoría de transferencia, que no cuentan como gasto.
     /// Se guardan los dos o ninguno. Con el mismo `id` (uno por formulario) reintentar no duplica.
     /// `toDescription` es el concepto de la entrada cuando no es el mismo que el de la salida (pago de tarjeta).
@@ -309,7 +342,7 @@ final class FinanceModel: ServerModel {
         let saved = await perform {
             let draft = TransferDraft(id: id, fromAccountId: from.id, toAccountId: to.id, categoryId: category, bookedOn: day,
                                       amount: amount, fromDescription: title, toDescription: toDescription ?? title)
-            _ = try await service.addTransfer(draft, in: household.id)
+            savedLegs = try await service.addTransfer(draft, in: household.id)
             await reloadAfterSave { try await reloadAll() }
         }
         // Si falla puede que ya estuviera guardada (con otros datos): se recarga para que se vea detrás del aviso.

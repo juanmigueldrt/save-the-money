@@ -17,10 +17,16 @@ struct GoalCard: View {
                     .numberStyle(.cuerpoFuerte)
                     .foregroundStyle(progress.isReached ? Palette.positiveText : Palette.labelSecondary)
             }
-            ProgressBar(fraction: progress.fraction)
-            Text(GoalText.amounts(progress))
-                .font(Typography.subheadline)
-                .foregroundStyle(Palette.label)
+            // D5: la barra y lo que llevas cambian cuando llega la ficha.
+            WhenArrived(value: progress.fraction, figuresOnly: true) { ProgressBar(fraction: $0) }
+                .animation(Motion.normal, value: progress.fraction)
+            WhenArrived(value: GoalText.amounts(progress), figuresOnly: true) { text in
+                Text(text)
+                    .font(Typography.subheadline)
+                    .foregroundStyle(Palette.label)
+                    .rollingNumber(Double(progress.saved.minor), text: text)
+            }
+            .moneySpot(MoneyKeys.goal(progress.goal.id))
             Text(GoalText.projection(progress))
                 .font(Typography.footnote)
                 .foregroundStyle(progress.isOnTrack == false ? Palette.negativeText : Palette.labelSecondary)
@@ -101,6 +107,7 @@ struct GoalDetailView: View {
         return List {
             Section {
                 GoalCoinsCard(goal: goal, coins: coins, today: today)
+                    .moneySpot(MoneyKeys.goal(goal.id))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -334,6 +341,8 @@ struct ContributionFormView: View {
     let goal: Goal
 
     @Environment(PlanningModel.self) private var planning
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var isWithdrawal = false
@@ -343,6 +352,7 @@ struct ContributionFormView: View {
     @State private var contributionId = UUID()
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     var body: some View {
         NavigationStack {
@@ -350,6 +360,7 @@ struct ContributionFormView: View {
                 Section {
                     TextField("Importe, p. ej. 100", text: $amount)
                         .decimalInput()
+                        .moneySpot(MoneyTrip.written)
                     if goal.kind == .savings {
                         Toggle("Sacar dinero de la meta", isOn: $isWithdrawal)
                     }
@@ -363,7 +374,7 @@ struct ContributionFormView: View {
             .formStyle(.grouped)
             .sheetBackground()
             .navigationTitle(goal.kind == .savings ? "Aportación" : "Pago de la deuda")
-            .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
+            .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
         }
         .frame(minWidth: 340, minHeight: 300)
     }
@@ -376,10 +387,18 @@ struct ContributionFormView: View {
         isWorking = true
         defer { isWorking = false }
         let signed = isWithdrawal ? -money : money
-        if await planning.contribute(signed, to: goal, on: CalendarDay(madeOn), note: note, id: contributionId) {
-            dismiss()
-        } else {
-            error = planning.error
+        // D5: la ficha sale de lo escrito, mientras la hoja se cierra, y llega a la meta.
+        let saved = await flight.still {
+            let reached = planning.goals.first { $0.id == goal.id }?.completedAt
+            guard await planning.contribute(signed, to: goal, on: CalendarDay(madeOn), note: note, id: contributionId),
+                  let contribution = planning.contributions.first(where: { $0.id == contributionId }) else { return false }
+            let mark = reached == nil ? planning.goals.first { $0.id == goal.id }?.completedAt : nil
+            undo.offer(isWithdrawal ? String(localized: "Retirada apuntada") : String(localized: "Aporte apuntado")) {
+                try await planning.undoContribution(contribution, mark: mark)
+            }
+            await flight.close(showing: $isDone, trip: .toGoal(signed, goal: goal.id), undo: undo, dismiss: { dismiss() })
+            return true
         }
+        if !saved { error = planning.error }
     }
 }
