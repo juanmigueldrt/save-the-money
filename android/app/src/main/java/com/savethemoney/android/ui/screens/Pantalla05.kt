@@ -82,6 +82,7 @@ import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.TipoCristal
+import com.savethemoney.android.ui.components.TituloSinPartir
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
@@ -473,7 +474,7 @@ private fun CabeceraSeleccion(cuantos: Int, todos: Boolean, onCerrar: () -> Unit
 ) {
     val titulo = pluralStringResource(R.plurals.movimientos_seleccionados, cuantos, cuantos)
     BotonIcono(Iconos.x, stringResource(R.string.movimientos_terminar_seleccion), onCerrar, tipo = TipoBoton.Tarjeta)
-    Text(titulo, Modifier.weight(1f).anuncia(titulo).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+    TituloSinPartir(titulo, StmType.encabezado, Stm.tokens.texto, Modifier.weight(1f), Modifier.anuncia(titulo).semantics { heading() })
     Boton(stringResource(if (todos) R.string.movimientos_ninguno else R.string.movimientos_todos), onTodos, tipo = TipoBoton.Texto)
 }
 

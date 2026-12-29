@@ -496,31 +496,37 @@ fun TopBar(
         if (navIcon != null) IconBtn(navIcon, onNav, contentDescription = stringResource(R.string.comun_atras)) else Spacer(Modifier.width(4.dp))
         TituloSinPartir(
             title.orEmpty(), StmType.appBarTitle, Stm.colors.onSurface, Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
-            maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 1,
+            maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 2,
         )
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
-/** Un título que se encoge lo justo para no partir su palabra más larga, hasta el 70 %. Si aun así no cabe, se corta como cualquier texto: con «…» al llegar a [maxLines]. */
+/**
+ * Un título que nunca se parte dentro de una palabra: pasa de línea entre palabras y, si su palabra más larga no cabe sola en una
+ * línea, encoge lo justo ([escalaDelTitulo]). Solo lleva «…» si con [maxLines] líneas no cabe ni así.
+ */
 @Composable
 internal fun TituloSinPartir(titulo: String, estilo: TextStyle, color: Color, modifier: Modifier = Modifier, texto: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     BoxWithConstraints(modifier) {
         // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
         val medidor = rememberTextMeasurer()
         val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
-        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0.7f, 1f)
+        val cabe = escalaDelTitulo(constraints.maxWidth, palabra)
         Text(
             titulo, texto, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
         )
     }
 
+/** Cuánto encoge un título para que su palabra más larga, de [palabra] de ancho, quepa en una línea de [ancho]: lo justo, sin tope. */
+internal fun escalaDelTitulo(ancho: Int, palabra: Int): Float = (ancho.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0f, 1f)
+
 /** Título grande bajo la barra («Título» de la barra superior de 152 dp). */
 @Composable
 fun LargeTitle(title: String, subtitle: String? = null, style: TextStyle = StmType.headlineLarge) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
-        Text(title, style = style, color = Stm.colors.onSurface)
+        TituloSinPartir(title, style, Stm.colors.onSurface)
         if (subtitle != null) Text(subtitle, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
     }
 }

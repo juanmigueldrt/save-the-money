@@ -464,7 +464,7 @@ private fun CabeceraEdicion(nombre: String, onListo: () -> Unit) = Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
-        Text(stringResource(R.string.panel_editar_panel), Modifier.semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+        TituloSinPartir(stringResource(R.string.panel_editar_panel), StmType.encabezado, Stm.tokens.texto, texto = Modifier.semantics { heading() })
         Text(nombre, style = StmType.detalle, color = Stm.tokens.texto2)
     }
     Boton(stringResource(R.string.panel_listo), onListo, tipo = TipoBoton.Contraste)
