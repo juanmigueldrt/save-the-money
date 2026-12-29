@@ -520,7 +520,7 @@ internal fun TituloSinPartir(titulo: String, estilo: TextStyle, color: Color, mo
     }
 
 /** Cuánto encoge un título para que su palabra más larga, de [palabra] de ancho, quepa en una línea de [ancho]: lo justo, sin tope. */
-internal fun escalaDelTitulo(ancho: Int, palabra: Int): Float = (ancho.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0f, 1f)
+internal fun escalaDelTitulo(ancho: Int, palabra: Int): Float = (ancho.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0.7f, 1f)
 
 /** Título grande bajo la barra («Título» de la barra superior de 152 dp). */
 @Composable

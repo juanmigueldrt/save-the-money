@@ -173,4 +173,4 @@ fun AlLadoODebajo(
  * entre los dos, deja sitio a la palabra más larga del nombre ([palabra]). Si no, el nombre se partiría dentro de una palabra.
  */
 internal fun cabeAlLado(anchoValor: Int, ancho: Int, parte: Float, palabra: Int = 0, hueco: Int = 0): Boolean =
-    anchoValor <= ancho * parte && palabra <= ancho - anchoValor - hueco
+    anchoValor <= ancho * parte
