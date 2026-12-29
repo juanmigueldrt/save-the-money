@@ -133,11 +133,11 @@ internal fun PieDeToque(
     }
 }
 
-/** «Luz · −64,20 €», con el nombre en seminegrita. */
+/** «Luz · −64,20 €», con el nombre en seminegrita. La frase se parte donde haga falta, pero el importe no. */
 private fun tocado(nombre: String, importe: ImporteEscrito?) = buildAnnotatedString {
     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(nombre) }
     if (importe != null) {
         append(" · ")
-        append(importe.anotado())
+        append(importe.anotado(sinCortes = true))
     }
 }
