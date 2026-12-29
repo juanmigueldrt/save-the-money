@@ -6,10 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import com.savethemoney.android.R
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.InvestmentText
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Pieza
 import com.savethemoney.android.data.Position
 import com.savethemoney.android.data.Region
+import com.savethemoney.android.data.Trozo
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.InvestmentModel
 import com.savethemoney.android.ui.components.Eleccion
@@ -33,15 +36,18 @@ internal fun FilaActivo(p: Position, inv: InvestmentModel, onClick: () -> Unit) 
     val base = if (tiene) stringResource(R.string.cartera_participaciones, InvestmentText.shownQuantity(p.quantity)) else stringResource(h.kind.titulo)
     FilaConIcono(Iconos.trendingUp, h.trimmedName, base, onClick = onClick) {
         Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
-            CifraFila(dinero(p.value, h.currency))
+            CifraFila(dineroEscrito(p.value, h.currency))
             if (tiene && h.currency == Region.CURRENCY) Importe(p.gain, style = StmType.detalleFuerte)
         }
     }
 }
 
 /** Un importe en la moneda del activo. */
-internal fun dinero(minor: Long, moneda: String): String =
-    if (moneda == Region.CURRENCY) Money.format(minor) else "${Money.format(minor, symbol = false)} $moneda"
+internal fun dinero(minor: Long, moneda: String): String = dineroEscrito(minor, moneda).texto
+
+/** [dinero] por trozos, para pintarlo suelto. */
+internal fun dineroEscrito(minor: Long, moneda: String): ImporteEscrito =
+    if (moneda == Region.CURRENCY) Money.escrito(minor) else Money.escrito(minor, symbol = false) + ImporteEscrito(listOf(Trozo(Pieza.Espacio, " "), Trozo(Pieza.Moneda, moneda)))
 
 /** Los puntos de un precio como enteros, para [GraficoLinea]: guardan seis decimales. */
 internal fun BigDecimal.enPuntos(): Long = movePointRight(6).toLong()

@@ -26,6 +26,7 @@ import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.components.Ayuda
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.FilaPaso

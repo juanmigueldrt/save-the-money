@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -106,14 +107,19 @@ internal class Medidas<T : Any>(private val texto: (T) -> String) {
     }
 }
 
-private fun TextMeasurer.como(otro: TextLayoutResult, texto: String): TextLayoutResult =
+private fun TextMeasurer.como(otro: TextLayoutResult, texto: AnnotatedString): TextLayoutResult =
     with(otro.layoutInput) { measure(texto, style, overflow, softWrap, maxLines, constraints = constraints) }
 
 /** De qué texto sale una cifra al crearse. */
 internal fun cifraAlEntrar(texto: String, clave: String?): String = UltimoVisto.textoAntes(clave) ?: texto
 
+internal fun cifraAlEntrar(texto: AnnotatedString, clave: String?): AnnotatedString = UltimoVisto.anotadoAntes(clave) ?: texto
+
 /** Lo que enseña una cifra: la de antes mientras [espera] al dinero. Ocultar los importes no espera a nada. */
 internal fun cifraPuesta(texto: String, antes: String, espera: Boolean): String = if (espera && (Money.HIDDEN in texto) == (Money.HIDDEN in antes)) antes else texto
+
+internal fun cifraPuesta(texto: AnnotatedString, antes: AnnotatedString, espera: Boolean): AnnotatedString =
+    if (cifraPuesta(texto.text, antes.text, espera) == texto.text) texto else antes
 
 /**
  * Un texto con cifras. Al entrar sale ya puesto; si [texto] cambia mientras se ve, ruedan solo los dígitos que cambian, de una
@@ -134,6 +140,19 @@ fun CifraQueRueda(
     maxLines: Int = Int.MAX_VALUE,
     rapida: Boolean = false,
     clave: String? = null,
+) = CifraQueRueda(AnnotatedString(texto), style, color, modifier, minimo, maxLines, rapida, clave)
+
+/** Como la de arriba, con los pesos de cada tramo: la usa [com.savethemoney.android.ui.components.ImporteSuelto]. */
+@Composable
+fun CifraQueRueda(
+    texto: AnnotatedString,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    minimo: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    rapida: Boolean = false,
+    clave: String? = null,
 ) {
     val medidas = remember { Medidas<TextLayoutResult> { it.layoutInput.text.text } }
     val medidor = if (clave == null) null else rememberTextMeasurer(cacheSize = 1)
@@ -141,7 +160,7 @@ fun CifraQueRueda(
     val espera = !rapida && LocalDinero.current?.esperanLasCifras == true
     val puesto = cifraPuesta(texto, anterior[0], espera)
     val desde = remember(puesto) { anterior[0] }
-    val cambio = remember(puesto) { Cambio.entre(desde, puesto) }
+    val cambio = remember(puesto) { Cambio.entre(desde.text, puesto.text) }
     // Empieza en cero ya al componer: así el texto nuevo no se ve quieto ni un fotograma antes de rodar.
     val avance = remember(puesto) { Animatable(if (cambio == null) 1f else 0f) }
     val funde = remember(puesto) { sinMovimiento() }
@@ -156,8 +175,8 @@ fun CifraQueRueda(
         puesto,
         modifier.drawWithContent {
             val p = avance.value
-            val nuevo = medidas.nuevo(puesto)
-            val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde, medidor?.let { m -> { r: TextLayoutResult -> m.como(r, desde) } }) else null
+            val nuevo = medidas.nuevo(puesto.text)
+            val viejo = if (cambio is Cambio.Rueda && p < 1f) medidas.viejo(desde.text, medidor?.let { m -> { r: TextLayoutResult -> m.como(r, desde) } }) else null
             when {
                 cambio == null || p >= 1f || nuevo == null -> drawContent()
                 cambio == Cambio.Asoma -> drawText(nuevo, color, alpha = p)

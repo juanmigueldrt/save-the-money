@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
+import com.savethemoney.android.ui.components.LocalHayCristal
+import com.savethemoney.android.ui.components.recuerdaHayCristal
 import com.savethemoney.android.ui.movimiento.Oscurece
 
 /** Colores del código QR: iguales en claro y en oscuro, para que cualquier cámara lo lea. */
@@ -41,15 +43,23 @@ object Brand {
     val paper = Color(0xFFFFFFFF)
 }
 
-private val Inter = FontFamily(
-    listOf(400, 500, 600).map {
-        Font(R.font.inter, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
-    },
+/**
+ * Una letra variable con los pesos que pide el diseño. Cada peso sale del mismo archivo con su `wght`: así funciona desde la API 26,
+ * y la app pide la 28.
+ */
+private fun variable(archivo: Int, pesos: List<Int>) = FontFamily(
+    pesos.map { Font(archivo, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
 )
+
+/** Los textos. */
+private val Figtree = variable(R.font.figtree, listOf(400, 500, 600))
+
+/** Las cifras sueltas y los importes ([numeros], [StmImporte]). */
+internal val Outfit = variable(R.font.outfit, listOf(400, 500, 600, 700))
 
 /** [spacing] en tanto por ciento del tamaño, como en el diseño. */
 private fun style(weight: Int, size: Int, line: Int, spacing: Double = 0.0) = TextStyle(
-    fontFamily = Inter,
+    fontFamily = Figtree,
     fontWeight = FontWeight(weight),
     fontSize = size.sp,
     lineHeight = line.sp,
@@ -59,7 +69,10 @@ private fun style(weight: Int, size: Int, line: Int, spacing: Double = 0.0) = Te
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-/** Estilos de texto del diseño: Inter, siempre con cifras tabulares. */
+/**
+ * Estilos de texto del diseño: Figtree, siempre con cifras tabulares. Cada uno tiene su variante de cifras sueltas ([numeros]) y
+ * los importes sueltos van con [StmImporte] (`ui/components/ImporteSuelto.kt`).
+ */
 object StmType {
     /** Total de una pantalla. */
     val cifraEnorme = style(600, 48, 52, -3.0)
@@ -117,6 +130,18 @@ object StmType {
     val labelSmall = micro
 }
 
+/**
+ * Una cifra suelta que no es dinero (porcentaje, día del calendario, contador): Outfit, con el peso del estilo. También lo que se
+ * escribe en un campo de importe.
+ */
+val TextStyle.numeros: TextStyle get() = copy(fontFamily = Outfit)
+
+/** Los dos pesos de un importe suelto, sea cual sea el estilo: el signo y la parte entera, y lo demás. */
+object StmImporte {
+    val fuerte = FontWeight(700)
+    val normal = FontWeight(400)
+}
+
 /** Radios del diseño. */
 object StmShapes {
     val grafico = RoundedCornerShape(6.dp)
@@ -147,7 +172,7 @@ object Dimens {
 
 /**
  * Papeles de color de las pantallas que aún no se han rehecho, resueltos con los colores del diseño.
- * El naranja solo sale por `primaryContainer`, siempre relleno: ningún papel de texto es naranja.
+ * El acento solo sale por `primaryContainer`, siempre relleno y con texto blanco: ningún papel de texto lleva el acento.
  * Las pantallas nuevas usan [Stm.tokens].
  */
 class StmColors(t: StmTokens) {
@@ -208,15 +233,25 @@ private fun systemContrast(context: Context): Int {
 /**
  * El diseño solo trae claro y oscuro. Con más contraste se usan sus mismos colores un paso más fuertes:
  * en medio, los divisores pasan a `bordeControl`; en alto, además, texto secundario y bordes pasan a `texto`.
+ * [pareja] solo cambia `acento`, `acentoFuerte`, `acentoSuave`, `lima`, `limaFuerte` y `liquidoAcento` (el acento al 94 %); `moneda`
+ * y lo demás, nunca.
  */
-fun palette(dark: Boolean, contrast: Int): StmTokens {
-    val t = if (dark) Palettes.oscuro else Palettes.claro
+fun palette(dark: Boolean, contrast: Int, pareja: Pareja = Pareja.Original): StmTokens {
+    val p = if (dark) pareja.oscuro else pareja.claro
+    val t = (if (dark) Palettes.oscuro else Palettes.claro)
+        .copy(
+            acento = p.acento, acentoFuerte = p.acentoFuerte, acentoSuave = p.acentoSuave, lima = p.lima, limaFuerte = p.limaFuerte,
+            liquidoAcento = p.acento.copy(alpha = LIQUIDO_ACENTO),
+        )
     return when (contrast) {
         2 -> t.copy(borde = t.texto, bordeControl = t.texto, texto2 = t.texto, sobreContraste2 = t.sobreContraste)
         1 -> t.copy(borde = t.bordeControl)
         else -> t
     }
 }
+
+/** `liquidoAcento` es el acento de la pareja al 94 % (TOKENS.md): `F0`. */
+private const val LIQUIDO_ACENTO = 0xF0 / 255f
 
 /** Lo que usan los componentes de Material (menús, diálogos y calendario). */
 private fun scheme(dark: Boolean, c: StmColors, t: StmTokens): ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
@@ -249,12 +284,32 @@ private val tipografia = Typography(
 private val formas = Shapes(StmShapes.interior, StmShapes.interior, StmShapes.interior, StmShapes.tarjeta, StmShapes.tarjeta)
 
 @Composable
-fun StmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val t = palette(dark, systemContrast(LocalContext.current))
+fun StmTheme(dark: Boolean = isSystemInDarkTheme(), pareja: Pareja = Pareja.Original, content: @Composable () -> Unit) {
+    val t = palette(dark, systemContrast(LocalContext.current), pareja)
     val c = remember(t) { StmColors(t) }
-    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
+    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c, LocalHayCristal provides recuerdaHayCristal()) {
         MaterialTheme(colorScheme = remember(dark, t) { scheme(dark, c, t) }, shapes = formas, typography = tipografia) {
             CompositionLocalProvider(LocalIndication provides Oscurece(), content = content)
         }
+    }
+}
+
+/** Dentro de menús, hojas y diálogos (ORC-532): los grises de `relleno` pasan a `rellenoFuerte`, para no confundirse con el cristal. */
+fun StmTokens.dentroDeCristal(): StmTokens = copy(relleno = rellenoFuerte)
+
+/** [content] con los colores de dentro de un cristal ([dentroDeCristal]), también en los papeles de Material que salen de `relleno`. */
+@Composable
+fun ConRellenoFuerte(content: @Composable () -> Unit) {
+    val t = Stm.tokens.dentroDeCristal()
+    val c = remember(t) { StmColors(t) }
+    val base = MaterialTheme.colorScheme
+    val colores = remember(base, c) {
+        base.copy(
+            secondaryContainer = c.secondaryContainer, tertiaryContainer = c.tertiaryContainer,
+            surfaceVariant = c.surfaceContainerHighest, surfaceContainerHighest = c.surfaceContainerHighest,
+        )
+    }
+    CompositionLocalProvider(LocalStmTokens provides t, LocalStmColors provides c) {
+        MaterialTheme(colorScheme = colores, content = content)
     }
 }

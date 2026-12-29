@@ -36,7 +36,7 @@ internal fun FinanceModel.ofreceQuitar(compra: Movement, aplazado: CardInstallme
                 }
                 if (fijo != null) planning.requireUnchanged(fijo, cerrados)
             },
-            antes = { if (fijo != null) planning.undo(fijo) },
+            antes = fijo?.let { { planning.undo(it) } },
         )
     }
 }
@@ -63,9 +63,19 @@ internal suspend fun FinanceModel.ofreceQuitar(guardada: InvestmentTrade, plan: 
 
 /**
  * Quita [guardados] si siguen como se guardaron. Primero se comprueba todo, también lo de [comprueba]; después se hace [antes] y se
- * borran. Lo que ya no está cuenta como hecho, así que repetirlo sigue por donde se quedó.
+ * borran. Lo que ya no está cuenta como hecho, así que repetirlo sigue por donde se quedó. Si ya se ha quitado algo y lo demás ha
+ * cambiado entre la lectura y el borrado, se ha deshecho solo una parte ([DeshechoAMedias]).
  */
-private suspend fun FinanceModel.quita(guardados: List<Movement>, comprueba: suspend () -> Unit = {}, antes: suspend () -> Unit = {}) = cerrando(guardados) {
+private suspend fun FinanceModel.quita(guardados: List<Movement>, comprueba: suspend () -> Unit = {}, antes: (suspend () -> Unit)? = null) {
+    var quitado = false
+    try {
+        quitaDeVerdad(guardados, comprueba, antes) { quitado = true }
+    } catch (e: AppError.MovementChanged) {
+        throw if (quitado) DeshechoAMedias() else e
+    }
+}
+
+private suspend fun FinanceModel.quitaDeVerdad(guardados: List<Movement>, comprueba: suspend () -> Unit, antes: (suspend () -> Unit)?, quita: () -> Unit) = cerrando(guardados) {
     comprueba()
     val hay = if (guardados.isEmpty()) emptyList() else service.movements(household.id, guardados.map { it.id })
     val quedan = guardados.filter { suyo ->
@@ -76,13 +86,22 @@ private suspend fun FinanceModel.quita(guardados: List<Movement>, comprueba: sus
             UndoStep.Changed -> throw AppError.MovementChanged
         }
     }
-    antes()
+    if (antes != null) {
+        antes()
+        quita()
+    }
     val ids = guardados.map { it.id }.toSet()
     if (quedan.isNotEmpty()) {
         // El pago fijo que se emparejara con ellos vuelve a «por pagar» en el mismo borrado (ORC-490).
         val transferencia = quedan.first().transferId
-        if (transferencia != null) service.deleteTransfer(transferencia)
-        else quedan.forEach { service.deleteUnchanged(UndoTable.Movements, it.id, it.updatedAt ?: throw AppError.MovementChanged) }
+        if (transferencia != null) {
+            service.deleteTransfer(transferencia)
+        } else {
+            quedan.forEach {
+                service.deleteUnchanged(UndoTable.Movements, it.id, it.updatedAt ?: throw AppError.MovementChanged)
+                quita()
+            }
+        }
     }
     if (tappedMovement?.id in ids) tappedMovement = null
     Guardado.olvida()

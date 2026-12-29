@@ -46,6 +46,7 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 - **Un guardado que falla no sustituye a nada.** Su error se ve en el sitio del aviso, sin quitar lo de antes; al cerrarse, vuelve el aviso de antes con su tiempo entero y ⌘Z sigue siendo suyo. El aviso del movimiento borrado espera mientras tanto. Lo que sí limpia el aviso es que falle el propio «Deshacer».
 - **Meta a medias.** Si la aportación ya se ha borrado y al quitar la marca de conseguida la meta ha cambiado, se ha deshecho solo una parte, con ese aviso.
 - **Sin cifras en el texto.** El aviso no lleva importes (por ejemplo, «Aporte borrado»): con los importes ocultos se leería en el aviso y, en Mac, en el menú Edición.
+- **Compra a plazos o que se repite en Android.** Si el gasto se guarda y el aplazado o el pago fijo no, el «Deshacer» es del gasto, que sustituye al de antes, y el formulario dice qué falta. Si solo se perdió la respuesta, se sigue como si hubiera salido y «Deshacer» quita las dos cosas.
 - **El dinero no vuelve a ninguna cuenta** en metas, juntas y préstamos: no salió de ninguna.
 - **Aportaciones y aportes no se cambian,** solo se apuntan o se borran. En las juntas ni siquiera tienen versión: basta con el id.
 - **Archivar no borra nada,** así que deshacerlo solo toca `archived_at`. Si otro dispositivo ya lo recuperó, está deshecho.

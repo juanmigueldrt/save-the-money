@@ -36,13 +36,16 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Segmented
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -266,22 +269,6 @@ private fun AccionesPrestamo(prestamo: Loan, onDevuelto: () -> Unit, onReabrir: 
     Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error, onClick = onBorrar)
 }
 
-/** Dos botones lado a lado o, con la letra grande, uno debajo de otro. */
-@Composable
-internal fun DosBotones(modifier: Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) {
-    if (letraGrande()) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            uno(Modifier.fillMaxWidth())
-            otro(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            uno(Modifier.weight(1f))
-            otro(Modifier.weight(1f))
-        }
-    }
-}
-
 /** El total de un lado, de cuántas personas y lo que más urge. */
 @Composable
 private fun Resumen(libro: LoanBook, hoy: LocalDate) = StmCard {
@@ -339,16 +326,22 @@ private fun FilaPrestado(prestamo: Loan, hoy: LocalDate, onClick: () -> Unit) {
     val importe = @Composable {
         // Lo devuelto ya no entra ni sale: va sin signo ni color.
         val sitio = Modifier.sitioDelDinero(Cifras.prestamo(prestamo.id))
-        if (prestamo.isSettled) Text(Money.format(prestamo.amountMinor), sitio, style = StmType.cuerpoFuerte, color = t.texto) else Importe(prestamo.signedAmount, sitio)
+        if (prestamo.isSettled) ImporteSuelto(Money.escrito(prestamo.amountMinor), StmType.cuerpoFuerte, t.texto, sitio) else Importe(prestamo.signedAmount, sitio)
     }
     Column(Modifier.fillMaxWidth().tap(StmShapes.interior, onClick = onClick).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(inicial(prestamo.trimmedPerson), t.relleno, t.texto, 44.dp)
-            Column(Modifier.weight(1f)) {
-                Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto)
-                Text(prestado, style = StmType.detalle, color = t.texto2)
-            }
-            if (!grande) importe()
+            // Con la letra grande, el importe va más abajo, con el plazo.
+            AlLadoODebajo(
+                Modifier.weight(1f),
+                nombre = {
+                    Column {
+                        Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto)
+                        Text(prestado, style = StmType.detalle, color = t.texto2)
+                    }
+                },
+                valor = { if (!grande) importe() },
+            )
         }
         if (grande) {
             importe()

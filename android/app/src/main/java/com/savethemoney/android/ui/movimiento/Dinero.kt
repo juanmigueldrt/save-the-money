@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -412,6 +412,6 @@ private fun PintaFicha(ficha: Ficha) {
         contentAlignment = Alignment.Center,
     ) {
         // Con los importes ocultos, los dos salen con puntos.
-        if (ficha.neutro) Text(Money.format(ficha.importe), style = StmType.cuerpoFuerte, color = t.sobreContraste, maxLines = 1) else Importe(ficha.importe, contraste = true)
+        if (ficha.neutro) ImporteSuelto(Money.escrito(ficha.importe), StmType.cuerpoFuerte, t.sobreContraste) else Importe(ficha.importe, contraste = true)
     }
 }

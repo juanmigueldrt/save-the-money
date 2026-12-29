@@ -42,10 +42,12 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BotonPaso
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.PieAccion
@@ -320,12 +322,11 @@ private fun Personas(cuantas: Int?, puedeMenos: Boolean, onMenos: () -> Unit, on
 private fun Cuentas(aporte: Long, cuantas: Int, cadencia: CircleCadence, empieza: LocalDate) = StmCard {
     val t = Stm.tokens
     val fila = @Composable { rotulo: Int, valor: @Composable () -> Unit ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(rotulo), Modifier.weight(1f), style = StmType.cuerpo, color = t.texto)
-            valor()
-        }
+        AlLadoODebajo(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {}, hueco = 8.dp,
+            nombre = { Text(stringResource(rotulo), style = StmType.cuerpo, color = t.texto) },
+            valor = valor,
+        )
     }
     val raya = @Composable { Divider(inset = 0.dp, endInset = 0.dp) }
     val total = aporte * cuantas
@@ -334,7 +335,7 @@ private fun Cuentas(aporte: Long, cuantas: Int, cadencia: CircleCadence, empieza
     fila(R.string.juntas_pones_en_total) { Importe(-total) }
     raya()
     fila(R.string.juntas_ultimo_turno) {
-        Text(Fechas.dia(cadencia.recurrence.occurrence(cuantas - 1, empieza), empieza), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto, textAlign = TextAlign.End)
+        Text(Fechas.dia(cadencia.recurrence.occurrence(cuantas - 1, empieza), empieza), style = StmType.cuerpoFuerte, color = t.texto)
     }
 }
 

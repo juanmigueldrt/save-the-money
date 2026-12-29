@@ -35,6 +35,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
@@ -61,6 +62,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 
 /** 52 Suscripciones: cuánto suman al mes y cuáles son, de más cara a más barata. Se apuntan y cambian como cualquier pago fijo. */
@@ -174,9 +176,8 @@ private fun Total(lista: SubscriptionList) = StmCard {
 @Composable
 private fun Fila(puesto: Int?, s: Subscription, icono: Icono, detalle: String, onClick: () -> Unit) {
     val t = Stm.tokens
-    val grande = letraGrande()
     val importe = @Composable {
-        Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End) {
+        Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
             Importe(-s.monthly)
             Text(stringResource(R.string.suscripciones_al_mes), style = StmType.micro, color = t.texto2)
         }
@@ -185,14 +186,18 @@ private fun Fila(puesto: Int?, s: Subscription, icono: Icono, detalle: String, o
         Modifier.fillMaxWidth().heightIn(min = 68.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (puesto != null) Text("$puesto", Modifier.widthIn(min = 16.dp), style = StmType.cuerpoFuerte, color = t.texto2)
+        if (puesto != null) Text("$puesto", Modifier.widthIn(min = 16.dp), style = StmType.cuerpoFuerte.numeros, color = t.texto2)
         LeadIcon(icono, t.relleno, t.texto, size = 44.dp)
-        Column(Modifier.weight(1f)) {
-            Text(s.series.trimmedName, style = StmType.cuerpoFuerte, color = t.texto)
-            Text(detalle, style = StmType.detalle, color = t.texto2)
-            if (grande) importe()
-        }
-        if (!grande) importe()
+        AlLadoODebajo(
+            Modifier.weight(1f),
+            nombre = {
+                Column {
+                    Text(s.series.trimmedName, style = StmType.cuerpoFuerte, color = t.texto)
+                    Text(detalle, style = StmType.detalle, color = t.texto2)
+                }
+            },
+            valor = importe,
+        )
     }
 }
 

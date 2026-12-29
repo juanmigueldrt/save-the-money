@@ -1,6 +1,5 @@
 package com.savethemoney.android.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +54,7 @@ fun Pantalla02(nav: Nav) {
     StmScreen(
         topBar = { TopBar(stringResource(R.string.acceso_crear_cuenta), onNav = nav::back) },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
                 FalloDe(action, Modifier.padding(bottom = 12.dp))
                 val crea: () -> Unit = {
                     action.run {

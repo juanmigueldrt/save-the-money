@@ -35,6 +35,7 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.Divider
 import com.savethemoney.android.ui.components.IconBtn
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListHeader
@@ -47,7 +48,6 @@ import com.savethemoney.android.ui.components.TopBar
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.SeAbreSi
 import com.savethemoney.android.ui.theme.Stm
@@ -105,7 +105,7 @@ fun Pantalla20(nav: Nav) {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(stringResource(R.string.pagos_fijos_este_mes), style = StmType.labelMedium, color = c.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    CifraQueRueda(Money.format(total), StmType.titleLarge, c.onSurface, clave = "pagosfijos.mes")
+                    ImporteSuelto(Money.escrito(total), StmType.titleLarge, c.onSurface, rueda = true, clave = "pagosfijos.mes")
                     if (anual > 0) {
                         Text(stringResource(R.string.pagos_fijos_en_los_proximos_12_meses, Money.format(anual)), style = StmType.bodySmall, color = c.onSurfaceVariant)
                     }
@@ -152,7 +152,7 @@ fun Pantalla20(nav: Nav) {
 private fun FilaPago(s: RecurringSeries, icono: Icono, due: LocalDate?, onClick: () -> Unit) {
     val c = Stm.colors
     val ahora = due?.let(s::amountOn) ?: s.amountMinor
-    val texto = Money.format(ahora, signed = s.kind == RecurringKind.Income)
+    val escrito = Money.escrito(ahora, signed = s.kind == RecurringKind.Income)
     val (fondo, tinta) = when (s.kind) {
         RecurringKind.Subscription -> c.tertiaryContainer to c.onTertiaryContainer
         RecurringKind.Essential -> c.secondaryContainer to c.onSecondaryContainer
@@ -164,14 +164,14 @@ private fun FilaPago(s: RecurringSeries, icono: Icono, due: LocalDate?, onClick:
         trailing = if (ahora != s.amountMinor) {
             {
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(texto, style = StmType.labelLarge, color = c.onSurface)
+                    ImporteSuelto(escrito, StmType.labelLarge, c.onSurface)
                     Text(stringResource(R.string.pagos_fijos_luego, Money.format(s.amountMinor)), style = StmType.bodySmall, color = c.onSurfaceVariant)
                 }
             }
         } else {
             null
         },
-        trailingText = if (ahora != s.amountMinor) null else texto,
+        trailingImporte = if (ahora != s.amountMinor) null else escrito,
         onClick = onClick,
     )
 }

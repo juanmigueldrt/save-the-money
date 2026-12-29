@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountKind
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.NetWorth
 import com.savethemoney.android.data.NetWorthPoint
@@ -45,6 +45,7 @@ import com.savethemoney.android.ui.components.FilaGrande
 import com.savethemoney.android.ui.components.Filas
 import com.savethemoney.android.ui.components.GraficoLinea
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -60,6 +61,7 @@ import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import com.savethemoney.android.ui.titulo
 import kotlin.math.abs
 
@@ -131,7 +133,7 @@ fun Pantalla17(nav: Nav) {
                         Grupo(null, {
                             FilaElegir(
                                 stringResource(R.string.patrimonio_cuentas_archivadas),
-                                cifra = { CifraQueRueda("$cuantas", StmType.cuerpoFuerte, Stm.tokens.texto, clave = "patrimonio.archivadas") },
+                                cifra = { CifraQueRueda("$cuantas", StmType.cuerpoFuerte.numeros, Stm.tokens.texto, clave = "patrimonio.archivadas") },
                             ) { archivadas = true }
                         })
                     }
@@ -162,7 +164,7 @@ private fun Neto(finance: FinanceModel, rango: Int, onRango: (Int) -> Unit) = St
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.patrimonio_patrimonio_neto))
-            CifraQueRueda(hoy?.let { Money.format(it.net) } ?: "—", StmType.cifraEnorme, t.texto)
+            ImporteSuelto(hoy?.let { Money.escrito(it.net) } ?: ImporteEscrito.texto("—"), StmType.cifraEnorme, t.texto, rueda = true)
         }
         if (historia.isNotEmpty()) {
             Cambio(historia.last().net - historia.first().net, stringResource(tramo))
@@ -186,9 +188,9 @@ private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
             iconoCuenta(a.kind), a.name, noSuma ?: if (a.isDefault) stringResource(R.string.patrimonio_predeterminada) else null,
             onClick = { nav.go(if (a.kind == AccountKind.CreditCard) Route.Tarjeta(a.id) else Route.Cuenta(a.id)) },
         ) {
-            CifraQueRueda(
-                Money.format(abs(finance.balance(a))), StmType.cuerpoFuerte, if (noSuma != null) Stm.tokens.texto2 else Stm.tokens.texto,
-                Modifier.sitioDelDinero(Cifras.fila(a.id)), clave = Cifras.fila(a.id),
+            ImporteSuelto(
+                Money.escrito(abs(finance.balance(a))), StmType.cuerpoFuerte, if (noSuma != null) Stm.tokens.texto2 else Stm.tokens.texto,
+                Modifier.sitioDelDinero(Cifras.fila(a.id)), rueda = true, clave = Cifras.fila(a.id),
             )
         }
     }
@@ -199,10 +201,10 @@ private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
         tienes.forEach { add(FilaPatrimonio.Cuenta(it)) }
         if (activos.isNotEmpty()) add(FilaPatrimonio.Inversiones)
     }
-    GrupoConTotal(stringResource(R.string.patrimonio_lo_que_tienes), hoy?.let { Money.format(it.assets) } ?: "—", filas, { it.id }, "patrimonio.tienes") { fila ->
+    GrupoConTotal(stringResource(R.string.patrimonio_lo_que_tienes), hoy?.let { Money.escrito(it.assets) } ?: ImporteEscrito.texto("—"), filas, { it.id }, "patrimonio.tienes") { fila ->
         when (fila) {
             FilaPatrimonio.EnCuentas -> FilaDato(stringResource(R.string.patrimonio_en_tus_cuentas)) {
-                CifraQueRueda(Money.format(hoy?.inAccounts ?: 0), StmType.cuerpoFuerte, Stm.tokens.texto, clave = "patrimonio.cuentas")
+                ImporteSuelto(Money.escrito(hoy?.inAccounts ?: 0), StmType.cuerpoFuerte, Stm.tokens.texto, rueda = true, clave = "patrimonio.cuentas")
             }
             is FilaPatrimonio.Cuenta -> filaCuenta(fila.cuenta)
             FilaPatrimonio.Inversiones -> {
@@ -211,12 +213,12 @@ private fun LoQueTienesYDebes(finance: FinanceModel, nav: Nav) {
                 FilaConIcono(
                     Iconos.chartColumn, stringResource(R.string.patrimonio_inversiones), if (donde == null) cuantos else stringResource(R.string.patrimonio_activos_en, cuantos, donde.name),
                     onClick = { nav.go(Route.Cartera) },
-                ) { CifraFila(Money.format(hoy?.investments ?: 0)) }
+                ) { CifraFila(Money.escrito(hoy?.investments ?: 0)) }
             }
         }
     }
     SeAbre(debes.takeIf { it.isNotEmpty() }) { suyas ->
-        GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.format(it.liabilities) } ?: "—", suyas, { it.id }, "patrimonio.debes") { filaCuenta(it) }
+        GrupoConTotal(stringResource(R.string.patrimonio_lo_que_debes), hoy?.let { Money.escrito(it.liabilities) } ?: ImporteEscrito.texto("—"), suyas, { it.id }, "patrimonio.debes") { filaCuenta(it) }
     }
 }
 
@@ -248,7 +250,7 @@ private fun Prevision(finance: FinanceModel) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Etiqueta(stringResource(R.string.patrimonio_a_final_de_ano))
-                Text(Money.format(prevision.endOfYear), style = StmType.cifraGrande, color = Stm.tokens.texto)
+                ImporteSuelto(Money.escrito(prevision.endOfYear), StmType.cifraGrande, Stm.tokens.texto)
             }
             GraficoLinea(historia.map { it.net } + previstos, deCifraACifra(Money.format(historia.first().net), Money.format(prevision.endOfYear)), 96.dp, previstos.size, recuerdaEntrada("patrimonio.prevision", cola = true))
             Etiqueta(stringResource(R.string.patrimonio_si_sigue_como_los_ultimos_meses, Money.format(prevision.monthlyChange)))
@@ -280,7 +282,7 @@ private fun BoxScope.HojaArchivadas(finance: FinanceModel, nav: Nav, onDismiss: 
                 0.dp,
                 *finance.archivedAccounts.map { a ->
                     @Composable {
-                        FilaElegir(a.name, Money.format(finance.balance(a)), stringResource(a.kind.titulo), lado = 0.dp) {
+                        FilaElegir(a.name, detalle = stringResource(a.kind.titulo), lado = 0.dp, cifra = { ImporteSuelto(Money.escrito(finance.balance(a)), StmType.cuerpoFuerte, Stm.tokens.texto) }) {
                             onDismiss()
                             nav.go(Route.Cuenta(a.id))
                         }

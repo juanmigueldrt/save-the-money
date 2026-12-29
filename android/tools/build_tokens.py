@@ -2,7 +2,8 @@
 """Genera el código Kotlin de la base visual: los colores y los iconos a mano alzada.
 
 Uso: python3 -I android/tools/build_tokens.py <carpeta del diseño> <carpeta java del paquete ui>
-Lee la tabla «Color» de TOKENS.md y los SVG de exportar/iconos/{16,24,48}. La carpeta del diseño no está
+Lee las tablas «Color» y «Parejas de colores» de TOKENS.md, los SVG de exportar/iconos/{16,24,48} y el
+logotipo de exportar/logotipo/. La carpeta del diseño no está
 en el repositorio. Lo generado no se edita a mano: se vuelve a generar.
 """
 import re
@@ -41,6 +42,52 @@ def palette(design, out_dir):
         "/** Los dos modos del diseño. */\nobject Palettes {\n"
         f"    val claro = StmTokens(\n{scheme(1)}\n    )\n\n    val oscuro = StmTokens(\n{scheme(2)}\n    )\n}}\n")
     return len(rows)
+
+
+def parejas(design, out_dir):
+    """Las parejas que elige cada persona: solo cambian acento, acentoFuerte, acentoSuave, lima y limaFuerte."""
+    section = (design / "TOKENS.md").read_text().split("\n## Parejas de colores\n")[1].split("\n## ")[0]
+    principal = {n: v for n, *v in re.findall(r"^\| (\w+) \| `(#\w+)` \| `(#\w+)` \| `(#\w+)` \| `(#\w+)` \|$", section, re.M)}
+    apoyo = {n: v for n, *v in re.findall(r"^\| (\w+) \| `(#\w+)` \| `(#\w+)` \| `(#\w+)` \|$", section, re.M)}
+    hechas = re.findall(r"\*\*(\w+)\*\*, (\w+) y (\w+)", section)
+    assert hechas and hechas[0][0] == "Original", hechas
+    entries = []
+    for nombre, p, a in hechas:
+        acento, fuerte, suave_claro, suave_oscuro = principal[p.capitalize()]
+        lima, lima_claro, lima_oscuro = apoyo[a.capitalize()]
+
+        def modo(suave, lima_fuerte):
+            return (f"ParejaColores(Color({argb(acento)}), Color({argb(fuerte)}), Color({argb(suave)}), "
+                    f"Color({argb(lima)}), Color({argb(lima_fuerte)}))")
+        entries.append(f'    /** {p.capitalize()} y {a}. */\n    {nombre}(\n        "{nombre.lower()}",\n'
+                       f"        claro = {modo(suave_claro, lima_claro)},\n"
+                       f"        oscuro = {modo(suave_oscuro, lima_oscuro)},\n    ),")
+    (out_dir / "theme" / "Parejas.kt").write_text(
+        HEADER + "package com.savethemoney.android.ui.theme\n\nimport androidx.compose.ui.graphics.Color\n\n"
+        "/** Los cinco colores que cambian con la pareja. */\n"
+        "data class ParejaColores(val acento: Color, val acentoFuerte: Color, val acentoSuave: Color, val lima: Color, val limaFuerte: Color)\n\n"
+        "/** Parejas de colores que elige cada persona (TOKENS.md). La primera es la de serie; [clave] es lo que se guarda en la cuenta. */\n"
+        "enum class Pareja(val clave: String, val claro: ParejaColores, val oscuro: ParejaColores) {\n"
+        + "\n".join(entries) + "\n}\n")
+    return len(entries)
+
+
+def logotipo(design, out_dir):
+    """El logotipo en una línea: letras y moneda, cada trazado con su desplazamiento dentro de una escala común."""
+    text = (design / "exportar" / "logotipo" / "logotipo-sobre-claro.svg").read_text()
+    w, h = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', text).groups()
+    scale = re.search(r"<g transform=\"translate\(0\.00 0\.00\) scale\(([\d.]+)\)\">", text).group(1)
+    trazos = re.findall(r'<path fill="(#\w+)" transform="translate\(([\d.]+) ([\d.]+)\)" d="([^"]+)"/>', text)
+    assert len(trazos) == len(re.findall("<path", text)) and {f for f, *_ in trazos} == {"#141414", "#0B60FE"}, trazos
+    filas = ",\n".join(f'        Trazo({"true" if f == "#0B60FE" else "false"}, {x}f, {y}f, "{d}")' for f, x, y, d in trazos)
+    (out_dir / "theme" / "LogotipoTrazos.kt").write_text(
+        HEADER + "package com.savethemoney.android.ui.theme\n\n"
+        "/** Un trazado del logotipo: [moneda] dice si es la moneda o una letra. */\n"
+        "internal class Trazo(val moneda: Boolean, val x: Float, val y: Float, val datos: String)\n\n"
+        "/** El logotipo en una línea (exportar/logotipo/logotipo-sobre-claro.svg). */\n"
+        f"internal object LogotipoTrazos {{\n    const val ANCHO = {w}f\n    const val ALTO = {h}f\n    const val ESCALA = {scale}f\n"
+        f"    val trazos = listOf(\n{filas},\n    )\n}}\n")
+    return len(trazos)
 
 
 def simplify(pts, tol):
@@ -135,4 +182,5 @@ def icons(design, out_dir):
 
 if __name__ == "__main__":
     src, out = Path(sys.argv[1]), Path(sys.argv[2])
-    print(f"{palette(src, out)} colores × 2 modos, {icons(src, out)} iconos -> {out}")
+    print(f"{palette(src, out)} colores × 2 modos, {parejas(src, out)} parejas, {logotipo(src, out)} trazos del logotipo, "
+          f"{icons(src, out)} iconos -> {out}")

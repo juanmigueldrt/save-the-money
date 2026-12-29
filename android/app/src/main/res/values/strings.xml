@@ -27,6 +27,7 @@
     <string name="comun_guardando">Guardando…</string>
     <string name="comun_guardado">Guardado</string>
     <string name="deshacer_ha_cambiado">No se ha deshecho: ha cambiado desde entonces.</string>
+    <string name="deshacer_a_medias">Se ha deshecho solo una parte: algo ha cambiado desde entonces.</string>
     <string name="deshacer_sin_conexion">No se ha deshecho. Revisa la conexión.</string>
     <string name="deshacer_no_se_ha_podido">No se ha deshecho. Inténtalo de nuevo.</string>
     <string name="deshacer_gasto_apuntado">Gasto apuntado</string>
@@ -43,6 +44,7 @@
     <string name="deshacer_cuenta_archivada">Cuenta archivada</string>
     <string name="deshacer_cuenta_recuperada">Cuenta recuperada</string>
     <string name="deshacer_tarjeta_archivada">Tarjeta archivada</string>
+    <string name="deshacer_tarjeta_recuperada">Tarjeta recuperada</string>
     <string name="deshacer_pago_archivado">Pago fijo archivado</string>
     <string name="deshacer_pago_recuperado">Pago fijo recuperado</string>
     <string name="deshacer_meta_archivada">Meta archivada</string>
@@ -471,10 +473,20 @@
         <item quantity="many">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
         <item quantity="other">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
+    <plurals name="periodos_te_has_pasado_usando_el_ahorro_faltan_dias">
+        <item quantity="one">Te has pasado %2$s y ya estás usando el ahorro. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te has pasado %2$s y ya estás usando el ahorro. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te has pasado %2$s y ya estás usando el ahorro. Faltan %1$d días para cobrar.</item>
+    </plurals>
     <plurals name="periodos_te_quedan_faltan_dias">
         <item quantity="one">Te quedan %2$s. Falta %1$d día para cobrar.</item>
         <item quantity="many">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
         <item quantity="other">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
+    </plurals>
+    <plurals name="periodos_para_gastar_sin_tocar_el_ahorro">
+        <item quantity="one">Para gastar te quedan %2$s, sin tocar el ahorro. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Para gastar te quedan %2$s, sin tocar el ahorro. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Para gastar te quedan %2$s, sin tocar el ahorro. Faltan %1$d días para cobrar.</item>
     </plurals>
     <string name="periodos_periodo_anterior">Periodo anterior</string>
     <string name="periodos_en_curso">%1$s · en curso</string>
@@ -495,6 +507,39 @@
     <string name="presupuesto_mientras_tanto" formatted="false">Mientras tanto, repartimos lo que entra: 50 % necesidades, 30 % deseos y 20 % ahorro.</string>
     <string name="presupuesto_partir_del_de">Partir del de %1$s</string>
     <string name="presupuesto_tus_cifras">Tus cifras</string>
+    <string name="escalera_lo_que_queda">Lo que queda del mes</string>
+    <string name="escalera_lo_que_falta">Lo que falta del mes</string>
+    <string name="escalera_de_lo_que_entra">De lo que entra a lo que te queda</string>
+    <string name="escalera_sale_mas">Este mes sale más de lo que entra</string>
+    <string name="escalera_sale_mas_otro">Sale más de lo que entra</string>
+    <string name="escalera_falta_un_ingreso">Falta un ingreso de %1$s. Con él verás lo que te queda.</string>
+    <string name="escalera_anadir_ingreso">Añadir ingreso</string>
+    <string name="escalera_ingresos">Ingresos</string>
+    <string name="escalera_toca_una_barra">Toca una barra para ver su importe</string>
+    <string name="escalera_lector_queda">Lo que queda del mes. De %1$s de ingresos te quedan %2$s.</string>
+    <string name="escalera_lector_faltan">Lo que falta del mes. De %1$s de ingresos te faltan %2$s.</string>
+    <string name="escalera_lector_mayor">El mayor gasto es %1$s.</string>
+    <string name="escalera_lector_mayores">Los mayores gastos son %1$s y %2$s.</string>
+    <string name="monedas_no_llega">No llega tu meta</string>
+    <string name="monedas_llevas_ahorrado">Llevas ahorrado</string>
+    <string name="monedas_llevas_pagado">Llevas pagado</string>
+    <string name="monedas_porcentaje">%1$d %%</string>
+    <string name="monedas_de_cada_moneda">De %1$s. Cada moneda son %2$s.</string>
+    <string name="monedas_conseguida_el">Meta conseguida el %1$s</string>
+    <string name="monedas_pagada_el">Deuda pagada el %1$s</string>
+    <string name="monedas_para_el">Para el %1$s</string>
+    <string name="monedas_vas_bien">Vas bien</string>
+    <string name="monedas_necesitas_al_mes">Necesitas %1$s al mes</string>
+    <string name="monedas_ya_ha_pasado">Ya ha pasado</string>
+    <string name="monedas_te_falta">Te falta</string>
+    <string name="monedas_aportas_cada_mes">Aportas cada mes</string>
+    <string name="monedas_aportar_cada_mes">Aportar cada mes</string>
+    <string name="monedas_elegir">Elegir</string>
+    <string name="monedas_a_este_ritmo">A este ritmo, acabas en</string>
+    <string name="monedas_mes_de">%1$s de %2$d</string>
+    <string name="monedas_tus_aportaciones">Tus aportaciones</string>
+    <string name="monedas_lector_ahorro">%1$s, %2$d %%. Llevas %3$s de %4$s.</string>
+    <string name="monedas_lector_deuda">%1$s, %2$d %%. Llevas pagado %3$s de %4$s.</string>
     <string name="presupuesto_ingresos_del_periodo">Ingresos del periodo</string>
     <string name="presupuesto_te_queda">Te queda</string>
     <string name="presupuesto_te_queda_para_lo_flexible">Te queda para lo flexible</string>
@@ -555,9 +600,32 @@
     <string name="flujo_trimestre">Trimestre</string>
     <string name="flujo_ano">Año</string>
     <string name="flujo_de_donde_viene_y_a_donde">De dónde viene y a dónde va</string>
-    <string name="flujo_no_hay_movimientos_en_este_periodo">No hay movimientos en este periodo. Cuando apuntes o importes ingresos y gastos, aquí verás a dónde va tu dinero.</string>
     <string name="flujo_entra">Entra</string>
     <string name="flujo_sale">Sale</string>
+    <string name="flujo_ha_entrado">Ha entrado</string>
+    <string name="flujo_cuanto_mas_ancho">Cuanto más ancho el río, más dinero</string>
+    <string name="flujo_faltan_es_el_hueco">Faltan %1$s: es el hueco de la izquierda</string>
+    <string name="flujo_te_queda">Te queda</string>
+    <string name="flujo_te_faltan">Te faltan</string>
+    <string name="escalera_queda">Queda</string>
+    <string name="escalera_faltan">Faltan</string>
+    <string name="flujo_lo_que_entra_menos">Lo que entra menos lo que sale, hasta hoy</string>
+    <string name="flujo_ha_salido_mas">Ha salido más de lo que ha entrado, hasta hoy</string>
+    <string name="flujo_no_cuentan">No cuentan transferencias ni excluidos.</string>
+    <string name="flujo_del_gasto">%1$d\u00A0%% del gasto</string>
+    <string name="flujo_ingreso_devuelto_del_gasto">Ingreso devuelto · %1$d\u00A0%% del gasto</string>
+    <string name="flujo_dinero_devuelto">Dinero devuelto</string>
+    <string name="flujo_otros">Otros</string>
+    <string name="flujo_toca_un_cauce">Toca un cauce para ver su importe</string>
+    <string name="flujo_nada_en">Nada en %1$s</string>
+    <string name="flujo_este_periodo">este periodo</string>
+    <string name="flujo_apunta_un_ingreso">Apunta un ingreso o un gasto y verás por dónde va el dinero.</string>
+    <string name="flujo_anadir_movimiento">Añadir movimiento</string>
+    <string name="flujo_no_llega">No llega tu flujo de caja</string>
+    <string name="flujo_lector_queda">Flujo de caja de %1$s. Han entrado %2$s, han salido %3$s y te quedan %4$s.</string>
+    <string name="flujo_lector_faltan">Flujo de caja de %1$s. Han entrado %2$s, han salido %3$s y te faltan %4$s.</string>
+    <string name="flujo_lector_justo">Flujo de caja de %1$s. Han entrado %2$s y han salido %3$s.</string>
+    <string name="flujo_lector_mayor">El mayor gasto es %1$s.</string>
 
     <!-- patrimonio -->
     <string name="patrimonio_patrimonio_neto">Patrimonio neto</string>
@@ -649,6 +717,29 @@
     <string name="informes_ahorro_medio_al_mes">Ahorro medio al mes: %1$s</string>
     <string name="informes_no_llegan">No llegan tus informes</string>
     <string name="informes_no_cuentan">No cuentan transferencias ni excluidos.</string>
+    <string name="informes_por_dia">Por día</string>
+    <string name="puntos_gasto_por_dia">Gasto por día</string>
+    <string name="puntos_no_llegan">No llegan tus gastos por día</string>
+    <string name="puntos_no_cuenta">No cuenta</string>
+    <string name="puntos_nada">Nada</string>
+    <string name="puntos_iniciales">LMXJVSD</string>
+    <string name="puntos_toca_un_dia">Toca un día para ver su gasto</string>
+    <string name="puntos_mas_grande">%1$s. Más grande, más gasto.</string>
+    <string name="puntos_sin_contar">%1$s, sin contar %2$s. Más grande, más gasto.</string>
+    <string name="puntos_vacio">%1$s no tiene gastos todavía. Aquí saldrán por día.</string>
+    <string name="puntos_vacio_pasado">%1$s no tuvo gastos.</string>
+    <string name="puntos_vacio_sin_contar">Sin contar %1$s, %2$s no tiene gastos todavía.</string>
+    <string name="puntos_vacio_sin_contar_pasado">Sin contar %1$s, %2$s no tuvo gastos.</string>
+    <string name="puntos_vacio_devuelto">En %1$s, lo devuelto compensa lo gastado.</string>
+    <string name="puntos_vacio_devuelto_pasado">En %1$s, lo devuelto compensó lo gastado.</string>
+    <string name="puntos_lector_vacio">Gasto por día de %1$s. %2$s</string>
+    <string name="puntos_dias_de_mas_gasto">Los días de más gasto</string>
+    <string name="puntos_lector">Gasto por día de %1$s: %2$s.</string>
+    <string name="puntos_lector_sin_contar">Gasto por día de %1$s, sin contar %2$s: %3$s.</string>
+    <string name="puntos_lector_mayor">El día de más gasto es el %1$s, con %2$s.</string>
+    <string name="puntos_texto_titulo">Gasto por día · %1$s %2$d</string>
+    <string name="puntos_texto_sin_contar">Sin contar %1$s</string>
+    <string name="puntos_texto_dia">%1$s: %2$s</string>
     <string name="informes_gastado">Gastado</string>
     <string name="informes_ingresado">Ingresado</string>
     <string name="informes_la_que_mas_sube">La que más sube: %1$s.</string>
@@ -745,8 +836,6 @@
     <string name="metas_para_mes">Para %1$s de %2$d</string>
     <string name="ahorro_archivadas">Archivadas</string>
     <string name="metas_faltan">Faltan %1$s</string>
-    <string name="metas_para_el_vas_bien">Para el %1$d de %2$s de %3$d, vas bien</string>
-    <string name="metas_para_el_necesitas">Para el %1$d de %2$s de %3$d, necesitas %4$s al mes</string>
     <string name="metas_aportar">Aportar</string>
     <string name="metas_apuntar_pago">Apuntar pago</string>
     <string name="metas_borrar_esta_aportacion">Borrar esta aportación</string>
@@ -755,15 +844,6 @@
     <string name="metas_borrar_esta_meta">¿Borrar esta meta?</string>
     <string name="metas_se_borran_tambien_sus_aportaciones">Se borran también sus aportaciones. No se puede deshacer.</string>
     <string name="metas_borrar_meta_y_aportaciones">Borrar meta y aportaciones</string>
-    <string name="metas_ahorrado">Ahorrado</string>
-    <string name="metas_pagado">Pagado</string>
-    <string name="metas_de_2">de %1$s · %2$s %%</string>
-    <string name="metas_proyeccion">Proyección</string>
-    <string name="metas_aportaciones">Aportaciones</string>
-    <string name="metas_todavia_no_hay_aportaciones">Todavía no hay aportaciones.</string>
-    <string name="metas_con_mes_llegas_en_de">Con %1$s/mes llegas en %2$s de %3$s</string>
-    <string name="metas_con_mes_en">Con %1$s/mes, en %2$s</string>
-    <string name="metas_faltan_anade_una_aportacion_o_un">Faltan %1$s. Añade una aportación o un plan mensual para ver cuándo llegarás</string>
 
     <!-- form_meta -->
     <plurals name="form_meta_durante_meses">
@@ -1210,6 +1290,25 @@
     <!-- pagos -->
     <string name="pagos_mes">Mes</string>
     <string name="pagos_semana">Semana</string>
+    <string name="pagos_proximos">Próximos</string>
+    <string name="orbita_titulo">En los próximos 14 días</string>
+    <string name="orbita_detalle">Más cerca del centro, antes se cobra</string>
+    <string name="orbita_siguiente">El siguiente es %1$s, el %2$s.</string>
+    <string name="orbita_nada_a_la_vista">No hay pagos a la vista.</string>
+    <string name="orbita_despues">Los pagos de después están en «Mes».</string>
+    <string name="orbita_hoy">Hoy</string>
+    <string name="orbita_dias">%1$d días</string>
+    <string name="orbita_toca_un_pago">Toca un pago para ver su importe</string>
+    <string name="orbita_lector">Próximos 14 días: %1$s, %2$s.</string>
+    <string name="orbita_lector_vacio">Próximos 14 días: sin pagos.</string>
+    <string name="orbita_lector_primero">El primero es %1$s, %2$s, %3$s.</string>
+    <string name="orbita_cuando_hoy">hoy</string>
+    <string name="orbita_cuando_manana">mañana</string>
+    <string name="orbita_cuando_dias">dentro de %1$d días</string>
+    <plurals name="orbita_pagos">
+        <item quantity="one">%1$d pago</item>
+        <item quantity="other">%1$d pagos</item>
+    </plurals>
     <string name="pagos_semana_anterior">Semana anterior</string>
     <string name="pagos_semana_siguiente">Semana siguiente</string>
     <string name="pagos_anadir_pago">Añadir pago</string>
@@ -2255,4 +2354,18 @@
         <item quantity="many">Se han creado %1$d pagos de impuestos.</item>
         <item quantity="other">Se han creado %1$d pagos de impuestos.</item>
     </plurals>
+
+    <!-- colores (ORC-529) -->
+    <string name="colores_titulo">Colores</string>
+    <string name="colores_asi_se_ve">Así se ve</string>
+    <string name="colores_muestra_meta">Vacaciones</string>
+    <string name="colores_original">Original</string>
+    <string name="colores_original_detalle">Azul y lima</string>
+    <string name="colores_chicle">Chicle</string>
+    <string name="colores_chicle_detalle">Rosa y amarillo</string>
+    <string name="colores_elegida">elegida</string>
+    <string name="colores_no_cambian">Ingresos, gastos y avisos no cambian: así siempre se entienden igual.</string>
+    <string name="colores_se_guarda">Se guarda en tu perfil. En tu hogar, cada persona ve los suyos.</string>
+    <string name="colores_sin_conexion">Ya los ves aquí. Al volver la conexión se guardan en tu perfil.</string>
+    <string name="colores_aviso">Colores: %1$s</string>
 </resources>

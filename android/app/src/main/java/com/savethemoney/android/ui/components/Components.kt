@@ -3,13 +3,18 @@ package com.savethemoney.android.ui.components
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -58,9 +64,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,9 +101,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -124,13 +136,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.zIndex
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AmountExpression
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Pieza
+import com.savethemoney.android.data.Trozo
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AvisoDeshacer
 import com.savethemoney.android.ui.LocalDeshacer
@@ -139,6 +155,7 @@ import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.Capa
+import com.savethemoney.android.ui.movimiento.Capas
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.LocalCapa
@@ -152,6 +169,7 @@ import com.savethemoney.android.ui.movimiento.Vibra
 import com.savethemoney.android.ui.movimiento.aParte
 import com.savethemoney.android.ui.movimiento.encoge
 import com.savethemoney.android.ui.movimiento.entraYSale
+import com.savethemoney.android.ui.movimiento.funde
 import com.savethemoney.android.ui.movimiento.mezcla
 import com.savethemoney.android.ui.movimiento.recuerdaCapa
 import com.savethemoney.android.ui.movimiento.recuerdaColor
@@ -167,18 +185,22 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 
 // Componentes comunes con los colores, formas y letra del rediseño (docs/design.md).
 // Los altos son mínimos, para que la letra grande no se corte.
 
 /**
  * Icono a mano alzada: solo trazo hasta 31 dp; desde 32, con su mancha lima si la tiene.
- * Sobre la tarjeta de contraste, [reserva] es `iconoReservaContraste`. Sobre naranja o lima, [mancha] va en falso.
+ * Sobre la tarjeta de contraste, [reserva] es `iconoReservaContraste`. Sobre acento o lima, [mancha] va en falso.
  */
 @Composable
 fun StmIcon(
@@ -264,6 +286,7 @@ private fun Modifier.soloElegido(isSelected: Boolean, kind: Role) = semantics {
  * y sube esta en su sitio. [alMedir] corre con el contenido ya medido y sin colocar: lo que mueva entonces [scrollState] se ve en el
  * mismo fotograma.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StmScreen(
     topBar: @Composable ColumnScope.() -> Unit = {},
@@ -288,43 +311,171 @@ fun StmScreen(
     // Lo que se dice abajo espera a que se cierre lo que hay encima, que dice lo suyo.
     val deshacer = LocalDeshacer.current?.takeIf { it.hayAviso }
     val aviso = if (overlay != null) null else snackbar ?: deshacer?.let { { AvisoDeshacer(it) } }
-    // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
-    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
-        // Con una hoja o un diálogo encima, TalkBack no lee lo de debajo.
-        Column(Modifier.fillMaxSize().let { if (overlay != null || creando) it.clearAndSetSemantics {} else it }) {
-            Column(Modifier.entraYSale().statusBarsPadding(), content = topBar)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.trasMedir(alMedir).verticalScroll(scrollState) else it }
-                Column(body.padding(horizontal = contentPadding)) {
-                    Spacer(Modifier.height(4.dp))
-                    content()
-                    // Espacio para que el FAB no tape lo último.
-                    Spacer(Modifier.height(if (fab != null) 88.dp else 24.dp))
-                    // Y para que lo último se pueda subir por encima de la barra flotante.
-                    if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
-                }
-                val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
-                Column(Modifier.align(Alignment.BottomEnd).entraYSale(quieta = true).then(sobreBarra).padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
-                    fab?.invoke()
-                    if (aviso != null) {
-                        Spacer(Modifier.height(12.dp))
-                        aviso()
-                    }
-                    if (fab != null || aviso != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
-                }
-                if (destino != null) {
-                    DosBarras(acciones, Modifier.align(Alignment.BottomCenter).entraYSale(quieta = true, yaEstaba = yaHabiaBarra)) {
-                        BarraNavegacion(destino, creando, { anadiendo = true })
-                    }
-                }
-            }
-            when {
-                bottomBar != null -> Box(Modifier.entraYSale()) { bottomBar() }
-                destino == null -> Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    // Lo que tapan la cabecera fija y lo fijo de abajo (ORC-532): el contenido pasa por debajo y empieza y acaba fuera de ellos.
+    val tapado = remember { Tapado() }
+    // Los menús se pintan aquí, encima de todo.
+    val menus = remember { Menus() }
+    val fuentePantalla = recuerdaFuenteCristal()
+    val fuenteContenido = recuerdaFuenteCristal()
+    val hayCristal = LocalHayCristal.current
+    // La pantalla entera solo se graba con algo encima que la desenfoque (hoja, diálogo o menú, también mientras se cierran). Se
+    // graba en el mismo fotograma en que se abre, antes de pintar lo de encima: sale ya desenfocado.
+    val grabaPantalla = hayCristal && (overlay != null || creando || menus.abierto)
+    // Escape, con algo encima, hace lo de Atrás y no llega a lo de debajo. Se lo pasa la actividad ([TeclaEscape]), también sin
+    // nada enfocado.
+    val atras = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val escape = rememberUpdatedState { evento: android.view.KeyEvent ->
+        val yendose = menus.yendose || Capas.yendose > 0
+        val algo = overlay != null || creando || Capas.abiertas > 0
+        when (escapeConAlgoEncima(true, evento.action == android.view.KeyEvent.ACTION_UP, menus.abierto, algo, yendose)) {
+            Escape.Pasa -> false
+            Escape.Traga -> true
+            Escape.Atras -> {
+                atras?.onBackPressed()
+                true
             }
         }
-        if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
-        if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
+    }
+    DisposableEffect(Unit) {
+        val pantalla: (android.view.KeyEvent) -> Boolean = { escape.value(it) }
+        TeclaEscape.pon(pantalla)
+        onDispose { TeclaEscape.quita(pantalla) }
+    }
+    // Lo enfocado, para volver a enseñarlo si crece lo que lo tapa (el teclado sube lo fijo de abajo, que lleva su hueco).
+    val pideVer = remember { BringIntoViewRequester() }
+    val vistos = remember { arrayOfNulls<LayoutCoordinates>(2) }
+    if (scroll) {
+        LaunchedEffect(tapado) {
+            snapshotFlow { tapado.pie to tapado.arriba }.drop(1).collectLatest {
+                val columna = vistos[0]
+                val enfocado = vistos[1]
+                if (columna?.isAttached == true && enfocado?.isAttached == true) pideVer.bringIntoView(columna.localBoundingBoxOf(enfocado, clipBounds = false))
+            }
+        }
+    }
+    // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
+    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
+        CompositionLocalProvider(LocalMenus provides menus) {
+            // Con una hoja, un diálogo o un menú encima, TalkBack no lee lo de debajo.
+            Column(
+                Modifier.fillMaxSize().fuenteCristal(fuentePantalla.takeIf { grabaPantalla })
+                    .let { if (overlay != null || creando || menus.abierto) it.clearAndSetSemantics {} else it },
+            ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // La cabecera va primero, para TalkBack y el teclado, y se pinta encima.
+                    CompositionLocalProvider(LocalFuenteCristal provides fuenteContenido) {
+                        Cabecera(scrollState, tapado, Modifier.align(Alignment.TopCenter).zIndex(1f).entraYSale(), topBar)
+                    }
+                    val body = Modifier.fillMaxSize().entraYSale().let { if (scroll) it.trasMedir(alMedir).verticalScroll(scrollState) else it }
+                    Box(Modifier.fillMaxSize().fuenteCristal(fuenteContenido.takeIf { hayCristal })) {
+                        // Solo para este desplazamiento: los carruseles y las listas de dentro, como siempre.
+                        val comoSiempre = LocalBringIntoViewSpec.current
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides tapado.acercar) {
+                            Column(
+                                body.padding(horizontal = contentPadding).bringIntoViewRequester(pideVer).onPlaced { vistos[0] = it }
+                                    .onFocusedBoundsChanged { vistos[1] = it },
+                            ) {
+                                Spacer(Modifier.altoDe { tapado.arriba })
+                                Spacer(Modifier.height(4.dp))
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides comoSiempre) { content() }
+                                // Espacio para que el FAB no tape lo último.
+                                Spacer(Modifier.height(if (fab != null) 88.dp else 24.dp))
+                                // Y para que lo último se pueda subir por encima de la barra flotante o de lo fijo de abajo.
+                                if (destino != null) Spacer(Modifier.navigationBarsPadding().height(ALTO_BARRA))
+                                Spacer(Modifier.altoDe { tapado.pie })
+                            }
+                        }
+                    }
+                    CompositionLocalProvider(LocalFuenteCristal provides fuenteContenido) {
+                        val sobreBarra = if (destino != null) Modifier.navigationBarsPadding().padding(bottom = ALTO_BARRA + 12.dp) else Modifier
+                        Column(
+                            Modifier.align(Alignment.BottomEnd).entraYSale(quieta = true).then(sobreBarra).offset { IntOffset(0, -tapado.pie) }
+                                .padding(horizontal = 16.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            fab?.invoke()
+                            if (aviso != null) {
+                                Spacer(Modifier.height(12.dp))
+                                aviso()
+                            }
+                            if (fab != null || aviso != null) Spacer(Modifier.height(if (bottomBar == null && destino == null) 16.dp else 0.dp))
+                        }
+                        if (destino != null) {
+                            DosBarras(acciones, Modifier.align(Alignment.BottomCenter).entraYSale(quieta = true, yaEstaba = yaHabiaBarra)) {
+                                BarraNavegacion(destino, creando, { anadiendo = true })
+                            }
+                        }
+                        if (bottomBar != null) {
+                            // Lo fijo de abajo: el contenido pasa por debajo, esmerilado.
+                            Cristal(
+                                TipoCristal.Fondo, Modifier.align(Alignment.BottomCenter).fillMaxWidth().entraYSale().onSizeChanged { tapado.pie = it.height },
+                            ) { Box { bottomBar() } }
+                        } else {
+                            SideEffect { tapado.pie = 0 }
+                        }
+                    }
+                }
+                if (bottomBar == null && destino == null) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
+            CompositionLocalProvider(LocalFuenteCristal provides fuentePantalla) {
+                if (overlay != null) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true), content = overlay)
+                if (creando) Box(Modifier.fillMaxSize().zIndex(1f).entraYSale(quieta = true, yaEstaba = true)) { HojaCrear(destino.nav) { anadiendo = false } }
+            }
+            CapaMenus(menus, fuentePantalla.takeIf { hayCristal })
+        }
+    }
+}
+
+/**
+ * Cuánto tapan, en píxeles, la cabecera fija ([arriba]) y lo fijo de abajo ([pie]). [acercar] lleva lo que pide verse (el foco del
+ * teclado, el de TalkBack, el campo que se escribe) a la parte que no tapan.
+ */
+@Stable
+internal class Tapado {
+    var arriba by mutableIntStateOf(0)
+    var pie by mutableIntStateOf(0)
+
+    @OptIn(ExperimentalFoundationApi::class)
+    val acercar = object : BringIntoViewSpec {
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+            distanciaParaVer(offset, size, containerSize, arriba.toFloat(), pie.toFloat())
+    }
+}
+
+/**
+ * Cuánto desplazar para que algo de [size] en [offset] se vea entero en un hueco de [containerSize] del que se tapan [arriba] y
+ * [abajo]. Como hace Compose sin nada encima: no se mueve si ya se ve o si es más grande que el hueco y lo llena, y si no, lo justo.
+ */
+internal fun distanciaParaVer(offset: Float, size: Float, containerSize: Float, arriba: Float, abajo: Float): Float {
+    val inicio = offset - arriba
+    val hueco = containerSize - arriba - abajo
+    val fin = inicio + size
+    return when {
+        inicio >= 0f && fin <= hueco -> 0f
+        inicio < 0f && fin > hueco -> 0f
+        abs(inicio) < abs(fin - hueco) -> inicio
+        else -> fin - hueco
+    }
+}
+
+/** Un hueco tan alto como diga [alto], en píxeles, leído al medir: cambia sin recomponer. */
+private fun Modifier.altoDe(alto: () -> Int) = layout { medible, limites ->
+    val pieza = medible.measure(limites.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val h = alto()
+    layout(pieza.width, h) { pieza.place(0, 0) }
+}
+
+/**
+ * La cabecera fija del móvil: sin desplazar se ve como siempre; al pasar algo por debajo aparece la banda de cristal, sin
+ * transición con «Quitar animaciones».
+ */
+@Composable
+private fun Cabecera(scroll: ScrollState, tapado: Tapado, modifier: Modifier, topBar: @Composable ColumnScope.() -> Unit) {
+    val debajo by remember { derivedStateOf { scroll.value > 0 } }
+    val tinta = remember { Animatable(if (debajo) 1f else 0f) }
+    LaunchedEffect(debajo) { if (sinMovimiento()) tinta.snapTo(if (debajo) 1f else 0f) else tinta.funde(if (debajo) 1f else 0f, Movimiento.rapido()) }
+    Cristal(TipoCristal.Cabecera, modifier.fillMaxWidth().onSizeChanged { tapado.arriba = it.height }, visible = { tinta.value }) {
+        Column(Modifier.statusBarsPadding(), content = topBar)
     }
 }
 
@@ -368,31 +519,37 @@ fun TopBar(
         if (navIcon != null) IconBtn(navIcon, onNav, contentDescription = stringResource(R.string.comun_atras)) else Spacer(Modifier.width(4.dp))
         TituloSinPartir(
             title.orEmpty(), StmType.appBarTitle, Stm.colors.onSurface, Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
-            maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 1,
+            maxLines = if (LocalDensity.current.fontScale > LETRA_GRANDE) 3 else 2,
         )
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
-/** Un título que se encoge lo justo para no partir su palabra más larga, hasta el 70 %. Si aun así no cabe, se corta como cualquier texto: con «…» al llegar a [maxLines]. */
+/**
+ * Un título que nunca se parte dentro de una palabra: pasa de línea entre palabras y, si su palabra más larga no cabe sola en una
+ * línea, encoge lo justo ([escalaDelTitulo]). Solo lleva «…» si con [maxLines] líneas no cabe ni así.
+ */
 @Composable
 internal fun TituloSinPartir(titulo: String, estilo: TextStyle, color: Color, modifier: Modifier = Modifier, texto: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     BoxWithConstraints(modifier) {
         // En píxeles: Android no agranda igual todos los tamaños, así que encoger los sp un 10 % no encoge el texto un 10 %.
         val medidor = rememberTextMeasurer()
         val palabra = titulo.split(' ').maxOf { medidor.measure(it, estilo).size.width }
-        val cabe = (constraints.maxWidth.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0.7f, 1f)
+        val cabe = escalaDelTitulo(constraints.maxWidth, palabra)
         Text(
             titulo, texto, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             style = if (cabe < 1f) with(LocalDensity.current) { estilo.copy(fontSize = (estilo.fontSize.toPx() * cabe * 0.98f).toSp(), lineHeight = (estilo.lineHeight.toPx() * cabe).toSp()) } else estilo,
         )
     }
 
+/** Cuánto encoge un título para que su palabra más larga, de [palabra] de ancho, quepa en una línea de [ancho]: lo justo, sin tope. */
+internal fun escalaDelTitulo(ancho: Int, palabra: Int): Float = (ancho.toFloat() / palabra.coerceAtLeast(1)).coerceIn(0f, 1f)
+
 /** Título grande bajo la barra («Título» de la barra superior de 152 dp). */
 @Composable
 fun LargeTitle(title: String, subtitle: String? = null, style: TextStyle = StmType.headlineLarge) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
-        Text(title, style = style, color = Stm.colors.onSurface)
+        TituloSinPartir(title, style, Stm.colors.onSurface)
         if (subtitle != null) Text(subtitle, style = StmType.bodyMedium, color = Stm.colors.onSurfaceVariant)
     }
 }
@@ -410,7 +567,7 @@ fun IconBtn(icon: Icono, onClick: (() -> Unit)?, tint: Color = Stm.colors.onSurf
 
 enum class BtnKind { Filled, Tonal, Outlined, Text, Error }
 
-/** «Botón»: naranja, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). [accion], como en [Boton]. */
+/** «Botón»: acento, gris, con borde, de texto (subrayado) o destructivo. Alto 40 (pequeño) o 56 (grande). [accion], como en [Boton]. */
 @Composable
 fun Btn(
     label: String,
@@ -462,7 +619,7 @@ fun Btn(
     }
 }
 
-/** «FAB» extendido: píldora naranja de 56 dp, con sombra. */
+/** «FAB» extendido: píldora de acento de 56 dp, con sombra. */
 @Composable
 fun Fab(label: String, icon: Icono = StmIcons.add, onClick: (() -> Unit)?) {
     val shape = StmShapes.completo
@@ -768,14 +925,16 @@ fun OutlinedField(
 
 @Composable
 private fun FieldText(value: String, onValueChange: ((String) -> Unit)?, keyboard: KeyboardType, password: Boolean, modifier: Modifier) {
+    // Lo que se escribe en un campo de cifras va en Outfit, en un solo peso: el del estilo (ORC-530).
+    val estilo = if (keyboard == KeyboardType.Decimal || keyboard == KeyboardType.Number) StmType.bodyLarge.numeros else StmType.bodyLarge
     val c = Stm.colors
     if (onValueChange == null) {
-        Text(value, Modifier.seFunde(value), style = StmType.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, Modifier.seFunde(value), style = estilo, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
         val escrito = recuerdaCampo(value)
         BasicTextField(
             escrito.campo, { escrito.escribe(it)?.let(onValueChange) }, modifier.fillMaxWidth(), singleLine = true,
-            textStyle = StmType.bodyLarge.copy(color = c.onSurface),
+            textStyle = estilo.copy(color = c.onSurface),
             cursorBrush = SolidColor(c.primary),
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
             visualTransformation = if (password) PasswordVisualTransformation('•') else VisualTransformation.None,
@@ -945,6 +1104,8 @@ fun ListItem(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     trailingText: String? = null,
+    /** El importe suelto del final, en vez de [trailingText]. */
+    trailingImporte: ImporteEscrito? = null,
     trailingColor: Color = Stm.colors.onSurface,
     supportingColor: Color = Stm.colors.onSurfaceVariant,
     supportingLines: Int = 1,
@@ -967,7 +1128,12 @@ fun ListItem(
             if (supporting != null) {
                 Text(supporting, style = StmType.bodyMedium, color = supportingColor, maxLines = if (grande) Int.MAX_VALUE else supportingLines, overflow = TextOverflow.Ellipsis)
             }
+            if (trailingImporte != null && grande) ImporteSuelto(trailingImporte, StmType.labelLarge, trailingColor)
             if (trailingText != null && grande) Text(trailingText, style = StmType.labelLarge, color = trailingColor)
+        }
+        if (trailingImporte != null && !grande) {
+            Spacer(Modifier.width(16.dp))
+            ImporteSuelto(trailingImporte, StmType.labelLarge, trailingColor, textAlign = TextAlign.End)
         }
         if (trailingText != null && !grande) {
             Spacer(Modifier.width(16.dp))
@@ -1001,7 +1167,7 @@ fun Divider(inset: Dp = 72.dp, endInset: Dp = 16.dp) {
 }
 
 /**
- * «Importe» de una fila o un total. Gasto: naranja, ▼ y −; ingreso: verde, ▲ y +. Es el único texto naranja de la app.
+ * «Importe» de una fila o un total. Gasto: frambuesa, ▼ y −; ingreso: verde, ▲ y +. Es el único texto de color de la app.
  * [neutro], para transferencias y saldos: color de texto y sin flecha. La flecha no se lee: el signo ya lo dice.
  * Con los importes ocultos se quedan el signo y el color. [contraste]: sobre la tarjeta de contraste. [rueda] y [clave], como en
  * [CifraQueRueda]: si cambia mientras se ve, ruedan sus dígitos; en una lista, la fila necesita su `key`.
@@ -1018,10 +1184,10 @@ fun Importe(
     clave: String? = null,
 ) {
     val t = Stm.tokens
-    val texto = Money.format(minor, decimals = decimals, signed = true)
+    val escrito = Money.escrito(minor, decimals = decimals, signed = true)
     if (neutro || minor == 0L) {
         val color = if (contraste) t.sobreContraste else t.texto
-        if (rueda) CifraQueRueda(texto, style.copy(textAlign = TextAlign.End), color, modifier, clave = clave) else Text(texto, modifier, style = style, color = color, textAlign = TextAlign.End)
+        ImporteSuelto(escrito, style, color, modifier, rueda = rueda, clave = clave, textAlign = TextAlign.End)
         return
     }
     val gasto = minor < 0
@@ -1032,8 +1198,9 @@ fun Importe(
     val signo = if (gasto) "${Money.MINUS}" else if (Money.display.plusSign) "+" else ""
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Triangulo(gasto, style, color)
-        val conSigno = if (texto.startsWith(signo)) texto else signo + texto
-        if (rueda) CifraQueRueda(conSigno, style.copy(textAlign = TextAlign.End), color, clave = clave) else Text(conSigno, style = style, color = color, textAlign = TextAlign.End)
+        // Oculto, «••••» no lleva signo: se le pone, que el signo se queda.
+        val conSigno = if (escrito.texto.startsWith(signo)) escrito else ImporteEscrito(listOf(Trozo(Pieza.Signo, signo)) + escrito.trozos)
+        ImporteSuelto(conSigno, style, color, rueda = rueda, clave = clave, textAlign = TextAlign.End)
     }
 }
 
@@ -1142,10 +1309,15 @@ fun BoxScope.BottomSheet(
     val capa = recuerdaCapa(onDismiss)
     Velo(capa, tieneCerrar)
     val shape = StmShapes.hoja
+    Cristal(TipoCristal.Hoja, Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().then(capa.hoja()).fillMaxWidth(), shape, sombra = 8.dp, velo = { capa.velo }) {
+        HojaPorDentro(capa, title, subtitle, content)
+    }
+}
+
+@Composable
+private fun HojaPorDentro(capa: Capa, title: String?, subtitle: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.align(Alignment.BottomCenter).zIndex(2f).statusBarsPadding().then(capa.hoja()).fillMaxWidth().shadow(8.dp, shape).clip(shape)
-            .background(Stm.colors.surfaceContainerLow)
-            .pointerInput(Unit) { detectTapGestures {} }
+        Modifier.pointerInput(Unit) { detectTapGestures {} }
             // Con un campo dentro, la hoja sube por encima del teclado.
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(bottom = 24.dp),
     ) {
@@ -1206,11 +1378,24 @@ fun BoxScope.StmDialog(
     val shape = StmShapes.tarjeta
     // Al abrirse, TalkBack lee el título. En su propia ventana ya lee el de la ventana.
     val ventana = LocalView.current.parent is DialogWindowProvider
+    // Con el teclado abierto, el diálogo se centra en lo que queda.
+    Cristal(TipoCristal.Hoja, Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(ANCHO_DIALOGO.dp), shape, sombra = 6.dp, velo = { capa.velo }) {
+        DialogoPorDentro(capa, title, text, icon, ventana, actions, content)
+    }
+}
+
+@Composable
+private fun DialogoPorDentro(
+    capa: Capa,
+    title: String,
+    text: String?,
+    icon: Icono?,
+    ventana: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
-        // Con el teclado abierto, el diálogo se centra en lo que queda.
-        Modifier.align(Alignment.Center).zIndex(2f).then(capa.dialogo()).imePadding().width(ANCHO_DIALOGO.dp).shadow(6.dp, shape).clip(shape)
-            .background(Stm.colors.surfaceContainerHigh)
-            .pointerInput(Unit) { detectTapGestures {} }
+        Modifier.pointerInput(Unit) { detectTapGestures {} }
             .then(if (ventana) Modifier else Modifier.semantics { paneTitle = title })
             .padding(RELLENO_DIALOGO.dp),
         horizontalAlignment = if (icon != null) Alignment.CenterHorizontally else Alignment.Start,

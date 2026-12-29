@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,6 +55,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.AvisoDeCampo
@@ -78,6 +78,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -117,7 +118,7 @@ fun Filas(lado: Dp, vararg filas: (@Composable () -> Unit)?) {
 @Composable
 fun LineaFila(lado: Dp = 16.dp) = Box(Modifier.fillMaxWidth().padding(horizontal = lado).height(1.dp).background(Stm.tokens.borde))
 
-/** El nombre y lo elegido, a los lados o, con la letra grande, uno debajo del otro. */
+/** El nombre y lo elegido, a los lados o, si no cabe o con la letra grande, uno debajo del otro ([AlLadoODebajo]). */
 @Composable
 private fun RowScope.NombreYValor(nombre: String, detalle: String?, valor: (@Composable () -> Unit)?) {
     val rotulo = @Composable { m: Modifier ->
@@ -126,23 +127,7 @@ private fun RowScope.NombreYValor(nombre: String, detalle: String?, valor: (@Com
             if (detalle != null) Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
         }
     }
-    when {
-        valor == null -> rotulo(Modifier.weight(1f))
-        LocalDensity.current.fontScale > LETRA_GRANDE -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            rotulo(Modifier)
-            valor()
-        }
-        else -> Row(Modifier.weight(1f), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            rotulo(Modifier.weight(1f).padding(end = 12.dp))
-            // El valor ocupa lo suyo, hasta un 60 %: el nombre se queda el resto y no se parte sin falta.
-            Box(
-                Modifier.layout { medible, limites ->
-                    val caja = medible.measure(limites.copy(minWidth = 0, maxWidth = limites.maxWidth * 6 / 10))
-                    layout(caja.width, caja.height) { caja.place(0, 0) }
-                },
-            ) { valor() }
-        }
-    }
+    if (valor == null) rotulo(Modifier.weight(1f)) else AlLadoODebajo(Modifier.weight(1f), nombre = { rotulo(Modifier) }, valor = valor)
 }
 
 /** Lo elegido, a la derecha; con la letra grande va debajo del nombre y empieza con él. */
@@ -205,17 +190,27 @@ fun FilaDato(nombre: String, detalle: String? = null, lado: Dp = 16.dp, valor: @
 @Composable
 fun FilaDato(nombre: String, valor: String, detalle: String? = null) = FilaDato(nombre, detalle) { ValorFila(valor) }
 
+/** Una fila con un importe suelto. */
+@Composable
+fun FilaDato(nombre: String, valor: ImporteEscrito, detalle: String? = null) =
+    FilaDato(nombre, detalle) { ImporteSuelto(valor, StmType.cuerpoFuerte, Stm.tokens.texto) }
+
 /** Como [FilaDato], con una cifra que rueda al cambiar. [clave], como en [CifraQueRueda]. */
 @Composable
+fun FilaCifra(nombre: String, valor: ImporteEscrito, detalle: String? = null, clave: String? = null, cifra: Modifier = Modifier) =
+    FilaDato(nombre, detalle) { ImporteSuelto(valor, StmType.cuerpoFuerte, Stm.tokens.texto, cifra, rueda = true, clave = clave) }
+
+/** Como [FilaCifra], con una cifra que no es dinero (participaciones, precio con más decimales): Outfit con el peso del estilo. */
+@Composable
 fun FilaCifra(nombre: String, valor: String, detalle: String? = null, clave: String? = null, cifra: Modifier = Modifier) =
-    FilaDato(nombre, detalle) { CifraQueRueda(valor, StmType.cuerpoFuerte, Stm.tokens.texto, cifra, clave = clave) }
+    FilaDato(nombre, detalle) { CifraQueRueda(valor, StmType.cuerpoFuerte.numeros, Stm.tokens.texto, cifra, clave = clave) }
 
 /** Fila con − y +, que siguen solos si se mantienen. El número rueda. Sin [onMenos] o sin [onMas], ese botón se apaga: se ha llegado al tope. */
 @Composable
 fun FilaPaso(nombre: String, valor: String, detalle: String? = null, onMenos: (() -> Unit)?, onMas: (() -> Unit)?) = FilaDato(nombre, detalle) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         BotonPaso(Iconos.minus, "${stringResource(R.string.planes_menos)}, $nombre", onPaso = onMenos)
-        CifraQueRueda(valor, StmType.cuerpoFuerte.copy(textAlign = TextAlign.Center), Stm.tokens.texto, Modifier.widthIn(min = 48.dp).anuncia(valor), rapida = true)
+        CifraQueRueda(valor, StmType.cuerpoFuerte.numeros.copy(textAlign = TextAlign.Center), Stm.tokens.texto, Modifier.widthIn(min = 48.dp).anuncia(valor), rapida = true)
         BotonPaso(Iconos.plus, "${stringResource(R.string.planes_mas)}, $nombre", onPaso = onMas)
     }
 }

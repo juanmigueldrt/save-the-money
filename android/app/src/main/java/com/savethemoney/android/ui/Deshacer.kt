@@ -37,6 +37,9 @@ import java.time.Instant
 /** Lo que se iba a deshacer ya no es lo que se guardó: no se toca (docs/decisiones/deshacer.md). */
 class HaCambiado : Exception()
 
+/** Parte ya se ha deshecho y lo demás ha cambiado entre la lectura y el borrado: no se puede repetir (docs/decisiones/deshacer.md). */
+class DeshechoAMedias : Exception()
+
 /**
  * «Deshacer» de lo último que se ha guardado (docs/decisiones/deshacer.md). Es de un hogar y solo está en memoria: se olvida al
  * cerrar la app, al cerrar sesión y al cambiar de hogar, y sobrevive a girar el móvil.
@@ -58,6 +61,9 @@ class Deshacer {
 
     enum class Fallo {
         HaCambiado,
+
+        /** Se ha deshecho solo una parte: lo demás ha cambiado desde entonces. No se puede repetir. */
+        AMedias,
         SinConexion,
 
         /** No se puede, y repetirlo no lo arregla: lo dice [motivo]. */
@@ -170,6 +176,8 @@ class Deshacer {
                 throw e
             } catch (_: HaCambiado) {
                 Fallo.HaCambiado
+            } catch (_: DeshechoAMedias) {
+                Fallo.AMedias
             } catch (_: AppError.MovementChanged) {
                 Fallo.HaCambiado
             } catch (e: AppError.InvalidInput) {
@@ -195,7 +203,7 @@ class Deshacer {
                     else -> Unit
                 }
             } else if (hecho === este) {
-                if (sale == null || sale == Fallo.HaCambiado || sale == Fallo.NoSePuede) hecho = null
+                if (sale == null || sale == Fallo.HaCambiado || sale == Fallo.AMedias || sale == Fallo.NoSePuede) hecho = null
                 if (fallo != sale) leido = false
                 fallo = sale
             }
@@ -293,6 +301,7 @@ fun AvisoDeshacer(deshacer: Deshacer) {
                 else if (deshacer.sePuede) Snackbar(texto, stringResource(R.string.comun_deshacer), Iconos.circleCheck, toca) else Snackbar(texto, icon = Iconos.circleCheck)
             }
             Deshacer.Fallo.HaCambiado -> Snackbar(stringResource(R.string.deshacer_ha_cambiado), icon = Iconos.circleAlert)
+            Deshacer.Fallo.AMedias -> Snackbar(stringResource(R.string.deshacer_a_medias), icon = Iconos.circleAlert)
             Deshacer.Fallo.NoSePuede -> Snackbar(deshacer.motivo.orEmpty(), icon = Iconos.circleAlert)
             Deshacer.Fallo.SinConexion -> Snackbar(stringResource(R.string.deshacer_sin_conexion), stringResource(R.string.comun_reintentar), Iconos.circleAlert, toca)
             Deshacer.Fallo.Otro -> Snackbar(stringResource(R.string.deshacer_no_se_ha_podido), stringResource(R.string.comun_reintentar), Iconos.circleAlert, toca)

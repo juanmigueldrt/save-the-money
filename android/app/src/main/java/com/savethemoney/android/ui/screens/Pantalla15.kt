@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaPaso
@@ -77,6 +78,7 @@ import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 
 /** 15 Editar presupuesto: ingresos previstos, reparto, arrastre, avisos y límites por categoría. [deCero]: sin partir del último. */
 @Composable
@@ -207,7 +209,7 @@ private fun FilaLimite(categoria: BudgetCategory, valor: String, error: String?,
                     contentDescription = lee
                     campoMal(error)
                 },
-                textStyle = StmType.cuerpoFuerte.copy(color = t.texto, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(t.texto),
+                textStyle = StmType.cuerpoFuerte.numeros.copy(color = t.texto, textAlign = TextAlign.End), singleLine = true, cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
                 decorationBox = { dentro ->
                     Box(Modifier.heightIn(min = 48.dp).border(if (error != null) 2.dp else 1.dp, borde, StmShapes.interior).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {

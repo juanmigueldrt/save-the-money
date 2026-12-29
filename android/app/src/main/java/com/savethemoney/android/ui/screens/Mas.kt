@@ -50,6 +50,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 
 @Composable internal fun tituloImportar(validas: Int) = pluralStringResource(R.plurals.mas_importar_movimientos, validas, validas)
 
@@ -110,7 +111,7 @@ internal fun SuffixField(label: String, value: String, onValueChange: (String) -
         ) {
             BasicTextField(
                 value, onValueChange, Modifier.weight(1f).onFocusChanged { focused = it.isFocused }, singleLine = true,
-                textStyle = StmType.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
+                textStyle = StmType.bodyLarge.numeros.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             Spacer(Modifier.width(12.dp))

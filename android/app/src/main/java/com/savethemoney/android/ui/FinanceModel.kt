@@ -400,7 +400,12 @@ class FinanceModel(
 
     /** Archiva [account], o la recupera si ya lo estaba, con «Deshacer». */
     suspend fun cambiaArchivado(account: Account): Unit = escritura(::sinPantalla) {
-        val texto = if (account.isArchived) R.string.deshacer_cuenta_recuperada else if (account.kind == AccountKind.CreditCard) R.string.deshacer_tarjeta_archivada else R.string.deshacer_cuenta_archivada
+        val tarjeta = account.kind == AccountKind.CreditCard
+        val texto = when {
+            account.isArchived -> if (tarjeta) R.string.deshacer_tarjeta_recuperada else R.string.deshacer_cuenta_recuperada
+            tarjeta -> R.string.deshacer_tarjeta_archivada
+            else -> R.string.deshacer_cuenta_archivada
+        }
         deshacer.archiva(account, texto, { account(account.id) }, { it.archivedAt }, { it.updatedAt }) { a, fecha -> updateAccount(a.copy(archivedAt = fecha)) }
     }
 
@@ -699,7 +704,8 @@ class FinanceModel(
 
     /**
      * Gasto nuevo en una tarjeta: lo apunta y, según [purchase], lo aplaza con el TIN de la tarjeta
-     * o crea su pago fijo. Se valida todo antes de guardar nada.
+     * o crea su pago fijo. Se valida todo antes de guardar nada. Si el gasto se guarda y lo segundo no, el «Deshacer» es del gasto,
+     * que es lo que se ha apuntado, y el formulario dice qué falta. Si solo se perdió la respuesta, se sigue como si hubiera salido.
      */
     suspend fun addCardPurchase(draft: MovementDraft, purchase: CardPurchase): Unit = escritura(::sinPantalla) {
         draft.issue?.let { throw AppError.InvalidInput(it) }
@@ -713,18 +719,39 @@ class FinanceModel(
         val movement = service.addMovement(draft, household.id)
         var aplazado: CardInstallment? = null
         var fijo: RecurringSeries? = null
+        var falta: String? = null
         when (purchase) {
-            is CardPurchase.Installments -> aplazado = service.saveInstallment(CardPurchase.installment(movement, purchase.months, rate))
+            is CardPurchase.Installments -> aplazado = try {
+                service.saveInstallment(CardPurchase.installment(movement, purchase.months, rate))
+            } catch (e: AppError) {
+                // Puede que se guardara y se perdiera la respuesta: entonces está hecho.
+                val hay = try {
+                    service.cardInstallments(household.id).firstOrNull { it.movementId == movement.id }
+                } catch (_: AppError) {
+                    null
+                }
+                if (hay == null) falta = "El gasto se ha guardado, pero no se ha podido aplazar: ${e.message}"
+                hay
+            }
             is CardPurchase.Recurring -> {
                 val nuevo = CardPurchase.series(movement, purchase.recurrence)
-                planning.save(nuevo)
+                val fallo = try {
+                    planning.save(nuevo)
+                    null
+                } catch (e: AppError) {
+                    e
+                }
+                // Si falla, se ha vuelto a leer: si el pago fijo está, solo se perdió la respuesta.
                 fijo = planning.series.firstOrNull { it.id == nuevo.id }
+                if (fijo == null && fallo != null) falta = "El gasto se ha guardado, pero no se ha podido crear el pago fijo: ${fallo.message}"
             }
             CardPurchase.Normal -> Unit
         }
         reloadAll()
         Guardado.apunta(movement.id)
+        // El servidor borra el aplazado con su movimiento; sin pago fijo, deshacer quita solo el gasto.
         ofreceQuitar(movement, aplazado, fijo)
+        falta?.let { throw AppError.InvalidInput(it) }
     }
 
     /** Confirma un pago fijo pendiente: crea su movimiento y recarga saldos y movimientos. */

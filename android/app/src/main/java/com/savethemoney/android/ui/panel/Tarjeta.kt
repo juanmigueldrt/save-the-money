@@ -62,10 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.savethemoney.android.R
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.StmIcon
+import com.savethemoney.android.ui.components.anotado
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
@@ -79,6 +81,7 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 
 /** Lo que una tarjeta sabe de su sitio. [grande]: letra grande, una columna y alto libre, así que el tamaño elegido no cuenta. */
@@ -441,7 +444,12 @@ fun ColumnScope.Relleno() = Spacer(Modifier.weight(1f))
 /** Una cifra que encoge antes que cortarse, porque un importe a medias engaña. Si cambia mientras se ve, rueda. */
 @Composable
 fun Cifra(texto: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, clave: String? = null) =
-    CifraQueRueda(texto, style, color, modifier, minimo = StmType.detalle.fontSize, maxLines = 1, clave = clave)
+    CifraQueRueda(texto, style.numeros, color, modifier, minimo = StmType.detalle.fontSize, maxLines = 1, clave = clave)
+
+/** Un importe en una tarjeta del panel, con sus dos pesos. La celda tiene un tamaño fijo: encoge antes que cortarse. */
+@Composable
+fun Cifra(escrito: ImporteEscrito, style: TextStyle, color: Color, modifier: Modifier = Modifier, clave: String? = null) =
+    CifraQueRueda(escrito.anotado(), style, color, modifier, minimo = StmType.detalle.fontSize, maxLines = 1, clave = clave)
 
 /** El nombre que lee TalkBack: «×» no siempre se lee. */
 val WidgetSize.leido: Int

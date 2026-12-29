@@ -27,7 +27,7 @@ class PaymentCalendar(
                 .map { CalendarPayment(it.due, name, -it.amount, "Tarjeta de crédito") }
         }
         val invest = plans.filter { !it.isPaused && !it.isArchived }.flatMap { p ->
-            p.occurrences(from, through).map { CalendarPayment(it, holdingName(p.holdingId), -p.amountMinor, "Inversión") }
+            p.occurrences(from, through).map { CalendarPayment(it, holdingName(p.holdingId), -p.amountMinor, FUENTE_INVERSION) }
         }
         return (fixed + card + invest).sortedWith(compareBy({ it.day }, { it.amount }, { it.name }))
     }
@@ -36,4 +36,9 @@ class PaymentCalendar(
 
     /** Los [count] siguientes después de [day], sin contar los de ese día. */
     fun upcoming(day: LocalDate, count: Int = 10): List<CalendarPayment> = between(day.plusDays(1), day.plusYears(1)).take(count)
+
+    companion object {
+        /** De dónde sale una aportación de un plan de inversión. */
+        const val FUENTE_INVERSION = "Inversión"
+    }
 }

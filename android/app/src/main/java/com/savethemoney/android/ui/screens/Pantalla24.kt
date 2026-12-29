@@ -23,6 +23,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.Goal
 import com.savethemoney.android.data.GoalKind
 import com.savethemoney.android.data.GoalProgress
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
@@ -32,6 +33,7 @@ import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.FilledField
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.ListCard
 import com.savethemoney.android.ui.components.ListItem
 import com.savethemoney.android.ui.components.Segmented
@@ -167,7 +169,8 @@ fun Pantalla24(nav: Nav, goalId: String?) {
                 StmCard(color = c.surfaceContainerHighest) {
                     Text(stringResource(R.string.form_meta_aporte_mensual_necesario), style = StmType.labelMedium, color = c.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.form_meta_mes, importe(necesario)), style = StmType.titleLarge, color = c.onSurface)
+                    // «41,66 €/mes» es un importe suelto: los euros en negrita y «/mes» en normal.
+                    ImporteSuelto(ImporteEscrito.conPlantilla(stringResource(R.string.form_meta_mes), importeEscrito(necesario)), StmType.titleLarge, c.onSurface)
                     Spacer(Modifier.height(4.dp))
                     Text(pluralStringResource(R.plurals.form_meta_durante_meses, meses, meses), style = StmType.bodySmall, color = c.onSurfaceVariant)
                 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -41,7 +42,12 @@ class Capa internal constructor(
     private val vista = Animatable(0f)
     private var alto by mutableIntStateOf(0)
     private var bajada by mutableFloatStateOf(0f)
+    // Lo cuenta [Capas.yendose] mientras sale.
     private var saliendo = false
+        set(valor) {
+            if (field != valor) Capas.yendose += if (valor) 1 else -1
+            field = valor
+        }
 
     /** Lo que se ve del velo: también se aclara al bajar la hoja con el dedo. */
     val velo: Float get() = vista.value.coerceIn(0f, 1f) * if (alto > 0) 1f - 0.8f * (bajada / alto).coerceIn(0f, 1f) else 1f
@@ -64,6 +70,11 @@ class Capa internal constructor(
             sinGuardar?.vuelve(this@Capa)
             entra()
         }
+    }
+
+    /** Al quitarla de la pantalla a medio salir, deja de contar como que se va. */
+    internal fun quitada() {
+        saliendo = false
     }
 
     /** La hoja sube desde abajo. Sin movimiento, se funde en su sitio. */
@@ -107,8 +118,29 @@ internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Floa
     val sinGuardar = LocalSinGuardar.current
     val capa = remember { Capa(scope, ultimo, salida, sinGuardar) }
     LaunchedEffect(capa) { capa.entra() }
+    DisposableEffect(capa) {
+        Capas.abiertas++
+        onDispose {
+            Capas.abiertas--
+            capa.quitada()
+        }
+    }
     return capa
 }
+
+/** Cuántas hojas y diálogos hay abiertos, contando los que se están yendo. Lo mira el menú para saber si una opción abrió algo. */
+internal object Capas {
+    var abiertas by mutableIntStateOf(0)
+
+    /** Cuántas se están yendo. Mientras alguna se va, Escape no hace Atrás. */
+    var yendose by mutableIntStateOf(0)
+}
+
+/**
+ * Si, al cerrarse un menú, el foco vuelve a su botón: solo con TalkBack o el teclado ([conFoco]) y si no queda encima nada abierto
+ * desde el menú (hay tantas capas como al abrirlo). Si una opción abrió una hoja o un diálogo, se espera a que se cierre.
+ */
+internal fun vuelveAlBoton(conFoco: Boolean, capasAlAbrir: Int, capasAhora: Int): Boolean = conFoco && capasAhora <= capasAlAbrir
 
 /** La hoja o el diálogo en que se está. */
 internal val LocalCapa = staticCompositionLocalOf<Capa?> { null }

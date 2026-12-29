@@ -75,6 +75,7 @@ import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import com.savethemoney.android.ui.trasladoDePrestamo
 import java.time.LocalDate
 import java.util.UUID
@@ -166,14 +167,14 @@ internal fun CampoImporte(valor: String, onValueChange: (String) -> Unit, foco: 
     Column(Modifier.traeSiFalta(error != null, pide), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(etiqueta, Modifier.clearAndSetSemantics {}, style = StmType.detalleFuerte, color = t.texto)
         Box(Modifier.fillMaxWidth()) {
-            if (valor.isEmpty()) Text(Money.format(0, options = Money.Display.Standard), Modifier.clearAndSetSemantics {}, style = StmType.cifraEnorme, color = t.texto2, maxLines = 1)
+            if (valor.isEmpty()) Text(Money.format(0, options = Money.Display.Standard), Modifier.clearAndSetSemantics {}, style = StmType.cifraEnorme.numeros, color = t.texto2, maxLines = 1)
             BasicTextField(
                 escrito.campo, { escrito.escribe(it)?.let(onValueChange) },
                 Modifier.fillMaxWidth().sitioDelDinero(LO_ESCRITO).focusRequester(pide).onFocusChanged { enfocado = it.isFocused }.semantics {
                     contentDescription = etiqueta
                     campoMal(error)
                 },
-                singleLine = true, textStyle = StmType.cifraEnorme.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                singleLine = true, textStyle = StmType.cifraEnorme.numeros.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), visualTransformation = ConEuro,
             )
         }

@@ -19,6 +19,7 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.CircleCadence
 import com.savethemoney.android.data.CircleProgress
 import com.savethemoney.android.data.GoalProgress
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.Fechas
@@ -26,6 +27,7 @@ import com.savethemoney.android.ui.components.Bloques
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.FilaTurnos
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
@@ -40,14 +42,18 @@ import com.savethemoney.android.ui.screens.diaDeMes
 import com.savethemoney.android.ui.screens.iconoMeta
 import com.savethemoney.android.ui.screens.proximoAporte
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 
 // Las tarjetas de ahorro: metas, junta de bote común y junta por turnos.
 
-/** «684 de 1.200 €», sin céntimos si no los hay. */
+/** «684 de 1.200 €», sin céntimos si no los hay. Es un importe suelto: los euros en negrita y lo demás en normal. */
 @Composable
-private fun puestoDe(puesto: Long, total: Long): String =
-    stringResource(R.string.panel_puesto_de, Money.format(puesto, decimals = puesto % 100 != 0L, symbol = false), Money.format(total, decimals = total % 100 != 0L))
+private fun puestoDe(puesto: Long, total: Long): ImporteEscrito = ImporteEscrito.conPlantilla(
+    stringResource(R.string.panel_puesto_de),
+    Money.escrito(puesto, decimals = puesto % 100 != 0L, symbol = false),
+    Money.escrito(total, decimals = total % 100 != 0L),
+)
 
 /** Ahorro: en 1x1, una meta; en 2x1, dos; en 2x2, además la junta de bote común y lo próximo que toca. */
 @Composable
@@ -56,13 +62,10 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
     val primera = datos.goals.first()
     if (marco.corta || marco.grande) {
         // El nombre de la meta es el título de la tarjeta.
-        Text(stringResource(R.string.panel_por_ciento, primera.percent), style = if (marco.grande) StmType.encabezado else StmType.cifra, color = tono.texto)
+        Text(stringResource(R.string.panel_por_ciento, primera.percent), style = (if (marco.grande) StmType.encabezado else StmType.cifra).numeros, color = tono.texto)
         Relleno()
         Bloques(primera.fraction, cuantos = 5, alto = 32.dp, entrada = recuerdaEntradaDeBloques("panel.ahorro"))
-        Text(
-            puestoDe(primera.saved, primera.goal.targetMinor), style = StmType.detalle, color = tono.texto2,
-            maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-        )
+        ImporteSuelto(puestoDe(primera.saved, primera.goal.targetMinor), StmType.detalle, tono.texto2)
         return
     }
     if (!marco.alta) Relleno()
@@ -77,7 +80,7 @@ internal fun ColumnScope.Ahorro(datos: DatosAhorro, marco: Marco) {
             StmIcon(Iconos.users, tono.texto, size = 18.dp)
             Text(stringResource(R.string.panel_junta_de, junta.circle.trimmedName), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(stringResource(R.string.panel_has_puesto, puestoDe(junta.put, junta.target)), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.panel_has_puesto, puestoDe(junta.put, junta.target).texto), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Progress(junta.fraction, entrada = entrada, orden = 2)
     }
     Relleno()
@@ -92,7 +95,7 @@ private fun MetaEnTarjeta(meta: GoalProgress, marco: Marco, entrada: Entrada, or
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StmIcon(iconoMeta(meta.goal), tono.texto, size = 18.dp)
         Text(meta.goal.trimmedName, Modifier.weight(1f), style = StmType.cuerpoFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(puestoDe(meta.saved, meta.goal.targetMinor), style = StmType.detalle, color = tono.texto2, maxLines = 1)
+        ImporteSuelto(puestoDe(meta.saved, meta.goal.targetMinor), StmType.detalle, tono.texto2)
     }
     Progress(meta.fraction, entrada = entrada, orden = orden)
 }
@@ -111,7 +114,7 @@ internal fun ColumnScope.JuntaBote(p: CircleProgress, hoy: LocalDate, marco: Mar
     val tono = marco.tono
     if (marco.alta) Text(stringResource(R.string.juntas_tu_parte), style = StmType.detalle, color = tono.texto2)
     if (marco.size == WidgetSize.Wide && !marco.grande) Relleno()
-    Cifra(Money.format(p.put), if (marco.alta) StmType.cifraGrande else if (marco.grande) StmType.encabezado else StmType.cifra, tono.texto)
+    Cifra(Money.escrito(p.put), if (marco.alta) StmType.cifraGrande else if (marco.grande) StmType.encabezado else StmType.cifra, tono.texto)
     val total = Money.format(p.target, decimals = p.target % 100 != 0L)
     val entrada = recuerdaEntradaDeBloques("panel.junta")
     if (marco.corta || marco.grande) {
@@ -124,7 +127,7 @@ internal fun ColumnScope.JuntaBote(p: CircleProgress, hoy: LocalDate, marco: Mar
     if (!marco.alta) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.panel_tu_parte_de, total), Modifier.weight(1f), style = StmType.detalle, color = tono.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.panel_por_ciento, p.percent), style = StmType.detalleFuerte, color = tono.texto)
+            Text(stringResource(R.string.panel_por_ciento, p.percent), style = StmType.detalleFuerte.numeros, color = tono.texto)
         }
         return
     }

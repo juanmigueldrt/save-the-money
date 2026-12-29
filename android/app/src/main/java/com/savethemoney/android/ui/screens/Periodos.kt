@@ -23,15 +23,18 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.BudgetPeriod
 import com.savethemoney.android.data.ExtraBudget
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.BudgetModel
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
@@ -79,10 +82,16 @@ internal fun GastarHoyCard(budgets: BudgetModel, finance: FinanceModel) {
     StmCard(color = t.contraste) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.periodos_puedes_gastar_hoy), style = StmType.cabecera, color = t.sobreContraste)
-            Text(Money.format(insights.perDay), style = StmType.cifraEnorme, color = t.sobreContraste)
+            ImporteSuelto(Money.escrito(insights.perDay), StmType.cifraEnorme, t.sobreContraste)
             Text(
-                if (insights.left < 0) pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
-                else pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, dias, dias, Money.format(insights.left).conEuroPegado()),
+                when {
+                    // Solo si lo que falta ya sale de lo que el reparto aparta para ahorrar.
+                    insights.usandoElAhorro -> pluralStringResource(R.plurals.periodos_te_has_pasado_usando_el_ahorro_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
+                    insights.left < 0 -> pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
+                    // Solo si la cifra deja fuera de verdad lo que el reparto aparta para ahorrar.
+                    insights.sinTocarElAhorro -> pluralStringResource(R.plurals.periodos_para_gastar_sin_tocar_el_ahorro, dias, dias, Money.format(insights.left).conEuroPegado())
+                    else -> pluralStringResource(R.plurals.periodos_te_quedan_faltan_dias, dias, dias, Money.format(insights.left).conEuroPegado())
+                },
                 style = StmType.detalle, color = t.sobreContraste2,
             )
             if (!budgets.hasOwnSchedule) Text(stringResource(R.string.periodos_dinos_cuando_cobras_en_presupuesto), style = StmType.detalle, color = t.sobreContraste2)
@@ -122,20 +131,26 @@ private fun ExtraRow(extra: ExtraBudget, gastado: Long?, entrada: Entrada, orden
     val t = Stm.tokens
     val spent = gastado ?: 0
     val over = spent > extra.limit
-    val grande = letraGrande()
     val fechas = extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn))
     val cuanto = @Composable {
-        Text(stringResource(R.string.periodos_de, Money.format(spent, symbol = false), Money.format(extra.limit)), style = StmType.detalleFuerte, color = if (over) t.error else t.texto)
+        ImporteSuelto(
+            ImporteEscrito.conPlantilla(stringResource(R.string.periodos_de), Money.escrito(spent, symbol = false), Money.escrito(extra.limit)),
+            StmType.detalleFuerte, if (over) t.error else t.texto,
+        )
     }
     Column(Modifier.fillMaxWidth().tap(onClick = onClick).padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             IconoGrande(Iconos.flag)
-            Column(Modifier.weight(1f)) {
-                Text(extra.name, style = StmType.cuerpoFuerte, color = t.texto)
-                Text(if (extra.isFavorite) stringResource(R.string.periodos_favorito, fechas) else fechas, style = StmType.detalle, color = t.texto2)
-                if (grande) cuanto()
-            }
-            if (!grande) cuanto()
+            AlLadoODebajo(
+                Modifier.weight(1f),
+                nombre = {
+                    Column {
+                        Text(extra.name, style = StmType.cuerpoFuerte, color = t.texto)
+                        Text(if (extra.isFavorite) stringResource(R.string.periodos_favorito, fechas) else fechas, style = StmType.detalle, color = t.texto2)
+                    }
+                },
+                valor = cuanto,
+            )
         }
         // Lo primero que llega sale ya puesto: no es un cambio.
         key(gastado == null) {
