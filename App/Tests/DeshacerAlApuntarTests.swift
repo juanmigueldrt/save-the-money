@@ -15,6 +15,12 @@ final class DeshacerAlApuntarTests: XCTestCase {
         let ahorro: Account
     }
 
+    private struct Fondo {
+        let investments: InvestmentModel
+        let compra: InvestmentTrade
+        let plan: InvestmentPlan?
+    }
+
     private struct Compra {
         let movimiento: Movement
         let tarjeta: Account
@@ -236,5 +242,87 @@ final class DeshacerAlApuntarTests: XCTestCase {
         XCTAssertTrue(finance.recent.contains { $0.id == compra.id }, "No se toca la compra")
         let series = try await services.recurring.recurringSeries(in: finance.household.id)
         XCTAssertEqual(series.count, 1, "Ni el pago fijo")
+    }
+
+    /// Un fondo con una compra de 10 participaciones a 20 € pagada desde la cuenta corriente y, si se pide, su plan mensual.
+    private func compraDeFondo(_ casa: Hogar, plan conPlan: Bool) async throws -> Fondo {
+        let finance = casa.finance
+        let investments = InvestmentModel(household: finance.household, service: services.investments, today: { [hoy] in hoy })
+        let guardado = await investments.save(Holding(householdId: finance.household.id, name: "Fondo", price: 20))
+        let fondo = try XCTUnwrap(guardado)
+        let compra = InvestmentTrade(householdId: finance.household.id, holdingId: fondo.id, tradedOn: hoy, quantity: 10, price: 20)
+        let comprada = await investments.buy(compra, of: fondo, paying: Money(minor: 20_000), from: casa.corriente.id, finance: finance)
+        XCTAssertTrue(comprada)
+        var plan: InvestmentPlan?
+        if conPlan {
+            let nuevo = InvestmentPlan(id: compra.id, householdId: finance.household.id, holdingId: fondo.id, accountId: casa.corriente.id,
+                                       amount: Money(minor: 20_000), startsOn: hoy.adding(months: 1))
+            let conPlanGuardado = await investments.save(nuevo)
+            XCTAssertTrue(conPlanGuardado)
+            plan = investments.plans.first { $0.id == nuevo.id }
+        }
+        return Fondo(investments: investments, compra: try XCTUnwrap(investments.trades.first { $0.id == compra.id }), plan: plan)
+    }
+
+    func testDeshacerUnaCompraDeInversionQuitaLaOperacionSuPlanYSuMovimiento() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let datos = try await compraDeFondo(casa, plan: true)
+        let investments = datos.investments
+        let compra = datos.compra
+        let plan = datos.plan
+        let undo = UndoCenter()
+        await investments.offerUndo(compra, plan: plan, accountId: casa.corriente.id, finance: finance, undo: undo)
+        XCTAssertNotNil(undo.notice, "Se ofrece «Deshacer»: se sabe cuál es su movimiento")
+        let hecho = await undo.undo()
+        XCTAssertTrue(hecho)
+        XCTAssertTrue(investments.trades.isEmpty)
+        XCTAssertTrue(investments.plans.isEmpty)
+        XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 100_000), "El dinero vuelve a la cuenta")
+    }
+
+    func testSiUnaVentaPosteriorNecesitaLaCompraNoSeDeshaceNada() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let datos = try await compraDeFondo(casa, plan: false)
+        let investments = datos.investments
+        let compra = datos.compra
+        let fondo = try XCTUnwrap(investments.holdings.first)
+        let venta = InvestmentTrade(householdId: finance.household.id, holdingId: fondo.id, tradedOn: hoy.adding(days: 1), side: .sell,
+                                    quantity: 10, price: 25)
+        let vendida = await investments.add(venta)
+        XCTAssertTrue(vendida)
+        let leido = await finance.movement(of: compra, in: casa.corriente.id)
+        let movimiento = try XCTUnwrap(leido)
+        do {
+            try await finance.removeSaved([movimiento], check: { try await investments.requireUnchanged(compra, plan: nil) },
+                                          before: { try await investments.undo(compra, plan: nil) })
+            XCTFail("La venta necesita la compra")
+        } catch AppError.validation {}
+        XCTAssertEqual(investments.trades.count, 2)
+        XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 80_000), "No se borra el movimiento")
+    }
+
+    func testSiElPlanHaCambiadoNoSeDeshaceLaCompra() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let datos = try await compraDeFondo(casa, plan: true)
+        let investments = datos.investments
+        let compra = datos.compra
+        let plan = datos.plan
+        var otro = try XCTUnwrap(plan)
+        otro.amount = Money(minor: 5_000)
+        let cambiado = await investments.save(otro)
+        XCTAssertTrue(cambiado)
+        let leido = await finance.movement(of: compra, in: casa.corriente.id)
+        let movimiento = try XCTUnwrap(leido)
+        do {
+            try await finance.removeSaved([movimiento], check: { try await investments.requireUnchanged(compra, plan: plan) },
+                                          before: { try await investments.undo(compra, plan: plan) })
+            XCTFail("El plan ha cambiado")
+        } catch AppError.movementChanged {}
+        XCTAssertEqual(investments.trades.count, 1)
+        XCTAssertEqual(investments.plans.count, 1)
+        XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 80_000))
     }
 }

@@ -7,7 +7,7 @@ import Supabase
 extension SupabaseBackend: InvestmentService {
     private static let holdingColumns = "id,household_id,name,symbol,kind,asset_class,currency,account_id,owner_id,price,price_on,fee_rate,note,archived_at,updated_at"
     private static let priceColumns = "id,household_id,holding_id,priced_on,price"
-    private static let tradeColumns = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note"
+    private static let tradeColumns = "id,household_id,holding_id,traded_on,side,quantity,price,fee_minor,note,updated_at"
     private static let planColumns = "id,household_id,holding_id,account_id,amount_minor,every,unit,starts_on,ends_on,expected_annual_return,remind_days_before,paused_at,archived_at,updated_at"
 
     // MARK: Activos
@@ -162,6 +162,14 @@ extension SupabaseBackend: InvestmentService {
          "starts": .day(plan.startsOn), "ends": .day(plan.endsOn), "annual_return": .decimal(plan.expectedAnnualReturn),
          "remind_days": .int(plan.remindDaysBefore), "paused": .timestamp(plan.pausedAt),
          "archived": .timestamp(plan.archivedAt)]
+    }
+
+    public func deleteTrade(_ tradeId: UUID, version: String) async throws {
+        try await deleteUnchanged("investment_trades", id: tradeId, version: version)
+    }
+
+    public func deletePlan(_ planId: UUID, version: String) async throws {
+        try await deleteUnchanged("investment_plans", id: planId, version: version)
     }
 
     public func deletePlan(_ planId: UUID) async throws {

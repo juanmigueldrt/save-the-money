@@ -322,9 +322,12 @@ public struct InvestmentTrade: Identifiable, Hashable, Codable, Sendable {
     public var price: Decimal
     public var fee: Money
     public var note: String?
+    /// Versión de la fila: el `updated_at` del servidor tal cual llegó (como `Movement.updatedAt`). Nil si no se ha leído.
+    public var updatedAt: String?
 
     public init(id: UUID = UUID(), householdId: UUID, holdingId: UUID, tradedOn: CalendarDay, side: TradeSide = .buy,
-                quantity: Decimal, price: Decimal, fee: Money = .zero, note: String? = nil) {
+                quantity: Decimal, price: Decimal, fee: Money = .zero, note: String? = nil, updatedAt: String? = nil) {
+        self.updatedAt = updatedAt
         self.id = id
         self.householdId = householdId
         self.holdingId = holdingId
@@ -384,6 +387,7 @@ public struct InvestmentTrade: Identifiable, Hashable, Codable, Sendable {
         case holdingId = "holding_id"
         case tradedOn = "traded_on"
         case feeMinor = "fee_minor"
+        case updatedAt = "updated_at"
     }
 
     public init(from decoder: Decoder) throws {
@@ -397,6 +401,7 @@ public struct InvestmentTrade: Identifiable, Hashable, Codable, Sendable {
         price = try decodeNumeric(c, .price)
         fee = Money(minor: try c.decode(Int.self, forKey: .feeMinor))
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
     }
 
     public func encode(to encoder: Encoder) throws {

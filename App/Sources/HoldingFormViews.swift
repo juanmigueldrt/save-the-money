@@ -196,6 +196,7 @@ struct SellView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = ""
     @State private var price = ""
@@ -265,6 +266,7 @@ struct SellView: View {
         }
         // D13: con la hoja cerrada, la ficha baja de «Valor» a la venta.
         flight.release(.trade(trade))
+        await investments.offerUndo(trade, plan: nil, accountId: accountId, finance: finance, undo: undo)
         dismiss()
     }
 }

@@ -99,4 +99,33 @@ final class UndoStepTests: XCTestCase {
         // Ya no está: está deshecho.
         try await backend.deleteRecurring(saved.id, version: try XCTUnwrap(now.updatedAt))
     }
+
+    func testUnaOperacionYSuPlanSoloSeBorranEnLaVersionQueSeGuardo() async throws {
+        let backend = InMemoryBackend()
+        _ = try await backend.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
+        let home = try await backend.createHousehold(name: "Casa")
+        let day = CalendarDay(year: 2026, month: 12, day: 1)!
+        let fund = try await backend.createHolding(Holding(householdId: home.id, name: "Fondo", price: 20))
+        let trade = try await backend.addTrade(InvestmentTrade(householdId: home.id, holdingId: fund.id, tradedOn: day, quantity: 10,
+                                                               price: 20), cash: nil)
+        let plan = try await backend.createPlan(InvestmentPlan(householdId: home.id, holdingId: fund.id, amount: Money(minor: 5_000),
+                                                               startsOn: day.adding(months: 1)))
+        do {
+            try await backend.deleteTrade(trade.id, version: "otra")
+            XCTFail("Con otra versión no se borra la operación")
+        } catch AppError.movementChanged {}
+        do {
+            try await backend.deletePlan(plan.id, version: "otra")
+            XCTFail("Con otra versión no se borra el plan")
+        } catch AppError.movementChanged {}
+        try await backend.deleteTrade(trade.id, version: try XCTUnwrap(trade.updatedAt))
+        try await backend.deletePlan(plan.id, version: try XCTUnwrap(plan.updatedAt))
+        let trades = try await backend.trades(in: home.id)
+        let plans = try await backend.investmentPlans(in: home.id)
+        XCTAssertTrue(trades.isEmpty)
+        XCTAssertTrue(plans.isEmpty)
+        // Ya no están: está deshecho.
+        try await backend.deleteTrade(trade.id, version: try XCTUnwrap(trade.updatedAt))
+        try await backend.deletePlan(plan.id, version: try XCTUnwrap(plan.updatedAt))
+    }
 }

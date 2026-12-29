@@ -373,11 +373,16 @@ public protocol InvestmentService: Sendable {
     func addTrade(_ trade: InvestmentTrade, cash: TradeCash?) async throws -> InvestmentTrade
     /// Borrar una compra de la que depende una venta posterior falla con `InvestmentTrade.Issue.neededByLaterSale`.
     func deleteTrade(_ tradeId: UUID) async throws
+    /// «Deshacer» de una operación recién guardada: solo en la versión `version`. Como `FinanceService.deleteMovement(_:version:)`.
+    /// Su movimiento en la cuenta se borra aparte.
+    func deleteTrade(_ tradeId: UUID, version: String) async throws
 
     func investmentPlans(in householdId: UUID) async throws -> [InvestmentPlan]
     func createPlan(_ plan: InvestmentPlan) async throws -> InvestmentPlan
     func updatePlan(_ plan: InvestmentPlan) async throws -> InvestmentPlan
     func deletePlan(_ planId: UUID) async throws
+    /// «Deshacer» del plan mensual que creó una compra: solo en la versión `version`.
+    func deletePlan(_ planId: UUID, version: String) async throws
 }
 
 extension FinanceService {

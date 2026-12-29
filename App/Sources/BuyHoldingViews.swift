@@ -13,6 +13,7 @@ struct BuyCard: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @State private var mode: Mode = .amount
     @State private var text = ""
     @State private var accountId: UUID?
@@ -99,14 +100,18 @@ struct BuyCard: View {
         repeatMonthly = false
         bought = quote.quantity
         // El plan va aparte: la compra ya está guardada entera, y si el plan falla se dice solo eso.
+        var savedPlan: InvestmentPlan?
         if monthly {
             // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
             let plan = InvestmentPlan(id: trade.id, householdId: holding.householdId, holdingId: holding.id, accountId: accountId,
                                       amount: quote.amount, startsOn: day.adding(months: 1))
-            if !(await investments.save(plan)) {
+            if await investments.save(plan) {
+                savedPlan = investments.plans.first { $0.id == plan.id }
+            } else {
                 error = String(localized: "La compra está apuntada, pero no se pudo crear la aportación mensual. Créala en Aportaciones automáticas.")
             }
         }
+        await investments.offerUndo(trade, plan: savedPlan, accountId: accountId, finance: finance, undo: undo)
     }
 }
 

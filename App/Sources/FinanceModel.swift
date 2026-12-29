@@ -295,6 +295,14 @@ final class FinanceModel: ServerModel {
 
     var archivedAccounts: [Account] { accounts.filter(\.isArchived) }
 
+    /// El movimiento que apuntó `trade` en `accountId`, para «Deshacer». De hace tiempo puede no estar entre los recientes. Nil si no
+    /// se sabe cuál es.
+    func movement(of trade: InvestmentTrade, in accountId: UUID) async -> Movement? {
+        if let mine = recent.first(where: { $0.tradeId == trade.id }) { return mine }
+        let read = try? await service.movements(in: household.id, accountId: accountId, since: trade.tradedOn, limit: 200)
+        return read?.first { $0.tradeId == trade.id }
+    }
+
     /// Las dos patas de la última transferencia guardada, para «Deshacer».
     @ObservationIgnored private(set) var savedLegs: [Movement] = []
 
