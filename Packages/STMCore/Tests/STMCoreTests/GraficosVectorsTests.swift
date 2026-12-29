@@ -32,6 +32,7 @@ final class GraficosVectorsTests: XCTestCase {
 
     private func day(_ value: Any?) -> CalendarDay { CalendarDay(iso: cast(value, String.self))! }
     private func int(_ value: Any?) -> Int { (cast(value, NSNumber.self)).intValue }
+    private func double(_ value: Any?) -> Double { (cast(value, NSNumber.self)).doubleValue }
     private func optionalInt(_ value: Any?) -> Int? { (value as? NSNumber)?.intValue }
 
     /// Las categorías y los movimientos de un caso, con un identificador estable por clave.
@@ -153,6 +154,33 @@ final class GraficosVectorsTests: XCTestCase {
             XCTAssertEqual(stairs.isEmpty, v["vacia"] as? Bool, name)
             XCTAssertEqual((cast(v["barras"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
                            stairs.bars.map { "\($0.name)|\($0.amount)|\($0.kind.rawValue)" }, name)
+        }
+    }
+
+    func testEscaleraCifras() throws {
+        let file = try load("escalera.json")
+        let section = try XCTUnwrap(file["cifras"] as? Object)
+        let cases = try XCTUnwrap(section["casos"] as? [Object])
+        XCTAssertEqual(cases.count, 8)
+        for c in cases {
+            let name = cast(c["name"], String.self)
+            let gastos = (cast(c["gastos"], [[Any]].self)).map {
+                River.Outflow(categoryId: nil, name: cast($0[0], String.self), amount: int($0[1]))
+            }
+            let stairs = Stairs(income: int(c["ingresos"]), outflows: gastos, spent: gastos.reduce(0) { $0 + $1.amount })
+            let widths = (cast(c["anchosCifra"], [Any].self)).map { double($0) }
+            XCTAssertEqual(stairs.bars.count, widths.count, name)
+            let layout = StairsLayout(stairs: stairs, width: double(c["ancho"]), height: double(c["alto"]), large: false,
+                                      figureWidths: widths, figureHeight: double(c["altoCifra"]))
+            let expected = cast(c["esperado"], Object.self)
+            XCTAssertEqual(layout.topRoom, double(expected["arribaLibre"]), accuracy: 0.01, name)
+            let expectedFigures = cast(expected["cifras"], [[Any]].self)
+            XCTAssertEqual(layout.pieces.count, expectedFigures.count, name)
+            for (i, xy) in expectedFigures.enumerated() {
+                XCTAssertEqual(layout.pieces[i].figureX, double(xy[0]), accuracy: 0.01, "\(name), x de \(i)")
+                XCTAssertEqual(layout.pieces[i].figure, double(xy[1]), accuracy: 0.01, "\(name), y de \(i)")
+            }
+            GraficosDibujoTests.assertStairsNoOverlap(name, layout)
         }
     }
 

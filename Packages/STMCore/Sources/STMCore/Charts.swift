@@ -271,6 +271,11 @@ public struct Stairs: Hashable, Sendable {
 
 /// Dónde va cada barra para un tamaño dado, en puntos: todas a la misma escala; si algo baja de cero, una raya marca el cero y
 /// el dibujo deja sitio debajo. Con `large` (letra grande), sin sitio para cifras ni nombres.
+///
+/// Cada cifra mide `figureWidths` de ancho (una por barra; si faltan, lo que mide su franja) por `figureHeight`. Va centrada
+/// encima de su barra sin salirse del dibujo (`figureCenter`); si así pisa otra barra, sube hasta quedar `figureGap` por encima,
+/// y si pisa otra cifra, sube por encima de ella. Si las cifras no caben arriba, se deja más sitio libre (`topRoom`) y la escala
+/// baja. Regla y casos en `testdata/vectors/escalera.json` («cifras»), con Android.
 public struct StairsLayout: Sendable {
     public struct Piece: Sendable {
         public var bar: Stairs.Bar
@@ -282,14 +287,19 @@ public struct StairsLayout: Sendable {
         public var end: Double
         /// Largo de esa raya; cero en la última.
         public var link: Double
-        /// Altura de su cifra, ya apartada de la de al lado si se pisan.
+        /// Arriba de su cifra, ya por encima de las barras y cifras que pisaría.
         public var figure: Double
+        /// Centro de su cifra, dentro del dibujo.
+        public var figureX: Double
 
         /// Lo que se pinta: nunca menos de `minimum`.
         public var painted: Double { max(height, StairsLayout.minimum) }
     }
 
     public static let minimum = 3.0
+    /// Lo alto de una cifra con la letra normal, y lo que queda entre ella y la barra de debajo.
+    public static let figureHeight = 16.0
+    public static let figureGap = 3.0
     /// Lo más ancho que es un nombre, y lo que queda entre uno y el de al lado.
     public static let nameMaximum = 80.0
     public static let betweenNames = 2.0
@@ -306,23 +316,81 @@ public struct StairsLayout: Sendable {
     public let step: Double
     public let barWidth: Double
     public let base: Double
+    /// Lo que se deja libre encima de la barra más alta: lo de siempre, o más si las cifras no caben.
+    public let topRoom: Double
     /// Altura de la línea de cero; nula si nada baja de ella.
     public let zero: Double?
     public let pieces: [Piece]
     /// Si las barras son estrechas: la primera dice «Entra» en vez de «Ingresos», y la última, «Queda» o «Faltan».
     public let isNarrow: Bool
+    /// Lo ancho de cada cifra.
+    public let figureWidths: [Double]
+    /// Lo alto de las cifras.
+    public let figureHeight: Double
     /// Lo ancho del nombre de cada barra: nunca más que su franja, con `betweenNames` hasta la de al lado.
     public var nameWidth: Double { min(Self.nameMaximum, step - Self.betweenNames) }
 
-    public init(stairs: Stairs, width: Double, height: Double, large: Bool) {
+    /// Dónde va el centro de la cifra de una barra centrada en `x` y de `figureWidth`: encima de su barra, sin salirse del dibujo
+    /// ni por la izquierda ni por la derecha. Si la cifra es más ancha que el dibujo, centrada.
+    public func figureCenter(x: Double, figureWidth: Double) -> Double {
+        Self.figureCenter(x: x, figureWidth: figureWidth, width: width)
+    }
+
+    fileprivate static func figureCenter(x: Double, figureWidth: Double, width: Double) -> Double {
+        guard figureWidth < width else { return width / 2 }
+        return min(max(x, figureWidth / 2), width - figureWidth / 2)
+    }
+
+    public init(stairs: Stairs, width: Double, height: Double, large: Bool,
+                figureWidths: [Double] = [], figureHeight: Double = StairsLayout.figureHeight) {
         self.width = width
         self.height = height
+        self.figureHeight = figureHeight
         let bars = stairs.bars
-        let step = width / Double(bars.count), barWidth = min(84, step * 0.74)
+        let step = width / Double(max(1, bars.count)), barWidth = min(84, step * 0.74)
         self.step = step
         self.barWidth = barWidth
-        base = height - (large ? 4 : 24)
+        let base = height - (large ? 4 : 24)
+        self.base = base
         isNarrow = step < 54
+        let widths = bars.indices.map { i in i < figureWidths.count ? figureWidths[i] : step }
+        self.figureWidths = widths
+
+        let box = StairsBox(width: width, step: step, barWidth: barWidth, base: base, figureWidths: widths, figureHeight: figureHeight)
+        var free = large ? 4.0 : (step < 66 ? 38.0 : 22.0)
+        var placed = box.place(bars, free: free)
+        // Si alguna cifra se sale por arriba, más sitio libre; con la escala más baja vuelven a bajar, así que se repite.
+        var turns = 0
+        while !large && turns < 20 {
+            turns += 1
+            let excess = -(placed.pieces.map(\.figure).min() ?? 0)
+            if excess <= 1e-9 || free + excess >= base { break }
+            free += excess
+            placed = box.place(bars, free: free)
+        }
+        topRoom = free
+        zero = placed.zero
+        pieces = placed.pieces
+    }
+
+    /// La barra de esa x: cada una tiene su franja.
+    public func touched(x: Double) -> Int? {
+        guard !pieces.isEmpty, x >= 0, x <= width else { return nil }
+        return min(pieces.count - 1, max(0, Int(x / step)))
+    }
+}
+
+/// Medidas fijas de una escalera mientras se tantea cuánto sitio libre (`free`) hace falta arriba.
+private struct StairsBox {
+    let width: Double
+    let step: Double
+    let barWidth: Double
+    let base: Double
+    let figureWidths: [Double]
+    let figureHeight: Double
+
+    /// La línea de cero y las piezas, dejando `free` encima de la barra más alta.
+    func place(_ bars: [Stairs.Bar], free: Double) -> (zero: Double?, pieces: [StairsLayout.Piece]) {
         var level = 0, lowest = 0, highest = 0
         for bar in bars {
             level = bar.kind == .income || bar.kind == .left ? bar.amount : level - bar.amount
@@ -330,13 +398,11 @@ public struct StairsLayout: Sendable {
             highest = max(highest, level)
         }
         let below = -Double(lowest)
-        let free = large ? 4.0 : (step < 66 ? 38.0 : 22.0)
         let topValue = Double(highest)
         let k = topValue + below > 0 ? (base - free) / (topValue + below) : 0
         let y0 = base - below * k
-        zero = below > 0 ? y0 : nil
         var n = 0.0
-        var pieces: [Piece] = bars.enumerated().map { i, bar in
+        let raw: [StairsLayout.Piece] = bars.enumerated().map { i, bar in
             let h = Double(abs(bar.amount)) * k
             let top: Double
             switch bar.kind {
@@ -352,22 +418,47 @@ public struct StairsLayout: Sendable {
                     top = y0 - n
                 }
             }
-            return Piece(bar: bar, x: step * (Double(i) + 0.5), top: top, height: h, end: y0 - n,
-                         link: i < bars.count - 1 ? step - barWidth - 4 : 0, figure: top - 19)
+            let x = step * (Double(i) + 0.5)
+            let figureX = StairsLayout.figureCenter(x: x, figureWidth: figureWidths[i], width: width)
+            return StairsLayout.Piece(bar: bar, x: x, top: top, height: h, end: y0 - n,
+                                      link: i < bars.count - 1 ? step - barWidth - 4 : 0,
+                                      figure: top - StairsLayout.figureGap - figureHeight, figureX: figureX)
         }
-        // Con barras estrechas, si dos cifras vecinas se pisan, la de la izquierda sube.
-        if step < 66, pieces.count > 1 {
-            for i in stride(from: pieces.count - 2, through: 0, by: -1) where abs(pieces[i].figure - pieces[i + 1].figure) < 16 {
-                pieces[i].figure = pieces[i + 1].figure - 16
-            }
-        }
-        self.pieces = pieces
+        return (below > 0 ? y0 : nil, withFigures(raw))
     }
 
-    /// La barra de esa x: cada una tiene su franja.
-    public func touched(x: Double) -> Int? {
-        guard !pieces.isEmpty, x >= 0, x <= width else { return nil }
-        return min(pieces.count - 1, max(0, Int(x / step)))
+    /// Sube cada cifra lo justo para no pisar ninguna barra ni ninguna otra cifra.
+    private func withFigures(_ pieces: [StairsLayout.Piece]) -> [StairsLayout.Piece] {
+        func overlaps(_ a1: Double, _ a2: Double, _ b1: Double, _ b2: Double) -> Bool { min(a2, b2) - max(a1, b1) > 1e-9 }
+        let left = pieces.indices.map { pieces[$0].figureX - figureWidths[$0] / 2 }
+        let right = pieces.indices.map { pieces[$0].figureX + figureWidths[$0] / 2 }
+        // Primero, por encima de toda barra que pisaría (la suya ya lo está).
+        var y = pieces.indices.map { i in
+            pieces.indices.filter { j in overlaps(left[i], right[i], pieces[j].x - barWidth / 2, pieces[j].x + barWidth / 2) }
+                .reduce(pieces[i].figure) { min($0, pieces[$1].top - StairsLayout.figureGap - figureHeight) }
+        }
+        // Después, por orden: las que no han subido antes que las que sí; de abajo arriba; a igual altura, la de la derecha
+        // antes. Cada una sube por encima de las ya puestas que pisa.
+        let order = pieces.indices.sorted { a, b in
+            let ra = y[a] < pieces[a].figure, rb = y[b] < pieces[b].figure
+            if ra != rb { return !ra }
+            if y[a] != y[b] { return y[a] > y[b] }
+            return a > b
+        }
+        var placed: [Int] = []
+        for i in order {
+            while let hit = placed.first(where: { j in
+                overlaps(left[i], right[i], left[j], right[j]) && overlaps(y[i], y[i] + figureHeight, y[j], y[j] + figureHeight)
+            }) {
+                y[i] = y[hit] - figureHeight
+            }
+            placed.append(i)
+        }
+        return pieces.indices.map { i in
+            var piece = pieces[i]
+            piece.figure = y[i]
+            return piece
+        }
     }
 }
 
