@@ -357,7 +357,7 @@ public struct PaymentOrbitLayout: Sendable {
                 return piece
             }
             func hits(_ p: Piece) -> Bool {
-                (!layout.large && layout.labelCoversToday(p, width: width))
+                (!layout.large && layout.labelCoversToday(p, width: width)) || layout.coversRingLabel(p)
                     || placed.contains { ((p.x - $0.x) * (p.x - $0.x) + (p.y - $0.y) * (p.y - $0.y)).squareRoot() < p.radius + $0.radius + gap }
             }
             // Nunca más cerca que uno que vence antes.
@@ -399,6 +399,24 @@ public struct PaymentOrbitLayout: Sendable {
                 : c.isUppercase || "–−+€".contains(c) ? 0.68
                 : c.isNumber ? 0.63
                 : 0.58)
+        }
+    }
+
+    /// Los aros que llevan sus días escritos arriba: «7 días» y «14 días».
+    public static let rings = [7, PaymentOrbit.window]
+
+    /// Donde van escritos los días del aro de `days`: arriba, sobre él. Con la letra grande, más ancho y más alto.
+    public func ringLabel(_ days: Int) -> Box {
+        let width = large ? 74.0 : 56.0, height = large ? 22.0 : 18.0, y = cy - ring(days)
+        return Box(x1: cx - width / 2, y1: y - height / 2, x2: cx + width / 2, y2: y + height / 2)
+    }
+
+    /// Si `piece` tapa los días escritos de algún aro: se pinta encima de ellos.
+    func coversRingLabel(_ piece: Piece) -> Bool {
+        Self.rings.contains { days in
+            let box = ringLabel(days)
+            let nx = min(max(piece.x, box.x1), box.x2), ny = min(max(piece.y, box.y1), box.y2)
+            return ((nx - piece.x) * (nx - piece.x) + (ny - piece.y) * (ny - piece.y)).squareRoot() < piece.radius
         }
     }
 

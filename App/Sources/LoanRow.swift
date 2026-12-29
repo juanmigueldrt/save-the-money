@@ -58,7 +58,11 @@ struct LoanRow: View {
     }
 
     private var overdueButtons: some View {
+        #if os(macOS)
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
+        #else
+        let layout = AnyLayout(ButtonPair())
+        #endif
         return layout {
             Button { actions.toggle(loan) } label: { wide(loan.settleTitle) }
                 .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: CircleButtonStyle.side))
@@ -75,7 +79,7 @@ struct LoanRow: View {
         #if os(macOS)
         Text(title).lineLimit(1)
         #else
-        Text(title).frame(maxWidth: .infinity)
+        WholeWordsText(title).frame(maxWidth: .infinity)
         #endif
     }
 

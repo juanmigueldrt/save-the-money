@@ -55,9 +55,8 @@ private struct PaymentCard: View {
             } else if finance.recent.contains(where: { $0.id == payment.charge?.transactionId }) {
                 Button("Ver movimiento") { actions.open(payment) }.buttonStyle(SecondaryButtonStyle())
             }
-            let layout = isLarge ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
-            layout {
-                Button("Cambiar") { actions.edit(payment.series) }.buttonStyle(SecondaryButtonStyle())
+            ButtonPair {
+                Button { actions.edit(payment.series) } label: { WholeWordsText("Cambiar") }.buttonStyle(SecondaryButtonStyle())
                 if payment.isOpen { reminder }
             }
         }
@@ -85,7 +84,7 @@ private struct PaymentCard: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Text("Recordarme")
+            WholeWordsText("Recordarme")
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)

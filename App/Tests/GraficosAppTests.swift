@@ -97,6 +97,23 @@ final class GraficosAppTests: XCTestCase {
         }
     }
 
+    /// Ninguna cifra de la escalera se sale del dibujo, tampoco la de la primera barra ni la de la última (iPhone SE).
+    func testLasCifrasDeLaEscaleraNoSeSalenDelDibujo() {
+        let gastos = [("Vivienda", 83_450), ("Restaurantes", 53_409), ("Impuestos", 22_668), ("Seguros", 18_000), ("Salud", 9_438)]
+        let outflows = gastos.map { River.Outflow(categoryId: nil, name: $0.0, amount: $0.1) }
+        let stairs = Stairs(income: 210_000, outflows: outflows, spent: gastos.map(\.1).reduce(0, +))
+        for width in [311.0, 343.0, 600.0] {
+            let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false)
+            for piece in layout.pieces {
+                let box = StairsChart.figureBox(x: piece.x, width: width)
+                let left = box.center - StairsChart.figureWidth / 2
+                XCTAssertGreaterThanOrEqual(left, 0, "\(piece.bar.name) se sale por la izquierda en \(width)")
+                XCTAssertLessThanOrEqual(left + StairsChart.figureWidth, width, "\(piece.bar.name) se sale por la derecha en \(width)")
+                XCTAssertTrue(left <= piece.x && piece.x <= left + StairsChart.figureWidth, "la cifra de \(piece.bar.name) no está sobre su barra")
+            }
+        }
+    }
+
     /// Los gastos de la escalera salen con su menos; lo que entra y lo que queda, sin signo.
     func testLosImportesDeLaEscaleraLlevanSuSigno() {
         let stairs = Stairs(income: 210_000, outflows: [River.Outflow(categoryId: nil, name: "Vivienda", amount: 83_450)], spent: 83_450)
@@ -143,6 +160,28 @@ final class GraficosAppTests: XCTestCase {
 
     #if canImport(UIKit)
     /// Al 200 % se lee entera: baja de línea y no se sale de una tarjeta de un iPhone de 375 puntos.
+    /// La frase de debajo de un gráfico, al elegir una barra (ORC-531): con la letra más grande, en el ancho de un iPhone SE, el
+    /// nombre no se aprieta al lado del importe partiendo sus palabras; el importe baja a la línea siguiente.
+    func testLaFraseDeDebajoNoPartePalabrasConLetraGrande() {
+        let width: CGFloat = 311
+        func size<V: View>(_ view: V, _ proposal: CGFloat) -> CGSize {
+            UIHostingController(rootView: view.textStyle(.detalle).environment(\.dynamicTypeSize, .accessibility5))
+                .sizeThatFits(in: CGSize(width: proposal, height: .greatestFiniteMagnitude))
+        }
+        let amount = Money(minor: -1_234_567).signedWritten()
+        let line = size(Text(verbatim: "Restaurantes").fontWeight(.semibold), 10_000)
+        let amountLine = size(AmountText(amount), 10_000)
+        XCTAssertLessThan(line.width, width, "el nombre cabe solo en una línea")
+        XCTAssertLessThan(amountLine.width, width, "el importe cabe solo en una línea")
+        let footer = size(ChartFooter(name: "Restaurantes", amount: amount, hint: ""), width)
+        XCTAssertLessThanOrEqual(footer.width, width)
+        // Entero: una línea de nombre y otra de importe. Apretado, «Restaurantes» se partiría en varias.
+        XCTAssertLessThanOrEqual(footer.height, line.height + amountLine.height + 6, "el nombre se parte al lado del importe")
+        // Si los dos caben en una línea, van juntos.
+        let short = size(ChartFooter(name: "Luz", amount: Money(minor: -500).signedWritten(), hint: ""), width)
+        XCTAssertLessThanOrEqual(short.height, max(line.height, amountLine.height) + 2, "«Luz · −5,00 €» cabe en una línea")
+    }
+
     func testPuedesGastarHoyConLetraGrandeSeLeeEntera() throws {
         for hides in [false, true] {
             Money.display = MoneyDisplayOptions(hidesAmounts: hides)

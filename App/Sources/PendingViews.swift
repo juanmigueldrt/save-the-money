@@ -65,10 +65,10 @@ struct PendingChargeRow: View {
             Text([item.charge.dueOn.shortText, accountName].compactMap { $0 }.joined(separator: " · "))
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
-            HStack(spacing: Spacing.s8) {
-                Button("Confirmar", action: onConfirm)
+            ButtonPair {
+                Button(action: onConfirm) { WholeWordsText("Confirmar") }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("No se ha cobrado", action: onSkip)
+                Button(action: onSkip) { WholeWordsText("No se ha cobrado") }
                     .buttonStyle(SecondaryButtonStyle())
             }
         }

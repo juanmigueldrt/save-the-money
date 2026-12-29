@@ -128,9 +128,11 @@ struct CircleFormView: View {
         } footer: {
             VStack(spacing: Spacing.s12) {
                 if !isNameIssue { ErrorText(message: error ?? issue?.text) }
-                HStack(spacing: Spacing.s8) {
-                    if circle == nil, step != .kind { Button("Atrás", action: back).buttonStyle(SecondaryButtonStyle()).disabled(isWorking) }
-                    Button(isLast ? circle == nil ? "Crear junta" : "Guardar" : "Seguir", action: next)
+                ButtonPair {
+                    if circle == nil, step != .kind {
+                        Button(action: back) { WholeWordsText("Atrás") }.buttonStyle(SecondaryButtonStyle()).disabled(isWorking)
+                    }
+                    Button(action: next) { WholeWordsText(isLast ? circle == nil ? "Crear junta" : "Guardar" : "Seguir") }
                         .buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
                 }
             }
