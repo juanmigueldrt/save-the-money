@@ -21,7 +21,7 @@ env:
   SUPABASE_HOST: mnistmgwiaqskkmqukkq.supabase.co
   SUPABASE_PUBLICABLE: sb_publishable_GkF5NwgJiZKQlsSRjooyuQ_G54yqBNg
   IDENTIFICADOR: com.savethemoney.app
-  VERSION: "0.9.0"
+  VERSION: "0.11.0"
   NUMERO: ${{ github.run_number }}
 
 jobs:
