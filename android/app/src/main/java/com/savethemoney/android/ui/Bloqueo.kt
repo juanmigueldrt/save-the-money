@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -18,10 +19,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,11 +34,13 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.edit
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.components.Boton
@@ -151,6 +156,22 @@ class Bloqueo {
 
         /** Hay PIN, patrón o contraseña: sin eso no hay huella ni cara, y el bloqueo dejaría fuera. */
         fun seguro(context: Context): Boolean = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+    }
+}
+
+/** Si la ventana de la app es segura (sin capturas y tapada en recientes). Lo da MainActivity; las otras ventanas lo copian. */
+val LocalPantallaSegura = staticCompositionLocalOf { false }
+
+/**
+ * Dentro de otra ventana (un diálogo): segura si lo es la de la app. Con cristal, la otra ventana pinta lo de la app desenfocado,
+ * y sin esto se vería en recientes y en las capturas (ORC-532).
+ */
+@Composable
+fun MismaPantallaSegura() {
+    val ventana = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val segura = LocalPantallaSegura.current
+    SideEffect {
+        if (segura) ventana.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else ventana.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
 

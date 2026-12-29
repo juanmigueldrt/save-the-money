@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.AnnotatedString
 import com.savethemoney.android.ui.theme.Stm
 import androidx.compose.animation.Animatable as ColorAnimado
 
@@ -24,7 +25,8 @@ import androidx.compose.animation.Animatable as ColorAnimado
  */
 object UltimoVisto {
     private val valores = HashMap<String, List<Float>>()
-    private val textos = HashMap<String, String>()
+    /** Con sus pesos, si los tiene (los de un importe suelto, ORC-530). */
+    private val textos = HashMap<String, AnnotatedString>()
     private val listas = HashMap<String, List<Any>>()
 
     /** Aparte de [textos]: una cifra y lo que la rodea se pueden llamar igual, y la cifra enseña lo suyo tal cual. */
@@ -39,9 +41,13 @@ object UltimoVisto {
         if (clave != null) valores[clave] = valor
     }
 
-    fun textoAntes(clave: String?): String? = if (volviendo && clave != null) textos[clave] else null
+    fun textoAntes(clave: String?): String? = anotadoAntes(clave)?.text
 
-    fun apunta(clave: String?, texto: String) {
+    fun anotadoAntes(clave: String?): AnnotatedString? = if (volviendo && clave != null) textos[clave] else null
+
+    fun apunta(clave: String?, texto: String) = apunta(clave, AnnotatedString(texto))
+
+    fun apunta(clave: String?, texto: AnnotatedString) {
         if (clave != null) textos[clave] = texto
     }
 

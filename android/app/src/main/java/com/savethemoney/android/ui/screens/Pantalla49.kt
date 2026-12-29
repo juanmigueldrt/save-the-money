@@ -63,9 +63,11 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.detalle
 import com.savethemoney.android.ui.ficheroExportar
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
+import com.savethemoney.android.ui.nombre
 import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmType
@@ -188,6 +190,7 @@ fun Pantalla59(nav: Nav) {
                     Ayuda(stringResource(R.string.mas_tema_ayuda))
                 }
             }
+            Grupo(null, { FilaElegir(stringResource(R.string.colores_titulo), stringResource(session.colores.pareja.nombre), stringResource(session.colores.pareja.detalle)) { nav.go(Route.Colores) } })
             Grupo(
                 stringResource(R.string.mas_vista),
                 { FilaCambia(stringResource(R.string.comun_ocultar_importes), Vista.incognito, stringResource(R.string.mas_tambien_con_el_ojo), onChange = session::setIncognito) },

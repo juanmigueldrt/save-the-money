@@ -57,19 +57,36 @@ object Money {
      * "1.234,56 €". [decimals] false quita los céntimos ("48.230 €"); [signed] pone "+" a los positivos
      * (si la vista lo permite). Respeta [display] salvo que se pasen otras [options] (p. ej. [Display.Standard] en un PDF).
      */
-    fun format(minor: Long, decimals: Boolean = true, signed: Boolean = false, symbol: Boolean = true, options: Display = display): String {
-        if (options.hidesAmounts) return HIDDEN + if (symbol) " €" else ""
-        if (options.roundsToUnits && decimals) return format((abs(minor) + 50) / 100 * 100 * (if (minor < 0) -1 else 1), false, signed, symbol, options.copy(roundsToUnits = false))
+    fun format(minor: Long, decimals: Boolean = true, signed: Boolean = false, symbol: Boolean = true, options: Display = display): String =
+        escrito(minor, decimals, signed, symbol, options).texto
+
+    /**
+     * Lo mismo que [format], por trozos, para pintar un importe suelto con sus dos pesos ([ImporteEscrito]). Oculto, «••••» es la
+     * parte entera.
+     */
+    fun escrito(minor: Long, decimals: Boolean = true, signed: Boolean = false, symbol: Boolean = true, options: Display = display): ImporteEscrito {
+        val simbolo = if (symbol) listOf(Trozo(Pieza.Espacio, " "), Trozo(Pieza.Moneda, "€")) else emptyList()
+        if (options.hidesAmounts) return ImporteEscrito(listOf(Trozo(Pieza.Entero, HIDDEN)) + simbolo)
+        if (options.roundsToUnits && decimals) return escrito((abs(minor) + 50) / 100 * 100 * (if (minor < 0) -1 else 1), false, signed, symbol, options.copy(roundsToUnits = false))
         val units = abs(minor) / 100
         val cents = abs(minor) % 100
-        val grouped = units.toString().reversed().chunked(3).joinToString(".").reversed()
-        val number = if (decimals) "$grouped,${cents.toString().padStart(2, '0')}" else grouped
         val sign = when {
             minor < 0 -> MINUS.toString()
             signed && minor > 0 && options.plusSign -> "+"
             else -> ""
         }
-        return sign + number + if (symbol) " €" else ""
+        val trozos = mutableListOf<Trozo>()
+        if (sign.isNotEmpty()) trozos += Trozo(Pieza.Signo, sign)
+        // Miles siempre agrupados, también con cuatro cifras: «1.234».
+        units.toString().reversed().chunked(3).reversed().map { it.reversed() }.forEachIndexed { i, grupo ->
+            if (i > 0) trozos += Trozo(Pieza.Miles, ".")
+            trozos += Trozo(Pieza.Entero, grupo)
+        }
+        if (decimals) {
+            trozos += Trozo(Pieza.Decimal, ",")
+            trozos += Trozo(Pieza.Fraccion, cents.toString().padStart(2, '0'))
+        }
+        return ImporteEscrito(trozos + simbolo)
     }
 
     /** Un importe con su moneda, para sumar sin mezclar monedas ([total]). */

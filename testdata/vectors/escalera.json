@@ -1,0 +1,219 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Escalera · Presupuesto») and the owner's decision of 28 December 2026 (ORC-531). Period 2026-12-01..2026-12-31, integer cents. expectedIncome null means there is no budget. The first bar, «Ingresos», is the same income «Te queda» uses (te_queda.json): expected income or, without it, the income received, never below zero. Then the three largest expense categories with a positive net, largest first and ties by name (spending without category is «Sin categoría»; savings categories count). «Otros» is gastado minus those three, net: it is left out when zero and is negative, a step up, when refunds leave a category in favour. The last bar is «Te queda» = ingresos − gastado, or «Te faltan» with the same negative amount, so the steps always end exactly there. vacia: without income there is no drawing. Names are plain ASCII so both platforms sort them the same.",
+  "categories": [
+    { "id": "viv", "name": "Vivienda", "kind": "expense", "group": "needs" },
+    { "id": "sup", "name": "Supermercado", "kind": "expense", "group": "needs" },
+    { "id": "reg", "name": "Regalos", "kind": "expense", "group": "wants" },
+    { "id": "tra", "name": "Transporte", "kind": "expense", "group": "needs" },
+    { "id": "sus", "name": "Suscripciones", "kind": "expense", "group": "wants" },
+    { "id": "aho", "name": "Ahorro", "kind": "expense", "group": "savings" },
+    { "id": "nom", "name": "Nomina", "kind": "income" },
+    { "id": "tsp", "name": "Traspaso", "kind": "transfer" }
+  ],
+  "vectors": [
+    {
+      "name": "Como en el diseno",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 215000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "ingresos": 215000,
+      "gastado": 128460,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 215000, "ingresos"],
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Otros", 13520, "otros"],
+        ["Te queda", 86540, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sale mas de lo que entra: Te faltan",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 110000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-01", "amount": -69500 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -31240 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-12", "amount": -14200 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-15", "amount": -11820 },
+        { "key": "f", "account": "A", "category": "sus", "day": "2026-12-20", "amount": -1700 }
+      ],
+      "ingresos": 110000,
+      "gastado": 128460,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 110000, "ingresos"],
+        ["Vivienda", 69500, "gasto"],
+        ["Supermercado", 31240, "gasto"],
+        ["Regalos", 14200, "gasto"],
+        ["Otros", 13520, "otros"],
+        ["Te faltan", -18460, "teQueda"]
+      ]
+    },
+    {
+      "name": "Con previstos: la primera barra son los previstos",
+      "expectedIncome": 300000,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 }
+      ],
+      "ingresos": 300000,
+      "gastado": 50000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 300000, "ingresos"],
+        ["Vivienda", 50000, "gasto"],
+        ["Te queda", 250000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sin ingresos no hay dibujo",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -1000 }
+      ],
+      "ingresos": 0,
+      "gastado": 1000,
+      "vacia": true,
+      "barras": [
+        ["Ingresos", 0, "ingresos"],
+        ["Vivienda", 1000, "gasto"],
+        ["Te faltan", -1000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Sin datos",
+      "expectedIncome": 0,
+      "movements": [],
+      "ingresos": 0,
+      "gastado": 0,
+      "vacia": true,
+      "barras": [
+        ["Ingresos", 0, "ingresos"],
+        ["Te queda", 0, "teQueda"]
+      ]
+    },
+    {
+      "name": "Cuatro empatados: tres por nombre y Otros",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -5000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -5000 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -5000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -5000 }
+      ],
+      "ingresos": 50000,
+      "gastado": 20000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 50000, "ingresos"],
+        ["Regalos", 5000, "gasto"],
+        ["Supermercado", 5000, "gasto"],
+        ["Transporte", 5000, "gasto"],
+        ["Otros", 5000, "otros"],
+        ["Te queda", 30000, "teQueda"]
+      ]
+    },
+    {
+      "name": "El ahorro cuenta como gasto",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "aho", "day": "2026-12-02", "amount": -40000 },
+        { "key": "c", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -10000 }
+      ],
+      "ingresos": 100000,
+      "gastado": 50000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 100000, "ingresos"],
+        ["Ahorro", 40000, "gasto"],
+        ["Vivienda", 10000, "gasto"],
+        ["Te queda", 50000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Un reembolso deja una categoria a favor: Otros sube y acaba en Te queda",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 100000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -30000 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -20000 },
+        { "key": "d", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -10000 },
+        { "key": "e", "account": "A", "category": "tra", "day": "2026-12-05", "amount": -1000 },
+        { "key": "f", "account": "A", "category": "tra", "day": "2026-12-09", "amount": 6000 }
+      ],
+      "ingresos": 100000,
+      "gastado": 55000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 100000, "ingresos"],
+        ["Vivienda", 30000, "gasto"],
+        ["Supermercado", 20000, "gasto"],
+        ["Regalos", 10000, "gasto"],
+        ["Otros", -5000, "otros"],
+        ["Te queda", 45000, "teQueda"]
+      ]
+    },
+    {
+      "name": "Transferencias y excluidos no cuentan; lo suelto es Sin categoria",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 50000 },
+        { "key": "b", "account": "A", "category": "tsp", "day": "2026-12-02", "amount": -10000 },
+        { "key": "c", "account": "A", "day": "2026-12-06", "amount": -3000 },
+        { "key": "d", "account": "B", "day": "2026-12-06", "amount": 3000 },
+        { "key": "e", "account": "A", "category": "viv", "day": "2026-12-05", "amount": -9999, "excluded": true },
+        { "key": "f", "account": "A", "day": "2026-12-07", "amount": -2000 },
+        { "key": "g", "account": "A", "day": "2026-12-08", "amount": 500 }
+      ],
+      "ingresos": 50500,
+      "gastado": 2000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 50500, "ingresos"],
+        ["Sin categoría", 2000, "gasto"],
+        ["Te queda", 48500, "teQueda"]
+      ]
+    },
+    {
+      "name": "Importe enorme junto a uno diminuto",
+      "expectedIncome": null,
+      "movements": [
+        { "key": "a", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 10000000000000 },
+        { "key": "b", "account": "A", "category": "viv", "day": "2026-12-02", "amount": -9999999999999 },
+        { "key": "c", "account": "A", "category": "sup", "day": "2026-12-03", "amount": -1 }
+      ],
+      "ingresos": 10000000000000,
+      "gastado": 10000000000000,
+      "vacia": false,
+      "barras": [
+        ["Ingresos", 10000000000000, "ingresos"],
+        ["Vivienda", 9999999999999, "gasto"],
+        ["Supermercado", 1, "gasto"],
+        ["Te queda", 0, "teQueda"]
+      ]
+    }
+  ],
+  "cifras": {
+    "_source": "Where each amount label of the Escalera goes (owner's rule via the coordinator, 29 December 2026, ORC-531): no label covers a bar or another label, stays whole inside the drawing, and the tallest bar keeps room above it. Units are dp, y grows downwards, 0 is the top of the drawing. Inputs: ingresos and gastos ([name, amount in cents]; the bars come from them as in «vectors», gastado is their sum), ancho and alto of the drawing (the card leaves the screen width minus 64: 311 → 247, 360 → 296, 600 → 536), the measured width of each label (anchosCifra, one per bar) and their height (altoCifra). Bars: paso = ancho / bars; bar width b = min(84, paso × 0.74); base = alto − 24; arribaLibre starts at 38 when paso < 66, else 22. Levels in cents: Ingresos and Te queda set the level to their amount, every other bar takes its amount off; hi = highest level (at least 0), lo = lowest (at most 0); k = (base − arribaLibre) / (hi − lo); y0 = base + lo × k. Walking the bars with n = 0: Ingresos and Te queda have top = y0 − max(amount, 0) × k and set n = amount × k; a positive expense has top = y0 − n and then n −= |amount| × k; a negative one first n += |amount| × k and then top = y0 − n. Bar i is centred at paso × (i + 0.5), spans x ± b/2 and from top down max(|amount| × k, 3). Labels: centre x = clamp(bar centre, w/2, ancho − w/2), or ancho/2 when w ≥ ancho. Start y (top of the label) = bar top − 3 − altoCifra. Then for every bar whose x span overlaps the label's x span (overlap of more than 0; touching does not count), y = min(y, that bar's top − 3 − altoCifra). A label is «raised» if this moved it. Then labels are placed one by one: first those not raised, then the raised ones; within each, the lowest (largest y) first; at equal y, the one further right first. Each label, while it overlaps an already placed label (x spans and y spans both overlap by more than 0), goes to that label's y − altoCifra. Finally, if the smallest y is below 0 by s, arribaLibre += s and everything is computed again; repeat while s > 1e-9, at most 20 times and only while arribaLibre + s < base. esperado gives arribaLibre and each label's [centre x, top y], rounded to 0.001; compare with a tolerance of 0.01. Computed with a small script written from this text, not with the app code; the capture case was checked by hand.",
+    "casos": [
+      {"name": "Como en la captura: la cifra de la derecha pisaba Otros", "ingresos": 250000, "gastos": [["Vivienda", 80000], ["Super", 35000], ["Ocio", 9405], ["Reembolso", -12120]], "ancho": 296, "alto": 252, "anchosCifra": [62, 52, 52, 46, 54, 62], "altoCifra": 16, "esperado": {"arribaLibre": 38, "cifras": [[31.0, 3.0], [74.0, 19.0], [123.333, 79.8], [172.667, 106.4], [222.0, 90.4], [265.0, 74.4]]}},
+      {"name": "Lo mismo a la izquierda: la segunda cifra pisa Ingresos", "ingresos": 250000, "gastos": [["Vivienda", 30000], ["Super", 20000], ["Ocio", 10000]], "ancho": 296, "alto": 252, "anchosCifra": [62, 74, 52, 52, 62], "altoCifra": 16, "esperado": {"arribaLibre": 38, "cifras": [[31.0, 3.0], [88.8, 19.0], [148.0, 41.8], [207.2, 57.0], [265.0, 64.6]]}},
+      {"name": "Importes largos", "ingresos": 123456789, "gastos": [["Vivienda", 45678912], ["Super", 23456789], ["Ocio", 12345678], ["Regalos", 9876543]], "ancho": 296, "alto": 252, "anchosCifra": [96, 90, 90, 90, 84, 90], "altoCifra": 16, "esperado": {"arribaLibre": 51.0, "cifras": [[48.0, 16.0], [74.0, 32.0], [123.333, 0.0], [172.667, 97.49], [222.0, 131.12], [251.0, 148.82]]}},
+      {"name": "La ultima barra muy baja", "ingresos": 200000, "gastos": [["Vivienda", 120000], ["Super", 50000], ["Ocio", 29900]], "ancho": 296, "alto": 252, "anchosCifra": [62, 62, 56, 56, 34], "altoCifra": 16, "esperado": {"arribaLibre": 38, "cifras": [[31.0, 3.0], [88.8, 19.0], [148.0, 133.0], [207.2, 180.5], [266.4, 208.905]]}},
+      {"name": "Queda en negativo", "ingresos": 150000, "gastos": [["Vivienda", 120000], ["Super", 50000], ["Ocio", 30000]], "ancho": 296, "alto": 252, "anchosCifra": [62, 62, 56, 56, 56], "altoCifra": 16, "esperado": {"arribaLibre": 38, "cifras": [[31.0, 3.0], [88.8, 19.0], [148.0, 133.0], [207.2, 180.5], [266.4, 161.5]]}},
+      {"name": "A 311 de pantalla (247 de dibujo)", "ingresos": 250000, "gastos": [["Vivienda", 80000], ["Super", 35000], ["Ocio", 9405], ["Reembolso", -12120]], "ancho": 247, "alto": 252, "anchosCifra": [62, 52, 52, 46, 54, 62], "altoCifra": 16, "esperado": {"arribaLibre": 38, "cifras": [[31.0, 3.0], [61.75, 19.0], [102.917, 3.0], [144.083, 106.4], [185.25, 88.337], [216.0, 104.337]]}},
+      {"name": "A 600 de pantalla (536 de dibujo)", "ingresos": 250000, "gastos": [["Vivienda", 80000], ["Super", 35000], ["Ocio", 9405], ["Reembolso", -12120]], "ancho": 536, "alto": 252, "anchosCifra": [62, 52, 52, 46, 54, 62], "altoCifra": 16, "esperado": {"arribaLibre": 22, "cifras": [[44.667, 3.0], [134.0, 3.0], [223.333, 68.92], [312.667, 97.76], [402.0, 95.523], [491.333, 95.523]]}},
+      {"name": "Con la letra algo mas grande, cifras de 20 de alto", "ingresos": 250000, "gastos": [["Vivienda", 80000], ["Super", 35000], ["Ocio", 9405], ["Reembolso", -12120]], "ancho": 296, "alto": 252, "anchosCifra": [70, 60, 60, 52, 62, 70], "altoCifra": 20, "esperado": {"arribaLibre": 43.0, "cifras": [[35.0, 0.0], [74.0, 20.0], [123.333, 79.2], [172.667, 105.1], [222.0, 85.1], [261.0, 65.1]]}}
+    ]
+  }
+}

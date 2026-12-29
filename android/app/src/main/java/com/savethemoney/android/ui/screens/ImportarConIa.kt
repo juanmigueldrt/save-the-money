@@ -57,11 +57,13 @@ import com.savethemoney.android.ui.IaModel
 import com.savethemoney.android.ui.PagoPropuesto
 import com.savethemoney.android.ui.PeticionIa
 import com.savethemoney.android.ui.Propuesta
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Chip
 import com.savethemoney.android.ui.components.ChipRow
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Filas
@@ -246,21 +248,14 @@ private fun BotonesIa(contenido: @Composable () -> Unit) {
     }
 }
 
-/** Dos botones a la par; con la letra grande, uno debajo del otro. */
+/** Dos botones a la par; apilados ([DosBotones]), el de [si] encima. */
 @Composable
-private fun DosBotones(no: String, onNo: () -> Unit, si: String, tipoSi: TipoBoton, onSi: () -> Unit) {
-    if (letraGrande()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Boton(si, onSi, Modifier.fillMaxWidth(), tipoSi)
-            Boton(no, onNo, Modifier.fillMaxWidth(), if (tipoSi == TipoBoton.Primario) TipoBoton.Secundario else TipoBoton.Destructivo)
-        }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Boton(no, onNo, Modifier.weight(1f), if (tipoSi == TipoBoton.Primario) TipoBoton.Secundario else TipoBoton.Destructivo)
-            Boton(si, onSi, Modifier.weight(1f), tipoSi)
-        }
-    }
-}
+private fun DosBotones(no: String, onNo: () -> Unit, si: String, tipoSi: TipoBoton, onSi: () -> Unit) = DosBotones(
+    Modifier.fillMaxWidth(),
+    { Boton(no, onNo, it, if (tipoSi == TipoBoton.Primario) TipoBoton.Secundario else TipoBoton.Destructivo) },
+    { Boton(si, onSi, it, tipoSi) },
+    alReves = true,
+)
 
 /** «Propuesta de la IA»: cuántos pagos crea y en cuántas filas, «Pedir otra cosa» y «Deshacer todo». */
 @Composable
@@ -523,10 +518,11 @@ internal fun BoxScope.HojaPago(
                     p.lineas.reversed().forEachIndexed { i, linea ->
                         val d = filas[linea]?.draft ?: return@forEachIndexed
                         if (i > 0) LineaFila(0.dp)
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Text(Fechas.corto(d.bookedOn), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
-                            Importe(d.amountMinor)
-                        }
+                        AlLadoODebajo(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+                            nombre = { Text(Fechas.corto(d.bookedOn), style = StmType.cuerpo, color = Stm.tokens.texto) },
+                            valor = { Importe(d.amountMinor) },
+                        )
                     }
                 }
                 DosBotones(stringResource(R.string.ia_quitar), onQuitar, stringResource(R.string.ia_listo), TipoBoton.Primario) {

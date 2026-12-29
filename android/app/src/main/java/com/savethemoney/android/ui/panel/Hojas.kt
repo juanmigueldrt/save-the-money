@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -36,12 +37,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -51,8 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -60,10 +63,15 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,14 +93,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Dashboard
@@ -100,7 +101,6 @@ import com.savethemoney.android.data.DashboardWidget
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.ui.AvisoDeCampo
-import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.EnEstaCapa
 import com.savethemoney.android.ui.LecturaDelAviso
 import com.savethemoney.android.ui.components.AvisoDelCampo
@@ -108,12 +108,19 @@ import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
 import com.savethemoney.android.ui.components.Calculadora
+import com.savethemoney.android.ui.components.Cristal
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.IconoGrande
+import com.savethemoney.android.ui.components.LocalMenus
+import com.savethemoney.android.ui.components.MenuPuesto
 import com.savethemoney.android.ui.components.StmDialog
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TipoCristal
 import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.conLector
+import com.savethemoney.android.ui.components.dentroDeCristal
+import com.savethemoney.android.ui.components.menuRetieneElFoco
 import com.savethemoney.android.ui.components.recuerdaCampo
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
@@ -122,6 +129,7 @@ import com.savethemoney.android.ui.components.vuelve
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.leido
+import com.savethemoney.android.ui.movimiento.Capas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -134,6 +142,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
 import com.savethemoney.android.ui.movimiento.sinMovimiento
 import com.savethemoney.android.ui.movimiento.sinToques
+import com.savethemoney.android.ui.movimiento.vuelveAlBoton
 import com.savethemoney.android.ui.recuerdaCambios
 import com.savethemoney.android.ui.screens.ConEuro
 import com.savethemoney.android.ui.screens.ConPorCiento
@@ -141,8 +150,10 @@ import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** TalkBack lee [texto] cuando cambia. Compose solo avisa del cambio si también es la descripción. */
@@ -320,6 +331,7 @@ fun BoxScope.HojaPaneles(
         Column(Modifier.semantics { collectionInfo = CollectionInfo(paneles.size, 1) }) {
             paneles.forEachIndexed { i, panel ->
                 var menu by remember { mutableStateOf(false) }
+                val boton = remember { FocusRequester() }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FilaPanel(
                         panel, panel.id == abierto,
@@ -327,8 +339,8 @@ fun BoxScope.HojaPaneles(
                             .tapSelect(panel.id == abierto, Role.RadioButton) { onOpen(panel) },
                     )
                     Box {
-                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu))
-                        Menu(menu, { menu = false }) {
+                        BotonIcono(Iconos.ellipsis, stringResource(R.string.panel_mas_opciones_de, panel.name), { menu = true }, Modifier.menuAbierto(menu, boton))
+                        Menu(menu, { menu = false }, boton) {
                             OpcionMenu(Iconos.pencil, stringResource(R.string.panel_cambiar_nombre), puede) {
                                 menu = false
                                 onRename(panel)
@@ -367,59 +379,110 @@ private fun FilaPanel(panel: Dashboard, abierto: Boolean, modifier: Modifier) = 
 @Composable
 fun cuantasTarjetas(n: Int): String = pluralStringResource(R.plurals.panel_widgets, n, n)
 
-/** «Menú de widget» del diseño: crece desde la esquina del botón que lo abre, y al cerrarse se apaga antes de irse. */
+/**
+ * «Menú de widget» del diseño: crece desde la esquina del botón que lo abre, y al cerrarse se apaga antes de irse. [boton] es el
+ * de [menuAbierto]: con TalkBack o el teclado, la lectura entra en el menú al abrirlo y vuelve al botón al cerrarlo. TalkBack lo
+ * anuncia con [titulo].
+ */
 @Composable
-fun Menu(expanded: Boolean, onDismiss: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
-    val t = Stm.tokens
+fun Menu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    boton: FocusRequester,
+    titulo: String = stringResource(R.string.comun_mas_opciones),
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    val modo = LocalInputModeManager.current
+    // Sin TalkBack ni teclado no hay foco que mover: se toca.
+    val conFoco = { modo.inputMode == InputMode.Keyboard || context.conLector() }
     val tinta = remember { Animatable(0f) }
     val escala = remember { Animatable(MENU_CERRADO) }
     var puesto by remember { mutableStateOf(false) }
+    var capasAlAbrir by remember { mutableIntStateOf(0) }
     LaunchedEffect(expanded) {
         if (expanded) {
+            if (!puesto) capasAlAbrir = Capas.abiertas
             puesto = true
             launch { escala.recorre(1f, Movimiento.rapido()) }
             tinta.funde(1f, Movimiento.rapido())
         } else {
+            val estaba = puesto
             tinta.funde(0f, Movimiento.toque())
             escala.snapTo(MENU_CERRADO)
             puesto = false
+            // Ya sin el menú y con la pantalla otra vez legible, la lectura vuelve al botón. Si la opción abrió una hoja o un diálogo,
+            // no se le quita el foco: vuelve al botón cuando se cierre, si sigue en pantalla.
+            if (estaba && conFoco()) {
+                snapshotFlow { Capas.abiertas }.first { vuelveAlBoton(true, capasAlAbrir, it) }
+                withFrameNanos {}
+                runCatching { boton.requestFocus() }
+            }
         }
     }
     if (!expanded && !puesto) return
-    // Bloqueada, el menú (otra ventana) no se pinta: quedaría por encima de la tapa y se podría tocar.
-    if (Bloqueo.app.bloqueada) return
-    val separa = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val sitio = remember(separa) { BajoSuBoton(separa) }
-    Popup(sitio, onDismiss, PopupProperties(focusable = expanded)) {
-        Column(
-            Modifier.graphicsLayer {
-                alpha = tinta.value
-                // Así no se recorta la sombra mientras se funde.
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-                scaleX = escala.value
-                scaleY = escala.value
-                transformOrigin = TransformOrigin(1f - (24.dp.toPx() / size.width).coerceAtMost(1f), if (sitio.encima) 1f else 0f)
-            }.shadow(12.dp, StmShapes.tarjeta).clip(StmShapes.tarjeta).background(t.superficie).border(1.dp, t.borde, StmShapes.tarjeta)
-                .then(if (expanded) Modifier else Modifier.sinToques()).widthIn(min = 248.dp).width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(8.dp),
-            content = contenido,
-        )
+    val menus = checkNotNull(LocalMenus.current) { "Un menú solo se abre dentro de StmScreen" }
+    val sobreCristal = dentroDeCristal()
+    // De dónde sale: el sitio de lo que lo contiene, como hacía el Popup.
+    var ancla by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Layout({}, Modifier.onPlaced { ancla = it.parentLayoutCoordinates }) { _, _ -> layout(0, 0) {} }
+    val actual = rememberUpdatedState(contenido)
+    val cierra = rememberUpdatedState(onDismiss)
+    val abierto = rememberUpdatedState(expanded)
+    val foco = remember { FocusRequester() }
+    val nombre = rememberUpdatedState(titulo)
+    val puestoAqui = remember {
+        MenuPuesto({ ancla }, sobreCristal, { cierra.value() }, { abierto.value }) { encima ->
+            CuerpoMenu(tinta::value, escala::value, abierto.value, foco, nombre.value, encima, actual.value)
+        }
+    }
+    DisposableEffect(menus) {
+        menus.actual = puestoAqui
+        onDispose { if (menus.actual === puestoAqui) menus.actual = null }
+    }
+    // Con TalkBack o el teclado, el foco entra en el menú (cuando ya está pintado) y no sale hasta cerrarlo.
+    LaunchedEffect(expanded) {
+        if (expanded && conFoco()) {
+            withFrameNanos {}
+            runCatching { foco.requestFocus() }
+        }
     }
 }
 
 private const val MENU_CERRADO = 0.92f
 
-/** Debajo del botón y pegado a su derecha; si no cabe, encima. */
-private class BajoSuBoton(private val separa: Int) : PopupPositionProvider {
-    var encima by mutableStateOf(false)
-        private set
-
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val debajo = anchorBounds.bottom + separa
-        encima = debajo + popupContentSize.height > windowSize.height && anchorBounds.top - separa - popupContentSize.height >= 0
-        val x = (anchorBounds.right - popupContentSize.width).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        return IntOffset(x, if (encima) anchorBounds.top - separa - popupContentSize.height else debajo)
+@Composable
+private fun CuerpoMenu(
+    tinta: () -> Float,
+    escala: () -> Float,
+    expanded: Boolean,
+    foco: FocusRequester,
+    titulo: String,
+    encima: () -> Boolean,
+    contenido: @Composable ColumnScope.() -> Unit,
+) =
+    Cristal(
+        TipoCristal.Hoja,
+        Modifier.graphicsLayer {
+            alpha = tinta()
+            // Así no se recorta la sombra mientras se funde.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+            scaleX = escala()
+            scaleY = escala()
+            // Crece desde el botón: desde arriba si sale debajo, desde abajo si sale encima.
+            transformOrigin = TransformOrigin(1f - (24.dp.toPx() / size.width).coerceAtMost(1f), if (encima()) 1f else 0f)
+        }.widthIn(min = 248.dp).width(IntrinsicSize.Max),
+        StmShapes.tarjeta, sombra = 12.dp,
+    ) {
+        Column(
+            // Ya no es otra ventana: con el título del panel, TalkBack anuncia que se abre.
+            Modifier.semantics { paneTitle = titulo }.then(if (expanded) Modifier else Modifier.sinToques()).focusRequester(foco)
+                // Con el teclado no se sale del menú: se cierra con Atrás o Escape. Ya cerrándose, deja que el foco vuelva al botón.
+                .focusProperties { onExit = { if (menuRetieneElFoco(expanded)) cancelFocusChange() } }.focusGroup()
+                .verticalScroll(rememberScrollState()).padding(8.dp),
+            content = contenido,
+        )
     }
-}
 
 @Composable
 fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Color = Stm.tokens.texto, detalle: String? = null, onClick: () -> Unit) {
@@ -442,12 +505,13 @@ fun OpcionMenu(icono: Icono, texto: String, enabled: Boolean = true, color: Colo
 @Composable
 fun SeparadorMenu() = Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(Stm.tokens.borde))
 
-/** El botón que tiene su menú abierto se queda oscurecido y con borde. */
+/** El botón que tiene su menú abierto se queda oscurecido y con borde. [boton] es el de [Menu]: ahí vuelve la lectura al cerrarlo. */
 @Composable
-fun Modifier.menuAbierto(abierto: Boolean): Modifier {
-    if (!abierto) return this
+fun Modifier.menuAbierto(abierto: Boolean, boton: FocusRequester): Modifier {
+    val conBoton = focusRequester(boton)
+    if (!abierto) return conBoton
     val tinta = Stm.tokens.texto
-    return border(2.dp, tinta, StmShapes.completo).drawWithContent {
+    return conBoton.border(2.dp, tinta, StmShapes.completo).drawWithContent {
         drawContent()
         drawCircle(tinta, alpha = 0.12f)
     }
@@ -519,8 +583,12 @@ fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, on
     StmDialog(
         stringResource(R.string.panel_cambiar_nombre), stringResource(R.string.panel_solo_lo_ves_tu), onDismiss = onDismiss,
         actions = {
-            Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
-            Boton(stringResource(R.string.comun_guardar), guarda, Modifier.weight(1f), enabled = fallo == null && !ocupado)
+            val cierra = LocalCierraCapa.current ?: onDismiss
+            DosBotones(
+                Modifier.weight(1f),
+                { Boton(stringResource(R.string.comun_cancelar), cierra, it, TipoBoton.Secundario) },
+                { Boton(stringResource(R.string.comun_guardar), guarda, it, enabled = fallo == null && !ocupado) },
+            )
         },
     ) {
         cambios.EnEstaCapa()
@@ -542,15 +610,7 @@ fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, o
             val borrar = @Composable { m: Modifier ->
                 Boton(stringResource(if (error == null) R.string.comun_borrar else R.string.comun_reintentar), onDelete, m, TipoBoton.Destructivo, enabled = !ocupado)
             }
-            if (LocalDensity.current.fontScale > LETRA_GRANDE) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cancelar(Modifier.fillMaxWidth())
-                    borrar(Modifier.fillMaxWidth())
-                }
-            } else {
-                cancelar(Modifier.weight(1f))
-                borrar(Modifier.weight(1f))
-            }
+            DosBotones(Modifier.weight(1f), cancelar, borrar)
         },
     ) {
         if (error != null) {
@@ -615,7 +675,8 @@ fun CampoNombre(
                     contentDescription = etiqueta
                     campoMal(error)
                 },
-                singleLine = lineas == 1, maxLines = lineas, textStyle = StmType.cuerpo.copy(color = t.texto), cursorBrush = SolidColor(t.texto),
+                // Un importe, un porcentaje o un número se escriben en Outfit, en un solo peso (ORC-530).
+                singleLine = lineas == 1, maxLines = lineas, textStyle = (if (dinero || porcentaje || numero) StmType.cuerpo.numeros else StmType.cuerpo).copy(color = t.texto), cursorBrush = SolidColor(t.texto),
                 // En una nota, la tecla de acción cambia de línea.
                 keyboardOptions = if (clave) {
                     KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)

@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -50,12 +51,14 @@ import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.FalloDe
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.GraficoLinea
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -65,7 +68,6 @@ import com.savethemoney.android.ui.components.eligeOpcion
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.frases
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.PuntoDeOpcion
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -210,7 +212,7 @@ private fun Saldo(account: Account, lista: List<Movement>?, finance: FinanceMode
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Etiqueta(stringResource(R.string.cuenta_saldo))
-            CifraQueRueda(Money.format(saldo), StmType.cifraGrande, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.cuenta(account.id)), clave = "cuenta:${account.id}")
+            ImporteSuelto(Money.escrito(saldo), StmType.cifraGrande, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.cuenta(account.id)), rueda = true, clave = "cuenta:${account.id}")
         }
         if (lista != null) {
             val serie = monthEndBalances(saldo, lista, finance.today())
@@ -247,12 +249,13 @@ private fun Movimientos(account: Account, finance: FinanceModel, nav: Nav) {
 @Composable
 private fun MenuCuenta(account: Account, enabled: Boolean, onImportar: () -> Unit, onArchivar: () -> Unit, onBorrar: () -> Unit) = Box {
     var menu by remember { mutableStateOf(false) }
+    val boton = remember { FocusRequester() }
     val elige = { hace: () -> Unit ->
         menu = false
         hace()
     }
-    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta, enabled)
-    Menu(menu, { menu = false }) {
+    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta, enabled)
+    Menu(menu, { menu = false }, boton) {
         OpcionMenu(Iconos.download, stringResource(R.string.importar_csv_importar_csv)) { elige(onImportar) }
         OpcionMenu(if (account.isArchived) Iconos.eye else Iconos.eyeOff, stringResource(if (account.isArchived) R.string.comun_desarchivar else R.string.comun_archivar)) { elige(onArchivar) }
         OpcionMenu(Iconos.trash2, stringResource(R.string.cuenta_borrar_cuenta_y_movimientos), color = Stm.tokens.error) { elige(onBorrar) }
@@ -272,7 +275,7 @@ private fun BoxScope.HojaAjusteSaldo(finance: FinanceModel, account: Account, ac
     Hoja(stringResource(R.string.cuenta_actualizar_saldo), cerrar) {
         cambios.EnEstaCapa()
         val cierra = LocalCierraCapa.current ?: cerrar
-        FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.format(actual)) }
+        FilaDato(stringResource(R.string.cuenta_saldo_en_la_app), lado = 0.dp) { CifraFila(Money.escrito(actual)) }
         CampoNombre(
             stringResource(R.string.cuenta_saldo_real), real, { real = it }, null, action.falta("saldo", real), foco = true, dinero = true, cuentas = true,
             aviso = avisoDeDeuda(CampoDeSaldo.Real, account.kind, real, resources.frases()),

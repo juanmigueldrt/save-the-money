@@ -161,6 +161,9 @@ class BudgetReport(
     /** De dónde vienen los ingresos: categoría (o "Sin categoría") e importe, de mayor a menor. */
     val incomeSources: List<Pair<String, Long>>
 
+    /** Lo neto de cada fuente de ingreso, también las que quedan en negativo porque se devolvió más de lo que entró. */
+    val incomeTotals: List<Pair<String, Long>>
+
     val totalSpent: Long get() = groups.sumOf { it.spent } + uncategorized
 
     init {
@@ -194,6 +197,7 @@ class BudgetReport(
         income = incomeTotal
         uncategorized = loose
         incomeSources = incomeByTitle.filterValues { it > 0 }.toList().sortedWith(compareBy({ -it.second }, { it.first }))
+        incomeTotals = incomeByTitle.filterValues { it != 0L }.toList()
 
         val expected = budget?.expectedIncome ?: 0
         base = if (expected > 0) expected else maxOf(incomeTotal, 0)

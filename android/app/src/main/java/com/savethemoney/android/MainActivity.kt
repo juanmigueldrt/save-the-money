@@ -16,20 +16,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.res.stringResource
-import androidx.core.content.edit
-import androidx.core.view.WindowCompat
-import com.savethemoney.android.data.AppTheme
-import com.savethemoney.android.data.ClaveIa
-import com.savethemoney.android.data.TransporteKtor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -41,41 +34,56 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.savethemoney.android.data.AppTheme
 import com.savethemoney.android.data.Backend
+import com.savethemoney.android.data.ClaveIa
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
+import com.savethemoney.android.data.TransporteKtor
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.IaModel
-import com.savethemoney.android.ui.LocalNotifier
 import com.savethemoney.android.ui.LocalDeshacer
+import com.savethemoney.android.ui.LocalNotifier
+import com.savethemoney.android.ui.LocalPantallaSegura
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.LocalSinGuardar
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.OpenPanel
 import com.savethemoney.android.ui.PreguntaSinGuardar
-import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.Route
-import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.TapaBloqueo
+import com.savethemoney.android.ui.borrarExportados
+import com.savethemoney.android.ui.components.LocalFuenteCristal
+import com.savethemoney.android.ui.components.LocalHayCristal
+import com.savethemoney.android.ui.components.TeclaEscape
+import com.savethemoney.android.ui.components.fuenteCristal
+import com.savethemoney.android.ui.components.recuerdaFuenteCristal
 import com.savethemoney.android.ui.movimiento.CapaDinero
 import com.savethemoney.android.ui.movimiento.Dinero
 import com.savethemoney.android.ui.movimiento.LocalDinero
@@ -104,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        TeclaEscape.recoge(this)
         // Las capturas de pantalla no pasan por aquí: tienen su actividad en src/debug (CapturasActivity).
         session = (application as StmApp).session()
         // Antes de pintar nada y de abrir el enlace: si el bloqueo está activado, la app sale ya bloqueada.
@@ -139,7 +148,7 @@ class MainActivity : ComponentActivity() {
             SideEffect {
                 if (pantallaSegura) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            StmTheme(dark) {
+            StmTheme(dark, session.colores.pareja) {
                 val bloqueada = Bloqueo.app.bloqueada
                 val foco = LocalFocusManager.current
                 // Que el teclado no siga escribiendo en el formulario de debajo (lo escrito se conserva).
@@ -149,7 +158,7 @@ class MainActivity : ComponentActivity() {
                     Box(if (bloqueada) Modifier.sinAlcance {} else Modifier) {
                         val scope = rememberCoroutineScope()
                         val dinero = remember { Dinero(scope) }
-                        CompositionLocalProvider(LocalSession provides session, LocalDinero provides dinero) {
+                        CompositionLocalProvider(LocalSession provides session, LocalDinero provides dinero, LocalPantallaSegura provides pantallaSegura) {
                             App()
                             CapaDinero(dinero)
                         }
@@ -279,12 +288,22 @@ class StmApp : android.app.Application() {
             },
             hogarElegido = { usuario -> ajustes.getString("$HOGAR_ABIERTO$usuario", null) },
             eligeHogar = { usuario, hogar -> ajustes.edit { putString("$HOGAR_ABIERTO$usuario", hogar) } },
-            olvidaHogar = { usuario -> ajustes.edit { remove("$HOGAR_ABIERTO$usuario") } },
+            olvidaHogar = { usuario ->
+                ajustes.edit {
+                    remove("$HOGAR_ABIERTO$usuario")
+                    remove("pareja.$usuario")
+                    remove("pareja_pendiente.$usuario")
+                }
+            },
             panelAbierto = { usuario, hogar ->
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
             },
             ia = IaModel(ClaveIa.de(this), TransporteKtor()),
+            // En modo demo las cuentas se pierden al cerrar: sus colores también.
+            almacenColores = if (demo) com.savethemoney.android.ui.AlmacenColoresEnMemoria() else com.savethemoney.android.ui.AlmacenColoresEnAjustes(ajustes),
+            // El hilo principal, que no se cancela con ninguna pantalla: un guardado termina aunque se salga de «Colores».
+            coloresScope = kotlinx.coroutines.MainScope(),
         ).also { session = it }
     }
 }
@@ -331,7 +350,11 @@ fun App() {
     val dinero = LocalDinero.current
     LaunchedEffect(nav.stack) { dinero?.cambiaLaPantalla() }
     BackHandler(enabled = nav.canGoBack) { nav.back() }
-    Column(Modifier.fillMaxSize().background(Stm.colors.surface)) {
+    // Lo que desenfoca el diálogo de «Salir sin guardar», que es otra ventana (ORC-532). Solo se graba si hay cambios sin guardar,
+    // que es cuando puede salir: así ya está grabado cuando se abre, aunque esa ventana se pinte antes que la de la app.
+    val fuente = recuerdaFuenteCristal()
+    val conCambios by remember(nav) { derivedStateOf { nav.sinGuardar.hayCambios() } }
+    Column(Modifier.fillMaxSize().fuenteCristal(fuente.takeIf { LocalHayCristal.current && conCambios }).background(Stm.colors.surface)) {
         if (session.isDemo) AvisoDemo()
         Box(Modifier.weight(1f)) {
             // Cada pantalla mueve lo suyo: la barra de abajo se queda quieta.
@@ -347,7 +370,7 @@ fun App() {
             if (session.state is Session.State.Ready) InvitacionDeEnlace(session, nav)
         }
     }
-    PreguntaSinGuardar(nav.sinGuardar)
+    CompositionLocalProvider(LocalFuenteCristal provides fuente) { PreguntaSinGuardar(nav.sinGuardar) }
 }
 
 /** Nunca se une solo ni sale encima de un formulario: antes se cierra, como dice [Invitacion]. */

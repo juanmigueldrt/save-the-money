@@ -60,6 +60,7 @@ import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.PieAccion
@@ -244,10 +245,11 @@ private fun ClaveGuardada(ia: IaModel, onCambiar: () -> Unit, onQuitar: () -> Un
             )
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-        Boton(stringResource(R.string.ia_cambiar), onCambiar, Modifier.weight(1f), TipoBoton.Secundario)
-        Boton(stringResource(R.string.ia_quitar), onQuitar, Modifier.weight(1f), TipoBoton.Destructivo)
-    }
+    DosBotones(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        { Boton(stringResource(R.string.ia_cambiar), onCambiar, it, TipoBoton.Secundario) },
+        { Boton(stringResource(R.string.ia_quitar), onQuitar, it, TipoBoton.Destructivo) },
+    )
 }
 
 /**

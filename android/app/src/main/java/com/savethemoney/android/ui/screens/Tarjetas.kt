@@ -3,7 +3,6 @@ package com.savethemoney.android.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,8 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -22,14 +21,17 @@ import com.savethemoney.android.R
 import com.savethemoney.android.data.CardPayment
 import com.savethemoney.android.data.CardPaymentMode
 import com.savethemoney.android.data.CreditCardSummary
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.EstadoPantalla
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.TipoBoton
@@ -95,26 +97,19 @@ internal fun Uso(s: CreditCardSummary, medida: Medida, entrada: Entrada, orden: 
     )
     DosLados(
         { Text(stringResource(R.string.tarjetas_disponible), it, style = StmType.detalle, color = t.texto2) },
-        { CifraQueRueda(stringResource(R.string.tarjetas_de, Money.format(s.available), Money.format(s.terms.creditLimit)), StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(Cifras.disponible(s.terms.accountId))) },
+        {
+            ImporteSuelto(
+                ImporteEscrito.conPlantilla(stringResource(R.string.tarjetas_de), Money.escrito(s.available), Money.escrito(s.terms.creditLimit)),
+                StmType.detalleFuerte, t.texto, Modifier.sitioDelDinero(Cifras.disponible(s.terms.accountId)), rueda = true,
+            )
+        },
     )
 }
 
-/** Dos textos a los lados o, con la letra grande, uno debajo del otro. */
+/** Dos textos a los lados o, si no caben o con la letra grande, uno debajo del otro ([AlLadoODebajo]). */
 @Composable
-private fun DosLados(uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) {
-    val base = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
-    if (letraGrande()) {
-        Column(base) {
-            uno(Modifier)
-            otro()
-        }
-    } else {
-        Row(base, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            uno(Modifier.weight(1f))
-            otro()
-        }
-    }
-}
+private fun DosLados(uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) =
+    AlLadoODebajo(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, hueco = 8.dp, nombre = { uno(Modifier) }, valor = otro)
 
 /** Un aviso que no tapa la pantalla. TalkBack lo lee al salir. */
 @Composable
@@ -125,8 +120,9 @@ internal fun AvisoAbajo(texto: String, accion: String? = null, onAccion: (() -> 
 @Composable
 internal fun MenuTarjeta(enabled: Boolean, onArchivar: () -> Unit, onBorrar: () -> Unit) = Box {
     var menu by remember { mutableStateOf(false) }
-    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta, enabled)
-    Menu(menu, { menu = false }) {
+    val boton = remember { FocusRequester() }
+    BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta, enabled)
+    Menu(menu, { menu = false }, boton) {
         OpcionMenu(Iconos.eyeOff, stringResource(R.string.tarjetas_archivar_tarjeta)) {
             menu = false
             onArchivar()

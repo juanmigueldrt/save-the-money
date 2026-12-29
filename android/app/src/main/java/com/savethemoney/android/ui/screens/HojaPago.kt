@@ -44,6 +44,7 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.TextosPago
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Importe
@@ -184,15 +185,18 @@ private fun ConQueSePago(textos: TextosPago) {
 private fun FilaDelMovimiento(m: Movement, textos: TextosPago, finance: FinanceModel, onClick: () -> Unit) {
     val nombre = MovementText.display(m.description)
     val detalle = listOfNotNull(textos.cuando(m), finance.account(m.accountId)?.name)
-    val grande = letraGrande()
     Caja((listOf(nombre) + detalle + leido(Money.format(m.amountMinor))).joinToString(", "), stringResource(R.string.por_pagar_ver_el_movimiento), onClick) {
         MerchantLogo(m.description, iconoCategoria(finance.category(m.categoryId)), Stm.tokens.superficie, Stm.tokens.texto, 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-            Text(detalle.joinToString(" · "), style = StmType.detalle, color = Stm.tokens.texto2)
-            if (grande) Importe(m.amountMinor)
-        }
-        if (!grande) Importe(m.amountMinor)
+        AlLadoODebajo(
+            Modifier.weight(1f),
+            nombre = {
+                Column {
+                    Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                    Text(detalle.joinToString(" · "), style = StmType.detalle, color = Stm.tokens.texto2)
+                }
+            },
+            valor = { Importe(m.amountMinor) },
+        )
     }
 }
 

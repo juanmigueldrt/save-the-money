@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -55,6 +56,7 @@ import com.savethemoney.android.data.CalendarPayment
 import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.DayMark
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Orbita
 import com.savethemoney.android.data.PaymentCalendar
 import com.savethemoney.android.data.PaymentStatus
 import com.savethemoney.android.data.Payments
@@ -70,6 +72,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.claveDevuelto
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
@@ -89,6 +92,9 @@ import com.savethemoney.android.ui.components.duracionDeAviso
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.conVibracion
+import com.savethemoney.android.ui.frases
+import com.savethemoney.android.ui.graficos.FrasesGraficos
+import com.savethemoney.android.ui.graficos.GraficoOrbita
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
@@ -133,7 +139,13 @@ private sealed interface CapaPagos {
     data class Pagado(val chargeId: String) : CapaPagos
 }
 
-/** 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. */
+/** La tercera vista de Pagos: los próximos 14 días en órbita. */
+private const val PROXIMOS = 2
+
+/**
+ * 43 Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día. O «Próximos»: lo de los
+ * próximos 14 días en órbita (GRAFICOS.md, «Órbita»).
+ */
 @Composable
 fun Pantalla43(nav: Nav) {
     val finance = LocalSession.current.finance ?: return
@@ -275,7 +287,7 @@ fun Pantalla43(nav: Nav) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.separacion)) {
-            Segmented(listOf(stringResource(R.string.pagos_mes), stringResource(R.string.pagos_semana)), vista, {
+            Segmented(listOf(stringResource(R.string.pagos_mes), stringResource(R.string.pagos_semana), stringResource(R.string.pagos_proximos)), vista, {
                 vista = it
                 tocado = null
             })
@@ -286,6 +298,18 @@ fun Pantalla43(nav: Nav) {
                 // Al reintentar, el mensaje se queda y es su botón el que dice que está cargando.
                 estado == EstadoTarjeta.Cargando || estado == EstadoTarjeta.Error -> Recado(Iconos.circleAlert, stringResource(R.string.pagos_no_llegan), stringResource(R.string.panel_revisa_la_conexion), stringResource(R.string.comun_reintentar), marcha = recarga) {
                     recarga.run { finance.load() }
+                }
+                vista == PROXIMOS -> {
+                    // Tocar una fila lleva a su día en el mes.
+                    val enElMes = { d: LocalDate ->
+                        vista = 0
+                        ancla = d
+                        tocado = d
+                    }
+                    Proximos(finance, Orbita.de(agenda, previstos, hoy), hoy, enCurso, quitando, estadoDe, cargoDe, marca, abrePago, enElMes)
+                    StmCard {
+                        FilaGrande(Iconos.repeat, stringResource(R.string.pagos_fijos_pagos_fijos), stringResource(R.string.pagos_fijos_detalle), flecha = true) { nav.go(Route.PagosFijos) }
+                    }
                 }
                 else -> {
                     CalendarioDePagos(porMes, ancla, paso, hoy, pagos.openTotal, marcaDe, dia, ::mueve, abreDia)
@@ -305,6 +329,59 @@ fun Pantalla43(nav: Nav) {
                     StmCard {
                         FilaGrande(Iconos.repeat, stringResource(R.string.pagos_fijos_pagos_fijos), stringResource(R.string.pagos_fijos_detalle), flecha = true) { nav.go(Route.PagosFijos) }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * «Próximos» (GRAFICOS.md, «Órbita»): lo que vas a pagar en 14 días, en la órbita y en la lista de debajo, con lo vencido el
+ * primero. Los mismos pagos en los dos sitios y en el mismo orden; los pagos fijos se marcan como pagados aquí también.
+ */
+@Composable
+private fun Proximos(
+    finance: FinanceModel,
+    orbita: Orbita,
+    hoy: LocalDate,
+    enCurso: Set<String>,
+    quitando: String?,
+    estadoDe: (ScheduledPayment) -> PaymentStatus,
+    cargoDe: (ScheduledPayment) -> RecurringCharge?,
+    onMarca: (ScheduledPayment) -> Unit,
+    onPago: (ScheduledPayment) -> Unit,
+    onDia: (LocalDate) -> Unit,
+) {
+    val t = Stm.tokens
+    val textos = FrasesGraficos(LocalResources.current.frases(), Money.display)
+    val detalle = when {
+        !orbita.vacia -> stringResource(R.string.orbita_detalle)
+        else -> textos.orbitaSiguiente(orbita) ?: stringResource(R.string.orbita_nada_a_la_vista)
+    }
+    StmCard {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(stringResource(R.string.orbita_titulo), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
+                Importe(-orbita.total, style = StmType.cifraGrande, rueda = true)
+                Text(detalle, style = StmType.detalle, color = t.texto2)
+            }
+            Spacer(Modifier.height(4.dp))
+            GraficoOrbita(orbita, textos.orbita(orbita))
+        }
+    }
+    if (orbita.vacia) Nota(stringResource(R.string.orbita_despues))
+    if (orbita.lista.isEmpty()) return
+    Lista(stringResource(R.string.pagos_por_pagar)) {
+        orbita.lista.forEachIndexed { i, pago ->
+            val fijo = pago.entrada.pago
+            key(fijo?.id ?: "${pago.nombre}|${pago.dia}|$i") {
+                if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
+                if (fijo != null) {
+                    FilaPagoDelMes(fijo, hoy, estadoDe(fijo), quitando == fijo.id, fijo.id in enCurso, onMarca, conQueSePago(cargoDe(fijo), finance)) {
+                        if (cargoDe(fijo) != null) onPago(fijo) else onDia(fijo.due)
+                    }
+                } else {
+                    FilaPrevista(pago.nombre, "${Fechas.diaSemana(pago.dia)} · ${pago.entrada.fuente}", -pago.importe) { onDia(pago.dia) }
                 }
             }
         }
@@ -376,10 +453,11 @@ private fun CalendarioDePagos(
             Dias(semanas, 48.dp, hoy, marca, elegido = dia, onDia = onDia, soloSemana = suLunes.takeIf { !porMes })
         }
         SeAbre(porPagar.takeIf { !porMes }) { total ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.pagos_por_pagar), Modifier.weight(1f), style = StmType.detalle, color = t.sobreContraste2)
-                Importe(total, contraste = true, rueda = true)
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), hueco = 8.dp,
+                nombre = { Text(stringResource(R.string.pagos_por_pagar), style = StmType.detalle, color = t.sobreContraste2) },
+                valor = { Importe(total, contraste = true, rueda = true) },
+            )
         }
     }
 }
@@ -424,10 +502,11 @@ private fun ListasDelMes(
     // Va aparte de lo que queda por pagar, pero a la vista: es dinero que también sale.
     val saldra = otros.filter { it.amount < 0 }.sumOf { it.amount }
     if (saldra != 0L) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.pagos_aparte_tarjetas_e_inversiones), Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
-            Importe(saldra)
-        }
+        AlLadoODebajo(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, hueco = 8.dp,
+            nombre = { Text(stringResource(R.string.pagos_aparte_tarjetas_e_inversiones), style = StmType.detalle, color = Stm.tokens.texto2) },
+            valor = { Importe(saldra) },
+        )
     }
     // Lo recién marcado no salta de lista: se ve cómo queda hecho donde se ha tocado. Lo recién deshecho, tampoco.
     // Lo devuelto a «por pagar» espera en «Pagado» a que se vaya su aviso.
@@ -547,18 +626,16 @@ private fun FilaPagoDelMes(
 }
 
 @Composable
-private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    val grande = letraGrande()
-    Column(Modifier.weight(1f)) {
-        Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-        Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
-        if (grande) Importe(importe)
-    }
-    if (!grande) Importe(importe)
-}
+private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick: () -> Unit) = AlLadoODebajo(
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp), hueco = 8.dp,
+    nombre = {
+        Column {
+            Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+        }
+    },
+    valor = { Importe(importe) },
+)
 
 /** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Se marca al tocarla; si no se guarda, se vacía. Con [abre] hace eso y no se lee. */
 @Composable
@@ -631,13 +708,16 @@ private fun DetalleDelDia(
         Lista(stringResource(R.string.pagos_tambien_previsto)) {
             otrosDelDia.forEachIndexed { i, p ->
                 if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-                        Text(p.source, style = StmType.detalle, color = Stm.tokens.texto2)
-                    }
-                    Importe(p.amount)
-                }
+                AlLadoODebajo(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp), hueco = 8.dp,
+                    nombre = {
+                        Column {
+                            Text(p.name, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                            Text(p.source, style = StmType.detalle, color = Stm.tokens.texto2)
+                        }
+                    },
+                    valor = { Importe(p.amount) },
+                )
             }
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,13 +36,16 @@ import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.ComparisonFilter
 import com.savethemoney.android.data.GroupProgress
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Loan
 import com.savethemoney.android.data.LoanBook
 import com.savethemoney.android.data.LoanDirection
 import com.savethemoney.android.data.LoanStatus
 import com.savethemoney.android.data.Money
+import com.savethemoney.android.data.Pieza
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.Subscription
+import com.savethemoney.android.data.Trozo
 import com.savethemoney.android.data.WidgetKind
 import com.savethemoney.android.data.WidgetSize
 import com.savethemoney.android.data.startOfWeek
@@ -50,14 +54,17 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LeadIcon
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.Triangulo
+import com.savethemoney.android.ui.components.anotado
 import com.savethemoney.android.ui.iconoCuenta
 import com.savethemoney.android.ui.iconoPago
 import com.savethemoney.android.ui.icons.Icono
@@ -74,6 +81,7 @@ import com.savethemoney.android.ui.screens.limiteDeAviso
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -202,12 +210,12 @@ private fun WidgetKind.mensaje(marco: Marco, vacia: Vacia) = Cara(ficha.titulo, 
 private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
     val color = marco.tono.texto
     if (marco.grande) {
-        Cifra(Money.format(datos.total), StmType.encabezado, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
+        Cifra(Money.escrito(datos.total), StmType.encabezado, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
         Movido(stringResource(R.string.panel_ingresos_de, mes), datos.income, clave = Cifras.PANEL_INGRESOS)
         Movido(stringResource(R.string.panel_gastos_hasta_hoy), -datos.spent, clave = Cifras.PANEL_GASTOS)
         return
     }
-    Cifra(Money.format(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
+    Cifra(Money.escrito(datos.total), if (marco.corta) StmType.cifra else StmType.cifraGrande, color, Modifier.sitioDelDinero(Cifras.PANEL_SALDO), clave = Cifras.PANEL_SALDO)
     if (marco.corta) {
         Relleno()
         // En 1x1 no caben los rótulos: el signo y la flecha dicen cuál es cuál.
@@ -228,7 +236,7 @@ private fun ColumnScope.Saldo(datos: DatosSaldo, marco: Marco, mes: String) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             LeadIcon(iconoCuenta(cuenta.kind), Stm.tokens.relleno, Stm.tokens.texto, size = 36.dp)
             Text(cuenta.name, Modifier.weight(1f), style = StmType.cuerpo, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(Money.format(saldo), style = StmType.cuerpoFuerte, color = color, maxLines = 1)
+            ImporteSuelto(Money.escrito(saldo), StmType.cuerpoFuerte, color)
         }
     }
     Relleno()
@@ -344,7 +352,7 @@ private fun Movido(rotulo: String, importe: Long, modifier: Modifier = Modifier,
 
 /** Un rótulo pequeño con su dato debajo. Con [avisa] lleva «!» y va entero en [color]. */
 @Composable
-private fun DatoCorto(rotulo: String, dato: String, marco: Marco, modifier: Modifier = Modifier, avisa: Boolean = false, color: Color = marco.tono.texto) =
+private fun DatoCorto(rotulo: String, dato: AnnotatedString, marco: Marco, modifier: Modifier = Modifier, avisa: Boolean = false, color: Color = marco.tono.texto) =
     Column(modifier.leeJunto(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val lineas = if (marco.grande) Int.MAX_VALUE else 1
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -375,8 +383,8 @@ internal fun Linea(marco: Marco) =
 @Composable
 private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
     val tono = marco.tono
-    val hoy = Money.format(datos.perDay)
-    val queda = Money.format(abs(datos.left))
+    val hoy = Money.escrito(datos.perDay)
+    val queda = Money.escrito(abs(datos.left))
     val dias = pluralStringResource(R.plurals.panel_dias, datos.daysToPayday, datos.daysToPayday)
     if (marco.corta) {
         // Con la letra algo más grande no caben las cinco líneas: se va la que menos dice.
@@ -387,10 +395,10 @@ private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
         if (datos.isOver) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StmIcon(Iconos.circleAlert, tono.texto, size = 16.dp)
-                Text(stringResource(R.string.panel_te_has_pasado_cuanto, queda), style = StmType.detalleFuerte, color = tono.texto)
+                Text(stringResource(R.string.panel_te_has_pasado_cuanto, queda.texto), style = StmType.detalleFuerte, color = tono.texto)
             }
         } else {
-            Text(stringResource(R.string.panel_quedan, queda), style = StmType.detalleFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.panel_quedan, queda.texto), style = StmType.detalleFuerte, color = tono.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!apretada) Text(stringResource(R.string.panel_para_dias, dias), style = StmType.detalle, color = tono.texto2, maxLines = 1)
         }
         return
@@ -399,8 +407,8 @@ private fun ColumnScope.Presupuesto(datos: DatosPresupuesto, marco: Marco) {
     if (marco.alta) Spacer(Modifier.height(4.dp)) else Relleno()
     DosDatos(
         marco,
-        { DatoCorto(stringResource(if (datos.isOver) R.string.panel_te_has_pasado else R.string.panel_te_quedan), queda, marco, it, avisa = datos.isOver) },
-        { DatoCorto(stringResource(if (datos.knowsPayday) R.string.panel_cobras_en else R.string.panel_el_mes_acaba_en), dias, marco, it) },
+        { DatoCorto(stringResource(if (datos.isOver) R.string.panel_te_has_pasado else R.string.panel_te_quedan), queda.anotado(), marco, it, avisa = datos.isOver) },
+        { DatoCorto(stringResource(if (datos.knowsPayday) R.string.panel_cobras_en else R.string.panel_el_mes_acaba_en), AnnotatedString(dias), marco, it) },
     )
     if (marco.size != WidgetSize.Large) return
     Spacer(Modifier.height(6.dp))
@@ -422,14 +430,15 @@ private fun Grupo(grupo: GroupProgress, marco: Marco, entrada: Entrada, orden: I
     val parte = if (sePasa) 1f else grupo.fraction
     val medida = recuerdaMedida(parte)
     val pasado = sePasa && medida.haLlegadoA()
-    val cuanto = if (pasado) stringResource(R.string.panel_de_mas, Money.format(grupo.over))
-    else stringResource(R.string.tarjetas_de, Money.format(grupo.spent, symbol = false), Money.format(grupo.allocated))
+    // «12,00 € de más» y «80 de 120,00 €» son importes sueltos: los euros en negrita y lo demás en normal.
+    val cuanto = if (pasado) ImporteEscrito.conPlantilla(stringResource(R.string.panel_de_mas), Money.escrito(grupo.over))
+    else ImporteEscrito.conPlantilla(stringResource(R.string.tarjetas_de), Money.escrito(grupo.spent, symbol = false), Money.escrito(grupo.allocated))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (pasado) StmIcon(Iconos.circleAlert, tono.texto, size = if (marco.grande) 24.dp else 16.dp)
         Text(grupo.group.title, Modifier.weight(1f), style = StmType.cuerpo, color = tono.texto, maxLines = if (marco.grande) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-        if (!marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado), maxLines = 1)
+        if (!marco.grande) ImporteSuelto(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado), rueda = true)
     }
-    if (marco.grande) CifraQueRueda(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado))
+    if (marco.grande) ImporteSuelto(cuanto, StmType.detalleFuerte, tono.texto, Modifier.seFunde(pasado), rueda = true)
     Progress(parte, barra(marco), if (sePasa) t.error else t.lima, tono.relleno, tono.texto, entrada, orden, medida = medida)
 }
 
@@ -442,7 +451,7 @@ private fun ColumnScope.Tarjetas(datos: DatosTarjetas, marco: Marco, hoy: LocalD
     val primera = datos.first ?: return
     val cargo = primera.charge
     val cerca = datos.nearLimit
-    if (cargo == null) Cifra(Money.format(0), marco.cifra, tono.texto) else CifraGasto(datos.nextTotal, marco.cifra)
+    if (cargo == null) Cifra(Money.escrito(0), marco.cifra, tono.texto) else CifraGasto(datos.nextTotal, marco.cifra)
     if (marco.corta) {
         Text(
             stringResource(if (datos.hasSeveralCharges) R.string.panel_proximos_cargos_corto else R.string.panel_proximo_cargo_corto),
@@ -474,10 +483,10 @@ private fun ColumnScope.Tarjetas(datos: DatosTarjetas, marco: Marco, hoy: LocalD
     }
     DosDatos(
         marco,
-        { DatoCorto(cuando, primera.account.name, marco, it) },
+        { DatoCorto(cuando, AnnotatedString(primera.account.name), marco, it) },
         {
-            if (cerca != null) DatoCorto(cerca.account.name, stringResource(R.string.panel_quedan, Money.format(cerca.summary?.available ?: 0)), marco, it, avisa = true, color = t.error)
-            else DatoCorto(stringResource(R.string.tarjetas_disponible), Money.format(datos.available), marco, it)
+            if (cerca != null) DatoCorto(cerca.account.name, AnnotatedString(stringResource(R.string.panel_quedan, Money.format(cerca.summary?.available ?: 0))), marco, it, avisa = true, color = t.error)
+            else DatoCorto(stringResource(R.string.tarjetas_disponible), Money.escrito(datos.available).anotado(), marco, it)
         },
     )
 }
@@ -502,14 +511,11 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
     }
     Relleno()
     if (filas.size > 2) return
-    Row(
-        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.relleno).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f), style = StmType.detalle, color = t.texto2)
-        CifraQueRueda(Money.format(datos.available), StmType.cuerpoFuerte, t.texto)
-    }
+    AlLadoODebajo(
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.relleno).padding(horizontal = 12.dp, vertical = 8.dp), hueco = 8.dp,
+        nombre = { Text(stringResource(R.string.tarjetas_disponible), style = StmType.detalle, color = t.texto2) },
+        valor = { ImporteSuelto(Money.escrito(datos.available), StmType.cuerpoFuerte, t.texto, rueda = true) },
+    )
 }
 
 /** Una tarjeta: su próximo cargo, la barra de uso y cuánto lleva del límite. Al llegar al aviso, barra roja y lo que queda. */
@@ -553,7 +559,7 @@ private fun FilaTarjeta(tarjeta: DatosUnaTarjeta, varios: Boolean, marco: Marco,
             else stringResource(R.string.panel_usado_de, Money.format(resumen.used, symbol = false), Money.format(resumen.terms.creditLimit)),
             if (avisa) StmType.detalleFuerte else StmType.detalle, if (avisa) t.error else t.texto2, Modifier.weight(1f).seFunde(avisa), maxLines = lineas,
         )
-        CifraQueRueda(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), StmType.detalleFuerte, if (avisa) t.error else t.texto)
+        CifraQueRueda(stringResource(R.string.panel_por_ciento, (resumen.usedFraction * 100).toInt()), StmType.detalleFuerte.numeros, if (avisa) t.error else t.texto)
     }
 }
 
@@ -566,9 +572,10 @@ private fun diaDeCargo(dia: LocalDate, hoy: LocalDate) = if (dia == hoy) Fechas.
 @Composable
 private fun CifraGasto(importe: Long, estilo: TextStyle, color: Color = Stm.tokens.gasto) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
     Triangulo(true, estilo, color)
-    val texto = Money.format(-importe)
+    val escrito = Money.escrito(-importe)
     // Con los importes ocultos se queda el signo.
-    Cifra(if (texto.startsWith(Money.MINUS)) texto else Money.MINUS + texto, estilo, color, Modifier.weight(1f))
+    val conSigno = if (escrito.texto.startsWith(Money.MINUS)) escrito else ImporteEscrito(listOf(Trozo(Pieza.Signo, "${Money.MINUS}")) + escrito.trozos)
+    Cifra(conSigno, estilo, color, Modifier.weight(1f))
 }
 
 /** Prestado: cuánto me deben y cuánto debo; en 2x1, además quién, y en 2x2, uno a uno. */

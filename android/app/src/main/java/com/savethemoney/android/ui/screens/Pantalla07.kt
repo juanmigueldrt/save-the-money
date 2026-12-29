@@ -362,9 +362,9 @@ private fun APlazos(principal: Long, meses: Int, tin: Double, onMeses: (Int) -> 
                 onMenos = if (meses > CardPurchase.MONTHS.first) ({ onMeses(meses - 1) }) else null, onMas = if (meses < CardPurchase.MONTHS.last) ({ onMeses(meses + 1) }) else null,
             )
         },
-        { FilaCifra(stringResource(R.string.form_movimiento_cuota_al_mes), Money.format(cuota.monthly)) },
-        { FilaCifra(stringResource(R.string.form_movimiento_total), Money.format(cuota.total)) },
-        { FilaCifra(stringResource(R.string.form_movimiento_intereses), Money.format(cuota.interest), stringResource(R.string.form_movimiento_tin, tin.toString().removeSuffix(".0").replace('.', ','))) },
+        { FilaCifra(stringResource(R.string.form_movimiento_cuota_al_mes), Money.escrito(cuota.monthly)) },
+        { FilaCifra(stringResource(R.string.form_movimiento_total), Money.escrito(cuota.total)) },
+        { FilaCifra(stringResource(R.string.form_movimiento_intereses), Money.escrito(cuota.interest), stringResource(R.string.form_movimiento_tin, tin.toString().removeSuffix(".0").replace('.', ','))) },
     )
     if (principal in 1 until CardPurchase.USUAL_MINIMUM) {
         Alerta(stringResource(R.string.form_movimiento_muchos_contratos_solo_aplazan))

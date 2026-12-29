@@ -4,7 +4,7 @@ import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.GroupedSpending
+import com.savethemoney.android.data.MesEnPuntos
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.ReportKind
 import com.savethemoney.android.data.ReportPeriod
@@ -38,6 +39,8 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.BarrasComparadas
 import com.savethemoney.android.ui.components.BotonIcono
@@ -62,6 +65,9 @@ import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.frases
+import com.savethemoney.android.ui.graficos.FrasesGraficos
+import com.savethemoney.android.ui.graficos.GraficoMesEnPuntos
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
@@ -73,9 +79,16 @@ import com.savethemoney.android.ui.tituloAnterior
 import java.time.LocalDate
 
 /** Lo que se elige en una hoja de Informes. */
-private enum class EnInformes { Periodo, Categoria }
+private enum class EnInformes { Periodo, Mes, Categoria, NoCuenta }
 
-/** 18 Informes: ingresos y gastos de seis meses, o un periodo por categoría, etiqueta o beneficiario. Se comparten como texto. */
+/** Las vistas de Informes, en el orden de sus chips. */
+private const val POR_CATEGORIA = 1
+private const val POR_DIA = 2
+
+/**
+ * 18 Informes: ingresos y gastos de seis meses, un periodo por categoría, etiqueta o beneficiario, o el gasto de cada día de un
+ * mes («Por día», GRAFICOS.md «Mes en puntos»). Se comparten como texto.
+ */
 @Composable
 fun Pantalla18(nav: Nav) {
     val finance = LocalSession.current.finance ?: return
@@ -83,6 +96,8 @@ fun Pantalla18(nav: Nav) {
     var vista by rememberSaveable { mutableIntStateOf(0) }
     var kind by rememberSaveable { mutableStateOf(ReportKind.Expense) }
     var period by rememberSaveable { mutableStateOf(ReportPeriod.ThisMonth) }
+    // «Por día» solo dibuja un mes: este o el pasado.
+    var mesPasado by rememberSaveable { mutableStateOf(false) }
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     var encima by rememberSaveable { mutableStateOf<EnInformes?>(null) }
     val recarga = rememberAction()
@@ -100,17 +115,23 @@ fun Pantalla18(nav: Nav) {
     val anterior = remember(movimientos, categorias, period, hoy, kind, categoria, inicioMes) { informe(period.previousRange(hoy, inicioMes), kind, categoria) }
     val sube = remember(movimientos, categorias, hoy, inicioMes) { biggestRise(movimientos, categorias, monthContaining(hoy, inicioMes), inicioMes) }
     val agrupacion = when (vista) {
-        2 -> GroupedSpending.Grouping.Tag
-        3 -> GroupedSpending.Grouping.Payee
+        3 -> GroupedSpending.Grouping.Tag
+        4 -> GroupedSpending.Grouping.Payee
         else -> null
     }
+    val hogar = finance.household.id
+    val sinContar = (Vista.noCuentaPorDia(hogar) ?: MesEnPuntos.sinContarAlAbrir(categorias))?.takeIf { id -> categorias.any { it.id == id } }
+    val mesPuntos = monthContaining(hoy, inicioMes).let { if (mesPasado) it.minusMonths(1) else it }
+    val puntos = remember(movimientos, categorias, mesPuntos, hoy, sinContar, inicioMes) { MesEnPuntos(movimientos, categorias, mesPuntos, hoy, sinContar, inicioMes) }
+    val nombreSinContar = finance.category(sinContar)?.trimmedName
     val agrupado = remember(agrupacion, movimientos, categorias, period, hoy, inicioMes) { agrupacion?.let { tracking.grouped(it, categorias, period) }.orEmpty() }
     val context = LocalContext.current
     val resources = LocalResources.current
     val compartir = {
         val texto = when {
             agrupacion != null -> textoAgrupado(agrupacion, agrupado, period, resources)
-            vista == 1 -> textoInforme(actual, anterior, period, finance.category(categoria)?.name, resources)
+            vista == POR_DIA -> textoPorDia(puntos, nombreSinContar, resources)
+            vista == POR_CATEGORIA -> textoInforme(actual, anterior, period, finance.category(categoria)?.name, resources)
             else -> textoIngresosGastos(ingresos, gastos, resources)
         }
         val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.informes_informe_de_save_the_money)).putExtra(Intent.EXTRA_TEXT, texto)
@@ -129,6 +150,17 @@ fun Pantalla18(nav: Nav) {
                 val cerrar = { encima = null }
                 when (que) {
                     EnInformes.Periodo -> HojaElegir(stringResource(R.string.informes_periodo), ReportPeriod.entries.map { p -> Eleccion(stringResource(p.titulo), p == period) { period = p } }, cerrar)
+                    EnInformes.Mes -> HojaElegir(
+                        stringResource(R.string.informes_periodo),
+                        listOf(false, true).map { pasado -> Eleccion(stringResource(if (pasado) ReportPeriod.LastMonth.titulo else ReportPeriod.ThisMonth.titulo), pasado == mesPasado) { mesPasado = pasado } },
+                        cerrar,
+                    )
+                    EnInformes.NoCuenta -> HojaElegir(
+                        stringResource(R.string.puntos_no_cuenta),
+                        listOf(Eleccion(stringResource(R.string.puntos_nada), sinContar == null) { Vista.setNoCuentaPorDia(hogar, null) }) +
+                            finance.categories(CategoryKind.Expense).map { x -> Eleccion(x.name, x.id == sinContar) { Vista.setNoCuentaPorDia(hogar, x.id) } },
+                        cerrar,
+                    )
                     EnInformes.Categoria -> HojaElegir(
                         stringResource(R.string.comun_categoria),
                         listOf(Eleccion(stringResource(R.string.informes_todas), categoria == null) { categoria = null }) +
@@ -143,13 +175,13 @@ fun Pantalla18(nav: Nav) {
             if (!tracking.reportsLoaded) {
                 if (tracking.error == null || recarga.busy) CargandoLista()
                 else EstadoPantalla(
-                    Iconos.circleAlert, stringResource(R.string.informes_no_llegan), stringResource(R.string.patrimonio_revisa_la_conexion),
+                    Iconos.circleAlert, stringResource(if (vista == POR_DIA) R.string.puntos_no_llegan else R.string.informes_no_llegan), stringResource(R.string.patrimonio_revisa_la_conexion),
                     stringResource(R.string.comun_reintentar), Iconos.rotateCw, error = true,
                 ) { recarga.run { tracking.loadReports() } }
                 return@Column
             }
             ChipRow(Modifier.fillMaxWidth()) {
-                listOf(R.string.informes_ingresos_y_gastos, R.string.informes_por_categoria, R.string.informes_por_etiqueta, R.string.informes_por_beneficiario)
+                listOf(R.string.informes_ingresos_y_gastos, R.string.informes_por_categoria, R.string.informes_por_dia, R.string.informes_por_etiqueta, R.string.informes_por_beneficiario)
                     .forEachIndexed { i, nombre -> Chip(stringResource(nombre), selected = i == vista, onClick = { vista = i }) }
             }
             if (vista == 0) {
@@ -167,8 +199,16 @@ fun Pantalla18(nav: Nav) {
                         }
                     },
                 )
+            } else if (vista == POR_DIA) {
+                Grupo(
+                    null,
+                    { FilaElegir(stringResource(R.string.informes_periodo), stringResource(if (mesPasado) ReportPeriod.LastMonth.titulo else ReportPeriod.ThisMonth.titulo)) { encima = EnInformes.Mes } },
+                    { FilaElegir(stringResource(R.string.puntos_no_cuenta), nombreSinContar ?: stringResource(R.string.puntos_nada)) { encima = EnInformes.NoCuenta } },
+                )
+                TarjetaPuntos(puntos, nombreSinContar)
+                DiasDeMasGasto(puntos)
             } else {
-                if (vista == 1) {
+                if (vista == POR_CATEGORIA) {
                     Segmented(ReportKind.entries.map { stringResource(it.titulo) }, kind.ordinal, {
                         kind = ReportKind.entries[it]
                         categoria = null
@@ -177,7 +217,7 @@ fun Pantalla18(nav: Nav) {
                 Grupo(
                     null,
                     { FilaElegir(stringResource(R.string.informes_periodo), stringResource(period.titulo)) { encima = EnInformes.Periodo } },
-                    if (vista != 1) null else ({ FilaElegir(stringResource(R.string.comun_categoria), finance.category(categoria)?.name ?: stringResource(R.string.informes_todas)) { encima = EnInformes.Categoria } }),
+                    if (vista != POR_CATEGORIA) null else ({ FilaElegir(stringResource(R.string.comun_categoria), finance.category(categoria)?.name ?: stringResource(R.string.informes_todas)) { encima = EnInformes.Categoria } }),
                 )
                 if (agrupacion != null) {
                     Agrupado(agrupacion, agrupado)
@@ -284,16 +324,51 @@ private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: S
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     val t = Stm.tokens
-    val grande = letraGrande()
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(nombre, style = StmType.cuerpo, color = t.texto)
-            if (grande) Importe(importe)
-        }
-        if (!grande) Importe(importe)
-    }
+    AlLadoODebajo(Modifier.fillMaxWidth(), hueco = 8.dp, nombre = { Text(nombre, style = StmType.cuerpo, color = t.texto) }, valor = { Importe(importe) })
     Progress(parte.toFloat(), color = t.acento, entrada = entrada, orden = orden)
     Etiqueta(detalle)
+}
+
+/** «Gasto por día»: lo gastado en el mes, qué no cuenta y el mes en puntos. */
+@Composable
+private fun TarjetaPuntos(puntos: MesEnPuntos, sinContar: String?) = StmCard {
+    val t = Stm.tokens
+    val mes = Fechas.mesTitulo(puntos.mes.atDay(1))
+    val textos = FrasesGraficos(LocalResources.current.frases(), Money.display)
+    val detalle = textos.vacioMesEnPuntos(puntos, sinContar)
+        ?: if (sinContar != null) stringResource(R.string.puntos_sin_contar, mes, sinContar) else stringResource(R.string.puntos_mas_grande, mes)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.puntos_gasto_por_dia), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
+            Importe(-puntos.total, style = StmType.cifraGrande, rueda = true)
+            Etiqueta(detalle)
+        }
+        Spacer(Modifier.height(4.dp))
+        GraficoMesEnPuntos(puntos, textos.mesEnPuntos(puntos, sinContar))
+    }
+}
+
+/** «Los días de más gasto»: hasta tres, con la categoría que más pesa ese día. Son también lo que lee TalkBack tras el dibujo. */
+@Composable
+private fun DiasDeMasGasto(puntos: MesEnPuntos) {
+    if (puntos.altos.isEmpty()) return
+    Grupo(
+        stringResource(R.string.puntos_dias_de_mas_gasto),
+        *puntos.altos.map { alto -> @Composable { FilaDato(Fechas.diaSemana(alto.fecha), alto.categoria) { Importe(-alto.importe) } } }.toTypedArray(),
+    )
+}
+
+/** El gasto por día en texto, con importes completos: el total y cada día que tiene algo. */
+private fun textoPorDia(puntos: MesEnPuntos, sinContar: String?, resources: Resources): String {
+    val e = { minor: Long -> Money.format(minor, options = Money.Display.Standard) }
+    return buildString {
+        appendLine(resources.getString(R.string.puntos_texto_titulo, Fechas.mesTitulo(puntos.mes.atDay(1)), puntos.mes.year))
+        sinContar?.let { appendLine(resources.getString(R.string.puntos_texto_sin_contar, it)) }
+        appendLine(resources.getString(R.string.informes_total, e(puntos.total)))
+        val dias = puntos.dias.filter { it.importe != 0L }
+        if (dias.isNotEmpty()) appendLine()
+        dias.forEach { appendLine(resources.getString(R.string.puntos_texto_dia, Fechas.diaSemana(it.fecha), e(it.importe))) }
+    }.trimEnd()
 }
 
 /** Los gastos por etiqueta o por beneficiario en texto, con importes completos. */

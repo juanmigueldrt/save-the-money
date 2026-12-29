@@ -216,6 +216,8 @@ fun PreguntaSinGuardar(sinGuardar: SinGuardar) {
                 setTitle("$titulo $texto")
             }
         }
+        // Con cristal, esta ventana pinta la app desenfocada detrás del diálogo: segura si lo es la app.
+        MismaPantallaSegura()
         Box(Modifier.fillMaxSize()) {
             DialogoConfirmar(
                 titulo, texto, stringResource(R.string.sin_guardar_salir), sinGuardar::sigue, cancelar = stringResource(R.string.sin_guardar_seguir_aqui),

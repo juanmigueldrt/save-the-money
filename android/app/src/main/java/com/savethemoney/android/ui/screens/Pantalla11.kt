@@ -29,6 +29,7 @@ import com.savethemoney.android.data.CardPaymentMode
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CreditCardCalculator
 import com.savethemoney.android.data.CreditCardSummary
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.Movement
 import com.savethemoney.android.data.MovementText
@@ -56,6 +57,7 @@ import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
 import com.savethemoney.android.ui.components.HojaElegir
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
@@ -63,7 +65,6 @@ import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.LocalDinero
 import com.savethemoney.android.ui.movimiento.SeAbre
@@ -273,8 +274,8 @@ private fun CosteDeAplazar(s: CreditCardSummary) {
     val cuota = s.terms.fixedPayment?.takeIf { s.terms.paymentMode == CardPaymentMode.Fixed }
     Grupo(
         stringResource(R.string.tarjeta_lo_que_cuesta_aplazar),
-        { FilaDato(stringResource(R.string.tarjeta_deuda_con_intereses), Money.format(s.revolvingBalance), stringResource(R.string.tarjeta_tin, tasa(s.terms.revolvingRate))) },
-        if (cuota == null) null else ({ FilaDato(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.format(cuota)) }),
+        { FilaDato(stringResource(R.string.tarjeta_deuda_con_intereses), Money.escrito(s.revolvingBalance), stringResource(R.string.tarjeta_tin, tasa(s.terms.revolvingRate))) },
+        if (cuota == null) null else ({ FilaDato(stringResource(R.string.condiciones_tarjeta_cuota_al_mes), Money.escrito(cuota)) }),
         { FilaDato(stringResource(R.string.tarjeta_intereses_en_cargos, s.pending.size)) { Importe(-s.interestInPayments) } },
         if (fin == null) null else ({
             FilaDato(stringResource(R.string.tarjeta_terminas_de_pagar_en), pluralStringResource(R.plurals.planes_meses, fin.months, fin.months), stringResource(R.string.tarjeta_sin_compras_nuevas))
@@ -304,7 +305,8 @@ private fun Plazos(cuenta: Account, s: CreditCardSummary, finance: FinanceModel,
                     detalle = stringResource(R.string.tarjeta_en_meses, Money.format(total), pluralStringResource(R.plurals.planes_meses, plan.months, plan.months), Fechas.cercana(compra.day, finance.today())),
                     cifra = {
                         Column(horizontalAlignment = if (letraGrande()) Alignment.Start else Alignment.End) {
-                            Text(stringResource(R.string.tarjeta_mes, Money.format(CardInstallment.payment(total, plan.months, plan.rate))), style = StmType.cuerpoFuerte, color = t.texto)
+                            // «41,66 €/mes» es un importe suelto: los euros en negrita y «/mes» en normal.
+                            ImporteSuelto(ImporteEscrito.conPlantilla(stringResource(R.string.tarjeta_mes), Money.escrito(CardInstallment.payment(total, plan.months, plan.rate))), StmType.cuerpoFuerte, t.texto)
                             Text(if (quedan == 0) stringResource(R.string.tarjeta_pagada) else pluralStringResource(R.plurals.tarjeta_quedan_cuotas, quedan, quedan), style = StmType.detalle, color = t.texto2)
                         }
                     },
@@ -338,7 +340,7 @@ private fun PagaDesde(s: CreditCardSummary, saldo: Long?, finance: FinanceModel,
         } else {
             {
                 FilaDato(origen.name, stringResource(if (cargo > 0 && falta <= 0) R.string.tarjeta_hay_saldo else R.string.tarjeta_saldo_actual)) {
-                    CifraQueRueda(Money.format(saldo), StmType.cuerpoFuerte, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.pagaTarjeta(s.terms.accountId)))
+                    ImporteSuelto(Money.escrito(saldo), StmType.cuerpoFuerte, Stm.tokens.texto, Modifier.sitioDelDinero(Cifras.pagaTarjeta(s.terms.accountId)), rueda = true)
                 }
             }
         },

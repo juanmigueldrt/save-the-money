@@ -30,6 +30,7 @@ import com.savethemoney.android.data.CircleCadence
 import com.savethemoney.android.data.CircleContribution
 import com.savethemoney.android.data.CircleKind
 import com.savethemoney.android.data.CircleProgress
+import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.SavingsCircle
 import com.savethemoney.android.ui.Action
@@ -40,12 +41,15 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.cobraTurno
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.Snackbar
 import com.savethemoney.android.ui.components.StmCard
@@ -240,21 +244,10 @@ fun Pantalla54(nav: Nav, circleId: String) {
     }
 }
 
-/** Un dato a la izquierda y otro a la derecha o, con la letra grande, debajo. */
+/** Un dato a la izquierda y otro a la derecha o, si no cabe o con la letra grande, debajo ([AlLadoODebajo]). */
 @Composable
-private fun DosDatos(modifier: Modifier = Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) {
-    if (letraGrande()) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            uno(Modifier)
-            otro()
-        }
-    } else {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            uno(Modifier.weight(1f))
-            otro()
-        }
-    }
-}
+private fun DosDatos(modifier: Modifier = Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) =
+    AlLadoODebajo(modifier.fillMaxWidth(), hueco = 8.dp, nombre = { uno(Modifier) }, valor = otro)
 
 /** Bote común: lo puesto, lo que queda y el próximo aporte. */
 @Composable
@@ -262,11 +255,11 @@ private fun TuParte(p: CircleProgress, hoy: LocalDate, onAportar: () -> Unit) = 
     val t = Stm.tokens
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.juntas_tu_parte), Modifier.semantics { heading() }, style = StmType.cabecera, color = t.texto)
-        CifraQueRueda(Money.format(p.put), StmType.cifraGrande, t.texto, Modifier.sitioDelDinero(Cifras.parte(p.circle.id)), minimo = StmType.detalle.fontSize, maxLines = 1)
+        ImporteSuelto(Money.escrito(p.put), StmType.cifraGrande, t.texto, Modifier.sitioDelDinero(Cifras.parte(p.circle.id)), rueda = true)
         Progress(p.fraction, entrada = recuerdaEntrada("junta", cosa = p.circle.id), clave = "junta:${p.circle.id}")
         DosDatos(
             uno = { CifraQueRueda(if (p.isComplete) stringResource(R.string.juntas_ya_esta_todo) else stringResource(R.string.panel_te_quedan_cuanto, Money.format(p.remaining)), StmType.detalleFuerte, t.texto, it) },
-            otro = { Text(stringResource(R.string.metas_de, Money.format(p.target)), style = StmType.detalle, color = t.texto2) },
+            otro = { ImporteSuelto(ImporteEscrito.conPlantilla(stringResource(R.string.metas_de), Money.escrito(p.target)), StmType.detalle, t.texto2) },
         )
         if (!p.isComplete) {
             proximoAporte(p, hoy)?.let { Text(it, style = StmType.detalle, color = t.texto2) }
@@ -321,7 +314,7 @@ private fun TeTocaCobrar(p: CircleProgress, enabled: Boolean, onRecibido: () -> 
                 StmIcon(Iconos.handCoins, t.sobreLima, size = 20.dp)
                 Text(cuandoCobras(p), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = t.sobreLima)
             }
-            CifraQueRueda(Money.format(p.payout), StmType.cifraEnorme, t.sobreLima, Modifier.sitioDelDinero(Cifras.cobro(p.circle.id)), minimo = StmType.detalle.fontSize, maxLines = 1)
+            ImporteSuelto(Money.escrito(p.payout), StmType.cifraEnorme, t.sobreLima, Modifier.sitioDelDinero(Cifras.cobro(p.circle.id)), rueda = true)
             Text(stringResource(R.string.juntas_confirma), style = StmType.cuerpo, color = t.sobreLima)
             Boton(stringResource(R.string.juntas_ya_lo_he_recibido), onRecibido, Modifier.fillMaxWidth(), TipoBoton.Contraste, enabled = enabled)
         }
@@ -411,13 +404,11 @@ private fun TusCuentas(p: CircleProgress) = Lista(stringResource(R.string.juntas
 @Composable
 private fun TusAportes(aportes: List<CircleContribution>, junta: String, hoy: LocalDate, onClick: (CircleContribution) -> Unit) = Lista(stringResource(R.string.juntas_tus_aportes)) {
     FilasVivas(aportes, { it.id }, lista = "junta:$junta", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { aporte ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(Fechas.dia(aporte.day, hoy), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
-            Text(Money.format(aporte.amountMinor), style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-        }
+        AlLadoODebajo(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp), hueco = 8.dp,
+            nombre = { Text(Fechas.dia(aporte.day, hoy), style = StmType.cuerpo, color = Stm.tokens.texto) },
+            valor = { ImporteSuelto(Money.escrito(aporte.amountMinor), StmType.cuerpoFuerte, Stm.tokens.texto) },
+        )
     }
 }
 

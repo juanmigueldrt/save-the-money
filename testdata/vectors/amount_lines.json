@@ -1,0 +1,35 @@
+{
+  "description": "Renglones de un importe suelto que no cabe en una línea (ORC-530). Se corta solo en el primer espacio de un trozo «text» que va detrás de algún importe: lo que une los dos importes («de») empieza el renglón del segundo; lo que va pegado («/mes») sigue con el suyo; un importe solo o «de X» es un renglón. Los espacios entre la cifra y el símbolo son trozos «space», no «text», y no cortan. «pieces», como en amount_parts.json; «expected», el texto de cada renglón.",
+  "lines": [
+    {
+      "name": "X de Y",
+      "pieces": [["integer", "1"], ["group", "."], ["integer", "234"], ["decimal", ","], ["fraction", "56"], ["space", "\u00a0"], ["currency", "€"], ["text", " de "], ["integer", "1"], ["group", "."], ["integer", "500"], ["decimal", ","], ["fraction", "00"], ["space", "\u00a0"], ["currency", "€"]],
+      "expected": ["1.234,56\u00a0€", "de 1.500,00\u00a0€"]
+    },
+    {
+      "name": "X de Y, el primero sin símbolo",
+      "pieces": [["integer", "1"], ["group", "."], ["integer", "234"], ["decimal", ","], ["fraction", "56"], ["text", " de "], ["integer", "1"], ["group", "."], ["integer", "500"], ["decimal", ","], ["fraction", "00"], ["space", "\u00a0"], ["currency", "€"]],
+      "expected": ["1.234,56", "de 1.500,00\u00a0€"]
+    },
+    {
+      "name": "Texto delante: Te quedan X de Y",
+      "pieces": [["text", "Te quedan "], ["integer", "40"], ["space", "\u00a0"], ["currency", "€"], ["text", " de "], ["integer", "100"], ["space", "\u00a0"], ["currency", "€"]],
+      "expected": ["Te quedan 40\u00a0€", "de 100\u00a0€"]
+    },
+    {
+      "name": "X/mes no se parte",
+      "pieces": [["integer", "45"], ["decimal", ","], ["fraction", "00"], ["space", "\u00a0"], ["currency", "€"], ["text", "/mes"]],
+      "expected": ["45,00\u00a0€/mes"]
+    },
+    {
+      "name": "de X no se parte",
+      "pieces": [["text", "de "], ["integer", "1"], ["group", "."], ["integer", "500"], ["decimal", ","], ["fraction", "00"], ["space", "\u00a0"], ["currency", "€"]],
+      "expected": ["de 1.500,00\u00a0€"]
+    },
+    {
+      "name": "Un importe solo",
+      "pieces": [["sign", "−"], ["integer", "1"], ["group", "."], ["integer", "234"], ["group", "."], ["integer", "567"], ["decimal", ","], ["fraction", "89"], ["space", "\u00a0"], ["currency", "€"]],
+      "expected": ["−1.234.567,89\u00a0€"]
+    }
+  ]
+}

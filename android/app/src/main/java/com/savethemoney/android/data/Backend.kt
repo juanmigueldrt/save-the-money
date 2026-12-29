@@ -7,7 +7,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** Registro, sesión, perfil, hogares e invitaciones (AuthService + HouseholdService de iOS). */
-interface Backend {
+interface Backend : ColoresCuenta {
     suspend fun currentUserId(): String?
 
     /** Avisa cuando la sesión se pierde sin que la persona la cierre (p. ej. el servidor rechaza el refresco). */
@@ -106,6 +106,18 @@ class InMemoryBackend(private val now: () -> Instant = Instant::now) : Backend {
     private fun isMember(user: String, household: String) = memberships.any { it.userId == user && it.householdId == household }
 
     override suspend fun currentUserId() = currentUser
+
+    /** La pareja de colores de cada cuenta, como `profiles.color_pair`. */
+    private val parejas = mutableMapOf<String, String>()
+
+    override suspend fun leerPareja(): ParejaGuardada = ParejaGuardada.Valor(parejas[requireUser()] ?: "original")
+
+    // Como la restricción de la base: solo esos dos valores.
+    override suspend fun guardarPareja(clave: String) {
+        val usuario = requireUser()
+        if (clave !in setOf("original", "chicle")) throw AppError.InvalidInput("Algún dato no es válido. Revisa el formulario.")
+        parejas[usuario] = clave
+    }
 
     override suspend fun signUp(username: Username, password: String, displayName: String?): String {
         if (users.values.any { it.profile.username == username.value }) throw AppError.UsernameTaken

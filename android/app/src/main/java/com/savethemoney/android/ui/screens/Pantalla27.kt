@@ -2,7 +2,6 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +32,7 @@ import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaDato
 import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
@@ -95,7 +95,7 @@ fun Pantalla27(nav: Nav) {
                         Grupo(
                             stringResource(R.string.inversiones_recurrentes_este_mes),
                             *cargos.map { c ->
-                                @Composable { FilaDato(Fechas.dia(c.due, hoy), Money.format(c.plan.amountMinor), inv.holding(c.plan.holdingId)?.trimmedName) }
+                                @Composable { FilaDato(Fechas.dia(c.due, hoy), Money.escrito(c.plan.amountMinor), inv.holding(c.plan.holdingId)?.trimmedName) }
                             }.toTypedArray(),
                         )
                     }
@@ -112,7 +112,7 @@ private fun AlMes(inv: InvestmentModel) = StmCard {
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val en = pluralStringResource(R.plurals.inversiones_recurrentes_al_mes_en, activos, activos)
         Etiqueta(if (pausados > 0) stringResource(R.string.inversiones_recurrentes_y_en_pausa, en, pausados) else en)
-        Text(Money.format(inv.monthlyPlanned), style = StmType.cifraGrande, color = Stm.tokens.texto)
+        ImporteSuelto(Money.escrito(inv.monthlyPlanned), StmType.cifraGrande, Stm.tokens.texto)
     }
 }
 
@@ -149,7 +149,7 @@ private fun TarjetaPlan(plan: InvestmentPlan, inv: InvestmentModel, hoy: LocalDa
                 onChange = cambia,
             )
         },
-        { FilaDato(stringResource(R.string.form_plan_invertido_con_el_plan), Money.format(plan.invested(inv.trades, hoy))) },
+        { FilaDato(stringResource(R.string.form_plan_invertido_con_el_plan), Money.escrito(plan.invested(inv.trades, hoy))) },
         { FilaElegir(stringResource(R.string.form_plan_editar_plan)) { nav.go(Route.FormPlan(plan.id)) } },
     )
 }

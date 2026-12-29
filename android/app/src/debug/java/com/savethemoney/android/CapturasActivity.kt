@@ -49,7 +49,9 @@ import com.savethemoney.android.data.InvestmentKind
 import com.savethemoney.android.data.InvestmentPlan
 import com.savethemoney.android.data.InvestmentTrade
 import com.savethemoney.android.data.InviteCode
+import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementDraft
+import com.savethemoney.android.data.Orbita
 import com.savethemoney.android.data.RecurringKind
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.RespuestaHttp
@@ -62,8 +64,11 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.components.TeclaEscape
+import com.savethemoney.android.ui.parejaDe
 import com.savethemoney.android.ui.screens.SCREEN_COUNT
 import com.savethemoney.android.ui.screens.ScreenFor
+import com.savethemoney.android.ui.theme.Pareja
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmTheme
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +86,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Solo depuración: abre la pantalla N del diseño con datos de muestra, para tools/capturar.sh.
  * adb shell am start -n com.savethemoney.android/.CapturasActivity --ei pantalla 14
+ * Extras: --es pareja chicle (la otra pareja de colores) y --ez ocultos true (los importes ocultos).
  *
  * Usa su propia sesión en memoria, con fecha fija: nunca la del usuario, ni su bloqueo, su vista,
  * sus avisos o el aviso de modo demo. Las pantallas no saben que es una captura.
@@ -89,6 +95,7 @@ class CapturasActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        TeclaEscape.recoge(this)
         val pantalla = capturaPedida(BuildConfig.CAPTURAS, intent.getIntExtra("pantalla", 0))
         // Sin el gancho (-Pentrega), se cierra antes de leer nada más: ni la IA de mentira ni la clave.
         if (pantalla == null) {
@@ -97,6 +104,10 @@ class CapturasActivity : ComponentActivity() {
         }
         iaCapturas = intent.getStringExtra("ia")
         if (intent.getBooleanExtra("claveReal", false)) claveCapturas = ClaveIa.de(applicationContext)
+        // --es pareja chicle: la pantalla con esa pareja de colores (ORC-529), elegida como la elegiría Ana.
+        parejaCapturas = parejaDe(intent.getStringExtra("pareja"))
+        // --ez ocultos true: con los importes ocultos (ORC-531), como con «Ocultar importes» en Vista, que aquí no se lee.
+        Money.display = Money.Display(hidesAmounts = intent.getBooleanExtra("ocultos", false))
         setContent {
             val dark = isSystemInDarkTheme()
             SideEffect {
@@ -105,7 +116,7 @@ class CapturasActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            StmTheme(dark) {
+            StmTheme(dark, sesionCapturas.colores.pareja) {
                 CompositionLocalProvider(LocalSession provides sesionCapturas) { Capturas(pantalla) }
             }
         }
@@ -113,7 +124,8 @@ class CapturasActivity : ComponentActivity() {
 }
 
 /** Pantalla que pide el extra de capturas, o nulo si el gancho no va compilado (-Pentrega) o el número no existe. */
-internal fun capturaPedida(habilitado: Boolean, extra: Int): Int? = extra.takeIf { habilitado && (it in 1..SCREEN_COUNT || it == Route.ClaveIa.screen) }
+internal fun capturaPedida(habilitado: Boolean, extra: Int): Int? =
+    extra.takeIf { habilitado && (it in 1..SCREEN_COUNT || it in setOf(Route.ClaveIa.screen, Route.Apariencia.screen, Route.Colores.screen, Route.Pagos.screen)) }
 
 /** Día que muestra el diseño. */
 internal val CAPTURE_DAY: LocalDate = LocalDate.of(2026, 11, 5)
@@ -128,6 +140,9 @@ internal fun sesionDeMuestra() = Session(
 
 /** Con `--ez claveReal true`, la clave se guarda cifrada como en la app (para ver que se borra al salir). */
 private var claveCapturas: ClaveIa? = null
+
+/** La pareja de colores que pidió `--es pareja`. */
+private var parejaCapturas = Pareja.Original
 
 /** Girar recrea la actividad: lo de muestra se prepara una vez por proceso, como la sesión. */
 private var preparada = false
@@ -144,6 +159,7 @@ private fun Capturas(pantalla: Int) {
         preparada = true
         seedSample(session)
         session.start()
+        session.colores.elige(parejaCapturas)
         session.finance?.let { prepararIa(session, it, pantalla) }
         nav = Nav(session.finance?.let { prepararPantalla(it, pantalla) } ?: rutaSinArgumentos(pantalla))
     }
@@ -185,8 +201,33 @@ internal suspend fun prepararPantalla(finance: FinanceModel, pantalla: Int): Rou
         24 -> Route.FormMeta(finance.planning.goals.first { it.name == "Viaje a Lisboa" }.id)
         26 -> Route.Activo(finance.investments.holdings.first { it.name == "Fondo indexado mundial" }.id)
         32 -> Route.ImportarCsv()
+        43 -> {
+            pagosDeLaOrbita(finance)
+            Route.Pagos
+        }
         else -> rutaSinArgumentos(pantalla)
     }
+}
+
+/**
+ * Pagos (43) en «Próximos» (ORC-531): los casos de la Órbita en los 14 días desde [CAPTURE_DAY]. Uno vencido, dos para hoy,
+ * dos el mismo día, uno justo a 14 días y siete en el plazo, uno más de los que se dibujan. Solo para esta pantalla: las demás
+ * capturas no cambian.
+ */
+internal suspend fun pagosDeLaOrbita(finance: FinanceModel) {
+    val serie = RecurringSeries("", finance.household.id, "", amountMinor = 0, startsOn = "", remindDaysBefore = 2)
+    fun dia(dias: Long) = CAPTURE_DAY.plusDays(dias).toString()
+    listOf(
+        // Vencido: su día pasó y se pide desde antes, así que sigue por pagar.
+        serie.copy(name = "Comunidad", kind = RecurringKind.Essential, amountMinor = 5_500, startsOn = dia(-4), pendingFrom = dia(-30)),
+        serie.copy(name = "Seguro del coche", kind = RecurringKind.Essential, amountMinor = 32_400, startsOn = dia(0)),
+        serie.copy(name = "Teléfono", amountMinor = 2_990, startsOn = dia(0)),
+        serie.copy(name = "Música", amountMinor = 699, startsOn = dia(2)),
+        serie.copy(name = "Revista", amountMinor = 450, startsOn = dia(4)),
+        serie.copy(name = "Clases de inglés", amountMinor = 6_000, startsOn = dia(7)),
+        serie.copy(name = "Seguro del hogar", kind = RecurringKind.Essential, amountMinor = 18_750, startsOn = dia(7)),
+        serie.copy(name = "Préstamo", kind = RecurringKind.Essential, amountMinor = 27_300, startsOn = dia(Orbita.PLAZO.toLong())),
+    ).forEach { finance.planning.save(it) }
 }
 
 /** Las pantallas que se abren sin elegir nada antes. */

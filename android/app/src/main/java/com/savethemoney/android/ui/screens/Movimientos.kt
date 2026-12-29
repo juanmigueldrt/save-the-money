@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -52,27 +53,31 @@ import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.MismaPantallaSegura
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Btn
 import com.savethemoney.android.ui.components.BtnKind
+import com.savethemoney.android.ui.components.DesenfocaVentana
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Importe
+import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.MerchantLogo
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.fondoDeOtraVentana
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapToggle
 import com.savethemoney.android.ui.frases
 import com.savethemoney.android.ui.iconoCategoria
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.movimiento.CasillaRedonda
-import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.FilasVivas
 import com.savethemoney.android.ui.movimiento.LocalCierraCapa
 import com.savethemoney.android.ui.movimiento.SeAbreSi
@@ -134,14 +139,17 @@ internal fun ListaMovimientos(
     val t = Stm.tokens
     FilasVivas(MovementDay.group(items, finance.categories), { it.day }, lista = lista, hueco = 12.dp) { (dia, delDia, total) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                if (total != 0L) {
-                    // La primera fila de un día abre también su total: sale con su importe.
-                    val suyo = delDia.singleOrNull()?.let { Modifier.conSuDinero(Cifras.movimiento(it.id)) } ?: Modifier
-                    CifraQueRueda(Money.format(total, signed = true), StmType.detalle, t.texto2, suyo, clave = "$lista:$dia:total")
-                }
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, hueco = 8.dp,
+                nombre = { Text(Fechas.diaLargo(dia, finance.today()), style = StmType.cuerpoFuerte, color = t.texto) },
+                valor = {
+                    if (total != 0L) {
+                        // La primera fila de un día abre también su total: sale con su importe.
+                        val suyo = delDia.singleOrNull()?.let { Modifier.conSuDinero(Cifras.movimiento(it.id)) } ?: Modifier
+                        ImporteSuelto(Money.escrito(total, signed = true), StmType.detalle, t.texto2, suyo, clave = "$lista:$dia:total")
+                    }
+                },
+            )
             StmCard(padding = 0.dp) {
                 FilasVivas(delDia, { it.id }, lista = "$lista:$dia", separador = { LineaFila() }) { m ->
                     FilaMovimiento(m, finance, elegido = seleccion?.contains(m.id), onClick = { onClick(m) })
@@ -175,7 +183,7 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
             // Una transferencia no es gasto ni ingreso, y lo excluido no cuenta.
             Box(Modifier.sitioDelDinero(Cifras.movimiento(m.id)).seFunde(m.excluded)) {
                 if (m.excluded) {
-                    CifraQueRueda(Money.format(m.amountMinor, signed = true), StmType.cuerpoFuerte, t.texto2)
+                    ImporteSuelto(Money.escrito(m.amountMinor, signed = true), StmType.cuerpoFuerte, t.texto2, rueda = true)
                 } else {
                     Importe(m.amountMinor, neutro = m.transferId != null || (!m.isExpense && !Vista.ingresosEnVerde), rueda = true)
                 }
@@ -195,13 +203,16 @@ internal fun FilaMovimiento(m: Movement, finance: FinanceModel, detalle: String?
         Box(Modifier.seFunde(elegido == null)) {
             if (elegido == null) MerchantLogo(m.description, iconoCategoria(cat), t.relleno, t.texto, 44.dp) else MarcaElegido(elegido)
         }
-        Column(Modifier.weight(1f)) {
-            val lineas = if (grande) Int.MAX_VALUE else 1
-            Text(MovementText.display(m.description), style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis)
-            Text(partes.joinToString(" · "), style = StmType.detalle, color = t.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
-            if (grande) importe()
+        val nombre = @Composable { modifier: Modifier ->
+            Column(modifier) {
+                val lineas = if (grande) Int.MAX_VALUE else 1
+                Text(MovementText.display(m.description), style = StmType.cuerpoFuerte, color = t.texto, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+                Text(partes.joinToString(" · "), style = StmType.detalle, color = t.texto2, maxLines = lineas, overflow = TextOverflow.Ellipsis)
+                if (grande) importe()
+            }
         }
-        if (!grande) importe()
+        // Si el importe no cabe al lado del nombre, baja debajo: un importe no se parte ni encoge.
+        if (grande) nombre(Modifier.weight(1f)) else AlLadoODebajo(Modifier.weight(1f), nombre = { nombre(Modifier) }, valor = importe)
     }
 }
 
@@ -325,8 +336,11 @@ fun SelectorFecha(inicial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: ()
     val state = rememberDatePickerState(initialSelectedDateMillis = inicial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     // Bloqueada, el diálogo (otra ventana) no se pinta; la fecha elegida se conserva y vuelve al desbloquear.
     if (Bloqueo.app.bloqueada) return
+    // Es otra ventana: el desenfoque lo pone el sistema, si el fabricante lo deja (ORC-532).
+    val (fondo, cristal) = fondoDeOtraVentana()
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = fondo),
         confirmButton = {
             Btn(stringResource(R.string.comun_aceptar), {
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
@@ -334,7 +348,11 @@ fun SelectorFecha(inicial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: ()
             }, kind = BtnKind.Text)
         },
         dismissButton = { Btn(stringResource(R.string.comun_cancelar), onDismiss, kind = BtnKind.Text) },
-    ) { DatePicker(state) }
+    ) {
+        DesenfocaVentana(cristal, 24.dp)
+        MismaPantallaSegura()
+        DatePicker(state, colors = DatePickerDefaults.colors(containerColor = fondo))
+    }
 }
 
 /** Buscador: píldora con lupa, texto de ejemplo y, con algo escrito, la ✕ que lo borra. */

@@ -138,7 +138,7 @@ fun Pantalla42(nav: Nav, planId: String?) {
                     null,
                     { FilaDato(stringResource(R.string.activo_activo), nombreActivo) },
                     { FilaDato(stringResource(if (editando.isPaused) R.string.form_plan_estado else R.string.form_plan_proxima), estado) },
-                    { FilaDato(stringResource(R.string.form_plan_invertido_con_el_plan), Money.format(editando.invested(inv.trades, hoy))) },
+                    { FilaDato(stringResource(R.string.form_plan_invertido_con_el_plan), Money.escrito(editando.invested(inv.trades, hoy))) },
                     { FilaDato(stringResource(R.string.form_plan_rentabilidad_del_activo), ganancia?.let(InvestmentText::percent) ?: "—") },
                 )
             }
@@ -154,8 +154,8 @@ fun Pantalla42(nav: Nav, planId: String?) {
             borrador?.takeIf { it.issue == null }?.let { plan ->
                 Grupo(
                     stringResource(R.string.form_plan_si_se_cumple),
-                    { FilaDato(stringResource(R.string.form_plan_en_1_ano), Money.format(plan.projectedValue(12))) },
-                    { FilaDato(stringResource(R.string.form_plan_en_5_anos), Money.format(plan.projectedValue(60))) },
+                    { FilaDato(stringResource(R.string.form_plan_en_1_ano), Money.escrito(plan.projectedValue(12))) },
+                    { FilaDato(stringResource(R.string.form_plan_en_5_anos), Money.escrito(plan.projectedValue(60))) },
                 )
             }
             Ayuda(stringResource(R.string.form_plan_es_una_cuenta_con_lo_que_supones))

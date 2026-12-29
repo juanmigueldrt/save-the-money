@@ -26,7 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,8 +61,10 @@ import com.savethemoney.android.ui.Vista
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.Cristal
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia
@@ -80,6 +82,8 @@ import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
+import com.savethemoney.android.ui.components.TipoCristal
+import com.savethemoney.android.ui.components.TituloSinPartir
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.falta
 import com.savethemoney.android.ui.icons.Iconos
@@ -286,14 +290,15 @@ internal fun AvisoDeFallo(action: Action) =
 @Composable
 private fun CabeceraMovimientos(nav: Nav, puedeSeleccionar: Boolean, filtrando: Boolean, onOjo: () -> Unit, onSeleccionar: () -> Unit, onQuitarFiltros: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val boton = remember { FocusRequester() }
     CabeceraInterna(stringResource(R.string.movimientos_movimientos), if (nav.canGoBack) nav::back else null) {
         BotonIcono(
             if (Vista.incognito) Iconos.eyeOff else Iconos.eye, stringResource(if (Vista.incognito) R.string.comun_mostrar_importes else R.string.comun_ocultar_importes),
             onOjo, tipo = TipoBoton.Tarjeta,
         )
         Box {
-            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu), TipoBoton.Tarjeta)
-            Menu(menu, { menu = false }) {
+            BotonIcono(Iconos.ellipsis, stringResource(R.string.comun_mas_opciones), { menu = true }, Modifier.menuAbierto(menu, boton), TipoBoton.Tarjeta)
+            Menu(menu, { menu = false }, boton) {
                 OpcionMenu(Iconos.check, stringResource(R.string.movimientos_seleccionar), enabled = puedeSeleccionar) {
                     menu = false
                     onSeleccionar()
@@ -470,30 +475,34 @@ private fun CabeceraSeleccion(cuantos: Int, todos: Boolean, onCerrar: () -> Unit
 ) {
     val titulo = pluralStringResource(R.plurals.movimientos_seleccionados, cuantos, cuantos)
     BotonIcono(Iconos.x, stringResource(R.string.movimientos_terminar_seleccion), onCerrar, tipo = TipoBoton.Tarjeta)
-    Text(titulo, Modifier.weight(1f).anuncia(titulo).semantics { heading() }, style = StmType.encabezado, color = Stm.tokens.texto)
+    TituloSinPartir(titulo, StmType.encabezado, Stm.tokens.texto, Modifier.weight(1f), Modifier.anuncia(titulo).semantics { heading() })
     Boton(stringResource(if (todos) R.string.movimientos_ninguno else R.string.movimientos_todos), onTodos, tipo = TipoBoton.Texto)
 }
 
 /** Abajo, en modo «Seleccionar»: qué hacer con todos. */
 @Composable
 private fun BarraSeleccion(enabled: Boolean, onRevisado: () -> Unit, onEditar: () -> Unit, onBorrar: () -> Unit) {
+    Cristal(TipoCristal.Barra, Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth(), StmShapes.completo, sombra = 8.dp, colorSombra = Stm.tokens.sombraFuerte) {
+        BarraSeleccionBotones(enabled, onRevisado, onEditar, onBorrar)
+    }
+}
+
+@Composable
+private fun BarraSeleccionBotones(enabled: Boolean, onRevisado: () -> Unit, onEditar: () -> Unit, onBorrar: () -> Unit) {
     val t = Stm.tokens
-    Row(
-        Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth()
-            .shadow(8.dp, StmShapes.completo, ambientColor = t.sombraFuerte, spotColor = t.sombraFuerte).clip(StmShapes.completo).background(t.superficie).padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
+    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
         listOf(
             Triple(Iconos.check, R.string.movimientos_revisado, onRevisado),
             Triple(Iconos.pencil, R.string.comun_editar, onEditar),
             Triple(Iconos.trash2, R.string.comun_borrar, onBorrar),
         ).forEach { (icono, texto, onClick) ->
-            val color = if (icono == Iconos.trash2) t.error else t.texto
+            // Sobre el cristal, todo en `texto`: `error` no llega a 4,5 con una tarjeta de contraste debajo. La confirmación ya avisa.
             Column(
                 // Solo se apagan los botones: con la barra entera se vería la lista por debajo.
                 Modifier.weight(1f).heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.4f).tap(StmShapes.completo, enabled, onClick = onClick), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
-                StmIcon(icono, color, size = 20.dp)
-                Text(stringResource(texto), style = StmType.detalleFuerte, color = color, textAlign = TextAlign.Center)
+                StmIcon(icono, t.texto, size = 20.dp)
+                Text(stringResource(texto), style = StmType.detalleFuerte, color = t.texto, textAlign = TextAlign.Center)
             }
         }
     }

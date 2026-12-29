@@ -10,6 +10,7 @@ import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.MONTH_START_DAY_OWNER_ONLY
 import com.savethemoney.android.data.MovementDraft
+import com.savethemoney.android.data.ParejaGuardada
 import com.savethemoney.android.data.SignUpForm
 import com.savethemoney.android.data.Username
 import com.savethemoney.android.ui.movimiento.UltimoVisto
@@ -19,6 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -890,5 +892,22 @@ class SessionTest {
         session.start()
         assertFalse(session.isOpening)
         assertEquals(Session.State.SignedOut, session.state)
+    }
+
+    /** Los colores van por detrás (ORC-529): un servidor que no contesta por ellos no retrasa ni la entrada ni la recarga al volver. */
+    @Test
+    fun losColoresNoRetrasanLosDatos() = runBlocking {
+        val memory = InMemoryBackend()
+        memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+        memory.createHousehold("Casa de prueba")
+        val colgado = object : Backend by memory {
+            override suspend fun leerPareja() = CompletableDeferred<ParejaGuardada>().await()
+        }
+        val session = Session(colgado, InMemoryFinance(), isDemo = true)
+        withTimeout(5_000) {
+            session.start()
+            assertTrue(session.state is Session.State.Ready)
+            session.resume(now = 2 * Session.RESUME_INTERVAL_MS)
+        }
     }
 }

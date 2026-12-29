@@ -39,6 +39,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
+import com.savethemoney.android.ui.theme.numeros
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -142,7 +143,7 @@ private fun Dia(dia: LocalDate, marca: DayMark, alto: Dp, hoy: LocalDate, elegid
                 val vencido = marca == DayMark.Overdue && !elegido
                 Text(
                     if (vencido) "${dia.dayOfMonth}!" else "${dia.dayOfMonth}",
-                    style = ajustada(if (fuerte) StmType.detalleFuerte else StmType.detalle, if (vencido) 14.dp else 17.dp), color = color, maxLines = 1, softWrap = false,
+                    style = ajustada(if (fuerte) StmType.detalleFuerte else StmType.detalle, if (vencido) 14.dp else 17.dp).numeros, color = color, maxLines = 1, softWrap = false,
                 )
             }
             if (marca == DayMark.Other) {

@@ -1,0 +1,781 @@
+{
+  "_source": "Worked out by hand from GRAFICOS.md («Órbita · Pagos, tercera vista «Próximos»»), ORC-531. Integer cents. entries are what Pagos expects: amount with sign (negative is money going out); source is fijo (a recurring payment), tarjeta (a card charge with its statement open) or inversion (an investment plan contribution); paid and overdue as Pagos says. Left out: anything coming in, anything paid, and anything after today + 14 days. An overdue payment has no distance (days null): it goes first in the list, by day, and does not count in total, count or drawn. The rest go by day, then largest first, then by name; days = days from today (0 is today, 14 the last one in). drawn are the first six of those, the same and in the same order as the list. total adds all of them, drawn or not. Names are plain ASCII so both platforms sort them the same. later are what comes after the 14 days (recurring payments of the next due day, card charges and plan contributions); next is, only when nothing is due within the 14 days, the first of later that goes out, is not paid, comes after today + 14 and no later than today plus one year, in the same order as the list; null otherwise.",
+  "vectors": [
+    {
+      "name": "Como en el diseno",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Comunidad",
+          "amount": -5500,
+          "day": "2026-12-18",
+          "source": "fijo",
+          "overdue": true
+        },
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2026-12-23",
+          "source": "fijo"
+        },
+        {
+          "name": "Musica",
+          "amount": -699,
+          "day": "2026-12-28",
+          "source": "fijo"
+        },
+        {
+          "name": "Gimnasio",
+          "amount": -2499,
+          "day": "2026-12-30",
+          "source": "fijo"
+        },
+        {
+          "name": "Alquiler",
+          "amount": -64000,
+          "day": "2027-01-01",
+          "source": "fijo"
+        },
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2027-01-01",
+          "source": "tarjeta"
+        }
+      ],
+      "list": [
+        [
+          "Comunidad",
+          5500,
+          null
+        ],
+        [
+          "Luz",
+          6420,
+          2
+        ],
+        [
+          "Musica",
+          699,
+          7
+        ],
+        [
+          "Gimnasio",
+          2499,
+          9
+        ],
+        [
+          "Alquiler",
+          64000,
+          11
+        ],
+        [
+          "Tarjeta de diario",
+          28016,
+          11
+        ]
+      ],
+      "drawn": [
+        "Luz",
+        "Musica",
+        "Gimnasio",
+        "Alquiler",
+        "Tarjeta de diario"
+      ],
+      "total": 101634,
+      "count": 5,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Sin pagos",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Hoy esta en el centro: a 0 dias",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2026-12-21",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "Luz",
+          6420,
+          0
+        ]
+      ],
+      "drawn": [
+        "Luz"
+      ],
+      "total": 6420,
+      "count": 1,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "El dia 14 entra y el 15 no",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "A",
+          "amount": -100,
+          "day": "2027-01-04",
+          "source": "fijo"
+        },
+        {
+          "name": "B",
+          "amount": -200,
+          "day": "2027-01-05",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "A",
+          100,
+          14
+        ]
+      ],
+      "drawn": [
+        "A"
+      ],
+      "total": 100,
+      "count": 1,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Lo vencido va primero y no suma",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Luz",
+          "amount": -100,
+          "day": "2026-12-22",
+          "source": "fijo"
+        },
+        {
+          "name": "Comunidad",
+          "amount": -5000,
+          "day": "2026-12-20",
+          "source": "fijo",
+          "overdue": true
+        }
+      ],
+      "list": [
+        [
+          "Comunidad",
+          5000,
+          null
+        ],
+        [
+          "Luz",
+          100,
+          1
+        ]
+      ],
+      "drawn": [
+        "Luz"
+      ],
+      "total": 100,
+      "count": 1,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Vencido de hace un mes sigue en la lista",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Seguro",
+          "amount": -100,
+          "day": "2026-11-21",
+          "source": "fijo",
+          "overdue": true
+        }
+      ],
+      "list": [
+        [
+          "Seguro",
+          100,
+          null
+        ]
+      ],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Lo pagado y los ingresos no salen",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Pagado",
+          "amount": -1000,
+          "day": "2026-12-22",
+          "source": "fijo",
+          "paid": true
+        },
+        {
+          "name": "Nomina",
+          "amount": 200000,
+          "day": "2026-12-24",
+          "source": "fijo"
+        },
+        {
+          "name": "Devolucion",
+          "amount": 500,
+          "day": "2026-12-25",
+          "source": "tarjeta"
+        },
+        {
+          "name": "Agua",
+          "amount": -300,
+          "day": "2026-12-23",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "Agua",
+          300,
+          2
+        ]
+      ],
+      "drawn": [
+        "Agua"
+      ],
+      "total": 300,
+      "count": 1,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Mas de seis: se dibujan seis y se suman todos",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "P8",
+          "amount": -800,
+          "day": "2026-12-29",
+          "source": "fijo"
+        },
+        {
+          "name": "P7",
+          "amount": -700,
+          "day": "2026-12-28",
+          "source": "fijo"
+        },
+        {
+          "name": "P6",
+          "amount": -600,
+          "day": "2026-12-27",
+          "source": "fijo"
+        },
+        {
+          "name": "P5",
+          "amount": -500,
+          "day": "2026-12-26",
+          "source": "fijo"
+        },
+        {
+          "name": "P4",
+          "amount": -400,
+          "day": "2026-12-25",
+          "source": "fijo"
+        },
+        {
+          "name": "P3",
+          "amount": -300,
+          "day": "2026-12-24",
+          "source": "fijo"
+        },
+        {
+          "name": "P2",
+          "amount": -200,
+          "day": "2026-12-23",
+          "source": "fijo"
+        },
+        {
+          "name": "P1",
+          "amount": -100,
+          "day": "2026-12-22",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "P1",
+          100,
+          1
+        ],
+        [
+          "P2",
+          200,
+          2
+        ],
+        [
+          "P3",
+          300,
+          3
+        ],
+        [
+          "P4",
+          400,
+          4
+        ],
+        [
+          "P5",
+          500,
+          5
+        ],
+        [
+          "P6",
+          600,
+          6
+        ],
+        [
+          "P7",
+          700,
+          7
+        ],
+        [
+          "P8",
+          800,
+          8
+        ]
+      ],
+      "drawn": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6"
+      ],
+      "total": 3600,
+      "count": 8,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "El mismo dia: de mayor a menor y por nombre",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "B",
+          "amount": -500,
+          "day": "2026-12-22",
+          "source": "fijo"
+        },
+        {
+          "name": "A",
+          "amount": -500,
+          "day": "2026-12-22",
+          "source": "fijo"
+        },
+        {
+          "name": "C",
+          "amount": -900,
+          "day": "2026-12-22",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "C",
+          900,
+          1
+        ],
+        [
+          "A",
+          500,
+          1
+        ],
+        [
+          "B",
+          500,
+          1
+        ]
+      ],
+      "drawn": [
+        "C",
+        "A",
+        "B"
+      ],
+      "total": 1900,
+      "count": 3,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Tarjeta e inversion tambien suman",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2026-12-24",
+          "source": "tarjeta"
+        },
+        {
+          "name": "Plan indexado",
+          "amount": -10000,
+          "day": "2026-12-25",
+          "source": "inversion"
+        }
+      ],
+      "list": [
+        [
+          "Tarjeta de diario",
+          28016,
+          3
+        ],
+        [
+          "Plan indexado",
+          10000,
+          4
+        ]
+      ],
+      "drawn": [
+        "Tarjeta de diario",
+        "Plan indexado"
+      ],
+      "total": 38016,
+      "count": 2,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Importe enorme junto a uno diminuto",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Chicle",
+          "amount": -1,
+          "day": "2026-12-22",
+          "source": "fijo"
+        },
+        {
+          "name": "Casa",
+          "amount": -99999999999,
+          "day": "2026-12-23",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "Chicle",
+          1,
+          1
+        ],
+        [
+          "Casa",
+          99999999999,
+          2
+        ]
+      ],
+      "drawn": [
+        "Chicle",
+        "Casa"
+      ],
+      "total": 100000000000,
+      "count": 2,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Cambio de mes y de ano dentro del plazo",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2027-01-03",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "Luz",
+          6420,
+          13
+        ]
+      ],
+      "drawn": [
+        "Luz"
+      ],
+      "total": 6420,
+      "count": 1,
+      "empty": false,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Siguiente: una tarjeta antes que un pago fijo",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2027-01-23",
+          "source": "fijo"
+        },
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2027-01-20",
+          "source": "tarjeta"
+        }
+      ],
+      "next": [
+        "Tarjeta de diario",
+        28016,
+        "2027-01-20"
+      ]
+    },
+    {
+      "name": "Siguiente: una inversion antes que un pago fijo",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2027-01-23",
+          "source": "fijo"
+        },
+        {
+          "name": "Plan indexado",
+          "amount": -10000,
+          "day": "2027-01-10",
+          "source": "inversion"
+        }
+      ],
+      "next": [
+        "Plan indexado",
+        10000,
+        "2027-01-10"
+      ]
+    },
+    {
+      "name": "Siguiente: solo una tarjeta; un ingreso no cuenta",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Nomina",
+          "amount": 200000,
+          "day": "2027-01-05",
+          "source": "fijo"
+        },
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2027-02-01",
+          "source": "tarjeta"
+        }
+      ],
+      "next": [
+        "Tarjeta de diario",
+        28016,
+        "2027-02-01"
+      ]
+    },
+    {
+      "name": "Siguiente: solo una inversion",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Plan indexado",
+          "amount": -10000,
+          "day": "2027-03-05",
+          "source": "inversion"
+        }
+      ],
+      "next": [
+        "Plan indexado",
+        10000,
+        "2027-03-05"
+      ]
+    },
+    {
+      "name": "Siguiente: el mismo dia los dos, en el orden de la lista",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2027-01-20",
+          "source": "tarjeta"
+        },
+        {
+          "name": "Alquiler",
+          "amount": -64000,
+          "day": "2027-01-20",
+          "source": "fijo"
+        }
+      ],
+      "next": [
+        "Alquiler",
+        64000,
+        "2027-01-20"
+      ]
+    },
+    {
+      "name": "Siguiente: ninguno",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [],
+      "next": null
+    },
+    {
+      "name": "Siguiente: a mas de un ano no cuenta",
+      "today": "2026-12-21",
+      "entries": [],
+      "list": [],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Seguro",
+          "amount": -30000,
+          "day": "2027-12-22",
+          "source": "fijo"
+        }
+      ],
+      "next": null
+    },
+    {
+      "name": "Solo un vencido: no cuenta como pago en el plazo y hay siguiente",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Comunidad",
+          "amount": -5500,
+          "day": "2026-12-18",
+          "source": "fijo",
+          "overdue": true
+        }
+      ],
+      "list": [
+        [
+          "Comunidad",
+          5500,
+          null
+        ]
+      ],
+      "drawn": [],
+      "total": 0,
+      "count": 0,
+      "empty": true,
+      "later": [
+        {
+          "name": "Seguro",
+          "amount": -30000,
+          "day": "2027-01-20",
+          "source": "fijo"
+        }
+      ],
+      "next": [
+        "Seguro",
+        30000,
+        "2027-01-20"
+      ]
+    },
+    {
+      "name": "Con pagos en el plazo no hay siguiente",
+      "today": "2026-12-21",
+      "entries": [
+        {
+          "name": "Luz",
+          "amount": -6420,
+          "day": "2026-12-23",
+          "source": "fijo"
+        }
+      ],
+      "list": [
+        [
+          "Luz",
+          6420,
+          2
+        ]
+      ],
+      "drawn": [
+        "Luz"
+      ],
+      "total": 6420,
+      "count": 1,
+      "empty": false,
+      "later": [
+        {
+          "name": "Tarjeta de diario",
+          "amount": -28016,
+          "day": "2027-01-20",
+          "source": "tarjeta"
+        }
+      ],
+      "next": null
+    }
+  ]
+}
