@@ -39,6 +39,7 @@ struct PanelView: View {
 
     @Environment(DashboardModel.self) private var dashboards
     @Environment(BudgetModel.self) private var budgets
+    @Environment(FinanceModel.self) private var finance
     @Environment(TrackingModel.self) private var tracking
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sheet: Sheet?
@@ -126,7 +127,9 @@ struct PanelView: View {
     private var content: some View {
         HStack(spacing: 0) {
             scroll
-            if dashboards.isEditing { WidgetLibrary(added: Set(visible.compactMap(\.known)), add: add) }
+            if dashboards.isEditing {
+                WidgetLibrary(added: Set(visible.compactMap(\.known)), add: add).transition(.swapsInPlace(reduceMotion: reduceMotion))
+            }
         }
         .toolbar { PanelToolbar(sheet: $sheet, addingMovement: $addingMovement) }
         .panelWindowTitle(dashboards.current.name)
@@ -136,10 +139,15 @@ struct PanelView: View {
         scroll
             .refreshable { await reload() }
             .safeAreaInset(edge: .top, spacing: 0) {
-                PanelHeader(sheet: $sheet).background(Palette.fondo)
+                ZStack {
+                    PanelHeader(sheet: $sheet).id(phase).transition(.swapsInPlace(reduceMotion: reduceMotion))
+                }
+                .background(Palette.fondo)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if dashboards.isEditing { PanelEditBar { sheet = .add }.background(Palette.fondo) }
+                if dashboards.isEditing {
+                    PanelEditBar { sheet = .add }.background(Palette.fondo).transition(.swapsInPlace(reduceMotion: reduceMotion))
+                }
             }
             // Solo sale en el botón «Atrás» de lo que se abre.
             .navigationTitle(dashboards.current.name)
@@ -150,26 +158,48 @@ struct PanelView: View {
     private var scroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.s12) {
-                    if dashboards.isEditing {
-                        hint
-                    } else {
-                        PanelNotices(isWorking: isWorking, reload: retry) { work { await dashboards.retry() } }
+                // Editar el panel (A15) y cambiar de panel (A4): el nuevo se funde con el viejo, cada uno en su sitio. Nada se
+                // anima en el contenedor, así que ninguna tarjeta se desliza aunque la pista de edición no mida lo que los avisos.
+                ZStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: Spacing.s12) {
+                        if dashboards.isEditing {
+                            hint
+                        } else {
+                            PanelNotices(isWorking: isWorking, reload: retry) { work { await dashboards.retry() } }
+                        }
+                        if visible.isEmpty, !dashboards.isEditing {
+                            EmptyPanel(add: startAdding, useTemplate: fillFromTemplate)
+                        } else {
+                            grid
+                        }
                     }
-                    if visible.isEmpty, !dashboards.isEditing {
-                        EmptyPanel(add: startAdding, useTemplate: fillFromTemplate)
-                    } else {
-                        grid
-                    }
+                    .pageLayout()
+                    // Un aviso abre su hueco arriba y lo de abajo se aparta; al volver la conexión, se cierra (A25). Sin movimiento,
+                    // el hueco se abre de golpe y el aviso solo se funde.
+                    .animation(Motion.recorrido(Motion.reacomodo, reduceMotion: reduceMotion), value: noticeKey)
+                    .id(phase)
+                    .transition(.swapsInPlace(reduceMotion: reduceMotion))
                 }
-                .pageLayout()
             }
             .background(Palette.fondo)
             .onChange(of: added) { _, id in
                 guard let id else { return }
-                withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(id, anchor: .bottom) }
+                // El panel baja a enseñarla (A18). La luz lima ya se ha apagado cuando se olvida.
+                withAnimation(Motion.recorrido(Motion.reacomodo, reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .bottom) }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if added == id { added = nil }
+                }
             }
         }
+    }
+
+    /// El panel que se ve y si se edita: al cambiar, lo de antes se funde con lo nuevo.
+    private var phase: [AnyHashable] { [dashboards.current.id, dashboards.isEditing] }
+
+    /// Lo que decide qué avisos salen arriba.
+    private var noticeKey: [String?] {
+        [finance.loadError, dashboards.status == .failed ? dashboards.loadError : nil, dashboards.unsaved?.reason]
     }
 
     private var hint: some View {
@@ -218,6 +248,8 @@ struct PanelView: View {
         let context = CardContext(size: widget.size, tone: tone, isFree: isFree, isEditing: isEditing, isLifted: isLifted,
                                   open: { open(kind, widget.size) }, controls: AnyView(controls))
         return PanelCard(kind: kind, context: context, isLoadingPanels: dashboards.status == .loading, retry: retry)
+            // La que se acaba de añadir lleva la luz lima (A18).
+            .limeGlow(widget.id == added ? added : nil, onTop: true)
             .modifier(WidgetAccess(actions: actions, isEditing: isEditing, isLifted: isLifted, canEdit: dashboards.canEdit,
                                     focused: $focused, open: context.open, openOptions: openOptions))
     }
@@ -260,7 +292,7 @@ struct PanelView: View {
     private func edit(_ change: () -> Void) {
         let wasEditing = dashboards.isEditing
         var changed: UUID?
-        withAnimation(reduceMotion ? nil : .panelReflow) {
+        withAnimation(reduceMotion ? nil : Motion.reacomodo) {
             dashboards.startEditing()
             change()
             // En la misma pasada, para que no llegue a verse el modo edición.
@@ -297,10 +329,8 @@ struct PanelView: View {
     private func add(_ kind: WidgetKind, at index: Int?) {
         // Si la app pasó a segundo plano con la hoja abierta, la edición ya se guardó: se sigue.
         dashboards.startEditing()
-        withAnimation(reduceMotion ? nil : .panelReflow) {
-            if !dashboards.add(kind, at: index) { dashboards.notice = Dashboard.Issue.tooManyWidgets.text }
-        }
-        if index == nil { added = visible.last?.id }
+        let card = withAnimation(reduceMotion ? nil : Motion.reacomodo) { dashboards.addCard(kind, at: index) }
+        if let card { added = card }
     }
 
     private func startAdding() {

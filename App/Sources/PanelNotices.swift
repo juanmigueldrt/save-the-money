@@ -66,6 +66,7 @@ private struct Notice: View {
     let isWorking: Bool
     var hasBorder = true
     let perform: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.interior, style: .continuous)
@@ -78,6 +79,7 @@ private struct Notice: View {
         .foregroundStyle(Palette.texto)
         .padding(.leading, Spacing.s16)
         .frame(minHeight: ControlSize.hitTarget)
+        .transition(.opensGap(reduceMotion: reduceMotion))
         .background(Palette.superficie, in: shape)
         .overlay { if hasBorder { shape.strokeBorder(Palette.bordeControl, lineWidth: 1) } }
         .accessibilityElement(children: .contain)

@@ -262,7 +262,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if !dashboards.isEditing {
-                TabBar(selection: selection, hasPending: !planning.pending.isEmpty, select: select, add: { adding = .menu })
+                TabBar(selection: selection, hasPending: !planning.pending.isEmpty, isAdding: adding != nil, select: select, add: { adding = .menu })
                     // Al escribir se queda detrás del teclado, como la del sistema.
                     .ignoresSafeArea(.keyboard, edges: .bottom)
             }
