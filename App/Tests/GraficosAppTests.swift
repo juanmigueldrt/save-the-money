@@ -123,14 +123,14 @@ final class GraficosAppTests: XCTestCase {
 
     // MARK: Puedes gastar hoy
 
-    /// Noviembre con 2.000 € previstos y 400 € gastados, a día 10, con el reparto `template`.
-    private func insights(_ template: BudgetTemplate, day: Int = 10) -> PeriodInsights {
+    /// Noviembre con 2.000 € previstos y 400 € gastados (o `spent`), a día 10, con el reparto `template`.
+    private func insights(_ template: BudgetTemplate, day: Int = 10, spent: Int = 40_000) -> PeriodInsights {
         let home = UUID()
         let food = BudgetCategory(householdId: home, name: "Comida", kind: .expense, budgetGroup: .needs)
         let period = BudgetPeriod(start: CalendarDay(year: 2026, month: 11, day: 1)!, end: CalendarDay(year: 2026, month: 11, day: 30)!)
         let budget = Budget(householdId: home, period: period, expectedIncome: Money(minor: 200_000), template: template)
         let spend = Movement(householdId: home, accountId: UUID(), categoryId: food.id, bookedOn: CalendarDay(year: 2026, month: 11, day: 3)!,
-                             amount: Money(minor: -40_000), description: "GASTO")
+                             amount: Money(minor: -spent), description: "GASTO")
         let report = BudgetReport(budget: budget, period: period, categories: [food], movements: [spend])
         return PeriodInsights(report: report, budget: budget, today: CalendarDay(year: 2026, month: 11, day: day)!)
     }
@@ -152,10 +152,22 @@ final class GraficosAppTests: XCTestCase {
         XCTAssertEqual(plain(SpendTodayCard.detail(insights(flexible, day: 30))), "Te quedan 1.600,00 €. Falta 1 día para cobrar.")
         XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, day: 30))),
                        "Para gastar te quedan 1.200,00 €, sin tocar el ahorro. Falta 1 día para cobrar.")
-        XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 10, wants: 0, savings: 90), day: 30))),
-                       "Te has pasado 200,00 €. Falta 1 día para cobrar.")
-        XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 10, wants: 0, savings: 90)))),
-                       "Te has pasado 200,00 €. Faltan 21 días para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, day: 30, spent: 250_000))),
+                       "Te has pasado 900,00 €. Falta 1 día para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, spent: 250_000))),
+                       "Te has pasado 900,00 €. Faltan 21 días para cobrar.")
+    }
+
+    /// Pasado de lo del reparto, pero aún con «Te queda» en la Escalera: lo que falta sale del ahorro (decisión del dueño, 29-dic).
+    func testPuedesGastarHoyDiceYaEstasUsandoElAhorro() {
+        let savingMost = BudgetTemplate(needs: 10, wants: 0, savings: 90)
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(savingMost, day: 5, spent: 30_014))),
+                       "Te has pasado 100,14 € y ya estás usando el ahorro. Faltan 26 días para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(savingMost, day: 30, spent: 30_014))),
+                       "Te has pasado 100,14 € y ya estás usando el ahorro. Falta 1 día para cobrar.")
+        Money.display = MoneyDisplayOptions(hidesAmounts: true)
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(savingMost, day: 30, spent: 30_014))),
+                       "Te has pasado •••• € y ya estás usando el ahorro. Falta 1 día para cobrar.", "con el importe oculto, entera")
     }
 
     #if canImport(UIKit)
