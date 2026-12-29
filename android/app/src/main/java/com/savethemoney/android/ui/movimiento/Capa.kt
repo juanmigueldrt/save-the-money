@@ -42,7 +42,12 @@ class Capa internal constructor(
     private val vista = Animatable(0f)
     private var alto by mutableIntStateOf(0)
     private var bajada by mutableFloatStateOf(0f)
+    // Lo cuenta [Capas.yendose] mientras sale.
     private var saliendo = false
+        set(valor) {
+            if (field != valor) Capas.yendose += if (valor) 1 else -1
+            field = valor
+        }
 
     /** Lo que se ve del velo: también se aclara al bajar la hoja con el dedo. */
     val velo: Float get() = vista.value.coerceIn(0f, 1f) * if (alto > 0) 1f - 0.8f * (bajada / alto).coerceIn(0f, 1f) else 1f
@@ -65,6 +70,11 @@ class Capa internal constructor(
             sinGuardar?.vuelve(this@Capa)
             entra()
         }
+    }
+
+    /** Al quitarla de la pantalla a medio salir, deja de contar como que se va. */
+    internal fun quitada() {
+        saliendo = false
     }
 
     /** La hoja sube desde abajo. Sin movimiento, se funde en su sitio. */
@@ -110,7 +120,10 @@ internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Floa
     LaunchedEffect(capa) { capa.entra() }
     DisposableEffect(capa) {
         Capas.abiertas++
-        onDispose { Capas.abiertas-- }
+        onDispose {
+            Capas.abiertas--
+            capa.quitada()
+        }
     }
     return capa
 }
@@ -118,6 +131,9 @@ internal fun recuerdaCapa(alCerrar: () -> Unit, salida: FiniteAnimationSpec<Floa
 /** Cuántas hojas y diálogos hay abiertos, contando los que se están yendo. Lo mira el menú para saber si una opción abrió algo. */
 internal object Capas {
     var abiertas by mutableIntStateOf(0)
+
+    /** Cuántas se están yendo. Mientras alguna se va, Escape no hace Atrás. */
+    var yendose by mutableIntStateOf(0)
 }
 
 /**

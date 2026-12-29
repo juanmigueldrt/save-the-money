@@ -17,6 +17,14 @@ class EscapeConAlgoEncimaTest {
         assertEquals(Escape.Atras, escapeConAlgoEncima(esEscape = true, alSoltar = true, menu = false, capa = true))
     }
 
+    /** Escape dos veces seguidas: el segundo llega mientras lo de encima se va. Se traga entero, sin Atrás para la pantalla de debajo. */
+    @Test
+    fun mientrasAlgoSeVaSoloSeConsume() {
+        assertEquals(Escape.Traga, escapeConAlgoEncima(esEscape = true, alSoltar = false, menu = true, capa = false, yendose = true))
+        assertEquals(Escape.Traga, escapeConAlgoEncima(esEscape = true, alSoltar = true, menu = true, capa = false, yendose = true))
+        assertEquals(Escape.Traga, escapeConAlgoEncima(esEscape = true, alSoltar = true, menu = false, capa = true, yendose = true))
+    }
+
     @Test
     fun sinNadaEncimaOConOtraTeclaSigueSuCamino() {
         assertEquals(Escape.Pasa, escapeConAlgoEncima(esEscape = true, alSoltar = false, menu = false, capa = false))

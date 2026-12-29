@@ -430,7 +430,7 @@ fun Menu(
     val foco = remember { FocusRequester() }
     val nombre = rememberUpdatedState(titulo)
     val puestoAqui = remember {
-        MenuPuesto({ ancla }, sobreCristal, { cierra.value() }) { encima ->
+        MenuPuesto({ ancla }, sobreCristal, { cierra.value() }, { abierto.value }) { encima ->
             CuerpoMenu(tinta::value, escala::value, abierto.value, foco, nombre.value, encima, actual.value)
         }
     }
