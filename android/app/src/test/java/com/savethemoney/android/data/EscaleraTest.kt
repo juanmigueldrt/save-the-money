@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -101,8 +102,70 @@ class EscaleraTest {
         assertEquals(dibujo.piezas[dibujo.piezas.size - 2].fin, ultima.arriba, 1e-9)
         assertEquals(dibujo.base, ultima.arriba + ultima.altura, 1e-9)
         // Con barras estrechas las cifras vecinas no se pisan.
-        dibujo.piezas.zipWithNext().forEach { (a, b) -> assertTrue(Math.abs(a.cifra - b.cifra) >= 16 - 1e-9 || a.cifra < b.cifra) }
+        sinPisar("diseño", dibujo)
     }
+
+    /** Ninguna cifra pisa una barra ni otra cifra, todas están enteras dentro del dibujo y la barra más alta tiene sitio arriba. */
+    private fun sinPisar(caso: String, d: EscaleraDibujo) {
+        fun seCruzan(a1: Double, a2: Double, b1: Double, b2: Double) = minOf(a2, b2) - maxOf(a1, b1) > 1e-6
+        val h = d.altoCifra
+        d.piezas.forEachIndexed { i, p ->
+            val w = d.anchosCifra[i]
+            val izq = p.cifraX - w / 2
+            if (w < d.ancho) assertTrue("$caso: la cifra $i se sale por los lados", izq >= -1e-6 && izq + w <= d.ancho + 1e-6)
+            assertTrue("$caso: la cifra $i se sale por arriba (${p.cifra})", p.cifra >= -1e-6)
+            d.piezas.forEachIndexed { j, b ->
+                val pisa = seCruzan(izq, izq + w, b.x - d.anchoBarra / 2, b.x + d.anchoBarra / 2) && seCruzan(p.cifra, p.cifra + h, b.arriba, b.arriba + b.pintada)
+                assertFalse("$caso: la cifra $i pisa la barra $j", pisa)
+                if (j != i) {
+                    val o = b.cifraX - d.anchosCifra[j] / 2
+                    assertFalse("$caso: la cifra $i pisa la cifra $j", seCruzan(izq, izq + w, o, o + d.anchosCifra[j]) && seCruzan(p.cifra, p.cifra + h, b.cifra, b.cifra + h))
+                }
+            }
+        }
+        assertTrue("$caso: la barra más alta sin sitio arriba", d.piezas.minOf { it.arriba } >= -1e-6)
+    }
+
+    @Test
+    fun vectoresDeLasCifras() {
+        val cifras = archivo("escalera.json")["cifras"]!!["casos"]!!.jsonArray
+        assertFalse(cifras.isEmpty())
+        for (c in cifras) {
+            val nombre = c.str("name")
+            val gastos = c["gastos"]!!.jsonArray.map { g -> g.jsonArray[0].jsonPrimitive.content.let { Rio.Gasto(it, it, g.jsonArray[1].jsonPrimitive.long) } }
+            val escalera = Escalera(c.long("ingresos"), gastos, gastos.sumOf { it.importe })
+            val anchos = c["anchosCifra"]!!.jsonArray.map { it.jsonPrimitive.double }
+            assertEquals(nombre, escalera.barras.size, anchos.size)
+            val d = EscaleraDibujo(escalera, c["ancho"]!!.jsonPrimitive.double, c["alto"]!!.jsonPrimitive.double, false, anchos, c["altoCifra"]!!.jsonPrimitive.double)
+            val esperado = c["esperado"]!!
+            assertEquals(nombre, esperado["arribaLibre"]!!.jsonPrimitive.double, d.arribaLibre, .01)
+            esperado["cifras"]!!.jsonArray.forEachIndexed { i, xy ->
+                assertEquals("$nombre, x de $i", xy.jsonArray[0].jsonPrimitive.double, d.piezas[i].cifraX, .01)
+                assertEquals("$nombre, y de $i", xy.jsonArray[1].jsonPrimitive.double, d.piezas[i].cifra, .01)
+            }
+            sinPisar(nombre, d)
+        }
+    }
+
+    @Test
+    fun barridoDeCifras() {
+        // Muchas escaleras al azar (siempre las mismas) en anchos de 247 a 536, con cifras de 7 dp por carácter y de 16 a 22 de alto.
+        val azar = java.util.Random(531)
+        repeat(20_000) { n ->
+            val ingresos = (1 + azar.nextInt(9)) * 10L.pow(2 + azar.nextInt(8)) + azar.nextInt(100_000)
+            val gastos = List(1 + azar.nextInt(6)) { i ->
+                val importe = (ingresos * azar.nextDouble() * (if (azar.nextInt(5) == 0) 0.05 else 0.6)).toLong() * (if (azar.nextInt(8) == 0) -1 else 1)
+                Rio.Gasto("g$i", "Gasto $i", importe)
+            }
+            val escalera = Escalera(ingresos, gastos, gastos.sumOf { it.importe })
+            val ancho = listOf(247.0, 296.0, 348.0, 536.0)[azar.nextInt(4)] + azar.nextInt(20)
+            val anchos = escalera.barras.map { 7.0 * Money.format(Math.abs(it.importe)).length + 1 }
+            val d = EscaleraDibujo(escalera, ancho, 252.0, false, anchos, 16.0 + azar.nextInt(7))
+            sinPisar("caso $n", d)
+        }
+    }
+
+    private fun Long.pow(e: Int): Long = (1..e).fold(1L) { a, _ -> a * this }
 
     @Test
     fun siFaltaLaUltimaBajaDeCero() {
