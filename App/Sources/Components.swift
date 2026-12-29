@@ -23,7 +23,22 @@ struct Logotipo: View {
 /// más larga; si no, uno debajo del otro con todo el ancho. Así ninguna palabra se parte. La palabra más larga la mide un
 /// `WholeWordsText` en la etiqueta, que con ancho cero da su ancho (con el margen del botón, si lo tiene). Con uno solo, todo el
 /// ancho.
-struct ButtonPair: Layout {
+struct ButtonPair<Content: View>: View {
+    var spacing: CGFloat = Spacing.s8
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ButtonPairLayout(spacing: spacing) { content }.environment(\.fillsPairHeight, true)
+    }
+}
+
+extension EnvironmentValues {
+    /// Dentro de `ButtonPair`: el botón llena el alto que le dan, para que a la par los dos midan lo que el más alto.
+    @Entry var fillsPairHeight = false
+}
+
+/// Lo que coloca `ButtonPair`. Sus botones necesitan `fillsPairHeight` para tener los dos el mismo alto.
+struct ButtonPairLayout: Layout {
     var spacing: CGFloat = Spacing.s8
 
     /// Si los botones caben a la par en `width`: la palabra más larga de cada uno (`words`) cabe en su mitad.
@@ -58,9 +73,11 @@ struct ButtonPair: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let side = isSideBySide(bounds.width, subviews)
         let width = slot(bounds.width, subviews.count, side: side) ?? bounds.width
+        // A la par, los dos con el alto del más alto.
+        let tallest = side ? subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() : nil
         var point = bounds.origin
         for subview in subviews {
-            let proposal = ProposedViewSize(width: width, height: nil)
+            let proposal = ProposedViewSize(width: width, height: tallest)
             let size = subview.sizeThatFits(proposal)
             if side {
                 subview.place(at: CGPoint(x: point.x, y: bounds.midY), anchor: .leading, proposal: proposal)
@@ -77,13 +94,14 @@ struct ButtonPair: Layout {
 /// (blanco). Sin sombra en reposo.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fillsPairHeight) private var fillsHeight
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(TextStyle.cuerpoFuerte.font)
             .foregroundStyle(Palette.sobreAcento)
-            .frame(maxWidth: .infinity, minHeight: ControlSize.large)
+            .frame(maxWidth: .infinity, minHeight: ControlSize.large, maxHeight: fillsHeight ? .infinity : nil)
             .background(configuration.isPressed ? Palette.acentoFuerte : Palette.acento, in: Capsule())
             // Desactivado: todo al 40 %.
             .opacity(isEnabled ? 1 : 0.4)
@@ -96,6 +114,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isDestructive = false
+    @Environment(\.fillsPairHeight) private var fillsHeight
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.strongFill) private var strongFill
 
@@ -111,7 +130,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(TextStyle.cuerpoFuerte.font)
             .foregroundStyle(isDestructive ? Palette.error : Palette.texto)
-            .frame(maxWidth: .infinity, minHeight: ControlSize.large)
+            .frame(maxWidth: .infinity, minHeight: ControlSize.large, maxHeight: fillsHeight ? .infinity : nil)
             .background(look.fill, in: Capsule())
             .opacity(isEnabled ? look.opacity : 0.4)
             .contentShape(Capsule())
@@ -146,6 +165,7 @@ struct PillButtonStyle: ButtonStyle {
     var glass: Color?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.strongFill) private var strongFill
+    @Environment(\.fillsPairHeight) private var fillsHeight
 
     static var accent: PillButtonStyle { PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento) }
     static let secondary = PillButtonStyle(fill: Palette.relleno, foreground: Palette.texto)
@@ -156,7 +176,7 @@ struct PillButtonStyle: ButtonStyle {
             .font(TextStyle.detalleFuerte.font)
             .foregroundStyle(foreground)
             .padding(.horizontal, Spacing.s16)
-            .frame(minHeight: minHeight)
+            .frame(minHeight: minHeight, maxHeight: fillsHeight ? .infinity : nil)
             .modifier(PillFill(fill: fill == Palette.relleno ? Palette.relleno(strong: strongFill) : fill, glass: glass))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())

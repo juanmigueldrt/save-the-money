@@ -61,7 +61,7 @@ struct LoanRow: View {
         #if os(macOS)
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
         #else
-        let layout = AnyLayout(ButtonPair())
+        let layout = AnyLayout(ButtonPairLayout())
         #endif
         return layout {
             Button { actions.toggle(loan) } label: { wide(loan.settleTitle) }
@@ -71,6 +71,8 @@ struct LoanRow: View {
         }
         #if os(macOS)
         .padding(.leading, Self.avatarSide + Spacing.s12)
+        #else
+        .environment(\.fillsPairHeight, true)
         #endif
     }
 

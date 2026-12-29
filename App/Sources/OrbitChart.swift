@@ -143,7 +143,8 @@ struct PaymentOrbitChart: View {
             .accessibilityLabel(speech)
             let drawn = orbit.drawn
             let chosen = touch.chosen.flatMap { drawn.indices.contains($0) ? drawn[$0] : nil }
-            ChartFooter(name: chosen?.name, amount: chosen.map(Self.amount), hint: String(localized: "Toca un pago para ver su importe"))
+            ChartFooter(name: chosen?.name, amount: chosen.map(Self.amount), hint: String(localized: "Toca un pago para ver su importe"),
+                        all: drawn.map { ($0.name, Self.amount($0)) })
         }
     }
 
