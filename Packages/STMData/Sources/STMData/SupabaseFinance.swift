@@ -345,6 +345,29 @@ extension SupabaseBackend: FinanceService {
         }
     }
 
+    public func deleteMovement(_ movementId: UUID, version: String) async throws {
+        try await deleteUnchanged("transactions", id: movementId, version: version)
+    }
+
+    /// Borra la fila `id` de `table` solo si sigue en la versión `version`, y pide las borradas. Si no vuelve ninguna, se lee:
+    /// si ya no está, está deshecho; si está, ha cambiado (docs/decisiones/deshacer.md, regla 3).
+    func deleteUnchanged(_ table: String, id: UUID, version: String) async throws {
+        let deleted: [IdRow] = try await mapped {
+            try await client.from(table)
+                .delete()
+                .eq("id", value: id.uuidString)
+                .eq("updated_at", value: version)
+                .select("id")
+                .execute()
+                .value
+        }
+        guard deleted.isEmpty else { return }
+        let left: [IdRow] = try await mapped {
+            try await client.from(table).select("id").eq("id", value: id.uuidString).execute().value
+        }
+        if !left.isEmpty { throw AppError.movementChanged }
+    }
+
     /// `delete_transfer` borra las dos patas en una sola transacción, o ninguna (STM07).
     public func deleteTransfer(_ transferId: UUID) async throws {
         try await mapped {

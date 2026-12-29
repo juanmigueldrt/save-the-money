@@ -356,6 +356,15 @@ extension InMemoryBackend: FinanceService {
         }
     }
 
+    public func deleteMovement(_ movementId: UUID, version: String) async throws {
+        guard let movement = financeMovements.first(where: { $0.id == movementId }) else { return }
+        let user = try requireMember(of: movement.householdId)
+        // Como el RLS: lo de otra persona no se ve, así que no se toca.
+        guard isMine(movementId, in: movement.householdId, user: user) else { return }
+        guard movement.updatedAt == version else { throw AppError.movementChanged }
+        try await deleteMovement(movementId)
+    }
+
     public func deleteTransfer(_ transferId: UUID) async throws {
         let user = try requireUser()
         let legs = Set(financeMovements.filter { $0.transferId == transferId }.map(\.id))

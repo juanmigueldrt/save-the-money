@@ -181,6 +181,10 @@ public protocol FinanceService: Sendable {
     /// misma transacción); la salida tiene que seguir siendo negativa y la entrada positiva.
     func updateMovement(_ movement: Movement) async throws -> Movement
     func deleteMovement(_ movementId: UUID) async throws
+    /// «Deshacer» de un movimiento recién apuntado (docs/decisiones/deshacer.md, regla 3): lo borra solo si sigue en la
+    /// versión `version`, en la misma sentencia. Si ya no está, no hace nada: está deshecho. Si es otra versión, no borra
+    /// nada y falla con `AppError.movementChanged`. El cargo de un pago fijo emparejado vuelve a «por pagar» con él.
+    func deleteMovement(_ movementId: UUID, version: String) async throws
     /// Borra las dos patas de una transferencia (`Movement.transferId`) en una sola llamada, o ninguna.
     /// Si la otra pata ya no existe borra la que queda; si ya no queda ninguna no hace nada.
     func deleteTransfer(_ transferId: UUID) async throws
