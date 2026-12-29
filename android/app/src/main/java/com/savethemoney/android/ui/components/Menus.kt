@@ -125,15 +125,28 @@ object TeclaEscape {
 
     /** Que [actividad] pase Escape aquí antes que a su ventana. */
     fun recoge(actividad: android.app.Activity) {
-        val original = actividad.window.callback
-        actividad.window.callback = object : android.view.Window.Callback by original {
-            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = atiende(event) || original.dispatchKeyEvent(event)
-        }
+        actividad.window.callback = VentanaConEscape(actividad.window.callback, ::atiende)
     }
 
     /** Si la pantalla de encima se ha quedado la tecla. */
     fun atiende(evento: android.view.KeyEvent): Boolean =
         evento.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && pantallas.lastOrNull()?.invoke(evento) == true
+}
+
+/**
+ * El `Window.Callback` de la actividad con Escape antes: [atiende] se queda la tecla o sigue a [original]. Kotlin no delega con `by`
+ * los métodos `default` de una interfaz de Java: sin pasarlos a mano, se quedarían en el suyo vacío y no llegarían a la actividad.
+ */
+internal class VentanaConEscape(
+    private val original: android.view.Window.Callback,
+    private val atiende: (android.view.KeyEvent) -> Boolean,
+) : android.view.Window.Callback by original {
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = atiende(event) || original.dispatchKeyEvent(event)
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>?, menu: android.view.Menu?, deviceId: Int) =
+        original.onProvideKeyboardShortcuts(data, menu, deviceId)
+
+    override fun onPointerCaptureChanged(hasCapture: Boolean) = original.onPointerCaptureChanged(hasCapture)
 }
 
 /** Qué hace la pantalla con una tecla Escape. */
