@@ -47,9 +47,6 @@ import kotlin.math.sin
 private const val DURA = 2000
 private const val LLEGA = 1150f
 
-/** Los dos aros: a una semana y al final del plazo. */
-private val AROS = listOf(7, Orbita.PLAZO)
-
 /** De 0 a 1, lo que lleva el pago [i] en llegar a su sitio. */
 private fun llegada(ms: Float, i: Int) = tramo(ms, 300f + i * 120, LLEGA, Movimiento.curvaGrafico)
 
@@ -67,7 +64,7 @@ internal fun importeDe(pago: Orbita.Pago) = Money.escrito(-pago.importe, signed 
 /**
  * Los próximos 14 días de Pagos: «Hoy» en el centro, aros a 7 y 14 días, y cada pago a la distancia de los días que faltan,
  * con el área de su importe. Un solo elemento para TalkBack, con [descripcion]; tocar un pago enseña su nombre e importe
- * debajo (G21). Con la letra grande, los pagos van sin rótulo: están en la lista de debajo.
+ * debajo (G21). Un rótulo que pisaría algo va al otro lado o no va; con la letra grande, ninguno: están en la lista de debajo.
  */
 @Composable
 fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modifier) {
@@ -77,7 +74,7 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
     val toque = recuerdaToque(pagos.size, pagos)
     val entrada = recuerdaEntrada("orbita", dura = DURA, curva = LinearEasing)
     val ms = { entrada.crece() * DURA }
-    val textoDias = AROS.map { stringResource(R.string.orbita_dias, it) }
+    val textoDias = OrbitaDibujo.AROS.map { stringResource(R.string.orbita_dias, it) }
     Column(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
             val ancho = maxWidth.value.toDouble()
@@ -89,16 +86,16 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
                 val tinta = entrada.tinta
                 if (tinta <= 0f) return@Canvas
                 val u = density
-                AROS.forEachIndexed { i, dias ->
+                OrbitaDibujo.AROS.forEachIndexed { i, dias ->
                     val r = dibujo.aro(dias).toFloat() * tramo(ms(), i * 100f, 700f, Movimiento.curvaGrafico)
                     if (r > 0f) drawCircle(t.bordeControl, (r - .5f) * u, centro * u, alpha = tinta, style = Stroke(u))
                 }
                 val hoy = dibujo.centro.toFloat() * if (ms() >= DURA) 1f else muelle(ms())
                 if (hoy > 0f) drawCircle(t.contraste, hoy * u, centro * u, alpha = tinta)
             }
-            val rotulo = if (grande) 74f else 56f
-            AROS.forEachIndexed { i, dias ->
-                val y = dibujo.cy - dibujo.aro(dias) - if (grande) 11 else 9
+            val rotulo = if (grande) 74f else OrbitaDibujo.ARO_ROTULO_ANCHO.toFloat()
+            OrbitaDibujo.AROS.forEachIndexed { i, dias ->
+                val y = dibujo.cy - dibujo.aro(dias) - if (grande) 11.0 else OrbitaDibujo.ARO_ROTULO_ALTO / 2
                 Box(
                     Modifier.width(rotulo.dp).offset((dibujo.cx - rotulo / 2).dp, y.dp)
                         .graphicsLayer { alpha = tramoRapido(ms(), 500f + i * 100) * entrada.tinta }.background(t.superficie),
@@ -115,8 +112,10 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
                 Text(stringResource(R.string.orbita_hoy), style = StmType.micro, color = t.sobreContraste, maxLines = 1)
             }
             if (!grande) {
-                dibujo.piezas.forEachIndexed { i, pieza ->
-                    val y = dibujo.rotulo(pieza, OrbitaDibujo.ROTULO_ANCHO)[1]
+                // Solo los que caben sin pisar nada; los demás se ven al tocarlos y en la lista.
+                dibujo.rotulos.forEach { (i, encima) ->
+                    val pieza = dibujo.piezas[i]
+                    val y = dibujo.rotulo(pieza, OrbitaDibujo.ROTULO_ANCHO, encima)[1]
                     Box(
                         Modifier.width(OrbitaDibujo.ROTULO_ANCHO.dp).offset((pieza.x - OrbitaDibujo.ROTULO_ANCHO / 2).dp, y.dp)
                             .graphicsLayer { alpha = ((llegada(ms(), i) - .96f) / .04f).coerceIn(0f, 1f) * entrada.tinta * toque.tinta(i) },
