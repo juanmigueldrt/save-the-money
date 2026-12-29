@@ -277,8 +277,10 @@ public struct PaymentOrbit: Hashable, Sendable {
 
 /// Dónde va cada pago en un dibujo de `width` × `height`: «Hoy» en el centro y dos aros, a 7 y a 14 días. La distancia al centro
 /// son los días que faltan; el área, el importe, con 10 de diámetro como mínimo. El ángulo no significa nada: reparte los pagos a
-/// partes iguales, sin ninguno arriba del todo (ahí van los rótulos de los aros), y dos seguidos quedan lejos. Con la letra
-/// `large`, ningún pago tapa «Hoy».
+/// partes iguales, sin ninguno arriba del todo (ahí van los rótulos de los aros), y dos seguidos quedan lejos. Ningún pago pisa
+/// «Hoy» ni a otro pago, y ningún rótulo tapa «Hoy»: si a su distancia chocan, el pago se aparta hacia fuera, sin pasar del aro de
+/// `PaymentOrbit.window` días; antes de apartarlo se prueba con el rótulo encima. Un pago que vence antes nunca queda más lejos
+/// que uno que vence después. Si no caben, encogen todos los círculos a la vez, hasta el mínimo. Como `OrbitaDibujo` de Android.
 public struct PaymentOrbitLayout: Sendable {
     public struct Piece: Sendable {
         public var payment: PaymentOrbit.Payment
@@ -287,12 +289,16 @@ public struct PaymentOrbitLayout: Sendable {
         public var x: Double
         public var y: Double
         public var radius: Double
-        /// Su rótulo va encima, porque abajo no cabe.
+        /// Su rótulo va encima: abajo no cabe, o tapa «Hoy» y encima no.
         public var labelAbove: Bool
     }
 
     public static let minimum = 5.0
     public static let label = 32.0
+    /// Lo que queda entre un pago y lo que tiene al lado: «Hoy», otro pago o su rótulo.
+    public static let gap = 2.0
+    /// Lo más ancho que es un rótulo: el nombre largo se corta.
+    public static let maxLabelWidth = 120.0
     /// Medio dedo: un pago pequeño también se puede tocar.
     public static let touch = 22.0
 
@@ -303,31 +309,93 @@ public struct PaymentOrbitLayout: Sendable {
     public let r1: Double
     /// El círculo de «Hoy».
     public let center: Double
-    public let pieces: [Piece]
+    public let large: Bool
+    public private(set) var pieces: [Piece] = []
 
     public init(orbit: PaymentOrbit, width: Double, height: Double, large: Bool) {
         self.width = width
         self.height = height
-        let cx = width / 2
-        let cy = height / 2 - (large || orbit.isEmpty ? 0 : 8)
-        let r1 = min(width, height) / 2 - 20
-        let center = large ? 24.0 : 19.0
-        self.cx = cx
-        self.cy = cy
-        self.r1 = r1
-        self.center = center
+        self.large = large
+        cx = width / 2
+        cy = height / 2 - (large || orbit.isEmpty ? 0 : 8)
+        r1 = min(width, height) / 2 - 20
+        center = large ? 24.0 : 19.0
         let payments = orbit.drawn
         let biggest = payments.map(\.amount).max() ?? 1
-        let k = r1 * 0.235 / Double(max(biggest, 1)).squareRoot()
-        pieces = payments.enumerated().map { i, payment in
-            let angle = Self.angle(i, payments.count)
-            let ring = 30 + Double(payment.days ?? 0) / Double(PaymentOrbit.window) * (r1 - 30)
-            let distance = large ? max(ring, center + 10) : ring
-            let x = cx + cos(angle) * distance
-            let y = cy - sin(angle) * distance
-            let r = max(Self.minimum, Double(payment.amount).squareRoot() * k)
-            return Piece(payment: payment, angle: angle, distance: distance, x: x, y: y, radius: r,
-                         labelAbove: y + r + 2 + Self.label > height)
+        var k = r1 * 0.235 / Double(max(biggest, 1)).squareRoot()
+        var placed = Self.place(payments, k: k, layout: self)
+        // Si alguno no cabe sin pisar, encogen todos a la vez, hasta que quepan o todos estén en el mínimo.
+        while !placed.fits, payments.contains(where: { Double($0.amount).squareRoot() * k > Self.minimum }) {
+            k *= 0.9
+            placed = Self.place(payments, k: k, layout: self)
+        }
+        pieces = placed.pieces
+    }
+
+    /// Los pagos con radio `√importe × k`, por orden, y si todos han cabido sin pisar nada.
+    private static func place(_ payments: [PaymentOrbit.Payment], k: Double, layout: PaymentOrbitLayout) -> (pieces: [Piece], fits: Bool) {
+        var placed: [Piece] = []
+        var fits = true
+        let limit = layout.ring(PaymentOrbit.window)
+        for (i, payment) in payments.enumerated() {
+            let angle = angle(i, payments.count)
+            let r = max(minimum, Double(payment.amount).squareRoot() * k)
+            let width = labelWidth(payment)
+            // El rótulo va debajo, como en el diseño; encima si abajo no cabe o si abajo tapa «Hoy» y encima no.
+            func at(_ d: Double) -> Piece {
+                let x = layout.cx + cos(angle) * d, y = layout.cy - sin(angle) * d
+                var piece = Piece(payment: payment, angle: angle, distance: d, x: x, y: y, radius: r,
+                                  labelAbove: y + r + gap + label > layout.height)
+                if !layout.large, !piece.labelAbove, layout.labelCoversToday(piece, width: width), y - r - gap - label >= 0 {
+                    var above = piece
+                    above.labelAbove = true
+                    if !layout.labelCoversToday(above, width: width) { piece = above }
+                }
+                return piece
+            }
+            func hits(_ p: Piece) -> Bool {
+                (!layout.large && layout.labelCoversToday(p, width: width))
+                    || placed.contains { ((p.x - $0.x) * (p.x - $0.x) + (p.y - $0.y) * (p.y - $0.y)).squareRoot() < p.radius + $0.radius + gap }
+            }
+            // Nunca más cerca que uno que vence antes.
+            let earlier = placed.filter { ($0.payment.days ?? 0) < (payment.days ?? 0) }.map(\.distance).max() ?? 0
+            var d = max(layout.ring(payment.days ?? 0), layout.center + r + gap, earlier)
+            while d < limit && hits(at(d)) { d += 1 }
+            let piece = at(min(d, limit))
+            if hits(piece) || d > limit { fits = false }
+            placed.append(piece)
+        }
+        return (placed, fits)
+    }
+
+    /// El rectángulo del rótulo de `piece`, de `width`, debajo o encima del pago.
+    public func labelRect(_ piece: Piece, width: Double) -> (x1: Double, y1: Double, x2: Double, y2: Double) {
+        let top = piece.labelAbove ? piece.y - piece.radius - Self.gap - Self.label : piece.y + piece.radius + Self.gap
+        return (piece.x - width / 2, top, piece.x + width / 2, top + Self.label)
+    }
+
+    /// Si el rótulo de `piece`, de `width`, pisa el círculo de «Hoy».
+    public func labelCoversToday(_ piece: Piece, width: Double) -> Bool {
+        let rect = labelRect(piece, width: width)
+        let nx = min(max(cx, rect.x1), rect.x2), ny = min(max(cy, rect.y1), rect.y2)
+        return ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy)).squareRoot() < center
+    }
+
+    /// Lo ancho del rótulo de `payment` en Micro (12): el nombre o el importe, el más largo, con 5 de margen a cada lado.
+    public static func labelWidth(_ payment: PaymentOrbit.Payment) -> Double {
+        let amount = Money(minor: -payment.amount).signedWritten(options: .standard).text
+        return min(maxLabelWidth, max(textWidth(payment.name), textWidth(amount)) * 12 + 10)
+    }
+
+    /// El ancho aproximado de `text` en em, como `largo()` de `nucleo.py`: solo para saber si cabe.
+    public static func textWidth(_ text: String) -> Double {
+        text.reduce(0) { sum, c in
+            sum + (" .,·:ijlíI\u{00A0}".contains(c) ? 0.27
+                : "frt-".contains(c) ? 0.4
+                : "mMwW".contains(c) ? 0.88
+                : c.isUppercase || "–−+€".contains(c) ? 0.68
+                : c.isNumber ? 0.63
+                : 0.58)
         }
     }
 

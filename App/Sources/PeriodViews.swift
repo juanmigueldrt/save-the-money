@@ -18,7 +18,7 @@ struct SpendTodayCard: View {
                 .titleFont(.title1)
                 .foregroundStyle(insights.left.isNegative ? Palette.negativeText : Palette.label)
                 .contentTransition(.numericText())
-            Text(detail(insights))
+            Text(Self.detail(insights))
                 .font(Typography.subheadline)
                 .foregroundStyle(Palette.labelSecondary)
             Text(budgets.hasOwnSchedule ? budgets.schedule.summary : String(localized: "Dinos cuándo cobras en Presupuesto › Día de cobro."))
@@ -30,10 +30,18 @@ struct SpendTodayCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func detail(_ insights: PeriodInsights) -> String {
+    /// «Para gastar te quedan X, sin tocar el ahorro» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`), con
+    /// la cuenta de días detrás como en Android.
+    static func detail(_ insights: PeriodInsights) -> String {
         let days = String(localized: "\(insights.daysToPayday) días")
         if insights.left.isNegative {
             return String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()) · faltan \(days) para cobrar")
+        }
+        if insights.keepsSavings {
+            let left = insights.left.formatted()
+            return insights.daysToPayday == 1
+                ? String(localized: "Para gastar te quedan \(left), sin tocar el ahorro. Falta \(days) para cobrar.")
+                : String(localized: "Para gastar te quedan \(left), sin tocar el ahorro. Faltan \(days) para cobrar.")
         }
         return String(localized: "Te quedan \(insights.left.formatted()) · faltan \(days) para cobrar")
     }

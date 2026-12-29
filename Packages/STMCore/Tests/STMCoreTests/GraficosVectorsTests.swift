@@ -59,11 +59,17 @@ final class GraficosVectorsTests: XCTestCase {
             }
         }
 
+        /// Sin `expectedIncome`, no hay presupuesto; `template`, 50/30/20 si no está.
+        func budget(_ vector: [String: Any]) -> Budget? {
+            let parts = (vector["template"] as? [NSNumber])?.map(\.intValue)
+            let template = parts.map { BudgetTemplate(needs: $0[0], wants: $0[1], savings: $0[2]) } ?? .fiftyThirtyTwenty
+            return (vector["expectedIncome"] as? NSNumber).map {
+                Budget(householdId: home, month: MonthKey(year: 2026, month: 12), expectedIncome: Money(minor: $0.intValue), template: template)
+            }
+        }
+
         func report(_ vector: [String: Any]) -> BudgetReport {
-            let expected = (vector["expectedIncome"] as? NSNumber)?.intValue
-            let month = MonthKey(year: 2026, month: 12)
-            let budget = expected.map { Budget(householdId: home, month: month, expectedIncome: Money(minor: $0)) }
-            return BudgetReport(budget: budget, month: month, categories: categories, movements: movements(vector))
+            BudgetReport(budget: budget(vector), month: MonthKey(year: 2026, month: 12), categories: categories, movements: movements(vector))
         }
     }
 
@@ -105,6 +111,19 @@ final class GraficosVectorsTests: XCTestCase {
             let stairs = Stairs(report: report)
             XCTAssertEqual(stairs.bars.first?.amount, int(v["base"]), name)
             XCTAssertEqual(stairs.bars.last?.amount, int(v["teQueda"]), name)
+        }
+    }
+
+    /// «Puedes gastar hoy»: «sin tocar el ahorro» solo si de verdad se deja fuera un ahorro.
+    func testGastarHoy() throws {
+        let file = try load("gastar_hoy.json")
+        let household = Household(file)
+        for v in try vectors(file) {
+            let name = v["name"] as! String
+            let report = household.report(v)
+            let insights = PeriodInsights(report: report, budget: household.budget(v), today: day("2026-12-10"))
+            XCTAssertEqual(insights.left.minor, int(v["left"]), name)
+            XCTAssertEqual(insights.keepsSavings, v["sinTocarElAhorro"] as? Bool, name)
         }
     }
 

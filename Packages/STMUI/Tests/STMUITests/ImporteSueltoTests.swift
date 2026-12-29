@@ -43,15 +43,27 @@ final class ImporteSueltoTests: XCTestCase {
         XCTAssertFalse(BesideOrBelowLayout.fitsBeside(valueWidth: 1, width: 0, part: 0.6), "una fila sin ancho")
     }
 
-    /// Si no cabe en una línea, «X de Y» se corta solo entre los dos importes; un importe solo, «X/mes» o «de X» no se cortan.
-    func testSoloSeCortaEntreDosImportes() {
-        let spent = Money(minor: 123_456).written(options: .standard), limit = Money(minor: 150_000).written(options: .standard)
-        let texts = { (written: WrittenAmount) in AmountText.lines(written).map { $0.text.replacingOccurrences(of: "\u{00A0}", with: " ") } }
-        XCTAssertEqual(texts(.template("%@ de %@", spent, limit)), ["1.234,56 €", "de 1.500,00 €"])
-        XCTAssertEqual(texts(Money(minor: -123_456_789).written(options: .standard)), ["\u{2212}1.234.567,89 €"])
-        XCTAssertEqual(texts(.template("%@/mes", spent)), ["1.234,56 €/mes"])
-        XCTAssertEqual(texts(.template("de %@", limit)), ["de 1.500,00 €"])
+    /// Si no cabe en una línea, «X de Y» se corta solo entre los dos importes; un importe solo, «X/mes» o «de X» no se cortan. Los
+    /// casos son los de `testdata/vectors/amount_lines.json`, el mismo vector que lee Android.
+    func testSoloSeCortaEntreDosImportes() throws {
+        struct Vector: Decodable {
+            struct Case: Decodable { var name: String; var pieces: [[String]]; var expected: [String] }
+            var lines: [Case]
+        }
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("testdata/vectors/amount_lines.json")
+        let vector = try JSONDecoder().decode(Vector.self, from: Data(contentsOf: url))
+        XCTAssertFalse(vector.lines.isEmpty)
+        for test in vector.lines {
+            let parts = try test.pieces.map { piece in
+                WrittenAmount.Part(try XCTUnwrap(WrittenAmount.Kind(rawValue: piece[0]), test.name), piece[1])
+            }
+            XCTAssertEqual(AmountText.lines(WrittenAmount(parts: parts)).map(\.text), test.expected, test.name)
+        }
         // Los trozos siguen con sus pesos.
+        let spent = Money(minor: 123_456).written(options: .standard), limit = Money(minor: 150_000).written(options: .standard)
         XCTAssertEqual(AmountText.lines(.template("%@ de %@", spent, limit))[1].parts.first, .init(.text, "de "))
     }
 }

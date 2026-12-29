@@ -230,6 +230,10 @@ public struct PeriodInsights: Hashable, Sendable {
     public var projectedSpent: Money
     /// Ingresos previstos menos la suma de los límites (lo que aún no tiene destino).
     public var unbudgeted: Money
+    /// Si `left` deja fuera de verdad un ahorro: el reparto aparta algo para ahorrar y aún queda algo. Entonces «Puedes gastar hoy»
+    /// dice «Para gastar te quedan…, sin tocar el ahorro» (decisión del dueño, 28-dic). `testdata/vectors/gastar_hoy.json`, con
+    /// Android (`sinTocarElAhorro`).
+    public var keepsSavings: Bool
 
     public init(report: BudgetReport, budget: Budget?, today: CalendarDay) {
         let period = BudgetPeriod(start: report.period.lowerBound, end: report.period.upperBound)
@@ -240,6 +244,7 @@ public struct PeriodInsights: Hashable, Sendable {
         spendable = Money(minor: allocated + carried)
         spent = Money(minor: spentMinor)
         left = Money(minor: allocated + carried - spentMinor)
+        keepsSavings = left.minor > 0 && report.groups.contains { $0.group == .savings && $0.allocated.minor > 0 }
         let remainingDays = period.daysLeft(from: today)
         perDay = remainingDays > 0 && left.minor > 0 ? Money(minor: left.minor / remainingDays) : .zero
         daysToPayday = max(0, today.days(until: period.end.adding(days: 1)))

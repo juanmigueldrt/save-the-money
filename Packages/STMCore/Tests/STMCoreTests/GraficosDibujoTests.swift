@@ -192,7 +192,8 @@ final class GraficosDibujoTests: XCTestCase {
     func testLaDistanciaSonLosDiasYElAreaElImporte() {
         let layout = PaymentOrbitLayout(orbit: payments([(0, 64_000), (7, 16_000), (14, 1)]), width: 356, height: 356, large: false)
         let distances = layout.pieces.map { hypot($0.x - layout.cx, $0.y - layout.cy) }
-        XCTAssertEqual(distances[0], layout.ring(0), accuracy: 1e-6)
+        // El de hoy no cabe a su distancia sin pisar «Hoy»: se aparta lo justo.
+        XCTAssertGreaterThanOrEqual(distances[0], layout.center + layout.pieces[0].radius + PaymentOrbitLayout.gap - 1e-6)
         XCTAssertEqual(distances[1], layout.ring(7), accuracy: 1e-6)
         XCTAssertEqual(distances[2], layout.ring(14), accuracy: 1e-6)
         XCTAssertEqual(layout.r1, layout.ring(14), accuracy: 1e-9)
@@ -229,5 +230,82 @@ final class GraficosDibujoTests: XCTestCase {
         XCTAssertEqual(layout.touched(x: layout.pieces[0].x, y: layout.pieces[0].y), 0)
         XCTAssertEqual(layout.touched(x: layout.pieces[1].x + 3, y: layout.pieces[1].y), 1)
         XCTAssertNil(layout.touched(x: 0, y: 0))
+    }
+
+    func testUnoSoloDeHoySeApartaLoJusto() {
+        for large in [false, true] {
+            let layout = PaymentOrbitLayout(orbit: payments([(0, 65_000)]), width: 356, height: 356, large: large)
+            let piece = layout.pieces[0]
+            XCTAssertEqual(piece.distance, layout.center + piece.radius + PaymentOrbitLayout.gap, accuracy: 1e-9)
+            XCTAssertFalse(piece.labelAbove)
+        }
+    }
+
+    /// Pagos de hoy y mañana, uno o muchos, grandes al lado de pequeños, y los del diseño (los de `OrbitaTest.kt`).
+    private var together: [PaymentOrbit] {
+        [payments([(0, 65_000)]),
+         payments([(0, 64_000), (0, 6_420), (0, 699), (0, 2_499), (0, 28_016), (0, 100)]),
+         payments([(0, 64_000), (1, 6_420), (0, 699), (1, 2_499), (0, 28_016), (1, 3_000)]),
+         payments([(0, 300), (1, 64_000)]),
+         payments(Array(repeating: (1, 100), count: 6)),
+         payments([(2, 6_420), (7, 699), (9, 2_499), (11, 64_000), (11, 28_016)]),
+         payments(Array(repeating: (14, 50_000), count: 9)),
+         // Seis grandes el mismo día: en una tarjeta de 200 no caben y tienen que encoger.
+         payments(Array(repeating: (13, 64_000), count: 6))]
+    }
+
+    func testNingunoPisaHoyNiAOtroNiSeSaleDelPlazo() {
+        // 312, 356 y 380: la tarjeta en un móvil de 360 y de 412 de ancho, y el diseño.
+        for side in [312.0, 356.0, 380.0] {
+            for large in [false, true] {
+                for (n, orbit) in together.enumerated() {
+                    let layout = PaymentOrbitLayout(orbit: orbit, width: side, height: side, large: large)
+                    let name = "caso \(n), \(side), grande=\(large)"
+                    for (i, p) in layout.pieces.enumerated() {
+                        let d = hypot(p.x - layout.cx, p.y - layout.cy)
+                        XCTAssertGreaterThanOrEqual(d, layout.center + p.radius + PaymentOrbitLayout.gap - 1e-6, "\(name): el pago \(i) pisa «Hoy»")
+                        XCTAssertLessThanOrEqual(d, layout.ring(PaymentOrbit.window) + 1e-6, "\(name): el pago \(i) pasa del aro de 14 días")
+                        XCTAssertGreaterThanOrEqual(d, layout.ring(p.payment.days!) - 1e-6, "\(name): el pago \(i) está más cerca que sus días")
+                        XCTAssertGreaterThanOrEqual(p.radius, PaymentOrbitLayout.minimum, name)
+                        if !large {
+                            let width = PaymentOrbitLayout.labelWidth(p.payment)
+                            XCTAssertFalse(layout.labelCoversToday(p, width: width), "\(name): el rótulo \(i) tapa «Hoy»")
+                            let rect = layout.labelRect(p, width: width)
+                            XCTAssertTrue(rect.y1 >= 0 && rect.y2 <= side, "\(name): el rótulo \(i) se sale")
+                        }
+                        for q in layout.pieces[..<i] {
+                            XCTAssertGreaterThanOrEqual(hypot(p.x - q.x, p.y - q.y), p.radius + q.radius + PaymentOrbitLayout.gap - 1e-6,
+                                                        "\(name): el pago \(i) pisa a otro")
+                            if (q.payment.days ?? 0) < (p.payment.days ?? 0) {
+                                XCTAssertLessThanOrEqual(q.distance, p.distance + 1e-9, "\(name): uno que vence antes queda más lejos")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testSiNoCabenEncogenTodosALaVez() {
+        let layout = PaymentOrbitLayout(orbit: together[7], width: 200, height: 200, large: false)
+        let radii = Set(layout.pieces.map { Int(($0.radius * 1000).rounded()) })
+        XCTAssertEqual(radii.count, 1, "mismo importe, mismo radio")
+        XCTAssertLessThan(layout.pieces[0].radius, layout.r1 * 0.235, "han encogido")
+    }
+
+    func testLosDelDisenoNoSeApartan() {
+        // Con el rótulo encima cuando abajo tapa «Hoy», cada pago del diseño queda a la distancia de sus días.
+        let layout = PaymentOrbitLayout(orbit: together[5], width: 356, height: 356, large: false)
+        for piece in layout.pieces { XCTAssertEqual(piece.distance, layout.ring(piece.payment.days!), accuracy: 1e-9) }
+        XCTAssertTrue(layout.pieces[0].labelAbove, "a 2 días, el rótulo encima")
+    }
+
+    func testElAnchoDelRotuloEsElDeLargo() {
+        XCTAssertEqual(PaymentOrbitLayout.textWidth("Luz"), 0.68 + 0.58 + 0.58, accuracy: 1e-9)
+        let light = payments([(2, 6_420)]).drawn[0]
+        XCTAssertEqual(PaymentOrbitLayout.labelWidth(light), PaymentOrbitLayout.textWidth("\u{2212}64,20\u{00A0}€") * 12 + 10, accuracy: 1e-9)
+        let long = PaymentOrbit(entries: [PaymentOrbit.Entry(name: "Seguro del hogar de la casa del pueblo", amount: -100, day: today, source: .fixed)],
+                                today: today).drawn[0]
+        XCTAssertEqual(PaymentOrbitLayout.labelWidth(long), PaymentOrbitLayout.maxLabelWidth, accuracy: 1e-9)
     }
 }

@@ -92,4 +92,51 @@ final class GraficosAppTests: XCTestCase {
         let texts = stairs.bars.map { plain(StairsChart.amount($0).text) }
         XCTAssertEqual(texts, ["2.100,00 €", "−834,50 €", "1.265,50 €"])
     }
+
+    // MARK: Puedes gastar hoy
+
+    /// Noviembre con 2.000 € previstos y 400 € gastados, a día 10, con el reparto `template`.
+    private func insights(_ template: BudgetTemplate, day: Int = 10) -> PeriodInsights {
+        let home = UUID()
+        let food = BudgetCategory(householdId: home, name: "Comida", kind: .expense, budgetGroup: .needs)
+        let period = BudgetPeriod(start: CalendarDay(year: 2026, month: 11, day: 1)!, end: CalendarDay(year: 2026, month: 11, day: 30)!)
+        let budget = Budget(householdId: home, period: period, expectedIncome: Money(minor: 200_000), template: template)
+        let spend = Movement(householdId: home, accountId: UUID(), categoryId: food.id, bookedOn: CalendarDay(year: 2026, month: 11, day: 3)!,
+                             amount: Money(minor: -40_000), description: "GASTO")
+        let report = BudgetReport(budget: budget, period: period, categories: [food], movements: [spend])
+        return PeriodInsights(report: report, budget: budget, today: CalendarDay(year: 2026, month: 11, day: day)!)
+    }
+
+    func testPuedesGastarHoyDiceSinTocarElAhorroSoloSiLoDeja() {
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty))),
+                       "Para gastar te quedan 1.200,00 €, sin tocar el ahorro. Faltan 21 días para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 60, wants: 40, savings: 0)))),
+                       "Te quedan 1.600,00 € · faltan 21 días para cobrar", "sin ahorro en el reparto, la frase de siempre")
+        XCTAssertTrue(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, day: 30))).hasSuffix("sin tocar el ahorro. Falta 1 día para cobrar."))
+        Money.display = MoneyDisplayOptions(hidesAmounts: true)
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty))),
+                       "Para gastar te quedan •••• €, sin tocar el ahorro. Faltan 21 días para cobrar.", "con el importe oculto, entera")
+    }
+
+    #if canImport(UIKit)
+    /// Al 200 % se lee entera: baja de línea y no se sale de una tarjeta de un iPhone de 375 puntos.
+    func testPuedesGastarHoyConLetraGrandeSeLeeEntera() throws {
+        for hides in [false, true] {
+            Money.display = MoneyDisplayOptions(hidesAmounts: hides)
+            let text = Text(SpendTodayCard.detail(insights(.fiftyThirtyTwenty))).font(Typography.subheadline)
+                .environment(\.dynamicTypeSize, .accessibility5)
+            let host = UIHostingController(rootView: text)
+            let fitted = host.sizeThatFits(in: CGSize(width: 311, height: CGFloat.greatestFiniteMagnitude))
+            let line = UIHostingController(rootView: Text(verbatim: "Para").font(Typography.subheadline)
+                .environment(\.dynamicTypeSize, .accessibility5)).sizeThatFits(in: CGSize(width: 10_000, height: 10_000)).height
+            XCTAssertLessThanOrEqual(fitted.width, 311)
+            XCTAssertGreaterThanOrEqual(fitted.height, 4 * line, "varias líneas, sin cortar")
+            if let dir = ProcessInfo.processInfo.environment["STM_CAPTURAS"] {
+                let renderer = ImageRenderer(content: text.frame(width: 311).padding().background(Color.white))
+                renderer.scale = 2
+                try renderer.uiImage?.pngData()?.write(to: URL(fileURLWithPath: "\(dir)/gastar-hoy-200-\(hides ? "oculto" : "visible").png"))
+            }
+        }
+    }
+    #endif
 }
