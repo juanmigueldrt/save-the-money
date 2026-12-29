@@ -107,7 +107,7 @@ internal enum class Escape { Pasa, Traga, Atras }
  * de encima se cierra y devuelve el foco como con Atrás. Sin nada encima, Escape sigue su camino.
  */
 internal fun escapeConAlgoEncima(esEscape: Boolean, alSoltar: Boolean, menu: Boolean, capa: Boolean): Escape = when {
-    !esEscape || !(menu || capa) -> Escape.Pasa
+    !esEscape || !menu -> Escape.Pasa
     alSoltar -> Escape.Atras
     else -> Escape.Traga
 }
