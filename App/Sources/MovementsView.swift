@@ -21,6 +21,10 @@ struct MovementsView: View {
     /// Modo «Seleccionar»: tocar marca en vez de abrir, y abajo salen las acciones para todos.
     @State private var selecting = false
     @State private var selection = Set<UUID>()
+    /// La primera que se apunta en una lista vacía, para su luz (A26).
+    @State private var firstRow: UUID?
+    @State private var wasEmpty = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bulkEditing = false
     @State private var confirmingBulkDelete = false
 
@@ -68,7 +72,13 @@ struct MovementsView: View {
             }
             if source.isEmpty {
                 if finance.listError == nil {
-                    EmptyHint(text: finance.isLoading || finance.isLoadingList || !isThisList ? String(localized: "Cargando…") : emptyText)
+                    // A24 y A26: «Cargando…» no sale los primeros 300 ms; el mensaje se apaga al llegar la lista.
+                    if finance.isLoading || finance.isLoadingList || !isThisList {
+                        EmptyHint(text: String(localized: "Cargando…")).appearsAfterQuiet()
+                    } else {
+                        EmptyHint(text: emptyText).transition(.opacity.animation(Motion.tinta(Motion.toque, reduceMotion: reduceMotion)))
+                            .onAppear { wasEmpty = !isFiltering }
+                    }
                 }
             } else if isFiltering {
                 Section {
@@ -89,6 +99,7 @@ struct MovementsView: View {
                                         .accessibilityHidden(true)
                                 }
                                 MovementRow(movement: movement, showsAccount: account == nil, showsDate: false)
+                                    .limeGlow(firstRow == movement.id ? firstRow : nil)
                             }
                         }
                         .buttonStyle(.plain)
@@ -146,6 +157,14 @@ struct MovementsView: View {
                 }
             }
             if isThisList { listFooter }
+        }
+        // A26: el mensaje y la lista se funden; la primera fila lleva su luz.
+        .animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: source.isEmpty)
+        .onChange(of: source.isEmpty) { _, isEmpty in
+            guard !isEmpty else { return }
+            // Solo la primera que se apunta con el mensaje a la vista, no lo que llega al cargar.
+            if wasEmpty, isThisList { firstRow = source.first?.id }
+            wasEmpty = false
         }
         .searchable(text: $filter.search, prompt: "Buscar concepto, beneficiario, #etiqueta o importe")
         .brandBackground()
@@ -373,7 +392,7 @@ struct MovementsView: View {
         if let listError = finance.listError {
             Section {
                 ErrorText(message: listError)
-                Button("Reintentar") { Task { await finance.retryList() } }
+                Button(finance.isLoadingList ? "Cargando…" : "Reintentar") { Task { await finance.retryList() } }
                     .disabled(finance.isLoadingList)
             }
         } else if finance.list.hasMore {

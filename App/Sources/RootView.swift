@@ -261,6 +261,8 @@ struct RootView: View {
                 screen(for: selection)
             }
             .id(selection)
+            // B4 en Mac: la sección nueva se funde, sin deslizarse.
+            .tabFade(isSelected: true)
         }
         #endif
     }
@@ -273,6 +275,7 @@ struct RootView: View {
                 NavigationStack {
                     screen(for: section).background(TabStackReader(stack: stacks[section], bottomInset: dashboards.isEditing ? 0 : TabBar.height))
                 }
+                .tabFade(isSelected: selection == section)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(section)
             }

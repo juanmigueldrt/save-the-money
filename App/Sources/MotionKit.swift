@@ -382,3 +382,44 @@ struct SaveButton: View {
         }
     }
 }
+
+// MARK: - Cargando (A24) y cambio de pestaña (B4)
+
+private struct AppearsAfterQuiet: ViewModifier {
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isVisible ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: SavePhase.quietTime)
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.rapido) { isVisible = true }
+            }
+    }
+}
+
+/// La pantalla que se abre en la barra de abajo se funde, sin deslizarse (B4).
+private struct TabFade: ViewModifier {
+    let isSelected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ink = 1.0
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(ink)
+            .onChange(of: isSelected) { _, selected in
+                guard selected else { return }
+                ink = 0
+                withAnimation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion)) { ink = 1 }
+            }
+    }
+}
+
+extension View {
+    /// Lo que dice que algo está cargando: los primeros 300 ms no sale, para no parpadear si llega enseguida (A24).
+    func appearsAfterQuiet() -> some View { modifier(AppearsAfterQuiet()) }
+
+    /// Una pestaña: al elegirla se funde en `normal`; con «Reducir movimiento», en 100 ms (B4).
+    func tabFade(isSelected: Bool) -> some View { modifier(TabFade(isSelected: isSelected)) }
+}
