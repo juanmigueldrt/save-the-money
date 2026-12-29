@@ -3,6 +3,7 @@ package com.savethemoney.android.ui.components
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -97,6 +98,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
@@ -151,6 +157,7 @@ import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.StmIcons
 import com.savethemoney.android.ui.leido
 import com.savethemoney.android.ui.movimiento.Capa
+import com.savethemoney.android.ui.movimiento.Capas
 import com.savethemoney.android.ui.movimiento.CifraQueRueda
 import com.savethemoney.android.ui.movimiento.Entrada
 import com.savethemoney.android.ui.movimiento.LocalCapa
@@ -314,8 +321,20 @@ fun StmScreen(
     // La pantalla entera solo se graba con algo encima que la desenfoque (hoja, diálogo o menú, también mientras se cierran). Se
     // graba en el mismo fotograma en que se abre, antes de pintar lo de encima: sale ya desenfocado.
     val grabaPantalla = hayCristal && (overlay != null || creando || menus.abierto)
+    // Escape, con algo encima, hace lo de Atrás y no llega a lo de debajo.
+    val atras = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val escape = Modifier.onPreviewKeyEvent {
+        when (escapeConAlgoEncima(it.key == Key.Escape, it.type == KeyEventType.KeyUp, menus.abierto, overlay != null || creando || Capas.abiertas > 0)) {
+            Escape.Pasa -> false
+            Escape.Traga -> true
+            Escape.Atras -> {
+                atras?.onBackPressed()
+                true
+            }
+        }
+    }
     // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
-    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
+    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }.then(escape)) {
         CompositionLocalProvider(LocalMenus provides menus) {
             // Con una hoja, un diálogo o un menú encima, TalkBack no lee lo de debajo.
             Column(

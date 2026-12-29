@@ -14,11 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -86,9 +81,8 @@ internal fun BoxScope.CapaMenus(menus: Menus, fuente: FuenteCristal?) {
     val margen = with(LocalDensity.current) { 8.dp.roundToPx() }
     var encima by remember(m) { mutableStateOf(false) }
     CompositionLocalProvider(LocalFuenteCristal provides fuente.takeIf { !m.sobreCristal }) {
-        // Escape lo cierra también donde Android no lo toma por Atrás.
-        val escape = Modifier.onPreviewKeyEvent { if (it.key == Key.Escape) { if (it.type == KeyEventType.KeyUp) m.alCerrar(); true } else false }
-        Layout({ m.cuerpo { encima } }, Modifier.matchParentSize().zIndex(4f).then(escape)) { piezas, limites ->
+        // Escape lo cierra como Atrás desde StmScreen ([escapeConAlgoEncima]).
+        Layout({ m.cuerpo { encima } }, Modifier.matchParentSize().zIndex(4f)) { piezas, limites ->
             val hueco = IntSize(limites.maxWidth, limites.maxHeight)
             val pieza = piezas.first().measure(
                 Constraints(maxWidth = (hueco.width - margen * 2).coerceAtLeast(0), maxHeight = (hueco.height - margen * 2).coerceAtLeast(0)),
@@ -102,6 +96,20 @@ internal fun BoxScope.CapaMenus(menus: Menus, fuente: FuenteCristal?) {
             }
         }
     }
+}
+
+/** Qué hace la pantalla con una tecla Escape. */
+internal enum class Escape { Pasa, Traga, Atras }
+
+/**
+ * Escape con un menú ([menu]) o una hoja o un diálogo ([capa]) encima: se consume entero, al pulsar y al soltar, y al soltar hace
+ * lo mismo que Atrás. Así no llega a Compose, que lo toma por salir del grupo del foco y lo puede dejar en lo primero de la pantalla, y lo
+ * de encima se cierra y devuelve el foco como con Atrás. Sin nada encima, Escape sigue su camino.
+ */
+internal fun escapeConAlgoEncima(esEscape: Boolean, alSoltar: Boolean, menu: Boolean, capa: Boolean): Escape = when {
+    !esEscape || !(menu || capa) -> Escape.Pasa
+    alSoltar -> Escape.Atras
+    else -> Escape.Traga
 }
 
 private fun Rect.redondea() = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
