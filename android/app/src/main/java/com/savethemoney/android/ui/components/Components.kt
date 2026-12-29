@@ -324,7 +324,8 @@ fun StmScreen(
     // Escape, con algo encima, hace lo de Atrás y no llega a lo de debajo.
     val atras = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val escape = Modifier.onPreviewKeyEvent {
-        when (escapeConAlgoEncima(it.key == Key.Escape, it.type == KeyEventType.KeyUp, menus.abierto, overlay != null || creando || Capas.abiertas > 0)) {
+        val yendose = menus.yendose || Capas.yendose > 0
+        when (escapeConAlgoEncima(it.key == Key.Escape, it.type == KeyEventType.KeyUp, menus.abierto, overlay != null || creando || Capas.abiertas > 0, yendose)) {
             Escape.Pasa -> false
             Escape.Traga -> true
             Escape.Atras -> {

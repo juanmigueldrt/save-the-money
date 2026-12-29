@@ -39,13 +39,17 @@ class Menus {
 
     /** Con un menú abierto o cerrándose, lo de debajo no se lee con TalkBack ni se alcanza con el teclado. */
     val abierto: Boolean get() = actual != null
+
+    /** Si el menú se está cerrando: ya no está abierto, pero sigue en pantalla mientras se funde. */
+    val yendose: Boolean get() = actual?.let { !it.abierto() } ?: false
 }
 
-/** Un menú abierto: de dónde sale, cómo se cierra y qué pinta. [sobreCristal]: sale de una hoja, así que es macizo. */
+/** Un menú abierto: de dónde sale, cómo se cierra, si sigue abierto y qué pinta. [sobreCristal]: sale de una hoja, así que es macizo. */
 internal class MenuPuesto(
     val ancla: () -> LayoutCoordinates?,
     val sobreCristal: Boolean,
     val alCerrar: () -> Unit,
+    val abierto: () -> Boolean,
     val cuerpo: @Composable (encima: () -> Boolean) -> Unit,
 )
 
@@ -103,12 +107,13 @@ internal enum class Escape { Pasa, Traga, Atras }
 
 /**
  * Escape con un menú ([menu]) o una hoja o un diálogo ([capa]) encima: se consume entero, al pulsar y al soltar, y al soltar hace
- * lo mismo que Atrás. Así no llega a Compose, que lo toma por salir del grupo del foco y lo puede dejar en lo primero de la pantalla, y lo
+ * lo mismo que Atrás. Si algo se está yendo ([yendose]), solo se consume: un segundo Escape seguido no tiene nada que cerrar y no
+ * debe llegar, como Atrás, a la pantalla de debajo. Así no llega a Compose, que lo toma por salir del grupo del foco y lo puede dejar en lo primero de la pantalla, y lo
  * de encima se cierra y devuelve el foco como con Atrás. Sin nada encima, Escape sigue su camino.
  */
-internal fun escapeConAlgoEncima(esEscape: Boolean, alSoltar: Boolean, menu: Boolean, capa: Boolean): Escape = when {
+internal fun escapeConAlgoEncima(esEscape: Boolean, alSoltar: Boolean, menu: Boolean, capa: Boolean, yendose: Boolean = false): Escape = when {
     !esEscape || !(menu || capa) -> Escape.Pasa
-    alSoltar -> Escape.Atras
+    alSoltar && !yendose -> Escape.Atras
     else -> Escape.Traga
 }
 
