@@ -600,6 +600,8 @@
     <string name="flujo_faltan_es_el_hueco">Faltan %1$s: es el hueco de la izquierda</string>
     <string name="flujo_te_queda">Te queda</string>
     <string name="flujo_te_faltan">Te faltan</string>
+    <string name="escalera_queda">Queda</string>
+    <string name="escalera_faltan">Faltan</string>
     <string name="flujo_lo_que_entra_menos">Lo que entra menos lo que sale, hasta hoy</string>
     <string name="flujo_ha_salido_mas">Ha salido más de lo que ha entrado, hasta hoy</string>
     <string name="flujo_no_cuentan">No cuentan transferencias ni excluidos.</string>

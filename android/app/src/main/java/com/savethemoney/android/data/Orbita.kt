@@ -141,6 +141,38 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
     }
 
     /**
+     * Los pagos que llevan rótulo, y si va encima, como `PaymentOrbitChart.labels` de iOS. Por orden, en su sitio (debajo, o
+     * encima si abajo no cabe) y, si ahí pisa otro rótulo, otro pago, «Hoy» o los días de un aro, al otro lado. Si tampoco
+     * cabe, va sin rótulo: se ve al tocarlo y en la lista. Con la letra grande, ninguno.
+     */
+    val rotulos: Map<Int, Boolean> = if (grande) emptyMap() else rotulosSinChoques()
+
+    private fun rotulosSinChoques(): Map<Int, Boolean> {
+        fun caja(x: Double, y: Double, r: Double) = doubleArrayOf(x - r, y - r, x + r, y + r)
+        fun pisa(a: DoubleArray, b: DoubleArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+        val ocupado = (listOf(caja(cx, cy, centro)) + AROS.map { diasDelAro(it) }).toMutableList()
+        val circulos = piezas.map { caja(it.x, it.y, it.radio) }
+        val elegidos = mutableMapOf<Int, Boolean>()
+        piezas.forEachIndexed { i, p ->
+            val anchura = anchoRotulo(p.pago)
+            for (arriba in listOf(p.rotuloArriba, !p.rotuloArriba)) {
+                val r = rotulo(p, anchura, arriba)
+                if (r[1] < 0 || r[3] > alto || ocupado.any { pisa(r, it) } || circulos.indices.any { it != i && pisa(r, circulos[it]) }) continue
+                elegidos[i] = arriba
+                ocupado += r
+                break
+            }
+        }
+        return elegidos
+    }
+
+    /** El rótulo con los días del aro de [dias] («7 días»), centrado encima del aro. */
+    fun diasDelAro(dias: Int): DoubleArray {
+        val y = cy - aro(dias) - ARO_ROTULO_ALTO / 2
+        return doubleArrayOf(cx - ARO_ROTULO_ANCHO / 2, y, cx + ARO_ROTULO_ANCHO / 2, y + ARO_ROTULO_ALTO)
+    }
+
+    /**
      * Coloca [pagos], que vienen por día, con los círculos a [k] por la raíz del importe. Cada uno parte de lo más lejos entre
      * sus días, lo que no pisa «Hoy» y el más lejano de los que vencen antes: uno que vence antes nunca queda más lejos que
      * uno que vence después. Si choca, prueba el rótulo encima y después se aparta hacia fuera. Dice si todos caben antes del
@@ -176,9 +208,9 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
         return puestas to caben
     }
 
-    /** El rectángulo del rótulo de [p] (izquierda, arriba, derecha, abajo), de [anchura], debajo o encima del pago. */
-    fun rotulo(p: Pieza, anchura: Double): DoubleArray {
-        val arriba = if (p.rotuloArriba) p.y - p.radio - HUECO - ROTULO else p.y + p.radio + HUECO
+    /** El rectángulo del rótulo de [p] (izquierda, arriba, derecha, abajo), de [anchura], debajo o, con [encima], encima del pago. */
+    fun rotulo(p: Pieza, anchura: Double, encima: Boolean = p.rotuloArriba): DoubleArray {
+        val arriba = if (encima) p.y - p.radio - HUECO - ROTULO else p.y + p.radio + HUECO
         return doubleArrayOf(p.x - anchura / 2, arriba, p.x + anchura / 2, arriba + ROTULO)
     }
 
@@ -195,6 +227,13 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
     companion object {
         const val MINIMO = 5.0
         const val ROTULO = 32.0
+
+        /** Los dos aros: a una semana y al final del plazo. */
+        val AROS = listOf(7, Orbita.PLAZO)
+
+        /** El rótulo de los días de un aro, con la letra normal. */
+        const val ARO_ROTULO_ANCHO = 56.0
+        const val ARO_ROTULO_ALTO = 18.0
 
         /** Lo que queda entre un pago y lo que tiene al lado: «Hoy», otro pago o su rótulo. */
         const val HUECO = 2.0

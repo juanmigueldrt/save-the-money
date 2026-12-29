@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -98,12 +100,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -189,6 +187,8 @@ import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
 import com.savethemoney.android.ui.theme.numeros
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -321,11 +321,13 @@ fun StmScreen(
     // La pantalla entera solo se graba con algo encima que la desenfoque (hoja, diálogo o menú, también mientras se cierran). Se
     // graba en el mismo fotograma en que se abre, antes de pintar lo de encima: sale ya desenfocado.
     val grabaPantalla = hayCristal && (overlay != null || creando || menus.abierto)
-    // Escape, con algo encima, hace lo de Atrás y no llega a lo de debajo.
+    // Escape, con algo encima, hace lo de Atrás y no llega a lo de debajo. Se lo pasa la actividad ([TeclaEscape]), también sin
+    // nada enfocado.
     val atras = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val escape = Modifier.onPreviewKeyEvent {
+    val escape = rememberUpdatedState { evento: android.view.KeyEvent ->
         val yendose = menus.yendose || Capas.yendose > 0
-        when (escapeConAlgoEncima(it.key == Key.Escape, it.type == KeyEventType.KeyUp, menus.abierto, overlay != null || creando || Capas.abiertas > 0, yendose)) {
+        val algo = overlay != null || creando || Capas.abiertas > 0
+        when (escapeConAlgoEncima(true, evento.action == android.view.KeyEvent.ACTION_UP, menus.abierto, algo, yendose)) {
             Escape.Pasa -> false
             Escape.Traga -> true
             Escape.Atras -> {
@@ -334,8 +336,25 @@ fun StmScreen(
             }
         }
     }
+    DisposableEffect(Unit) {
+        val pantalla: (android.view.KeyEvent) -> Boolean = { escape.value(it) }
+        TeclaEscape.pon(pantalla)
+        onDispose { TeclaEscape.quita(pantalla) }
+    }
+    // Lo enfocado, para volver a enseñarlo si crece lo que lo tapa (el teclado sube lo fijo de abajo, que lleva su hueco).
+    val pideVer = remember { BringIntoViewRequester() }
+    val vistos = remember { arrayOfNulls<LayoutCoordinates>(2) }
+    if (scroll) {
+        LaunchedEffect(tapado) {
+            snapshotFlow { tapado.pie to tapado.arriba }.drop(1).collectLatest {
+                val columna = vistos[0]
+                val enfocado = vistos[1]
+                if (columna?.isAttached == true && enfocado?.isAttached == true) pideVer.bringIntoView(columna.localBoundingBoxOf(enfocado, clipBounds = false))
+            }
+        }
+    }
     // Dentro de la app el fondo es el de debajo: así se ven a la vez la pantalla que entra y la que sale.
-    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }.then(escape)) {
+    Box(Modifier.fillMaxSize().let { if (paso == null) it.background(Stm.colors.surface) else it }) {
         CompositionLocalProvider(LocalMenus provides menus) {
             // Con una hoja, un diálogo o un menú encima, TalkBack no lee lo de debajo.
             Column(
@@ -352,7 +371,10 @@ fun StmScreen(
                         // Solo para este desplazamiento: los carruseles y las listas de dentro, como siempre.
                         val comoSiempre = LocalBringIntoViewSpec.current
                         CompositionLocalProvider(LocalBringIntoViewSpec provides tapado.acercar) {
-                            Column(body.padding(horizontal = contentPadding)) {
+                            Column(
+                                body.padding(horizontal = contentPadding).bringIntoViewRequester(pideVer).onPlaced { vistos[0] = it }
+                                    .onFocusedBoundsChanged { vistos[1] = it },
+                            ) {
                                 Spacer(Modifier.altoDe { tapado.arriba })
                                 Spacer(Modifier.height(4.dp))
                                 CompositionLocalProvider(LocalBringIntoViewSpec provides comoSiempre) { content() }

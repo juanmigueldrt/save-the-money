@@ -2,7 +2,7 @@ package com.savethemoney.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -231,13 +231,13 @@ private fun TarjetaMonedas(goal: Goal, monedas: Monedas, textos: TextosMeta) {
     StmCard(color = t.contraste) {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(if (deuda) R.string.monedas_llevas_pagado else R.string.monedas_llevas_ahorrado), style = StmType.detalle, color = t.sobreContraste2)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                ImporteSuelto(importeEscrito(monedas.ahorrado), StmType.cifraGrande, t.sobreContraste, Modifier.weight(1f, fill = false).sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
-                Spacer(Modifier.weight(1f))
+            // El importe nunca se corta: si al lado no cabe el porcentaje, el porcentaje baja a la línea siguiente.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                ImporteSuelto(importeEscrito(monedas.ahorrado), StmType.cifraGrande, t.sobreContraste, Modifier.align(Alignment.Bottom).sitioDelDinero(Cifras.meta(goal.id)), clave = "meta:${goal.id}")
                 if (monedas.conseguida && !letraGrande()) {
-                    StmIcon(Iconos.circleCheck, t.sobreContraste, size = 28.dp, contentDescription = porcentaje)
+                    StmIcon(Iconos.circleCheck, t.sobreContraste, size = 28.dp, contentDescription = porcentaje, modifier = Modifier.align(Alignment.Bottom))
                 } else {
-                    Text(porcentaje, style = StmType.cifra.numeros, color = t.sobreContraste)
+                    Text(porcentaje, Modifier.align(Alignment.Bottom), style = StmType.cifra.numeros, color = t.sobreContraste)
                 }
             }
             Text(detalle(goal, monedas, textos), style = StmType.detalle, color = t.sobreContraste2)

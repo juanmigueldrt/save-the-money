@@ -88,8 +88,11 @@ class EscaleraDibujo(escalera: Escalera, val ancho: Double, val alto: Double, gr
     val cero: Double?
     val piezas: List<Pieza>
 
-    /** Si las barras son estrechas, la primera dice «Entra» en vez de «Ingresos». */
+    /** Si las barras son estrechas: la primera dice «Entra» en vez de «Ingresos», y la última, «Queda» o «Faltan». */
     val corto: Boolean = paso < 54
+
+    /** Lo ancho del nombre de cada barra: nunca más que su franja, con [ENTRE_NOMBRES] hasta la de al lado. */
+    val anchoNombre: Double = minOf(NOMBRE_ANCHO, paso - ENTRE_NOMBRES)
 
     init {
         val barras = escalera.barras
@@ -143,5 +146,18 @@ class EscaleraDibujo(escalera: Escalera, val ancho: Double, val alto: Double, gr
 
     companion object {
         const val MINIMO = 3.0
+
+        /** Lo más ancho que es un nombre, y lo que queda entre uno y el de al lado. */
+        const val NOMBRE_ANCHO = 80.0
+        const val ENTRE_NOMBRES = 2.0
+
+        /** Lo más que encoge la letra de un nombre antes de cortarse con «…». */
+        const val ENCOGE_NOMBRE = .9
+
+        /**
+         * A qué parte de su tamaño va la letra de un nombre que mide [ancho] en una caja de [caja]: entero si cabe; si no,
+         * lo justo para caber, pero no menos de [ENCOGE_NOMBRE] (ahí se corta con «…»).
+         */
+        fun escalaDelNombre(ancho: Double, caja: Double): Double = if (ancho <= caja) 1.0 else maxOf(ENCOGE_NOMBRE, caja / ancho)
     }
 }

@@ -119,6 +119,7 @@ import com.savethemoney.android.ui.components.TipoCristal
 import com.savethemoney.android.ui.components.campoMal
 import com.savethemoney.android.ui.components.conLector
 import com.savethemoney.android.ui.components.dentroDeCristal
+import com.savethemoney.android.ui.components.menuRetieneElFoco
 import com.savethemoney.android.ui.components.recuerdaCampo
 import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.components.tapSelect
@@ -475,8 +476,8 @@ private fun CuerpoMenu(
         Column(
             // Ya no es otra ventana: con el título del panel, TalkBack anuncia que se abre.
             Modifier.semantics { paneTitle = titulo }.then(if (expanded) Modifier else Modifier.sinToques()).focusRequester(foco)
-                // Con el teclado no se sale del menú: se cierra con Atrás o Escape.
-                .focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+                // Con el teclado no se sale del menú: se cierra con Atrás o Escape. Ya cerrándose, deja que el foco vuelva al botón.
+                .focusProperties { onExit = { if (menuRetieneElFoco(expanded)) cancelFocusChange() } }.focusGroup()
                 .verticalScroll(rememberScrollState()).padding(8.dp),
             content = contenido,
         )

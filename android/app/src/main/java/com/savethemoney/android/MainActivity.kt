@@ -81,6 +81,7 @@ import com.savethemoney.android.ui.TapaBloqueo
 import com.savethemoney.android.ui.borrarExportados
 import com.savethemoney.android.ui.components.LocalFuenteCristal
 import com.savethemoney.android.ui.components.LocalHayCristal
+import com.savethemoney.android.ui.components.TeclaEscape
 import com.savethemoney.android.ui.components.fuenteCristal
 import com.savethemoney.android.ui.components.recuerdaFuenteCristal
 import com.savethemoney.android.ui.movimiento.CapaDinero
@@ -107,6 +108,9 @@ class MainActivity : ComponentActivity() {
     private val confirmaCodigo = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         Bloqueo.app.terminaAutenticar(it.resultCode == RESULT_OK)
     }
+
+    // Escape, antes que a nadie, a la pantalla de encima (ORC-532).
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = TeclaEscape.atiende(event) || super.dispatchKeyEvent(event)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
