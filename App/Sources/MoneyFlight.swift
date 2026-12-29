@@ -462,7 +462,7 @@ struct UndoNotice: View {
         // Fuera del aviso: se va al deshacer, y la ficha tiene que llegar.
         Task { @MainActor in
             let ok = if let back = undo.trip?.reversed() {
-                await flight.carry(back, ok: { $0 }) { await undo.undo() }
+                await flight.carry(back, ok: { $0 }, { await undo.undo() })
             } else {
                 await undo.undo()
             }

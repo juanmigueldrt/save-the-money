@@ -136,35 +136,51 @@ final class UndoCenter {
 
     static let changedText = String(localized: "No se ha deshecho: ha cambiado desde entonces.")
 
-    /// Lo que dice el aviso ahora, con su botón, o nulo si no hay aviso.
-    var notice: (text: String, action: String?, isError: Bool, stays: Bool)? {
+    /// Lo que dice el aviso: su texto y su botón, si lo tiene. `stays`: no se va solo.
+    struct Notice: Equatable {
+        var text: String
+        var action: String?
+        var isError = false
+        var stays = false
+    }
+
+    /// El aviso de ahora, o nulo si no hay.
+    var notice: Notice? {
+        let retry = String(localized: "Reintentar")
         switch failure {
-        case .changed: return (Self.changedText, nil, true, false)
-        case .cannot(let reason): return (reason, nil, true, false)
-        case .offline: return (String(localized: "No se ha deshecho. Revisa la conexión."), String(localized: "Reintentar"), true, true)
-        case .other: return (String(localized: "No se ha deshecho. Inténtalo de nuevo."), String(localized: "Reintentar"), true, true)
+        case .changed: return Notice(text: Self.changedText, isError: true)
+        case .cannot(let reason): return Notice(text: reason, isError: true)
+        case .offline: return Notice(text: String(localized: "No se ha deshecho. Revisa la conexión."), action: retry, isError: true, stays: true)
+        case .other: return Notice(text: String(localized: "No se ha deshecho. Inténtalo de nuevo."), action: retry, isError: true, stays: true)
         case nil:
             guard let done else { return nil }
-            if done.isPending { return (done.text, String(localized: "Reintentar"), true, true) }
-            return (done.text, done.undo == nil ? nil : String(localized: "Deshacer"), false, false)
+            if done.isPending { return Notice(text: done.text, action: retry, isError: true, stays: true) }
+            return Notice(text: done.text, action: done.undo == nil ? nil : String(localized: "Deshacer"))
         }
     }
 }
+
+/// Una fila con versión (`updated_at`, como texto).
+protocol Versioned {
+    var updatedAt: String? { get }
+}
+
+extension SavingsCircle: Versioned {}
+extension Loan: Versioned {}
 
 extension UndoCenter {
     /// Cambia el estado de algo que ya estaba con `save` y deja «Deshacer» preparado: `revert` escribe el de antes sobre la
     /// versión guardada. `read` da lo que hay cargado, que tras un fallo es lo del servidor, y `asBefore` dice si ya está como
     /// antes. Si el servidor rechaza la versión y lo cargado sigue igual, no se sabe qué hay: es un fallo de conexión (regla 6).
-    func change<T>(_ text: String, save: () async throws -> T, read: @escaping @MainActor () -> T?,
-                   asBefore: @escaping (T) -> Bool, version: @escaping (T) -> String?,
-                   revert: @escaping @MainActor (T) async throws -> Void) async throws {
+    func change<T: Versioned>(_ text: String, save: () async throws -> T, read: @escaping @MainActor () -> T?,
+                              asBefore: @escaping (T) -> Bool, revert: @escaping @MainActor (T) async throws -> Void) async throws {
         let saved = try await save()
         offer(text) {
             do {
                 try await revert(saved)
             } catch {
                 let now = read()
-                switch UndoStep.changed(saved: version(saved), exists: now != nil, now: now.flatMap(version),
+                switch UndoStep.changed(saved: saved.updatedAt, exists: now != nil, now: now?.updatedAt,
                                         asBefore: now.map(asBefore) ?? false) {
                 case .done: return
                 case .changed: throw UndoChanged()

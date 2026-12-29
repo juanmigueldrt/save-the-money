@@ -75,13 +75,13 @@ final class DeshacerYDineroTests: XCTestCase {
 
     func testDevolverAComoEstabaCuentaComoHechoSiYaEstabaAsi() async throws {
         let undo = UndoCenter()
-        var loaded: (version: String, settled: Bool)? = ("v1", true)
-        try await undo.change("Marcado como devuelto", save: { ("v1", true) }, read: { loaded },
-                              asBefore: { !$0.settled }, version: { $0.version }) { _ in
+        var loaded: Fila? = Fila(updatedAt: "v1", isSet: true)
+        try await undo.change("Marcado como devuelto", save: { Fila(updatedAt: "v1", isSet: true) }, read: { loaded },
+                              asBefore: { !$0.isSet }, revert: { _ in
             // Se perdió la respuesta: el servidor ya lo había devuelto y lo cargado es lo de ahora.
-            loaded = ("v2", false)
+            loaded = Fila(updatedAt: "v2", isSet: false)
             throw AppError.movementChanged
-        }
+        })
         let done = await undo.undo()
         XCTAssertTrue(done)
         XCTAssertNil(undo.notice)
@@ -89,8 +89,8 @@ final class DeshacerYDineroTests: XCTestCase {
 
     func testSiElServidorRechazaLaVersionYNoSeSabeQueHayEsUnFalloDeConexion() async throws {
         let undo = UndoCenter()
-        try await undo.change("Cobro apuntado", save: { ("v1", true) }, read: { ("v1", true) },
-                              asBefore: { !$0.1 }, version: { $0.0 }) { _ in throw AppError.movementChanged }
+        try await undo.change("Cobro apuntado", save: { Fila(updatedAt: "v1", isSet: true) }, read: { Fila(updatedAt: "v1", isSet: true) },
+                              asBefore: { !$0.isSet }, revert: { _ in throw AppError.movementChanged })
         await undo.undo()
         XCTAssertEqual(undo.failure, .offline)
     }
@@ -220,6 +220,12 @@ final class DeshacerYDineroTests: XCTestCase {
     private func settle() async {
         for _ in 0..<40 { await Task.yield() }
     }
+}
+
+/// Una fila con versión y un estado que se cambia y se deshace.
+private struct Fila: Versioned {
+    var updatedAt: String?
+    var isSet: Bool
 }
 
 /// Una puerta que se abre desde la prueba.

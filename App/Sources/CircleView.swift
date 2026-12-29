@@ -301,7 +301,7 @@ struct CircleView: View {
                     else { throw CancellationError() }
                     return saved
                 }, read: { circles.circle(item.circle.id) }, asBefore: { $0.payoutReceivedOn == nil },
-                   version: { $0.updatedAt }) { try await circles.undoReceived($0) }
+                   revert: { try await circles.undoReceived($0) })
                 receivedCount += 1
             } catch {
                 fail()
