@@ -92,12 +92,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * sus avisos o el aviso de modo demo. Las pantallas no saben que es una captura.
  */
 class CapturasActivity : ComponentActivity() {
-    // Escape, antes que a nadie, a la pantalla de encima (ORC-532).
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = TeclaEscape.atiende(event) || super.dispatchKeyEvent(event)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        TeclaEscape.recoge(this)
         val pantalla = capturaPedida(BuildConfig.CAPTURAS, intent.getIntExtra("pantalla", 0))
         // Sin el gancho (-Pentrega), se cierra antes de leer nada más: ni la IA de mentira ni la clave.
         if (pantalla == null) {

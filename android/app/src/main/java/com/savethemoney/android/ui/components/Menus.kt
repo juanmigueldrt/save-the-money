@@ -109,8 +109,8 @@ internal fun BoxScope.CapaMenus(menus: Menus, fuente: FuenteCristal?) {
 internal fun menuRetieneElFoco(abierto: Boolean): Boolean = abierto
 
 /**
- * Las pantallas que atienden Escape, la de encima la última. La actividad les pasa la tecla antes que a nadie
- * ([atiende]): con una hoja abierta con el dedo no hay nada enfocado, y Compose no la haría llegar a la pantalla.
+ * Las pantallas que atienden Escape, la de encima la última. La ventana de la actividad les pasa la tecla antes que a nadie
+ * ([recoge]): con una hoja abierta con el dedo no hay nada enfocado, y Compose no la haría llegar a la pantalla.
  */
 object TeclaEscape {
     private val pantallas = mutableListOf<(android.view.KeyEvent) -> Boolean>()
@@ -121,6 +121,14 @@ object TeclaEscape {
 
     fun quita(pantalla: (android.view.KeyEvent) -> Boolean) {
         pantallas -= pantalla
+    }
+
+    /** Que [actividad] pase Escape aquí antes que a su ventana. */
+    fun recoge(actividad: android.app.Activity) {
+        val original = actividad.window.callback
+        actividad.window.callback = object : android.view.Window.Callback by original {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = atiende(event) || original.dispatchKeyEvent(event)
+        }
     }
 
     /** Si la pantalla de encima se ha quedado la tecla. */
