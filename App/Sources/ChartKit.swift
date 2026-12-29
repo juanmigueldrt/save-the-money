@@ -148,32 +148,23 @@ private struct ChartTouchModifier: ViewModifier {
 
 /// La línea de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, `hint`. No la lee VoiceOver: lo mismo
 /// está en las filas de debajo.
+/// Lo de debajo del dibujo: lo tocado o, si no hay nada, `hint`. Ocupa siempre el alto de lo más alto de `hint` y de `all` (lo que
+/// se puede tocar, con su importe), así que al tocar no salta lo de debajo, como `PieDeToque` en Android. Lo reservado no se dibuja
+/// y VoiceOver no lo lee: lo mismo está en las filas de debajo.
 struct ChartFooter: View {
     let name: String?
     let amount: WrittenAmount?
     let hint: String
     var color = Palette.texto
     var color2 = Palette.texto2
+    var all: [(name: String, amount: WrittenAmount?)] = []
 
     var body: some View {
-        Group {
+        ZStack(alignment: .topLeading) {
+            Text(hint).hidden()
+            ForEach(all.indices, id: \.self) { Self.line(all[$0].name, all[$0].amount).hidden() }
             if let name {
-                // Juntos solo si caben enteros en una línea; si no, el importe baja y el nombre pasa de línea entre palabras.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        Text(name).fontWeight(.semibold)
-                        if let amount {
-                            Text(verbatim: " · ")
-                            AmountText(amount)
-                        }
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 2) {
-                        WholeWordsText(name).fontWeight(.semibold)
-                        if let amount { AmountText(amount) }
-                    }
-                }
-                .foregroundStyle(color)
+                Self.line(name, amount).foregroundStyle(color)
             } else {
                 Text(hint).foregroundStyle(color2)
             }
@@ -181,6 +172,24 @@ struct ChartFooter: View {
         .textStyle(.detalle)
         .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
         .accessibilityHidden(true)
+    }
+
+    /// Juntos solo si caben enteros en una línea; si no, el importe baja y el nombre pasa de línea entre palabras.
+    static func line(_ name: String, _ amount: WrittenAmount?) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                Text(name).fontWeight(.semibold)
+                if let amount {
+                    Text(verbatim: " · ")
+                    AmountText(amount)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                WholeWordsText(name).fontWeight(.semibold)
+                if let amount { AmountText(amount) }
+            }
+        }
     }
 }
 

@@ -105,11 +105,11 @@ final class GraficosAppTests: XCTestCase {
         for width in [311.0, 343.0, 600.0] {
             let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false)
             for piece in layout.pieces {
-                let box = StairsChart.figureBox(x: piece.x, width: width)
-                let left = box.center - StairsChart.figureWidth / 2
+                let figure = 80.0
+                let left = StairsChart.figureCenter(x: piece.x, width: width, figure: figure) - figure / 2
                 XCTAssertGreaterThanOrEqual(left, 0, "\(piece.bar.name) se sale por la izquierda en \(width)")
-                XCTAssertLessThanOrEqual(left + StairsChart.figureWidth, width, "\(piece.bar.name) se sale por la derecha en \(width)")
-                XCTAssertTrue(left <= piece.x && piece.x <= left + StairsChart.figureWidth, "la cifra de \(piece.bar.name) no está sobre su barra")
+                XCTAssertLessThanOrEqual(left + figure, width, "\(piece.bar.name) se sale por la derecha en \(width)")
+                XCTAssertTrue(left <= piece.x && piece.x <= left + figure, "la cifra de \(piece.bar.name) no está sobre su barra")
             }
         }
     }
@@ -180,6 +180,38 @@ final class GraficosAppTests: XCTestCase {
         // Si los dos caben en una línea, van juntos.
         let short = size(ChartFooter(name: "Luz", amount: Money(minor: -500).signedWritten(), hint: ""), width)
         XCTAssertLessThanOrEqual(short.height, max(line.height, amountLine.height) + 2, "«Luz · −5,00 €» cabe en una línea")
+    }
+
+    /// La frase de debajo tiene siempre el alto de lo más alto que puede enseñar: al tocar, lo de debajo no salta (como Android).
+    func testLaFraseDeDebajoNoCambiaDeAltoAlTocar() {
+        let width: CGFloat = 311
+        func height<V: View>(_ view: V) -> CGFloat {
+            UIHostingController(rootView: view.environment(\.dynamicTypeSize, .accessibility3))
+                .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        }
+        let all: [(name: String, amount: WrittenAmount?)] = [("Luz", Money(minor: -500).signedWritten()),
+                                                             ("Restaurantes y cafeterías", Money(minor: -1_234_567).signedWritten())]
+        let hint = "Toca una barra para ver su importe"
+        let none = height(ChartFooter(name: nil, amount: nil, hint: hint, all: all))
+        let short = height(ChartFooter(name: all[0].name, amount: all[0].amount, hint: hint, all: all))
+        let long = height(ChartFooter(name: all[1].name, amount: all[1].amount, hint: hint, all: all))
+        XCTAssertGreaterThan(long, height(ChartFooter(name: all[0].name, amount: all[0].amount, hint: hint)), "el largo baja de línea")
+        XCTAssertEqual(none, long, accuracy: 0.5, "la pista ya tiene el alto del más largo")
+        XCTAssertEqual(short, long, accuracy: 0.5, "uno corto, también")
+    }
+
+    /// La cifra más larga de la escalera cabe entera en su caja con la letra más grande a la que aún se pinta en el dibujo.
+    func testLaCifraLargaDeLaEscaleraCabeEnteraEnElDibujo() {
+        let amount = Money(minor: -1_234_567).signedWritten()
+        let needed = Double(UIHostingController(rootView: AmountText(amount).textStyle(.micro).environment(\.dynamicTypeSize, .xxxLarge))
+            .sizeThatFits(in: CGSize(width: 10_000, height: 10_000)).width)
+        XCTAssertGreaterThan(needed, 80, "con la letra más grande, «−12.345,67 €» no cabe en una caja de 80")
+        let width = 311.0
+        for x in [4.0, width / 2, width - 4] {
+            let center = StairsChart.figureCenter(x: x, width: width, figure: needed)
+            XCTAssertGreaterThanOrEqual(center - needed / 2, 0, "se sale por la izquierda en \(x)")
+            XCTAssertLessThanOrEqual(center + needed / 2, width, "se sale por la derecha en \(x)")
+        }
     }
 
     func testPuedesGastarHoyConLetraGrandeSeLeeEntera() throws {
