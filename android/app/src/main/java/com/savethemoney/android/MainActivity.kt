@@ -109,12 +109,10 @@ class MainActivity : ComponentActivity() {
         Bloqueo.app.terminaAutenticar(it.resultCode == RESULT_OK)
     }
 
-    // Escape, antes que a nadie, a la pantalla de encima (ORC-532).
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = TeclaEscape.atiende(event) || super.dispatchKeyEvent(event)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        TeclaEscape.recoge(this)
         // Las capturas de pantalla no pasan por aquí: tienen su actividad en src/debug (CapturasActivity).
         session = (application as StmApp).session()
         // Antes de pintar nada y de abrir el enlace: si el bloqueo está activado, la app sale ya bloqueada.
