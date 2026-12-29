@@ -64,6 +64,7 @@ import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Cristal
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia

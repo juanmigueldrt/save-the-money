@@ -29,6 +29,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmScreen

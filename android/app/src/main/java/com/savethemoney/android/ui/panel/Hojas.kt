@@ -109,6 +109,7 @@ import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.BottomSheet
 import com.savethemoney.android.ui.components.Calculadora
 import com.savethemoney.android.ui.components.Cristal
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.IconoGrande
 import com.savethemoney.android.ui.components.LocalMenus
 import com.savethemoney.android.ui.components.MenuPuesto
@@ -582,8 +583,12 @@ fun BoxScope.DialogoNombre(inicial: String, ocupado: Boolean, error: String?, on
     StmDialog(
         stringResource(R.string.panel_cambiar_nombre), stringResource(R.string.panel_solo_lo_ves_tu), onDismiss = onDismiss,
         actions = {
-            Boton(stringResource(R.string.comun_cancelar), LocalCierraCapa.current ?: onDismiss, Modifier.weight(1f), TipoBoton.Secundario)
-            Boton(stringResource(R.string.comun_guardar), guarda, Modifier.weight(1f), enabled = fallo == null && !ocupado)
+            val cierra = LocalCierraCapa.current ?: onDismiss
+            DosBotones(
+                Modifier.weight(1f),
+                { Boton(stringResource(R.string.comun_cancelar), cierra, it, TipoBoton.Secundario) },
+                { Boton(stringResource(R.string.comun_guardar), guarda, it, enabled = fallo == null && !ocupado) },
+            )
         },
     ) {
         cambios.EnEstaCapa()
@@ -605,15 +610,7 @@ fun BoxScope.DialogoBorrar(panel: Dashboard, ocupado: Boolean, error: String?, o
             val borrar = @Composable { m: Modifier ->
                 Boton(stringResource(if (error == null) R.string.comun_borrar else R.string.comun_reintentar), onDelete, m, TipoBoton.Destructivo, enabled = !ocupado)
             }
-            if (LocalDensity.current.fontScale > LETRA_GRANDE) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cancelar(Modifier.fillMaxWidth())
-                    borrar(Modifier.fillMaxWidth())
-                }
-            } else {
-                cancelar(Modifier.weight(1f))
-                borrar(Modifier.weight(1f))
-            }
+            DosBotones(Modifier.weight(1f), cancelar, borrar)
         },
     ) {
         if (error != null) {

@@ -27,11 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.ui.Action
@@ -46,6 +50,7 @@ import com.savethemoney.android.ui.movimiento.recuerdaColor
 import com.savethemoney.android.ui.movimiento.recuerdaPaso
 import com.savethemoney.android.ui.movimiento.recuerdaVibracion
 import com.savethemoney.android.ui.movimiento.seFunde
+import com.savethemoney.android.ui.panel.LETRA_GRANDE
 import com.savethemoney.android.ui.theme.Dimens
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
@@ -272,3 +277,44 @@ fun BotonPaso(icono: Icono, descripcion: String, tipo: TipoBoton = TipoBoton.Sec
 
 private const val MANTENER_MS = 400L
 private const val PASO_MS = 120L
+
+/**
+ * Dos botones juntos de una hoja, un diálogo o un pie: a la par, la mitad cada uno, o uno debajo del otro si a alguno no le cabe en
+ * su mitad su palabra más larga (o con la letra grande). Así ninguna palabra de un botón se parte («Cancel / ar»). Con [alReves],
+ * apilados, [otro] va encima.
+ */
+@Composable
+fun DosBotones(modifier: Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit, alReves: Boolean = false) {
+    val grande = LocalDensity.current.fontScale > LETRA_GRANDE
+    val separa = with(LocalDensity.current) { 8.dp.roundToPx() }
+    Layout({
+        uno(Modifier)
+        otro(Modifier)
+    }, modifier) { piezas, limites ->
+        val (a, b) = piezas
+        val ancho = limites.maxWidth
+        // El ancho mínimo de un botón es el de su palabra más larga, con su relleno.
+        if (!limites.hasBoundedWidth || !vanApilados(a.minIntrinsicWidth(Constraints.Infinity), b.minIntrinsicWidth(Constraints.Infinity), ancho, separa, grande)) {
+            val mitad = if (limites.hasBoundedWidth) (ancho - separa) / 2 else null
+            val alto = if (mitad == null) 0 else maxOf(a.maxIntrinsicHeight(mitad), b.maxIntrinsicHeight(mitad))
+            fun mide(pieza: Measurable, w: Int?) = pieza.measure(if (w == null) Constraints() else Constraints.fixed(w, maxOf(alto, 0)))
+            val pa = mide(a, mitad)
+            val pb = mide(b, mitad?.let { ancho - separa - it })
+            layout(pa.width + separa + pb.width, maxOf(pa.height, pb.height)) {
+                pa.place(0, 0)
+                pb.place(pa.width + separa, 0)
+            }
+        } else {
+            val fila = Constraints(minWidth = ancho, maxWidth = ancho)
+            val (arriba, abajo) = if (alReves) b.measure(fila) to a.measure(fila) else a.measure(fila) to b.measure(fila)
+            layout(ancho, arriba.height + separa + abajo.height) {
+                arriba.place(0, 0)
+                abajo.place(0, arriba.height + separa)
+            }
+        }
+    }
+}
+
+/** Si dos botones van uno debajo del otro: con la letra grande, o si a alguno no le cabe su palabra más larga en su mitad. */
+internal fun vanApilados(minimoUno: Int, minimoOtro: Int, ancho: Int, separa: Int, letraGrande: Boolean): Boolean =
+    letraGrande || maxOf(minimoUno, minimoOtro) > (ancho - separa) / 2

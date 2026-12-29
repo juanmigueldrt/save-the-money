@@ -40,6 +40,7 @@ import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FalloDe

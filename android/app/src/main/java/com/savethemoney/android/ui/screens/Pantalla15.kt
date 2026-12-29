@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.components.Alerta
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.CargandoLista
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.FilaCambia
 import com.savethemoney.android.ui.components.FilaPaso

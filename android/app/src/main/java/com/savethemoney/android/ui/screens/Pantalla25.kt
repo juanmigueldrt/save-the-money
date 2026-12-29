@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Eleccion
 import com.savethemoney.android.ui.components.EstadoPantalla
 import com.savethemoney.android.ui.components.GraficoLinea

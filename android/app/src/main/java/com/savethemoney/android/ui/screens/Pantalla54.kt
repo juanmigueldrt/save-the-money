@@ -47,6 +47,7 @@ import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Progress

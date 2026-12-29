@@ -32,6 +32,7 @@ import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.LineaFila

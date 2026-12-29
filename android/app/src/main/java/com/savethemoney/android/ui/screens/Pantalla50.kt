@@ -43,6 +43,7 @@ import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.Divider
+import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
 import com.savethemoney.android.ui.components.Segmented
@@ -266,22 +267,6 @@ private fun AccionesPrestamo(prestamo: Loan, onDevuelto: () -> Unit, onReabrir: 
     }
     Accion(Iconos.pencil, stringResource(R.string.comun_editar), onClick = onEditar)
     Accion(Iconos.trash2, stringResource(R.string.comun_borrar), color = Stm.tokens.error, onClick = onBorrar)
-}
-
-/** Dos botones lado a lado o, con la letra grande, uno debajo de otro. */
-@Composable
-internal fun DosBotones(modifier: Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable (Modifier) -> Unit) {
-    if (letraGrande()) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            uno(Modifier.fillMaxWidth())
-            otro(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            uno(Modifier.weight(1f))
-            otro(Modifier.weight(1f))
-        }
-    }
 }
 
 /** El total de un lado, de cuántas personas y lo que más urge. */
