@@ -22,9 +22,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
@@ -58,49 +60,57 @@ fun GraficoMesEnPuntos(puntos: MesEnPuntos, descripcion: String, modifier: Modif
     val grande = letraGrande()
     val toque = recuerdaToque(puntos.dias.size, puntos.dias)
     val entrada = recuerdaEntrada("mesEnPuntos", dura = DURA, curva = LinearEasing)
-    val alto = if (grande) 342.0 else 300.0
     val iniciales = stringResource(R.string.puntos_iniciales)
+    // Lo alto que sale un número con la letra de quien lo usa: con la grande, cada fila le deja ese sitio encima del círculo.
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    val numero = remember(densidad) { with(densidad) { medidor.measure("30", StmType.micro.numeros, maxLines = 1).size.height.toDp().value.toDouble() } }
     Column(modifier) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(alto.dp).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             val ancho = maxWidth.value.toDouble()
-            val dibujo = remember(puntos.dias, ancho, grande) { MesEnPuntosDibujo(puntos, ancho, alto, grande) }
-            Canvas(
-                Modifier.matchParentSize().pointerInput(dibujo, toque) {
-                    detectTapGestures { toque.toca(dibujo.tocado(it.x / density.toDouble(), it.y / density.toDouble())) }
-                },
-            ) {
-                cuadro(dibujo, entrada.crece() * DURA, entrada.tinta, toque, t.relleno, t.rellenoFuerte, t.acento, t.texto)
-            }
-            val columna = dibujo.columna.toFloat()
-            iniciales.forEachIndexed { i, letra ->
-                Box(Modifier.width(columna.dp).offset((columna * i).dp, 0.dp).graphicsLayer { alpha = entrada.tinta }, contentAlignment = Alignment.TopCenter) {
-                    Text(letra.toString(), style = StmType.micro, color = t.texto2)
-                }
-            }
-            dibujo.piezas.forEachIndexed { i, pieza ->
-                val y = if (grande) pieza.y - dibujo.fondo - 23 else pieza.y - 8 - if (pieza.chico) 5 else 0
-                val color = when {
-                    pieza.numeroDentro && !grande -> t.sobreAcento
-                    pieza.dia.futuro -> t.texto2
-                    else -> t.texto
-                }
-                val aparece = 450f + inicio(pieza) * 1.3f
-                Box(
-                    Modifier.width(columna.dp).offset((pieza.x - columna / 2).dp, y.dp)
-                        .graphicsLayer { alpha = tramoRapido(entrada.crece() * DURA, aparece) * entrada.tinta * toque.tinta(i) },
-                    contentAlignment = Alignment.TopCenter,
+            val alto = MesEnPuntosDibujo.altoDe(ancho, puntos.filas, grande, numero)
+            val dibujo = remember(puntos.dias, ancho, grande, numero) { MesEnPuntosDibujo(puntos, ancho, alto, grande, numero) }
+            Box(Modifier.fillMaxWidth().height(alto.dp).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
+                Canvas(
+                    Modifier.matchParentSize().pointerInput(dibujo, toque) {
+                        detectTapGestures { toque.toca(dibujo.tocado(it.x / density.toDouble(), it.y / density.toDouble())) }
+                    },
                 ) {
-                    Text(pieza.dia.fecha.dayOfMonth.toString(), style = StmType.micro.numeros, color = color, textAlign = TextAlign.Center, maxLines = 1)
+                    cuadro(dibujo, entrada.crece() * DURA, entrada.tinta, toque, t.relleno, t.rellenoFuerte, t.acento, t.texto)
+                }
+                val columna = dibujo.columna.toFloat()
+                iniciales.forEachIndexed { i, letra ->
+                    Box(Modifier.width(columna.dp).offset((columna * i).dp, 0.dp).graphicsLayer { alpha = entrada.tinta }, contentAlignment = Alignment.TopCenter) {
+                        Text(letra.toString(), style = StmType.micro, color = t.texto2)
+                    }
+                }
+                dibujo.piezas.forEachIndexed { i, pieza ->
+                    val y = dibujo.arribaDelNumero(pieza)
+                    val color = when {
+                        pieza.numeroDentro && !grande -> t.sobreAcento
+                        pieza.dia.futuro -> t.texto2
+                        else -> t.texto
+                    }
+                    val aparece = 450f + inicio(pieza) * 1.3f
+                    Box(
+                        Modifier.width(columna.dp).offset((pieza.x - columna / 2).dp, y.dp)
+                            .graphicsLayer { alpha = tramoRapido(entrada.crece() * DURA, aparece) * entrada.tinta * toque.tinta(i) },
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Text(pieza.dia.fecha.dayOfMonth.toString(), style = StmType.micro.numeros, color = color, textAlign = TextAlign.Center, maxLines = 1)
+                    }
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
         val elegido = puntos.dias.getOrNull(toque.parte)
+        fun importe(d: MesEnPuntos.Dia) = d.takeUnless { it.futuro }?.let { Money.escrito(-it.importe, signed = it.importe != 0L) }
         PieDeToque(
             elegido?.let { Fechas.diaSemana(it.fecha) },
-            elegido?.takeUnless { it.futuro }?.let { Money.escrito(-it.importe, signed = it.importe != 0L) },
+            elegido?.let { importe(it) },
             // Un mes sin gasto no tiene nada que enseñar al tocar: sin la pista.
             stringResource(R.string.puntos_toca_un_dia).takeUnless { puntos.vacio }, t.texto, t.texto2,
+            puntos.dias.map { Fechas.diaSemana(it.fecha) to importe(it) },
         )
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -106,23 +107,38 @@ fun recuerdaToque(partes: Int, clave: Any?): Toque {
 }
 
 /**
- * La línea de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, [pista]. Sin [pista] (un dibujo vacío,
- * sin nada que tocar) se queda en blanco. No la lee TalkBack: lo mismo está en las filas de debajo.
+ * Lo de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, [pista]. Sin [pista] (un dibujo vacío, sin
+ * nada que tocar) se queda en blanco. Sale entero, en las líneas que haga falta. Ocupa siempre lo que ocuparía lo más alto de
+ * [pista] y de [todos] (lo que se puede tocar, con su importe), así que al tocar nada da un salto. No la lee TalkBack: lo mismo
+ * está en las filas de debajo.
  */
 @Composable
-internal fun PieDeToque(nombre: String?, importe: ImporteEscrito?, pista: String?, color: Color, color2: Color) {
+internal fun PieDeToque(
+    nombre: String?,
+    importe: ImporteEscrito?,
+    pista: String?,
+    color: Color,
+    color2: Color,
+    todos: List<Pair<String, ImporteEscrito?>> = emptyList(),
+) {
     Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clearAndSetSemantics {}) {
+        // Ocupan sitio sin dibujarse: solo para que la caja tenga ya el alto de lo más largo.
+        val sinDibujar = Modifier.drawWithContent {}
+        if (pista != null) Text(pista, sinDibujar, style = StmType.detalle)
+        todos.forEach { (n, i) -> Text(tocado(n, i), sinDibujar, style = StmType.detalle) }
         if (nombre == null) {
-            if (pista != null) Text(pista, style = StmType.detalle, color = color2, maxLines = 1)
+            if (pista != null) Text(pista, style = StmType.detalle, color = color2)
         } else {
-            val texto = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(nombre) }
-                if (importe != null) {
-                    append(" · ")
-                    append(importe.anotado())
-                }
-            }
-            Text(texto, style = StmType.detalle, color = color, maxLines = 2)
+            Text(tocado(nombre, importe), style = StmType.detalle, color = color)
         }
+    }
+}
+
+/** «Luz · −64,20 €», con el nombre en seminegrita. La frase se parte donde haga falta, pero el importe no. */
+private fun tocado(nombre: String, importe: ImporteEscrito?) = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(nombre) }
+    if (importe != null) {
+        append(" · ")
+        append(importe.anotado(sinCortes = true))
     }
 }

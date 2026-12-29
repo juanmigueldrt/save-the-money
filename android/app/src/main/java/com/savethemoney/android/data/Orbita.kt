@@ -104,7 +104,15 @@ class Orbita(entradas: List<Entrada>, val hoy: LocalDate, despues: List<Entrada>
  * Antes de apartarlo se prueba con el rótulo encima. Uno que vence antes nunca queda más lejos que uno que vence después,
  * como dice la tarjeta («Más cerca del centro, antes se cobra»); si así no caben, se encogen todos ([escala]).
  */
-class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val grande: Boolean) {
+class OrbitaDibujo(
+    val orbita: Orbita,
+    val ancho: Double,
+    val alto: Double,
+    val grande: Boolean,
+    /** Lo que mide el rótulo de los días de un aro («14 días») con la letra de quien lo usa. */
+    val anchoAro: Double = ARO_ROTULO_ANCHO,
+    val altoAro: Double = ARO_ROTULO_ALTO,
+) {
     /** Un pago: su centro, su radio y si su rótulo va encima (cuando abajo no cabe). */
     data class Pieza(val pago: Orbita.Pago, val angulo: Double, val distancia: Double, val x: Double, val y: Double, val radio: Double, val rotuloArriba: Boolean)
 
@@ -140,6 +148,35 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
         piezas = intento.first
     }
 
+    /** El rótulo de los días de un aro: dónde va y si se pinta encima de los pagos (cuando no hay sitio sin ninguno). */
+    class RotuloDeAro(val dias: Int, val caja: DoubleArray, val encima: Boolean)
+
+    /**
+     * Los rótulos de los dos aros, siempre enteros, de [anchoAro] × [altoAro]. Cada uno va arriba de su aro, como en el diseño;
+     * si ahí lo tapa un pago, «Hoy» o el otro rótulo, o se sale del dibujo, abajo, a un lado o en otro punto del aro, y si no,
+     * pegado al aro por fuera o por dentro: en el primer sitio libre. Si no hay ninguno, arriba y encima de los pagos, para que se siga leyendo.
+     */
+    val aros: List<RotuloDeAro> = run {
+        val puestos = mutableListOf<RotuloDeAro>()
+        for (dias in AROS) {
+            // Sobre el aro y, si ahí no cabe, pegado a él por fuera y por dentro (fuera del de 14 días nunca hay pagos).
+            val sitios = listOf(0.0, altoAro / 2 + HUECO, -altoAro / 2 - HUECO).flatMap { aparte ->
+                val r = aro(dias) + aparte
+                SITIOS_DEL_ARO.map { g ->
+                    val x = cx + cos(g) * r
+                    val y = cy - sin(g) * r
+                    doubleArrayOf(x - anchoAro / 2, y - altoAro / 2, x + anchoAro / 2, y + altoAro / 2)
+                }
+            }
+            val libre = sitios.firstOrNull { c ->
+                c[0] >= 0 && c[1] >= 0 && c[2] <= ancho && c[3] <= alto && !circuloPisa(cx, cy, centro, c) &&
+                    piezas.none { circuloPisa(it.x, it.y, it.radio, c) } && puestos.none { pisa(c, it.caja) }
+            }
+            puestos += RotuloDeAro(dias, libre ?: sitios.first(), encima = libre == null)
+        }
+        puestos
+    }
+
     /**
      * Los pagos que llevan rótulo, y si va encima, como `PaymentOrbitChart.labels` de iOS. Por orden, en su sitio (debajo, o
      * encima si abajo no cabe) y, si ahí pisa otro rótulo, otro pago, «Hoy» o los días de un aro, al otro lado. Si tampoco
@@ -149,7 +186,6 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
 
     private fun rotulosSinChoques(): Map<Int, Boolean> {
         fun caja(x: Double, y: Double, r: Double) = doubleArrayOf(x - r, y - r, x + r, y + r)
-        fun pisa(a: DoubleArray, b: DoubleArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
         val ocupado = (listOf(caja(cx, cy, centro)) + AROS.map { diasDelAro(it) }).toMutableList()
         val circulos = piezas.map { caja(it.x, it.y, it.radio) }
         val elegidos = mutableMapOf<Int, Boolean>()
@@ -157,7 +193,7 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
             val anchura = anchoRotulo(p.pago)
             for (arriba in listOf(p.rotuloArriba, !p.rotuloArriba)) {
                 val r = rotulo(p, anchura, arriba)
-                if (r[1] < 0 || r[3] > alto || ocupado.any { pisa(r, it) } || circulos.indices.any { it != i && pisa(r, circulos[it]) }) continue
+                if (r[0] < 0 || r[1] < 0 || r[2] > ancho || r[3] > alto || ocupado.any { pisa(r, it) } || circulos.indices.any { it != i && pisa(r, circulos[it]) }) continue
                 elegidos[i] = arriba
                 ocupado += r
                 break
@@ -166,11 +202,8 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
         return elegidos
     }
 
-    /** El rótulo con los días del aro de [dias] («7 días»), centrado encima del aro. */
-    fun diasDelAro(dias: Int): DoubleArray {
-        val y = cy - aro(dias) - ARO_ROTULO_ALTO / 2
-        return doubleArrayOf(cx - ARO_ROTULO_ANCHO / 2, y, cx + ARO_ROTULO_ANCHO / 2, y + ARO_ROTULO_ALTO)
-    }
+    /** El rótulo con los días del aro de [dias] («7 días»): dónde ha ido a parar. */
+    fun diasDelAro(dias: Int): DoubleArray = aros.first { it.dias == dias }.caja
 
     /**
      * Coloca [pagos], que vienen por día, con los círculos a [k] por la raíz del importe. Cada uno parte de lo más lejos entre
@@ -227,6 +260,19 @@ class OrbitaDibujo(val orbita: Orbita, val ancho: Double, val alto: Double, val 
     companion object {
         const val MINIMO = 5.0
         const val ROTULO = 32.0
+
+        /**
+         * Dónde se prueba el rótulo de un aro, por orden: arriba, abajo, a los lados y después cada 15 grados, de lo más
+         * cerca de arriba a lo más lejos.
+         */
+        val SITIOS_DEL_ARO = (listOf(90, 270, 0, 180) + (0 until 360 step 15).filter { it % 90 != 0 }.sortedBy { minOf(Math.abs(it - 90), 360 - Math.abs(it - 90)) })
+            .map { it * PI / 180 }
+
+        /** Si dos rectángulos (izquierda, arriba, derecha, abajo) se pisan. */
+        fun pisa(a: DoubleArray, b: DoubleArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+
+        /** Si el círculo de centro [x], [y] y radio [r] pisa el rectángulo [c], con [HUECO] de margen. */
+        fun circuloPisa(x: Double, y: Double, r: Double, c: DoubleArray) = hypot(x.coerceIn(c[0], c[2]) - x, y.coerceIn(c[1], c[3]) - y) < r + HUECO
 
         /** Los dos aros: a una semana y al final del plazo. */
         val AROS = listOf(7, Orbita.PLAZO)

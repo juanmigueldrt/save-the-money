@@ -24,9 +24,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,11 +77,31 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
     val entrada = recuerdaEntrada("orbita", dura = DURA, curva = LinearEasing)
     val ms = { entrada.crece() * DURA }
     val textoDias = OrbitaDibujo.AROS.map { stringResource(R.string.orbita_dias, it) }
+    // Lo que mide el rótulo de un aro con la letra de quien lo usa, para que salga entero y el dibujo sepa dónde cabe.
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    val (anchoAro, altoAro) = remember(textoDias, densidad) {
+        with(densidad) {
+            val medidas = textoDias.map { medidor.measure(it, StmType.micro, maxLines = 1, softWrap = false).size }
+            (medidas.maxOf { it.width }.toDp().value + 8.0) to (medidas.maxOf { it.height }.toDp().value + 2.0)
+        }
+    }
     Column(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
             val ancho = maxWidth.value.toDouble()
             val alto = maxHeight.value.toDouble()
-            val dibujo = remember(pagos, ancho, alto, grande) { OrbitaDibujo(orbita, ancho, alto, grande) }
+            val dibujo = remember(pagos, ancho, alto, grande, anchoAro, altoAro) { OrbitaDibujo(orbita, ancho, alto, grande, anchoAro, altoAro) }
+            // El rótulo de un aro, entero y con el fondo de la tarjeta, donde ha dicho el dibujo.
+            val rotuloDeAro: @Composable (Int) -> Unit = { i ->
+                val c = dibujo.aros[i].caja
+                Box(
+                    Modifier.width((c[2] - c[0]).dp).height((c[3] - c[1]).dp).offset(c[0].dp, c[1].dp)
+                        .graphicsLayer { alpha = tramoRapido(ms(), 500f + i * 100) * entrada.tinta }.background(t.superficie, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(textoDias[i], style = StmType.micro, color = t.texto2, maxLines = 1, softWrap = false)
+                }
+            }
             val centro = Offset(dibujo.cx.toFloat(), dibujo.cy.toFloat())
             // Debajo: los aros y «Hoy».
             Canvas(Modifier.matchParentSize()) {
@@ -93,17 +115,7 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
                 val hoy = dibujo.centro.toFloat() * if (ms() >= DURA) 1f else muelle(ms())
                 if (hoy > 0f) drawCircle(t.contraste, hoy * u, centro * u, alpha = tinta)
             }
-            val rotulo = if (grande) 74f else OrbitaDibujo.ARO_ROTULO_ANCHO.toFloat()
-            OrbitaDibujo.AROS.forEachIndexed { i, dias ->
-                val y = dibujo.cy - dibujo.aro(dias) - if (grande) 11.0 else OrbitaDibujo.ARO_ROTULO_ALTO / 2
-                Box(
-                    Modifier.width(rotulo.dp).offset((dibujo.cx - rotulo / 2).dp, y.dp)
-                        .graphicsLayer { alpha = tramoRapido(ms(), 500f + i * 100) * entrada.tinta }.background(t.superficie),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(textoDias[i], style = StmType.micro, color = t.texto2, maxLines = 1)
-                }
-            }
+            dibujo.aros.forEachIndexed { i, aro -> if (!aro.encima) rotuloDeAro(i) }
             Box(
                 Modifier.width((dibujo.centro * 2).dp).height((dibujo.centro * 2).dp).offset((dibujo.cx - dibujo.centro).dp, (dibujo.cy - dibujo.centro).dp)
                     .graphicsLayer { alpha = tramoRapido(ms(), 100f) * entrada.tinta },
@@ -139,10 +151,15 @@ fun GraficoOrbita(orbita: Orbita, descripcion: String, modifier: Modifier = Modi
                     if (r > 0f) drawCircle(t.acento, r * u, sitio(dibujo, pieza, llega) * u, alpha = tinta * toque.tinta(i))
                 }
             }
+            // Si no había sitio sin pagos, encima de ellos: el rótulo de un aro siempre se lee.
+            dibujo.aros.forEachIndexed { i, aro -> if (aro.encima) rotuloDeAro(i) }
         }
         Spacer(Modifier.height(6.dp))
         val elegido = pagos.getOrNull(toque.parte)
         // Sin pagos no hay nada que tocar: ni la pista.
-        PieDeToque(elegido?.nombre, elegido?.let { importeDe(it) }, stringResource(R.string.orbita_toca_un_pago).takeUnless { orbita.vacia }, t.texto, t.texto2)
+        PieDeToque(
+            elegido?.nombre, elegido?.let { importeDe(it) }, stringResource(R.string.orbita_toca_un_pago).takeUnless { orbita.vacia }, t.texto, t.texto2,
+            pagos.map { it.nombre to importeDe(it) },
+        )
     }
 }

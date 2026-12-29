@@ -31,10 +31,14 @@ import com.savethemoney.android.ui.theme.Outfit
 import com.savethemoney.android.ui.theme.StmImporte
 import kotlin.math.roundToInt
 
-/** Los tramos del importe en Outfit, el signo y la parte entera en 700 y lo demás en 400, sea cual sea el estilo (ORC-530). */
-fun ImporteEscrito.anotado(): AnnotatedString = buildAnnotatedString {
+/**
+ * Los tramos del importe en Outfit, el signo y la parte entera en 700 y lo demás en 400, sea cual sea el estilo (ORC-530).
+ * Con [sinCortes], los espacios no dejan partir la línea: el importe va entero aunque vaya dentro de una frase que se parte.
+ */
+fun ImporteEscrito.anotado(sinCortes: Boolean = false): AnnotatedString = buildAnnotatedString {
     for ((texto, fuerte) in tramos()) {
-        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = if (fuerte) StmImporte.fuerte else StmImporte.normal)) { append(texto) }
+        val t = if (sinCortes) texto.map { if (it.isWhitespace()) '\u00A0' else it }.joinToString("") else texto
+        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = if (fuerte) StmImporte.fuerte else StmImporte.normal)) { append(t) }
     }
 }
 
