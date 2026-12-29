@@ -2680,6 +2680,34 @@
     "Faltan %@. Añade una aportación o un plan mensual para ver cuándo llegarás" : {
 
     },
+    "Faltan %lld días para cobrar." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Faltan %lld días para cobrar."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Falta %lld día para cobrar."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Faltan %lld días para cobrar."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Faltan datos de tu tarjeta" : {
 
     },
@@ -4925,16 +4953,6 @@
     "Te has pasado %@" : {
 
     },
-    "Te has pasado %@ · faltan %@ para cobrar" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Te has pasado %1$@ · faltan %2$@ para cobrar"
-          }
-        }
-      }
-    },
     "Te lo dejó el %@" : {
 
     },
@@ -4952,16 +4970,6 @@
     },
     "Te quedan %@" : {
 
-    },
-    "Te quedan %@ · faltan %@ para cobrar" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Te quedan %1$@ · faltan %2$@ para cobrar"
-          }
-        }
-      }
     },
     "Te quedan %@ de %@" : {
       "localizations" : {

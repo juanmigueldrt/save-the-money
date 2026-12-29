@@ -30,20 +30,19 @@ struct SpendTodayCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// «Para gastar te quedan X, sin tocar el ahorro» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`), con
-    /// la cuenta de días detrás como en Android.
+    /// «Para gastar te quedan X, sin tocar el ahorro.» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`); si no,
+    /// «Te quedan X.» o «Te has pasado X.». Detrás, la cuenta de días, «Falta 1 día» en singular. Las mismas frases que Android.
     static func detail(_ insights: PeriodInsights) -> String {
-        let days = String(localized: "\(insights.daysToPayday) días")
-        if insights.left.isNegative {
-            return String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()) · faltan \(days) para cobrar")
+        // «Falta 1 día» sale de la variante de plural del catálogo.
+        let days = String(localized: "Faltan \(insights.daysToPayday) días para cobrar.")
+        let lead = if insights.left.isNegative {
+            String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()).")
+        } else if insights.keepsSavings {
+            String(localized: "Para gastar te quedan \(insights.left.formatted()), sin tocar el ahorro.")
+        } else {
+            String(localized: "Te quedan \(insights.left.formatted()).")
         }
-        if insights.keepsSavings {
-            let left = insights.left.formatted()
-            return insights.daysToPayday == 1
-                ? String(localized: "Para gastar te quedan \(left), sin tocar el ahorro. Falta \(days) para cobrar.")
-                : String(localized: "Para gastar te quedan \(left), sin tocar el ahorro. Faltan \(days) para cobrar.")
-        }
-        return String(localized: "Te quedan \(insights.left.formatted()) · faltan \(days) para cobrar")
+        return "\(lead) \(days)"
     }
 }
 

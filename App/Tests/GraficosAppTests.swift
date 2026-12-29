@@ -111,11 +111,23 @@ final class GraficosAppTests: XCTestCase {
         XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty))),
                        "Para gastar te quedan 1.200,00 €, sin tocar el ahorro. Faltan 21 días para cobrar.")
         XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 60, wants: 40, savings: 0)))),
-                       "Te quedan 1.600,00 € · faltan 21 días para cobrar", "sin ahorro en el reparto, la frase de siempre")
+                       "Te quedan 1.600,00 €. Faltan 21 días para cobrar.", "sin ahorro en el reparto, la frase de siempre")
         XCTAssertTrue(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, day: 30))).hasSuffix("sin tocar el ahorro. Falta 1 día para cobrar."))
         Money.display = MoneyDisplayOptions(hidesAmounts: true)
         XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty))),
                        "Para gastar te quedan •••• €, sin tocar el ahorro. Faltan 21 días para cobrar.", "con el importe oculto, entera")
+    }
+
+    /// Las tres frases, como en Android: con punto, y «Falta 1 día» en singular cuando solo queda uno.
+    func testPuedesGastarHoyDiceFalta1Dia() {
+        let flexible = BudgetTemplate(needs: 60, wants: 40, savings: 0)
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(flexible, day: 30))), "Te quedan 1.600,00 €. Falta 1 día para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(.fiftyThirtyTwenty, day: 30))),
+                       "Para gastar te quedan 1.200,00 €, sin tocar el ahorro. Falta 1 día para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 10, wants: 0, savings: 90), day: 30))),
+                       "Te has pasado 200,00 €. Falta 1 día para cobrar.")
+        XCTAssertEqual(plain(SpendTodayCard.detail(insights(BudgetTemplate(needs: 10, wants: 0, savings: 90)))),
+                       "Te has pasado 200,00 €. Faltan 21 días para cobrar.")
     }
 
     #if canImport(UIKit)
