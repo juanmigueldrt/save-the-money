@@ -234,6 +234,12 @@ public struct PeriodInsights: Hashable, Sendable {
     /// dice «Para gastar te quedan…, sin tocar el ahorro» (decisión del dueño, 28-dic). `testdata/vectors/gastar_hoy.json`, con
     /// Android (`sinTocarElAhorro`).
     public var keepsSavings: Bool
+    /// Si lo que te pasas ya sale del ahorro que aparta el reparto: `left` es negativo, el reparto aparta algo para ahorrar, «Te
+    /// queda» de la Escalera (`Stairs.left`) aún es positivo y lo gastado en el periodo (`spent`, sin arrastre ni ahorro) pasa de lo
+    /// que el reparto deja para gastar. Sin esa última, un arrastre negativo diría que usas el ahorro sin haberlo tocado. Entonces
+    /// la tarjeta dice «Te has pasado X y ya estás usando el ahorro.» (decisión del dueño, 29-dic). `gastar_hoy.json`, con Android
+    /// (`usandoElAhorro`).
+    public var usesSavings: Bool
 
     public init(report: BudgetReport, budget: Budget?, today: CalendarDay) {
         let period = BudgetPeriod(start: report.period.lowerBound, end: report.period.upperBound)
@@ -244,7 +250,9 @@ public struct PeriodInsights: Hashable, Sendable {
         spendable = Money(minor: allocated + carried)
         spent = Money(minor: spentMinor)
         left = Money(minor: allocated + carried - spentMinor)
-        keepsSavings = left.minor > 0 && report.groups.contains { $0.group == .savings && $0.allocated.minor > 0 }
+        let setsSavingsAside = report.groups.contains { $0.group == .savings && $0.allocated.minor > 0 }
+        keepsSavings = left.minor > 0 && setsSavingsAside
+        usesSavings = left.isNegative && setsSavingsAside && spentMinor > allocated && Stairs(report: report).left > 0
         let remainingDays = period.daysLeft(from: today)
         perDay = remainingDays > 0 && left.minor > 0 ? Money(minor: left.minor / remainingDays) : .zero
         daysToPayday = max(0, today.days(until: period.end.adding(days: 1)))

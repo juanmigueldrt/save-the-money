@@ -65,17 +65,24 @@ final class GraficosVectorsTests: XCTestCase {
             }
         }
 
-        /// Sin `expectedIncome`, no hay presupuesto; `template`, 50/30/20 si no está.
+        /// Lo que va por categoría (`limits`, `carried`), con su id.
+        private func byCategory(_ value: Any?) -> [UUID: Money]? {
+            (value as? [String: NSNumber]).map { Dictionary(uniqueKeysWithValues: $0.map { (id($0.key), Money(minor: $0.value.intValue)) }) }
+        }
+
+        /// Sin `expectedIncome`, no hay presupuesto; `template`, 50/30/20 si no está. Con `carried`, el presupuesto arrastra.
         func budget(_ vector: [String: Any]) -> Budget? {
             let parts = (vector["template"] as? [NSNumber])?.map(\.intValue)
             let template = parts.map { BudgetTemplate(needs: $0[0], wants: $0[1], savings: $0[2]) } ?? .fiftyThirtyTwenty
             return (vector["expectedIncome"] as? NSNumber).map {
-                Budget(householdId: home, month: MonthKey(year: 2026, month: 12), expectedIncome: Money(minor: $0.intValue), template: template)
+                Budget(householdId: home, period: BudgetPeriod(month: MonthKey(year: 2026, month: 12)), expectedIncome: Money(minor: $0.intValue),
+                       template: template, limits: byCategory(vector["limits"]) ?? [:], carryOver: vector["carried"] != nil)
             }
         }
 
         func report(_ vector: [String: Any]) -> BudgetReport {
-            BudgetReport(budget: budget(vector), month: MonthKey(year: 2026, month: 12), categories: categories, movements: movements(vector))
+            BudgetReport(budget: budget(vector), period: BudgetPeriod(month: MonthKey(year: 2026, month: 12)), categories: categories,
+                         movements: movements(vector), carried: byCategory(vector["carried"]) ?? [:])
         }
     }
 
@@ -120,7 +127,8 @@ final class GraficosVectorsTests: XCTestCase {
         }
     }
 
-    /// «Puedes gastar hoy»: «sin tocar el ahorro» solo si de verdad se deja fuera un ahorro.
+    /// «Puedes gastar hoy»: «sin tocar el ahorro» solo si de verdad se deja fuera un ahorro, y «ya estás usando el ahorro» solo si
+    /// lo que te pasas ya sale de él.
     func testGastarHoy() throws {
         let file = try load("gastar_hoy.json")
         let household = Household(file)
@@ -130,6 +138,7 @@ final class GraficosVectorsTests: XCTestCase {
             let insights = PeriodInsights(report: report, budget: household.budget(v), today: day("2026-12-10"))
             XCTAssertEqual(insights.left.minor, int(v["left"]), name)
             XCTAssertEqual(insights.keepsSavings, v["sinTocarElAhorro"] as? Bool, name)
+            XCTAssertEqual(insights.usesSavings, v["usandoElAhorro"] as? Bool, name)
         }
     }
 

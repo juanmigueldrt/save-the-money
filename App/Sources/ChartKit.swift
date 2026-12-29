@@ -146,8 +146,6 @@ private struct ChartTouchModifier: ViewModifier {
     }
 }
 
-/// La línea de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, `hint`. No la lee VoiceOver: lo mismo
-/// está en las filas de debajo.
 /// Lo de debajo del dibujo: lo tocado o, si no hay nada, `hint`. Ocupa siempre el alto de lo más alto de `hint` y de `all` (lo que
 /// se puede tocar, con su importe), así que al tocar no salta lo de debajo, como `PieDeToque` en Android. Lo reservado no se dibuja
 /// y VoiceOver no lo lee: lo mismo está en las filas de debajo.
