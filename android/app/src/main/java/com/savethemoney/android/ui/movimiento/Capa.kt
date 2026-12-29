@@ -54,7 +54,6 @@ class Capa internal constructor(
     private fun sal(spec: FiniteAnimationSpec<Float>) = sinGuardar?.sal(this) { cierra(spec) } ?: cierra(spec)
 
     private fun cierra(spec: FiniteAnimationSpec<Float>) {
-        if (saliendo) return
         saliendo = true
         scope.launch {
             vista.funde(0f, spec)
