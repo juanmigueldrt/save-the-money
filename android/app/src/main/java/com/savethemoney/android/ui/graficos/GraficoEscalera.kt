@@ -24,9 +24,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,13 +50,37 @@ private const val CRECE = 600
 
 private fun dura(barras: Int) = 100 + (barras - 1) * ESCALON + CRECE + 200
 
-/** El nombre que se enseña de una barra: «Ingresos» (o «Entra» si no cabe), «Otros» y «Te queda» son de la app. */
+/**
+ * El nombre que se enseña de una barra: «Ingresos», «Otros» y «Te queda» (o «Te faltan») son de la app. Con las barras
+ * estrechas ([corto]), «Entra», «Queda» y «Faltan»; al tocar y en TalkBack, siempre el entero.
+ */
 @Composable
 internal fun nombreDe(barra: Escalera.Barra, corto: Boolean = false): String = when (barra.tipo) {
     Escalera.Tipo.Ingresos -> stringResource(if (corto) R.string.flujo_entra else R.string.escalera_ingresos)
     Escalera.Tipo.Gasto -> barra.nombre
     Escalera.Tipo.Otros -> stringResource(R.string.flujo_otros)
-    Escalera.Tipo.TeQueda -> stringResource(if (barra.importe < 0) R.string.flujo_te_faltan else R.string.flujo_te_queda)
+    Escalera.Tipo.TeQueda -> stringResource(
+        when {
+            barra.importe < 0 -> if (corto) R.string.escalera_faltan else R.string.flujo_te_faltan
+            else -> if (corto) R.string.escalera_queda else R.string.flujo_te_queda
+        },
+    )
+}
+
+/** El nombre bajo una barra, en [ancho]: entero si cabe; si no, con la letra hasta el 90 % y, si aun así no cabe, con «…». */
+@Composable
+private fun NombreDeBarra(texto: String, ancho: Double, color: Color, modifier: Modifier = Modifier) {
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    val estilo = StmType.micro
+    val escala = remember(texto, ancho, densidad) {
+        val mide = medidor.measure(texto, estilo, maxLines = 1, softWrap = false).size.width.toDouble()
+        EscaleraDibujo.escalaDelNombre(mide, with(densidad) { ancho.dp.toPx().toDouble() })
+    }
+    Text(
+        texto, modifier.width(ancho.dp), color = color, style = estilo.copy(fontSize = estilo.fontSize * escala.toFloat()),
+        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+    )
 }
 
 /** Los gastos con su menos; lo que entra y lo que queda, sin signo; «Otros» que sube, con su más. */
@@ -101,11 +127,9 @@ fun GraficoEscalera(escalera: Escalera, descripcion: String, modifier: Modifier 
                         val falta = pieza.barra.tipo == Escalera.Tipo.TeQueda && pieza.barra.importe < 0
                         ImporteSuelto(importeDe(pieza.barra), StmType.micro, if (falta) t.error else t.texto, textAlign = TextAlign.Center)
                     }
-                    // Nunca más ancho que su franja: si no cabe, se corta en vez de pisar al de al lado.
-                    val nombre = minOf(80.0, dibujo.paso - 4)
-                    Box(Modifier.width(nombre.dp).offset((pieza.x - nombre / 2).dp, (dibujo.base + 7).dp).graphicsLayer { alpha = entrada.tinta * toque.tinta(i) }, contentAlignment = Alignment.TopCenter) {
-                        Text(nombres[i], style = StmType.micro, color = t.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    }
+                    // Nunca más ancho que su franja: si no cabe, encoge y después se corta, en vez de pisar al de al lado.
+                    val nombre = dibujo.anchoNombre
+                    NombreDeBarra(nombres[i], nombre, t.texto2, Modifier.offset((pieza.x - nombre / 2).dp, (dibujo.base + 7).dp).graphicsLayer { alpha = entrada.tinta * toque.tinta(i) })
                 }
             }
         }

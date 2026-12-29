@@ -144,6 +144,19 @@ class EscaleraTest {
         assertNull(dibujo.tocada(-1.0))
     }
 
+    @Test
+    fun losNombresNoPisanAlDeAlLadoYEncogenHastaEl90() {
+        // A 360 de ancho, la tarjeta deja 296 para seis barras: franjas de 49,3, nombres de 47,3 y 2 entre ellos.
+        val estrecho = EscaleraDibujo(diseno(), 296.0, 252.0, grande = false)
+        assertTrue(estrecho.corto)
+        assertEquals(296.0 / 6 - 2, estrecho.anchoNombre, 1e-9)
+        assertEquals(80.0, EscaleraDibujo(diseno(), 800.0, 252.0, grande = false).anchoNombre, 1e-9)
+        // Entero si cabe, lo justo si basta con encoger un poco, y el 90 % (con «…») si ni así.
+        assertEquals(1.0, EscaleraDibujo.escalaDelNombre(40.0, 47.3), 0.0)
+        assertEquals(47.3 / 49.8, EscaleraDibujo.escalaDelNombre(49.8, 47.3), 1e-9)
+        assertEquals(.9, EscaleraDibujo.escalaDelNombre(79.7, 47.3), 0.0)
+    }
+
     private companion object {
         val TIPOS = mapOf(Escalera.Tipo.Ingresos to "ingresos", Escalera.Tipo.Gasto to "gasto", Escalera.Tipo.Otros to "otros", Escalera.Tipo.TeQueda to "teQueda")
     }
