@@ -205,7 +205,7 @@ struct PaymentsView: View {
         let otherDays = Set(others.map(\.day))
         return VStack(spacing: Spacing.s4) {
             HStack(spacing: Spacing.s8) {
-                Text(verbatim: isMonth ? "\(month.shortName.capitalized) \(month.year)" : days.lowerBound.weekTitle)
+                WholeWordsText(isMonth ? "\(month.shortName.capitalized) \(month.year)" : days.lowerBound.weekTitle)
                     .textStyle(.encabezado)
                     .accessibilityAddTraits([.isHeader, .updatesFrequently])
                 Spacer(minLength: 0)

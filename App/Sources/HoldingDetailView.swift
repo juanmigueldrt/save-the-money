@@ -73,7 +73,7 @@ struct HoldingDetailView: View {
         return VStack(alignment: .leading, spacing: Spacing.s16) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 Eyebrow([holding.kind.title, holding.trimmedSymbol].compactMap { $0 }.joined(separator: " · "))
-                Text(InvestmentText.price(holding.price, currency: holding.currency))
+                WholeWordsText(InvestmentText.price(holding.price, currency: holding.currency))
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
                 Text(holding.priceOn.map { "Precio apuntado el \($0.longTitle)" } ?? "Aún no has apuntado ningún precio")
@@ -109,7 +109,7 @@ struct HoldingDetailView: View {
 
     private func positionCard(_ position: Position) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Tu posición")
+            WholeWordsText("Tu posición")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if position.quantity > 0 {
@@ -141,7 +141,7 @@ struct HoldingDetailView: View {
         let list = investments.trades(of: holding)
         return VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Operaciones")
+                WholeWordsText("Operaciones")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()

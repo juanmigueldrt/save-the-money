@@ -121,7 +121,7 @@ struct BillsPDFPage: View {
         VStack(alignment: .leading, spacing: Spacing.s24) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 Eyebrow(householdName)
-                Text("Pagos de \(bills.month.title.lowercased())")
+                WholeWordsText("Pagos de \(bills.month.title.lowercased())")
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
                 Text("Total: \(bills.total.formatted())")

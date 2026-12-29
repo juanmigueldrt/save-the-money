@@ -17,7 +17,7 @@ struct SectionRow: View {
                 // El mismo ancho para todos: si no, con letra grande cada nombre empezaría en un sitio.
                 .frame(width: max(44, iconSize * 1.5)).frame(minHeight: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.cuerpoFuerte)
+                WholeWordsText(title).textStyle(.cuerpoFuerte)
                 Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)
             }
             .multilineTextAlignment(.leading)

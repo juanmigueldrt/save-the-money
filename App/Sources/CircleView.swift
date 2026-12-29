@@ -185,7 +185,7 @@ struct CircleView: View {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 PairRow {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.dueTitle).textStyle(.cuerpoFuerte)
+                        WholeWordsText(item.dueTitle).textStyle(.cuerpoFuerte)
                         if let detail = item.dueDetail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
                     }
                 } trailing: {
@@ -218,8 +218,8 @@ struct CircleView: View {
         }
     }
 
-    private func account(_ label: LocalizedStringKey, _ amount: Money) -> some View {
-        PairRow { Text(label).textStyle(.cuerpo) } trailing: { SignedAmount(amount: -amount, tone: .normal) }
+    private func account(_ label: LocalizedStringResource, _ amount: Money) -> some View {
+        PairRow { WholeWordsText(label).textStyle(.cuerpo) } trailing: { SignedAmount(amount: -amount, tone: .normal) }
             .frame(minHeight: ControlSize.hitTarget)
             .accessibilityElement(children: .combine)
     }

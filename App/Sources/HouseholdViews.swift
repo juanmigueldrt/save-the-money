@@ -19,7 +19,7 @@ struct HouseholdOnboardingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s32) {
                     VStack(alignment: .leading, spacing: Spacing.s8) {
-                        Text("Hola, \(profile.name)")
+                        WholeWordsText("Hola, \(profile.name)")
                             .titleFont(.title1)
                             .foregroundStyle(Palette.label)
                         Text("Crea tu hogar o únete al de tu pareja con su código.")
@@ -29,7 +29,7 @@ struct HouseholdOnboardingView: View {
                     .padding(.top, Spacing.s40)
 
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Crear un hogar")
+                        WholeWordsText("Crear un hogar")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         LabeledField(label: String(localized: "Nombre del hogar")) {
@@ -42,7 +42,7 @@ struct HouseholdOnboardingView: View {
                     .card()
 
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Unirme con un código")
+                        WholeWordsText("Unirme con un código")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         LabeledField(label: String(localized: "Código de 6 caracteres")) {
@@ -157,7 +157,7 @@ struct HouseholdView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(household.name)
+                    WholeWordsText(household.name)
                         .titleFont(.title1)
                         .foregroundStyle(Palette.label)
                     Spacer()
@@ -179,7 +179,7 @@ struct HouseholdView: View {
                 displayNameCard
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Miembros")
+                    WholeWordsText("Miembros")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     ForEach(model.members) { member in
@@ -217,7 +217,7 @@ struct HouseholdView: View {
 
                 if !model.invites.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Invitaciones pendientes")
+                        WholeWordsText("Invitaciones pendientes")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(model.invites) { pending in
@@ -309,7 +309,7 @@ extension HouseholdView {
     /// Con más de un hogar: cuál está abierto. Al cambiar se cargan los datos del otro desde cero.
     private var householdPicker: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Tus hogares")
+            WholeWordsText("Tus hogares")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             Picker("Hogar abierto", selection: Binding(get: { household.id }, set: { id in
@@ -327,7 +327,7 @@ extension HouseholdView {
     /// Día de inicio del mes: lo cambia solo el dueño; los demás lo ven.
     private var monthStartCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Inicio del mes")
+            WholeWordsText("Inicio del mes")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if myRole == .owner {
@@ -354,7 +354,7 @@ extension HouseholdView {
     /// Nombre visible de quien ha entrado, el que ven los demás miembros.
     private var displayNameCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Tu nombre")
+            WholeWordsText("Tu nombre")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             LabeledField(label: String(localized: "Nombre visible")) {

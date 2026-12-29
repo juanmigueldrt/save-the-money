@@ -25,7 +25,7 @@ struct RecurringView: View {
                 let finished = found(planning.finishedSeries)
                 if !finished.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Archivados y terminados")
+                        WholeWordsText("Archivados y terminados")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(finished) { item in
@@ -97,7 +97,7 @@ struct RecurringView: View {
 
     private var upcomingCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Próximos 30 días")
+            WholeWordsText("Próximos 30 días")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if planning.upcoming.isEmpty {
@@ -125,7 +125,7 @@ struct RecurringView: View {
 
     private func kindCard(_ kind: RecurringKind) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(kind.pluralTitle)
+            WholeWordsText(kind.pluralTitle)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             let items = found(planning.series(of: kind))

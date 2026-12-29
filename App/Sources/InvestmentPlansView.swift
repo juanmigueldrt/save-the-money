@@ -73,7 +73,7 @@ struct InvestmentPlansView: View {
 
     private func calendarCard(month: MonthKey, charges: [PlanCharge]) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(month.title)
+            WholeWordsText(month.title)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if charges.isEmpty {

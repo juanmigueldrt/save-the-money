@@ -11,7 +11,7 @@ struct PaymentDayDetail: View {
 
     var body: some View {
         let mine = payments.on(day)
-        Text(verbatim: day.weekdayTitle).textStyle(.encabezado).foregroundStyle(Palette.texto).padding(.horizontal, Spacing.s4)
+        WholeWordsText(day.weekdayTitle).textStyle(.encabezado).foregroundStyle(Palette.texto).padding(.horizontal, Spacing.s4)
             .accessibilityAddTraits(.isHeader)
         if mine.isEmpty, others.isEmpty { PaymentNote(text: String(localized: "Sin pagos este día")) }
         ForEach(mine) { PaymentCard(payment: $0, actions: actions) }

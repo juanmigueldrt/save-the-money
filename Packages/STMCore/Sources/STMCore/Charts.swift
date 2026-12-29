@@ -290,6 +290,16 @@ public struct StairsLayout: Sendable {
     }
 
     public static let minimum = 3.0
+    /// Lo más ancho que es un nombre, y lo que queda entre uno y el de al lado.
+    public static let nameMaximum = 80.0
+    public static let betweenNames = 2.0
+    /// Lo más que encoge la letra de un nombre antes de cortarse con «…».
+    public static let nameShrink = 0.9
+
+    /// A qué parte de su tamaño va la letra de un nombre que mide `width` en una caja de `box`: entero si cabe; si no, lo justo
+    /// para caber, pero no menos de `nameShrink` (ahí se corta con «…»). Es lo que hace `minimumScaleFactor(nameShrink)` en la
+    /// app; como `escalaDelNombre` de Android.
+    public static func nameScale(width: Double, box: Double) -> Double { width <= box ? 1 : max(nameShrink, box / width) }
 
     public let width: Double
     public let height: Double
@@ -299,8 +309,10 @@ public struct StairsLayout: Sendable {
     /// Altura de la línea de cero; nula si nada baja de ella.
     public let zero: Double?
     public let pieces: [Piece]
-    /// Si las barras son estrechas, la primera dice «Entra» en vez de «Ingresos».
+    /// Si las barras son estrechas: la primera dice «Entra» en vez de «Ingresos», y la última, «Queda» o «Faltan».
     public let isNarrow: Bool
+    /// Lo ancho del nombre de cada barra: nunca más que su franja, con `betweenNames` hasta la de al lado.
+    public var nameWidth: Double { min(Self.nameMaximum, step - Self.betweenNames) }
 
     public init(stairs: Stairs, width: Double, height: Double, large: Bool) {
         self.width = width

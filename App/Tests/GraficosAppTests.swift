@@ -22,6 +22,17 @@ final class GraficosAppTests: XCTestCase {
         PaymentOrbit.Entry(name: name, amount: -minor, day: today.adding(days: days), source: .fixed, isOverdue: overdue)
     }
 
+    // MARK: Escalera
+
+    func testConBarrasEstrechasLaEscaleraAcortaLoQueEntraYLoQueQueda() {
+        let queda = Stairs(income: 100_000, outflows: [], spent: 40_000), faltan = Stairs(income: 100_000, outflows: [], spent: 140_000)
+        XCTAssertEqual(queda.bars.map { StairsChart.name($0, narrow: true) }, ["Entra", "Otros", "Queda"])
+        XCTAssertEqual(faltan.bars.map { StairsChart.name($0, narrow: true) }.last, "Faltan")
+        // Al tocar, al pasar el puntero y en VoiceOver, el nombre entero.
+        XCTAssertEqual(queda.bars.map { StairsChart.name($0) }, ["Ingresos", "Otros", "Te queda"])
+        XCTAssertEqual(faltan.bars.map { StairsChart.name($0) }.last, "Te faltan")
+    }
+
     // MARK: Lector
 
     func testLaOrbitaDiceCuantosCuantoYElPrimero() {

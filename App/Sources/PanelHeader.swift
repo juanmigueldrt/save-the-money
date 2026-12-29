@@ -126,7 +126,7 @@ struct PanelHeader: View {
         HStack(spacing: Spacing.s8) {
             if dashboards.isEditing {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Editar panel").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+                    WholeWordsText("Editar panel").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
                     Text(dashboards.current.name).textStyle(.detalle).foregroundStyle(Palette.texto2)
                 }
                 Spacer(minLength: Spacing.s8)
@@ -135,7 +135,7 @@ struct PanelHeader: View {
             } else {
                 Button { sheet = .panels } label: {
                     HStack(spacing: Spacing.s8) {
-                        Text(dashboards.current.name).textStyle(.titulo).lineLimit(2).multilineTextAlignment(.leading)
+                        WholeWordsText(dashboards.current.name).textStyle(.titulo).lineLimit(2).multilineTextAlignment(.leading)
                         Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).accessibilityHidden(true)
                     }
                     .foregroundStyle(Palette.texto)

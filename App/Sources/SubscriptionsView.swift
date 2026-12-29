@@ -190,7 +190,7 @@ struct SubscriptionsView: View {
                 PaymentIcon(series: item.series, side: 40)
                 PairRow {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.series.trimmedName).textStyle(.cuerpoFuerte)
+                        WholeWordsText(item.series.trimmedName).textStyle(.cuerpoFuerte)
                         Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)
                     }
                     .multilineTextAlignment(.leading)

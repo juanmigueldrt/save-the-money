@@ -48,7 +48,7 @@ struct InviteSheet: View {
 
     var body: some View {
         VStack(spacing: Spacing.s24) {
-            Text("Invita a tu pareja")
+            WholeWordsText("Invita a tu pareja")
                 .titleFont(.title1)
                 .foregroundStyle(Palette.label)
             Text("Que escanee el QR con su móvil o escriba el código al unirse.")
