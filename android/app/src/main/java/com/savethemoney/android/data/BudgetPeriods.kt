@@ -196,6 +196,14 @@ class PeriodInsights(report: BudgetReport, budget: Budget?, today: LocalDate) {
      */
     val sinTocarElAhorro: Boolean
 
+    /**
+     * Si lo que falta ya sale del ahorro que aparta el reparto: [left] es negativo, el reparto aparta algo para ahorrar, «Te queda»
+     * ([Escalera.teQueda]) aún es positivo y lo gastado en el periodo ([spent], sin arrastre ni ahorro) pasa de lo que el reparto
+     * deja para gastar. Sin esa última, un arrastre negativo diría que usas el ahorro sin haberlo tocado. Entonces la tarjeta dice
+     * «Te has pasado X y ya estás usando el ahorro.» (decisión del dueño, 29-dic). `gastar_hoy.json`, con iOS.
+     */
+    val usandoElAhorro: Boolean
+
     init {
         val period = BudgetPeriod(report.period.start, report.period.endInclusive)
         val spending = report.groups.filter { it.group != BudgetGroup.Savings }
@@ -210,7 +218,9 @@ class PeriodInsights(report: BudgetReport, budget: Budget?, today: LocalDate) {
         val elapsed = maxOf(1, period.daysElapsed(today))
         projectedSpent = if (today > period.end) spent else (spent.toDouble() / elapsed * period.dayCount).roundToLong()
         unbudgeted = report.base - (budget?.limits?.values?.sum() ?: 0)
-        sinTocarElAhorro = left > 0 && report.groups.any { it.group == BudgetGroup.Savings && it.allocated > 0 }
+        val apartaAhorro = report.groups.any { it.group == BudgetGroup.Savings && it.allocated > 0 }
+        sinTocarElAhorro = left > 0 && apartaAhorro
+        usandoElAhorro = left < 0 && apartaAhorro && spent > allocated && Escalera.de(report).teQueda > 0
     }
 }
 

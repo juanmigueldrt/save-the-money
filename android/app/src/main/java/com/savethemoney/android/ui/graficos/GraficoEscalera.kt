@@ -115,23 +115,25 @@ fun GraficoEscalera(escalera: Escalera, descripcion: String, modifier: Modifier 
     Column(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(alto.dp).seVe(entrada).clearAndSetSemantics { contentDescription = descripcion }) {
             val ancho = maxWidth.value.toDouble()
-            val dibujo = remember(barras, ancho, grande) { EscaleraDibujo(escalera, ancho, alto, grande) }
+            // Lo que mide cada cifra, para que ninguna se salga del dibujo ni pise una barra u otra cifra; la caja es la de la
+            // cifra, así que tampoco la recorta la capa que la aclara cuando hay otra barra elegida.
+            val medidor = rememberTextMeasurer()
+            val densidad = LocalDensity.current
+            val medidas = remember(barras, densidad) {
+                barras.map { b -> with(densidad) { medidor.measure(importeDe(b).anotado(), StmType.micro, maxLines = 1, softWrap = false).size.let { it.width.toDp().value + 1.0 to it.height.toDp().value.toDouble() } } }
+            }
+            val anchos = medidas.map { it.first }
+            val altoCifra = medidas.maxOfOrNull { it.second } ?: EscaleraDibujo.ALTO_CIFRA
+            val dibujo = remember(barras, ancho, grande, medidas) { EscaleraDibujo(escalera, ancho, alto, grande, anchos, altoCifra) }
             Canvas(Modifier.matchParentSize().pointerInput(dibujo, toque) { detectTapGestures { toque.toca(dibujo.tocada(it.x / density.toDouble())) } }) {
                 cuadro(dibujo, entrada.crece() * total, entrada.tinta, toque, t.bordeControl, t.acento, t.lima, t.sobreLima, t.error)
             }
             if (!grande) {
                 val nombres = barras.map { nombreDe(it, dibujo.corto) }
-                // Lo ancho de cada cifra, para que ninguna se salga del dibujo; la caja es la de la cifra, así que tampoco la
-                // recorta la capa que la aclara cuando hay otra barra elegida.
-                val medidor = rememberTextMeasurer()
-                val densidad = LocalDensity.current
-                val anchos = remember(barras, densidad) {
-                    barras.map { b -> with(densidad) { medidor.measure(importeDe(b).anotado(), StmType.micro, maxLines = 1, softWrap = false).size.width.toDp().value.toDouble() + 1 } }
-                }
                 dibujo.piezas.forEachIndexed { i, pieza ->
                     val inicio = 100f + i * ESCALON
                     val anchoCifra = anchos[i]
-                    val x = dibujo.xDeCifra(pieza.x, anchoCifra)
+                    val x = pieza.cifraX
                     val caja = Modifier.width(anchoCifra.dp).graphicsLayer { alpha = tramoRapido(entrada.crece() * total, inicio + 300) * entrada.tinta * toque.tinta(i) }
                     Box(caja.offset((x - anchoCifra / 2).dp, pieza.cifra.dp), contentAlignment = Alignment.TopCenter) {
                         val falta = pieza.barra.tipo == Escalera.Tipo.TeQueda && pieza.barra.importe < 0
