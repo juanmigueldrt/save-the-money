@@ -91,6 +91,12 @@ class EscaleraDibujo(escalera: Escalera, val ancho: Double, val alto: Double, gr
     /** Si las barras son estrechas: la primera dice «Entra» en vez de «Ingresos», y la última, «Queda» o «Faltan». */
     val corto: Boolean = paso < 54
 
+    /**
+     * Dónde va el centro de la cifra de una barra centrada en [x] y de [anchoCifra]: encima de su barra, pero sin salirse del
+     * dibujo ni por la izquierda ni por la derecha. Si la cifra es más ancha que el dibujo, centrada.
+     */
+    fun xDeCifra(x: Double, anchoCifra: Double): Double = if (anchoCifra >= ancho) ancho / 2 else x.coerceIn(anchoCifra / 2, ancho - anchoCifra / 2)
+
     /** Lo ancho del nombre de cada barra: nunca más que su franja, con [ENTRE_NOMBRES] hasta la de al lado. */
     val anchoNombre: Double = minOf(NOMBRE_ANCHO, paso - ENTRE_NOMBRES)
 

@@ -122,6 +122,27 @@ class MesEnPuntosTest {
     }
 
     @Test
+    fun conLaLetraGrandeElNumeroNoMontaSobreNingunCirculo() {
+        // Al 200 % el número mide 32 de alto. Antes iba a 23 encima del círculo y montaba sobre él (y las iniciales, sobre el 1).
+        for (ancho in listOf(296.0, 348.0)) for (numero in listOf(16.0, 24.0, 32.0, 38.0)) {
+            val p = diciembre(1 to 1, 2 to 99_999_999_999)
+            val dibujo = MesEnPuntosDibujo(p, ancho, MesEnPuntosDibujo.altoDe(ancho, p.filas, grande = true, numero = numero), grande = true, numero = numero)
+            assertTrue(dibujo.fondo > 8)
+            dibujo.piezas.forEach { pieza ->
+                val arriba = dibujo.arribaDelNumero(pieza)
+                val caso = "$ancho, número de $numero, día ${pieza.dia.fecha.dayOfMonth}"
+                assertTrue("$caso: monta sobre su círculo", arriba + numero <= pieza.y - dibujo.fondo - 1.5 + 1e-9)
+                assertTrue("$caso: monta sobre las iniciales", arriba >= numero)
+                dibujo.piezas.filter { it.columna == pieza.columna && it.fila == pieza.fila - 1 }.forEach { encima ->
+                    assertTrue("$caso: monta sobre el círculo de encima", arriba >= encima.y + dibujo.fondo + 1.5 - 1e-9)
+                }
+            }
+            val ultimo = dibujo.piezas.last()
+            assertTrue("el dibujo tiene el alto de todo", ultimo.y + dibujo.fondo <= dibujo.alto)
+        }
+    }
+
+    @Test
     fun cadaDiaEnSuColumnaDeLunesADomingo() {
         val dibujo = MesEnPuntosDibujo(diciembre(), 350.0, 300.0, grande = false)
         // El 1 de diciembre de 2026 es martes; el 7, lunes.

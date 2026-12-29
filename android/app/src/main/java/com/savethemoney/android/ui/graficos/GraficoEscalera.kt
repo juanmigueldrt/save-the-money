@@ -38,6 +38,7 @@ import com.savethemoney.android.data.EscaleraDibujo
 import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.ui.components.ImporteSuelto
+import com.savethemoney.android.ui.components.anotado
 import com.savethemoney.android.ui.movimiento.Movimiento
 import com.savethemoney.android.ui.movimiento.recuerdaEntrada
 import com.savethemoney.android.ui.movimiento.seVe
@@ -120,10 +121,19 @@ fun GraficoEscalera(escalera: Escalera, descripcion: String, modifier: Modifier 
             }
             if (!grande) {
                 val nombres = barras.map { nombreDe(it, dibujo.corto) }
+                // Lo ancho de cada cifra, para que ninguna se salga del dibujo; la caja es la de la cifra, así que tampoco la
+                // recorta la capa que la aclara cuando hay otra barra elegida.
+                val medidor = rememberTextMeasurer()
+                val densidad = LocalDensity.current
+                val anchos = remember(barras, densidad) {
+                    barras.map { b -> with(densidad) { medidor.measure(importeDe(b).anotado(), StmType.micro, maxLines = 1, softWrap = false).size.width.toDp().value.toDouble() + 1 } }
+                }
                 dibujo.piezas.forEachIndexed { i, pieza ->
                     val inicio = 100f + i * ESCALON
-                    val caja = Modifier.width(80.dp).graphicsLayer { alpha = tramoRapido(entrada.crece() * total, inicio + 300) * entrada.tinta * toque.tinta(i) }
-                    Box(caja.offset((pieza.x - 40).dp, pieza.cifra.dp), contentAlignment = Alignment.TopCenter) {
+                    val anchoCifra = anchos[i]
+                    val x = dibujo.xDeCifra(pieza.x, anchoCifra)
+                    val caja = Modifier.width(anchoCifra.dp).graphicsLayer { alpha = tramoRapido(entrada.crece() * total, inicio + 300) * entrada.tinta * toque.tinta(i) }
+                    Box(caja.offset((x - anchoCifra / 2).dp, pieza.cifra.dp), contentAlignment = Alignment.TopCenter) {
                         val falta = pieza.barra.tipo == Escalera.Tipo.TeQueda && pieza.barra.importe < 0
                         ImporteSuelto(importeDe(pieza.barra), StmType.micro, if (falta) t.error else t.texto, textAlign = TextAlign.Center)
                     }
@@ -135,7 +145,8 @@ fun GraficoEscalera(escalera: Escalera, descripcion: String, modifier: Modifier 
         }
         Spacer(Modifier.height(6.dp))
         val elegida = barras.getOrNull(toque.parte)
-        PieDeToque(elegida?.let { nombreDe(it) }, elegida?.let { importeDe(it) }, stringResource(R.string.escalera_toca_una_barra), t.texto, t.texto2)
+        val todas = barras.map { nombreDe(it) to importeDe(it) }
+        PieDeToque(elegida?.let { nombreDe(it) }, elegida?.let { importeDe(it) }, stringResource(R.string.escalera_toca_una_barra), t.texto, t.texto2, todas)
     }
 }
 
