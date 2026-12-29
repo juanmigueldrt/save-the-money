@@ -74,6 +74,34 @@ final class GraficosDibujoTests: XCTestCase {
                                           out("o", "Ocio", 13_520)], spent: 128_460)
     }
 
+    /// Ninguna cifra pisa una barra ni otra cifra, todas están enteras dentro del dibujo y la barra más alta tiene sitio arriba.
+    static func assertStairsNoOverlap(_ name: String, _ layout: StairsLayout, file: StaticString = #filePath, line: UInt = #line) {
+        func overlaps(_ a1: Double, _ a2: Double, _ b1: Double, _ b2: Double) -> Bool { min(a2, b2) - max(a1, b1) > 1e-6 }
+        let h = layout.figureHeight
+        for (i, p) in layout.pieces.enumerated() {
+            let w = layout.figureWidths[i]
+            let left = p.figureX - w / 2
+            if w < layout.width {
+                XCTAssertTrue(left >= -1e-6 && left + w <= layout.width + 1e-6, "\(name): la cifra \(i) se sale por los lados",
+                              file: file, line: line)
+            }
+            XCTAssertGreaterThanOrEqual(p.figure, -1e-6, "\(name): la cifra \(i) se sale por arriba (\(p.figure))", file: file, line: line)
+            for (j, b) in layout.pieces.enumerated() {
+                let hitsBar = overlaps(left, left + w, b.x - layout.barWidth / 2, b.x + layout.barWidth / 2)
+                    && overlaps(p.figure, p.figure + h, b.top, b.top + b.painted)
+                XCTAssertFalse(hitsBar, "\(name): la cifra \(i) pisa la barra \(j)", file: file, line: line)
+                if j != i {
+                    let otherLeft = b.figureX - layout.figureWidths[j] / 2
+                    let hitsFigure = overlaps(left, left + w, otherLeft, otherLeft + layout.figureWidths[j])
+                        && overlaps(p.figure, p.figure + h, b.figure, b.figure + h)
+                    XCTAssertFalse(hitsFigure, "\(name): la cifra \(i) pisa la cifra \(j)", file: file, line: line)
+                }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(layout.pieces.map(\.top).min() ?? 0, -1e-6, "\(name): la barra más alta sin sitio arriba",
+                                    file: file, line: line)
+    }
+
     func testLaEscaleraDelDiseno() {
         let layout = StairsLayout(stairs: design(), width: 348, height: 252, large: false)
         XCTAssertNil(layout.zero)
@@ -84,8 +112,31 @@ final class GraficosDibujoTests: XCTestCase {
         let last = layout.pieces[layout.pieces.count - 1]
         XCTAssertEqual(layout.pieces[layout.pieces.count - 2].end, last.top, accuracy: 1e-9)
         XCTAssertEqual(layout.base, last.top + last.height, accuracy: 1e-9)
-        for (a, b) in zip(layout.pieces, layout.pieces.dropFirst()) {
-            XCTAssertTrue(abs(a.figure - b.figure) >= 16 - 1e-9 || a.figure < b.figure)
+        Self.assertStairsNoOverlap("diseño", layout)
+    }
+
+    func testBarridoDeCifrasDeLaEscalera() {
+        // 20.000 escaleras al azar (semilla fija) en anchos de 247 a 555, con cifras de 7 pt por carácter y de 16 a 22 de alto.
+        func pow10(_ exp: Int) -> Int { (0..<exp).reduce(1) { a, _ in a * 10 } }
+        var rng = FixedRng(state: 531)
+        let widthsPool = [247.0, 296.0, 348.0, 536.0]
+        for n in 0..<20_000 {
+            let income = (1 + rng.int(9)) * pow10(2 + rng.int(8)) + rng.int(100_000)
+            let count = 1 + rng.int(6)
+            let outflows: [River.Outflow] = (0..<count).map { i in
+                let scale = rng.int(5) == 0 ? 0.05 : 0.6
+                let sign = rng.int(8) == 0 ? -1 : 1
+                let amount = Int(Double(income) * rng.unit() * scale) * sign
+                return out("g\(i)", "Gasto \(i)", amount)
+            }
+            let spent = outflows.reduce(0) { $0 + $1.amount }
+            let stairs = Stairs(income: income, outflows: outflows, spent: spent)
+            let width = widthsPool[rng.int(widthsPool.count)] + Double(rng.int(20))
+            let figureWidths = stairs.bars.map { 7.0 * Double(Money(minor: abs($0.amount)).formatted().count) + 1 }
+            let figureHeight = 16.0 + Double(rng.int(7))
+            let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false,
+                                      figureWidths: figureWidths, figureHeight: figureHeight)
+            Self.assertStairsNoOverlap("caso \(n)", layout)
         }
     }
 
@@ -347,4 +398,15 @@ final class GraficosDibujoTests: XCTestCase {
                                 today: today).drawn[0]
         XCTAssertEqual(PaymentOrbitLayout.labelWidth(long), PaymentOrbitLayout.maxLabelWidth, accuracy: 1e-9)
     }
+}
+
+/// Generador determinista con semilla fija para el barrido de la escalera.
+private struct FixedRng {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state
+    }
+    mutating func int(_ bound: Int) -> Int { Int(next() % UInt64(bound)) }
+    mutating func unit() -> Double { Double(next() >> 11) / Double(1 << 53) }
 }

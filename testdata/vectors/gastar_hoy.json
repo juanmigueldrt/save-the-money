@@ -89,6 +89,15 @@
     { "name": "Arrastre negativo, un céntimo más que el reparto", "expectedIncome": 125000, "template": [80, 0, 20], "limits": { "viv": 100000 }, "carried": { "viv": -20000 }, "movements": [
         { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -100001 } ],
       "left": -20001, "sinTocarElAhorro": false, "usandoElAhorro": true },
+    { "name": "Arrastre positivo, pasa del reparto y aún quedan 100,00 €", "expectedIncome": 125000, "template": [80, 0, 20], "limits": { "viv": 100000 }, "carried": { "viv": 20000 }, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -110000 } ],
+      "left": 10000, "sinTocarElAhorro": true, "usandoElAhorro": false },
+    { "name": "Arrastre positivo, pasa del reparto y queda cero", "expectedIncome": 125000, "template": [80, 0, 20], "limits": { "viv": 100000 }, "carried": { "viv": 20000 }, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -120000 } ],
+      "left": 0, "sinTocarElAhorro": false, "usandoElAhorro": false },
+    { "name": "Arrastre positivo, pasado por un céntimo", "expectedIncome": 125000, "template": [80, 0, 20], "limits": { "viv": 100000 }, "carried": { "viv": 20000 }, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -120001 } ],
+      "left": -1, "sinTocarElAhorro": false, "usandoElAhorro": true },
     { "name": "Arrastre positivo y ya usas el ahorro", "expectedIncome": 125000, "template": [80, 0, 20], "limits": { "viv": 100000 }, "carried": { "viv": 20000 }, "movements": [
         { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -122000 } ],
       "left": -2000, "sinTocarElAhorro": false, "usandoElAhorro": true }

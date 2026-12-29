@@ -97,19 +97,20 @@ final class GraficosAppTests: XCTestCase {
         }
     }
 
-    /// Ninguna cifra de la escalera se sale del dibujo, tampoco la de la primera barra ni la de la última (iPhone SE).
+    /// Ninguna cifra de la escalera se sale del dibujo ni pisa una barra ni otra cifra (iPhone SE a Mac).
     func testLasCifrasDeLaEscaleraNoSeSalenDelDibujo() {
         let gastos = [("Vivienda", 83_450), ("Restaurantes", 53_409), ("Impuestos", 22_668), ("Seguros", 18_000), ("Salud", 9_438)]
         let outflows = gastos.map { River.Outflow(categoryId: nil, name: $0.0, amount: $0.1) }
         let stairs = Stairs(income: 210_000, outflows: outflows, spent: gastos.map(\.1).reduce(0, +))
+        let figure = 80.0
         for width in [311.0, 343.0, 600.0] {
-            let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false)
+            let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false,
+                                      figureWidths: Array(repeating: figure, count: stairs.bars.count))
             for piece in layout.pieces {
-                let figure = 80.0
-                let left = StairsChart.figureCenter(x: piece.x, width: width, figure: figure) - figure / 2
-                XCTAssertGreaterThanOrEqual(left, 0, "\(piece.bar.name) se sale por la izquierda en \(width)")
-                XCTAssertLessThanOrEqual(left + figure, width, "\(piece.bar.name) se sale por la derecha en \(width)")
-                XCTAssertTrue(left <= piece.x && piece.x <= left + figure, "la cifra de \(piece.bar.name) no está sobre su barra")
+                let left = piece.figureX - figure / 2
+                XCTAssertGreaterThanOrEqual(left, -1e-6, "\(piece.bar.name) se sale por la izquierda en \(width)")
+                XCTAssertLessThanOrEqual(left + figure, width + 1e-6, "\(piece.bar.name) se sale por la derecha en \(width)")
+                XCTAssertGreaterThanOrEqual(piece.figure, -1e-6, "\(piece.bar.name) se sale por arriba en \(width)")
             }
         }
     }
@@ -212,17 +213,22 @@ final class GraficosAppTests: XCTestCase {
         XCTAssertEqual(short, long, accuracy: 0.5, "uno corto, también")
     }
 
-    /// La cifra más larga de la escalera cabe entera en su caja con la letra más grande a la que aún se pinta en el dibujo.
+    /// La cifra más larga de la escalera cabe entera en el dibujo con la letra más grande a la que aún se pinta.
     func testLaCifraLargaDeLaEscaleraCabeEnteraEnElDibujo() {
         let amount = Money(minor: -1_234_567).signedWritten()
-        let needed = Double(UIHostingController(rootView: AmountText(amount).textStyle(.micro).environment(\.dynamicTypeSize, .xxxLarge))
-            .sizeThatFits(in: CGSize(width: 10_000, height: 10_000)).width)
+        let measured = UIHostingController(rootView: AmountText(amount).textStyle(.micro).environment(\.dynamicTypeSize, .xxxLarge))
+            .sizeThatFits(in: CGSize(width: 10_000, height: 10_000))
+        let needed = Double(measured.width)
         XCTAssertGreaterThan(needed, 80, "con la letra más grande, «−12.345,67 €» no cabe en una caja de 80")
+        let stairs = Stairs(income: 1_234_567, outflows: [River.Outflow(categoryId: nil, name: "Vivienda", amount: 500_000)], spent: 500_000)
         let width = 311.0
-        for x in [4.0, width / 2, width - 4] {
-            let center = StairsChart.figureCenter(x: x, width: width, figure: needed)
-            XCTAssertGreaterThanOrEqual(center - needed / 2, 0, "se sale por la izquierda en \(x)")
-            XCTAssertLessThanOrEqual(center + needed / 2, width, "se sale por la derecha en \(x)")
+        let layout = StairsLayout(stairs: stairs, width: width, height: 252, large: false,
+                                  figureWidths: Array(repeating: needed, count: stairs.bars.count),
+                                  figureHeight: Double(measured.height))
+        for piece in layout.pieces {
+            XCTAssertGreaterThanOrEqual(piece.figureX - needed / 2, -1e-6, "se sale por la izquierda en \(piece.bar.name)")
+            XCTAssertLessThanOrEqual(piece.figureX + needed / 2, width + 1e-6, "se sale por la derecha en \(piece.bar.name)")
+            XCTAssertGreaterThanOrEqual(piece.figure, -1e-6, "se sale por arriba en \(piece.bar.name)")
         }
     }
 

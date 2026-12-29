@@ -68,8 +68,8 @@ struct StairsChart: View {
     let today: CalendarDay
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var touch = ChartTouch()
-    /// Lo ancho de la cifra de cada barra, medido: con la letra grande, un importe largo no cabe en una caja fija (como Android).
-    @State private var figures: [Int: Double] = [:]
+    /// Lo que mide la cifra de cada barra (ancho y alto): `StairsLayout` las coloca sin pisar barras ni otras cifras.
+    @State private var figures: [Int: CGSize] = [:]
 
     /// Cada barra empieza 170 ms después de la anterior y crece en 600 ms.
     private static let step = 170.0
@@ -94,15 +94,6 @@ struct StairsChart: View {
         }
     }
 
-    /// El centro de la cifra de ancho `figure` de la barra centrada en `x`: encima de ella, pero sin salirse del dibujo de ancho
-    /// `width`. En la primera y la última, la cifra se apoya en el borde.
-    static func figureCenter(x: Double, width: Double, figure: Double) -> Double {
-        let half = figure / 2
-        if x - half < 0 { return half }
-        if x + half > width { return width - half }
-        return x
-    }
-
     /// Barras que suben desde abajo: lo que entra, lo que queda y «Otros» en negativo. Lo que falta baja desde el cero.
     private static func rises(_ bar: Stairs.Bar) -> Bool {
         switch bar.kind {
@@ -118,7 +109,11 @@ struct StairsChart: View {
         let duration = 100 + Double(stairs.bars.count - 1) * Self.step + Self.grow + 200
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { proxy in
-                let layout = StairsLayout(stairs: stairs, width: proxy.size.width, height: height, large: large)
+                let measuredWidths = stairs.bars.indices.compactMap { figures[$0].map { Double($0.width) } }
+                let widths = measuredWidths.count == stairs.bars.count ? measuredWidths : []
+                let figureHeight = stairs.bars.indices.compactMap { figures[$0].map { Double($0.height) } }.max() ?? StairsLayout.figureHeight
+                let layout = StairsLayout(stairs: stairs, width: proxy.size.width, height: height, large: large,
+                                          figureWidths: widths, figureHeight: figureHeight)
                 ChartClock(key: "escalera", today: today, duration: duration) { ms in
                     ZStack(alignment: .topLeading) {
                         Canvas { context, size in draw(&context, size, layout, ms) }
@@ -129,8 +124,8 @@ struct StairsChart: View {
                                 AmountText(Self.amount(piece.bar)).textStyle(.micro)
                                     .foregroundStyle(short ? Palette.error : Palette.texto)
                                     .fixedSize()
-                                    .onGeometryChange(for: Double.self) { $0.size.width } action: { figures[i] = $0 }
-                                    .position(x: Self.figureCenter(x: piece.x, width: layout.width, figure: figures[i] ?? 0), y: piece.figure + 8)
+                                    .onGeometryChange(for: CGSize.self) { $0.size } action: { figures[i] = $0 }
+                                    .position(x: piece.figureX, y: piece.figure + layout.figureHeight / 2)
                                     .opacity(ChartCurve.quick(ms, from: 400 + Double(i) * Self.step) * touch.ink(i))
                                 Text(Self.name(piece.bar, narrow: layout.isNarrow)).textStyle(.micro).foregroundStyle(Palette.texto2)
                                     // Nunca más ancho que su franja: si no cabe, encoge y después se corta, en vez de pisar al de al lado.
