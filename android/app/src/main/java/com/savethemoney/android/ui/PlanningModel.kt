@@ -429,7 +429,13 @@ class PlanningModel(
         turns.store(::goals, service.goals(household.id), turn)
         turns.store(::contributions, service.contributions(household.id), turn)
         val goal = goal(saved.goalId) ?: return
-        if (goal.completedAt == completedAt && !progress(goal).isReached) save(goal.copy(completedAt = null))
+        if (goal.completedAt != completedAt || progress(goal).isReached) return
+        try {
+            save(goal.copy(completedAt = null))
+        } catch (_: AppError.MovementChanged) {
+            // La aportación ya se ha borrado: lo que no se ha podido es quitar la marca, porque la meta ha cambiado. Ya se ha recargado.
+            throw DeshechoAMedias()
+        }
     }
 
     /** Ese cargo no se ha cobrado (o no se va a cobrar). */

@@ -27,6 +27,7 @@
     <string name="comun_guardando">Guardando…</string>
     <string name="comun_guardado">Guardado</string>
     <string name="deshacer_ha_cambiado">No se ha deshecho: ha cambiado desde entonces.</string>
+    <string name="deshacer_a_medias">Se ha deshecho solo una parte: algo ha cambiado desde entonces.</string>
     <string name="deshacer_sin_conexion">No se ha deshecho. Revisa la conexión.</string>
     <string name="deshacer_no_se_ha_podido">No se ha deshecho. Inténtalo de nuevo.</string>
     <string name="deshacer_gasto_apuntado">Gasto apuntado</string>
@@ -43,6 +44,7 @@
     <string name="deshacer_cuenta_archivada">Cuenta archivada</string>
     <string name="deshacer_cuenta_recuperada">Cuenta recuperada</string>
     <string name="deshacer_tarjeta_archivada">Tarjeta archivada</string>
+    <string name="deshacer_tarjeta_recuperada">Tarjeta recuperada</string>
     <string name="deshacer_pago_archivado">Pago fijo archivado</string>
     <string name="deshacer_pago_recuperado">Pago fijo recuperado</string>
     <string name="deshacer_meta_archivada">Meta archivada</string>

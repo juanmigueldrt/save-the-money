@@ -41,6 +41,8 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 - **Meta conseguida.** La marca se quita sobre la versión recién leída, para no pisar otros cambios de la meta, y solo si es la misma fecha que puso ese guardado. Si otra aportación mantiene el objetivo cumplido, se queda.
 - **Venta posterior.** Si se quiere deshacer una compra y ya hay una venta que la necesita, el servidor lo impide (`STM03`). No se borra tampoco su movimiento, y sale el aviso que ya existe para ese caso.
 - **Plan mensual de una compra.** Si el plan ha cambiado, no se deshace nada, tampoco la compra. Si cambia a mitad, con la operación ya quitada, el plan se queda como está y se sigue con el movimiento.
+- **Deshacer a medias.** Si ya se ha quitado una parte y lo demás cambia entre la lectura y el borrado, el aviso dice «Se ha deshecho solo una parte: algo ha cambiado desde entonces.», sin «Reintentar».
+- **Compra a plazos o que se repite en Android.** Si el gasto se guarda y el aplazado o el pago fijo no, el «Deshacer» es del gasto, que sustituye al de antes, y el formulario dice qué falta. Si solo se perdió la respuesta, se sigue como si hubiera salido y «Deshacer» quita las dos cosas.
 - **El dinero no vuelve a ninguna cuenta** en metas, juntas y préstamos: no salió de ninguna.
 - **Aportaciones y aportes no se cambian,** solo se apuntan o se borran. En las juntas ni siquiera tienen versión: basta con el id.
 - **Archivar no borra nada,** así que deshacerlo solo toca `archived_at`. Si otro dispositivo ya lo recuperó, está deshecho.

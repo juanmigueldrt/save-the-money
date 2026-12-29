@@ -5,6 +5,7 @@ import com.savethemoney.android.data.Account
 import com.savethemoney.android.data.AccountDraft
 import com.savethemoney.android.data.AccountKind
 import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.CardInstallment
 import com.savethemoney.android.data.CardPurchase
 import com.savethemoney.android.data.ChargeStatus
 import com.savethemoney.android.data.CircleKind
@@ -40,15 +41,23 @@ import java.time.LocalDate
 
 /** Cada caso de docs/decisiones/deshacer.md, con el servidor en memoria. Datos inventados. */
 class ConDeshacerTest {
-    /** [corta]: esa escritura no llega. [pierde]: llega, pero se pierde la respuesta. Una vez cada una. */
+    /**
+     * [corta]: esa escritura no llega. [pierde]: llega, pero se pierde la respuesta. [aMitad]: justo antes de esa escritura, otro
+     * dispositivo cambia algo en el servidor. Una vez cada una.
+     */
     private class Servidor(val real: InMemoryFinance = InMemoryFinance()) : FinanceService by real {
         var corta: String? = null
         var pierde: String? = null
+        var aMitad: Pair<String, suspend () -> Unit>? = null
 
         /** Otro dispositivo cambia esa fila justo antes de borrarla. */
         var rechaza: UndoTable? = null
 
         private suspend fun <T> pasa(que: String, hace: suspend () -> T): T {
+            aMitad?.takeIf { it.first == que }?.let {
+                aMitad = null
+                it.second()
+            }
             if (corta == que) {
                 corta = null
                 throw AppError.Network
@@ -69,6 +78,8 @@ class ConDeshacerTest {
         override suspend fun deleteContribution(contributionId: String) = pasa("aportacion") { real.deleteContribution(contributionId) }
         override suspend fun updateGoal(goal: Goal) = pasa("meta") { real.updateGoal(goal) }
         override suspend fun createPlan(plan: InvestmentPlan) = pasa("plan") { real.createPlan(plan) }
+        override suspend fun saveInstallment(installment: CardInstallment) = pasa("aplazado") { real.saveInstallment(installment) }
+        override suspend fun createRecurring(series: RecurringSeries) = pasa("fijo") { real.createRecurring(series) }
     }
 
     private val hoy = LocalDate.of(2026, 12, 21)
@@ -481,5 +492,120 @@ class ConDeshacerTest {
         assertEquals(InvestmentTrade.NEEDED_BY_LATER_SALE, deshacer.motivo)
         assertEquals(2, servidor.real.trades("h").size)
         assertEquals("su movimiento tampoco se borra", 1, movimientos().size)
+    }
+
+    // Deshacer a medias (ORC-534): parte ya se ha quitado y lo demás cambia entre la lectura y el borrado.
+
+    /** Otro dispositivo cambia el gasto justo antes de borrarlo, con el pago fijo ya quitado. */
+    @Test
+    fun siElGastoCambiaConElPagoFijoYaQuitadoSeHaDeshechoUnaParte() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        finance.addCardPurchase(gasto(tarjeta, -999, "Música"), CardPurchase.Recurring(Recurrence.Monthly))
+        servidor.aMitad = UndoTable.Movements.name to { servidor.real.updateMovement(movimientos().single().copy(description = "Música en familia")) }
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.AMedias, deshacer.fallo)
+        // Sin «Reintentar»: no queda nada que repetir.
+        assertFalse(deshacer.sePuede)
+        assertTrue(servidor.real.recurringSeries("h").isEmpty())
+        assertEquals("Música en familia", movimientos().single().description)
+    }
+
+    /** Lo mismo con una compra de una inversión y su movimiento en la cuenta: la operación ya se ha quitado. */
+    @Test
+    fun siElMovimientoCambiaConLaOperacionYaQuitadaSeHaDeshechoUnaParte() = runBlocking {
+        val cuenta = cuenta()
+        fondo()
+        finance.addTrade(operacion("o1"), TradeCash(cuenta.id, null, -2_000, "Compra de Fondo"), null)
+        servidor.aMitad = UndoTable.Movements.name to { servidor.real.updateMovement(movimientos().single().copy(description = "Compra del fondo")) }
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.AMedias, deshacer.fallo)
+        assertFalse(deshacer.sePuede)
+        assertTrue(servidor.real.trades("h").isEmpty())
+        assertEquals(1, movimientos().size)
+    }
+
+    /** La aportación ya se ha borrado y la meta cambia antes de quitarle la marca de conseguida. */
+    @Test
+    fun siLaMetaCambiaConLaAportacionYaBorradaSeHaDeshechoUnaParte() = runBlocking {
+        finance.aporta(10_000, meta(), hoy, null, "c1")
+        servidor.aMitad = "meta" to { servidor.real.updateGoal(servidor.real.goals("h").single().copy(name = "Viaje a Lisboa")) }
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.AMedias, deshacer.fallo)
+        assertFalse(deshacer.sePuede)
+        assertTrue(servidor.real.contributions("h").isEmpty())
+        assertEquals("Viaje a Lisboa", finance.planning.goals.single().name)
+    }
+
+    /** Si nada se ha quitado todavía, sigue siendo «ha cambiado», no «a medias». */
+    @Test
+    fun siCambiaAntesDeQuitarNadaNoEsAMedias() = runBlocking {
+        val cuenta = cuenta()
+        finance.add(gasto(cuenta))
+        servidor.aMitad = UndoTable.Movements.name to { servidor.real.updateMovement(movimientos().single().copy(description = "Cena de equipo")) }
+        assertFalse(deshacer.deshace())
+        assertEquals(Deshacer.Fallo.HaCambiado, deshacer.fallo)
+    }
+
+    // Compra a plazos o que se repite cuyo segundo paso falla (ORC-534).
+
+    @Test
+    fun siNoSePuedeAplazarElDeshacerEsDelGasto() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        finance.add(gasto(tarjeta, -1_250, "Pan", "m0"))
+        servidor.corta = "aplazado"
+        val fallo = runCatching { finance.addCardPurchase(gasto(tarjeta, -60_000, "Lavadora"), CardPurchase.Installments(6)) }.exceptionOrNull()
+        assertTrue(fallo?.message.orEmpty().startsWith("El gasto se ha guardado, pero no se ha podido aplazar"))
+        assertEquals(R.string.deshacer_gasto_apuntado, deshacer.texto)
+        // Deshace la lavadora, no el pan de antes.
+        assertTrue(deshacer.deshace())
+        assertEquals(listOf("Pan"), movimientos().map { it.description })
+    }
+
+    @Test
+    fun siSePierdeLaRespuestaDelAplazadoSeSigueComoSiHubieraSalido() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        servidor.pierde = "aplazado"
+        finance.addCardPurchase(gasto(tarjeta, -60_000, "Lavadora"), CardPurchase.Installments(6))
+        assertEquals(1, servidor.real.cardInstallments("h").size)
+        assertTrue(deshacer.deshace())
+        assertTrue(movimientos().isEmpty())
+        assertTrue(servidor.real.cardInstallments("h").isEmpty())
+    }
+
+    @Test
+    fun siNoSeCreaElPagoFijoElDeshacerEsDelGasto() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        finance.add(gasto(tarjeta, -1_250, "Pan", "m0"))
+        servidor.corta = "fijo"
+        val fallo = runCatching { finance.addCardPurchase(gasto(tarjeta, -999, "Música"), CardPurchase.Recurring(Recurrence.Monthly)) }.exceptionOrNull()
+        assertTrue(fallo?.message.orEmpty().startsWith("El gasto se ha guardado, pero no se ha podido crear el pago fijo"))
+        assertEquals(R.string.deshacer_gasto_apuntado, deshacer.texto)
+        assertTrue(deshacer.deshace())
+        assertEquals(listOf("Pan"), movimientos().map { it.description })
+    }
+
+    @Test
+    fun siSePierdeLaRespuestaDelPagoFijoSeSigueComoSiHubieraSalido() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        servidor.pierde = "fijo"
+        finance.addCardPurchase(gasto(tarjeta, -999, "Música"), CardPurchase.Recurring(Recurrence.Monthly))
+        assertEquals(1, servidor.real.recurringSeries("h").size)
+        assertTrue(deshacer.deshace())
+        assertTrue(movimientos().isEmpty())
+        assertTrue(servidor.real.recurringSeries("h").isEmpty())
+    }
+
+    @Test
+    fun unaTarjetaSeArchivaYSeRecuperaComoTarjeta() = runBlocking {
+        val tarjeta = cuenta("Tarjeta", AccountKind.CreditCard)
+        finance.cambiaArchivado(tarjeta)
+        assertEquals(R.string.deshacer_tarjeta_archivada, deshacer.texto)
+        finance.cambiaArchivado(finance.accounts.single { it.id == tarjeta.id })
+        assertEquals(R.string.deshacer_tarjeta_recuperada, deshacer.texto)
+
+        val corriente = finance.createAccount(AccountDraft("Ahorro", AccountKind.Savings))
+        finance.cambiaArchivado(corriente)
+        finance.cambiaArchivado(finance.accounts.single { it.id == corriente.id })
+        assertEquals(R.string.deshacer_cuenta_recuperada, deshacer.texto)
     }
 }
