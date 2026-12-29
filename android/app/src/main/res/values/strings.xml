@@ -471,6 +471,11 @@
         <item quantity="many">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
         <item quantity="other">Te has pasado %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
+    <plurals name="periodos_te_has_pasado_usando_el_ahorro_faltan_dias">
+        <item quantity="one">Te has pasado %2$s y ya estás usando el ahorro. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Te has pasado %2$s y ya estás usando el ahorro. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Te has pasado %2$s y ya estás usando el ahorro. Faltan %1$d días para cobrar.</item>
+    </plurals>
     <plurals name="periodos_te_quedan_faltan_dias">
         <item quantity="one">Te quedan %2$s. Falta %1$d día para cobrar.</item>
         <item quantity="many">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
