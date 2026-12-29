@@ -189,7 +189,8 @@ struct MonthDotsChart: View {
             let chosen = touch.chosen.flatMap { dots.days.indices.contains($0) ? dots.days[$0] : nil }
             ChartFooter(name: chosen?.date.weekdayTitle,
                         amount: chosen.flatMap { $0.isFuture ? nil : Money(minor: -$0.amount).written() },
-                        hint: String(localized: "Toca un día para ver su gasto"))
+                        hint: String(localized: "Toca un día para ver su gasto"),
+                        all: dots.days.map { ($0.date.weekdayTitle, $0.isFuture ? nil : Money(minor: -$0.amount).written()) })
         }
     }
 

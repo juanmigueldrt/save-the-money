@@ -193,7 +193,7 @@ struct RiverChart: View {
             .accessibilityLabel(speech)
             let chosen = touch.chosen.flatMap { river.streams.indices.contains($0) ? river.streams[$0] : nil }
             ChartFooter(name: chosen.map(Self.name), amount: chosen.map(Self.amount), hint: String(localized: "Toca un cauce para ver su importe"),
-                        color: Palette.sobreContraste, color2: Palette.sobreContraste2)
+                        color: Palette.sobreContraste, color2: Palette.sobreContraste2, all: river.streams.map { (Self.name($0), Self.amount($0)) })
         }
     }
 
