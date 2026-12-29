@@ -227,8 +227,9 @@ private fun BotonDestino(
         Modifier.clip(StmShapes.completo).semantics { contentDescription = lee }
             .tapSelect(activo, Role.Tab, fuente, Oscurece(StmShapes.completo, if (activo) t.sobreContraste else t.texto), onClick)
             .drawBehind {
-                val x = (margen + lado + hueco).toPx()
-                drawText(texto, t.sobreContraste, Offset(x, (size.height - texto.size.height) / 2), alpha = letra())
+                // Oculto no se dibuja: con el texto de alto contraste, el sistema le pone su fondo aunque vaya con alfa 0.
+                val alfa = letra()
+                if (alfa > 0f) drawText(texto, t.sobreContraste, Offset((margen + lado + hueco).toPx(), (size.height - texto.size.height) / 2), alpha = alfa)
             },
         contentAlignment = Alignment.CenterStart,
     ) {
