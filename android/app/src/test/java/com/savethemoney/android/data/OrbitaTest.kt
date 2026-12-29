@@ -151,6 +151,9 @@ class OrbitaTest {
             assertTrue("$caso: el pago $i pasa del aro de 14 días", d <= dibujo.aro(Orbita.PLAZO) + 1e-6)
             assertTrue("$caso: el pago $i está más cerca que sus días", d >= dibujo.aro(dias) - 1e-6)
             assertEquals("$caso: el pago $i no va a la escala de los demás", max(OrbitaDibujo.MINIMO, sqrt(p.pago.importe.toDouble()) * k), p.radio, 1e-6)
+            dibujo.aros.filter { !it.encima }.forEach { aro ->
+                assertFalse("$caso: el pago $i tapa el rótulo del aro de ${aro.dias}", OrbitaDibujo.circuloPisa(p.x, p.y, p.radio, aro.caja))
+            }
             dibujo.rotulos[i]?.let { encima ->
                 val r = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago), encima)
                 assertTrue("$caso: el rótulo $i se sale", r[1] >= 0 && r[3] <= dibujo.alto)
@@ -170,6 +173,58 @@ class OrbitaTest {
                 }
             }
         }
+    }
+
+    /** Los rótulos de los aros: enteros, dentro del dibujo, sin pisar «Hoy» ni entre ellos. */
+    private fun compruebaAros(dibujo: OrbitaDibujo, caso: String) {
+        val (siete, catorce) = dibujo.aros
+        for (aro in dibujo.aros) {
+            val c = aro.caja
+            assertEquals("$caso: el rótulo del aro de ${aro.dias} no sale entero", dibujo.anchoAro, c[2] - c[0], 1e-9)
+            if (!aro.encima) {
+                assertTrue("$caso: el rótulo del aro de ${aro.dias} se sale", c[0] >= 0 && c[1] >= 0 && c[2] <= dibujo.ancho && c[3] <= dibujo.alto)
+                assertFalse("$caso: el rótulo del aro de ${aro.dias} tapa «Hoy»", OrbitaDibujo.circuloPisa(dibujo.cx, dibujo.cy, dibujo.centro, c))
+            }
+        }
+        assertFalse("$caso: los rótulos de los aros se pisan", !siete.encima && !catorce.encima && OrbitaDibujo.pisa(siete.caja, catorce.caja))
+    }
+
+    @Test
+    fun losRotulosDeLosArosSeLeenEnterosYNingunPagoLosTapa() {
+        // La captura del 200 %: 296 de ancho, «14 días» de unos 92 × 34, el seguro de hoy, grande, sobre «7 días».
+        val hoyGrande = Orbita(
+            listOf(0 to 32_400, 1 to 2_990, 3 to 699, 5 to 450, 8 to 18_750, 9 to 6_000).mapIndexed { i, (dias, importe) ->
+                Orbita.Entrada("P$i", -importe.toLong(), hoy.plusDays(dias.toLong()), Orbita.Origen.Fijo)
+            },
+            hoy,
+        )
+        val dibujo = OrbitaDibujo(hoyGrande, 296.0, 296.0, grande = true, anchoAro = 92.0, altoAro = 34.0)
+        compruebaDibujo(dibujo, "captura")
+        compruebaAros(dibujo, "captura")
+        assertTrue("hay sitio para los dos sin pagos encima", dibujo.aros.none { it.encima })
+        // Con el rótulo en su sitio de siempre (arriba), el seguro lo tapaba.
+        val r7 = dibujo.aro(7)
+        val arriba = doubleArrayOf(dibujo.cx - 46, dibujo.cy - r7 - 17, dibujo.cx + 46, dibujo.cy - r7 + 17)
+        assertTrue("sin el arreglo, un pago tapaba «7 días»", dibujo.piezas.any { OrbitaDibujo.circuloPisa(it.x, it.y, it.radio, arriba) })
+    }
+
+    @Test
+    fun losRotulosDeLosArosAlAzar() {
+        val azar = java.util.Random(532)
+        var encima = 0
+        repeat(300) { vuelta ->
+            val entradas = List(1 + azar.nextInt(9)) { i ->
+                Orbita.Entrada("P$i", -(100L + azar.nextInt(300_000)), hoy.plusDays(azar.nextInt(Orbita.PLAZO + 1).toLong()), Orbita.Origen.Fijo)
+            }
+            for (lado in lados) for ((grande, a) in listOf(false to (56.0 to 18.0), true to (92.0 to 34.0))) {
+                val dibujo = OrbitaDibujo(Orbita(entradas, hoy), lado, lado, grande, a.first, a.second)
+                compruebaDibujo(dibujo, "vuelta $vuelta, $lado, grande=$grande")
+                compruebaAros(dibujo, "vuelta $vuelta, $lado, grande=$grande")
+                encima += dibujo.aros.count { it.encima }
+            }
+        }
+        // Casi siempre hay un sitio libre en el aro; encima de los pagos es lo raro.
+        assertTrue("$encima de 3.600 rótulos encima de los pagos", encima < 36)
     }
 
     private fun caja(x: Double, y: Double, r: Double) = doubleArrayOf(x - r, y - r, x + r, y + r)

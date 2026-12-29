@@ -114,9 +114,11 @@ class MesEnPuntos(
  * Dónde va cada día en un dibujo de [ancho] × [alto] (`puntos()` de `cinco.py`): siete columnas, de lunes a domingo, bajo una
  * fila de 22 con las iniciales. El círculo de fondo tiene el radio que cabe; el punto, ese radio por [MesEnPuntos.radio], con
  * un mínimo de 4 (8 de diámetro). Si el punto es pequeño, baja al fondo del círculo y deja ver el número. Con la letra
- * [grande], el número va encima del círculo y el punto se queda en su centro.
+ * [grande], el número va encima del círculo y el punto se queda en su centro; [numero] es lo alto que sale el número con esa
+ * letra, y cada fila le deja ese sitio, así que nunca monta sobre su círculo ni sobre el de encima ([altoDe] dice lo alto
+ * que queda el dibujo).
  */
-class MesEnPuntosDibujo(val puntos: MesEnPuntos, val ancho: Double, val alto: Double, val grande: Boolean) {
+class MesEnPuntosDibujo(val puntos: MesEnPuntos, val ancho: Double, val alto: Double, val grande: Boolean, val numero: Double = NUMERO) {
     /** Un día del dibujo: su centro, el radio de su punto (cero si no tiene), dónde va el punto y si el número va dentro. */
     data class Pieza(val dia: MesEnPuntos.Dia, val columna: Int, val fila: Int, val x: Double, val y: Double, val radio: Double, val yPunto: Double) {
         val chico: Boolean get() = radio > 0 && radio <= CHICO
@@ -126,25 +128,31 @@ class MesEnPuntosDibujo(val puntos: MesEnPuntos, val ancho: Double, val alto: Do
     }
 
     val columna: Double = ancho / 7
-    val fila: Double = (alto - CABECERA) / puntos.filas
 
-    /** El radio del círculo de fondo. */
-    val fondo: Double = min(min(columna, if (grande) fila - 24 else fila), 60.0) / 2 - 1.5
+    /** Lo alto de la fila de las iniciales: con la letra grande, lo que mide una letra y un poco. */
+    val cabecera: Double = if (grande) max(CABECERA, numero + 4) else CABECERA
+    val fila: Double = (alto - cabecera) / puntos.filas
+
+    /** El radio del círculo de fondo. Con la letra grande, en lo que deja el número en su fila. */
+    val fondo: Double = min(min(columna, if (grande) fila - numero - HUECO else fila), 60.0) / 2 - 1.5
 
     val piezas: List<Pieza> = puntos.dias.mapIndexed { i, dia ->
         val c = i + puntos.primero
         val x = columna * (c % 7 + .5)
-        val y = CABECERA + fila * (c / 7 + .5) + if (grande) 11 else 0
+        val y = if (grande) cabecera + fila * (c / 7) + numero + HUECO + fondo + 1.5 else cabecera + fila * (c / 7 + .5)
         val r = puntos.radio(dia).let { if (it > 0) max(MINIMO, fondo * it) else 0.0 }
         val chico = !grande && r > 0 && r <= CHICO
         Pieza(dia, c % 7, c / 7, x, y, r, if (chico) y + fondo - r - 3 else y)
     }
 
+    /** Dónde empieza el número de [p]: con la letra grande, encima de su círculo y a [HUECO]; si no, dentro. */
+    fun arribaDelNumero(p: Pieza): Double = if (grande) p.y - fondo - 1.5 - HUECO - numero else p.y - 8 - if (p.chico) 5 else 0
+
     /** El día que hay bajo [x], [y], o nulo si es un hueco de la cuadrícula. */
     fun tocado(x: Double, y: Double): Int? {
-        if (y < CABECERA || x < 0 || x >= ancho) return null
+        if (y < cabecera || x < 0 || x >= ancho) return null
         val c = (x / columna).toInt()
-        val f = ((y - CABECERA) / fila).toInt()
+        val f = ((y - cabecera) / fila).toInt()
         val i = f * 7 + c - puntos.primero
         return i.takeIf { it in puntos.dias.indices }
     }
@@ -153,5 +161,16 @@ class MesEnPuntosDibujo(val puntos: MesEnPuntos, val ancho: Double, val alto: Do
         const val CABECERA = 22.0
         const val MINIMO = 4.0
         const val CHICO = 8.5
+
+        /** Lo alto del número de un día con la letra normal (Micro, 16 de línea), y lo que queda entre él y su círculo. */
+        const val NUMERO = 16.0
+        const val HUECO = 3.0
+
+        /**
+         * Lo alto del dibujo: 300 con la letra normal; con la grande, las iniciales y, por fila, el número de [numero] de alto
+         * y un círculo de hasta 44.
+         */
+        fun altoDe(ancho: Double, filas: Int, grande: Boolean, numero: Double = NUMERO): Double =
+            if (!grande) 300.0 else max(CABECERA, numero + 4) + filas * (numero + HUECO + min(ancho / 7, 44.0))
     }
 }

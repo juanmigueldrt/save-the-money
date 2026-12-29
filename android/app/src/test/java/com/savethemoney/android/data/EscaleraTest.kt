@@ -157,6 +157,24 @@ class EscaleraTest {
         assertEquals(.9, EscaleraDibujo.escalaDelNombre(79.7, 47.3), 0.0)
     }
 
+    @Test
+    fun ningunaCifraSeSaleDelDibujo() {
+        // A 360 de ancho (296 de dibujo), «2.400,00 €» mide unos 62: centrada en la primera barra, a 24,7, empezaría en −6.
+        val dibujo = EscaleraDibujo(diseno(), 296.0, 252.0, grande = false)
+        val primera = dibujo.piezas.first().x
+        assertTrue("sin el arreglo se salía", primera - 31 < 0)
+        for (anchoCifra in listOf(20.0, 62.0, 90.0)) {
+            dibujo.piezas.forEach { p ->
+                val x = dibujo.xDeCifra(p.x, anchoCifra)
+                assertTrue(x - anchoCifra / 2 >= 0 && x + anchoCifra / 2 <= dibujo.ancho)
+                // Si cabe sobre su barra, no se mueve.
+                if (p.x - anchoCifra / 2 >= 0 && p.x + anchoCifra / 2 <= dibujo.ancho) assertEquals(p.x, x, 0.0)
+            }
+        }
+        // Más ancha que el dibujo, centrada.
+        assertEquals(148.0, dibujo.xDeCifra(primera, 400.0), 0.0)
+    }
+
     private companion object {
         val TIPOS = mapOf(Escalera.Tipo.Ingresos to "ingresos", Escalera.Tipo.Gasto to "gasto", Escalera.Tipo.Otros to "otros", Escalera.Tipo.TeQueda to "teQueda")
     }
