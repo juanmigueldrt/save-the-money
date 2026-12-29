@@ -87,6 +87,9 @@ struct RootView: View {
     @State private var dashboards: DashboardModel
     @State private var loans: LoanModel
     @State private var circles: CircleModel
+    /// «Deshacer» de lo último y la ficha del dinero: son de este hogar y solo están en memoria.
+    @State private var undo = UndoCenter()
+    @State private var flight = MoneyFlight()
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
@@ -123,6 +126,8 @@ struct RootView: View {
             #endif
             // Modo incógnito y sin céntimos: al cambiar se vuelve a pintar el contenido (los modelos se conservan).
             content.modifier(MoneyDisplayModifier())
+                .overlay(alignment: .bottom) { UndoNotice(undo: undo, flight: flight).padding(.bottom, undoInset) }
+                .overlay { MoneyLayer(flight: flight) }
             // En Mac va abajo: arriba empujaba la ventana por debajo de su barra y tapaba el principio de cada sección.
             #if os(macOS)
             if session.isDemo { DemoBanner() }
@@ -159,6 +164,8 @@ struct RootView: View {
         .environment(dashboards)
         .environment(loans)
         .environment(circles)
+        .environment(undo)
+        .environment(flight)
         .task { await finance.load() }
         // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
         .task { await dashboards.load() }
@@ -196,6 +203,15 @@ struct RootView: View {
             newMovementForm = UUID()
             addingMovement = true
         }
+    }
+
+    /// El aviso va encima de la barra de abajo.
+    private var undoInset: CGFloat {
+        #if os(iOS)
+        dashboards.isEditing ? 0 : TabBar.height
+        #else
+        0
+        #endif
     }
 
     private var householdReload: HouseholdReload {
