@@ -476,6 +476,11 @@
         <item quantity="many">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
         <item quantity="other">Te quedan %2$s. Faltan %1$d días para cobrar.</item>
     </plurals>
+    <plurals name="periodos_para_gastar_sin_tocar_el_ahorro">
+        <item quantity="one">Para gastar te quedan %2$s, sin tocar el ahorro. Falta %1$d día para cobrar.</item>
+        <item quantity="many">Para gastar te quedan %2$s, sin tocar el ahorro. Faltan %1$d días para cobrar.</item>
+        <item quantity="other">Para gastar te quedan %2$s, sin tocar el ahorro. Faltan %1$d días para cobrar.</item>
+    </plurals>
     <string name="periodos_periodo_anterior">Periodo anterior</string>
     <string name="periodos_en_curso">%1$s · en curso</string>
     <string name="periodos_periodo_siguiente">Periodo siguiente</string>
