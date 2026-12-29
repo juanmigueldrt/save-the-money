@@ -30,12 +30,15 @@ struct SpendTodayCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// «Para gastar te quedan X, sin tocar el ahorro.» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`); si no,
+    /// «Para gastar te quedan X, sin tocar el ahorro.» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`), y
+    /// «Te has pasado X y ya estás usando el ahorro.» solo si lo que falta ya sale de él (`PeriodInsights.usesSavings`); si no,
     /// «Te quedan X.» o «Te has pasado X.». Detrás, la cuenta de días, «Falta 1 día» en singular. Las mismas frases que Android.
     static func detail(_ insights: PeriodInsights) -> String {
         // «Falta 1 día» sale de la variante de plural del catálogo.
         let days = String(localized: "Faltan \(insights.daysToPayday) días para cobrar.")
-        let lead = if insights.left.isNegative {
+        let lead = if insights.usesSavings {
+            String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()) y ya estás usando el ahorro.")
+        } else if insights.left.isNegative {
             String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()).")
         } else if insights.keepsSavings {
             String(localized: "Para gastar te quedan \(insights.left.formatted()), sin tocar el ahorro.")
