@@ -314,30 +314,33 @@ struct MovementsView: View {
     private var selectionBar: some View {
         let chosen = selectedMovements
         return VStack(spacing: Spacing.s8) {
-            HStack {
-                Text("\(chosen.count) seleccionados")
-                    .font(Typography.subheadlineEmphasis)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Button(chosen.count == filtered.count && !filtered.isEmpty ? "Ninguno" : "Todos") {
-                    selection = chosen.count == filtered.count ? [] : Set(filtered.map(\.id))
-                }
+            // En una fila si caben enteros; si no, el botón debajo.
+            ViewThatFits(in: .horizontal) {
+                HStack { selectionCount(chosen); Spacer(); selectAll(chosen) }
+                VStack(alignment: .leading, spacing: Spacing.s8) { selectionCount(chosen); selectAll(chosen) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            SelectionActions(review: { Task { await finance.update(MovementBulkEdit(reviewed: true).changes(for: chosen)) } },
+                             edit: { bulkEditing = true }, delete: { confirmingBulkDelete = true })
                 .font(Typography.subheadline)
-            }
-            HStack(spacing: Spacing.s16) {
-                Button("Revisado", systemImage: "checkmark.circle") {
-                    Task { await finance.update(MovementBulkEdit(reviewed: true).changes(for: chosen)) }
-                }
-                Button("Editar", systemImage: "slider.horizontal.3") { bulkEditing = true }
-                Spacer()
-                Button("Borrar", systemImage: "trash", role: .destructive) { confirmingBulkDelete = true }
-            }
-            .font(Typography.subheadline)
-            .disabled(chosen.isEmpty)
+                .disabled(chosen.isEmpty)
         }
         .padding(Spacing.s16)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
         .padding(Spacing.s16)
+    }
+
+    private func selectionCount(_ chosen: [Movement]) -> some View {
+        WholeWordsText("\(chosen.count) seleccionados")
+            .font(Typography.subheadlineEmphasis)
+            .foregroundStyle(Palette.label)
+    }
+
+    private func selectAll(_ chosen: [Movement]) -> some View {
+        Button(chosen.count == filtered.count && !filtered.isEmpty ? "Ninguno" : "Todos") {
+            selection = chosen.count == filtered.count ? [] : Set(filtered.map(\.id))
+        }
+        .font(Typography.subheadline)
     }
 
     private struct ListKey: Hashable {
@@ -385,5 +388,29 @@ struct MovementsView: View {
                                   description: movement.description, notes: movement.notes,
                                   excluded: movement.excluded, payee: movement.payee, tags: movement.tags)
         await finance.add(draft)
+    }
+}
+
+/// «Revisado», «Editar» y «Borrar» de la barra de selección: con su nombre si caben enteros en una fila; si no (letra de
+/// accesibilidad), sólo el icono, que VoiceOver lee con el nombre. Ninguno se parte dentro de una palabra (ORC-530).
+struct SelectionActions: View {
+    let review: () -> Void
+    let edit: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row.labelStyle(.titleAndIcon)
+            row.labelStyle(.iconOnly)
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: Spacing.s16) {
+            Button("Revisado", systemImage: "checkmark.circle", action: review)
+            Button("Editar", systemImage: "slider.horizontal.3", action: edit)
+            Spacer(minLength: 0)
+            Button("Borrar", systemImage: "trash", role: .destructive, action: delete)
+        }
     }
 }
