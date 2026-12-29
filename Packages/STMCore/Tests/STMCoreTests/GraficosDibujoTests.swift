@@ -114,6 +114,18 @@ final class GraficosDibujoTests: XCTestCase {
         XCTAssertEqual(stairs.bars.last?.amount, 1_500)
     }
 
+    func testLosNombresNoPisanAlDeAlLadoYEncogenHastaEl90() {
+        // A 360 de ancho, la tarjeta deja 296 para seis barras: franjas de 49,3, nombres de 47,3 y 2 entre ellos.
+        let narrow = StairsLayout(stairs: design(), width: 296, height: 252, large: false)
+        XCTAssertTrue(narrow.isNarrow)
+        XCTAssertEqual(narrow.nameWidth, 296.0 / 6 - 2, accuracy: 1e-9)
+        XCTAssertEqual(StairsLayout(stairs: design(), width: 800, height: 252, large: false).nameWidth, 80, accuracy: 1e-9)
+        // Entero si cabe, lo justo si basta con encoger un poco, y el 90 % (con «…») si ni así.
+        XCTAssertEqual(StairsLayout.nameScale(width: 40, box: 47.3), 1)
+        XCTAssertEqual(StairsLayout.nameScale(width: 49.8, box: 47.3), 47.3 / 49.8, accuracy: 1e-9)
+        XCTAssertEqual(StairsLayout.nameScale(width: 79.7, box: 47.3), 0.9)
+    }
+
     func testEscaleraConLetraGrandeYFranjas() {
         XCTAssertEqual(StairsLayout(stairs: design(), width: 348, height: 252, large: true).base, 248)
         let layout = StairsLayout(stairs: design(), width: 348, height: 252, large: false)

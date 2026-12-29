@@ -73,9 +73,15 @@ struct StairsChart: View {
     private static let step = 170.0
     private static let grow = 600.0
 
-    /// El nombre que se enseña: «Ingresos» (o «Entra» si no cabe).
+    /// El nombre que se enseña. Con las barras estrechas, «Entra», «Queda» y «Faltan»; al tocar, al pasar el puntero y en
+    /// VoiceOver, siempre el entero.
     static func name(_ bar: Stairs.Bar, narrow: Bool = false) -> String {
-        bar.kind == .income && narrow ? String(localized: "Entra") : bar.name
+        guard narrow else { return bar.name }
+        switch bar.kind {
+        case .income: return String(localized: "Entra")
+        case .left: return bar.amount < 0 ? String(localized: "Faltan") : String(localized: "Queda")
+        default: return bar.name
+        }
     }
 
     /// Los gastos con su menos; lo que entra y lo que queda, sin signo; «Otros» que sube, con su más.
@@ -115,8 +121,8 @@ struct StairsChart: View {
                                     .position(x: piece.x, y: piece.figure + 8)
                                     .opacity(ChartCurve.quick(ms, from: 400 + Double(i) * Self.step) * touch.ink(i))
                                 Text(Self.name(piece.bar, narrow: layout.isNarrow)).textStyle(.micro).foregroundStyle(Palette.texto2)
-                                    // Nunca más ancho que su franja: si no cabe, se corta en vez de pisar al de al lado.
-                                    .lineLimit(1).frame(width: min(80, layout.step - 4))
+                                    // Nunca más ancho que su franja: si no cabe, encoge y después se corta, en vez de pisar al de al lado.
+                                    .lineLimit(1).minimumScaleFactor(StairsLayout.nameShrink).frame(width: layout.nameWidth)
                                     .position(x: piece.x, y: layout.base + 15)
                                     .opacity(touch.ink(i))
                             }
