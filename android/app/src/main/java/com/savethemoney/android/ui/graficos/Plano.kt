@@ -14,7 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -122,9 +122,10 @@ internal fun PieDeToque(
     todos: List<Pair<String, ImporteEscrito?>> = emptyList(),
 ) {
     Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clearAndSetSemantics {}) {
-        // Sin verse: solo para que la caja tenga ya el alto de lo más largo.
-        if (pista != null) Text(pista, Modifier.alpha(0f), style = StmType.detalle)
-        todos.forEach { (n, i) -> Text(tocado(n, i), Modifier.alpha(0f), style = StmType.detalle) }
+        // Ocupan sitio sin dibujarse: solo para que la caja tenga ya el alto de lo más largo.
+        val sinDibujar = Modifier.drawWithContent {}
+        if (pista != null) Text(pista, sinDibujar, style = StmType.detalle)
+        todos.forEach { (n, i) -> Text(tocado(n, i), sinDibujar, style = StmType.detalle) }
         if (nombre == null) {
             if (pista != null) Text(pista, style = StmType.detalle, color = color2)
         } else {
