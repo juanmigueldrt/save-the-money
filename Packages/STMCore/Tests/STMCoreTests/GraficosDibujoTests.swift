@@ -227,6 +227,33 @@ final class GraficosDibujoTests: XCTestCase {
         }
     }
 
+    /// Ningún pago tapa «7 días» ni «14 días», con letra normal o grande, en un iPhone SE (311) o más ancho.
+    func testOrbitaNingunPagoTapaLosDiasDeUnAro() {
+        let amounts = [75_000, 25_000, 15_000, 6_420, 23_720, 2_499]
+        var checked = 0
+        for width in [311.0, 356.0] {
+            for large in [false, true] {
+                for n in 1...6 {
+                    for shift in 0..<15 {
+                        let list = (0..<n).map { (days: ($0 * 3 + shift) % 15, amount: amounts[$0]) }
+                        let layout = PaymentOrbitLayout(orbit: payments(list), width: width, height: width, large: large)
+                        for days in PaymentOrbitLayout.rings {
+                            let box = layout.ringLabel(days)
+                            for piece in layout.pieces {
+                                let nx = min(max(piece.x, box.x1), box.x2), ny = min(max(piece.y, box.y1), box.y2)
+                                let gap = ((nx - piece.x) * (nx - piece.x) + (ny - piece.y) * (ny - piece.y)).squareRoot()
+                                XCTAssertGreaterThanOrEqual(gap, piece.radius - 1e-6,
+                                                            "\(piece.payment.name) tapa «\(days) días» (n \(n), desde \(shift), \(width), grande \(large))")
+                                checked += 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 0)
+    }
+
     func testOrbitaConMasDeSeisRotulosYLetraGrande() {
         let many = PaymentOrbitLayout(orbit: payments((1...9).map { ($0, 100) }), width: 356, height: 356, large: false)
         XCTAssertEqual(many.pieces.count, PaymentOrbit.drawnCount)

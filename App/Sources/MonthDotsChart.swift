@@ -12,6 +12,7 @@ struct DailySpendingView: View {
     /// El id de la categoría que no cuenta, "" si cuenta todo y `unset` si aún no se ha elegido.
     @AppStorage private var stored: String
     @State private var isLastMonth = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static let unset = "-"
     static func key(_ household: UUID) -> String { "stm.reports.notCounted." + household.uuidString }
@@ -38,7 +39,7 @@ struct DailySpendingView: View {
         let name = notCounted.flatMap { id in categories.first { $0.id == id }?.trimmedName }
         VStack(alignment: .leading, spacing: Spacing.s16) {
             VStack(alignment: .leading, spacing: Spacing.s12) {
-                LabeledContent("Periodo") {
+                row("Periodo") {
                     Picker("Periodo", selection: $isLastMonth) {
                         Text(ReportPeriod.thisMonth.title).tag(false)
                         Text(ReportPeriod.lastMonth.title).tag(true)
@@ -46,7 +47,7 @@ struct DailySpendingView: View {
                     .labelsHidden()
                 }
                 Divider()
-                LabeledContent("No cuenta") {
+                row("No cuenta") {
                     Picker("No cuenta", selection: $stored) {
                         Text("Nada").tag("")
                         ForEach(categories.filter { $0.kind == .expense }) { Text($0.trimmedName).tag($0.id.uuidString) }
@@ -73,6 +74,19 @@ struct DailySpendingView: View {
                 }
                 .card()
             }
+        }
+    }
+
+    /// Un selector con su nombre al lado; con la letra de accesibilidad, el nombre encima, para que lo elegido no parta palabras.
+    @ViewBuilder
+    private func row(_ title: LocalizedStringKey, @ViewBuilder picker: () -> some View) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                Text(title)
+                picker()
+            }
+        } else {
+            LabeledContent(title) { picker() }
         }
     }
 

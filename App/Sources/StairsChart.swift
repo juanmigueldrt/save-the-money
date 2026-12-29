@@ -92,6 +92,18 @@ struct StairsChart: View {
         }
     }
 
+    /// Lo ancho de la caja de la cifra de una barra.
+    static let figureWidth = 80.0
+
+    /// La caja de la cifra de la barra centrada en `x`: encima de ella, pero sin salirse del dibujo de ancho `width`. En la primera
+    /// y la última, la caja se apoya en el borde y la cifra va pegada a él.
+    static func figureBox(x: Double, width: Double) -> (center: Double, alignment: Alignment) {
+        let half = figureWidth / 2
+        if x - half < 0 { return (half, .leading) }
+        if x + half > width { return (width - half, .trailing) }
+        return (x, .center)
+    }
+
     /// Barras que suben desde abajo: lo que entra, lo que queda y «Otros» en negativo. Lo que falta baja desde el cero.
     private static func rises(_ bar: Stairs.Bar) -> Bool {
         switch bar.kind {
@@ -115,10 +127,11 @@ struct StairsChart: View {
                             ForEach(layout.pieces.indices, id: \.self) { i in
                                 let piece = layout.pieces[i]
                                 let short = piece.bar.kind == .left && piece.bar.amount < 0
+                                let figure = Self.figureBox(x: piece.x, width: layout.width)
                                 AmountText(Self.amount(piece.bar)).textStyle(.micro)
                                     .foregroundStyle(short ? Palette.error : Palette.texto)
-                                    .frame(width: 80)
-                                    .position(x: piece.x, y: piece.figure + 8)
+                                    .frame(width: Self.figureWidth, alignment: figure.alignment)
+                                    .position(x: figure.center, y: piece.figure + 8)
                                     .opacity(ChartCurve.quick(ms, from: 400 + Double(i) * Self.step) * touch.ink(i))
                                 Text(Self.name(piece.bar, narrow: layout.isNarrow)).textStyle(.micro).foregroundStyle(Palette.texto2)
                                     // Nunca más ancho que su franja: si no cabe, encoge y después se corta, en vez de pisar al de al lado.
