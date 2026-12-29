@@ -16,7 +16,7 @@ struct CreditCardsView: View {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 if accounts.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Aún no hay tarjetas")
+                        WholeWordsText("Aún no hay tarjetas")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         EmptyHint(text: cards.isLoading ? String(localized: "Cargando…") : String(localized: "Añade tu tarjeta de crédito y sus condiciones (límite, día del extracto y forma de pago) para saber cuánto te cobrarán cada mes."))

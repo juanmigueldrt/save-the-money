@@ -81,7 +81,7 @@ struct CreditCardDetailView: View {
 
     private func calendar(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Próximos cargos")
+            WholeWordsText("Próximos cargos")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             ForEach(summary.payments) { payment in
@@ -116,7 +116,7 @@ struct CreditCardDetailView: View {
 
     private func revolving(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Lo que cuesta aplazar")
+            WholeWordsText("Lo que cuesta aplazar")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             HStack(alignment: .top) {
@@ -140,7 +140,7 @@ struct CreditCardDetailView: View {
     private func installmentsCard(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Compras a plazos")
+                WholeWordsText("Compras a plazos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -161,7 +161,7 @@ struct CreditCardDetailView: View {
                     BesideOrBelow {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(MovementText.display(movement.description))
+                                WholeWordsText(MovementText.display(movement.description))
                                     .font(Typography.subheadlineEmphasis)
                                     .foregroundStyle(Palette.label)
                                 Text("\((-movement.amount).formatted()) en \(plan.months) meses · \(movement.bookedOn.shortText)")

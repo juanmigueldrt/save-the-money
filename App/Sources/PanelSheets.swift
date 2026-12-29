@@ -44,7 +44,7 @@ struct PanelSheet<Content: View, Footer: View>: View {
     private var header: some View {
         HStack(spacing: Spacing.s12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
+                WholeWordsText(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
                 if let detail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
             }
             Spacer(minLength: 0)

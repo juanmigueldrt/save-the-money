@@ -37,7 +37,7 @@ struct NetWorthView: View {
                 .card()
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Evolución")
+                    WholeWordsText("Evolución")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     CapsuleSegmented(String(localized: "Tramo"), selection: $range, options: NetWorthRange.allCases) { $0.title }
@@ -108,7 +108,7 @@ struct NetWorthView: View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             BesideOrBelow {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("A final de año")
+                    WholeWordsText("A final de año")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                 }

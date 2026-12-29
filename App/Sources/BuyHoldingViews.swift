@@ -35,7 +35,7 @@ struct BuyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Comprar")
+            WholeWordsText("Comprar")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if holding.price <= 0 {

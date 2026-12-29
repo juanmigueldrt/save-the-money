@@ -10,7 +10,7 @@ struct AccountsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Cuentas")
+                WholeWordsText("Cuentas")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -54,7 +54,7 @@ struct AccountRow: View {
                     .foregroundStyle(Palette.label)
                     .background(Palette.bgGrouped, in: RoundedRectangle(cornerRadius: Radius.input))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.name)
+                    WholeWordsText(account.name)
                         .font(Typography.headline)
                         .foregroundStyle(Palette.label)
                     Text(account.kind.title)

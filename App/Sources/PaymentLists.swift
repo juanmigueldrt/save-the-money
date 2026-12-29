@@ -18,7 +18,7 @@ struct PaymentTotals: View {
             }
             if out.minor != 0 {
                 HStack(spacing: Spacing.s8) {
-                    Text("Aparte, tarjetas e inversiones").textStyle(.detalle).foregroundStyle(Palette.texto2)
+                    WholeWordsText("Aparte, tarjetas e inversiones").textStyle(.detalle).foregroundStyle(Palette.texto2)
                     Spacer(minLength: 0)
                     SignedAmount(amount: out, tone: .normal).layoutPriority(1)
                 }

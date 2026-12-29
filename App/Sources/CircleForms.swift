@@ -145,7 +145,7 @@ struct CircleFormView: View {
         circle == nil ? String(localized: "Nueva junta") : isOrder ? String(localized: "Cambiar el orden") : String(localized: "Editar junta")
     }
 
-    private func question(_ text: LocalizedStringKey) -> some View { Text(text).textStyle(.titulo).accessibilityAddTraits(.isHeader) }
+    private func question(_ text: LocalizedStringResource) -> some View { WholeWordsText(text).textStyle(.titulo).accessibilityAddTraits(.isHeader) }
 
     // MARK: 1. Tipo
 
@@ -251,8 +251,8 @@ struct CircleFormView: View {
         .background(Palette.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
     }
 
-    private func fact(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
-        PairRow { Text(label).textStyle(.cuerpo) } trailing: { value() }
+    private func fact(_ label: LocalizedStringResource, @ViewBuilder value: () -> some View) -> some View {
+        PairRow { WholeWordsText(label).textStyle(.cuerpo) } trailing: { value() }
             .frame(minHeight: ControlSize.hitTarget)
             .accessibilityElement(children: .combine)
     }
