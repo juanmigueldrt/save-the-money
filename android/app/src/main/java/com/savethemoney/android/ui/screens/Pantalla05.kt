@@ -495,13 +495,13 @@ private fun BarraSeleccionBotones(enabled: Boolean, onRevisado: () -> Unit, onEd
             Triple(Iconos.pencil, R.string.comun_editar, onEditar),
             Triple(Iconos.trash2, R.string.comun_borrar, onBorrar),
         ).forEach { (icono, texto, onClick) ->
-            val color = if (icono == Iconos.trash2) t.error else t.texto
+            // Sobre el cristal, todo en `texto`: `error` no llega a 4,5 con una tarjeta de contraste debajo. La confirmación ya avisa.
             Column(
                 // Solo se apagan los botones: con la barra entera se vería la lista por debajo.
                 Modifier.weight(1f).heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.4f).tap(StmShapes.completo, enabled, onClick = onClick), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
-                StmIcon(icono, color, size = 20.dp)
-                Text(stringResource(texto), style = StmType.detalleFuerte, color = color, textAlign = TextAlign.Center)
+                StmIcon(icono, t.texto, size = 20.dp)
+                Text(stringResource(texto), style = StmType.detalleFuerte, color = t.texto, textAlign = TextAlign.Center)
             }
         }
     }
