@@ -422,7 +422,12 @@ struct SelectionActions: View {
             Button("Revisado", systemImage: "checkmark.circle", action: review)
             Button("Editar", systemImage: "slider.horizontal.3", action: edit)
             Spacer(minLength: 0)
-            Button("Borrar", systemImage: "trash", role: .destructive, action: delete)
+            // Sin rojo: sobre `liquido` (y en Mac sobre `contraste`) no llega al contraste. `texto` con su icono en iPhone y
+            // `sobreContraste` en Mac, como el resto; la confirmación de después ya avisa, como en Android.
+            Button("Borrar", systemImage: "trash", action: delete)
+                #if os(iOS)
+                .foregroundStyle(Palette.texto)
+                #endif
         }
     }
 }

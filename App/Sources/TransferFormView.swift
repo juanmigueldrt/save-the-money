@@ -42,7 +42,7 @@ struct TransferFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Transferencia")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .onAppear {

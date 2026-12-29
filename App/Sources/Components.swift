@@ -43,14 +43,23 @@ struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isDestructive = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.strongFill) private var strongFill
+
+    /// Su gris y su opacidad: pulsado, `rellenoFuerte`; dentro de una hoja de cristal ya está en `rellenoFuerte` en reposo, así
+    /// que pulsado baja al 70 %, como el que borra.
+    static func look(pressed: Bool, strong: Bool, destructive: Bool) -> (fill: Color, opacity: Double) {
+        if destructive { return (Palette.errorSuave, pressed ? 0.7 : 1) }
+        return (pressed ? Palette.rellenoFuerte : Palette.relleno(strong: strong), pressed && strong ? 0.7 : 1)
+    }
 
     func makeBody(configuration: Configuration) -> some View {
+        let look = Self.look(pressed: configuration.isPressed, strong: strongFill, destructive: isDestructive)
         configuration.label
             .font(TextStyle.cuerpoFuerte.font)
             .foregroundStyle(isDestructive ? Palette.error : Palette.texto)
             .frame(maxWidth: .infinity, minHeight: ControlSize.large)
-            .background(isDestructive ? Palette.errorSuave : configuration.isPressed ? Palette.rellenoFuerte : Palette.relleno, in: Capsule())
-            .opacity(isEnabled ? (isDestructive && configuration.isPressed ? 0.7 : 1) : 0.4)
+            .background(look.fill, in: Capsule())
+            .opacity(isEnabled ? look.opacity : 0.4)
             .contentShape(Capsule())
             .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
     }
@@ -72,7 +81,8 @@ struct TextButtonStyle: ButtonStyle {
     }
 }
 
-/// Píldora que mide lo que su texto: los botones de dentro de una tarjeta y los de la cabecera.
+/// Píldora que mide lo que su texto: los botones de dentro de una tarjeta y los de la cabecera. En `relleno`, dentro de una
+/// hoja de cristal pasa a `rellenoFuerte`.
 struct PillButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color
@@ -81,6 +91,7 @@ struct PillButtonStyle: ButtonStyle {
     /// Tinte del Liquid Glass si va suelto en la barra de Mac; nil, macizo en `fill`.
     var glass: Color?
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.strongFill) private var strongFill
 
     static var accent: PillButtonStyle { PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento) }
     static let secondary = PillButtonStyle(fill: Palette.relleno, foreground: Palette.texto)
@@ -92,7 +103,7 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(foreground)
             .padding(.horizontal, Spacing.s16)
             .frame(minHeight: minHeight)
-            .modifier(PillFill(fill: fill, glass: glass))
+            .modifier(PillFill(fill: fill == Palette.relleno ? Palette.relleno(strong: strongFill) : fill, glass: glass))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
             .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
@@ -117,7 +128,8 @@ private struct PillFill: ViewModifier {
     }
 }
 
-/// Botón redondo de icono: 44 en iPhone y 32 en Mac, donde el puntero no necesita más.
+/// Botón redondo de icono: 44 en iPhone y 32 en Mac, donde el puntero no necesita más. En `relleno`, dentro de una hoja de
+/// cristal pasa a `rellenoFuerte`.
 struct CircleButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color = Palette.superficie
@@ -125,6 +137,7 @@ struct CircleButtonStyle: ButtonStyle {
     /// Suelto encima del contenido (cabecera del móvil, barra de Mac): Liquid Glass; macizo, `fill`.
     var glass = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.strongFill) private var strongFill
 
     #if os(macOS)
     static let side = STMUI.ControlSize.small
@@ -138,7 +151,7 @@ struct CircleButtonStyle: ButtonStyle {
             .font(.system(size: Self.side * 0.4, weight: .semibold))
             .foregroundStyle(foreground)
             .frame(width: Self.side, height: Self.side)
-            .modifier(CircleFill(fill: fill, glass: glass))
+            .modifier(CircleFill(fill: fill == Palette.relleno ? Palette.relleno(strong: strongFill) : fill, glass: glass))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Circle())
             .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
@@ -149,6 +162,8 @@ struct CircleButtonStyle: ButtonStyle {
 struct ChipButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isSelected = false
+    /// Dentro de la cápsula de cristal de la barra de Mac: las no elegidas, sin fondo ni filo.
+    var onGlass = false
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Spacing.s4) {
@@ -161,8 +176,8 @@ struct ChipButtonStyle: ButtonStyle {
         // Con letra grande, el texto no toca el borde.
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: ControlSize.small)
-        .background(isSelected ? Palette.contraste : Palette.superficie, in: Capsule())
-        .overlay { if !isSelected { Capsule().strokeBorder(Palette.bordeControl, lineWidth: 1) } }
+        .background(isSelected ? Palette.contraste : onGlass ? .clear : Palette.superficie, in: Capsule())
+        .overlay { if !isSelected, !onGlass { Capsule().strokeBorder(Palette.bordeControl, lineWidth: 1) } }
         .opacity(configuration.isPressed ? 0.6 : 1)
         // Se ve de 32 y su zona táctil es de 44.
         .contentShape(Rectangle().inset(by: -6))

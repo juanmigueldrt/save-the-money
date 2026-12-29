@@ -316,7 +316,7 @@ struct RecurringFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(series == nil ? "Nuevo pago" : "Editar pago fijo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Qué quieres hacer con este pago fijo?", isPresented: $confirmingDelete, titleVisibility: .visible) {

@@ -38,7 +38,7 @@ struct CardPaymentFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Pago de \(account.name)")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

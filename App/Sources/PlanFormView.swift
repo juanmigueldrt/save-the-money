@@ -84,7 +84,7 @@ struct PlanFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(plan == nil ? "Nuevo plan" : "Editar plan")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

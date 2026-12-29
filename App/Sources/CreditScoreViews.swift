@@ -154,7 +154,7 @@ struct CreditScoreFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Apuntar score")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }

@@ -408,3 +408,23 @@ extension NSColor {
     }
 }
 #endif
+
+public extension Palette {
+    /// El gris de reposo de un control (botón secundario, buscador, muestras, teclas): `relleno`; dentro de una hoja de cristal
+    /// (`strongFill`), `rellenoFuerte`, para que no se confunda con el cristal (CRISTAL.md).
+    static func relleno(strong: Bool) -> Color { strong ? rellenoFuerte : relleno }
+}
+
+public extension EnvironmentValues {
+    /// Dentro de una hoja de cristal (ORC-532, como `ConRellenoFuerte` de Android): lo pone la hoja y lo leen sus controles para
+    /// pasar de `relleno` a `rellenoFuerte` con `Palette.relleno(strong:)`.
+    @Entry var strongFill = false
+}
+
+/// El gris de un control como estilo de relleno: lo resuelve donde se pinta, así que dentro de una hoja de cristal sale
+/// `rellenoFuerte` aunque la vista que lo pone esté fuera de la hoja.
+public struct ControlFill: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> Color { Palette.relleno(strong: environment.strongFill) }
+}

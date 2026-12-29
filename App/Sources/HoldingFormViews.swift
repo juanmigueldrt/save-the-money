@@ -70,7 +70,7 @@ struct HoldingFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(holding == nil ? "Nuevo activo" : "Editar activo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar este activo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -168,7 +168,7 @@ struct RecordPriceView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Apuntar precio")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
@@ -232,7 +232,7 @@ struct SellView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Vender")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }

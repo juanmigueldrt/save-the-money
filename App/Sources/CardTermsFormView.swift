@@ -94,7 +94,7 @@ struct CardTermsFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Condiciones de \(account.name)")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }

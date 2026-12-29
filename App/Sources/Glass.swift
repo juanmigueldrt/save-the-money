@@ -18,10 +18,6 @@ enum Cristal {
         false
         #endif
     }
-
-    /// El gris de los botones y muestras de dentro de una hoja, un menú o un diálogo: sobre cristal, `rellenoFuerte`, para
-    /// que no se confundan con el cristal; macizo, `relleno`, como siempre.
-    static var relleno: Color { isOn ? Palette.rellenoFuerte : Palette.relleno }
 }
 
 extension View {
@@ -38,6 +34,23 @@ extension View {
         }
         #else
         background { shape.fill(solid).shadow(color: shadow ? Palette.sombraFuerte : .clear, radius: 16, y: 8) }
+        #endif
+    }
+
+    /// Un selector de la barra de Mac (CRISTAL.md): el cristal `liquido`, sólo en la cápsula de fuera; la opción elegida va
+    /// maciza. Sin cristal, el selector queda como siempre.
+    func cristalSelector() -> some View { cristal(Palette.liquido, solid: .clear, in: Capsule()) }
+
+    /// El fondo de una hoja con tarjetas dentro, como un formulario agrupado (CRISTAL.md): en Mac, Liquid Glass con tinte
+    /// `cristalFondo`, sin cristal en las tarjetas ni en los campos; sin cristal, `fondo`. En iPhone esos formularios van a
+    /// pantalla completa y siguen opacos, como `brandBackground()`.
+    @ViewBuilder
+    func sheetBackground() -> some View {
+        #if os(macOS)
+        scrollContentBackground(.hidden)
+            .background { Color.clear.cristal(Palette.cristalFondo, solid: Palette.fondo, in: Rectangle()).ignoresSafeArea() }
+        #else
+        brandBackground()
         #endif
     }
 

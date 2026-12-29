@@ -7,15 +7,18 @@ public struct CapsuleSegmented<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [Value]
     let minHeight: CGFloat
+    let fillsTrack: Bool
     let label: (Value) -> String
 
-    /// `minHeight`: en la barra de una ventana de Mac, donde no hay dedo, `ControlSize.small`.
+    /// `minHeight`: en la barra de una ventana de Mac, donde no hay dedo, `ControlSize.small`. Sin `fillsTrack`, la cápsula de
+    /// fuera no lleva gris: la pone quien la usa (el cristal de la barra de Mac).
     public init(_ title: String, selection: Binding<Value>, options: [Value], minHeight: CGFloat = ControlSize.hitTarget,
-                label: @escaping (Value) -> String) {
+                fillsTrack: Bool = true, label: @escaping (Value) -> String) {
         self.title = title
         _selection = selection
         self.options = options
         self.minHeight = minHeight
+        self.fillsTrack = fillsTrack
         self.label = label
     }
 
@@ -26,7 +29,7 @@ public struct CapsuleSegmented<Value: Hashable>: View {
                 .scrollIndicators(.hidden)
         }
         .padding(2)
-        .background(Palette.rellenoFuerte, in: Capsule())
+        .background(fillsTrack ? Palette.rellenoFuerte : .clear, in: Capsule())
         .clipShape(Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)

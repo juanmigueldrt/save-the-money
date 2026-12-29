@@ -135,7 +135,7 @@ struct PayScheduleView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Día de cobro")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
@@ -308,7 +308,7 @@ struct ExtraBudgetFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(isNew ? String(localized: "Nuevo presupuesto extra") : extra.name)
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar «\(extra.name)»?", isPresented: $confirmingDelete, titleVisibility: .visible) {

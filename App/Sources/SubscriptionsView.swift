@@ -59,11 +59,12 @@ struct SubscriptionsView: View {
         #if os(macOS)
         // Aparte: el sistema no vuelve a medir uno que cambia de ancho.
         if !isNarrow, planning.isLoaded, !planning.subscriptions.ranking.isEmpty {
-            ToolbarItem(placement: .primaryAction) { filters }.withoutGlass()
+            ToolbarItem(placement: .primaryAction) { filters(onBar: true) }.withoutGlass()
         }
         ToolbarItem(placement: .primaryAction) {
             Button { sheet = .add } label: { Label("Añadir", systemImage: "plus").labelStyle(.titleAndIcon) }
-                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
+                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                             glass: Palette.liquidoAcento))
                 .disabled(!planning.isLoaded)
         }
         .withoutGlass()
@@ -131,27 +132,30 @@ struct SubscriptionsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// «Todas», «Mensuales» y «Anuales». Si no caben, se deslizan.
-    private var filters: some View {
+    /// «Todas», «Mensuales» y «Anuales». Si no caben, se deslizan. En la barra de Mac (`onBar`), con cristal, la cápsula de
+    /// fuera es de cristal y sólo la elegida va maciza.
+    @ViewBuilder private func filters(onBar: Bool = false) -> some View {
+        let onGlass = onBar && Cristal.isOn
         let chips = HStack(spacing: Spacing.s8) {
             ForEach(SubscriptionCycle.allCases, id: \.self) { option in
                 Button(option.title) { cycle = option }
-                    .buttonStyle(ChipButtonStyle(isSelected: option == cycle))
+                    .buttonStyle(ChipButtonStyle(isSelected: option == cycle, onGlass: onGlass))
                     .accessibilityAddTraits(option == cycle ? .isSelected : [])
                     .fixedSize()
             }
         }
-        return ViewThatFits(in: .horizontal) {
+        let fitted = ViewThatFits(in: .horizontal) {
             chips
             ScrollView(.horizontal) { chips }.scrollIndicators(.hidden)
         }
+        if onGlass { fitted.padding(2).cristalSelector() } else { fitted }
     }
 
     @ViewBuilder private func ranking(_ list: SubscriptionList) -> some View {
         let shown = list.ranking(cycle)
         #if os(macOS)
         if isNarrow {
-            filters
+            filters()
             rankingList(shown)
         } else {
             Text("De más cara a más barata").textStyle(.cabecera).foregroundStyle(Palette.texto).padding(.horizontal, Spacing.s4)
@@ -159,7 +163,7 @@ struct SubscriptionsView: View {
             table(shown)
         }
         #else
-        filters
+        filters()
         rankingList(shown)
         #endif
     }

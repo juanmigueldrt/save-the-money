@@ -72,15 +72,18 @@ struct SavingsView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
-            Button("Crear junta") { sheet = .circle }
-                .buttonStyle(PillButtonStyle(fill: Palette.superficie, foreground: Palette.texto, minHeight: STMUI.ControlSize.small))
-                .disabled(!circles.isLoaded)
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { sheet = .goal } label: { Label("Crear meta", systemImage: "plus").labelStyle(.titleAndIcon) }
-                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
-                .disabled(!planning.isLoaded)
+            // Liquid Glass desde macOS 26: los botones seguidos comparten una pieza.
+            HStack(spacing: Spacing.s8) {
+                Button("Crear junta") { sheet = .circle }
+                    .buttonStyle(PillButtonStyle(fill: Palette.superficie, foreground: Palette.texto, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquido))
+                    .disabled(!circles.isLoaded)
+                Button { sheet = .goal } label: { Label("Crear meta", systemImage: "plus").labelStyle(.titleAndIcon) }
+                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquidoAcento))
+                    .disabled(!planning.isLoaded)
+            }
+            .cristalGroup(spacing: Spacing.s8)
         }
         .withoutGlass()
         #else

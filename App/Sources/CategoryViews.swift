@@ -144,7 +144,7 @@ struct CategoryFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(category == nil ? "Nueva categoría" : "Editar categoría")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar esta categoría?", isPresented: $confirmingDelete, titleVisibility: .visible) {

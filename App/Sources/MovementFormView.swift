@@ -141,7 +141,7 @@ struct MovementFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(movement == nil ? "Nuevo movimiento" : "Editar movimiento")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .onChange(of: concept) { _, newValue in suggestCategory(for: newValue) }

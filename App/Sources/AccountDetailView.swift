@@ -163,7 +163,7 @@ struct BalanceAdjustmentView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Actualizar saldo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }

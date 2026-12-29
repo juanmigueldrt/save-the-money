@@ -56,7 +56,7 @@ struct PaymentsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 #if os(iOS)
-                spanPicker
+                spanPicker()
                 #endif
                 StaleDataNotice(error: finance.loadError ?? planning.loadError, isWorking: isReloading, reload: retry)
                 content
@@ -103,11 +103,14 @@ struct PaymentsView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
+            // Liquid Glass desde macOS 26: los controles seguidos comparten una pieza.
             HStack(spacing: Spacing.s8) {
-                spanPicker.frame(width: 270)
+                spanPicker(onBar: true).frame(width: 270)
                 Button { sheet = .add } label: { Label("Añadir pago", systemImage: "plus").labelStyle(.titleAndIcon) }
-                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
+                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquidoAcento))
             }
+            .cristalGroup(spacing: Spacing.s8)
         }
         .withoutGlass()
         #else
@@ -115,8 +118,12 @@ struct PaymentsView: View {
         #endif
     }
 
-    private var spanPicker: some View {
-        CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: Span.allCases, minHeight: CircleButtonStyle.side) { $0.title }
+    /// En la barra de Mac (`onBar`), con cristal, la cápsula de fuera es de cristal y sólo la elegida va maciza.
+    @ViewBuilder private func spanPicker(onBar: Bool = false) -> some View {
+        let glass = onBar && Cristal.isOn
+        let picker = CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: Span.allCases,
+                                      minHeight: CircleButtonStyle.side, fillsTrack: !glass) { $0.title }
+        if glass { picker.cristalSelector() } else { picker }
     }
 
     // MARK: Contenido

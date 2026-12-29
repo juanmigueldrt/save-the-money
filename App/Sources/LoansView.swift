@@ -89,7 +89,8 @@ struct LoansView: View {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
             Button(action: add) { Label("Apuntar préstamo", systemImage: "plus").labelStyle(.titleAndIcon) }
-                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
+                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                             glass: Palette.liquidoAcento))
                 .disabled(!loans.isLoaded)
         }
         .withoutGlass()

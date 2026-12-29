@@ -262,7 +262,7 @@ struct GoalFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(goal == nil ? "Nueva meta" : "Editar meta")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar esta meta?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -361,7 +361,7 @@ struct ContributionFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(goal.kind == .savings ? "Aportación" : "Pago de la deuda")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
