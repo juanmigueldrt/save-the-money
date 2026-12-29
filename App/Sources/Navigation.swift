@@ -18,7 +18,7 @@ struct SectionRow: View {
                 .frame(width: max(44, iconSize * 1.5)).frame(minHeight: 44)
             VStack(alignment: .leading, spacing: 2) {
                 WholeWordsText(title).textStyle(.cuerpoFuerte)
-                Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)
+                WholeWordsText(detail).textStyle(.detalle).foregroundStyle(Palette.texto2)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
