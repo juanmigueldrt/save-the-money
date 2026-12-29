@@ -187,6 +187,7 @@ struct CategoryLineRow: View {
 struct BudgetFormView: View {
     let initial: Budget
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -319,6 +320,11 @@ struct BudgetFormView: View {
 
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(budget) { dismiss() } else { error = budgets.error }
+        if await budgets.save(budget) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }

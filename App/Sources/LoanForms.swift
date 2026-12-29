@@ -112,13 +112,13 @@ struct LoanFormView: View {
         Task {
             defer { isWorking = false }
             guard loan == nil else {
-                if await loans.save(item) != nil { dismiss() } else { error = loans.error }
+                // Un cambio no se deshace, y el aviso de antes ya no es de lo último.
+                if await loans.save(item, undo: undo) != nil { dismiss() } else { error = loans.error }
                 return
             }
             // D9: la fila de esa persona se abre y la ficha sube de ella al total.
             let saved = await flight.still {
-                guard let saved = await loans.save(item) else { return false }
-                undo.offer(String(localized: "Préstamo apuntado")) { try await loans.undoCreate(saved) }
+                guard let saved = await loans.save(item, undo: undo) else { return false }
                 await flight.close(showing: $isDone, trip: .loan(saved), undo: undo, dismiss: { dismiss() })
                 return true
             }
@@ -131,6 +131,7 @@ struct LoanFormView: View {
 struct LoanDateView: View {
     let loan: Loan
     @Environment(LoanModel.self) private var loans
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var picked: CalendarDay?
     @State private var error: String?
@@ -154,7 +155,7 @@ struct LoanDateView: View {
         changed.dueOn = day
         isWorking = true
         Task {
-            if await loans.save(changed) != nil { dismiss() } else { error = loans.error }
+            if await loans.save(changed, undo: undo) != nil { dismiss() } else { error = loans.error }
             isWorking = false
         }
     }

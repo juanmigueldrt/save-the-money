@@ -6,6 +6,7 @@ import STMUI
 struct NewPanelView: View {
     private enum Start: CaseIterable { case empty, template, copy }
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(DashboardModel.self) private var dashboards
     @Environment(\.dismiss) private var dismiss
     /// El mismo en cada intento: si se pierde la respuesta, repetir no crea dos.
@@ -82,7 +83,12 @@ struct NewPanelView: View {
         Task {
             isWorking = true
             defer { isWorking = false }
-            if await dashboards.create(id: id, name: name, widgets: widgets(start)) { dismiss() } else { error = dashboards.error }
+            if await dashboards.create(id: id, name: name, widgets: widgets(start)) {
+                undo.forget()
+                dismiss()
+            } else {
+                error = dashboards.error
+            }
         }
     }
 }

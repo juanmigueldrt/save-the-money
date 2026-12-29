@@ -7,6 +7,7 @@ import STMUI
 struct ResetHouseholdView: View {
     let household: Household
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
     @Environment(InvestmentModel.self) private var investments
@@ -79,6 +80,7 @@ struct ResetHouseholdView: View {
             error = finance.error
             return
         }
+        undo.forget()
         // Lo mismo que ⌘R: el presupuesto y el resto se recargan aunque no hubiera movimientos que cambiaran.
         await HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
                               cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles).reload()

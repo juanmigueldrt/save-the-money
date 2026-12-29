@@ -134,7 +134,12 @@ struct AccountFormView: View {
                 await finance.updateAccount(created)
             }
         }
-        if ok { dismiss() } else { error = finance.error }
+        if ok {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 
     private func toggleArchive() async {
@@ -156,6 +161,11 @@ struct AccountFormView: View {
         // Recarga también lo que usaba la cuenta: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
                                  cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
-        if await reload.deleteAccount(account) { dismiss() } else { error = finance.error }
+        if await reload.deleteAccount(account) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 }

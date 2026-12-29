@@ -212,7 +212,7 @@ final class OperacionesDeModelosTests: XCTestCase {
 
         await hogar.backend.failCalls("addTransfer(_:in:)")
         await hogar.backend.failCalls("accounts(in:)", with: AppError.unknown("recarga"))
-        let hecha = await hogar.finance.transfer(from: hogar.account, to: ahorro, amount: Money(minor: 5_000), on: hoy,
+        let hecha = await hogar.finance.transfer(id: UUID(), from: hogar.account, to: ahorro, amount: Money(minor: 5_000), on: hoy,
                                                  description: "Ahorro del mes")
         XCTAssertFalse(hecha, "la transferencia no se ha guardado: el formulario sigue abierto")
         XCTAssertEqual(hogar.finance.error,

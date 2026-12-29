@@ -93,6 +93,7 @@ struct CircleFormView: View {
     /// «Cambiar el orden»: solo eso.
     let isOrder: Bool
     let onCreated: (SavingsCircle) -> Void
+    @Environment(UndoCenter.self) private var undo
     @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var step: Step
@@ -314,6 +315,7 @@ struct CircleFormView: View {
         isWorking = true
         Task {
             if let saved = await circles.save(item) {
+                undo.forget()
                 dismiss()
                 if circle == nil { onCreated(saved) }
             } else {
@@ -372,9 +374,8 @@ struct CircleContributionView: View {
         Task {
             defer { isWorking = false }
             let saved = await flight.still {
-                guard await circles.contribute(money, to: circle, on: day, id: newId),
-                      let contribution = circles.contributions.first(where: { $0.id == newId }) else { return false }
-                undo.offer(String(localized: "Aporte apuntado")) { try await circles.undoContribution(contribution) }
+                // Guardado, se cierra aunque no se encuentre después: entonces no hay «Deshacer».
+                guard await circles.contribute(money, to: circle, on: day, id: newId, undo: undo) else { return false }
                 await flight.close(showing: $isDone, trip: trip, undo: undo, dismiss: { dismiss() })
                 return true
             }
@@ -386,6 +387,7 @@ struct CircleContributionView: View {
 /// «Tu nota», sin pasar por el formulario entero.
 struct CircleNoteView: View {
     let circle: SavingsCircle
+    @Environment(UndoCenter.self) private var undo
     @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
@@ -412,7 +414,12 @@ struct CircleNoteView: View {
         changed.note = text
         isWorking = true
         Task {
-            if await circles.save(changed) != nil { dismiss() } else { error = circles.error }
+            if await circles.save(changed) != nil {
+                undo.forget()
+                dismiss()
+            } else {
+                error = circles.error
+            }
             isWorking = false
         }
     }

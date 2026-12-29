@@ -20,6 +20,9 @@ struct TransferFormView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var isDone = false
+    /// Uno por formulario: si «Guardar» se repite tras un fallo de red, la transferencia no se guarda dos veces. Se mantiene aunque
+    /// se cambien los datos, como en Android: entonces el servidor dice que ya está guardada con otros.
+    @State private var transferId = UUID()
 
     var body: some View {
         NavigationStack {
@@ -69,11 +72,12 @@ struct TransferFormView: View {
         defer { isWorking = false }
         // D1: la ficha va de la cuenta que paga a la que recibe.
         let saved = await flight.still {
-            guard await finance.transfer(from: source, to: target, amount: money, on: CalendarDay(date), description: concept) else {
+            guard await finance.transfer(id: transferId, from: source, to: target, amount: money, on: CalendarDay(date),
+                                         description: concept) else {
                 return false
             }
             let legs = finance.savedLegs
-            undo.offer(String(localized: "Transferencia apuntada")) { try await finance.removeSaved(legs) }
+            undo.offer(FinanceModel.transferText(to: target)) { try await finance.removeSaved(legs) }
             await flight.close(showing: $isDone, trip: .betweenAccounts(money, from: source.id, to: target.id), undo: undo,
                                dismiss: { dismiss() })
             return true

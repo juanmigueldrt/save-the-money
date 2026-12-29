@@ -6,6 +6,7 @@ import STMUI
 // MARK: - Score crediticio
 
 struct CreditScoreView: View {
+    @Environment(UndoCenter.self) private var undo
     @Environment(TrackingModel.self) private var tracking
     @State private var adding = false
     @State private var deleting: CreditScore?
@@ -115,7 +116,7 @@ struct CreditScoreView: View {
         .confirmationDialog("¿Borrar este score?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
-                if let deleting { Task { await tracking.delete(deleting) } }
+                if let deleting { Task { if await tracking.delete(deleting) { undo.forget() } } }
             }
         }
     }
@@ -124,6 +125,7 @@ struct CreditScoreView: View {
 struct CreditScoreFormView: View {
     let last: CreditScore?
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(TrackingModel.self) private var tracking
     @Environment(\.dismiss) private var dismiss
     @State private var score = ""
@@ -177,6 +179,11 @@ struct CreditScoreFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await tracking.add(item) { dismiss() } else { error = tracking.error }
+        if await tracking.add(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = tracking.error
+        }
     }
 }

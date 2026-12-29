@@ -164,7 +164,7 @@ struct MovementFormView: View {
                         return copy
                     }
                     Task {
-                        await finance.update(changed)
+                        if await finance.update(changed) { undo.forget() }
                         similar = []
                         dismiss()
                     }
@@ -291,6 +291,8 @@ struct MovementFormView: View {
             updated.tags = draft.tags
             updated.reviewedAt = reviewed ? (movement.reviewedAt ?? Date()) : nil
             ok = await finance.update(updated)
+            // Un cambio no se deshace: el aviso de antes ya no es de lo último (regla 7).
+            if ok { undo.forget() }
             if ok, movement.categoryId != draft.categoryId {
                 let matches = SimilarMovements.matches(for: updated, in: finance.recent, categoryId: draft.categoryId)
                 if !matches.isEmpty {
@@ -299,31 +301,10 @@ struct MovementFormView: View {
                 }
             }
         } else if let card = newCardPurchase, purchaseKind != .normal {
-            guard let created = await finance.addMovement(draft) else { error = finance.error; return }
-            switch purchaseKind {
-            case .installments:
-                ok = await cards.deferPurchase(created, months: months, in: card)
-                if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido aplazar: \(cards.error ?? String(localized: "inténtalo desde la tarjeta."))"); return }
-                // El servidor borra el aplazado con su movimiento.
-                let plan = cards.installment(for: created)
-                undo.offer(String(localized: "Gasto apuntado")) {
-                    try await finance.removeSaved([created], check: { if let plan { try await cards.requireUnchanged(plan) } })
-                }
-            case .recurring:
-                let series = RecurringSeries.fromPurchase(created, recurrence: recurrence)
-                ok = await planning.save(series)
-                if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido crear el pago fijo: \(planning.error ?? String(localized: "créalo en Pagos fijos."))"); return }
-                // Los cargos que la propia app emparejó al guardar no son un cambio.
-                if let saved = planning.series.first(where: { $0.id == series.id }) {
-                    let settled = planning.settledCharges(saved.id)
-                    undo.offer(String(localized: "Gasto apuntado")) {
-                        try await finance.removeSaved([created], check: { try await planning.requireUnchanged(saved, settled: settled) },
-                                                      before: { try await planning.undo(saved) })
-                    }
-                }
-            case .normal:
-                ok = true
-            }
+            let purchase = CardPurchase(card: card, kind: purchaseKind, months: months, recurrence: recurrence)
+            let result = await finance.addCardPurchase(draft, as: purchase, cards: cards, planning: planning, undo: undo)
+            if let failure = result.error { error = failure; return }
+            ok = result.saved != nil
         } else {
             // D2 y D3: con la hoja cerrada, la ficha va del saldo a la fila nueva o al revés.
             let saved = await flight.still {
@@ -343,6 +324,11 @@ struct MovementFormView: View {
 
     private func delete() async {
         guard let movement else { return }
-        if await finance.delete(movement) { dismiss() } else { error = finance.error }
+        if await finance.delete(movement) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 }

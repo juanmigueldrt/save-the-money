@@ -136,6 +136,10 @@ struct RootView: View {
         #if os(macOS)
         .frame(minWidth: 900, minHeight: 600)
         #endif
+        // Otra sección: lo que estaba en el aire era de la anterior (como `cambiaLaPantalla` de Android).
+        .onChange(of: selection) { flight.screenChanged() }
+        // Un aviso nuevo de «Deshacer» sustituye al del movimiento borrado: nunca hay dos (regla 7).
+        .onChange(of: undo.signal) { if undo.hasNotice { finance.lastDeleted = nil } }
         // Las hojas de los menús van dentro de los .environment para recibir los modelos.
         .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil).id(newMovementForm) }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }

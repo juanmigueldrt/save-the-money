@@ -6,6 +6,9 @@ import STMData
 /// Lo que se iba a deshacer ya no es lo que se guardó: no se toca (docs/decisiones/deshacer.md, regla 2).
 struct UndoChanged: Error {}
 
+/// Parte ya se ha deshecho y lo demás ha cambiado entre la lectura y el borrado: no se puede repetir.
+struct UndoPartial: Error {}
+
 /// «Deshacer» de lo último que se ha guardado (docs/decisiones/deshacer.md). Es del hogar abierto y solo está en memoria: se
 /// olvida al cerrar la app, al cerrar sesión y al cambiar de hogar. Como en Android (`ui/Deshacer.kt`).
 @Observable
@@ -19,6 +22,8 @@ final class UndoCenter {
         case offline
         /// No se puede, y repetirlo no lo arregla: lo dice el texto.
         case cannot(String)
+        /// Parte se ha deshecho y lo demás ha cambiado desde entonces: no se puede repetir.
+        case partial
         case other
     }
 
@@ -90,6 +95,15 @@ final class UndoCenter {
         failure = nil
     }
 
+    /// En Mac, ⌘Z deshace lo último, como el botón del aviso: `perform` es lo que hace ese botón. Sin nada que deshacer, ⌘Z
+    /// vuelve a ser de lo demás. Se llama cada vez que cambia el aviso.
+    func register(on manager: UndoManager?, perform: @escaping @MainActor () -> Void) {
+        manager?.removeAllActions(withTarget: self)
+        guard canUndo, !isPending, let text else { return }
+        manager?.registerUndo(withTarget: self) { _ in MainActor.assumeIsolated { perform() } }
+        manager?.setActionName(text)
+    }
+
     /// Deshace lo último. Termina aunque se salga de la pantalla; si no se puede, `failure` dice por qué. true si lo ha deshecho.
     @discardableResult
     func undo() async -> Bool {
@@ -101,10 +115,17 @@ final class UndoCenter {
             result = nil
         } catch is UndoChanged {
             result = .changed
+        } catch is UndoPartial {
+            result = .partial
         } catch AppError.movementChanged {
             result = .changed
         } catch AppError.invalidInput(let reason) {
             result = .cannot(reason)
+        } catch AppError.validation(let issue) {
+            // Como una venta posterior que necesita la compra (STM03): repetirlo no lo arregla.
+            result = .cannot(issue.text)
+        } catch AppError.notSignedIn {
+            result = .cannot(AppError.notSignedIn.text ?? "")
         } catch AppError.network {
             result = .offline
         } catch is AppError {
@@ -122,11 +143,12 @@ final class UndoCenter {
             case nil: done = nil
             case .changed: cannot(Self.changedText)
             case .cannot(let reason): cannot(reason)
+            case .partial: cannot(Self.partialText)
             case .offline, .other: break
             }
         } else {
             switch result {
-            case nil, .changed, .cannot: done = nil
+            case nil, .changed, .cannot, .partial: done = nil
             case .offline, .other: break
             }
             failure = result
@@ -135,6 +157,7 @@ final class UndoCenter {
     }
 
     static let changedText = String(localized: "No se ha deshecho: ha cambiado desde entonces.")
+    static let partialText = String(localized: "Se ha deshecho solo una parte: algo ha cambiado desde entonces.")
 
     /// Lo que dice el aviso: su texto y su botón, si lo tiene. `stays`: no se va solo.
     struct Notice: Equatable {
@@ -150,6 +173,7 @@ final class UndoCenter {
         switch failure {
         case .changed: return Notice(text: Self.changedText, isError: true)
         case .cannot(let reason): return Notice(text: reason, isError: true)
+        case .partial: return Notice(text: Self.partialText, isError: true)
         case .offline: return Notice(text: String(localized: "No se ha deshecho. Revisa la conexión."), action: retry, isError: true, stays: true)
         case .other: return Notice(text: String(localized: "No se ha deshecho. Inténtalo de nuevo."), action: retry, isError: true, stays: true)
         case nil:

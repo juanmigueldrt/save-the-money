@@ -9,6 +9,7 @@ import STMUI
 struct HoldingDetailView: View {
     let holdingId: UUID
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @State private var priceRange: ChartRange = .year
     @State private var editing = false
@@ -61,7 +62,7 @@ struct HoldingDetailView: View {
         .confirmationDialog("¿Borrar esta operación?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
-                if let deleting { Task { await investments.delete(deleting) } }
+                if let deleting { Task { if await investments.delete(deleting) { undo.forget() } } }
             }
         } message: {
             Text("No borra el movimiento de la cuenta, si lo había.")

@@ -9,6 +9,7 @@ import STMUI
 struct PendingChargesCard: View {
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @State private var confirming: PendingCharge?
 
     var body: some View {
@@ -27,7 +28,7 @@ struct PendingChargesCard: View {
                     PendingChargeRow(item: item, accountName: item.series.accountId.flatMap { finance.account($0)?.name }) {
                         confirming = item
                     } onSkip: {
-                        Task { await planning.skip(item) }
+                        Task { if await planning.skip(item) { undo.forget() } }
                     }
                 }
                 if pending.count > 5 {
@@ -82,6 +83,7 @@ struct ConfirmChargeView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var day = Date()
@@ -149,7 +151,7 @@ struct ConfirmChargeView: View {
                                   amount: signed, description: item.series.trimmedName)
         isWorking = true
         defer { isWorking = false }
-        if await planning.confirm(item, with: draft, finance: finance) {
+        if await planning.confirm(item, with: draft, finance: finance, undo: undo) {
             await finance.load()
             dismiss()
         } else {

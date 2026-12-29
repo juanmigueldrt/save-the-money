@@ -89,6 +89,7 @@ struct PeriodSwitcher: View {
 
 /// Cuándo cobras: de ahí salen los periodos del presupuesto. Sólo lo ves tú.
 struct PayScheduleView: View {
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(\.dismiss) private var dismiss
     @State private var frequency: PayFrequency = .monthly
@@ -155,7 +156,12 @@ struct PayScheduleView: View {
         if let issue = schedule.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(schedule) { dismiss() } else { error = budgets.error }
+        if await budgets.save(schedule) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }
 
@@ -247,6 +253,7 @@ struct ExtraBudgetRow: View {
 struct ExtraBudgetFormView: View {
     let extra: ExtraBudget
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -313,7 +320,14 @@ struct ExtraBudgetFormView: View {
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar «\(extra.name)»?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) {
-                    Task { if await budgets.delete(extra) { dismiss() } else { error = budgets.error } }
+                    Task {
+                        if await budgets.delete(extra) {
+                            undo.forget()
+                            dismiss()
+                        } else {
+                            error = budgets.error
+                        }
+                    }
                 }
             } message: {
                 Text("Los movimientos no se borran.")
@@ -356,6 +370,11 @@ struct ExtraBudgetFormView: View {
         if let issue = updated.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(updated) { dismiss() } else { error = budgets.error }
+        if await budgets.save(updated) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }

@@ -11,18 +11,11 @@ struct SubscriptionsView: View {
         var id: Self { self }
     }
 
-    private enum Notice {
-        case archived(RecurringSeries)
-        /// Con la que no se ha podido devolver, si era eso.
-        case failed(String, RecurringSeries? = nil)
-    }
-
     @Environment(PlanningModel.self) private var planning
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cycle = SubscriptionCycle.all
     @State private var sheet: Sheet?
-    @State private var notice: Notice?
     @State private var isWorking = false
     #if os(macOS)
     /// La fila que tiene el cursor encima.
@@ -46,7 +39,6 @@ struct SubscriptionsView: View {
         #endif
         .toolbar { toolbar }
         .refreshable { await planning.load() }
-        .overlay(alignment: .bottom) { snackbar }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .add: RecurringFormView(series: nil, initialKind: .subscription)
@@ -304,37 +296,18 @@ struct SubscriptionsView: View {
 
     @ViewBuilder private func options(_ series: RecurringSeries) -> some View {
         Button("Editar", systemImage: "pencil") { sheet = .edit(series) }
-        Button("Archivar (ya no se paga)", systemImage: "archivebox") { archive(series, true) }.disabled(isWorking)
+        Button("Archivar (ya no se paga)", systemImage: "archivebox") { archive(series) }.disabled(isWorking)
     }
 
-    /// Archivada deja de verse aquí: el aviso lo dice y la devuelve.
-    private func archive(_ series: RecurringSeries, _ archived: Bool) {
+    /// Archivada deja de verse aquí: el aviso lo dice y «Deshacer» la devuelve, sobre la versión que dejó el guardado.
+    private func archive(_ series: RecurringSeries) {
         guard !isWorking else { return }
-        var item = series
-        item.archivedAt = archived ? Date() : nil
         isWorking = true
-        // Si «Deshacer» vuelve a fallar, el aviso sale otra vez entero.
-        if !archived { setNotice(nil) }
         Task {
-            let isSaved = await planning.save(item), stored = planning.series.first { $0.id == item.id }
-            if !isSaved {
-                setNotice(planning.error.map { .failed($0, archived ? nil : stored) })
-            } else if archived {
-                setNotice(stored.map(Notice.archived))
-            }
+            let saved = await undo.archive(series, true, text: String(localized: "Archivada: \(series.trimmedName)"), save: planning.saved,
+                                           read: { planning.series.first { $0.id == series.id } })
+            if saved == nil, let error = planning.error { undo.cannot(error) }
             isWorking = false
         }
     }
-
-    @ViewBuilder private var snackbar: some View {
-        switch notice {
-        case .archived(let series):
-            Snackbar(text: String(localized: "Archivada: \(series.trimmedName)"), undo: { archive(series, false) }, close: { setNotice(nil) }).id(series.id)
-        case .failed(let text, let series):
-            Snackbar(text: text, isError: true, undo: series.map { item in { archive(item, false) } }, close: { setNotice(nil) })
-        case nil: EmptyView()
-        }
-    }
-
-    private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
 }

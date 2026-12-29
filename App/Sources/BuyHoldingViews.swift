@@ -105,9 +105,8 @@ struct BuyCard: View {
             // Con el id de la compra (uno por cada vez que se pulsa «Comprar»): el plan no se crea dos veces.
             let plan = InvestmentPlan(id: trade.id, householdId: holding.householdId, holdingId: holding.id, accountId: accountId,
                                       amount: quote.amount, startsOn: day.adding(months: 1))
-            if await investments.save(plan) {
-                savedPlan = investments.plans.first { $0.id == plan.id }
-            } else {
+            savedPlan = await investments.addPlan(plan)
+            if savedPlan == nil {
                 error = String(localized: "La compra está apuntada, pero no se pudo crear la aportación mensual. Créala en Aportaciones automáticas.")
             }
         }

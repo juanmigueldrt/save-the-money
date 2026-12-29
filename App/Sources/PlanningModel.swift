@@ -203,12 +203,23 @@ final class PlanningModel: ServerModel {
 
     /// Crea el movimiento del cargo. Devuelve false si falla (el error queda en `error`).
     @discardableResult
-    func confirm(_ item: PendingCharge, with draft: MovementDraft, finance: FinanceModel) async -> Bool {
-        await perform {
+    func confirm(_ item: PendingCharge, with draft: MovementDraft, finance: FinanceModel, undo: UndoCenter? = nil) async -> Bool {
+        var movement: Movement?
+        let ok = await perform {
             // Ya estaba pagado en otro día: al acabar el cambio, este cargo queda pagado con aquel movimiento.
             if try await finishPendingMove(item.series.id), charges.contains(where: { $0.id == item.id && $0.status == .confirmed }) { return }
-            _ = try await confirm(item.charge.id, with: draft, finance: finance)
+            movement = try await confirm(item.charge.id, with: draft, finance: finance)
         }
+        // Como en Android: «Deshacer» de lo que ha pagado este guardado; si lo pagó otro, no hay nada que deshacer.
+        if ok, let undo {
+            if let movement {
+                offer(PaidCharge(chargeId: item.charge.id, movement: movement), name: item.series.trimmedName,
+                      isIncome: item.series.kind == .income, finance: finance, undo: undo)
+            } else {
+                undo.forget()
+            }
+        }
+        return ok
     }
 
     private func confirm(_ chargeId: UUID, with draft: MovementDraft, finance: FinanceModel) async throws -> Movement {

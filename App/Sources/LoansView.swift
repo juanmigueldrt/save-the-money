@@ -12,23 +12,14 @@ struct LoansView: View {
         var id: Self { self }
     }
 
-    private enum Notice {
-        case settled(SettledMark)
-        /// Con el préstamo que no se ha podido dejar pendiente, si era eso.
-        case failed(String, UUID? = nil)
-    }
-
     @Environment(LoanModel.self) private var loans
     @Environment(MoneyFlight.self) private var flight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.undoManager) private var undoManager
+    @Environment(UndoCenter.self) private var undo
     /// Hasta que se toca, se abre el lado que tiene algo; si los dos, «Me deben».
     @State private var picked: LoanDirection?
     @State private var sheet: Sheet?
     @State private var deleting: Loan?
-    /// Lo que se ha marcado desde que se abrió la pantalla: a quien apunta el «Deshacer» de Mac.
-    @State private var marks: [UUID: SettledMark] = [:]
-    @State private var notice: Notice?
     @State private var isWorking = false
     @State private var settledCount = 0
     /// En Mac, el préstamo elegido con el ratón o las flechas.
@@ -57,7 +48,6 @@ struct LoansView: View {
         #endif
         .toolbar { toolbar }
         .refreshable { await loans.load() }
-        .overlay(alignment: .bottom) { snackbar }
         .sensoryFeedback(.success, trigger: settledCount)
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -73,11 +63,6 @@ struct LoansView: View {
         } message: { _ in
             Text("Se quita de la lista y no se puede deshacer.")
         }
-        #if os(macOS)
-        // Lo registrado apunta a estos préstamos: sin ellos, ⌘Z no tendría qué deshacer.
-        .onChange(of: marks.isEmpty) { if marks.isEmpty { undoManager?.removeAllActions() } }
-        .onDisappear { undoManager?.removeAllActions() }
-        #endif
     }
 
     private var side: LoanDirection {
@@ -240,16 +225,6 @@ struct LoansView: View {
     }
     #endif
 
-    @ViewBuilder private var snackbar: some View {
-        switch notice {
-        case .settled(let mark):
-            Snackbar(text: String(localized: "Marcado como devuelto: \(mark.person)"), undo: { undo(mark.id) }, close: { setNotice(nil) }).id(mark.id)
-        case .failed(let text, let id):
-            Snackbar(text: text, isError: true, undo: id.map { id in { undo(id) } }, close: { setNotice(nil) })
-        case nil: EmptyView()
-        }
-    }
-
     // MARK: Marcar y deshacer
 
     private func add() { sheet = .add }
@@ -257,51 +232,25 @@ struct LoansView: View {
     /// El que llega puede ser el de antes del último cambio: manda el que hay ahora.
     private func toggle(_ loan: Loan) {
         guard let loan = loans.loan(loan.id) else { return }
-        if loan.isSettled { return undo(loan.id) }
         work {
-            // D10: la ficha sale de lo que te deben y espera sobre esa persona hasta que está guardado.
-            guard let settled = await flight.carry(.settle(loan), ok: { $0 != nil }, { await loans.settle(loan) }) else { return fail() }
-            let mark = SettledMark(settled)
-            marks[mark.id] = mark
-            settledCount += 1
-            setNotice(.settled(mark))
-            registerUndo(mark)
-        }
-    }
-
-    /// ⌘Z. Solo vale una vez: si falla, hay que volver a apuntarlo.
-    private func registerUndo(_ mark: SettledMark) {
-        #if os(macOS)
-        undoManager?.removeAllActions(withTarget: mark)
-        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark.id) } }
-        undoManager?.setActionName(String(localized: "Marcar como devuelto"))
-        #endif
-    }
-
-    private func undo(_ id: UUID) {
-        work {
-            // Si vuelve a fallar, el aviso sale otra vez entero.
-            setNotice(nil)
-            guard let loan = loans.loan(id) else { return }
-            guard await loans.reopen(loan) != nil else {
-                if let mark = marks[id] { registerUndo(mark) }
-                return fail(reopening: id)
+            if loan.isSettled {
+                // Volver a pendiente a mano: otra escritura, sin «Deshacer».
+                guard await loans.reopen(loan) != nil else { return fail() }
+                return undo.forget()
             }
-            forget(id)
+            // D10: la ficha sale de lo que te deben y espera sobre esa persona hasta que está guardado. «Deshacer» lo deja pendiente
+            // sobre la versión que dejó el guardado, con la ficha al revés.
+            guard await flight.carry(.settle(loan), ok: { $0 != nil }, { await loans.settle(loan, undo: undo) }) != nil else { return fail() }
+            undo.trip = .settle(loan)
+            settledCount += 1
         }
     }
 
     private func delete(_ loan: Loan) {
         work {
             guard await loans.delete(loan) else { return fail() }
-            forget(loan.id)
+            undo.forget()
         }
-    }
-
-    /// Ya no hay nada que deshacer de ese préstamo.
-    private func forget(_ id: UUID) {
-        if let mark = marks.removeValue(forKey: id) { undoManager?.removeAllActions(withTarget: mark) }
-        setNotice(nil)
     }
 
     private func work(_ operation: @escaping () async -> Void) {
@@ -315,20 +264,8 @@ struct LoansView: View {
         }
     }
 
-    private func fail(reopening id: UUID? = nil) { setNotice(loans.error.map { .failed($0, id) }) }
-
-    private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
+    /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
+    private func fail() { if let error = loans.error { undo.cannot(error) } }
 
     private func reload() { Task { await loans.load() } }
-}
-
-/// Un préstamo marcado en esta pantalla. Es una clase porque es a quien apunta el «Deshacer» de Mac.
-private final class SettledMark {
-    let id: UUID
-    let person: String
-
-    init(_ loan: Loan) {
-        id = loan.id
-        person = loan.trimmedPerson
-    }
 }

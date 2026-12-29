@@ -442,6 +442,9 @@ struct UndoNotice: View {
     let flight: MoneyFlight
     @State private var undone = 0
     @State private var failed = 0
+    #if os(macOS)
+    @Environment(\.undoManager) private var undoManager
+    #endif
 
     var body: some View {
         ZStack {
@@ -455,6 +458,9 @@ struct UndoNotice: View {
         .animation(Motion.normal, value: undo.signal)
         .haptic(.light, trigger: undone)
         .haptic(.error, trigger: failed)
+        #if os(macOS)
+        .onChange(of: undo.signal, initial: true) { undo.register(on: undoManager, perform: tap) }
+        #endif
     }
 
     private func tap() {

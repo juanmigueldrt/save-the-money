@@ -124,6 +124,7 @@ struct HoldingFormView: View {
         isWorking = true
         defer { isWorking = false }
         guard let saved = await investments.save(item) else { error = investments.error; return }
+        undo.forget()
         // Un precio nuevo también queda en el histórico, para el gráfico.
         if priceChanged, priceValue > 0 {
             await investments.recordPrice(priceValue, on: CalendarDay(), for: saved)
@@ -141,7 +142,12 @@ struct HoldingFormView: View {
 
     private func delete() async {
         guard let holding else { return }
-        if await investments.delete(holding) { dismiss() } else { error = investments.error }
+        if await investments.delete(holding) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = investments.error
+        }
     }
 }
 
@@ -149,6 +155,7 @@ struct HoldingFormView: View {
 struct RecordPriceView: View {
     let holding: Holding
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @Environment(\.dismiss) private var dismiss
     @State private var price = ""
@@ -186,7 +193,10 @@ struct RecordPriceView: View {
         }
         isWorking = true
         defer { isWorking = false }
-        if await investments.recordPrice(value, on: CalendarDay(pricedOn), for: holding) { dismiss() } else {
+        if await investments.recordPrice(value, on: CalendarDay(pricedOn), for: holding) {
+            undo.forget()
+            dismiss()
+        } else {
             error = investments.error
         }
     }

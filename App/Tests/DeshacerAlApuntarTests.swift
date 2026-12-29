@@ -76,7 +76,7 @@ final class DeshacerAlApuntarTests: XCTestCase {
         let finance = casa.finance
         let corriente = casa.corriente
         let ahorro = casa.ahorro
-        let hecha = await finance.transfer(from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
+        let hecha = await finance.transfer(id: UUID(), from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
         XCTAssertTrue(hecha)
         XCTAssertEqual(finance.savedLegs.count, 2)
         try await finance.removeSaved(finance.savedLegs)
@@ -104,7 +104,7 @@ final class DeshacerAlApuntarTests: XCTestCase {
         let finance = casa.finance
         let corriente = casa.corriente
         let ahorro = casa.ahorro
-        let hecha = await finance.transfer(from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
+        let hecha = await finance.transfer(id: UUID(), from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
         XCTAssertTrue(hecha)
         let legs = finance.savedLegs
         var entrada = try XCTUnwrap(legs.first { !$0.isExpense })

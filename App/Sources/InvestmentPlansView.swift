@@ -120,6 +120,7 @@ struct PlanCard: View {
     let plan: InvestmentPlan
     let edit: () -> Void
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
 
@@ -141,7 +142,7 @@ struct PlanCard: View {
                 }
                 Spacer()
                 Toggle("Activo", isOn: Binding(get: { !plan.isPaused },
-                                               set: { on in Task { await investments.setPaused(!on, plan) } }))
+                                               set: { on in Task { if await investments.setPaused(!on, plan) { undo.forget() } } }))
                     .labelsHidden()
             }
             Grid(alignment: .leading, horizontalSpacing: Spacing.s16, verticalSpacing: Spacing.s12) {

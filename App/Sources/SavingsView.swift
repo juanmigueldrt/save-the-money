@@ -230,9 +230,11 @@ struct SavingsView: View {
         }
     }
 
-    @ViewBuilder private func progress(_ fraction: Double, put: String, of total: Money) -> some View {
+    @ViewBuilder private func progress(_ fraction: Double, put: String, of total: Money, spot: String? = nil) -> some View {
         BlockBar(fraction: fraction)
-        PairRow { Text(put).textStyle(.detalleFuerte) } trailing: {
+        PairRow {
+            if let spot { Text(put).textStyle(.detalleFuerte).moneySpot(spot) } else { Text(put).textStyle(.detalleFuerte) }
+        } trailing: {
             AmountText(.template(String(localized: "de %@"), total.written())).textStyle(.detalle).foregroundStyle(Palette.texto2)
         }
     }
@@ -261,7 +263,9 @@ struct SavingsView: View {
             opened = .circle(circle.id)
         } content: {
             if isPot {
-                progress(item.fraction, put: String(localized: "Tu parte: \(item.put.formatted())"), of: item.target)
+                // D6: la ficha de un aporte llega aquí si la junta se ve en la lista.
+                progress(item.fraction, put: String(localized: "Tu parte: \(item.put.formatted())"), of: item.target,
+                         spot: MoneyKeys.circleCard(circle.id))
             } else {
                 TurnRow(item: item, fitting: typeSize >= .xxxLarge ? 3 : 5, side: 40)
                 PairRow { Text(item.payoutText).textStyle(.detalleFuerte) } trailing: { SignedAmount(amount: item.payout, tone: .normal) }

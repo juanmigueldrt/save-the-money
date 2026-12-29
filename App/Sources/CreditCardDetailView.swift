@@ -6,6 +6,7 @@ import STMUI
 struct CreditCardDetailView: View {
     let account: Account
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(CreditCardModel.self) private var cards
     @Environment(FinanceModel.self) private var finance
     @State private var editingTerms = false
@@ -74,7 +75,7 @@ struct CreditCardDetailView: View {
         .confirmationDialog("¿Quitar este aplazado?",
                             isPresented: Binding(get: { removingPlan != nil }, set: { if !$0 { removingPlan = nil } }),
                             titleVisibility: .visible, presenting: removingPlan) { plan in
-            Button("Quitar el aplazado", role: .destructive) { Task { await cards.removeInstallment(plan) } }
+            Button("Quitar el aplazado", role: .destructive) { Task { if await cards.removeInstallment(plan) { undo.forget() } } }
         } message: { _ in
             Text("La compra se queda en el extracto como un cargo normal. Puedes volver a aplazarla cuando quieras.")
         }

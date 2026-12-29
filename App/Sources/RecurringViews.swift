@@ -411,6 +411,7 @@ struct RecurringFormView: View {
         isWorking = true
         defer { isWorking = false }
         let isSaved = await planning.save(item)
+        if isSaved { undo.forget() }
         error = planning.error
         if isSaved, error == nil { return dismiss() }
         // Guardado sin su icono: el formulario sigue abierto para decirlo.
@@ -429,12 +430,22 @@ struct RecurringFormView: View {
         guard var item = series else { return }
         let today = planning.day
         item.endsOn = max(item.startsOn, today)
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        if await planning.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 
     private func delete() async {
         guard let series else { return }
-        if await planning.delete(series) { dismiss() } else { error = planning.error }
+        if await planning.delete(series) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 }
 

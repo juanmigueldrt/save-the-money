@@ -187,7 +187,7 @@ struct GoalDetailView: View {
         .confirmationDialog("¿Borrar esta aportación?",
                             isPresented: Binding(get: { deletingContribution != nil }, set: { if !$0 { deletingContribution = nil } }),
                             titleVisibility: .visible, presenting: deletingContribution) { item in
-            Button("Borrar aportación", role: .destructive) { Task { await planning.delete(item) } }
+            Button("Borrar aportación", role: .destructive) { Task { if await planning.delete(item) { undo.forget() } } }
         } message: { _ in
             Text("La meta bajará en lo que sumaba esta aportación. No se puede deshacer.")
         }
@@ -321,7 +321,12 @@ struct GoalFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        if await planning.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 
     private func toggleArchive() async {
@@ -333,7 +338,12 @@ struct GoalFormView: View {
 
     private func delete() async {
         guard let goal else { return }
-        if await planning.delete(goal) { dismiss() } else { error = planning.error }
+        if await planning.delete(goal) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 }
 
@@ -390,12 +400,11 @@ struct ContributionFormView: View {
         let signed = isWithdrawal ? -money : money
         // D5: la ficha sale de lo escrito, mientras la hoja se cierra, y llega a la meta.
         let saved = await flight.still {
-            let reached = planning.goals.first { $0.id == goal.id }?.completedAt
-            guard await planning.contribute(signed, to: goal, on: CalendarDay(madeOn), note: note, id: contributionId),
-                  let contribution = planning.contributions.first(where: { $0.id == contributionId }) else { return false }
-            let mark = reached == nil ? planning.goals.first { $0.id == goal.id }?.completedAt : nil
-            undo.offer(isWithdrawal ? String(localized: "Retirada apuntada") : String(localized: "Aporte apuntado")) {
-                try await planning.undoContribution(contribution, mark: mark)
+            // Guardada, se cierra aunque no se encuentre después: entonces no hay «Deshacer».
+            let item = GoalContribution(id: contributionId, householdId: goal.householdId, goalId: goal.id, amount: signed,
+                                        madeOn: CalendarDay(madeOn), note: note)
+            guard await planning.contribute(item, to: goal, undo: undo) else {
+                return false
             }
             await flight.close(showing: $isDone, trip: .toGoal(signed, goal: goal.id), undo: undo, dismiss: { dismiss() })
             return true

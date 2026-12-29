@@ -351,8 +351,15 @@ extension InMemoryBackend: FinanceService {
         guard isMine(movementId, in: movement.householdId, user: user) else { return }
         financeMovements.removeAll { $0.id == movementId }
         installmentList.removeAll { $0.movementId == movementId }
-        for index in chargeList.indices where chargeList[index].transactionId == movementId {
+        chargesLose(Set([movementId]))
+    }
+
+    /// Como `transactions_charge_back` del servidor: el cargo que tenía un movimiento borrado vuelve a «por pagar», sin él.
+    private func chargesLose(_ movements: Set<UUID>) {
+        for index in chargeList.indices where chargeList[index].transactionId.map(movements.contains) == true {
+            chargeList[index].status = .pending
             chargeList[index].transactionId = nil
+            chargeList[index].updatedAt = nextVersion()
         }
     }
 
@@ -374,9 +381,7 @@ extension InMemoryBackend: FinanceService {
         }
         financeMovements.removeAll { legs.contains($0.id) }
         installmentList.removeAll { legs.contains($0.movementId) }
-        for index in chargeList.indices where chargeList[index].transactionId.map(legs.contains) == true {
-            chargeList[index].transactionId = nil
-        }
+        chargesLose(legs)
     }
 
     public func importMovements(_ drafts: [MovementDraft], in householdId: UUID) async throws -> ImportResult {

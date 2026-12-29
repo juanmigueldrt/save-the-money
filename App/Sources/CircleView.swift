@@ -10,12 +10,6 @@ struct CircleView: View {
         var id: Self { self }
     }
 
-    private enum Notice {
-        case removed(CircleContribution)
-        /// Con el aporte que no se ha podido devolver, si era eso.
-        case failed(String, CircleContribution? = nil)
-    }
-
     let circleId: UUID
     @Environment(CircleModel.self) private var circles
     @Environment(UndoCenter.self) private var undo
@@ -26,7 +20,6 @@ struct CircleView: View {
     @State private var sheet: Sheet?
     @State private var isDeleting = false
     @State private var isWorking = false
-    @State private var notice: Notice?
     @State private var receivedCount = 0
 
     var body: some View {
@@ -42,7 +35,6 @@ struct CircleView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .overlay(alignment: .bottom) { snackbar }
         .sensoryFeedback(.success, trigger: receivedCount)
     }
 
@@ -83,7 +75,13 @@ struct CircleView: View {
             }
         }
         .alert("¿Borrar «\(circle.trimmedName)»?", isPresented: $isDeleting) {
-            Button("Borrar", role: .destructive) { work { if await circles.delete(circle) { dismiss() } else { fail() } } }
+            Button("Borrar", role: .destructive) {
+                work {
+                    guard await circles.delete(circle) else { return fail() }
+                    undo.forget()
+                    dismiss()
+                }
+            }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Se borran también sus aportes. No se puede deshacer.")
@@ -93,7 +91,13 @@ struct CircleView: View {
     @ViewBuilder private func options(_ circle: SavingsCircle) -> some View {
         Button("Editar", systemImage: "pencil") { sheet = .edit }
         if circle.payoutReceivedOn != nil {
-            Button("Aún no me ha llegado", systemImage: "clock") { save { await circles.setReceived(circle, false) } }
+            Button("Aún no me ha llegado", systemImage: "clock") {
+                save {
+                    let saved = await circles.setReceived(circle, false)
+                    if saved != nil { undo.forget() }
+                    return saved
+                }
+            }
         }
         Button(circle.isArchived ? "Desarchivar" : "Archivar", systemImage: "archivebox") {
             save {
@@ -275,26 +279,15 @@ struct CircleView: View {
 
     // MARK: Guardar y deshacer
 
-    @ViewBuilder private var snackbar: some View {
-        switch notice {
-        case .removed(let contribution):
-            Snackbar(text: String(localized: "Aporte de \(contribution.amount.formatted()) borrado"), undo: { restore(contribution) }, close: { setNotice(nil) })
-                .id(contribution.id)
-        case .failed(let text, let contribution):
-            Snackbar(text: text, isError: true, undo: contribution.map { item in { restore(item) } }, close: { setNotice(nil) })
-        case nil: EmptyView()
-        }
-    }
-
+    /// Borrar un aporte se deshace volviéndolo a apuntar con su mismo id: repetirlo no lo duplica.
     private func remove(_ contribution: CircleContribution) {
-        work { if await circles.delete(contribution) { setNotice(.removed(contribution)) } else { fail() } }
-    }
-
-    private func restore(_ contribution: CircleContribution) {
         work {
-            // Si vuelve a fallar, el aviso sale otra vez entero.
-            setNotice(nil)
-            if !(await circles.restore(contribution)) { fail(restoring: contribution) }
+            guard await circles.delete(contribution) else { return fail() }
+            undo.offer(String(localized: "Aporte de \(contribution.amount.formatted()) borrado")) {
+                guard await circles.restore(contribution) else {
+                    throw circles.error == AppError.network.text ? AppError.network : AppError.unknown("restore")
+                }
+            }
         }
     }
 
@@ -328,9 +321,6 @@ struct CircleView: View {
         }
     }
 
-    private func fail(restoring contribution: CircleContribution? = nil) {
-        setNotice(circles.error.map { .failed($0, contribution) })
-    }
-
-    private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
+    /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
+    private func fail() { if let error = circles.error { undo.cannot(error) } }
 }

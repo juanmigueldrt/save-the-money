@@ -6,6 +6,7 @@ import STMUI
 struct CardTermsFormView: View {
     let account: Account
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(CreditCardModel.self) private var cards
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -141,7 +142,12 @@ struct CardTermsFormView: View {
         if let issue = terms.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await cards.save(terms) { dismiss() } else { error = cards.error }
+        if await cards.save(terms) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = cards.error
+        }
     }
 }
 

@@ -269,6 +269,15 @@ final class InvestmentModel: ServerModel {
 
     // MARK: Planes
 
+    /// La aportación mensual que sale de una compra. Si falla se ha vuelto a leer: si está, solo se perdió la respuesta y es la
+    /// guardada (como `addTrade` en Android). Nil si no está.
+    func addPlan(_ plan: InvestmentPlan) async -> InvestmentPlan? {
+        let saved = await save(plan)
+        guard let stored = plans.first(where: { $0.id == plan.id }) else { return nil }
+        if !saved { error = nil }
+        return stored
+    }
+
     /// Como `save(_ holding:)`: sin versión es un alta con el id del formulario; con versión, un cambio sobre ella.
     @discardableResult
     func save(_ plan: InvestmentPlan) async -> Bool {

@@ -21,6 +21,8 @@ enum MoneyKeys {
     static func loan(_ id: UUID) -> String { "prestamo:\(id)" }
     /// Tu parte de un bote común.
     static func circlePart(_ id: UUID) -> String { "junta:\(id)" }
+    /// Su tarjeta en la lista de juntas.
+    static func circleCard(_ id: UUID) -> String { "juntas:\(id)" }
     static func turn(_ circle: UUID, _ number: Int) -> String { "turno:\(circle):\(number)" }
     /// Tu aporte del mes en una junta por turnos.
     static func turnContribution(_ circle: UUID) -> String { "aporte:\(circle)" }
@@ -64,10 +66,12 @@ extension MoneyTrip {
     static func toCircle(_ amount: Money, _ progress: CircleProgress) -> MoneyTrip? {
         let id = progress.circle.id
         if progress.circle.kind == .pot {
-            let part = MoneyKeys.circlePart(id)
-            return MoneyTrip(amount: amount, routes: [MoneyRoute(from: MoneyStop(key: written, side: .leading),
-                                                                 to: MoneyStop(key: part, side: .beside),
-                                                                 back: MoneyStop(key: part, side: .beside, below: true))], isNeutral: true)
+            // A tu parte, en su pantalla; si no, a su tarjeta en la lista.
+            let routes = [MoneyKeys.circlePart(id), MoneyKeys.circleCard(id)].map { key in
+                MoneyRoute(from: MoneyStop(key: written, side: .leading), to: MoneyStop(key: key, side: .beside),
+                           back: MoneyStop(key: key, side: .beside, below: true))
+            }
+            return MoneyTrip(amount: amount, routes: routes, isNeutral: true)
         }
         guard progress.collector != nil else { return nil }
         return MoneyTrip(amount: amount, routes: [MoneyRoute(from: MoneyStop(key: written, side: .leading),
@@ -82,11 +86,10 @@ extension MoneyTrip {
                                                                       to: MoneyStop(key: MoneyKeys.turn(id, progress.myTurn), side: .center))])
     }
 
-    /// D9: de la fila de esa persona al total.
+    /// D9: de la fila de esa persona al total. Con signo y su color, como el total: lo que te deben suma y lo que debes resta.
     static func loan(_ loan: Loan) -> MoneyTrip {
-        MoneyTrip(amount: loan.amount, routes: [MoneyRoute(from: MoneyStop(key: MoneyKeys.loan(loan.id)),
-                                                           to: MoneyStop(key: MoneyKeys.loans(loan.direction), side: .beside))],
-                  isNeutral: true)
+        MoneyTrip(amount: loan.signedAmount, routes: [MoneyRoute(from: MoneyStop(key: MoneyKeys.loan(loan.id)),
+                                                                 to: MoneyStop(key: MoneyKeys.loans(loan.direction), side: .beside))])
     }
 
     /// D10: de lo que te deben a esa persona.

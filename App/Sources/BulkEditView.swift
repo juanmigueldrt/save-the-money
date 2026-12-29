@@ -9,6 +9,7 @@ struct BulkEditView: View {
     /// Se llama al guardar bien, para salir del modo «Seleccionar».
     var onDone: () -> Void = {}
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
 
@@ -119,6 +120,7 @@ struct BulkEditView: View {
         isWorking = true
         defer { isWorking = false }
         if await finance.update(changed) {
+            undo.forget()
             onDone()
             dismiss()
         } else {

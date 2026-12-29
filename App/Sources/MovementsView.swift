@@ -8,6 +8,7 @@ import STMUI
 struct MovementsView: View {
     var account: Account?
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
     @State private var filter = MovementFilter()
@@ -107,7 +108,7 @@ struct MovementsView: View {
                         .swipeActions(edge: .leading) {
                             Button(movement.isReviewed ? "Sin revisar" : "Revisado",
                                    systemImage: movement.isReviewed ? "circle" : "checkmark.circle") {
-                                Task { await finance.update(MovementBulkEdit(reviewed: !movement.isReviewed).changes(for: [movement])) }
+                                Task { await update(MovementBulkEdit(reviewed: !movement.isReviewed).changes(for: [movement])) }
                             }
                             .tint(Palette.positive)
                         }
@@ -126,11 +127,11 @@ struct MovementsView: View {
                             Button("Editar", systemImage: "pencil") { editing = movement }
                             Button(movement.isReviewed ? "Marcar sin revisar" : "Marcar revisado",
                                    systemImage: movement.isReviewed ? "circle" : "checkmark.circle") {
-                                Task { await finance.update(MovementBulkEdit(reviewed: !movement.isReviewed).changes(for: [movement])) }
+                                Task { await update(MovementBulkEdit(reviewed: !movement.isReviewed).changes(for: [movement])) }
                             }
                             Button(movement.excluded ? "Volver a contar en el presupuesto" : "Excluir del presupuesto",
                                    systemImage: movement.excluded ? "eye" : "eye.slash") {
-                                Task { await finance.update(MovementBulkEdit(excluded: !movement.excluded).changes(for: [movement])) }
+                                Task { await update(MovementBulkEdit(excluded: !movement.excluded).changes(for: [movement])) }
                             }
                             // Duplicar una pata apuntaría solo un lado de la transferencia.
                             if movement.transferId == nil {
@@ -197,6 +198,7 @@ struct MovementsView: View {
             Button("Borrar", role: .destructive) {
                 Task {
                     if await finance.delete(selectedMovements) {
+                        undo.forget()
                         selection = []
                         selecting = false
                     }
@@ -211,7 +213,7 @@ struct MovementsView: View {
                             isPresented: Binding(get: { deletingTransfer != nil }, set: { if !$0 { deletingTransfer = nil } }),
                             titleVisibility: .visible, presenting: deletingTransfer) { movement in
             Button("Borrar los dos movimientos", role: .destructive) {
-                Task { await finance.delete(movement) }
+                Task { if await finance.delete(movement) { undo.forget() } }
             }
         } message: { _ in
             Text(TransferDraft.deleteWarning)
@@ -341,7 +343,7 @@ struct MovementsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s8) { selectionCount(chosen); selectAll(chosen) }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            SelectionActions(review: { Task { await finance.update(MovementBulkEdit(reviewed: true).changes(for: chosen)) } },
+            SelectionActions(review: { Task { await update(MovementBulkEdit(reviewed: true).changes(for: chosen)) } },
                              edit: { bulkEditing = true }, delete: { confirmingBulkDelete = true })
                 .font(Typography.subheadline)
                 .disabled(chosen.isEmpty)
@@ -407,9 +409,15 @@ struct MovementsView: View {
     private func delete(_ movement: Movement) async {
         if movement.transferId != nil {
             deletingTransfer = movement
-        } else {
-            await finance.delete(movement)
+        } else if await finance.delete(movement) {
+            // Su aviso es el de «Movimiento eliminado»: el de antes ya no es de lo último.
+            undo.forget()
         }
+    }
+
+    /// Un cambio no se deshace: el aviso de antes ya no es de lo último (regla 7).
+    private func update(_ changed: [Movement]) async {
+        if await finance.update(changed) { undo.forget() }
     }
 
     /// Copia el movimiento tal cual (sin la huella del CSV, para que no cuente como importado), como en Android.
@@ -418,7 +426,11 @@ struct MovementsView: View {
                                   bookedOn: movement.bookedOn, amount: movement.amount,
                                   description: movement.description, notes: movement.notes,
                                   excluded: movement.excluded, payee: movement.payee, tags: movement.tags)
-        await finance.add(draft)
+        // Duplicar se deshace como un gasto o un ingreso (docs/decisiones/deshacer.md).
+        guard let created = await finance.addMovement(draft) else { return }
+        undo.offer(created.amount.isNegative ? String(localized: "Gasto apuntado") : String(localized: "Ingreso apuntado")) { [finance] in
+            try await finance.removeSaved([created])
+        }
     }
 }
 

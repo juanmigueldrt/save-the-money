@@ -19,25 +19,14 @@ struct PanelView: View {
         var id: Self { self }
     }
 
-    /// Lo que se acaba de hacer, para decirlo abajo.
-    private struct Done {
-        let id = UUID()
-        let text: String
-        var undo: (() -> Void)?
-    }
-
-    /// Una tarjeta quitada sin entrar en la edición (en Mac): a ella apunta el «Deshacer» de la ventana, que no la retiene.
-    private final class Removed {
+    /// Una tarjeta quitada sin entrar en la edición (en Mac), para devolverla con «Deshacer».
+    private struct Removed {
         let widget: DashboardWidget
         let index: Int
-
-        init(_ widget: DashboardWidget, at index: Int) {
-            self.widget = widget
-            self.index = index
-        }
     }
 
     @Environment(DashboardModel.self) private var dashboards
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
     @Environment(TrackingModel.self) private var tracking
@@ -49,12 +38,10 @@ struct PanelView: View {
     @State private var isWorking = false
     /// La tarjeta que se acaba de añadir, para bajar a verla.
     @State private var added: UUID?
-    @State private var done: Done?
     #if os(macOS)
     @State private var addingMovement = false
-    @Environment(\.undoManager) private var undoManager
-    /// Las que se pueden devolver al panel que se ve.
-    @State private var removed: [Removed] = []
+    /// El aviso de «Deshacer» de la última quitada: solo vale en el panel que se ve.
+    @State private var removedNotice: ObjectIdentifier?
     #else
     @Environment(\.scenePhase) private var scenePhase
     @State private var leaving = UIBackgroundTaskIdentifier.invalid
@@ -80,8 +67,6 @@ struct PanelView: View {
             .overlay(alignment: .bottom) {
                 if let notice = dashboards.notice {
                     Snackbar(text: notice) { dashboards.notice = nil }
-                } else if let done {
-                    Snackbar(text: done.text, isDone: true, undo: done.undo) { self.done = nil }.id(done.id)
                 }
             }
             // Presupuesto comparte su modelo: si se quedó en otro periodo, aquí hace falta el de hoy.
@@ -92,12 +77,7 @@ struct PanelView: View {
             .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil) }
             // Lo quitado vuelve a su panel: en otro no hay nada que deshacer.
             .onChange(of: dashboards.current.id) { forgetRemoved() }
-            // Si no, «Deshacer» seguiría en el menú Edición sin nada que hacer.
-            .onChange(of: removed.isEmpty) { if removed.isEmpty { undoManager?.removeAllActions() } }
-            .onDisappear {
-                forgetRemoved()
-                undoManager?.removeAllActions()
-            }
+            .onDisappear { forgetRemoved() }
             #else
             .onChange(of: scenePhase) { if scenePhase == .background { saveOnLeave() } }
             #endif
@@ -304,27 +284,18 @@ struct PanelView: View {
     }
 
     #if os(macOS)
-    /// Un aviso con «Deshacer», y ⌘Z.
+    /// El aviso común con «Deshacer», que también es ⌘Z: solo hay uno a la vez (regla 7 de deshacer.md).
     private func offerUndo(_ id: UUID) {
         let widgets = dashboards.current.widgets
         guard dashboards.canEdit, let index = widgets.firstIndex(where: { $0.id == id }), let kind = widgets[index].known else { return }
-        let mark = Removed(widgets[index], at: index)
-        removed.append(mark)
-        done = Done(text: String(localized: "Quitado del panel: \(kind.title)")) { restore(mark) }
-        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { restore(mark) } }
-        undoManager?.setActionName(String(localized: "Quitar del panel"))
-    }
-
-    private func restore(_ mark: Removed) {
-        edit { dashboards.restore(mark.widget, at: mark.index) }
-        undoManager?.removeAllActions(withTarget: mark)
-        removed.removeAll { $0 === mark }
-        done = nil
+        let mark = Removed(widget: widgets[index], index: index)
+        undo.offer(String(localized: "Quitado del panel: \(kind.title)")) { edit { dashboards.restore(mark.widget, at: mark.index) } }
+        removedNotice = undo.signal
     }
 
     private func forgetRemoved() {
-        removed = []
-        if done?.undo != nil { done = nil }
+        if removedNotice != nil, removedNotice == undo.signal { undo.forget() }
+        removedNotice = nil
     }
     #endif
 
@@ -366,7 +337,7 @@ struct PanelView: View {
         case .new: NewPanelView()
         case .add: AddWidgetSheet(added: Set(visible.compactMap(\.known))) { add($0, at: nil) }
         case .rename(let id): RenamePanelSheet(panelId: id)
-        case .delete(let panel): DeletePanelSheet(panel: panel) { done = Done(text: $0) }
+        case .delete(let panel): DeletePanelSheet(panel: panel) { undo.notify($0) }
         case .widget(let id):
             if let index = visible.firstIndex(where: { $0.id == id }) {
                 WidgetSheet(widget: visible[index], index: index, count: visible.count, hasOtherPanels: dashboards.all.count > 1,
