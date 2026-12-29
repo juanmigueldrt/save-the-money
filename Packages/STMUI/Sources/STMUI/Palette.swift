@@ -8,7 +8,7 @@ import AppKit
 #endif
 import Observation
 
-/// La pareja de colores que pinta la app (ORC-529). La pone `ColorsModel`; sin sesión, «Original». Los cinco colores que
+/// La pareja de colores que pinta la app (ORC-529). La pone `ColorsModel`; sin sesión, «Original». Los seis colores que
 /// cambian con ella la leen al pintarse, así que una vista que los usa se vuelve a pintar sola al cambiarla, sin rehacerse.
 @Observable
 public final class PaletteChoice {
@@ -18,7 +18,7 @@ public final class PaletteChoice {
 
 /// Colores del diseño (azul, lima y negro), con sus nombres. La interfaz usa solo estos tokens, que cambian con
 /// los cuatro temas: claro, oscuro y sus versiones de más contraste (Ajustes > Accesibilidad > Aumentar contraste).
-/// `acento`, `acentoFuerte`, `acentoSuave`, `lima` y `limaFuerte` cambian además con la pareja de `PaletteChoice`.
+/// `acento`, `acentoFuerte`, `acentoSuave`, `lima`, `limaFuerte` y `liquidoAcento` cambian además con la pareja de `PaletteChoice`.
 public enum Palette {
     // MARK: Fondos
 
@@ -97,6 +97,23 @@ public enum Palette {
     /// Tarjeta que se arrastra y capas flotantes.
     public static let sombraFuerte = Color(\.sombraFuerte)
 
+    // MARK: Cristal (ORC-532, `CRISTAL.md`)
+
+    /// Android: barra y cabecera esmeriladas. En iPhone y Mac no se usa: está para las pruebas de contraste.
+    public static let cristal = Color(\.cristal)
+    /// Android: menús, hojas y diálogos.
+    public static let cristalFuerte = Color(\.cristalFuerte)
+    /// Zona del botón fijo de abajo; hojas de Mac con tarjetas dentro.
+    public static let cristalFondo = Color(\.cristalFondo)
+    /// Filo del cristal esmerilado de Android.
+    public static let cristalBorde = Color(\.cristalBorde)
+    /// Tinte del Liquid Glass en barras y botones.
+    public static let liquido = Color(\.liquido)
+    /// Tinte del Liquid Glass en menús, hojas y diálogos.
+    public static let liquidoFuerte = Color(\.liquidoFuerte)
+    /// Tinte del botón principal de cristal: el acento de la pareja.
+    public static var liquidoAcento: Color { elegido(liquidosAcento) }
+
     // MARK: Pareja
 
     private static func porPareja(_ token: KeyPath<Tokens, UInt32>) -> [ColorPair: Color] {
@@ -108,6 +125,7 @@ public enum Palette {
     private static let acentosSuaves = porPareja(\.acentoSuave)
     private static let limas = porPareja(\.lima)
     private static let limasFuertes = porPareja(\.limaFuerte)
+    private static let liquidosAcento = porPareja(\.liquidoAcento)
 
     /// El acento de una pareja, elegida o no: para enseñarlas en «Colores».
     public static func acento(of pair: ColorPair) -> Color { acentos[pair] ?? .accentColor }
@@ -187,6 +205,13 @@ struct Tokens: Equatable {
     var foco: UInt32
     var velo: UInt32
     var sombraFuerte: UInt32
+    var cristal: UInt32
+    var cristalFuerte: UInt32
+    var cristalFondo: UInt32
+    var cristalBorde: UInt32
+    var liquido: UInt32
+    var liquidoFuerte: UInt32
+    var liquidoAcento: UInt32
 
     static let claro = Tokens(
         fondo: 0xFFEAEAEA,
@@ -219,7 +244,14 @@ struct Tokens: Equatable {
         errorSuave: 0xFFFBE3E4,
         foco: 0xFF1A5FD0,
         velo: 0x80000000,
-        sombraFuerte: 0x2E000000
+        sombraFuerte: 0x2E000000,
+        cristal: 0xA8FFFFFF,
+        cristalFuerte: 0xEBFFFFFF,
+        cristalFondo: 0xF0EAEAEA,
+        cristalBorde: 0x12000000,
+        liquido: 0x80FFFFFF,
+        liquidoFuerte: 0xEBFFFFFF,
+        liquidoAcento: 0xF00B60FE
     )
 
     static let oscuro = Tokens(
@@ -253,12 +285,19 @@ struct Tokens: Equatable {
         errorSuave: 0xFF432022,
         foco: 0xFF7FB0FF,
         velo: 0xA6000000,
-        sombraFuerte: 0x99000000
+        sombraFuerte: 0x99000000,
+        cristal: 0xA81E1E1E,
+        cristalFuerte: 0xDB1E1E1E,
+        cristalFondo: 0xD6000000,
+        cristalBorde: 0x14FFFFFF,
+        liquido: 0x9C1E1E1E,
+        liquidoFuerte: 0xDB1E1E1E,
+        liquidoAcento: 0xF00B60FE
     )
 
     /// El diseño solo trae claro y oscuro. Con «Aumentar contraste» se usan sus mismos colores un paso más fuertes,
     /// como el contraste alto de Android (`palette()`): el texto secundario y los bordes pasan a `texto`. La pareja solo
-    /// cambia sus cinco colores; `claro` y `oscuro` traen los de «Original».
+    /// cambia sus seis colores (`liquidoAcento` sale de su acento); `claro` y `oscuro` traen los de «Original».
     static func tema(oscuro: Bool, masContraste: Bool, pareja: ColorPair = .original) -> Tokens {
         var tema = oscuro ? Tokens.oscuro : Tokens.claro
         let colores = pareja.tokens(oscuro: oscuro)
@@ -267,6 +306,8 @@ struct Tokens: Equatable {
         tema.acentoSuave = colores.acentoSuave
         tema.lima = colores.lima
         tema.limaFuerte = colores.limaFuerte
+        // El botón principal de cristal: el acento de la pareja con la opacidad de la ficha (F0).
+        tema.liquidoAcento = colores.acento & 0x00FF_FFFF | 0xF000_0000
         if masContraste {
             tema.borde = tema.texto
             tema.bordeControl = tema.texto

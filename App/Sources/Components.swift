@@ -78,6 +78,8 @@ struct PillButtonStyle: ButtonStyle {
     var fill: Color
     var foreground: Color
     var minHeight: CGFloat = STMUI.ControlSize.hitTarget
+    /// Tinte del Liquid Glass si va suelto en la barra de Mac; nil, macizo en `fill`.
+    var glass: Color?
     @Environment(\.isEnabled) private var isEnabled
 
     static var accent: PillButtonStyle { PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento) }
@@ -90,10 +92,28 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(foreground)
             .padding(.horizontal, Spacing.s16)
             .frame(minHeight: minHeight)
-            .background(fill, in: Capsule())
+            .modifier(PillFill(fill: fill, glass: glass))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
             .pressScale(configuration.isPressed, reduceMotion: reduceMotion)
+    }
+}
+
+private struct CircleFill: ViewModifier {
+    let fill: Color
+    let glass: Bool
+
+    func body(content: Content) -> some View {
+        if glass { content.cristal(Palette.liquido, solid: fill, in: Circle(), interactive: true) } else { content.background(fill, in: Circle()) }
+    }
+}
+
+private struct PillFill: ViewModifier {
+    let fill: Color
+    let glass: Color?
+
+    func body(content: Content) -> some View {
+        if let glass { content.cristal(glass, solid: fill, in: Capsule(), interactive: true) } else { content.background(fill, in: Capsule()) }
     }
 }
 
@@ -102,6 +122,8 @@ struct CircleButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color = Palette.superficie
     var foreground: Color = Palette.texto
+    /// Suelto encima del contenido (cabecera del móvil, barra de Mac): Liquid Glass; macizo, `fill`.
+    var glass = false
     @Environment(\.isEnabled) private var isEnabled
 
     #if os(macOS)
@@ -116,7 +138,7 @@ struct CircleButtonStyle: ButtonStyle {
             .font(.system(size: Self.side * 0.4, weight: .semibold))
             .foregroundStyle(foreground)
             .frame(width: Self.side, height: Self.side)
-            .background(fill, in: Circle())
+            .modifier(CircleFill(fill: fill, glass: glass))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Circle())
             .pressScale(configuration.isPressed, reduceMotion: reduceMotion)

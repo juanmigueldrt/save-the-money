@@ -164,7 +164,7 @@ struct CircleFormView: View {
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        .background(Cristal.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
         .accessibilityElement(children: .combine)
         Label("Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después.", systemImage: "info.circle")
             .textStyle(.detalle).foregroundStyle(Palette.texto2)
@@ -233,7 +233,7 @@ struct CircleFormView: View {
                 .accessibilityLabel(count.map { String(localized: "\($0) personas") } ?? String(localized: "Sin decir"))
             Button("Una persona más", systemImage: "plus") { draft.addPerson() }.disabled(!draft.canAddPerson)
         }
-        .buttonStyle(CircleButtonStyle(fill: Palette.relleno))
+        .buttonStyle(CircleButtonStyle(fill: Cristal.relleno))
     }
 
     /// Lo que sale de esos datos: cuánto cobra cada persona, cuánto se pone en total y cuándo acaba.
@@ -248,7 +248,7 @@ struct CircleFormView: View {
             fact("Último turno") { Text("\(last.shortText) \(String(last.year))").textStyle(.cuerpoFuerte) }
         }
         .padding(.horizontal, Spacing.s16)
-        .background(Palette.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        .background(Cristal.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
     }
 
     private func fact(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
@@ -292,7 +292,7 @@ struct CircleFormView: View {
             Button("Subir: \(who)", systemImage: "arrow.up") { draft.move(index, by: -1) }.disabled(index == 0)
             Button("Bajar: \(who)", systemImage: "arrow.down") { draft.move(index, by: 1) }.disabled(index == draft.turns.count - 1)
         }
-        .buttonStyle(CircleButtonStyle(fill: Palette.relleno))
+        .buttonStyle(CircleButtonStyle(fill: Cristal.relleno))
         .frame(minHeight: 60)
     }
 

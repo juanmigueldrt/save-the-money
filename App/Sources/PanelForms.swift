@@ -53,7 +53,7 @@ struct NewPanelView: View {
         return Button { start = option } label: {
             HStack(spacing: Spacing.s12) {
                 if option == .empty {
-                    Image(systemName: "plus").font(.system(size: 18)).frame(width: 52, height: 52).background(Palette.relleno, in: Circle())
+                    Image(systemName: "plus").font(.system(size: 18)).frame(width: 52, height: 52).background(Cristal.relleno, in: Circle())
                 } else {
                     PanelThumbnail(widgets: widgets(option), isActive: isChosen)
                 }

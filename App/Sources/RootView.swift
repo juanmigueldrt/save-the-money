@@ -238,7 +238,8 @@ struct RootView: View {
         #else
         NavigationSplitView {
             Sidebar(selection: $selection) { creatingPanel = true }
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+                // Con cristal flota, a 8 del borde y con 208 de ancho (CRISTAL.md); el sistema pone la separación y el radio.
+                .navigationSplitViewColumnWidth(min: 200, ideal: Cristal.isOn ? 208 : 220)
         } detail: {
             NavigationStack {
                 screen(for: selection)

@@ -81,8 +81,8 @@ struct TabBar: View {
                 ForEach(AppSection.phoneTabs) { tab($0) }
             }
             .padding(Spacing.s4)
-            // La sombra, solo de la píldora: puesta fuera la llevarían también los botones.
-            .background { Capsule().fill(Palette.superficie).shadow(color: Palette.sombraFuerte, radius: 16, y: 8) }
+            // Liquid Glass con tinte `liquido`; macizo, la sombra solo de la píldora: puesta fuera la llevarían también los botones.
+            .cristal(Palette.liquido, solid: Palette.superficie, in: Capsule(), shadow: true)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isTabBar)
 
@@ -93,7 +93,7 @@ struct TabBar: View {
                     .animation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion), value: isAdding)
                     .foregroundStyle(Palette.sobreAcento)
                     .frame(width: 56, height: 56)
-                    .background { Circle().fill(Palette.acento).shadow(color: Palette.sombraFuerte, radius: 16, y: 8) }
+                    .cristal(Palette.liquidoAcento, solid: Palette.acento, in: Circle(), interactive: true, shadow: true)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -101,6 +101,7 @@ struct TabBar: View {
             .accessibilityShowsLargeContentViewer { Label("Añadir", systemImage: "plus") }
         }
         .frame(height: 56)
+        .cristalGroup(spacing: Spacing.s8)
         .padding(.horizontal, Spacing.s16)
         .padding(.bottom, Spacing.s8)
         // La pastilla se desliza; sin movimiento, sale ya en su sitio nuevo y solo se funde (su transición).
@@ -313,10 +314,11 @@ struct Sidebar: View {
             .padding(.bottom, Spacing.s12)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // Desde macOS 26 la barra lateral es Liquid Glass y flota: la pinta el sistema.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            row(.settings).padding(Spacing.s12).background(Palette.superficie)
+            row(.settings).padding(Spacing.s12).background(Cristal.isOn ? Color.clear : Palette.superficie)
         }
-        .background(Palette.superficie)
+        .background(Cristal.isOn ? Color.clear : Palette.superficie)
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()

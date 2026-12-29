@@ -138,15 +138,17 @@ struct PanelView: View {
     private var content: some View {
         scroll
             .refreshable { await reload() }
-            .safeAreaInset(edge: .top, spacing: 0) {
+            // Fija arriba; con cristal, sin banda (CRISTAL.md).
+            .cristalBar(.top, solid: Palette.fondo) {
                 ZStack {
                     PanelHeader(sheet: $sheet).id(phase).transition(.swapsInPlace(reduceMotion: reduceMotion))
                 }
-                .background(Palette.fondo)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if dashboards.isEditing {
-                    PanelEditBar { sheet = .add }.background(Palette.fondo).transition(.swapsInPlace(reduceMotion: reduceMotion))
+                    // La zona del botón fijo de abajo: cristal con tinte `cristalFondo`.
+                    PanelEditBar { sheet = .add }.cristal(Palette.cristalFondo, solid: Palette.fondo, in: Rectangle())
+                        .transition(.swapsInPlace(reduceMotion: reduceMotion))
                 }
             }
             // Solo sale en el botón «Atrás» de lo que se abre.

@@ -140,8 +140,9 @@ final class ContrasteTests: XCTestCase {
                        [0xFFD30186, 0xFFB50071, 0xFF4D1632, 0xFFF9E50C, 0xFFFFF69D])
     }
 
-    /// Ingresos, gastos, avisos, `moneda` y lo demás no cambian con la pareja; «Original» es la de serie.
-    func testLaParejaSoloCambiaSusCincoColores() {
+    /// Ingresos, gastos, avisos, `moneda` y lo demás no cambian con la pareja; «Original» es la de serie. Del cristal, solo
+    /// `liquidoAcento`.
+    func testLaParejaSoloCambiaSusSeisColores() {
         for oscuro in [false, true] {
             for masContraste in [false, true] {
                 let deSerie = Tokens.tema(oscuro: oscuro, masContraste: masContraste)
@@ -153,10 +154,65 @@ final class ContrasteTests: XCTestCase {
                 chicle.acentoSuave = deSerie.acentoSuave
                 chicle.lima = deSerie.lima
                 chicle.limaFuerte = deSerie.limaFuerte
+                chicle.liquidoAcento = deSerie.liquidoAcento
                 XCTAssertEqual(chicle, deSerie, "oscuro \(oscuro), más contraste \(masContraste)")
             }
         }
         XCTAssertEqual(PaletteChoice().pair, .original)
+    }
+
+    // MARK: Cristal (ORC-532, `CRISTAL.md`); espejo del `ContrasteTest` de Android
+
+    /// Los siete tokens del cristal son los de la ficha, con las dos parejas: solo `liquidoAcento` cambia con la pareja.
+    /// «Aumentar contraste» no los toca: el Liquid Glass del sistema se adapta solo.
+    func testLosTokensDelCristalSonLosDeLaFicha() {
+        let ficha: [String: [UInt32]] = [
+            "original claro": [0xA8FFFFFF, 0xEBFFFFFF, 0xF0EAEAEA, 0x12000000, 0x80FFFFFF, 0xEBFFFFFF, 0xF00B60FE],
+            "original oscuro": [0xA81E1E1E, 0xDB1E1E1E, 0xD6000000, 0x14FFFFFF, 0x9C1E1E1E, 0xDB1E1E1E, 0xF00B60FE],
+            "chicle claro": [0xA8FFFFFF, 0xEBFFFFFF, 0xF0EAEAEA, 0x12000000, 0x80FFFFFF, 0xEBFFFFFF, 0xF0D30186],
+            "chicle oscuro": [0xA81E1E1E, 0xDB1E1E1E, 0xD6000000, 0x14FFFFFF, 0x9C1E1E1E, 0xDB1E1E1E, 0xF0D30186]
+        ]
+        for tema in temas {
+            let t = tokens(tema)
+            let modo = "\(tema.pareja.rawValue) \(tema.oscuro ? "oscuro" : "claro")"
+            XCTAssertEqual([t.cristal, t.cristalFuerte, t.cristalFondo, t.cristalBorde, t.liquido, t.liquidoFuerte, t.liquidoAcento],
+                           ficha[modo], "\(tema)")
+        }
+    }
+
+    /// `arriba` (0xAARRGGBB con transparencia) pintado sobre `abajo`, opaco.
+    private func encima(_ arriba: UInt32, _ abajo: UInt32) -> UInt32 {
+        let alfa = Double(arriba >> 24) / 255
+        return [16, 8, 0].reduce(0xFF00_0000) { argb, desplazamiento in
+            let a = Double((arriba >> UInt32(desplazamiento)) & 0xFF), b = Double((abajo >> UInt32(desplazamiento)) & 0xFF)
+            return argb | UInt32((a * alfa + b * (1 - alfa)).rounded()) << UInt32(desplazamiento)
+        }
+    }
+
+    /// El peor caso de la ficha: una tarjeta entera debajo del cristal, sin contar el desenfoque. Detrás, la superficie, la
+    /// tarjeta de contraste, el fondo, el acento y la lima, con las dos parejas y con más contraste. Lo de `cristalFuerte` solo
+    /// sale en hojas, menús y diálogos, así que se mide con el velo debajo.
+    func testElTextoSobreCristalLlegaA4coma5() {
+        struct Par { var nombre: String; var texto: Token; var cristal: Token; var conVelo = false }
+        let pares = [
+            Par(nombre: "texto/cristal", texto: \.texto, cristal: \.cristal), Par(nombre: "texto/liquido", texto: \.texto, cristal: \.liquido),
+            Par(nombre: "texto2/cristalFuerte", texto: \.texto2, cristal: \.cristalFuerte, conVelo: true),
+            Par(nombre: "error/cristalFuerte", texto: \.error, cristal: \.cristalFuerte, conVelo: true),
+            Par(nombre: "gasto/cristalFuerte", texto: \.gasto, cristal: \.cristalFuerte, conVelo: true),
+            Par(nombre: "ingreso/cristalFuerte", texto: \.ingreso, cristal: \.cristalFuerte, conVelo: true),
+            Par(nombre: "texto2/cristalFondo", texto: \.texto2, cristal: \.cristalFondo),
+            Par(nombre: "sobreAcento/liquidoAcento", texto: \.sobreAcento, cristal: \.liquidoAcento)
+        ]
+        for tema in temas {
+            let t = tokens(tema)
+            for debajo in [t.superficie, t.contraste, t.fondo, t.acento, t.lima] {
+                for par in pares {
+                    let fondo = encima(t[keyPath: par.cristal], par.conVelo ? encima(t.velo, debajo) : debajo)
+                    let valor = contraste(t[keyPath: par.texto], fondo)
+                    XCTAssertGreaterThanOrEqual(valor, 4.5, "\(par.nombre) sobre \(String(debajo, radix: 16)) da \(valor) \(tema)")
+                }
+            }
+        }
     }
 
     #if canImport(AppKit)
@@ -208,7 +264,10 @@ final class ContrasteTests: XCTestCase {
             (Palette.iconoReserva, \.iconoReserva), (Palette.iconoReservaContraste, \.iconoReservaContraste),
             (Palette.sobreLima, \.sobreLima), (Palette.moneda, \.moneda), (Palette.error, \.error),
             (Palette.errorSuave, \.errorSuave), (Palette.foco, \.foco),
-            (Palette.velo, \.velo), (Palette.sombraFuerte, \.sombraFuerte)
+            (Palette.velo, \.velo), (Palette.sombraFuerte, \.sombraFuerte),
+            (Palette.cristal, \.cristal), (Palette.cristalFuerte, \.cristalFuerte), (Palette.cristalFondo, \.cristalFondo),
+            (Palette.cristalBorde, \.cristalBorde), (Palette.liquido, \.liquido), (Palette.liquidoFuerte, \.liquidoFuerte),
+            (Palette.liquidoAcento, \.liquidoAcento)
         ]
     }
 

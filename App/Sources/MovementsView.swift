@@ -287,16 +287,18 @@ struct MovementsView: View {
             HStack {
                 Text("Movimiento eliminado")
                     .font(Typography.subheadline)
-                    .foregroundStyle(Palette.label)
                 Spacer()
                 Button("Deshacer") { Task { await finance.undoDelete() } }
                     .font(Typography.subheadlineEmphasis)
                 Button("Cerrar", systemImage: "xmark") { finance.lastDeleted = nil }
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(Palette.labelSecondary)
+                    .foregroundStyle(Palette.sobreContraste2)
             }
+            .foregroundStyle(Palette.sobreContraste)
+            .tint(Palette.sobreContraste)
             .padding(Spacing.s16)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
+            // Los avisos no son cristal: negros y macizos (CRISTAL.md).
+            .background(Palette.contraste, in: RoundedRectangle(cornerRadius: Radius.card))
             .padding(Spacing.s16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: finance.lastDeleted?.id) {
@@ -317,7 +319,9 @@ struct MovementsView: View {
             HStack {
                 Text("\(chosen.count) seleccionados")
                     .font(Typography.subheadlineEmphasis)
+                    #if os(iOS)
                     .foregroundStyle(Palette.label)
+                    #endif
                 Spacer()
                 Button(chosen.count == filtered.count && !filtered.isEmpty ? "Ninguno" : "Todos") {
                     selection = chosen.count == filtered.count ? [] : Set(filtered.map(\.id))
@@ -336,7 +340,15 @@ struct MovementsView: View {
             .disabled(chosen.isEmpty)
         }
         .padding(Spacing.s16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
+        #if os(macOS)
+        // En Mac sigue negra y maciza (CRISTAL.md).
+        .foregroundStyle(Palette.sobreContraste)
+        .tint(Palette.sobreContraste)
+        .background(Palette.contraste, in: RoundedRectangle(cornerRadius: Radius.card))
+        #else
+        // En iPhone, como la barra de abajo: Liquid Glass con tinte `liquido`.
+        .cristal(Palette.liquido, solid: Palette.superficie, in: RoundedRectangle(cornerRadius: Radius.card), shadow: true)
+        #endif
         .padding(Spacing.s16)
     }
 
