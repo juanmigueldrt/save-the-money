@@ -85,6 +85,8 @@ internal fun GastarHoyCard(budgets: BudgetModel, finance: FinanceModel) {
             ImporteSuelto(Money.escrito(insights.perDay), StmType.cifraEnorme, t.sobreContraste)
             Text(
                 when {
+                    // Solo si lo que falta ya sale de lo que el reparto aparta para ahorrar.
+                    insights.usandoElAhorro -> pluralStringResource(R.plurals.periodos_te_has_pasado_usando_el_ahorro_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
                     insights.left < 0 -> pluralStringResource(R.plurals.periodos_te_has_pasado_faltan_dias, dias, dias, Money.format(-insights.left).conEuroPegado())
                     // Solo si la cifra deja fuera de verdad lo que el reparto aparta para ahorrar.
                     insights.sinTocarElAhorro -> pluralStringResource(R.plurals.periodos_para_gastar_sin_tocar_el_ahorro, dias, dias, Money.format(insights.left).conEuroPegado())
