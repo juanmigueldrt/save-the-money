@@ -214,6 +214,27 @@ final class DeshacerYDineroTests: XCTestCase {
         XCTAssertEqual(left.x, 4)
     }
 
+    #if os(macOS)
+    /// En Mac una hoja es otra ventana: la cifra de la hoja y la capa de fichas, en la ventana de debajo, se miden en la pantalla.
+    /// Medida en su ventana, la ficha que sale de una hoja salía de la esquina de la ventana de debajo.
+    func testEnMacLaCifraDeUnaHojaSeMideEnLaPantalla() {
+        func window(at origin: CGPoint) -> NSWindow {
+            let window = NSWindow(contentRect: CGRect(origin: origin, size: CGSize(width: 400, height: 300)),
+                                  styleMask: [.borderless], backing: .buffered, defer: true)
+            window.contentView = NSHostingView(rootView: Color.clear)
+            return window
+        }
+        let below = window(at: CGPoint(x: 100, y: 100))
+        let sheet = window(at: CGPoint(x: 160, y: 140))
+        let figure = CGRect(x: 20, y: 30, width: 80, height: 40)
+        let fromSheet = onScreen(figure, in: sheet)
+        let layer = onScreen(CGRect(x: 0, y: 0, width: 400, height: 300), in: below)
+        XCTAssertEqual(fromSheet.size, figure.size)
+        XCTAssertEqual(fromSheet.minX - layer.minX, 60 + 20)
+        XCTAssertEqual(fromSheet.minY - layer.minY, -40 + 30, "La hoja está 40 más arriba que la ventana de debajo")
+    }
+    #endif
+
     // MARK: -
 
     /// Deja correr lo que haya en cola.

@@ -327,6 +327,9 @@ private struct MoneySpot: ViewModifier {
     let key: String
     @Environment(MoneyFlight.self) private var flight: MoneyFlight?
     @State private var id = UUID()
+    #if os(macOS)
+    @State private var window: NSWindow?
+    #endif
 
     func body(content: Content) -> some View {
         if let flight {
@@ -337,16 +340,68 @@ private struct MoneySpot: ViewModifier {
                     GeometryReader { proxy in
                         let frame = proxy.frame(in: .global)
                         Color.clear
-                            .onAppear { flight.put(key, id: id, frame: frame) }
-                            .onChange(of: frame) { flight.put(key, id: id, frame: frame) }
+                            .onAppear { put(frame, on: flight) }
+                            .onChange(of: frame) { put(frame, on: flight) }
+                            #if os(macOS)
+                            .onChange(of: window) { put(frame, on: flight) }
+                            #endif
                             .onDisappear { flight.remove(key, id: id) }
                     }
+                    #if os(macOS)
+                    .background(WindowReader(window: $window))
+                    #endif
                 }
         } else {
             content
         }
     }
+
+    private func put(_ frame: CGRect, on flight: MoneyFlight) {
+        #if os(macOS)
+        flight.put(key, id: id, frame: onScreen(frame, in: window))
+        #else
+        flight.put(key, id: id, frame: frame)
+        #endif
+    }
 }
+
+#if os(macOS)
+/// En Mac una hoja es otra ventana y `.global` es de cada ventana: sin pasarlo a la pantalla, la ficha que sale de una hoja salía
+/// de la esquina de la ventana de debajo. Se pasa a la pantalla, con el origen arriba, lo de las cifras y lo de la capa de fichas.
+@MainActor
+func onScreen(_ rect: CGRect, in window: NSWindow?) -> CGRect {
+    guard let window, let view = window.contentView else { return rect }
+    let a = window.convertPoint(toScreen: view.convert(CGPoint(x: rect.minX, y: rect.minY), to: nil))
+    let b = window.convertPoint(toScreen: view.convert(CGPoint(x: rect.maxX, y: rect.maxY), to: nil))
+    let top = NSScreen.screens.first?.frame.maxY ?? 0
+    return CGRect(x: min(a.x, b.x), y: top - max(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+}
+
+/// La ventana en la que está la vista.
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> NSView { Reader(window: $window) }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Reader: NSView {
+        private let found: Binding<NSWindow?>
+
+        init(window: Binding<NSWindow?>) {
+            found = window
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let window = window
+            DispatchQueue.main.async { [found] in found.wrappedValue = window }
+        }
+    }
+}
+#endif
 
 extension View {
     /// Una cifra, o un dibujo, de donde puede salir o a donde puede llegar dinero. Mientras la ficha lleva su dinero no se ve.
@@ -375,14 +430,24 @@ struct WhenArrived<Value: Equatable, Content: View>: View {
 struct MoneyLayer: View {
     let flight: MoneyFlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(macOS)
+    @State private var window: NSWindow?
+    #endif
 
     var body: some View {
         GeometryReader { proxy in
+            #if os(macOS)
+            let origin = onScreen(proxy.frame(in: .global), in: window).origin
+            #else
             let origin = proxy.frame(in: .global).origin
+            #endif
             ForEach(flight.chips) { chip in
                 ChipView(chip: chip, origin: origin, width: proxy.size.width)
             }
         }
+        #if os(macOS)
+        .background(WindowReader(window: $window))
+        #endif
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { flight.reduceMotion = reduceMotion }
