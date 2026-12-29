@@ -106,14 +106,14 @@ fun recuerdaToque(partes: Int, clave: Any?): Toque {
 }
 
 /**
- * La línea de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, [pista]. No la lee TalkBack: lo mismo
- * está en las filas de debajo.
+ * La línea de debajo del dibujo: el nombre y el importe de lo tocado o, si no hay nada, [pista]. Sin [pista] (un dibujo vacío,
+ * sin nada que tocar) se queda en blanco. No la lee TalkBack: lo mismo está en las filas de debajo.
  */
 @Composable
-internal fun PieDeToque(nombre: String?, importe: ImporteEscrito?, pista: String, color: Color, color2: Color) {
+internal fun PieDeToque(nombre: String?, importe: ImporteEscrito?, pista: String?, color: Color, color2: Color) {
     Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clearAndSetSemantics {}) {
         if (nombre == null) {
-            Text(pista, style = StmType.detalle, color = color2, maxLines = 1)
+            if (pista != null) Text(pista, style = StmType.detalle, color = color2, maxLines = 1)
         } else {
             val texto = buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(nombre) }

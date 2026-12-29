@@ -1,0 +1,39 @@
+{
+  "_source": "Decision of the owner, 28 December 2026 (ORC-531): in Presupuesto, the card «Puedes gastar hoy» says «Para gastar te quedan X, sin tocar el ahorro.» only when its figure really leaves savings out: the savings part of the split (template) is above zero and what is left is above zero. Otherwise it keeps «Te quedan X.» (or «Te has pasado X.» when left is negative). Worked out by hand. Period 2026-12-01..2026-12-31, integer cents. expectedIncome null means there is no budget; template is [needs, wants, savings] in percent, 50/30/20 when missing. The base is the expected income or, without it, the income received. left = needs + wants of the split − what was spent outside savings (savings categories do not count; expense categories without a group do).",
+  "categories": [
+    { "id": "viv", "name": "Vivienda", "kind": "expense", "group": "needs" },
+    { "id": "reg", "name": "Regalos", "kind": "expense", "group": "wants" },
+    { "id": "aho", "name": "Ahorro", "kind": "expense", "group": "savings" },
+    { "id": "otr", "name": "Varios", "kind": "expense" },
+    { "id": "nom", "name": "Nómina", "kind": "income" }
+  ],
+  "vectors": [
+    { "name": "50/30/20 con previstos", "expectedIncome": 240000, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 },
+        { "key": "b", "account": "A", "category": "reg", "day": "2026-12-04", "amount": -10000 } ],
+      "left": 132000, "sinTocarElAhorro": true },
+    { "name": "Lo apartado en ahorro no cuenta como gasto", "expectedIncome": 240000, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 },
+        { "key": "b", "account": "A", "category": "aho", "day": "2026-12-05", "amount": -20000 } ],
+      "left": 142000, "sinTocarElAhorro": true },
+    { "name": "Reparto con el ahorro a cero", "expectedIncome": 240000, "template": [70, 30, 0], "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 } ],
+      "left": 190000, "sinTocarElAhorro": false },
+    { "name": "Sin presupuesto y sin ingresos", "expectedIncome": null, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -5000 } ],
+      "left": -5000, "sinTocarElAhorro": false },
+    { "name": "Sin presupuesto, con lo cobrado", "expectedIncome": null, "movements": [
+        { "key": "n", "account": "A", "category": "nom", "day": "2026-12-01", "amount": 200000 },
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -50000 } ],
+      "left": 110000, "sinTocarElAhorro": true },
+    { "name": "Queda justo cero", "expectedIncome": 100000, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -80000 } ],
+      "left": 0, "sinTocarElAhorro": false },
+    { "name": "Te has pasado", "expectedIncome": 100000, "movements": [
+        { "key": "a", "account": "A", "category": "viv", "day": "2026-12-03", "amount": -90000 } ],
+      "left": -10000, "sinTocarElAhorro": false },
+    { "name": "Gasto en una categoría sin grupo", "expectedIncome": 240000, "movements": [
+        { "key": "a", "account": "A", "category": "otr", "day": "2026-12-03", "amount": -10000 } ],
+      "left": 182000, "sinTocarElAhorro": true }
+  ]
+}

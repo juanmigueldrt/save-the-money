@@ -190,6 +190,12 @@ class PeriodInsights(report: BudgetReport, budget: Budget?, today: LocalDate) {
     /** Ingresos previstos menos la suma de los límites (lo que aún no tiene destino). */
     val unbudgeted: Long
 
+    /**
+     * Si [left] deja fuera de verdad un ahorro: el reparto aparta algo para ahorrar y aún queda algo. Entonces «Puedes gastar
+     * hoy» dice «Para gastar te quedan…, sin tocar el ahorro» (decisión del dueño, 28-dic). `gastar_hoy.json`, con iOS.
+     */
+    val sinTocarElAhorro: Boolean
+
     init {
         val period = BudgetPeriod(report.period.start, report.period.endInclusive)
         val spending = report.groups.filter { it.group != BudgetGroup.Savings }
@@ -204,6 +210,7 @@ class PeriodInsights(report: BudgetReport, budget: Budget?, today: LocalDate) {
         val elapsed = maxOf(1, period.daysElapsed(today))
         projectedSpent = if (today > period.end) spent else (spent.toDouble() / elapsed * period.dayCount).roundToLong()
         unbudgeted = report.base - (budget?.limits?.values?.sum() ?: 0)
+        sinTocarElAhorro = left > 0 && report.groups.any { it.group == BudgetGroup.Savings && it.allocated > 0 }
     }
 }
 

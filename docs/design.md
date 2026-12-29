@@ -82,6 +82,6 @@ Mira claro, oscuro, texto grande, lector de pantalla y los estados vacío, carga
 
 - iPhone: `scripts/capturar-iphone.sh <carpeta> <claro|oscuro> <sección>…`, en el simulador. Los estados del panel, con `OPCIONES="-STMPanelEstado <estado>"`.
 - Mac: `ScreenshotMode.swift`, con `-STMScreenshotSection <sección>`.
-- Android: `android/tools/capturar.sh <carpeta> <claro|oscuro> <n>…`, con un emulador en marcha.
+- Android: `android/tools/capturar.sh <carpeta> <claro|oscuro> <n>…`, con un emulador en marcha. Abre las pantallas del diseño (1 a 34), la clave de la IA, Apariencia, Colores y Pagos (43); Pagos trae los casos de la Órbita en «Próximos»: vencido, hoy, dos el mismo día, a 14 días y más de seis. Abriendo `CapturasActivity` con `adb shell am start`, `--es pareja chicle` da la otra pareja de colores y `--ez ocultos true`, los importes ocultos.
 
 No constan una auditoría de accesibilidad ni pruebas automáticas de interfaz con capturas de referencia. «Reducir movimiento» solo tiene tratamiento propio en el panel de inicio, en Pagos, en Prestado, en Comparar, en las juntas y en Suscripciones.

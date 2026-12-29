@@ -19,6 +19,8 @@ import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /** Los próximos 14 días de Pagos: `testdata/vectors/orbita.json`, compartido con iOS, y dónde va cada pago. */
 class OrbitaTest {
@@ -69,7 +71,8 @@ class OrbitaTest {
     fun laDistanciaSonLosDiasYElAreaElImporte() {
         val dibujo = OrbitaDibujo(pagos(0 to 64_000, 7 to 16_000, 14 to 1), 356.0, 356.0, grande = false)
         val (hoyMismo, semana, plazo) = dibujo.piezas
-        assertEquals(dibujo.aro(0), hypot(hoyMismo.x - dibujo.cx, hoyMismo.y - dibujo.cy), 1e-6)
+        // El de hoy no cabe a su distancia sin pisar «Hoy»: se aparta lo justo (ningunoPisaHoy...).
+        assertTrue(hypot(hoyMismo.x - dibujo.cx, hoyMismo.y - dibujo.cy) >= dibujo.centro + hoyMismo.radio + OrbitaDibujo.HUECO - 1e-6)
         assertEquals(dibujo.aro(7), hypot(semana.x - dibujo.cx, semana.y - dibujo.cy), 1e-6)
         assertEquals(dibujo.aro(14), hypot(plazo.x - dibujo.cx, plazo.y - dibujo.cy), 1e-6)
         assertEquals(dibujo.r1, dibujo.aro(14), 1e-9)
@@ -111,6 +114,124 @@ class OrbitaTest {
         val dibujo = OrbitaDibujo(pagos(0 to 100, 0 to 200), 356.0, 356.0, grande = true)
         assertTrue(dibujo.piezas.all { it.distancia >= dibujo.centro + 10 })
     }
+
+    @Test
+    fun unoSoloDeHoySeApartaLoJusto() {
+        // Uno solo va abajo del todo y su rótulo, debajo, se aleja de «Hoy»: la distancia es la del sol, su radio y el hueco.
+        for (grande in listOf(false, true)) {
+            val dibujo = OrbitaDibujo(pagos(0 to 65_000), 356.0, 356.0, grande)
+            val pago = dibujo.piezas.single()
+            assertEquals(dibujo.centro + pago.radio + OrbitaDibujo.HUECO, pago.distancia, 1e-9)
+            assertFalse(pago.rotuloArriba)
+        }
+    }
+
+    /** Pagos de hoy y mañana, uno o muchos, grandes al lado de pequeños, y los del diseño. */
+    private val juntos = listOf(
+        pagos(0 to 65_000),
+        pagos(0 to 64_000, 0 to 6_420, 0 to 699, 0 to 2_499, 0 to 28_016, 0 to 100),
+        pagos(0 to 64_000, 1 to 6_420, 0 to 699, 1 to 2_499, 0 to 28_016, 1 to 3_000),
+        pagos(0 to 300, 1 to 64_000),
+        pagos(1 to 100, 1 to 100, 1 to 100, 1 to 100, 1 to 100, 1 to 100),
+        pagos(2 to 6_420, 7 to 699, 9 to 2_499, 11 to 64_000, 11 to 28_016),
+        pagos(*Array(9) { 14 to 50_000L }),
+    )
+
+    /**
+     * Lo que vale para cualquier dibujo: ningún pago pisa «Hoy» ni a otro, ni pasa del aro de 14 días, ni queda más cerca que
+     * sus días; uno que vence antes nunca queda más lejos que uno que vence después; ningún rótulo tapa «Hoy» ni se sale, y
+     * todos los círculos van a la misma escala del importe.
+     */
+    private fun compruebaDibujo(dibujo: OrbitaDibujo, caso: String) {
+        val k = dibujo.r1 * .235 / sqrt((dibujo.piezas.maxOfOrNull { it.pago.importe } ?: 1).toDouble()) * dibujo.escala
+        dibujo.piezas.forEachIndexed { i, p ->
+            val d = hypot(p.x - dibujo.cx, p.y - dibujo.cy)
+            val dias = p.pago.dias!!
+            assertTrue("$caso: el pago $i pisa «Hoy»", d >= dibujo.centro + p.radio + OrbitaDibujo.HUECO - 1e-6)
+            assertTrue("$caso: el pago $i pasa del aro de 14 días", d <= dibujo.aro(Orbita.PLAZO) + 1e-6)
+            assertTrue("$caso: el pago $i está más cerca que sus días", d >= dibujo.aro(dias) - 1e-6)
+            assertEquals("$caso: el pago $i no va a la escala de los demás", max(OrbitaDibujo.MINIMO, sqrt(p.pago.importe.toDouble()) * k), p.radio, 1e-6)
+            if (!dibujo.grande) {
+                assertFalse("$caso: el rótulo $i tapa «Hoy»", dibujo.rotuloTapaHoy(p, OrbitaDibujo.anchoRotulo(p.pago)))
+                val (_, arriba, _, abajo) = dibujo.rotulo(p, OrbitaDibujo.anchoRotulo(p.pago)).toList()
+                assertTrue("$caso: el rótulo $i se sale", arriba >= 0 && abajo <= dibujo.alto)
+            }
+            for (j in 0 until i) {
+                val q = dibujo.piezas[j]
+                assertTrue("$caso: los pagos $j y $i se pisan", hypot(p.x - q.x, p.y - q.y) >= p.radio + q.radio + OrbitaDibujo.HUECO - 1e-6)
+                val (antes, despues) = if (q.pago.dias!! <= dias) q to p else p to q
+                if (antes.pago.dias!! < despues.pago.dias!!) {
+                    assertTrue("$caso: ${antes.pago.nombre} vence antes y queda más lejos que ${despues.pago.nombre}", antes.distancia <= despues.distancia + 1e-6)
+                }
+            }
+        }
+    }
+
+    /** 312, 356 y 380: la tarjeta en un móvil de 360 y de 412 de ancho, y el diseño. */
+    private val lados = listOf(312.0, 356.0, 380.0)
+
+    @Test
+    fun ningunoPisaHoyNiAOtroNiSeSaleDelPlazo() {
+        for (lado in lados) for (grande in listOf(false, true)) for ((n, orbita) in juntos.withIndex()) {
+            compruebaDibujo(OrbitaDibujo(orbita, lado, lado, grande), "caso $n, $lado, grande=$grande")
+        }
+    }
+
+    @Test
+    fun elDeHoyNoQuedaMasLejosQueElDeManana() {
+        // Antes del arreglo, el alquiler de hoy quedaba a 61 y la luz de mañana a 40: lo contrario de lo que dice la tarjeta.
+        val dibujo = OrbitaDibujo(pagos(0 to 64_000, 1 to 6_420), 380.0, 380.0, grande = false)
+        val (alquiler, luz) = dibujo.piezas
+        assertTrue(alquiler.distancia <= luz.distancia)
+    }
+
+    @Test
+    fun alAzarConSemillaFija() {
+        // De 1 a 9 pagos, de vencidos a 14 días, de 1 € a 3.000 €, en los tres anchos y con las dos letras.
+        val azar = java.util.Random(531)
+        repeat(400) { vuelta ->
+            val entradas = List(1 + azar.nextInt(9)) { i ->
+                val dias = azar.nextInt(Orbita.PLAZO + 2) - 1
+                Orbita.Entrada("P$i", -(100L + azar.nextInt(300_000)), hoy.plusDays(dias.toLong()), Orbita.Origen.Fijo, vencido = dias < 0)
+            }
+            val orbita = Orbita(entradas, hoy)
+            for (lado in lados) for (grande in listOf(false, true)) {
+                val dibujo = OrbitaDibujo(orbita, lado, lado, grande)
+                compruebaDibujo(dibujo, "vuelta $vuelta, $lado, grande=$grande")
+                assertEquals("vuelta $vuelta: a estos anchos caben sin encoger", 1.0, dibujo.escala, 0.0)
+            }
+        }
+    }
+
+    @Test
+    fun siNoCabenSeEncogenTodosALaVez() {
+        // Con la letra grande y 106 de ancho, el sol y el aro de 14 días dejan menos sitio que el círculo mayor.
+        val dibujo = OrbitaDibujo(pagos(0 to 144_000, 0 to 100_000, 1 to 100_000), 106.0, 106.0, grande = true)
+        assertTrue(dibujo.escala < 1.0)
+        compruebaDibujo(dibujo, "encogido")
+        // El área sigue siendo la del importe: 1,44 veces el importe, 1,2 veces el radio.
+        assertEquals(1.2, dibujo.piezas[0].radio / dibujo.piezas[1].radio, 1e-9)
+    }
+
+    @Test
+    fun losDelDisenoNoSeApartan() {
+        // Con el rótulo encima cuando abajo tapa «Hoy», cada pago del diseño queda a la distancia de sus días.
+        val dibujo = OrbitaDibujo(juntos[5], 356.0, 356.0, grande = false)
+        dibujo.piezas.forEach { assertEquals(dibujo.aro(it.pago.dias!!), it.distancia, 1e-9) }
+        assertTrue("Luz, a 2 días, lleva el rótulo encima", dibujo.piezas[0].rotuloArriba)
+    }
+
+    @Test
+    fun elAnchoDelRotuloEsElDeLargo() {
+        // Como largo() de nucleo.py: «Luz» y «−64,20 €»; manda el importe, y el nombre largo se corta a 120.
+        assertEquals(.68 + .58 + .58, OrbitaDibujo.largo("Luz"), 1e-9)
+        val luz = dibujoDe(pagos(2 to 6_420)).piezas.single().pago
+        assertEquals(OrbitaDibujo.largo("${Money.MINUS}64,20 €") * 12 + 10, OrbitaDibujo.anchoRotulo(luz), 1e-9)
+        val largo = Orbita(listOf(Orbita.Entrada("Seguro del hogar de la casa del pueblo", -100, hoy, Orbita.Origen.Fijo)), hoy).dibujados.single()
+        assertEquals(OrbitaDibujo.ROTULO_ANCHO, OrbitaDibujo.anchoRotulo(largo), 1e-9)
+    }
+
+    private fun dibujoDe(orbita: Orbita) = OrbitaDibujo(orbita, 356.0, 356.0, grande = false)
 
     @Test
     fun tocarUnPago() {
