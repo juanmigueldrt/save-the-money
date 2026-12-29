@@ -76,7 +76,7 @@ struct PaymentOrbitChart: View {
     static let duration = 2000.0
     static let arrival = 1150.0
     /// Los dos aros: a una semana y al final del plazo.
-    static let rings = [7, PaymentOrbit.window]
+    static let rings = PaymentOrbitLayout.rings
     /// Lo ancho que puede ser el rótulo de un pago: el nombre largo se corta.
     static let labelWidth = 120.0
 

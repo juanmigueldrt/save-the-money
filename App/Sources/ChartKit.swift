@@ -158,11 +158,19 @@ struct ChartFooter: View {
     var body: some View {
         Group {
             if let name {
-                HStack(spacing: 0) {
-                    Text(name).fontWeight(.semibold)
-                    if let amount {
-                        Text(verbatim: " · ")
-                        AmountText(amount)
+                // Juntos solo si caben enteros en una línea; si no, el importe baja y el nombre pasa de línea entre palabras.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        Text(name).fontWeight(.semibold)
+                        if let amount {
+                            Text(verbatim: " · ")
+                            AmountText(amount)
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        WholeWordsText(name).fontWeight(.semibold)
+                        if let amount { AmountText(amount) }
                     }
                 }
                 .foregroundStyle(color)
