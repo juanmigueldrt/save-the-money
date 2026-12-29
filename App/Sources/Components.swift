@@ -19,6 +19,60 @@ struct Logotipo: View {
     }
 }
 
+/// Dos botones juntos («Cancelar» y «Guardar»): a la par, cada uno en su mitad, solo si a los dos les cabe en ella su palabra
+/// más larga; si no, uno debajo del otro con todo el ancho. Así ninguna palabra se parte. La palabra más larga la mide un
+/// `WholeWordsText` en la etiqueta, que con ancho cero da su ancho (con el margen del botón, si lo tiene). Con uno solo, todo el
+/// ancho.
+struct ButtonPair: Layout {
+    var spacing: CGFloat = Spacing.s8
+
+    /// Si los botones caben a la par en `width`: la palabra más larga de cada uno (`words`) cabe en su mitad.
+    static func sideBySide(words: [CGFloat], width: CGFloat, spacing: CGFloat) -> Bool {
+        let half = (width - spacing * CGFloat(max(0, words.count - 1))) / CGFloat(max(1, words.count))
+        return words.allSatisfy { $0 <= half }
+    }
+
+    private func isSideBySide(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
+        guard let width, width.isFinite, subviews.count > 1 else { return subviews.count > 1 }
+        let words = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
+        return Self.sideBySide(words: words, width: width, spacing: spacing)
+    }
+
+    private func slot(_ width: CGFloat?, _ count: Int, side: Bool) -> CGFloat? {
+        guard let width, width.isFinite else { return nil }
+        return side ? (width - spacing * CGFloat(count - 1)) / CGFloat(count) : width
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let side = isSideBySide(proposal.width, subviews)
+        let width = slot(proposal.width, subviews.count, side: side)
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        let gaps = spacing * CGFloat(subviews.count - 1)
+        if side {
+            return CGSize(width: proposal.width ?? sizes.map(\.width).reduce(gaps, +), height: sizes.map(\.height).max() ?? 0)
+        }
+        return CGSize(width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(gaps, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let side = isSideBySide(bounds.width, subviews)
+        let width = slot(bounds.width, subviews.count, side: side) ?? bounds.width
+        var point = bounds.origin
+        for subview in subviews {
+            let proposal = ProposedViewSize(width: width, height: nil)
+            let size = subview.sizeThatFits(proposal)
+            if side {
+                subview.place(at: CGPoint(x: point.x, y: bounds.midY), anchor: .leading, proposal: proposal)
+                point.x += width + spacing
+            } else {
+                subview.place(at: point, proposal: proposal)
+                point.y += size.height + spacing
+            }
+        }
+    }
+}
+
 /// Botón principal del diseño: píldora `acento` maciza de 50 pt a ancho completo, con texto `sobreAcento`
 /// (blanco). Sin sombra en reposo.
 struct PrimaryButtonStyle: ButtonStyle {
