@@ -46,10 +46,8 @@ final class ImporteSueltoTests: XCTestCase {
     /// Si no cabe en una línea, «X de Y» se corta solo entre los dos importes; un importe solo, «X/mes» o «de X» no se cortan. Los
     /// casos son los de `testdata/vectors/amount_lines.json`, el mismo vector que lee Android.
     func testSoloSeCortaEntreDosImportes() throws {
-        struct Vector: Decodable {
-            struct Case: Decodable { var name: String; var pieces: [[String]]; var expected: [String] }
-            var lines: [Case]
-        }
+        struct Case: Decodable { var name: String; var pieces: [[String]]; var expected: [String] }
+        struct Vector: Decodable { var lines: [Case] }
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

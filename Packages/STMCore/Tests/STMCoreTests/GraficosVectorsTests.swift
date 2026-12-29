@@ -2,6 +2,12 @@ import Foundation
 import XCTest
 @testable import STMCore
 
+/// Como `as!`, sin `force_cast`: un vector mal escrito para la prueba con el valor que no encaja.
+private func cast<T>(_ value: Any?, _: T.Type) -> T {
+    guard let typed = value as? T else { preconditionFailure("\(String(describing: value)) no es \(T.self)") }
+    return typed
+}
+
 /// Los gráficos nuevos (ORC-531) con los casos que comparte Android: `rio.json`, `escalera.json`, `te_queda.json`,
 /// `monedas.json`, `mes_en_puntos.json` y `orbita.json` (RioTest.kt, EscaleraTest.kt, MonedasTest.kt, MesEnPuntosTest.kt y
 /// OrbitaTest.kt). Si uno falla aquí y no allí, iPhone y Android ya no dibujan las mismas cifras.
@@ -24,8 +30,8 @@ final class GraficosVectorsTests: XCTestCase {
         return list
     }
 
-    private func day(_ value: Any?) -> CalendarDay { CalendarDay(iso: value as! String)! }
-    private func int(_ value: Any?) -> Int { (value as! NSNumber).intValue }
+    private func day(_ value: Any?) -> CalendarDay { CalendarDay(iso: cast(value, String.self))! }
+    private func int(_ value: Any?) -> Int { (cast(value, NSNumber.self)).intValue }
     private func optionalInt(_ value: Any?) -> Int? { (value as? NSNumber)?.intValue }
 
     /// Las categorías y los movimientos de un caso, con un identificador estable por clave.
@@ -44,17 +50,17 @@ final class GraficosVectorsTests: XCTestCase {
         init(_ file: [String: Any]) {
             for c in file["categories"] as? [[String: Any]] ?? [] {
                 let group = (c["group"] as? String).flatMap { BudgetGroup(rawValue: $0) }
-                categories.append(BudgetCategory(id: id(c["id"] as! String), householdId: home, name: c["name"] as! String,
-                                                 kind: CategoryKind(rawValue: c["kind"] as! String)!, budgetGroup: group))
+                categories.append(BudgetCategory(id: id(cast(c["id"], String.self)), householdId: home, name: cast(c["name"], String.self),
+                                                 kind: CategoryKind(rawValue: cast(c["kind"], String.self))!, budgetGroup: group))
             }
         }
 
         func movements(_ vector: [String: Any]) -> [Movement] {
-            let name = vector["name"] as! String
-            return (vector["movements"] as! [[String: Any]]).map { m in
-                Movement(id: id("\(name)/\(m["key"] as! String)"), householdId: home, accountId: id(m["account"] as! String),
-                         categoryId: (m["category"] as? String).map(id), bookedOn: CalendarDay(iso: m["day"] as! String)!,
-                         amount: Money(minor: (m["amount"] as! NSNumber).intValue), description: m["key"] as! String,
+            let name = cast(vector["name"], String.self)
+            return (cast(vector["movements"], [[String: Any]].self)).map { m in
+                Movement(id: id("\(name)/\(cast(m["key"], String.self))"), householdId: home, accountId: id(cast(m["account"], String.self)),
+                         categoryId: (m["category"] as? String).map(id), bookedOn: CalendarDay(iso: cast(m["day"], String.self))!,
+                         amount: Money(minor: (cast(m["amount"], NSNumber.self)).intValue), description: cast(m["key"], String.self),
                          excluded: m["excluded"] as? Bool ?? false, transferId: (m["transfer"] as? String).map(id))
             }
         }
@@ -77,7 +83,7 @@ final class GraficosVectorsTests: XCTestCase {
         let file = try load("rio.json")
         let household = Household(file)
         for v in try vectors(file) {
-            let name = v["name"] as! String
+            let name = cast(v["name"], String.self)
             let report = household.report(v)
             let river = River(report: report)
             XCTAssertEqual(river.entered, int(v["entrado"]), name)
@@ -87,13 +93,13 @@ final class GraficosVectorsTests: XCTestCase {
             XCTAssertEqual(report.income.minor, int(v["ingresos"]), name)
             XCTAssertEqual(report.totalSpent.minor, int(v["gastado"]), name)
             XCTAssertEqual(river.entered - river.spent, report.income.minor - report.totalSpent.minor, name)
-            XCTAssertEqual((v["entradas"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+            XCTAssertEqual((cast(v["entradas"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
                            river.inflows.map { "\($0.name)|\($0.amount)|\($0.refund ? "reembolso" : "ingreso")" }, name)
-            XCTAssertEqual((v["gastos"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\(int($0[2]))|\($0[3])" },
+            XCTAssertEqual((cast(v["gastos"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\(int($0[2]))|\($0[3])" },
                            river.outflows.map {
                                "\($0.name)|\($0.amount)|\(river.percent($0.amount))|\($0.returned ? "devolucion" : "gasto")"
                            }, name)
-            XCTAssertEqual((v["cauces"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+            XCTAssertEqual((cast(v["cauces"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
                            river.streams.map { "\($0.name)|\($0.amount)|\($0.kind.rawValue)" }, name)
         }
     }
@@ -102,7 +108,7 @@ final class GraficosVectorsTests: XCTestCase {
         let file = try load("te_queda.json")
         let household = Household(file)
         for v in try vectors(file) {
-            let name = v["name"] as! String
+            let name = cast(v["name"], String.self)
             let report = household.report(v)
             XCTAssertEqual(report.base.minor, int(v["base"]), name)
             XCTAssertEqual(report.totalSpent.minor, int(v["gastado"]), name)
@@ -119,7 +125,7 @@ final class GraficosVectorsTests: XCTestCase {
         let file = try load("gastar_hoy.json")
         let household = Household(file)
         for v in try vectors(file) {
-            let name = v["name"] as! String
+            let name = cast(v["name"], String.self)
             let report = household.report(v)
             let insights = PeriodInsights(report: report, budget: household.budget(v), today: day("2026-12-10"))
             XCTAssertEqual(insights.left.minor, int(v["left"]), name)
@@ -131,20 +137,20 @@ final class GraficosVectorsTests: XCTestCase {
         let file = try load("escalera.json")
         let household = Household(file)
         for v in try vectors(file) {
-            let name = v["name"] as! String
+            let name = cast(v["name"], String.self)
             let stairs = Stairs(report: household.report(v))
             XCTAssertEqual(stairs.income, int(v["ingresos"]), name)
             XCTAssertEqual(stairs.spent, int(v["gastado"]), name)
             XCTAssertEqual(stairs.isEmpty, v["vacia"] as? Bool, name)
-            XCTAssertEqual((v["barras"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
+            XCTAssertEqual((cast(v["barras"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\($0[2])" },
                            stairs.bars.map { "\($0.name)|\($0.amount)|\($0.kind.rawValue)" }, name)
         }
     }
 
     func testMonedas() throws {
         for v in try vectors(load("monedas.json")) {
-            let name = v["name"] as! String
-            let contributions = (v["contributions"] as! [[Any]]).map { (amount: int($0[0]), day: day($0[1])) }
+            let name = cast(v["name"], String.self)
+            let contributions = (cast(v["contributions"], [[Any]].self)).map { (amount: int($0[0]), day: day($0[1])) }
             let coins = GoalCoins(target: int(v["target"]), starting: int(v["starting"]), contributions: contributions)
             XCTAssertEqual(coins.saved, int(v["ahorrado"]), name)
             XCTAssertEqual(coins.filled, int(v["llenas"]), name)
@@ -159,8 +165,8 @@ final class GraficosVectorsTests: XCTestCase {
         let file = try load("mes_en_puntos.json")
         let household = Household(file)
         for v in try vectors(file) {
-            let name = v["name"] as! String
-            let parts = (v["month"] as! String).split(separator: "-").compactMap { Int($0) }
+            let name = cast(v["name"], String.self)
+            let parts = (cast(v["month"], String.self)).split(separator: "-").compactMap { Int($0) }
             let dots = MonthDots(movements: household.movements(v), categories: household.categories,
                                  month: MonthKey(year: parts[0], month: parts[1]), today: day(v["today"]),
                                  notCounted: (v["notCounted"] as? String).map(household.id), monthStartDay: int(v["startDay"]))
@@ -172,28 +178,28 @@ final class GraficosVectorsTests: XCTestCase {
             XCTAssertEqual(dots.top, int(v["top"]), name)
             XCTAssertEqual(dots.isEmpty, v["empty"] as? Bool, name)
             XCTAssertEqual(dots.emptiness?.rawValue, v["emptyWhy"] as? String, name)
-            let spent = (v["spent"] as! [String: Any]).mapValues { int($0) }
+            let spent = (cast(v["spent"], [String: Any].self)).mapValues { int($0) }
             XCTAssertEqual(Dictionary(uniqueKeysWithValues: dots.days.filter { $0.amount != 0 }.map { ($0.date.iso, $0.amount) }),
                            spent, name)
-            XCTAssertEqual((v["highest"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\($0[2] as? String ?? "-")" },
+            XCTAssertEqual((cast(v["highest"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\($0[2] as? String ?? "-")" },
                            dots.highs.map { "\($0.date.iso)|\($0.amount)|\($0.category ?? "-")" }, name)
         }
     }
 
     func testOrbita() throws {
         func entries(_ list: Any?) -> [PaymentOrbit.Entry] {
-            (list as! [Object]).map { e in
-                PaymentOrbit.Entry(name: e["name"] as! String, amount: int(e["amount"]), day: day(e["day"]),
-                                   source: PaymentOrbit.Source(rawValue: e["source"] as! String)!,
+            (cast(list, [Object].self)).map { e in
+                PaymentOrbit.Entry(name: cast(e["name"], String.self), amount: int(e["amount"]), day: day(e["day"]),
+                                   source: PaymentOrbit.Source(rawValue: cast(e["source"], String.self))!,
                                    isPaid: e["paid"] as? Bool ?? false, isOverdue: e["overdue"] as? Bool ?? false)
             }
         }
         for v in try vectors(load("orbita.json")) {
-            let name = v["name"] as! String
+            let name = cast(v["name"], String.self)
             let orbit = PaymentOrbit(entries: entries(v["entries"]), today: day(v["today"]), later: entries(v["later"]))
-            XCTAssertEqual((v["list"] as! [[Any]]).map { "\($0[0])|\(int($0[1]))|\(optionalInt($0[2]).map(String.init) ?? "-")" },
+            XCTAssertEqual((cast(v["list"], [[Any]].self)).map { "\($0[0])|\(int($0[1]))|\(optionalInt($0[2]).map(String.init) ?? "-")" },
                            orbit.list.map { "\($0.name)|\($0.amount)|\($0.days.map(String.init) ?? "-")" }, name)
-            XCTAssertEqual(v["drawn"] as! [String], orbit.drawn.map(\.name), name)
+            XCTAssertEqual(cast(v["drawn"], [String].self), orbit.drawn.map(\.name), name)
             XCTAssertEqual(orbit.total, int(v["total"]), name)
             XCTAssertEqual(orbit.upcoming.count, int(v["count"]), name)
             XCTAssertEqual(orbit.isEmpty, v["empty"] as? Bool, name)

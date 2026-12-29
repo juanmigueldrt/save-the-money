@@ -293,6 +293,9 @@ public struct PaymentOrbitLayout: Sendable {
         public var labelAbove: Bool
     }
 
+    /// Un rectángulo: de `x1`, `y1` a `x2`, `y2`.
+    public struct Box: Sendable { public var x1, y1, x2, y2: Double }
+
     public static let minimum = 5.0
     public static let label = 32.0
     /// Lo que queda entre un pago y lo que tiene al lado: «Hoy», otro pago o su rótulo.
@@ -369,9 +372,9 @@ public struct PaymentOrbitLayout: Sendable {
     }
 
     /// El rectángulo del rótulo de `piece`, de `width`, debajo o encima del pago.
-    public func labelRect(_ piece: Piece, width: Double) -> (x1: Double, y1: Double, x2: Double, y2: Double) {
+    public func labelRect(_ piece: Piece, width: Double) -> Box {
         let top = piece.labelAbove ? piece.y - piece.radius - Self.gap - Self.label : piece.y + piece.radius + Self.gap
-        return (piece.x - width / 2, top, piece.x + width / 2, top + Self.label)
+        return Box(x1: piece.x - width / 2, y1: top, x2: piece.x + width / 2, y2: top + Self.label)
     }
 
     /// Si el rótulo de `piece`, de `width`, pisa el círculo de «Hoy».
