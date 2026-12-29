@@ -326,6 +326,8 @@ struct CircleFormView: View {
 struct CircleContributionView: View {
     let circle: SavingsCircle
     @Environment(CircleModel.self) private var circles
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     /// Nil hasta que se toca: se ve lo propuesto.
     @State private var typed: String?
@@ -335,6 +337,7 @@ struct CircleContributionView: View {
     @State private var newId = UUID()
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     var body: some View {
         let suggested = circles.progress(circle).suggested?.plainText
@@ -342,13 +345,15 @@ struct CircleContributionView: View {
         PanelSheet(title: String(localized: "Aportar a \(circle.trimmedName)")) {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 BigAmountField(text: Binding { amount } set: { typed = $0 }, hasError: error != nil, startsFocused: suggested == nil)
+                    .moneySpot(MoneyTrip.written)
                 DateField(label: String(localized: "Fecha"), day: Binding { day } set: { picked = $0 }, isOpen: $isDateOpen)
                 PaymentNote(text: String(localized: "Save the Money no mueve el dinero: solo lo apunta."))
             }
         } footer: {
             VStack(spacing: Spacing.s12) {
                 ErrorText(message: error)
-                Button("Guardar") { save(amount, day) }.buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
+                SaveButton(title: String(localized: "Guardar"), isWorking: isWorking, isDone: isDone) { save(amount, day) }
+                    .buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .onChange(of: typed) { error = nil }
@@ -360,9 +365,18 @@ struct CircleContributionView: View {
         isWorking = true
         // Lo propuesto cambia en cuanto se guarda: mientras se cierra la hoja se sigue viendo lo escrito.
         typed = amount
+        // D6 y D7: la ficha sale de lo escrito y va a tu parte o a quien cobra este mes.
+        let trip = MoneyTrip.toCircle(money, circles.progress(circle))
         Task {
-            if await circles.contribute(money, to: circle, on: day, id: newId) { dismiss() } else { error = circles.error }
-            isWorking = false
+            defer { isWorking = false }
+            let saved = await flight.still {
+                guard await circles.contribute(money, to: circle, on: day, id: newId),
+                      let contribution = circles.contributions.first(where: { $0.id == newId }) else { return false }
+                undo.offer(String(localized: "Aporte apuntado")) { try await circles.undoContribution(contribution) }
+                await flight.close(showing: $isDone, trip: trip, undo: undo, dismiss: { dismiss() })
+                return true
+            }
+            if !saved { error = circles.error }
         }
     }
 }

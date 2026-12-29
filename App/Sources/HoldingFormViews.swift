@@ -194,6 +194,7 @@ struct SellView: View {
     let holding: Holding
 
     @Environment(InvestmentModel.self) private var investments
+    @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = ""
@@ -262,6 +263,8 @@ struct SellView: View {
             error = investments.error
             return
         }
+        // D13: con la hoja cerrada, la ficha baja de «Valor» a la venta.
+        flight.release(.trade(trade))
         dismiss()
     }
 }

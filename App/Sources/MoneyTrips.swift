@@ -19,8 +19,17 @@ enum MoneyKeys {
     /// Lo que lleva una meta, en su pantalla.
     static func goal(_ id: UUID) -> String { "meta:\(id)" }
     static func loan(_ id: UUID) -> String { "prestamo:\(id)" }
+    /// Tu parte de un bote común.
+    static func circlePart(_ id: UUID) -> String { "junta:\(id)" }
+    static func turn(_ circle: UUID, _ number: Int) -> String { "turno:\(circle):\(number)" }
+    /// Tu aporte del mes en una junta por turnos.
+    static func turnContribution(_ circle: UUID) -> String { "aporte:\(circle)" }
+    /// Lo que cobras en tu turno.
+    static func payout(_ circle: UUID) -> String { "cobro:\(circle)" }
     static func loans(_ direction: LoanDirection) -> String { "prestado:\(direction.rawValue)" }
     static func cardPays(_ id: UUID) -> String { "tarjeta.paga:\(id)" }
+    static func trade(_ id: UUID) -> String { "operacion:\(id)" }
+    static func value(_ holding: UUID) -> String { "valor:\(holding)" }
     static func cardAvailable(_ id: UUID) -> String { "tarjeta.disponible:\(id)" }
 }
 
@@ -51,6 +60,28 @@ extension MoneyTrip {
                                                              back: MoneyStop(key: goal, side: .beside, below: true))], isNeutral: true)
     }
 
+    /// D6 y D7: de lo escrito a tu parte o, por turnos, a quien cobra este mes. Nulo si aún no ha empezado o ya han pasado todos.
+    static func toCircle(_ amount: Money, _ progress: CircleProgress) -> MoneyTrip? {
+        let id = progress.circle.id
+        if progress.circle.kind == .pot {
+            let part = MoneyKeys.circlePart(id)
+            return MoneyTrip(amount: amount, routes: [MoneyRoute(from: MoneyStop(key: written, side: .leading),
+                                                                 to: MoneyStop(key: part, side: .beside),
+                                                                 back: MoneyStop(key: part, side: .beside, below: true))], isNeutral: true)
+        }
+        guard progress.collector != nil else { return nil }
+        return MoneyTrip(amount: amount, routes: [MoneyRoute(from: MoneyStop(key: written, side: .leading),
+                                                             to: MoneyStop(key: MoneyKeys.turn(id, progress.currentTurn), side: .center),
+                                                             back: MoneyStop(key: MoneyKeys.turnContribution(id)))], isNeutral: true)
+    }
+
+    /// D8: lo que se cobra va al turno propio.
+    static func payout(_ progress: CircleProgress) -> MoneyTrip {
+        let id = progress.circle.id
+        return MoneyTrip(amount: progress.payout, routes: [MoneyRoute(from: MoneyStop(key: MoneyKeys.payout(id), side: .beside),
+                                                                      to: MoneyStop(key: MoneyKeys.turn(id, progress.myTurn), side: .center))])
+    }
+
     /// D9: de la fila de esa persona al total.
     static func loan(_ loan: Loan) -> MoneyTrip {
         MoneyTrip(amount: loan.amount, routes: [MoneyRoute(from: MoneyStop(key: MoneyKeys.loan(loan.id)),
@@ -62,6 +93,15 @@ extension MoneyTrip {
     static func settle(_ loan: Loan) -> MoneyTrip {
         MoneyTrip(amount: loan.amount, routes: [MoneyRoute(from: MoneyStop(key: MoneyKeys.loans(loan.direction), side: .beside),
                                                            to: MoneyStop(key: MoneyKeys.loan(loan.id)))], isNeutral: true)
+    }
+
+    /// D13: la compra sube de su fila a «Valor» y la venta baja de «Valor» a la suya.
+    static func trade(_ trade: InvestmentTrade) -> MoneyTrip {
+        let value = MoneyStop(key: MoneyKeys.value(trade.holdingId))
+        let row = MoneyStop(key: MoneyKeys.trade(trade.id), isGap: trade.side == .sell)
+        let amount = Money(minor: abs(trade.cashImpact.minor), currency: trade.cashImpact.currency)
+        return MoneyTrip(amount: amount, routes: [trade.side == .buy ? MoneyRoute(from: row, to: value) : MoneyRoute(from: value, to: row)],
+                         isNeutral: true)
     }
 
     /// D11: de la cuenta a lo que queda disponible en la tarjeta.

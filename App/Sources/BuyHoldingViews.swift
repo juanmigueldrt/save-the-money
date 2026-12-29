@@ -11,6 +11,7 @@ struct BuyCard: View {
     enum Mode: String, CaseIterable { case amount, quantity }
 
     @Environment(InvestmentModel.self) private var investments
+    @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
     @State private var mode: Mode = .amount
     @State private var text = ""
@@ -90,6 +91,8 @@ struct BuyCard: View {
             error = investments.error
             return
         }
+        // D13: la ficha sube de la compra a «Valor», si los dos están a la vista.
+        flight.release(.trade(trade))
         let monthly = repeatMonthly
         tradeId = UUID()
         text = ""

@@ -18,6 +18,8 @@ struct CircleView: View {
 
     let circleId: UUID
     @Environment(CircleModel.self) private var circles
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
@@ -103,7 +105,8 @@ struct CircleView: View {
     private func yourPart(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             header("Tu parte")
-            AmountText(item.put).textStyle(.cifraGrande)
+            WhenArrived(value: item.put, figuresOnly: true) { AmountText($0).textStyle(.cifraGrande).rollingNumber($0) }
+                .moneySpot(MoneyKeys.circlePart(item.circle.id))
             CardBar(fraction: item.fraction, fill: Palette.lima, tone: .normal)
             PairRow {
                 Text(item.isComplete ? String(localized: "Ya has puesto tu parte") : String(localized: "Te quedan \(item.remaining.formatted())"))
@@ -143,14 +146,10 @@ struct CircleView: View {
     private func yourTurn(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Label(item.payoutText, systemImage: "banknote").textStyle(.cabecera).accessibilityAddTraits(.isHeader)
-            AmountText(item.payout).textStyle(.cifraEnorme)
+            AmountText(item.payout).textStyle(.cifraEnorme).moneySpot(MoneyKeys.payout(item.circle.id))
             Text("Confirma cuando tengas el dinero.").textStyle(.cuerpo)
             Button {
-                save {
-                    let saved = await circles.setReceived(item.circle, true)
-                    if saved != nil { receivedCount += 1 }
-                    return saved
-                }
+                received(item)
             } label: { Text("Ya lo he recibido").frame(maxWidth: .infinity) }
                 .buttonStyle(PillButtonStyle.contrast)
                 .disabled(isWorking)
@@ -166,7 +165,9 @@ struct CircleView: View {
         return VStack(alignment: .leading, spacing: Spacing.s12) {
             header("Turnos")
             LazyVGrid(columns: columns, spacing: Spacing.s12) {
-                ForEach(1..<(item.turnCount + 1), id: \.self) { TurnCell(item: item, number: $0, side: 40, caption: .name) }
+                ForEach(1..<(item.turnCount + 1), id: \.self) {
+                    TurnCell(item: item, number: $0, side: 40, caption: .name).moneySpot(MoneyKeys.turn(item.circle.id, $0))
+                }
             }
             Text(item.orderText).textStyle(.detalle).foregroundStyle(Palette.texto2)
             Button("Cambiar el orden") { sheet = .order }.buttonStyle(SecondaryButtonStyle())
@@ -190,7 +191,7 @@ struct CircleView: View {
                     }
                 } trailing: {
                     VStack(alignment: typeSize >= .xxxLarge ? .leading : .trailing, spacing: Spacing.s4) {
-                        SignedAmount(amount: -item.dueAmount, tone: .normal)
+                        SignedAmount(amount: -item.dueAmount, tone: .normal).moneySpot(MoneyKeys.turnContribution(item.circle.id))
                         dueTag(item)
                     }
                 }
@@ -288,6 +289,23 @@ struct CircleView: View {
             // Si vuelve a fallar, el aviso sale otra vez entero.
             setNotice(nil)
             if !(await circles.restore(contribution)) { fail(restoring: contribution) }
+        }
+    }
+
+    /// D8: la ficha sale ya de la cifra grande y espera sobre tu turno hasta que está guardado. Se puede deshacer.
+    private func received(_ item: CircleProgress) {
+        work {
+            do {
+                try await undo.change(String(localized: "Cobro apuntado"), save: {
+                    guard let saved = await flight.carry(.payout(item), ok: { $0 != nil }, { await circles.setReceived(item.circle, true) })
+                    else { throw CancellationError() }
+                    return saved
+                }, read: { circles.circle(item.circle.id) }, asBefore: { $0.payoutReceivedOn == nil },
+                   version: { $0.updatedAt }) { try await circles.undoReceived($0) }
+                receivedCount += 1
+            } catch {
+                fail()
+            }
         }
     }
 

@@ -119,7 +119,7 @@ struct HoldingDetailView: View {
                         figure(String(localized: "Precio medio"), InvestmentText.price(position.averagePrice, currency: position.holding.currency))
                     }
                     GridRow {
-                        figure(String(localized: "Valor"), position.value.written())
+                        figure(String(localized: "Valor"), position.value.written()).moneySpot(MoneyKeys.value(position.holding.id))
                         figure(String(localized: "Rentabilidad"),
                                position.gain.signedWritten() + .text(position.gainFraction.map { " · " + InvestmentText.percent($0) } ?? ""),
                                color: InvestmentText.gainColor(position.gain))
@@ -168,6 +168,7 @@ struct HoldingDetailView: View {
                         .textStyle(.cuerpoFuerte)
                         .foregroundStyle(trade.side == .sell ? Palette.positiveText : Palette.label)
                         .fixedSize()
+                        .moneySpot(MoneyKeys.trade(trade.id))
                     Button("Borrar", systemImage: "trash") { deleting = trade }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.plain)
