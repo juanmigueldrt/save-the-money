@@ -190,3 +190,38 @@ extension UndoCenter {
         }
     }
 }
+
+/// Lo que se archiva y se recupera con «Deshacer» (docs/decisiones/deshacer.md): archivar no borra nada, así que deshacerlo solo
+/// vuelve `archivedAt` a como estaba.
+protocol Archiving: Versioned {
+    var archivedAt: Date? { get set }
+}
+
+extension Account: Archiving {}
+extension RecurringSeries: Archiving {}
+extension Goal: Archiving {}
+extension SavingsCircle: Archiving {}
+extension Holding: Archiving {}
+
+extension UndoCenter {
+    /// Archiva (`archived`) o recupera `item` con `save`, que devuelve lo guardado o nil si falla, y deja «Deshacer» preparado
+    /// sobre la versión que dejó el guardado. Si otro dispositivo ya lo dejó como estaba, está deshecho. Nil si no se ha guardado.
+    func archive<T: Archiving>(_ item: T, _ archived: Bool, text: String, save: @escaping @MainActor (T) async -> T?,
+                               read: @escaping @MainActor () -> T?) async -> T? {
+        let before = item.archivedAt
+        var changed = item
+        changed.archivedAt = archived ? Date() : nil
+        var result: T?
+        try? await change(text, save: {
+            guard let saved = await save(changed) else { throw CancellationError() }
+            result = saved
+            return saved
+        }, read: read, asBefore: { ($0.archivedAt != nil) == (before != nil) }, revert: { saved in
+            var back = saved
+            back.archivedAt = before
+            // Si el servidor rechaza la versión, el modelo recarga y `read` lo dice.
+            guard await save(back) != nil else { throw AppError.network }
+        })
+        return result
+    }
+}

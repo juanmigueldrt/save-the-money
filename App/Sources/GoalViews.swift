@@ -79,6 +79,7 @@ enum GoalText {
 
 /// Detalle de una meta: progreso, aportaciones y botón para aportar.
 struct GoalDetailView: View {
+    @Environment(UndoCenter.self) private var undo
     let goalId: UUID
 
     @Environment(PlanningModel.self) private var planning
@@ -203,9 +204,7 @@ struct GoalDetailView: View {
 
     /// Conseguida, «Archivar» la quita de la lista; sigue en las archivadas.
     private func archive(_ goal: Goal) async {
-        var item = goal
-        item.archivedAt = Date()
-        _ = await planning.save(item)
+        _ = await undo.archive(goal, true, text: String(localized: "Meta archivada"), save: planning.saved, read: { planning.goal(goal.id) })
     }
 }
 
@@ -215,6 +214,7 @@ struct GoalFormView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: GoalKind = .savings
@@ -325,9 +325,10 @@ struct GoalFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var item = goal else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        guard let goal else { return }
+        let text = goal.isArchived ? String(localized: "Meta recuperada") : String(localized: "Meta archivada")
+        let saved = await undo.archive(goal, !goal.isArchived, text: text, save: planning.saved, read: { planning.goal(goal.id) })
+        if saved != nil { dismiss() } else { error = planning.error }
     }
 
     private func delete() async {

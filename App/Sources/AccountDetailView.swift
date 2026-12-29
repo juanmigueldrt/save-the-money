@@ -140,6 +140,7 @@ struct BalanceAdjustmentView: View {
     let account: Account
 
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var actual = ""
     @State private var error: String?
@@ -182,6 +183,9 @@ struct BalanceAdjustmentView: View {
         }
         isWorking = true
         defer { isWorking = false }
-        if await finance.adjustBalance(of: account, to: money) { dismiss() } else { error = finance.error }
+        let ok = await finance.adjustBalance(of: account, to: money) { created in
+            undo.offer(String(localized: "Saldo actualizado")) { try await finance.removeSaved([created]) }
+        }
+        if ok { dismiss() } else { error = finance.error }
     }
 }

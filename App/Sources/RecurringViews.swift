@@ -210,6 +210,7 @@ struct RecurringFormView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: RecurringKind = .subscription
@@ -417,9 +418,11 @@ struct RecurringFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var item = series else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        guard let series else { return }
+        let text = series.isArchived ? String(localized: "Pago fijo recuperado") : String(localized: "Pago fijo archivado")
+        let saved = await undo.archive(series, !series.isArchived, text: text, save: planning.saved,
+                                       read: { planning.series.first { $0.id == series.id } })
+        if saved != nil { dismiss() } else { error = planning.error }
     }
 
     private func endToday() async {

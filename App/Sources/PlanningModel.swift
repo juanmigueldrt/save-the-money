@@ -609,6 +609,12 @@ final class PlanningModel: ServerModel {
         if let index = goals.firstIndex(where: { $0.id == saved.id }) { goals[index] = saved }
     }
 
+    func goal(_ id: UUID) -> Goal? { goals.first { $0.id == id } }
+
+    /// `save` que devuelve lo guardado, para «Deshacer» al archivar. Nil si falla.
+    func saved(_ goal: Goal) async -> Goal? { await save(goal) ? self.goal(goal.id) : nil }
+    func saved(_ item: RecurringSeries) async -> RecurringSeries? { await save(item) ? series.first { $0.id == item.id } : nil }
+
     // MARK: «Deshacer» de una compra que se repite (docs/decisiones/deshacer.md)
 
     /// Los cargos ya cerrados (pagados o saltados) del pago fijo `seriesId`, con su movimiento.

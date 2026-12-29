@@ -21,6 +21,7 @@ struct AccountFormView: View {
     @Environment(LoanModel.self) private var loans
     @Environment(CircleModel.self) private var circles
     @Environment(SessionModel.self) private var session
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: AccountKind = .checking
@@ -137,9 +138,17 @@ struct AccountFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var updated = account else { return }
-        updated.archivedAt = updated.isArchived ? nil : Date()
-        if await finance.updateAccount(updated) { dismiss() } else { error = finance.error }
+        guard let account else { return }
+        let text = switch (account.kind == .creditCard, account.isArchived) {
+        case (true, false): String(localized: "Tarjeta archivada")
+        case (true, true): String(localized: "Tarjeta recuperada")
+        case (false, false): String(localized: "Cuenta archivada")
+        case (false, true): String(localized: "Cuenta recuperada")
+        }
+        let saved = await undo.archive(account, !account.isArchived, text: text, save: { [finance] item in
+            await finance.updateAccount(item) ? finance.accounts.first { $0.id == item.id } : nil
+        }, read: { finance.accounts.first { $0.id == account.id } })
+        if saved != nil { dismiss() } else { error = finance.error }
     }
 
     private func delete() async {

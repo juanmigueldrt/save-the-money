@@ -12,6 +12,7 @@ struct HoldingFormView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
     @Environment(SessionModel.self) private var session
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var symbol = ""
@@ -131,9 +132,11 @@ struct HoldingFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var item = holding else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await investments.save(item) != nil { dismiss() } else { error = investments.error }
+        guard let holding else { return }
+        let text = holding.isArchived ? String(localized: "Inversión recuperada") : String(localized: "Inversión archivada")
+        let saved = await undo.archive(holding, !holding.isArchived, text: text, save: { await investments.save($0) },
+                                       read: { investments.holdings.first { $0.id == holding.id } })
+        if saved != nil { dismiss() } else { error = investments.error }
     }
 
     private func delete() async {

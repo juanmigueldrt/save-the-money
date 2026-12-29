@@ -325,4 +325,67 @@ final class DeshacerAlApuntarTests: XCTestCase {
         XCTAssertEqual(investments.plans.count, 1)
         XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 80_000))
     }
+
+    // MARK: Archivar y recuperar
+
+    private func metaGuardada(_ finance: FinanceModel) async throws -> (PlanningModel, Goal) {
+        let planning = PlanningModel(household: finance.household, recurring: services.recurring, goals: services.goals, today: { [hoy] in hoy })
+        let nueva = Goal(householdId: finance.household.id, name: "Viaje", target: Money(minor: 100_000))
+        let guardada = await planning.saved(nueva)
+        return (planning, try XCTUnwrap(guardada))
+    }
+
+    func testDeshacerArchivarVuelveAComoEstaba() async throws {
+        let casa = try await hogar()
+        let (planning, meta) = try await metaGuardada(casa.finance)
+        let undo = UndoCenter()
+        let archivada = await undo.archive(meta, true, text: "Meta archivada", save: planning.saved, read: { planning.goal(meta.id) })
+        XCTAssertEqual(archivada?.isArchived, true)
+        let hecho = await undo.undo()
+        XCTAssertTrue(hecho)
+        XCTAssertEqual(planning.goal(meta.id)?.isArchived, false)
+        let enElServidor = try await services.goals.goals(in: casa.finance.household.id).first { $0.id == meta.id }
+        XCTAssertEqual(enElServidor?.isArchived, false)
+    }
+
+    func testSiOtroDispositivoLaCambiaDespuesDeArchivarNoSeDeshace() async throws {
+        let casa = try await hogar()
+        let (planning, meta) = try await metaGuardada(casa.finance)
+        let undo = UndoCenter()
+        let hecha = await undo.archive(meta, true, text: "Meta archivada", save: planning.saved, read: { planning.goal(meta.id) })
+        let archivada = try XCTUnwrap(hecha)
+        var otra = archivada
+        otra.name = "Viaje a Lisboa"
+        _ = try await services.goals.updateGoal(otra)
+        let hecho = await undo.undo()
+        XCTAssertFalse(hecho)
+        XCTAssertEqual(undo.failure, .changed)
+        let enElServidor = try await services.goals.goals(in: casa.finance.household.id).first { $0.id == meta.id }
+        XCTAssertEqual(enElServidor?.isArchived, true, "No se pisa lo del otro dispositivo")
+    }
+
+    func testSiOtroDispositivoYaLaRecuperoEstaDeshecho() async throws {
+        let casa = try await hogar()
+        let (planning, meta) = try await metaGuardada(casa.finance)
+        let undo = UndoCenter()
+        let hecha = await undo.archive(meta, true, text: "Meta archivada", save: planning.saved, read: { planning.goal(meta.id) })
+        let archivada = try XCTUnwrap(hecha)
+        var recuperada = archivada
+        recuperada.archivedAt = nil
+        _ = try await services.goals.updateGoal(recuperada)
+        let hecho = await undo.undo()
+        XCTAssertTrue(hecho)
+        XCTAssertNil(undo.failure)
+    }
+
+    func testDeshacerActualizarSaldoQuitaElAjuste() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        var ajuste: Movement?
+        let ok = await finance.adjustBalance(of: casa.corriente, to: Money(minor: 120_000), on: hoy) { ajuste = $0 }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 120_000))
+        try await finance.removeSaved([try XCTUnwrap(ajuste)])
+        XCTAssertEqual(finance.balance(of: casa.corriente), Money(minor: 100_000))
+    }
 }

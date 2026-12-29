@@ -285,12 +285,15 @@ final class FinanceModel: ServerModel {
     }
 
     /// «Actualizar saldo»: apunta un ajuste para que el saldo de la cuenta sea `actual`.
-    /// Devuelve true también si ya coincidía (no hace falta apuntar nada).
+    /// Devuelve true también si ya coincidía (no hace falta apuntar nada). `adjusted`, el ajuste apuntado, para «Deshacer».
     @discardableResult
-    func adjustBalance(of account: Account, to actual: Money, on day: CalendarDay = CalendarDay()) async -> Bool {
+    func adjustBalance(of account: Account, to actual: Money, on day: CalendarDay = CalendarDay(),
+                       adjusted: (Movement) -> Void = { _ in }) async -> Bool {
         guard let draft = BalanceAdjustment.draft(account: account, current: balance(of: account), actual: actual,
                                                   on: day, categories: categories) else { return true }
-        return await add(draft)
+        guard let created = await addMovement(draft) else { return false }
+        adjusted(created)
+        return true
     }
 
     var archivedAccounts: [Account] { accounts.filter(\.isArchived) }

@@ -95,7 +95,13 @@ struct CircleView: View {
         if circle.payoutReceivedOn != nil {
             Button("Aún no me ha llegado", systemImage: "clock") { save { await circles.setReceived(circle, false) } }
         }
-        Button(circle.isArchived ? "Desarchivar" : "Archivar", systemImage: "archivebox") { save { await circles.setArchived(circle, !circle.isArchived) } }
+        Button(circle.isArchived ? "Desarchivar" : "Archivar", systemImage: "archivebox") {
+            save {
+                let text = circle.isArchived ? String(localized: "Junta recuperada") : String(localized: "Junta archivada")
+                return await undo.archive(circle, !circle.isArchived, text: text, save: { await circles.save($0) },
+                                          read: { circles.circle(circle.id) })
+            }
+        }
         Button("Borrar", systemImage: "trash", role: .destructive) { isDeleting = true }
     }
 
