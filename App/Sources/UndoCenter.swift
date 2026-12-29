@@ -119,13 +119,23 @@ final class UndoCenter {
         saveError = nil
     }
 
+    /// En Mac, mientras se escribe en un campo de texto ⌘Z es de lo escrito, también cuando ya no queda nada que borrar.
+    @ObservationIgnored private var isEditingText = false
+
     /// En Mac, ⌘Z deshace lo último, como el botón del aviso: `perform` es lo que hace ese botón. Sin nada que deshacer, ⌘Z
     /// vuelve a ser de lo demás. Se llama cada vez que cambia el aviso.
     func register(on manager: UndoManager?, perform: @escaping @MainActor () -> Void) {
         manager?.removeAllActions(withTarget: self)
-        guard canUndo, !isPending, let text else { return }
+        guard canUndo, !isPending, !isEditingText, let text else { return }
         manager?.registerUndo(withTarget: self) { _ in MainActor.assumeIsolated { perform() } }
         manager?.setActionName(text)
+    }
+
+    /// Se empieza o se deja de escribir en un campo de texto: mientras tanto ⌘Z no deshace lo guardado, que si no, borrado lo
+    /// escrito, el siguiente ⌘Z quitaba el gasto sin querer.
+    func editingText(_ editing: Bool, on manager: UndoManager?, perform: @escaping @MainActor () -> Void) {
+        isEditingText = editing
+        register(on: manager, perform: perform)
     }
 
     /// Deshace lo último. Termina aunque se salga de la pantalla; si no se puede, `failure` dice por qué. true si lo ha deshecho.

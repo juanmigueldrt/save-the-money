@@ -460,6 +460,12 @@ struct UndoNotice: View {
         .haptic(.error, trigger: failed)
         #if os(macOS)
         .onChange(of: undo.signal, initial: true) { undo.register(on: undoManager, perform: tap) }
+        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidBeginEditingNotification)) { _ in
+            undo.editingText(true, on: undoManager, perform: tap)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidEndEditingNotification)) { _ in
+            undo.editingText(false, on: undoManager, perform: tap)
+        }
         #endif
     }
 

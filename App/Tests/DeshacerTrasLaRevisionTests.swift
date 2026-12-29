@@ -137,6 +137,26 @@ final class DeshacerTrasLaRevisionTests: XCTestCase {
         XCTAssertFalse(manager.canUndo)
     }
 
+    /// En Mac, mientras se escribe en un campo (el buscador de Movimientos), ⌘Z es del texto: borrado lo escrito, otro ⌘Z no
+    /// deshace el gasto. Al dejar el campo, ⌘Z vuelve a ser del aviso.
+    func testCommandZEscribiendoNoDeshaceElGasto() async throws {
+        let undo = try await avisoDeAntes()
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        var pulsado = 0
+        manager.beginUndoGrouping()
+        undo.editingText(true, on: manager) { pulsado += 1 }
+        undo.register(on: manager) { pulsado += 1 }
+        manager.endUndoGrouping()
+        XCTAssertNotEqual(manager.undoActionName, "Gasto apuntado", "Escribiendo, ⌘Z no es del aviso, aunque cambie el aviso mientras tanto")
+        manager.beginUndoGrouping()
+        undo.editingText(false, on: manager) { pulsado += 1 }
+        manager.endUndoGrouping()
+        XCTAssertEqual(manager.undoActionName, "Gasto apuntado")
+        manager.undo()
+        XCTAssertEqual(pulsado, 1)
+    }
+
     // MARK: 2. Venta posterior que necesita la compra
 
     func testSiUnaVentaPosteriorNecesitaLaCompraElAvisoDiceElMotivoYNoOfreceRepetir() async throws {
