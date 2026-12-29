@@ -5,10 +5,13 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Fuente del diseño: Inter en todo (variable, licencia SIL OFL 1.1), dentro de la app para que se vea igual en
-/// todos los dispositivos. Los estilos están en `TextStyle`.
+/// Letras del diseño (ORC-530): Figtree en los textos y Outfit en las cifras, variables y con licencia SIL OFL 1.1, dentro de
+/// la app para que se vean igual en todos los dispositivos. Los estilos están en `TextStyle`.
 public enum BrandFonts {
-    public static let family = "Inter"
+    /// Los textos.
+    public static let family = "Figtree"
+    /// Las cifras sueltas y los importes (`TextStyle.numbers`, `AmountText`).
+    public static let numbers = "Outfit"
 
     @MainActor private static var registered = false
 
@@ -18,7 +21,7 @@ public enum BrandFonts {
     public static func register() {
         guard !registered else { return }
         registered = true
-        for name in ["Inter"] {
+        for name in ["Figtree", "Outfit"] {
             guard let url = Bundle.module.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }

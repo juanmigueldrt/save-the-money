@@ -25,7 +25,7 @@ final class TransferenciasEnlazadasAppTests: XCTestCase {
         _ = await finance.createAccount(AccountDraft(name: "Ahorro"))
         let corriente = try XCTUnwrap(finance.activeAccounts.first { $0.name == "Corriente" })
         let ahorro = try XCTUnwrap(finance.activeAccounts.first { $0.name == "Ahorro" })
-        let hecha = await finance.transfer(from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
+        let hecha = await finance.transfer(id: UUID(), from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
         XCTAssertTrue(hecha)
         return Hogar(finance: finance, corriente: corriente, ahorro: ahorro)
     }

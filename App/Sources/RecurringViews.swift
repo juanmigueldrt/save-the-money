@@ -25,7 +25,7 @@ struct RecurringView: View {
                 let finished = found(planning.finishedSeries)
                 if !finished.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Archivados y terminados")
+                        WholeWordsText("Archivados y terminados")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(finished) { item in
@@ -71,7 +71,7 @@ struct RecurringView: View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow(String(localized: "Pagos fijos al mes"))
             let fixed = planning.monthlyTotal(of: .subscription) + planning.monthlyTotal(of: .essential)
-            Text(fixed.formatted())
+            AmountText(fixed)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -84,8 +84,8 @@ struct RecurringView: View {
                         Text(kind.pluralTitle)
                             .font(Typography.footnote)
                             .foregroundStyle(Palette.labelSecondary)
-                        Text(planning.monthlyTotal(of: kind).formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(planning.monthlyTotal(of: kind))
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +97,7 @@ struct RecurringView: View {
 
     private var upcomingCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Próximos 30 días")
+            WholeWordsText("Próximos 30 días")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if planning.upcoming.isEmpty {
@@ -110,8 +110,8 @@ struct RecurringView: View {
                         .foregroundStyle(Palette.label)
                     Spacer()
                     VStack(alignment: .trailing, spacing: Spacing.s8) {
-                        Text(charge.signedAmount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(charge.signedAmount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                         Text(charge.isIntro ? String(localized: "\(charge.due.shortText) · oferta") : charge.due.shortText)
                             .font(Typography.footnote)
@@ -125,7 +125,7 @@ struct RecurringView: View {
 
     private func kindCard(_ kind: RecurringKind) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(kind.pluralTitle)
+            WholeWordsText(kind.pluralTitle)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             let items = found(planning.series(of: kind))
@@ -167,8 +167,8 @@ struct RecurringRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: Spacing.s8) {
-                Text(currentAmount.formatted())
-                    .font(Typography.subheadlineEmphasis)
+                AmountText(currentAmount)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(Palette.label)
                 if currentAmount != series.amount {
                     Text("luego \(series.amount.formatted())")
@@ -210,6 +210,7 @@ struct RecurringFormView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: RecurringKind = .subscription
@@ -316,7 +317,7 @@ struct RecurringFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(series == nil ? "Nuevo pago" : "Editar pago fijo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Qué quieres hacer con este pago fijo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -410,6 +411,7 @@ struct RecurringFormView: View {
         isWorking = true
         defer { isWorking = false }
         let isSaved = await planning.save(item)
+        if isSaved { undo.forget() }
         error = planning.error
         if isSaved, error == nil { return dismiss() }
         // Guardado sin su icono: el formulario sigue abierto para decirlo.
@@ -417,21 +419,33 @@ struct RecurringFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var item = series else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        guard let series else { return }
+        let text = series.isArchived ? String(localized: "Pago fijo recuperado") : String(localized: "Pago fijo archivado")
+        let saved = await undo.archive(series, !series.isArchived, text: text, save: planning.saved,
+                                       read: { planning.series.first { $0.id == series.id } })
+        if saved != nil { dismiss() } else { error = planning.error }
     }
 
     private func endToday() async {
         guard var item = series else { return }
         let today = planning.day
         item.endsOn = max(item.startsOn, today)
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        if await planning.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 
     private func delete() async {
         guard let series else { return }
-        if await planning.delete(series) { dismiss() } else { error = planning.error }
+        if await planning.delete(series) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 }
 

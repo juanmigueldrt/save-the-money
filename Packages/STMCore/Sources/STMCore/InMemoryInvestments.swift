@@ -134,19 +134,22 @@ extension InMemoryBackend: InvestmentService {
         }
         if let issue = trade.issue(given: tradeList) { throw AppError.validation(.trade(issue)) }
         if let cash {
-            let movement = try validated(MovementDraft(accountId: cash.accountId, categoryId: cash.categoryId,
+            var movement = try validated(MovementDraft(accountId: cash.accountId, categoryId: cash.categoryId,
                                                        bookedOn: trade.tradedOn, amount: cash.amount,
                                                        description: cash.description), in: trade.householdId, by: user)
             // El movimiento pasa por el mismo punto de fallo que `addMovement`: si falla, tampoco
             // queda la operación, como la transacción del servidor.
             try throwIfInjected("addMovement(_:in:)")
+            movement.tradeId = trade.id
             financeMovements.append(movement)
             creators[movement.id] = user
             tradeMovements[trade.id] = movement.id
         }
-        tradeList.append(trade)
+        var saved = trade
+        saved.updatedAt = nextVersion()
+        tradeList.append(saved)
         creators[trade.id] = user
-        return trade
+        return saved
     }
 
     public func deleteTrade(_ tradeId: UUID) async throws {
@@ -155,6 +158,14 @@ extension InMemoryBackend: InvestmentService {
         guard isMine(tradeId, in: trade.householdId, user: user) else { return }
         if let issue = trade.deletionIssue(given: tradeList) { throw AppError.validation(.trade(issue)) }
         tradeList.removeAll { $0.id == tradeId }
+    }
+
+    public func deleteTrade(_ tradeId: UUID, version: String) async throws {
+        guard let trade = tradeList.first(where: { $0.id == tradeId }) else { return }
+        let user = try requireInvestmentMember(of: trade.householdId)
+        guard isMine(tradeId, in: trade.householdId, user: user) else { return }
+        guard trade.updatedAt == version else { throw AppError.movementChanged }
+        try await deleteTrade(tradeId)
     }
 
     // MARK: Planes
@@ -206,6 +217,14 @@ extension InMemoryBackend: InvestmentService {
         guard let plan = planList.first(where: { $0.id == planId }) else { return }
         let user = try requireInvestmentMember(of: plan.householdId)
         guard isMine(planId, in: plan.householdId, user: user) else { return }
+        planList.removeAll { $0.id == planId }
+    }
+
+    public func deletePlan(_ planId: UUID, version: String) async throws {
+        guard let plan = planList.first(where: { $0.id == planId }) else { return }
+        let user = try requireInvestmentMember(of: plan.householdId)
+        guard isMine(planId, in: plan.householdId, user: user) else { return }
+        guard plan.updatedAt == version else { throw AppError.movementChanged }
         planList.removeAll { $0.id == planId }
     }
 }

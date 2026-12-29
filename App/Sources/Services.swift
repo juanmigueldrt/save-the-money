@@ -17,6 +17,8 @@ struct AppServices: Sendable {
     let dashboards: any DashboardService
     let loans: any LoanService
     let circles: any SavingsCircleService
+    /// La pareja de colores de la cuenta (ORC-529).
+    let colors: any ColorPairService
     let isDemo: Bool
 
     static func make(config: AppConfig) -> AppServices {
@@ -24,13 +26,13 @@ struct AppServices: Sendable {
             let backend = InMemoryBackend()
             return AppServices(auth: backend, households: backend, finance: backend, budgets: backend,
                            recurring: backend, goals: backend, creditScores: backend,
-                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend,
+                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend, colors: backend,
                            isDemo: true)
         }
         let backend = SupabaseBackend(url: config.supabaseURL, anonKey: config.supabaseAnonKey)
         return AppServices(auth: backend, households: backend, finance: backend, budgets: backend,
                            recurring: backend, goals: backend, creditScores: backend,
-                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend,
+                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend, colors: backend,
                            isDemo: false)
     }
 
@@ -38,7 +40,7 @@ struct AppServices: Sendable {
         let backend = InMemoryBackend()
         return AppServices(auth: backend, households: backend, finance: backend, budgets: backend,
                            recurring: backend, goals: backend, creditScores: backend,
-                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend,
+                           investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend, colors: backend,
                            isDemo: true)
     }
 }

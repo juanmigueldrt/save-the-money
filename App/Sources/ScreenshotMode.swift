@@ -51,6 +51,8 @@ enum ScreenshotMode {
         do {
             _ = try await services.auth.signUp(username: try Username("demo"), password: "demo-capturas", displayName: "Demo")
             let household = try await services.households.createHousehold(name: "Hogar de prueba")
+            // Otra pareja de colores: `-STMColorPair chicle`.
+            if let pair = UserDefaults.standard.string(forKey: "STMColorPair") { try await services.colors.setColorPair(pair) }
             if panelState == .vacio || !panelWidgets.isEmpty {
                 _ = try await services.dashboards.createDashboard(Dashboard(householdId: household.id, name: "Diario", widgets: panelWidgets))
                 _ = try await services.dashboards.createDashboard(

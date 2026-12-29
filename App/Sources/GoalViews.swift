@@ -14,13 +14,19 @@ struct GoalCard: View {
                     .foregroundStyle(Palette.label)
                 Spacer()
                 Text("\(progress.percent) %")
-                    .font(Typography.subheadlineEmphasis)
+                    .numberStyle(.cuerpoFuerte)
                     .foregroundStyle(progress.isReached ? Palette.positiveText : Palette.labelSecondary)
             }
-            ProgressBar(fraction: progress.fraction)
-            Text(GoalText.amounts(progress))
-                .font(Typography.subheadline)
-                .foregroundStyle(Palette.label)
+            // D5: la barra y lo que llevas cambian cuando llega la ficha.
+            WhenArrived(value: progress.fraction, figuresOnly: true) { ProgressBar(fraction: $0) }
+                .animation(Motion.normal, value: progress.fraction)
+            WhenArrived(value: GoalText.amounts(progress), figuresOnly: true) { text in
+                Text(text)
+                    .font(Typography.subheadline)
+                    .foregroundStyle(Palette.label)
+                    .rollingNumber(Double(progress.saved.minor), text: text)
+            }
+            .moneySpot(MoneyKeys.goal(progress.goal.id))
             Text(GoalText.projection(progress))
                 .font(Typography.footnote)
                 .foregroundStyle(progress.isOnTrack == false ? Palette.negativeText : Palette.labelSecondary)
@@ -73,6 +79,7 @@ enum GoalText {
 
 /// Detalle de una meta: progreso, aportaciones y botón para aportar.
 struct GoalDetailView: View {
+    @Environment(UndoCenter.self) private var undo
     let goalId: UUID
 
     @Environment(PlanningModel.self) private var planning
@@ -96,37 +103,66 @@ struct GoalDetailView: View {
 
     private func content(_ goal: Goal) -> some View {
         let progress = planning.progress(of: goal)
+        let coins = GoalCoins(goal: goal, contributions: planning.contributions(of: goal))
+        let today = CalendarDay()
         return List {
             Section {
-                GoalCard(progress: progress)
+                GoalCoinsCard(goal: goal, coins: coins, today: today)
+                    .moneySpot(MoneyKeys.goal(goal.id))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
             Section {
-                Button(goal.kind == .savings ? "Añadir aportación" : "Apuntar un pago", systemImage: "plus") {
-                    contributing = true
+                if coins.isReached {
+                    if !goal.isArchived { Button("Archivar", systemImage: "archivebox") { Task { await archive(goal) } } }
+                } else {
+                    Button(goal.kind == .savings ? "Añadir aportación" : "Apuntar un pago", systemImage: "plus") {
+                        contributing = true
+                    }
                 }
             }
-            Section("Historial") {
+            if !coins.isReached {
+                Section {
+                    row(String(localized: "Te falta"), AmountText(Money(minor: coins.missing)))
+                    if let pace = progress.monthlyPace {
+                        row(String(localized: "Aportas cada mes"), AmountText(pace))
+                    } else {
+                        Button { editing = true } label: { row(String(localized: "Aportar cada mes"), Text("Elegir")) }
+                    }
+                    if let limit = progress.goal.targetOn {
+                        let late = limit < today
+                        let state = late ? String(localized: "Ya ha pasado")
+                            : progress.isOnTrack == true ? String(localized: "Vas bien")
+                            : String(localized: "Necesitas \((progress.neededMonthly ?? progress.remaining).formatted()) al mes")
+                        row(String(localized: "Para el \(GoalCoinsCard.date(limit, today: today))"), Text(state),
+                            color: late || progress.isOnTrack != true ? Palette.negativeText : Palette.label)
+                    }
+                    if let month = progress.projectedMonth {
+                        row(String(localized: "A este ritmo, acabas en"), Text(verbatim: "\(month.name) de \(String(month.year))"))
+                    }
+                }
+            }
+            Section("Tus aportaciones") {
                 let items = planning.contributions(of: goal)
                 if items.isEmpty {
                     Text("Todavía no hay aportaciones.")
                         .foregroundStyle(Palette.labelSecondary)
                 }
                 ForEach(items) { item in
-                    HStack {
-                        VStack(alignment: .leading, spacing: Spacing.s8) {
-                            Text(item.madeOn.shortText)
-                                .font(Typography.subheadlineEmphasis)
-                            if let note = item.note {
-                                Text(note)
-                                    .font(Typography.footnote)
-                                    .foregroundStyle(Palette.labelSecondary)
+                    BesideOrBelow {
+                        HStack {
+                            VStack(alignment: .leading, spacing: Spacing.s8) {
+                                Text(item.madeOn.shortText)
+                                    .font(Typography.subheadlineEmphasis)
+                                if let note = item.note {
+                                    Text(note)
+                                        .font(Typography.footnote)
+                                        .foregroundStyle(Palette.labelSecondary)
+                                }
                             }
                         }
-                        Spacer()
-                        Text(item.amount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                        AmountText(item.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(item.amount.isNegative ? Palette.negativeText : Palette.label)
                     }
                     .swipeActions {
@@ -151,10 +187,24 @@ struct GoalDetailView: View {
         .confirmationDialog("¿Borrar esta aportación?",
                             isPresented: Binding(get: { deletingContribution != nil }, set: { if !$0 { deletingContribution = nil } }),
                             titleVisibility: .visible, presenting: deletingContribution) { item in
-            Button("Borrar aportación", role: .destructive) { Task { await planning.delete(item) } }
+            Button("Borrar aportación", role: .destructive) { Task { if await planning.delete(item) { undo.forget() } } }
         } message: { _ in
             Text("La meta bajará en lo que sumaba esta aportación. No se puede deshacer.")
         }
+    }
+
+    /// Una fila de dato: el nombre y, a su lado o debajo, su valor.
+    private func row(_ name: String, _ value: some View, color: Color = Palette.label) -> some View {
+        BesideOrBelow {
+            Text(name).foregroundStyle(Palette.label)
+            value.textStyle(.cuerpoFuerte).foregroundStyle(color)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Conseguida, «Archivar» la quita de la lista; sigue en las archivadas.
+    private func archive(_ goal: Goal) async {
+        _ = await undo.archive(goal, true, text: String(localized: "Meta archivada"), save: planning.saved, read: { planning.goal(goal.id) })
     }
 }
 
@@ -164,6 +214,7 @@ struct GoalFormView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var kind: GoalKind = .savings
@@ -218,7 +269,7 @@ struct GoalFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(goal == nil ? "Nueva meta" : "Editar meta")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar esta meta?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -270,18 +321,29 @@ struct GoalFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        if await planning.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 
     private func toggleArchive() async {
-        guard var item = goal else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await planning.save(item) { dismiss() } else { error = planning.error }
+        guard let goal else { return }
+        let text = goal.isArchived ? String(localized: "Meta recuperada") : String(localized: "Meta archivada")
+        let saved = await undo.archive(goal, !goal.isArchived, text: text, save: planning.saved, read: { planning.goal(goal.id) })
+        if saved != nil { dismiss() } else { error = planning.error }
     }
 
     private func delete() async {
         guard let goal else { return }
-        if await planning.delete(goal) { dismiss() } else { error = planning.error }
+        if await planning.delete(goal) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = planning.error
+        }
     }
 }
 
@@ -290,6 +352,8 @@ struct ContributionFormView: View {
     let goal: Goal
 
     @Environment(PlanningModel.self) private var planning
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var isWithdrawal = false
@@ -299,6 +363,7 @@ struct ContributionFormView: View {
     @State private var contributionId = UUID()
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     var body: some View {
         NavigationStack {
@@ -306,6 +371,7 @@ struct ContributionFormView: View {
                 Section {
                     TextField("Importe, p. ej. 100", text: $amount)
                         .decimalInput()
+                        .moneySpot(MoneyTrip.written)
                     if goal.kind == .savings {
                         Toggle("Sacar dinero de la meta", isOn: $isWithdrawal)
                     }
@@ -317,9 +383,9 @@ struct ContributionFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(goal.kind == .savings ? "Aportación" : "Pago de la deuda")
-            .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
+            .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
         }
         .frame(minWidth: 340, minHeight: 300)
     }
@@ -332,10 +398,17 @@ struct ContributionFormView: View {
         isWorking = true
         defer { isWorking = false }
         let signed = isWithdrawal ? -money : money
-        if await planning.contribute(signed, to: goal, on: CalendarDay(madeOn), note: note, id: contributionId) {
-            dismiss()
-        } else {
-            error = planning.error
+        // D5: la ficha sale de lo escrito, mientras la hoja se cierra, y llega a la meta.
+        let saved = await flight.still {
+            // Guardada, se cierra aunque no se encuentre después: entonces no hay «Deshacer».
+            let item = GoalContribution(id: contributionId, householdId: goal.householdId, goalId: goal.id, amount: signed,
+                                        madeOn: CalendarDay(madeOn), note: note)
+            guard await planning.contribute(item, to: goal, undo: undo) else {
+                return false
+            }
+            await flight.close(showing: $isDone, trip: .toGoal(signed, goal: goal.id), undo: undo, dismiss: { dismiss() })
+            return true
         }
+        if !saved { error = planning.error }
     }
 }

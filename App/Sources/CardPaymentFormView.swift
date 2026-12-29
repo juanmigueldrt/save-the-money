@@ -8,12 +8,15 @@ struct CardPaymentFormView: View {
 
     @Environment(CreditCardModel.self) private var cards
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var day = Date()
     @State private var from: UUID?
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
     /// Uno por formulario: si «Apuntar» se repite tras un fallo de red, el pago no se guarda dos veces.
     @State private var transferId = UUID()
 
@@ -38,12 +41,13 @@ struct CardPaymentFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Pago de \(account.name)")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Apuntar") { Task { await save() } }.disabled(isWorking || from == nil)
+                    SaveButton(title: String(localized: "Apuntar"), isWorking: isWorking, isDone: isDone) { Task { await save() } }
+                        .disabled(from == nil)
                 }
             }
         }
@@ -66,9 +70,15 @@ struct CardPaymentFormView: View {
         }
         isWorking = true
         defer { isWorking = false }
-        let paid = await finance.transfer(id: transferId, from: source, to: account, amount: money, on: CalendarDay(day),
-                                          description: "Pago de \(account.name)", toDescription: "Pago de la tarjeta")
-        guard paid else { error = finance.error; return }
-        dismiss()
+        // D11: la ficha sale de la cuenta y va a lo que queda disponible en la tarjeta.
+        let paid = await flight.still {
+            guard await finance.transfer(id: transferId, from: source, to: account, amount: money, on: CalendarDay(day),
+                                         description: "Pago de \(account.name)", toDescription: "Pago de la tarjeta") else { return false }
+            let legs = finance.savedLegs
+            undo.offer(String(localized: "Pago apuntado")) { try await finance.removeSaved(legs) }
+            await flight.close(showing: $isDone, trip: .cardPayment(money, card: account.id), undo: undo, dismiss: { dismiss() })
+            return true
+        }
+        if !paid { error = finance.error }
     }
 }

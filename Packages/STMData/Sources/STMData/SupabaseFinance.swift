@@ -7,7 +7,7 @@ import Supabase
 extension SupabaseBackend: FinanceService {
     private static let accountColumns = "id,household_id,name,kind,currency,opening_balance_minor,owner_id,archived_at,is_default,include_in_net_worth,created_at,updated_at"
     private static let categoryColumns = "id,household_id,name,kind,budget_group,icon,updated_at"
-    static let movementColumns = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id"
+    static let movementColumns = "id,household_id,account_id,category_id,booked_on,amount_minor,description,notes,import_hash,excluded,reviewed_at,payee,tags,updated_at,transfer_id,trade_id"
     /// Filas por petición al importar, para no mandar un CSV enorme de golpe.
     private static let importBatchSize = 500
 
@@ -343,6 +343,29 @@ extension SupabaseBackend: FinanceService {
                 .eq("id", value: movementId.uuidString)
                 .execute()
         }
+    }
+
+    public func deleteMovement(_ movementId: UUID, version: String) async throws {
+        try await deleteUnchanged("transactions", id: movementId, version: version)
+    }
+
+    /// Borra la fila `id` de `table` solo si sigue en la versión `version`, y pide las borradas. Si no vuelve ninguna, se lee:
+    /// si ya no está, está deshecho; si está, ha cambiado (docs/decisiones/deshacer.md, regla 3).
+    func deleteUnchanged(_ table: String, id: UUID, version: String) async throws {
+        let deleted: [IdRow] = try await mapped {
+            try await client.from(table)
+                .delete()
+                .eq("id", value: id.uuidString)
+                .eq("updated_at", value: version)
+                .select("id")
+                .execute()
+                .value
+        }
+        guard deleted.isEmpty else { return }
+        let left: [IdRow] = try await mapped {
+            try await client.from(table).select("id").eq("id", value: id.uuidString).execute().value
+        }
+        if !left.isEmpty { throw AppError.movementChanged }
     }
 
     /// `delete_transfer` borra las dos patas en una sola transacción, o ninguna (STM07).

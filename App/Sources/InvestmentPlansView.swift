@@ -19,7 +19,7 @@ struct InvestmentPlansView: View {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Eyebrow(String(localized: "Aportaciones automáticas"))
-                    Text(investments.monthlyPlanned.formatted())
+                    AmountText(investments.monthlyPlanned)
                         .titleFont(.largeTitle)
                         .foregroundStyle(Palette.label)
                     Text(summary(counts))
@@ -73,7 +73,7 @@ struct InvestmentPlansView: View {
 
     private func calendarCard(month: MonthKey, charges: [PlanCharge]) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(month.title)
+            WholeWordsText(month.title)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if charges.isEmpty {
@@ -102,8 +102,8 @@ struct InvestmentPlansView: View {
                             .font(Typography.footnote)
                             .foregroundStyle(Palette.labelSecondary)
                             .lineLimit(1)
-                        Text(charge.plan.amount.formatted())
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(charge.plan.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                             .fixedSize()
                     }
@@ -120,6 +120,7 @@ struct PlanCard: View {
     let plan: InvestmentPlan
     let edit: () -> Void
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
 
@@ -141,7 +142,7 @@ struct PlanCard: View {
                 }
                 Spacer()
                 Toggle("Activo", isOn: Binding(get: { !plan.isPaused },
-                                               set: { on in Task { await investments.setPaused(!on, plan) } }))
+                                               set: { on in Task { if await investments.setPaused(!on, plan) { undo.forget() } } }))
                     .labelsHidden()
             }
             Grid(alignment: .leading, horizontalSpacing: Spacing.s16, verticalSpacing: Spacing.s12) {

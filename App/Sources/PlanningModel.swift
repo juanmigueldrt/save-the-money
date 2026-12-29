@@ -203,12 +203,23 @@ final class PlanningModel: ServerModel {
 
     /// Crea el movimiento del cargo. Devuelve false si falla (el error queda en `error`).
     @discardableResult
-    func confirm(_ item: PendingCharge, with draft: MovementDraft, finance: FinanceModel) async -> Bool {
-        await perform {
+    func confirm(_ item: PendingCharge, with draft: MovementDraft, finance: FinanceModel, undo: UndoCenter? = nil) async -> Bool {
+        var movement: Movement?
+        let ok = await perform {
             // Ya estaba pagado en otro día: al acabar el cambio, este cargo queda pagado con aquel movimiento.
             if try await finishPendingMove(item.series.id), charges.contains(where: { $0.id == item.id && $0.status == .confirmed }) { return }
-            _ = try await confirm(item.charge.id, with: draft, finance: finance)
+            movement = try await confirm(item.charge.id, with: draft, finance: finance)
         }
+        // Como en Android: «Deshacer» de lo que ha pagado este guardado; si lo pagó otro, no hay nada que deshacer.
+        if ok, let undo {
+            if let movement {
+                offer(PaidCharge(chargeId: item.charge.id, movement: movement), name: item.series.trimmedName,
+                      isIncome: item.series.kind == .income, finance: finance, undo: undo)
+            } else {
+                undo.forget()
+            }
+        }
+        return ok
     }
 
     private func confirm(_ chargeId: UUID, with draft: MovementDraft, finance: FinanceModel) async throws -> Movement {
@@ -591,6 +602,65 @@ final class PlanningModel: ServerModel {
             await save(done)
         }
         return ok
+    }
+
+    /// «Deshacer» de una aportación recién apuntada: se borra y, si la marca de conseguida la puso ese guardado y sin ella ya no
+    /// llega, se quita sobre la meta recién leída (docs/decisiones/deshacer.md). Una que ya no está cuenta como deshecha.
+    func undoContribution(_ contribution: GoalContribution, mark: Date?) async throws {
+        try await goalService.deleteContribution(contribution.id)
+        markChanged(\.contributions)
+        contributions.removeAll { $0.id == contribution.id }
+        guard let mark else { return }
+        try await reloadGoals()
+        guard var goal = goals.first(where: { $0.id == contribution.goalId }), goal.completedAt == mark,
+              !progress(of: goal).isReached else { return }
+        goal.completedAt = nil
+        let saved: Goal
+        do {
+            saved = try await goalService.updateGoal(goal)
+        } catch AppError.movementChanged {
+            // La aportación ya se ha borrado: lo que no se ha podido es quitar la marca, porque la meta ha cambiado.
+            try? await reloadGoals()
+            throw UndoPartial()
+        }
+        markChanged(\.goals)
+        if let index = goals.firstIndex(where: { $0.id == saved.id }) { goals[index] = saved }
+    }
+
+    func goal(_ id: UUID) -> Goal? { goals.first { $0.id == id } }
+
+    /// `save` que devuelve lo guardado, para «Deshacer» al archivar. Nil si falla.
+    func saved(_ goal: Goal) async -> Goal? { await save(goal) ? self.goal(goal.id) : nil }
+    func saved(_ item: RecurringSeries) async -> RecurringSeries? { await save(item) ? series.first { $0.id == item.id } : nil }
+
+    // MARK: «Deshacer» de una compra que se repite (docs/decisiones/deshacer.md)
+
+    /// Los cargos ya cerrados (pagados o saltados) del pago fijo `seriesId`, con su movimiento.
+    func settledCharges(_ seriesId: UUID) -> [UUID: UUID?] {
+        Dictionary(uniqueKeysWithValues: charges.filter { $0.seriesId == seriesId && !$0.isPending }.map { ($0.id, $0.transactionId) })
+    }
+
+    /// Falla si `saved` ha cambiado desde que se guardó, o si después se ha pagado o saltado alguno de sus cargos. `settled`, los
+    /// que ya estaban cerrados al guardar: los emparejó la propia app y no son un cambio.
+    func requireUnchanged(_ saved: RecurringSeries, settled: [UUID: UUID?]) async throws {
+        let turn = nextTurn()
+        store(try await recurringService.recurringSeries(in: household.id), in: \.series, turn: turn)
+        try await readCharges()
+        let now = series.first { $0.id == saved.id }
+        if UndoStep.created(saved: saved.updatedAt, exists: now != nil, now: now?.updatedAt) == .changed { throw AppError.movementChanged }
+        if settledCharges(saved.id).contains(where: { id, movement in settled[id] != .some(movement) }) { throw AppError.movementChanged }
+    }
+
+    /// Quita el pago fijo recién creado, con sus cargos. Si ya no está, está hecho.
+    func undo(_ saved: RecurringSeries) async throws {
+        guard let version = saved.updatedAt else { throw AppError.movementChanged }
+        try await recurringService.deleteRecurring(saved.id, version: version)
+        moving[saved.id] = nil
+        markChanged(\.series)
+        markChanged(\.charges)
+        series.removeAll { $0.id == saved.id }
+        charges.removeAll { $0.seriesId == saved.id }
+        await reschedule()
     }
 
     @discardableResult

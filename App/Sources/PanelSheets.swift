@@ -29,13 +29,17 @@ struct PanelSheet<Content: View, Footer: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
         }
         .foregroundStyle(Palette.texto)
-        .background(Palette.superficie)
+        // Con cristal, los grises de dentro pasan a `rellenoFuerte` (CRISTAL.md).
+        .environment(\.strongFill, Cristal.isOn)
+        // Liquid Glass del sistema con tinte `liquidoFuerte`; macizo, `superficie`.
+        .background(Cristal.isOn ? Palette.liquidoFuerte : Palette.superficie)
         #if os(macOS)
         .frame(width: 420, height: min(600, height))
         #else
         .presentationDetents([.height(height), .large])
         .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.tarjeta)
+        // Con cristal, el radio y la separación de los bordes los pone el sistema.
+        .presentationCornerRadius(Cristal.isOn ? nil : Radius.tarjeta)
         #endif
     }
 
@@ -44,12 +48,12 @@ struct PanelSheet<Content: View, Footer: View>: View {
     private var header: some View {
         HStack(spacing: Spacing.s12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
+                WholeWordsText(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
                 if let detail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
             }
             Spacer(minLength: 0)
             Button("Cerrar", systemImage: "xmark") { dismiss() }
-                .buttonStyle(CircleButtonStyle(fill: Palette.relleno))
+                .buttonStyle(CircleButtonStyle(fill: Palette.relleno(strong: Cristal.isOn)))
                 .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, Spacing.s16)
@@ -109,7 +113,7 @@ struct WidgetSheet: View {
                     .fill(isChosen ? Palette.texto : Palette.bordeControl)
                     .frame(width: size.columns == 1 ? 20 : 44, height: size.rows == 1 ? 20 : 44)
                     .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(Palette.relleno, in: shape)
+                    .background(ControlFill(), in: shape)
                     .overlay { if isChosen { shape.strokeBorder(Palette.texto, lineWidth: 2) } }
                 Text(size.label + (isChosen ? " ✓" : "")).textStyle(isChosen ? .detalleFuerte : .detalle)
             }
@@ -268,7 +272,7 @@ struct WidgetCatalog: View {
             }
             .padding(.horizontal, Spacing.s16)
             .frame(minHeight: CircleButtonStyle.side)
-            .background(Palette.relleno, in: Capsule())
+            .background(ControlFill(), in: Capsule())
             ForEach(found, id: \.self) { kind in row(kind) }
             if found.isEmpty {
                 Text("Ningún widget se llama así.").textStyle(.cuerpo).foregroundStyle(Palette.texto2).padding(.vertical, Spacing.s12)

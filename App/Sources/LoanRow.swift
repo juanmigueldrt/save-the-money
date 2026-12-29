@@ -58,7 +58,11 @@ struct LoanRow: View {
     }
 
     private var overdueButtons: some View {
+        #if os(macOS)
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
+        #else
+        let layout = AnyLayout(ButtonPairLayout())
+        #endif
         return layout {
             Button { actions.toggle(loan) } label: { wide(loan.settleTitle) }
                 .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: CircleButtonStyle.side))
@@ -67,6 +71,8 @@ struct LoanRow: View {
         }
         #if os(macOS)
         .padding(.leading, Self.avatarSide + Spacing.s12)
+        #else
+        .environment(\.fillsPairHeight, true)
         #endif
     }
 
@@ -75,7 +81,7 @@ struct LoanRow: View {
         #if os(macOS)
         Text(title).lineLimit(1)
         #else
-        Text(title).frame(maxWidth: .infinity)
+        WholeWordsText(title).frame(maxWidth: .infinity)
         #endif
     }
 
@@ -118,7 +124,7 @@ struct LoanRow: View {
     /// Lo devuelto ya no entra ni sale: va sin signo ni color.
     @ViewBuilder private var amount: some View {
         if loan.isSettled {
-            Text(loan.amount.formatted()).textStyle(.cuerpoFuerte).lineLimit(1)
+            AmountText(loan.amount).textStyle(.cuerpoFuerte).lineLimit(1)
         } else {
             SignedAmount(amount: loan.signedAmount, tone: .normal)
         }

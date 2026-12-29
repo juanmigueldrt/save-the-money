@@ -5,9 +5,15 @@ import STMUI
 /// Pagos: el calendario por mes o por semana, lo que queda por pagar y el desglose de un día (docs/decisiones/pagos.md).
 struct PaymentsView: View {
     private enum Span: CaseIterable {
-        case month, week
+        case month, week, upcoming
 
-        var title: String { self == .month ? String(localized: "Mes") : String(localized: "Semana") }
+        var title: String {
+            switch self {
+            case .month: String(localized: "Mes")
+            case .week: String(localized: "Semana")
+            case .upcoming: String(localized: "Próximos")
+            }
+        }
     }
 
     private enum Sheet: Identifiable, Hashable {
@@ -18,18 +24,12 @@ struct PaymentsView: View {
         var id: Self { self }
     }
 
-    private enum Notice {
-        case marked(PaidMark)
-        /// Con el pago que no se ha podido deshacer, si era eso.
-        case failed(String, PaidMark? = nil)
-    }
-
     @Environment(PlanningModel.self) private var planning
+    @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
     @Environment(CreditCardModel.self) private var cards
     @Environment(InvestmentModel.self) private var investments
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.undoManager) private var undoManager
+    @Environment(UndoCenter.self) private var undo
     @State private var span = Span.month
     /// Un día del mes o la semana que se ve; nil, hoy.
     @State private var anchor: CalendarDay?
@@ -40,7 +40,8 @@ struct PaymentsView: View {
     @State private var choosingAccount: ScheduledPayment?
     /// Lo que se ha marcado desde que se abrió la pantalla, para poder deshacerlo.
     @State private var marked: [PaidMark] = []
-    @State private var notice: Notice?
+    /// El último que se ha marcado y el aviso que lo dice.
+    @State private var lastMark: (mark: PaidMark, signal: UUID?)?
     /// El pago que se está guardando.
     @State private var working: String?
     @State private var isReloading = false
@@ -50,7 +51,7 @@ struct PaymentsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 #if os(iOS)
-                spanPicker
+                spanPicker()
                 #endif
                 StaleDataNotice(error: finance.loadError ?? planning.loadError, isWorking: isReloading, reload: retry)
                 content
@@ -64,7 +65,6 @@ struct PaymentsView: View {
         #endif
         .toolbar { toolbar }
         .refreshable { await reload() }
-        .overlay(alignment: .bottom) { snackbar }
         .sensoryFeedback(.success, trigger: marked.count) { $1 > $0 }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -85,11 +85,6 @@ struct PaymentsView: View {
             Text(payment.series.trimmedName)
         }
         .onChange(of: span) { touched = nil }
-        #if os(macOS)
-        // Lo registrado apunta a estos pagos: sin ellos, ⌘Z no tendría qué deshacer.
-        .onChange(of: marked.isEmpty) { if marked.isEmpty { undoManager?.removeAllActions() } }
-        .onDisappear { undoManager?.removeAllActions() }
-        #endif
     }
 
     // MARK: Cabecera
@@ -97,11 +92,14 @@ struct PaymentsView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
+            // Liquid Glass desde macOS 26: los controles seguidos comparten una pieza.
             HStack(spacing: Spacing.s8) {
-                spanPicker.frame(width: 180)
+                spanPicker(onBar: true).frame(width: 270)
                 Button { sheet = .add } label: { Label("Añadir pago", systemImage: "plus").labelStyle(.titleAndIcon) }
-                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
+                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquidoAcento))
             }
+            .cristalGroup(spacing: Spacing.s8)
         }
         .withoutGlass()
         #else
@@ -109,8 +107,12 @@ struct PaymentsView: View {
         #endif
     }
 
-    private var spanPicker: some View {
-        CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: Span.allCases, minHeight: CircleButtonStyle.side) { $0.title }
+    /// En la barra de Mac (`onBar`), con cristal, la cápsula de fuera es de cristal y sólo la elegida va maciza.
+    @ViewBuilder private func spanPicker(onBar: Bool = false) -> some View {
+        let glass = onBar && Cristal.isOn
+        let picker = CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: Span.allCases,
+                                      minHeight: CircleButtonStyle.side, fillsTrack: !glass) { $0.title }
+        if glass { picker.cristalSelector() } else { picker }
     }
 
     // MARK: Contenido
@@ -129,6 +131,28 @@ struct PaymentsView: View {
     }
 
     @ViewBuilder private var loaded: some View {
+        if span == .upcoming { upcoming } else { calendarView }
+    }
+
+    /// «Próximos»: los 14 días que vienen, en órbita y en lista.
+    private var upcoming: some View {
+        let today = planning.day
+        let orbit = PaymentOrbit(schedule: planning.schedule, calendar: PaymentCalendar(cards: cards, investments: investments), today: today)
+        let actions = PaymentActions(today: today, working: working, marked: Set(marked.map(\.id)), toggle: { toggle($0, day: nil) },
+                                     open: open, edit: { sheet = .edit($0) }, remind: remind)
+        return VStack(alignment: .leading, spacing: Spacing.s12) {
+            UpcomingPayments(orbit: orbit, actions: actions) { day in
+                span = .month
+                anchor = day
+                // Después de que `onChange(of: span)` lo borre.
+                DispatchQueue.main.async { touched = day }
+            }
+            fixedPayments
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+    }
+
+    @ViewBuilder private var calendarView: some View {
         let today = planning.day
         let shown = anchor ?? today
         let days = span == .month ? MonthKey(shown).period() : shown.startOfWeek...shown.startOfWeek.adding(days: 6)
@@ -168,7 +192,8 @@ struct PaymentsView: View {
 
     /// El que se acaba de marcar: no salta de lista mientras lo dice el aviso, para ver cómo queda hecho donde se ha tocado.
     private var recent: ScheduledPayment? {
-        if case .marked(let mark) = notice { mark.payment } else { nil }
+        guard let lastMark, lastMark.signal == undo.signal else { return nil }
+        return lastMark.mark.payment
     }
 
     private func calendar(_ days: ClosedRange<CalendarDay>, payments: Payments, others: [CalendarPayment], today: CalendarDay,
@@ -177,7 +202,7 @@ struct PaymentsView: View {
         let otherDays = Set(others.map(\.day))
         return VStack(spacing: Spacing.s4) {
             HStack(spacing: Spacing.s8) {
-                Text(verbatim: isMonth ? "\(month.shortName.capitalized) \(month.year)" : days.lowerBound.weekTitle)
+                WholeWordsText(isMonth ? "\(month.shortName.capitalized) \(month.year)" : days.lowerBound.weekTitle)
                     .textStyle(.encabezado)
                     .accessibilityAddTraits([.isHeader, .updatesFrequently])
                 Spacer(minLength: 0)
@@ -195,7 +220,7 @@ struct PaymentsView: View {
                 HStack(spacing: Spacing.s8) {
                     Text("Por pagar").textStyle(.detalle).foregroundStyle(Palette.sobreContraste2)
                     Spacer(minLength: 0)
-                    SignedAmount(amount: payments.openTotal, tone: .contrast)
+                    SignedAmount(amount: payments.openTotal, tone: .contrast).rollingNumber(payments.openTotal).moneySpot(MoneyKeys.toPay)
                 }
                 .padding(.horizontal, Spacing.s12)
                 .padding(.vertical, Spacing.s8)
@@ -228,18 +253,6 @@ struct PaymentsView: View {
         CardMessage(context: CardContext(size: .large, tone: .normal, isFree: false), kind: .payments, text: text, detail: detail, action: action,
                     isError: isError, perform: perform)
             .frame(maxWidth: 560)
-    }
-
-    @ViewBuilder private var snackbar: some View {
-        switch notice {
-        case .marked(let mark):
-            Snackbar(text: mark.isIncome ? String(localized: "Marcado como cobrado: \(mark.name)") : String(localized: "Marcado como pagado: \(mark.name)"),
-                     undo: { undo(mark) }, close: { setNotice(nil) })
-                .id(mark.id)
-        case .failed(let text, let mark):
-            Snackbar(text: text, isError: true, undo: mark.map { mark in { undo(mark) } }, close: { setNotice(nil) })
-        case nil: EmptyView()
-        }
     }
 
     // MARK: Moverse
@@ -279,7 +292,7 @@ struct PaymentsView: View {
         // Por semana, el día abierto no cambia al dejar de estar pendiente.
         if span == .week { touched = day }
         if payment.status == .paid {
-            if let mark = marked.first(where: { $0.id == payment.id }) { undo(mark) }
+            if let mark = marked.first(where: { $0.id == payment.id }) { unmark(mark) }
             return
         }
         let accounts = finance.activeAccounts
@@ -294,51 +307,39 @@ struct PaymentsView: View {
 
     private func pay(_ payment: ScheduledPayment, from accountId: UUID) {
         work(on: payment.id) {
-            guard let paid = await planning.markPaid(payment, from: accountId, finance: finance) else { return fail() }
+            // D12: la ficha sale de «Por pagar» y espera sobre «Pagado» hasta que está guardado; si falla, vuelve.
+            guard let paid = await flight.carry(.bill(payment.amount), ok: { $0 != nil }, {
+                await planning.pay(payment, from: accountId, finance: finance, undo: undo)
+            }) else { return fail() }
+            // Con «Deshacer», la ficha hace el viaje al revés.
+            undo.trip = .bill(payment.amount)
             let mark = PaidMark(payment, paid)
             // El mismo pago, si se había marcado antes: ese movimiento ya no está.
-            marked.filter { $0.id == mark.id }.forEach(forget)
+            marked.removeAll { $0.id == mark.id }
             marked.append(mark)
-            setNotice(.marked(mark))
-            registerUndo(mark)
+            lastMark = (mark, undo.signal)
         }
     }
 
-    /// ⌘Z. Solo vale una vez: si falla, hay que volver a apuntarlo.
-    private func registerUndo(_ mark: PaidMark) {
-        #if os(macOS)
-        undoManager?.removeAllActions(withTarget: mark)
-        undoManager?.registerUndo(withTarget: mark) { mark in MainActor.assumeIsolated { undo(mark) } }
-        undoManager?.setActionName(mark.isIncome ? String(localized: "Marcar como cobrado") : String(localized: "Marcar como pagado"))
-        #endif
-    }
-
-    private func undo(_ mark: PaidMark) {
+    /// Desmarcar a mano uno marcado aquí. Es otra escritura: el aviso de antes ya no es de lo último.
+    private func unmark(_ mark: PaidMark) {
         guard working == nil else { return }
         work(on: mark.id) {
-            // Si vuelve a fallar, el aviso sale otra vez entero.
-            setNotice(nil)
-            guard await planning.undoPaid(mark.paid, finance: finance) else {
-                guard planning.canUndo(mark.paid) else {
-                    forget(mark)
-                    return fail()
-                }
-                registerUndo(mark)
-                return fail(undoing: mark)
+            guard await flight.carry(MoneyTrip.bill(mark.payment.amount).reversed(), ok: { $0 }, {
+                await planning.undoPaid(mark.paid, finance: finance)
+            }) else {
+                if !planning.canUndo(mark.paid) { marked.removeAll { $0 === mark } }
+                return fail()
             }
-            forget(mark)
+            marked.removeAll { $0 === mark }
+            undo.forget()
         }
-    }
-
-    private func forget(_ mark: PaidMark) {
-        undoManager?.removeAllActions(withTarget: mark)
-        marked.removeAll { $0 === mark }
     }
 
     private func remind(_ series: RecurringSeries, _ days: Int?) {
         var changed = series
         changed.remindDaysBefore = days
-        work(on: series.id.uuidString) { if !(await planning.save(changed)) { fail() } }
+        work(on: series.id.uuidString) { if await planning.save(changed) { undo.forget() } else { fail() } }
     }
 
     private func work(on id: String, _ operation: @escaping () async -> Void) {
@@ -350,9 +351,8 @@ struct PaymentsView: View {
         }
     }
 
-    private func fail(undoing mark: PaidMark? = nil) { setNotice(planning.error.map { .failed($0, mark) }) }
-
-    private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
+    /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
+    private func fail() { if let error = planning.error { undo.failed(error) } }
 
     private func retry() {
         Task {
@@ -370,7 +370,7 @@ struct PaymentsView: View {
     }
 }
 
-/// Un pago marcado en esta pantalla. Es una clase porque es a quien apunta el «Deshacer» de Mac.
+/// Un pago marcado en esta pantalla: se puede desmarcar tocándolo.
 final class PaidMark {
     let payment: ScheduledPayment
     let paid: PaidCharge

@@ -139,7 +139,7 @@ rutas bajo `/repo`, por eso CI y el comando de arriba montan el repo en esa ruta
 
 ## Fuentes
 
-Android usa Figtree en los textos y Outfit en las cifras (las dos con licencia SIL OFL 1.1),
-siempre con cifras tabulares; sus licencias están en `android/app/src/main/assets/licencias`.
-iPhone y Mac siguen con Inter hasta ORC-493: va incluida en `Packages/STMUI/Sources/STMUI/Fonts`,
-con el texto de la licencia al lado, y sigue Dynamic Type. Detalle en [docs/design.md](docs/design.md).
+Las dos apps usan Figtree en los textos y Outfit en las cifras (las dos con licencia SIL OFL 1.1),
+siempre con cifras tabulares. En iPhone y Mac van incluidas en `Packages/STMUI/Sources/STMUI/Fonts`,
+con el texto de cada licencia al lado, y siguen Dynamic Type. En Android, las licencias están en
+`android/app/src/main/assets/licencias`. Detalle en [docs/design.md](docs/design.md).

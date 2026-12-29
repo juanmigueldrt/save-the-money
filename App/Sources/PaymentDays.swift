@@ -71,7 +71,7 @@ private struct DayCircle: View {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.sobreLima)
             } else {
                 Text(verbatim: "\(day.day)" + (mark == .overdue && !isSelected ? "!" : ""))
-                    .textStyle(isSelected || isToday || mark == .due || mark == .overdue ? .detalleFuerte : .detalle)
+                    .numberStyle(isSelected || isToday || mark == .due || mark == .overdue ? .detalleFuerte : .detalle)
                     .foregroundStyle(text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

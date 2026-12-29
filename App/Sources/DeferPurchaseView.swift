@@ -6,6 +6,7 @@ import STMUI
 struct DeferPurchaseView: View {
     let account: Account
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(CreditCardModel.self) private var cards
     @Environment(\.dismiss) private var dismiss
     @State private var movementId: UUID?
@@ -47,7 +48,7 @@ struct DeferPurchaseView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Aplazar una compra")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -63,6 +64,11 @@ struct DeferPurchaseView: View {
         guard !isWorking, let movement = candidates.first(where: { $0.id == movementId }) else { return }
         isWorking = true
         defer { isWorking = false }
-        if await cards.deferPurchase(movement, months: months, in: account) { dismiss() } else { error = cards.error }
+        if await cards.deferPurchase(movement, months: months, in: account) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = cards.error
+        }
     }
 }

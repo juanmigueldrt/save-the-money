@@ -31,7 +31,7 @@ struct MoreView: View {
 
     private var header: some View {
         HStack(spacing: Spacing.s8) {
-            Text(AppSection.more.title).textStyle(.titulo).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText(AppSection.more.title).textStyle(.titulo).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.s8)
             NavigationLink { screen(for: .settings) } label: { Label(AppSection.settings.title, systemImage: AppSection.settings.systemImage) }
                 .buttonStyle(CircleButtonStyle())
@@ -110,6 +110,23 @@ struct SettingsView: View {
     @State private var isExporting = false
     @State private var exportError: String?
     @State private var resetting = false
+    @State private var choosingColors = false
+
+    /// La pareja de colores: en iPhone abre «Colores»; en Mac, su hoja.
+    @ViewBuilder private var colorsRow: some View {
+        let label = LabeledContent {
+            Text(verbatim: "\(session.colors.pair.title) · \(session.colors.pair.detail)")
+        } label: {
+            Text("Colores")
+        }
+        #if os(iOS)
+        NavigationLink { ColorsView() } label: { label }
+        #else
+        Button { choosingColors = true } label: { HStack { label; Image(systemName: "chevron.right").accessibilityHidden(true) } }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $choosingColors) { ColorsView(isSheet: true).environment(session).frame(width: 520) }
+        #endif
+    }
 
     var body: some View {
         List {
@@ -119,6 +136,7 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 ErrorText(message: themeError)
+                colorsRow
             } header: {
                 Text("Apariencia")
             } footer: {

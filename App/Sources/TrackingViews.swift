@@ -20,7 +20,7 @@ struct NetWorthView: View {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 VStack(alignment: .leading, spacing: Spacing.s16) {
                     Eyebrow(String(localized: "Patrimonio neto"))
-                    Text(now.net.formatted())
+                    AmountText(now.net)
                         .titleFont(.largeTitle)
                         .foregroundStyle(now.net.isNegative ? Palette.negativeText : Palette.label)
                         .contentTransition(.numericText())
@@ -37,7 +37,7 @@ struct NetWorthView: View {
                 .card()
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Evolución")
+                    WholeWordsText("Evolución")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     CapsuleSegmented(String(localized: "Tramo"), selection: $range, options: NetWorthRange.allCases) { $0.title }
@@ -106,13 +106,14 @@ struct NetWorthView: View {
     /// "A final de año: 12.400 €", con la línea discontinua de la predicción.
     private func projectionCard(_ projection: NetWorthProjection) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("A final de año")
-                    .titleFont(.title2)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Text(projection.endOfYear.formatted())
-                    .font(Typography.headline)
+            BesideOrBelow {
+                HStack(alignment: .firstTextBaseline) {
+                    WholeWordsText("A final de año")
+                        .titleFont(.title2)
+                        .foregroundStyle(Palette.label)
+                }
+                AmountText(projection.endOfYear)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(projection.endOfYear.isNegative ? Palette.negativeText : Palette.label)
             }
             Chart(projection.points) { point in
@@ -144,8 +145,8 @@ struct NetWorthView: View {
             Text(title)
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
-            Text(amount.formatted())
-                .font(Typography.headline)
+            AmountText(amount)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(Palette.label)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

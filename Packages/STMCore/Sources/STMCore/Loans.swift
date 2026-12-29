@@ -147,6 +147,9 @@ public protocol LoanService: Sendable {
     func updateLoan(_ loan: Loan) async throws -> Loan
     /// Repetirlo no falla.
     func deleteLoan(_ loanId: UUID) async throws
+    /// «Deshacer» de un préstamo recién apuntado: lo borra solo si sigue en la versión `version`. Si ya no está, no hace nada;
+    /// si se ha dado por devuelto o se ha editado, no borra nada y falla con `AppError.movementChanged`.
+    func deleteLoan(_ loanId: UUID, version: String) async throws
 }
 
 public enum LoanReminders {

@@ -13,6 +13,7 @@ struct AmountField: View {
     let showsKeysBelow: Bool
 
     @FocusState private var focused: Bool
+    @Environment(\.textStyle) private var style
 
     init(_ title: String, text: Binding<String>, prompt: Text? = nil, showsKeysBelow: Bool = false) {
         self.title = title
@@ -28,6 +29,8 @@ struct AmountField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
             TextField(title, text: $text, prompt: prompt)
+                // Mientras se escribe, Outfit en un solo peso, el del estilo (ORC-530).
+                .font(style.numbers)
                 .decimalInput()
                 .accessibilityLabel(title)
                 .focused($focused)

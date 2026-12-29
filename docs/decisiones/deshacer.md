@@ -37,15 +37,23 @@ El orden importa: si se corta, tiene que sobrar algo a la vista y no faltar algo
 
 - **Pago fijo emparejado solo.** Al recargar, un gasto recién apuntado puede dar por pagado un cargo pendiente ([pagos.md](pagos.md)). Al borrar el movimiento, el servidor devuelve ese cargo a «por pagar» en la misma transacción (ORC-490), y la app vuelve a leer los cargos.
 - **Mientras se ve un aviso con «Deshacer» de un pago devuelto o de un movimiento borrado,** la app no empareja sola ni ese cargo ni ese movimiento: «Deshacer» chocaría con lo que acaba de hacer.
-- **Compra que se repite.** Si se confirmó o se saltó uno de sus cargos después de guardar, ha cambiado y no se deshace. Los que la propia app emparejó al guardar no cuentan: su movimiento ya existía y se queda.
+- **Compra que se repite.** Si se confirmó o se saltó uno de sus cargos después de guardar, ha cambiado y no se deshace. Los que la propia app emparejó al guardar no cuentan: su movimiento ya existía y se queda. Por eso, antes de apuntar cuáles están cerrados, la app crea y empareja sus cargos, como al recargar: con una fecha pasada, si no, diría que ha cambiado sin que nadie tocara nada.
 - **Meta conseguida.** La marca se quita sobre la versión recién leída, para no pisar otros cambios de la meta, y solo si es la misma fecha que puso ese guardado. Si otra aportación mantiene el objetivo cumplido, se queda.
-- **Venta posterior.** Si se quiere deshacer una compra y ya hay una venta que la necesita, el servidor lo impide (`STM03`). No se borra tampoco su movimiento, y sale el aviso que ya existe para ese caso.
+- **Venta posterior.** Si se quiere deshacer una compra y ya hay una venta que la necesita, el servidor lo impide (`STM03`). No se borra tampoco su movimiento, y sale el aviso que ya existe para ese caso, sin «Reintentar»: repetirlo no lo arregla. Igual si lo dice la comprobación de la app antes de borrar.
 - **Plan mensual de una compra.** Si el plan ha cambiado, no se deshace nada, tampoco la compra. Si cambia a mitad, con la operación ya quitada, el plan se queda como está y se sigue con el movimiento.
 - **Deshacer a medias.** Si ya se ha quitado una parte y lo demás cambia entre la lectura y el borrado, el aviso dice «Se ha deshecho solo una parte: algo ha cambiado desde entonces.», sin «Reintentar».
+- **Un solo aviso.** Toda escritura deja su «Deshacer» o quita el de antes, también las que no se deshacen (editar, saltar un pago, importar). Si se guarda pero después no se encuentra lo guardado, el formulario se cierra como guardado y no hay «Deshacer». En Mac, ⌘Z hace lo mismo que el botón del aviso. Los ajustes del hogar y del perfil no cuentan, como en Android.
+- **Un guardado que falla no sustituye a nada.** Su error se ve en el sitio del aviso, sin quitar lo de antes; al cerrarse, vuelve el aviso de antes con su tiempo entero y ⌘Z sigue siendo suyo. El aviso del movimiento borrado espera mientras tanto. Lo que sí limpia el aviso es que falle el propio «Deshacer».
+- **Meta a medias.** Si la aportación ya se ha borrado y al quitar la marca de conseguida la meta ha cambiado, se ha deshecho solo una parte, con ese aviso.
+- **Sin cifras en el texto.** El aviso no lleva importes (por ejemplo, «Aporte borrado»): con los importes ocultos se leería en el aviso y, en Mac, en el menú Edición.
 - **Compra a plazos o que se repite en Android.** Si el gasto se guarda y el aplazado o el pago fijo no, el «Deshacer» es del gasto, que sustituye al de antes, y el formulario dice qué falta. Si solo se perdió la respuesta, se sigue como si hubiera salido y «Deshacer» quita las dos cosas.
 - **El dinero no vuelve a ninguna cuenta** en metas, juntas y préstamos: no salió de ninguna.
 - **Aportaciones y aportes no se cambian,** solo se apuntan o se borran. En las juntas ni siquiera tienen versión: basta con el id.
 - **Archivar no borra nada,** así que deshacerlo solo toca `archived_at`. Si otro dispositivo ya lo recuperó, está deshecho.
+
+### Diferencias con Android que se quedan
+
+- **La ficha de una compra o venta en otra moneda.** En iPhone y Mac viaja con su moneda; en Android no viaja (`trasladoDeOperacion`), porque la ficha va en euros.
 
 ## Lo que no tiene «Deshacer»
 

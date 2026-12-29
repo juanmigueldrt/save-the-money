@@ -9,6 +9,7 @@ import STMUI
 struct PendingChargesCard: View {
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @State private var confirming: PendingCharge?
 
     var body: some View {
@@ -16,7 +17,7 @@ struct PendingChargesCard: View {
         if !pending.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 VStack(alignment: .leading, spacing: Spacing.s4) {
-                    Text("Pendientes de confirmar")
+                    WholeWordsText("Pendientes de confirmar")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     Text("Aún no cuentan en tus saldos ni en el presupuesto.")
@@ -27,7 +28,7 @@ struct PendingChargesCard: View {
                     PendingChargeRow(item: item, accountName: item.series.accountId.flatMap { finance.account($0)?.name }) {
                         confirming = item
                     } onSkip: {
-                        Task { await planning.skip(item) }
+                        Task { if await planning.skip(item) { undo.forget() } }
                     }
                 }
                 if pending.count > 5 {
@@ -52,22 +53,23 @@ struct PendingChargeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(item.series.trimmedName, systemImage: item.series.kind.systemImage)
-                    .font(Typography.subheadlineEmphasis)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Text(item.charge.amount.formatted())
-                    .font(Typography.subheadlineEmphasis)
+            BesideOrBelow {
+                HStack(alignment: .firstTextBaseline) {
+                    Label { WholeWordsText(item.series.trimmedName) } icon: { Image(systemName: item.series.kind.systemImage) }
+                        .font(Typography.subheadlineEmphasis)
+                        .foregroundStyle(Palette.label)
+                }
+                AmountText(item.charge.amount)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(item.charge.amount.isNegative ? Palette.label : Palette.positiveText)
             }
             Text([item.charge.dueOn.shortText, accountName].compactMap { $0 }.joined(separator: " · "))
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)
-            HStack(spacing: Spacing.s8) {
-                Button("Confirmar", action: onConfirm)
+            ButtonPair {
+                Button(action: onConfirm) { WholeWordsText("Confirmar") }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("No se ha cobrado", action: onSkip)
+                Button(action: onSkip) { WholeWordsText("No se ha cobrado") }
                     .buttonStyle(SecondaryButtonStyle())
             }
         }
@@ -81,6 +83,7 @@ struct ConfirmChargeView: View {
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var day = Date()
@@ -114,7 +117,7 @@ struct ConfirmChargeView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(item.series.trimmedName)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -148,7 +151,7 @@ struct ConfirmChargeView: View {
                                   amount: signed, description: item.series.trimmedName)
         isWorking = true
         defer { isWorking = false }
-        if await planning.confirm(item, with: draft, finance: finance) {
+        if await planning.confirm(item, with: draft, finance: finance, undo: undo) {
             await finance.load()
             dismiss()
         } else {
@@ -171,7 +174,7 @@ struct WeeklySummaryCard: View {
         } label: {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 Eyebrow(String(localized: "La semana pasada · \(summary.title)"))
-                Text(summary.week.spent.formatted())
+                AmountText(summary.week.spent)
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
                 Text(WeeklySummaryView.changeText(summary))
@@ -199,7 +202,7 @@ struct WeeklySummaryView: View {
 
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Eyebrow(summary.title)
-                    Text(summary.week.spent.formatted())
+                    AmountText(summary.week.spent)
                         .titleFont(.largeTitle)
                         .foregroundStyle(Palette.label)
                     Text(Self.changeText(summary))
@@ -213,26 +216,27 @@ struct WeeklySummaryView: View {
                 .card()
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Gastos más grandes")
+                    WholeWordsText("Gastos más grandes")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     if summary.biggest.isEmpty {
                         EmptyHint(text: String(localized: "No hay gastos esta semana."))
                     }
                     ForEach(summary.biggest) { movement in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(movement.description)
-                                    .font(Typography.subheadlineEmphasis)
-                                    .foregroundStyle(Palette.label)
-                                    .lineLimit(1)
-                                Text("\(movement.bookedOn.weekdayName.capitalized), \(movement.bookedOn.shortText)")
-                                    .font(Typography.footnote)
-                                    .foregroundStyle(Palette.labelSecondary)
+                        BesideOrBelow {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(movement.description)
+                                        .font(Typography.subheadlineEmphasis)
+                                        .foregroundStyle(Palette.label)
+                                        .lineLimit(1)
+                                    Text("\(movement.bookedOn.weekdayName.capitalized), \(movement.bookedOn.shortText)")
+                                        .font(Typography.footnote)
+                                        .foregroundStyle(Palette.labelSecondary)
+                                }
                             }
-                            Spacer()
-                            Text(Money(minor: -movement.amount.minor).formatted())
-                                .font(Typography.subheadlineEmphasis)
+                            AmountText(Money(minor: -movement.amount.minor))
+                                .textStyle(.cuerpoFuerte)
                                 .foregroundStyle(Palette.label)
                         }
                         .accessibilityElement(children: .combine)
@@ -243,18 +247,19 @@ struct WeeklySummaryView: View {
 
                 if !summary.topCategories.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("En qué se fue")
+                        WholeWordsText("En qué se fue")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         ForEach(summary.topCategories) { row in
                             VStack(alignment: .leading, spacing: Spacing.s4) {
-                                HStack {
-                                    Label(row.title, systemImage: row.icon ?? "tag")
-                                        .font(Typography.subheadline)
-                                        .foregroundStyle(Palette.label)
-                                    Spacer()
-                                    Text(row.amount.formatted())
-                                        .font(Typography.subheadlineEmphasis)
+                                BesideOrBelow {
+                                    HStack {
+                                        Label { WholeWordsText(row.title) } icon: { Image(systemName: row.icon ?? "tag") }
+                                            .font(Typography.subheadline)
+                                            .foregroundStyle(Palette.label)
+                                    }
+                                    AmountText(row.amount)
+                                        .textStyle(.cuerpoFuerte)
                                         .foregroundStyle(Palette.label)
                                 }
                                 ProgressBar(fraction: row.share)
@@ -267,7 +272,7 @@ struct WeeklySummaryView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Spacing.s16) {
-                    Text("Día a día")
+                    WholeWordsText("Día a día")
                         .titleFont(.title2)
                         .foregroundStyle(Palette.label)
                     SpendingHeatmap(weeks: summary.heatmap)

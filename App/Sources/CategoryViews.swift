@@ -66,6 +66,7 @@ struct CategoriesView: View {
 struct CategoryFormView: View {
     let category: BudgetCategory?
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(BudgetModel.self) private var budgets
     @Environment(PlanningModel.self) private var planning
@@ -144,7 +145,7 @@ struct CategoryFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(category == nil ? "Nueva categoría" : "Editar categoría")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar esta categoría?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -172,7 +173,12 @@ struct CategoryFormView: View {
         item.icon = icon
         isWorking = true
         defer { isWorking = false }
-        if await finance.save(item) { dismiss() } else { error = finance.error }
+        if await finance.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 
     private func delete() async {
@@ -180,6 +186,11 @@ struct CategoryFormView: View {
         // Recarga también lo que usaba la categoría: el servidor lo ha dejado sin ella y con versión nueva.
         let reload = HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
                                  cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
-        if await reload.delete(category) { dismiss() } else { error = finance.error }
+        if await reload.delete(category) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 }

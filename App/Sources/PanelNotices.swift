@@ -94,6 +94,10 @@ struct Snackbar: View {
     /// No se ha podido deshacer: el botón sigue, para repetirlo.
     var isError = false
     var undo: (() -> Void)?
+    /// Lo que dice el botón de `undo`: «Deshacer» o «Reintentar».
+    var actionTitle = String(localized: "Deshacer")
+    /// No se va solo: sin conexión, o mientras se deshace.
+    var stays = false
     let close: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -103,7 +107,7 @@ struct Snackbar: View {
             Text(text).textStyle(.cuerpo).frame(maxWidth: .infinity, alignment: .leading)
             if let undo {
                 Button(action: undo) {
-                    Text("Deshacer").textStyle(.cuerpoFuerte).underline().frame(minHeight: ControlSize.hitTarget).contentShape(Rectangle())
+                    Text(actionTitle).textStyle(.cuerpoFuerte).underline().frame(minHeight: ControlSize.hitTarget).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, Spacing.s16)
@@ -122,8 +126,9 @@ struct Snackbar: View {
         .frame(maxWidth: 480)
         .padding(Spacing.s16)
         .transition(.opacity)
-        .task(id: text) {
-            AccessibilityNotification.Announcement(text).post()
+        .task(id: text) { AccessibilityNotification.Announcement(text).post() }
+        .task(id: "\(text)\(stays)") {
+            guard !stays else { return }
             try? await Task.sleep(for: Self.duration(voiceOver: voiceOver))
             if !Task.isCancelled { close() }
         }
@@ -143,7 +148,7 @@ struct EmptyPanel: View {
         VStack(spacing: Spacing.s12) {
             PanelThumbnail(cells: [.init(column: 0, row: 0, columns: 2, rows: 1), .init(column: 0, row: 1, columns: 1, rows: 1),
                                    .init(column: 1, row: 1, columns: 1, rows: 1)].map { ($0, Palette.bordeControl) }, side: 88)
-            Text("Este panel está vacío").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText("Este panel está vacío").textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Text("Añade lo que quieras ver cada día. Puedes moverlo después.").textStyle(.cuerpo).foregroundStyle(Palette.texto2)
             Button(action: add) { Label("Añadir widget", systemImage: "plus") }
                 .buttonStyle(PrimaryButtonStyle())

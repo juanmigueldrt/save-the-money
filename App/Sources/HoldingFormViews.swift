@@ -12,6 +12,7 @@ struct HoldingFormView: View {
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
     @Environment(SessionModel.self) private var session
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var symbol = ""
@@ -70,7 +71,7 @@ struct HoldingFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(holding == nil ? "Nuevo activo" : "Editar activo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar este activo?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -123,6 +124,7 @@ struct HoldingFormView: View {
         isWorking = true
         defer { isWorking = false }
         guard let saved = await investments.save(item) else { error = investments.error; return }
+        undo.forget()
         // Un precio nuevo también queda en el histórico, para el gráfico.
         if priceChanged, priceValue > 0 {
             await investments.recordPrice(priceValue, on: CalendarDay(), for: saved)
@@ -131,14 +133,21 @@ struct HoldingFormView: View {
     }
 
     private func toggleArchive() async {
-        guard var item = holding else { return }
-        item.archivedAt = item.isArchived ? nil : Date()
-        if await investments.save(item) != nil { dismiss() } else { error = investments.error }
+        guard let holding else { return }
+        let text = holding.isArchived ? String(localized: "Inversión recuperada") : String(localized: "Inversión archivada")
+        let saved = await undo.archive(holding, !holding.isArchived, text: text, save: { await investments.save($0) },
+                                       read: { investments.holdings.first { $0.id == holding.id } })
+        if saved != nil { dismiss() } else { error = investments.error }
     }
 
     private func delete() async {
         guard let holding else { return }
-        if await investments.delete(holding) { dismiss() } else { error = investments.error }
+        if await investments.delete(holding) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = investments.error
+        }
     }
 }
 
@@ -146,6 +155,7 @@ struct HoldingFormView: View {
 struct RecordPriceView: View {
     let holding: Holding
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @Environment(\.dismiss) private var dismiss
     @State private var price = ""
@@ -168,7 +178,7 @@ struct RecordPriceView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Apuntar precio")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
@@ -183,7 +193,10 @@ struct RecordPriceView: View {
         }
         isWorking = true
         defer { isWorking = false }
-        if await investments.recordPrice(value, on: CalendarDay(pricedOn), for: holding) { dismiss() } else {
+        if await investments.recordPrice(value, on: CalendarDay(pricedOn), for: holding) {
+            undo.forget()
+            dismiss()
+        } else {
             error = investments.error
         }
     }
@@ -194,7 +207,9 @@ struct SellView: View {
     let holding: Holding
 
     @Environment(InvestmentModel.self) private var investments
+    @Environment(MoneyFlight.self) private var flight
     @Environment(FinanceModel.self) private var finance
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = ""
     @State private var price = ""
@@ -232,7 +247,7 @@ struct SellView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Vender")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
@@ -262,6 +277,9 @@ struct SellView: View {
             error = investments.error
             return
         }
+        // D13: con la hoja cerrada, la ficha baja de «Valor» a la venta.
+        flight.release(.trade(trade))
+        await investments.offerUndo(trade, plan: nil, accountId: accountId, finance: finance, undo: undo)
         dismiss()
     }
 }

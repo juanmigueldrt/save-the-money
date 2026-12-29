@@ -39,6 +39,9 @@ final class FinanceModel: ServerModel {
     @ObservationIgnored private var listShown = false
     /// Filas por página de la lista.
     nonisolated static let listPageSize = 200
+    /// Cuando `load` sale bien, que es cuando se sabe que vuelve a haber conexión: `SessionModel` sube entonces los colores
+    /// pendientes.
+    @ObservationIgnored var onLoaded: (@MainActor () -> Void)?
 
     init(household: Household, service: any FinanceService) {
         self.household = household
@@ -76,6 +79,7 @@ final class FinanceModel: ServerModel {
         }
         store(succeeded ? nil : error, in: \.loadError, turn: turn)
         if !Task.isCancelled { hasLoaded = true }
+        if succeeded { onLoaded?() }
         await reloadList()
     }
 
@@ -281,18 +285,77 @@ final class FinanceModel: ServerModel {
     }
 
     /// «Actualizar saldo»: apunta un ajuste para que el saldo de la cuenta sea `actual`.
-    /// Devuelve true también si ya coincidía (no hace falta apuntar nada).
+    /// Devuelve true también si ya coincidía (no hace falta apuntar nada). `adjusted`, el ajuste apuntado, para «Deshacer».
     @discardableResult
-    func adjustBalance(of account: Account, to actual: Money, on day: CalendarDay = CalendarDay()) async -> Bool {
+    func adjustBalance(of account: Account, to actual: Money, on day: CalendarDay = CalendarDay(),
+                       adjusted: (Movement) -> Void = { _ in }) async -> Bool {
         guard let draft = BalanceAdjustment.draft(account: account, current: balance(of: account), actual: actual,
                                                   on: day, categories: categories) else { return true }
-        return await add(draft)
+        guard let created = await addMovement(draft) else { return false }
+        adjusted(created)
+        return true
     }
 
     var archivedAccounts: [Account] { accounts.filter(\.isArchived) }
 
+    /// El movimiento que apuntó `trade` en `accountId`, para «Deshacer». De hace tiempo puede no estar entre los recientes. Nil si no
+    /// se sabe cuál es.
+    func movement(of trade: InvestmentTrade, in accountId: UUID) async -> Movement? {
+        if let mine = recent.first(where: { $0.tradeId == trade.id }) { return mine }
+        let read = try? await service.movements(in: household.id, accountId: accountId, since: trade.tradedOn, limit: 200)
+        return read?.first { $0.tradeId == trade.id }
+    }
+
+    /// Lo que dice el aviso de una transferencia: a una tarjeta es su pago, como en Android.
+    static func transferText(to target: Account) -> String {
+        target.kind == .creditCard ? String(localized: "Pago apuntado") : String(localized: "Transferencia apuntada")
+    }
+
+    /// Las dos patas de la última transferencia guardada, para «Deshacer».
+    @ObservationIgnored private(set) var savedLegs: [Movement] = []
+
+    /// «Deshacer» de lo que acaba de apuntar un guardado: un movimiento o las dos patas de una transferencia
+    /// (docs/decisiones/deshacer.md). Primero se comprueba que siguen como se guardaron y, si alguno ha cambiado, no se toca
+    /// ninguno. Lo que ya no está cuenta como hecho, así que repetirlo sigue por donde se quedó. Después se recarga todo.
+    func removeSaved(_ saved: [Movement], check: () async throws -> Void = {}, before: (() async throws -> Void)? = nil) async throws {
+        // Ya se ha quitado algo: si lo demás ha cambiado, se ha deshecho solo una parte.
+        var removedSome = false
+        do {
+            // Primero se comprueba todo; después se quita lo que cuelga de ellos y se borran.
+            try await check()
+            let now = try await service.movements(in: household.id, ids: saved.map(\.id))
+            let left = try saved.filter { mine in
+                let row = now.first { $0.id == mine.id }
+                switch UndoStep.created(saved: mine.updatedAt, exists: row != nil, now: row?.updatedAt) {
+                case .undo: return true
+                case .done: return false
+                case .changed: throw AppError.movementChanged
+                }
+            }
+            if let before {
+                try await before()
+                removedSome = true
+            }
+            // El cargo de un pago fijo emparejado con ellos vuelve a «por pagar» en el mismo borrado (ORC-490).
+            if let transferId = left.first?.transferId {
+                try await service.deleteTransfer(transferId)
+            } else {
+                for movement in left {
+                    guard let version = movement.updatedAt else { throw AppError.movementChanged }
+                    try await service.deleteMovement(movement.id, version: version)
+                    removedSome = true
+                }
+            }
+        } catch {
+            await reloadAfterSave { try await reloadAll() }
+            if removedSome, (error as? AppError) == .movementChanged { throw UndoPartial() }
+            throw error
+        }
+        await reloadAfterSave { try await reloadAll() }
+    }
+
     /// Transferencia entre dos cuentas: dos movimientos con la categoría de transferencia, que no cuentan como gasto.
-    /// Se guardan los dos o ninguno. Con el mismo `id` (uno por formulario) reintentar no duplica.
+    /// Se guardan los dos o ninguno. Con el mismo `id` reintentar no duplica: las pantallas pasan uno por formulario.
     /// `toDescription` es el concepto de la entrada cuando no es el mismo que el de la salida (pago de tarjeta).
     @discardableResult
     func transfer(id: UUID = UUID(), from: Account, to: Account, amount: Money, on day: CalendarDay,
@@ -305,7 +368,7 @@ final class FinanceModel: ServerModel {
         let saved = await perform {
             let draft = TransferDraft(id: id, fromAccountId: from.id, toAccountId: to.id, categoryId: category, bookedOn: day,
                                       amount: amount, fromDescription: title, toDescription: toDescription ?? title)
-            _ = try await service.addTransfer(draft, in: household.id)
+            savedLegs = try await service.addTransfer(draft, in: household.id)
             await reloadAfterSave { try await reloadAll() }
         }
         // Si falla puede que ya estuviera guardada (con otros datos): se recarga para que se vea detrás del aviso.

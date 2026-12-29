@@ -51,4 +51,8 @@ extension SupabaseBackend: LoanService {
             try await client.from("loans").delete().eq("id", value: loanId.uuidString).execute()
         }
     }
+
+    public func deleteLoan(_ loanId: UUID, version: String) async throws {
+        try await deleteUnchanged("loans", id: loanId, version: version)
+    }
 }

@@ -11,7 +11,7 @@ struct PaymentDayDetail: View {
 
     var body: some View {
         let mine = payments.on(day)
-        Text(verbatim: day.weekdayTitle).textStyle(.encabezado).foregroundStyle(Palette.texto).padding(.horizontal, Spacing.s4)
+        WholeWordsText(day.weekdayTitle).textStyle(.encabezado).foregroundStyle(Palette.texto).padding(.horizontal, Spacing.s4)
             .accessibilityAddTraits(.isHeader)
         if mine.isEmpty, others.isEmpty { PaymentNote(text: String(localized: "Sin pagos este día")) }
         ForEach(mine) { PaymentCard(payment: $0, actions: actions) }
@@ -55,9 +55,8 @@ private struct PaymentCard: View {
             } else if finance.recent.contains(where: { $0.id == payment.charge?.transactionId }) {
                 Button("Ver movimiento") { actions.open(payment) }.buttonStyle(SecondaryButtonStyle())
             }
-            let layout = isLarge ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
-            layout {
-                Button("Cambiar") { actions.edit(payment.series) }.buttonStyle(SecondaryButtonStyle())
+            ButtonPair {
+                Button { actions.edit(payment.series) } label: { WholeWordsText("Cambiar") }.buttonStyle(SecondaryButtonStyle())
                 if payment.isOpen { reminder }
             }
         }
@@ -85,7 +84,7 @@ private struct PaymentCard: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Text("Recordarme")
+            WholeWordsText("Recordarme")
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)

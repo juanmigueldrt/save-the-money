@@ -6,6 +6,7 @@ import STMUI
 /// Importar un CSV del banco: elegir archivo y cuenta, revisar columnas y vista previa, importar.
 /// El archivo se lee en el dispositivo; al servidor sólo van los movimientos.
 struct CSVImportView: View {
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
     @State private var choosingFile = false
@@ -251,6 +252,8 @@ struct CSVImportView: View {
             error = finance.error
             return
         }
+        // Importar no se deshace: el aviso de antes ya no es de lo último.
+        undo.forget()
         // Los pagos fijos se crean después, para no dejarlos a medias si falla la importación.
         for series in Self.pinned(plan.newSeries, ids: &seriesIds) {
             if await planning.save(series) { createdSeries += 1 } else { error = planning.error }

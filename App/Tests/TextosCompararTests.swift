@@ -53,12 +53,12 @@ final class TextosCompararTests: XCTestCase {
     func testLasNueveVistasDelEjemplo() throws {
         let tresMeses = "Del 1 de octubre al 21 de diciembre y del 1 de julio al 21 de septiembre"
         let cadaAno = "Del 1 de enero al 21 de diciembre de cada año"
-        try check(mes, .expense, "61,50 € más que en noviembre", "Del 1 al 21 de cada mes: 1284,60 € y 1223,10 €.")
-        try check(trimestre, .expense, "183,10 € menos que en los 3 meses anteriores", "\(tresMeses): 4064,60 € y 4247,70 €.")
+        try check(mes, .expense, "61,50 € más que en noviembre", "Del 1 al 21 de cada mes: 1.284,60 € y 1.223,10 €.")
+        try check(trimestre, .expense, "183,10 € menos que en los 3 meses anteriores", "\(tresMeses): 4.064,60 € y 4.247,70 €.")
         try check(ano, .expense, "231,85 € más que en 2025", "\(cadaAno): 17.208,15 € y 16.976,30 €.")
-        try check(mes, .income, "Lo mismo que en noviembre", "Del 1 al 21 de cada mes: 2150,00 € las dos veces.")
-        try check(trimestre, .income, "1075,00 € menos que en los 3 meses anteriores", "\(tresMeses): 6450,00 € y 7525,00 €.")
-        try check(ano, .income, "1250,00 € más que en 2025", "\(cadaAno): 26.875,00 € y 25.625,00 €.")
+        try check(mes, .income, "Lo mismo que en noviembre", "Del 1 al 21 de cada mes: 2.150,00 € las dos veces.")
+        try check(trimestre, .income, "1.075,00 € menos que en los 3 meses anteriores", "\(tresMeses): 6.450,00 € y 7.525,00 €.")
+        try check(ano, .income, "1.250,00 € más que en 2025", "\(cadaAno): 26.875,00 € y 25.625,00 €.")
         try check(mes, .both, "En diciembre entra más de lo que sale", "Del 1 al 21 de diciembre.")
         try check(trimestre, .both, "Cada mes entra más de lo que sale", "De octubre a diciembre. Diciembre va por el día 21.")
         try check(ano, .both, "En 2026 entra más de lo que sale", "Del 1 de enero al 21 de diciembre.")
@@ -85,7 +85,7 @@ final class TextosCompararTests: XCTestCase {
         let dos = try texts(trimestre, .both)
         XCTAssertEqual((0..<3).map(dos.label), ["Oct", "Nov", "Dic"])
         XCTAssertEqual(dos.name(2), "Diciembre, hasta el día 21")
-        XCTAssertEqual(plain(dos.spoken(0)), "Octubre: 2150,00 € de ingresos y 1368,00 € de gastos")
+        XCTAssertEqual(plain(dos.spoken(0)), "Octubre: 2.150,00 € de ingresos y 1.368,00 € de gastos")
 
         let a = try texts(ano, .expense)
         XCTAssertEqual((0..<4).map(a.label), ["Ene–mar", "Abr–jun", "Jul–sep", "Oct–dic"])
@@ -150,14 +150,14 @@ final class TextosCompararTests: XCTestCase {
         XCTAssertEqual(plain(try texts(mes, .expense).shared), """
         Comparar · Gastos
         61,50 € más que en noviembre
-        Del 1 al 21 de cada mes: 1284,60 € y 1223,10 €.
+        Del 1 al 21 de cada mes: 1.284,60 € y 1.223,10 €.
 
         gifts: 142,00 € (96,00 € más)
         food: 312,40 € (18,30 € más)
         transport: 118,20 € (52,80 € menos)
         """)
         let both = plain(try texts(trimestre, .both).shared).components(separatedBy: "\n")
-        XCTAssertEqual(both[4], "Octubre: ingresos 2150,00 €, gastos 1368,00 €")
-        XCTAssertEqual(both.last, "Diferencia: 2385,40 €")
+        XCTAssertEqual(both[4], "Octubre: ingresos 2.150,00 €, gastos 1.368,00 €")
+        XCTAssertEqual(both.last, "Diferencia: 2.385,40 €")
     }
 }

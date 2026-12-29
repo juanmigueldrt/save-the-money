@@ -6,6 +6,7 @@ import STMUI
 struct NewPanelView: View {
     private enum Start: CaseIterable { case empty, template, copy }
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(DashboardModel.self) private var dashboards
     @Environment(\.dismiss) private var dismiss
     /// El mismo en cada intento: si se pierde la respuesta, repetir no crea dos.
@@ -53,7 +54,7 @@ struct NewPanelView: View {
         return Button { start = option } label: {
             HStack(spacing: Spacing.s12) {
                 if option == .empty {
-                    Image(systemName: "plus").font(.system(size: 18)).frame(width: 52, height: 52).background(Palette.relleno, in: Circle())
+                    Image(systemName: "plus").font(.system(size: 18)).frame(width: 52, height: 52).background(ControlFill(), in: Circle())
                 } else {
                     PanelThumbnail(widgets: widgets(option), isActive: isChosen)
                 }
@@ -82,7 +83,12 @@ struct NewPanelView: View {
         Task {
             isWorking = true
             defer { isWorking = false }
-            if await dashboards.create(id: id, name: name, widgets: widgets(start)) { dismiss() } else { error = dashboards.error }
+            if await dashboards.create(id: id, name: name, widgets: widgets(start)) {
+                undo.forget()
+                dismiss()
+            } else {
+                error = dashboards.error
+            }
         }
     }
 }
@@ -102,9 +108,9 @@ struct RenamePanelSheet: View {
         PanelSheet(title: String(localized: "Cambiar nombre"), detail: String(localized: "Solo lo ves tú.")) {
             NameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
         } footer: {
-            HStack(spacing: Spacing.s8) {
-                Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
-                Button("Guardar", action: save).buttonStyle(PrimaryButtonStyle()).disabled(issue != nil || isWorking)
+            ButtonPair {
+                Button { dismiss() } label: { WholeWordsText("Cancelar") }.buttonStyle(SecondaryButtonStyle())
+                Button(action: save) { WholeWordsText("Guardar") }.buttonStyle(PrimaryButtonStyle()).disabled(issue != nil || isWorking)
             }
         }
         .onAppear { name = dashboards.all.first { $0.id == panelId }?.name ?? "" }
@@ -128,12 +134,10 @@ struct DeletePanelSheet: View {
 
     @Environment(DashboardModel.self) private var dashboards
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var error: String?
     @State private var isWorking = false
 
     var body: some View {
-        let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.s8)) : AnyLayout(HStackLayout(spacing: Spacing.s8))
         PanelSheet(title: String(localized: "¿Borrar «\(panel.name)»?")) {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 Text(Self.warning(widgets: panel.visible.count)).textStyle(.cuerpo).foregroundStyle(Palette.texto2)
@@ -147,9 +151,9 @@ struct DeletePanelSheet: View {
                 }
             }
         } footer: {
-            buttons {
-                Button("Cancelar") { dismiss() }.buttonStyle(SecondaryButtonStyle())
-                Button(error == nil ? "Borrar" : "Reintentar", action: delete)
+            ButtonPair {
+                Button { dismiss() } label: { WholeWordsText("Cancelar") }.buttonStyle(SecondaryButtonStyle())
+                Button(action: delete) { WholeWordsText(error == nil ? "Borrar" : "Reintentar") }
                     .buttonStyle(SecondaryButtonStyle(isDestructive: true))
                     .disabled(isWorking)
             }

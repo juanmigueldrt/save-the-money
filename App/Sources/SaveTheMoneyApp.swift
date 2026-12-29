@@ -35,7 +35,7 @@ struct SaveTheMoneyApp: App {
         WindowGroup {
             AppRootView()
                 .environment(session)
-                // El tinte pinta también el texto de los botones del sistema, y el naranja nunca es texto.
+                // El tinte pinta también el texto de los botones del sistema, y el acento nunca es texto.
                 .tint(Palette.texto)
                 // La app está en español: fechas, meses de los gráficos y selectores, aunque el dispositivo no lo esté.
                 .environment(\.locale, AppRegion.locale)
@@ -51,6 +51,7 @@ struct SaveTheMoneyApp: App {
                 // Con la app bloqueada, el enlace espera a que se desbloquee.
                 .onOpenURL { url in AppLockModel.shared.whenUnlocked { session.handle(url: url) } }
                 .modifier(AppLockModifier(appPhase: scenePhase))
+                .onChange(of: scenePhase) { _, phase in if phase == .active { session.refreshColors() } }
         }
         .commands { AppCommands() }
         #if os(macOS)
@@ -119,7 +120,7 @@ struct AppRootView: View {
         // Aquí y no en la escena: un modificador más en el contenido de WindowGroup cambia la identidad de la ventana
         // que macOS guarda, y tras un cierre forzado la app arrancaba sin ventana.
         .toggleStyle(AccentToggleStyle())
-        // Inter también en lo que no pide un estilo: formularios, listas y barra lateral.
+        // Figtree también en lo que no pide un estilo: formularios, listas y barra lateral.
         .font(TextStyle.cuerpo.font)
     }
 }

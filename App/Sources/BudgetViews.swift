@@ -50,6 +50,7 @@ struct BudgetView: View {
                 }
 
                 if mode == .template {
+                    StairsCard(stairs: Stairs(report: report), period: budgets.period, isCurrent: budgets.isCurrentPeriod)
                     VStack(alignment: .leading, spacing: Spacing.s16) {
                         HStack(alignment: .top, spacing: Spacing.s16) {
                             ForEach(report.groups, id: \.group) { SemicircleGauge(progress: $0) }
@@ -78,7 +79,7 @@ struct BudgetView: View {
                     let lines = report.lines(in: group)
                     if !lines.isEmpty {
                         VStack(alignment: .leading, spacing: Spacing.s16) {
-                            Text(group.title)
+                            WholeWordsText(group.title)
                                 .titleFont(.title2)
                                 .foregroundStyle(Palette.label)
                             ForEach(lines) { CategoryLineRow(line: $0, tint: group.color) }
@@ -125,13 +126,14 @@ struct SummaryLine: View {
     var highlight = false
 
     var body: some View {
-        HStack {
-            Text(title)
-                .font(highlight ? Typography.headline : Typography.subheadline)
-                .foregroundStyle(highlight ? Palette.label : Palette.labelSecondary)
-            Spacer()
-            Text(amount.formatted())
-                .font(highlight ? Typography.headline : Typography.subheadlineEmphasis)
+        BesideOrBelow {
+            HStack {
+                WholeWordsText(title)
+                    .font(highlight ? Typography.headline : Typography.subheadline)
+                    .foregroundStyle(highlight ? Palette.label : Palette.labelSecondary)
+            }
+            AmountText(amount)
+                .textStyle(.cuerpoFuerte)
                 .foregroundStyle(amount.isNegative && highlight ? Palette.negativeText : Palette.label)
         }
         .accessibilityElement(children: .combine)
@@ -145,19 +147,18 @@ struct CategoryLineRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack {
-                Label(line.category.name, systemImage: line.category.icon ?? "tag")
+            BesideOrBelow {
+                Label { WholeWordsText(line.category.name) } icon: { Image(systemName: line.category.icon ?? "tag") }
                     .font(Typography.subheadlineEmphasis)
                     .foregroundStyle(Palette.label)
-                Spacer()
                 Group {
                     if let available = line.available {
-                        Text("\(line.spent.formatted()) de \(available.formatted())")
+                        AmountText(.template(String(localized: "%@ de %@"), line.spent.written(), available.written()))
                     } else {
-                        Text(line.spent.formatted())
+                        AmountText(line.spent)
                     }
                 }
-                .font(Typography.subheadline)
+                .textStyle(.cuerpo)
                 .foregroundStyle(line.isOver ? Palette.negativeText : Palette.labelSecondary)
             }
             if let fraction = line.fraction {
@@ -186,6 +187,7 @@ struct CategoryLineRow: View {
 struct BudgetFormView: View {
     let initial: Budget
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -255,7 +257,7 @@ struct BudgetFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(initial.period.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -318,6 +320,11 @@ struct BudgetFormView: View {
 
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(budget) { dismiss() } else { error = budgets.error }
+        if await budgets.save(budget) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }

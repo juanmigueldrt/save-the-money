@@ -33,13 +33,23 @@ public struct Money: Hashable, Codable, Sendable {
 
     /// Igual, con unas opciones concretas (p. ej. `.standard` para un PDF o un archivo).
     public func formatted(locale: Locale = AppRegion.locale, options: MoneyDisplayOptions) -> String {
-        if isMixed { return Money.mixedText }
-        return Money.withFormatter(locale: locale, currency: currency, roundsToUnits: options.roundsToUnits) { formatter in
-            if options.hidesAmounts { return "•••• " + (formatter.currencySymbol ?? currency) }
-            let text = formatter.string(from: decimal as NSDecimalNumber) ?? "\(decimal) \(currency)"
-            // Signo menos tipográfico (U+2212), como pide el manual, en vez del guion.
-            return text.replacingOccurrences(of: "-", with: "\u{2212}")
+        written(locale: locale, options: options).text
+    }
+
+    /// Lo mismo que `formatted`, por trozos, para pintar un importe suelto con sus dos pesos (ORC-530). Oculto, «••••» es la
+    /// parte entera.
+    public func written(locale: Locale = AppRegion.locale, options: MoneyDisplayOptions = Money.display) -> WrittenAmount {
+        if isMixed { return .text(Money.mixedText) }
+        if options.hidesAmounts {
+            let symbol = WrittenAmount.formatted(0, currency: currency, locale: locale).parts.first { $0.kind == .currency }
+            return WrittenAmount(parts: [.init(.integer, "••••"), .init(.space, " "), symbol ?? .init(.currency, currency)])
         }
+        let written = WrittenAmount.formatted(decimal, currency: currency, locale: locale,
+                                              fractionDigits: options.roundsToUnits ? 0 : nil)
+        // Signo menos tipográfico (U+2212), como pide el manual, en vez del guion.
+        return WrittenAmount(parts: written.parts.map {
+            $0.kind == .sign ? .init(.sign, $0.text.replacingOccurrences(of: "-", with: "\u{2212}")) : $0
+        })
     }
 
     /// Un texto ya escrito, con sus importes ocultos como los pone `formatted` en modo incógnito.
@@ -50,36 +60,6 @@ public struct Money: Hashable, Codable, Sendable {
     /// Un número con su símbolo o su código de moneda. Tres mayúsculas cualquiera no bastan: «Canal 24 HBO» no es un importe.
     private static let writtenAmount = #"[+\x{2212}-]?\d[\d.]*(?:,\d+)?\s?((?:[A-Z]{2,3})?\p{Sc}|(?:"#
         + Locale.commonISOCurrencyCodes.joined(separator: "|") + #")\b)"#
-
-    private struct FormatterKey: Hashable {
-        var locale: Locale
-        var currency: String
-        var roundsToUnits: Bool
-    }
-
-    private static let formattersLock = NSLock()
-    /// Un formateador por configuración regional, moneda y redondeo: crearlo era lo caro de cada importe.
-    /// `NumberFormatter` no es `Sendable`: solo se toca con el candado cogido (crearlo, configurarlo y
-    /// usarlo), así que nunca lo usan dos hilos a la vez y nadie lo cambia después de guardarlo.
-    nonisolated(unsafe) private static var formatters: [FormatterKey: NumberFormatter] = [:]
-
-    private static func withFormatter(locale: Locale, currency: String, roundsToUnits: Bool,
-                                      _ body: (NumberFormatter) -> String) -> String {
-        formattersLock.lock()
-        defer { formattersLock.unlock() }
-        let key = FormatterKey(locale: locale, currency: currency, roundsToUnits: roundsToUnits)
-        if let formatter = formatters[key] { return body(formatter) }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.locale = locale
-        formatter.currencyCode = currency
-        if roundsToUnits {
-            formatter.maximumFractionDigits = 0
-            formatter.minimumFractionDigits = 0
-        }
-        formatters[key] = formatter
-        return body(formatter)
-    }
 }
 
 extension Money: Comparable {
@@ -183,8 +163,13 @@ extension Money {
 
     /// "+12,50 €" / "−12,50 €": con signo también en positivo (opción «Mostrar +»).
     public func signedText(options: MoneyDisplayOptions = Money.display) -> String {
-        let magnitude = Money(minor: abs(minor), currency: currency).formatted(options: options)
-        if options.hidesAmounts || minor == 0 { return magnitude }
-        return (minor < 0 ? "\u{2212}" : "+") + magnitude
+        signedWritten(options: options).text
+    }
+
+    /// `signedText` por trozos, para un importe suelto.
+    public func signedWritten(options: MoneyDisplayOptions = Money.display) -> WrittenAmount {
+        let magnitude = Money(minor: abs(minor), currency: currency).written(options: options)
+        if options.hidesAmounts || minor == 0 || isMixed { return magnitude }
+        return WrittenAmount(parts: [.init(.sign, minor < 0 ? "\u{2212}" : "+")]) + magnitude
     }
 }

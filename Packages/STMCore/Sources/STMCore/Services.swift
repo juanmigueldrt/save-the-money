@@ -181,6 +181,10 @@ public protocol FinanceService: Sendable {
     /// misma transacción); la salida tiene que seguir siendo negativa y la entrada positiva.
     func updateMovement(_ movement: Movement) async throws -> Movement
     func deleteMovement(_ movementId: UUID) async throws
+    /// «Deshacer» de un movimiento recién apuntado (docs/decisiones/deshacer.md, regla 3): lo borra solo si sigue en la
+    /// versión `version`, en la misma sentencia. Si ya no está, no hace nada: está deshecho. Si es otra versión, no borra
+    /// nada y falla con `AppError.movementChanged`. El cargo de un pago fijo emparejado vuelve a «por pagar» con él.
+    func deleteMovement(_ movementId: UUID, version: String) async throws
     /// Borra las dos patas de una transferencia (`Movement.transferId`) en una sola llamada, o ninguna.
     /// Si la otra pata ya no existe borra la que queda; si ya no queda ninguna no hace nada.
     func deleteTransfer(_ transferId: UUID) async throws
@@ -286,6 +290,9 @@ public protocol RecurringService: Sendable {
     /// Pone o quita (nil) el icono. Aparte de los otros dos, que no lo tocan. `series` es el pago fijo tal como se leyó.
     func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries
     func deleteRecurring(_ seriesId: UUID) async throws
+    /// «Deshacer» de un pago fijo recién creado: lo borra, con sus cargos, solo si sigue en la versión `version`. Como
+    /// `FinanceService.deleteMovement(_:version:)`.
+    func deleteRecurring(_ seriesId: UUID, version: String) async throws
 
     /// Cargos propios de los pagos fijos (pendientes, confirmados y saltados).
     func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge]
@@ -366,11 +373,16 @@ public protocol InvestmentService: Sendable {
     func addTrade(_ trade: InvestmentTrade, cash: TradeCash?) async throws -> InvestmentTrade
     /// Borrar una compra de la que depende una venta posterior falla con `InvestmentTrade.Issue.neededByLaterSale`.
     func deleteTrade(_ tradeId: UUID) async throws
+    /// «Deshacer» de una operación recién guardada: solo en la versión `version`. Como `FinanceService.deleteMovement(_:version:)`.
+    /// Su movimiento en la cuenta se borra aparte.
+    func deleteTrade(_ tradeId: UUID, version: String) async throws
 
     func investmentPlans(in householdId: UUID) async throws -> [InvestmentPlan]
     func createPlan(_ plan: InvestmentPlan) async throws -> InvestmentPlan
     func updatePlan(_ plan: InvestmentPlan) async throws -> InvestmentPlan
     func deletePlan(_ planId: UUID) async throws
+    /// «Deshacer» del plan mensual que creó una compra: solo en la versión `version`.
+    func deletePlan(_ planId: UUID, version: String) async throws
 }
 
 extension FinanceService {

@@ -12,7 +12,7 @@ struct FlexBudgetCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow(flex.isOver ? String(localized: "Gastado de más en lo flexible") : String(localized: "Te queda para lo flexible"))
-            Text(Money(minor: abs(flex.remaining.minor)).formatted())
+            AmountText(Money(minor: abs(flex.remaining.minor)))
                 .titleFont(.largeTitle)
                 .foregroundStyle(flex.isOver ? Palette.negativeText : Palette.label)
                 .contentTransition(.numericText())

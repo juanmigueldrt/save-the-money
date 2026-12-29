@@ -116,6 +116,24 @@ final class LoanModel: ServerModel {
         return await save(open)
     }
 
+    /// «Deshacer» de un préstamo recién apuntado: se borra con su versión. Si ya se dio por devuelto o se editó, ha cambiado y
+    /// no se toca (docs/decisiones/deshacer.md). Uno que ya no está cuenta como deshecho.
+    func undoCreate(_ saved: Loan) async throws {
+        do {
+            guard let version = saved.updatedAt else { throw AppError.movementChanged }
+            try await service.deleteLoan(saved.id, version: version)
+        } catch {
+            await reloadAfterSave {
+                let turn = nextTurn()
+                store(try await service.loans(in: household.id), in: \.loans, turn: turn)
+            }
+            throw error
+        }
+        markChanged(\.loans)
+        loans.removeAll { $0.id == saved.id }
+        await reschedule()
+    }
+
     @discardableResult
     func delete(_ loan: Loan) async -> Bool {
         let ok = await perform {

@@ -35,7 +35,7 @@ struct ComparisonTexts {
     /// Cómo se enseñan los importes.
     var options = Money.display
 
-    private var side: Comparison.Side { comparison.side(filter) }
+    var side: Comparison.Side { comparison.side(filter) }
     private var isBoth: Bool { filter == .both }
     /// Con el mes del hogar empezado otro día, los números de los días no dicen de qué mes son.
     private var isCalendarMonth: Bool { comparison.monthStartDay == 1 }

@@ -98,7 +98,7 @@ struct InvestmentsView: View {
                 header(portfolio)
                 if investments.activeHoldings.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
-                        Text("Sin inversiones todavía")
+                        WholeWordsText("Sin inversiones todavía")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         EmptyHint(text: investments.isLoading ? String(localized: "Cargando…") : String(localized: "Añade un fondo, un ETF o una acción y apunta tus compras. Los precios los apuntas tú cuando quieras; la app no se conecta a ningún bróker."))
@@ -143,7 +143,7 @@ struct InvestmentsView: View {
     private func header(_ portfolio: Portfolio) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Eyebrow(String(localized: "Tu cartera"))
-            Text(portfolio.value.formatted())
+            AmountText(portfolio.value)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -168,7 +168,7 @@ struct InvestmentsView: View {
         @Bindable var investments = investments
         let points = investments.evolution
         return VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Evolución")
+            WholeWordsText("Evolución")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             CapsuleSegmented(String(localized: "Periodo"), selection: $investments.range, options: ChartRange.portfolio) { $0.title }
@@ -192,7 +192,7 @@ struct InvestmentsView: View {
 
     private func allocationCard(_ portfolio: Portfolio) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Distribución")
+            WholeWordsText("Distribución")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             SemicircleDonut(slices: portfolio.allocation)
@@ -208,10 +208,10 @@ struct InvestmentsView: View {
                         .foregroundStyle(Palette.label)
                     Spacer()
                     Text("\(Int((slice.fraction * 100).rounded())) %")
-                        .font(Typography.subheadlineEmphasis)
+                        .numberStyle(.cuerpoFuerte)
                         .foregroundStyle(Palette.label)
-                    Text(slice.value.formatted())
-                        .font(Typography.subheadline.monospacedDigit())
+                    AmountText(slice.value)
+                        .textStyle(.cuerpo)
                         .foregroundStyle(Palette.labelSecondary)
                         .frame(minWidth: 96, alignment: .trailing)
                 }
@@ -224,7 +224,7 @@ struct InvestmentsView: View {
     private var holdingsCard: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Tus activos")
+                WholeWordsText("Tus activos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -280,8 +280,8 @@ struct HoldingRow: View {
             .layoutPriority(1)
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(position.value.formatted())
-                    .font(Typography.headline.monospacedDigit())
+                AmountText(position.value)
+                    .textStyle(.cuerpoFuerte)
                     .foregroundStyle(Palette.label)
                     .lineLimit(1)
                     .fixedSize()

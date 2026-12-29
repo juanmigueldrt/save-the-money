@@ -93,6 +93,7 @@ struct CircleFormView: View {
     /// «Cambiar el orden»: solo eso.
     let isOrder: Bool
     let onCreated: (SavingsCircle) -> Void
+    @Environment(UndoCenter.self) private var undo
     @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var step: Step
@@ -128,9 +129,11 @@ struct CircleFormView: View {
         } footer: {
             VStack(spacing: Spacing.s12) {
                 if !isNameIssue { ErrorText(message: error ?? issue?.text) }
-                HStack(spacing: Spacing.s8) {
-                    if circle == nil, step != .kind { Button("Atrás", action: back).buttonStyle(SecondaryButtonStyle()).disabled(isWorking) }
-                    Button(isLast ? circle == nil ? "Crear junta" : "Guardar" : "Seguir", action: next)
+                ButtonPair {
+                    if circle == nil, step != .kind {
+                        Button(action: back) { WholeWordsText("Atrás") }.buttonStyle(SecondaryButtonStyle()).disabled(isWorking)
+                    }
+                    Button(action: next) { WholeWordsText(isLast ? circle == nil ? "Crear junta" : "Guardar" : "Seguir") }
                         .buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
                 }
             }
@@ -145,7 +148,7 @@ struct CircleFormView: View {
         circle == nil ? String(localized: "Nueva junta") : isOrder ? String(localized: "Cambiar el orden") : String(localized: "Editar junta")
     }
 
-    private func question(_ text: LocalizedStringKey) -> some View { Text(text).textStyle(.titulo).accessibilityAddTraits(.isHeader) }
+    private func question(_ text: LocalizedStringResource) -> some View { WholeWordsText(text).textStyle(.titulo).accessibilityAddTraits(.isHeader) }
 
     // MARK: 1. Tipo
 
@@ -164,7 +167,7 @@ struct CircleFormView: View {
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        .background(ControlFill(), in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
         .accessibilityElement(children: .combine)
         Label("Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después.", systemImage: "info.circle")
             .textStyle(.detalle).foregroundStyle(Palette.texto2)
@@ -248,11 +251,11 @@ struct CircleFormView: View {
             fact("Último turno") { Text("\(last.shortText) \(String(last.year))").textStyle(.cuerpoFuerte) }
         }
         .padding(.horizontal, Spacing.s16)
-        .background(Palette.relleno, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        .background(ControlFill(), in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
     }
 
-    private func fact(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
-        PairRow { Text(label).textStyle(.cuerpo) } trailing: { value() }
+    private func fact(_ label: LocalizedStringResource, @ViewBuilder value: () -> some View) -> some View {
+        PairRow { WholeWordsText(label).textStyle(.cuerpo) } trailing: { value() }
             .frame(minHeight: ControlSize.hitTarget)
             .accessibilityElement(children: .combine)
     }
@@ -312,6 +315,7 @@ struct CircleFormView: View {
         isWorking = true
         Task {
             if let saved = await circles.save(item) {
+                undo.forget()
                 dismiss()
                 if circle == nil { onCreated(saved) }
             } else {
@@ -326,6 +330,8 @@ struct CircleFormView: View {
 struct CircleContributionView: View {
     let circle: SavingsCircle
     @Environment(CircleModel.self) private var circles
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     /// Nil hasta que se toca: se ve lo propuesto.
     @State private var typed: String?
@@ -335,6 +341,7 @@ struct CircleContributionView: View {
     @State private var newId = UUID()
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     var body: some View {
         let suggested = circles.progress(circle).suggested?.plainText
@@ -342,13 +349,15 @@ struct CircleContributionView: View {
         PanelSheet(title: String(localized: "Aportar a \(circle.trimmedName)")) {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 BigAmountField(text: Binding { amount } set: { typed = $0 }, hasError: error != nil, startsFocused: suggested == nil)
+                    .moneySpot(MoneyTrip.written)
                 DateField(label: String(localized: "Fecha"), day: Binding { day } set: { picked = $0 }, isOpen: $isDateOpen)
                 PaymentNote(text: String(localized: "Save the Money no mueve el dinero: solo lo apunta."))
             }
         } footer: {
             VStack(spacing: Spacing.s12) {
                 ErrorText(message: error)
-                Button("Guardar") { save(amount, day) }.buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
+                SaveButton(title: String(localized: "Guardar"), isWorking: isWorking, isDone: isDone) { save(amount, day) }
+                    .buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .onChange(of: typed) { error = nil }
@@ -360,9 +369,17 @@ struct CircleContributionView: View {
         isWorking = true
         // Lo propuesto cambia en cuanto se guarda: mientras se cierra la hoja se sigue viendo lo escrito.
         typed = amount
+        // D6 y D7: la ficha sale de lo escrito y va a tu parte o a quien cobra este mes.
+        let trip = MoneyTrip.toCircle(money, circles.progress(circle))
         Task {
-            if await circles.contribute(money, to: circle, on: day, id: newId) { dismiss() } else { error = circles.error }
-            isWorking = false
+            defer { isWorking = false }
+            let saved = await flight.still {
+                // Guardado, se cierra aunque no se encuentre después: entonces no hay «Deshacer».
+                guard await circles.contribute(money, to: circle, on: day, id: newId, undo: undo) else { return false }
+                await flight.close(showing: $isDone, trip: trip, undo: undo, dismiss: { dismiss() })
+                return true
+            }
+            if !saved { error = circles.error }
         }
     }
 }
@@ -370,6 +387,7 @@ struct CircleContributionView: View {
 /// «Tu nota», sin pasar por el formulario entero.
 struct CircleNoteView: View {
     let circle: SavingsCircle
+    @Environment(UndoCenter.self) private var undo
     @Environment(CircleModel.self) private var circles
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
@@ -396,7 +414,12 @@ struct CircleNoteView: View {
         changed.note = text
         isWorking = true
         Task {
-            if await circles.save(changed) != nil { dismiss() } else { error = circles.error }
+            if await circles.save(changed) != nil {
+                undo.forget()
+                dismiss()
+            } else {
+                error = circles.error
+            }
             isWorking = false
         }
     }

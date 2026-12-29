@@ -298,15 +298,37 @@ struct CardMessage: View {
 // MARK: Piezas del contenido
 
 /// Una cifra que encoge antes que cortarse, porque un importe a medias engaña.
+/// Es la única cifra suelta que encoge: la tarjeta tiene un tamaño fijo.
 struct MainFigure: View {
-    let text: String
+    private let figure: Figure
     let context: CardContext
 
+    private enum Figure {
+        case text(String)
+        case amount(Money)
+    }
+
+    init(text: String, context: CardContext) {
+        figure = .text(text)
+        self.context = context
+    }
+
+    /// Un importe, con sus dos pesos (ORC-530).
+    init(amount: Money, context: CardContext) {
+        figure = .amount(amount)
+        self.context = context
+    }
+
     var body: some View {
-        Text(text)
-            .textStyle(context.isShort ? .cifra : context.isFree ? .encabezado : .cifraGrande)
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
+        Group {
+            switch figure {
+            case .text(let text): Text(text)
+            case .amount(let amount): AmountText(amount, shrinks: true)
+            }
+        }
+        .textStyle(context.isShort ? .cifra : context.isFree ? .encabezado : .cifraGrande)
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
     }
 }
 
@@ -324,16 +346,17 @@ struct SignedAmount: View {
                     .font(.system(size: glyph))
                     .accessibilityHidden(true)
             }
-            Text(text).textStyle(style)
+            AmountText(written).textStyle(style)
         }
         .lineLimit(1)
         .foregroundStyle(amount.minor == 0 ? tone.text : amount.isNegative ? tone.expense : tone.income)
     }
 
-    private var text: String {
-        let magnitude = Money(minor: abs(amount.minor), currency: amount.currency).formatted()
+    /// Con signo también con los importes ocultos, a diferencia de `Money.signedWritten`.
+    private var written: WrittenAmount {
+        let magnitude = Money(minor: abs(amount.minor), currency: amount.currency).written()
         if amount.minor == 0 { return magnitude }
-        return (amount.isNegative ? "\u{2212}" : "+") + magnitude
+        return WrittenAmount(parts: [.init(.sign, amount.isNegative ? "\u{2212}" : "+")]) + magnitude
     }
 }
 

@@ -78,6 +78,7 @@ private final class ListaConPuerta: FinanceService, @unchecked Sendable {
     func updateMovement(_ movement: Movement) async throws -> Movement { try await backend.updateMovement(movement) }
     func deleteMovement(_ movementId: UUID) async throws { try await backend.deleteMovement(movementId) }
     func deleteTransfer(_ transferId: UUID) async throws { try await backend.deleteTransfer(transferId) }
+    func deleteMovement(_ movementId: UUID, version: String) async throws { try await backend.deleteMovement(movementId, version: version) }
     func importMovements(_ drafts: [MovementDraft], in householdId: UUID) async throws -> ImportResult {
         try await backend.importMovements(drafts, in: householdId)
     }

@@ -11,12 +11,13 @@ struct ReportsView: View {
     @State private var mode: ReportMode = .incomeAndExpenses
 
     enum ReportMode: String, CaseIterable, Hashable {
-        case incomeAndExpenses, byCategory, byTag, byPayee
+        case incomeAndExpenses, byCategory, byDay, byTag, byPayee
 
         var title: String {
             switch self {
             case .incomeAndExpenses: String(localized: "Ingresos y gastos")
             case .byCategory: String(localized: "Por categoría")
+            case .byDay: String(localized: "Por día")
             case .byTag: String(localized: "Por etiqueta")
             case .byPayee: String(localized: "Por beneficiario")
             }
@@ -30,6 +31,9 @@ struct ReportsView: View {
                 switch mode {
                 case .incomeAndExpenses: incomeAndExpenses
                 case .byCategory: byCategory
+                case .byDay:
+                    DailySpendingView(movements: tracking.sixMonthMovements, categories: finance.categories,
+                                      monthStartDay: tracking.household.monthStartDay, household: tracking.household.id)
                 case .byTag: grouped(.tag)
                 case .byPayee: grouped(.payee)
                 }
@@ -73,7 +77,7 @@ struct ReportsView: View {
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Ingresos y gastos")
+                WholeWordsText("Ingresos y gastos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -152,7 +156,7 @@ struct ReportsView: View {
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
             Eyebrow("\(tracking.kind.title) · \(tracking.period.title.lowercased())")
-            Text(report.total.formatted())
+            AmountText(report.total)
                 .titleFont(.largeTitle)
                 .foregroundStyle(Palette.label)
                 .contentTransition(.numericText())
@@ -182,7 +186,7 @@ struct ReportsView: View {
         .card()
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Por categoría")
+            WholeWordsText("Por categoría")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if report.byCategory.isEmpty {
@@ -190,13 +194,14 @@ struct ReportsView: View {
             }
             ForEach(report.byCategory) { row in
                 VStack(alignment: .leading, spacing: Spacing.s8) {
-                    HStack {
-                        Label(row.title, systemImage: row.icon ?? "tag")
-                            .font(Typography.subheadlineEmphasis)
-                            .foregroundStyle(Palette.label)
-                        Spacer()
-                        Text(row.amount.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                    BesideOrBelow {
+                        HStack {
+                            Label { WholeWordsText(row.title) } icon: { Image(systemName: row.icon ?? "tag") }
+                                .font(Typography.subheadlineEmphasis)
+                                .foregroundStyle(Palette.label)
+                        }
+                        AmountText(row.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     ProgressBar(fraction: row.share)
@@ -226,7 +231,7 @@ struct ReportsView: View {
         .card()
 
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text(grouping.title)
+            WholeWordsText(grouping.title)
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if rows.isEmpty {
@@ -236,14 +241,16 @@ struct ReportsView: View {
             }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: Spacing.s8) {
-                    HStack {
-                        Label(grouping == .tag ? "#" + row.title : row.title,
-                              systemImage: grouping == .tag ? "number" : "person")
-                            .font(Typography.subheadlineEmphasis)
-                            .foregroundStyle(Palette.label)
-                        Spacer()
-                        Text(row.spent.formatted())
-                            .font(Typography.subheadlineEmphasis)
+                    BesideOrBelow {
+                        HStack {
+                            Label { WholeWordsText(grouping == .tag ? "#" + row.title : row.title) } icon: {
+                                Image(systemName: grouping == .tag ? "number" : "person")
+                            }
+                                .font(Typography.subheadlineEmphasis)
+                                .foregroundStyle(Palette.label)
+                        }
+                        AmountText(row.spent)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     ProgressBar(fraction: Double(row.spent.minor) / Double(top))

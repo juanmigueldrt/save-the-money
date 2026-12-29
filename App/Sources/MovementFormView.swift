@@ -14,6 +14,8 @@ struct MovementFormView: View {
     @Environment(FinanceModel.self) private var finance
     @Environment(CreditCardModel.self) private var cards
     @Environment(PlanningModel.self) private var planning
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     /// Uno por formulario: si «Guardar» se repite tras un fallo de red, el movimiento no se apunta dos veces.
     @State private var newMovementId = UUID()
@@ -36,6 +38,7 @@ struct MovementFormView: View {
     @State private var reviewed = false
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
     /// Tras cambiar la categoría: otros con el mismo concepto a los que ofrecer el mismo cambio.
     @State private var similar: [Movement] = []
     @State private var confirmingTransferDelete = false
@@ -141,9 +144,9 @@ struct MovementFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(movement == nil ? "Nuevo movimiento" : "Editar movimiento")
-            .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
+            .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
             .onChange(of: concept) { _, newValue in suggestCategory(for: newValue) }
             .confirmationDialog("¿Borrar la transferencia?", isPresented: $confirmingTransferDelete, titleVisibility: .visible) {
                 Button("Borrar los dos movimientos", role: .destructive) { Task { await delete() } }
@@ -161,7 +164,7 @@ struct MovementFormView: View {
                         return copy
                     }
                     Task {
-                        await finance.update(changed)
+                        if await finance.update(changed) { undo.forget() }
                         similar = []
                         dismiss()
                     }
@@ -288,6 +291,8 @@ struct MovementFormView: View {
             updated.tags = draft.tags
             updated.reviewedAt = reviewed ? (movement.reviewedAt ?? Date()) : nil
             ok = await finance.update(updated)
+            // Un cambio no se deshace: el aviso de antes ya no es de lo último (regla 7).
+            if ok { undo.forget() }
             if ok, movement.categoryId != draft.categoryId {
                 let matches = SimilarMovements.matches(for: updated, in: finance.recent, categoryId: draft.categoryId)
                 if !matches.isEmpty {
@@ -296,25 +301,34 @@ struct MovementFormView: View {
                 }
             }
         } else if let card = newCardPurchase, purchaseKind != .normal {
-            guard let created = await finance.addMovement(draft) else { error = finance.error; return }
-            switch purchaseKind {
-            case .installments:
-                ok = await cards.deferPurchase(created, months: months, in: card)
-                if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido aplazar: \(cards.error ?? String(localized: "inténtalo desde la tarjeta."))"); return }
-            case .recurring:
-                ok = await planning.save(RecurringSeries.fromPurchase(created, recurrence: recurrence))
-                if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido crear el pago fijo: \(planning.error ?? String(localized: "créalo en Pagos fijos."))"); return }
-            case .normal:
-                ok = true
-            }
+            let purchase = CardPurchase(card: card, kind: purchaseKind, months: months, recurrence: recurrence)
+            let result = await finance.addCardPurchase(draft, as: purchase, cards: cards, planning: planning, undo: undo)
+            if let failure = result.error { error = failure; return }
+            ok = result.saved != nil
         } else {
-            ok = await finance.add(draft)
+            // D2 y D3: con la hoja cerrada, la ficha va del saldo a la fila nueva o al revés.
+            let saved = await flight.still {
+                guard let created = await finance.addMovement(draft) else { return false }
+                undo.offer(isExpense ? String(localized: "Gasto apuntado") : String(localized: "Ingreso apuntado")) {
+                    try await finance.removeSaved([created])
+                }
+                await flight.close(showing: $isDone, trip: .movement(created, onPanel: finance.countsOnPanel(created)), undo: undo,
+                                   dismiss: { dismiss() })
+                return true
+            }
+            if !saved { error = finance.error }
+            return
         }
         if ok { dismiss() } else { error = finance.error }
     }
 
     private func delete() async {
         guard let movement else { return }
-        if await finance.delete(movement) { dismiss() } else { error = finance.error }
+        if await finance.delete(movement) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = finance.error
+        }
     }
 }

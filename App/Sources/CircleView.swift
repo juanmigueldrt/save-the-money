@@ -10,21 +10,16 @@ struct CircleView: View {
         var id: Self { self }
     }
 
-    private enum Notice {
-        case removed(CircleContribution)
-        /// Con el aporte que no se ha podido devolver, si era eso.
-        case failed(String, CircleContribution? = nil)
-    }
-
     let circleId: UUID
     @Environment(CircleModel.self) private var circles
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var sheet: Sheet?
     @State private var isDeleting = false
     @State private var isWorking = false
-    @State private var notice: Notice?
     @State private var receivedCount = 0
 
     var body: some View {
@@ -40,7 +35,6 @@ struct CircleView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .overlay(alignment: .bottom) { snackbar }
         .sensoryFeedback(.success, trigger: receivedCount)
     }
 
@@ -81,7 +75,13 @@ struct CircleView: View {
             }
         }
         .alert("¿Borrar «\(circle.trimmedName)»?", isPresented: $isDeleting) {
-            Button("Borrar", role: .destructive) { work { if await circles.delete(circle) { dismiss() } else { fail() } } }
+            Button("Borrar", role: .destructive) {
+                work {
+                    guard await circles.delete(circle) else { return fail() }
+                    undo.forget()
+                    dismiss()
+                }
+            }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Se borran también sus aportes. No se puede deshacer.")
@@ -91,9 +91,21 @@ struct CircleView: View {
     @ViewBuilder private func options(_ circle: SavingsCircle) -> some View {
         Button("Editar", systemImage: "pencil") { sheet = .edit }
         if circle.payoutReceivedOn != nil {
-            Button("Aún no me ha llegado", systemImage: "clock") { save { await circles.setReceived(circle, false) } }
+            Button("Aún no me ha llegado", systemImage: "clock") {
+                save {
+                    let saved = await circles.setReceived(circle, false)
+                    if saved != nil { undo.forget() }
+                    return saved
+                }
+            }
         }
-        Button(circle.isArchived ? "Desarchivar" : "Archivar", systemImage: "archivebox") { save { await circles.setArchived(circle, !circle.isArchived) } }
+        Button(circle.isArchived ? "Desarchivar" : "Archivar", systemImage: "archivebox") {
+            save {
+                let text = circle.isArchived ? String(localized: "Junta recuperada") : String(localized: "Junta archivada")
+                return await undo.archive(circle, !circle.isArchived, text: text, save: { await circles.save($0) },
+                                          read: { circles.circle(circle.id) })
+            }
+        }
         Button("Borrar", systemImage: "trash", role: .destructive) { isDeleting = true }
     }
 
@@ -103,13 +115,14 @@ struct CircleView: View {
     private func yourPart(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             header("Tu parte")
-            Text(item.put.formatted()).textStyle(.cifraGrande).lineLimit(1).minimumScaleFactor(0.4)
+            WhenArrived(value: item.put, figuresOnly: true) { AmountText($0).textStyle(.cifraGrande).rollingNumber($0) }
+                .moneySpot(MoneyKeys.circlePart(item.circle.id))
             CardBar(fraction: item.fraction, fill: Palette.lima, tone: .normal)
             PairRow {
                 Text(item.isComplete ? String(localized: "Ya has puesto tu parte") : String(localized: "Te quedan \(item.remaining.formatted())"))
                     .textStyle(.detalleFuerte)
             } trailing: {
-                Text("de \(item.target.formatted())").textStyle(.detalle).foregroundStyle(Palette.texto2)
+                AmountText(.template(String(localized: "de %@"), item.target.written())).textStyle(.detalle).foregroundStyle(Palette.texto2)
             }
             if !item.isComplete {
                 if let next = item.nextText { Text(next).textStyle(.detalle).foregroundStyle(Palette.texto2) }
@@ -143,14 +156,10 @@ struct CircleView: View {
     private func yourTurn(_ item: CircleProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Label(item.payoutText, systemImage: "banknote").textStyle(.cabecera).accessibilityAddTraits(.isHeader)
-            Text(item.payout.formatted()).textStyle(.cifraEnorme).lineLimit(1).minimumScaleFactor(0.4)
+            AmountText(item.payout).textStyle(.cifraEnorme).moneySpot(MoneyKeys.payout(item.circle.id))
             Text("Confirma cuando tengas el dinero.").textStyle(.cuerpo)
             Button {
-                save {
-                    let saved = await circles.setReceived(item.circle, true)
-                    if saved != nil { receivedCount += 1 }
-                    return saved
-                }
+                received(item)
             } label: { Text("Ya lo he recibido").frame(maxWidth: .infinity) }
                 .buttonStyle(PillButtonStyle.contrast)
                 .disabled(isWorking)
@@ -166,7 +175,9 @@ struct CircleView: View {
         return VStack(alignment: .leading, spacing: Spacing.s12) {
             header("Turnos")
             LazyVGrid(columns: columns, spacing: Spacing.s12) {
-                ForEach(1..<(item.turnCount + 1), id: \.self) { TurnCell(item: item, number: $0, side: 40, caption: .name) }
+                ForEach(1..<(item.turnCount + 1), id: \.self) {
+                    TurnCell(item: item, number: $0, side: 40, caption: .name).moneySpot(MoneyKeys.turn(item.circle.id, $0))
+                }
             }
             Text(item.orderText).textStyle(.detalle).foregroundStyle(Palette.texto2)
             Button("Cambiar el orden") { sheet = .order }.buttonStyle(SecondaryButtonStyle())
@@ -185,12 +196,12 @@ struct CircleView: View {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 PairRow {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.dueTitle).textStyle(.cuerpoFuerte)
+                        WholeWordsText(item.dueTitle).textStyle(.cuerpoFuerte)
                         if let detail = item.dueDetail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
                     }
                 } trailing: {
                     VStack(alignment: typeSize >= .xxxLarge ? .leading : .trailing, spacing: Spacing.s4) {
-                        SignedAmount(amount: -item.dueAmount, tone: .normal)
+                        SignedAmount(amount: -item.dueAmount, tone: .normal).moneySpot(MoneyKeys.turnContribution(item.circle.id))
                         dueTag(item)
                     }
                 }
@@ -218,8 +229,8 @@ struct CircleView: View {
         }
     }
 
-    private func account(_ label: LocalizedStringKey, _ amount: Money) -> some View {
-        PairRow { Text(label).textStyle(.cuerpo) } trailing: { SignedAmount(amount: -amount, tone: .normal) }
+    private func account(_ label: LocalizedStringResource, _ amount: Money) -> some View {
+        PairRow { WholeWordsText(label).textStyle(.cuerpo) } trailing: { SignedAmount(amount: -amount, tone: .normal) }
             .frame(minHeight: ControlSize.hitTarget)
             .accessibilityElement(children: .combine)
     }
@@ -235,7 +246,7 @@ struct CircleView: View {
                     Button("Borrar este aporte", systemImage: "trash", role: .destructive) { remove(contribution) }
                 } label: {
                     PairRow { Text(contribution.madeOn.title(from: item.today)).textStyle(.cuerpo) } trailing: {
-                        Text(contribution.amount.formatted()).textStyle(.cuerpoFuerte)
+                        AmountText(contribution.amount).textStyle(.cuerpoFuerte)
                     }
                     .foregroundStyle(Palette.texto)
                     .frame(minHeight: ControlSize.hitTarget)
@@ -268,26 +279,32 @@ struct CircleView: View {
 
     // MARK: Guardar y deshacer
 
-    @ViewBuilder private var snackbar: some View {
-        switch notice {
-        case .removed(let contribution):
-            Snackbar(text: String(localized: "Aporte de \(contribution.amount.formatted()) borrado"), undo: { restore(contribution) }, close: { setNotice(nil) })
-                .id(contribution.id)
-        case .failed(let text, let contribution):
-            Snackbar(text: text, isError: true, undo: contribution.map { item in { restore(item) } }, close: { setNotice(nil) })
-        case nil: EmptyView()
+    /// Borrar un aporte se deshace volviéndolo a apuntar con su mismo id: repetirlo no lo duplica.
+    private func remove(_ contribution: CircleContribution) {
+        work {
+            guard await circles.delete(contribution) else { return fail() }
+            undo.offer(String(localized: "Aporte borrado")) {
+                guard await circles.restore(contribution) else {
+                    throw circles.error == AppError.network.text ? AppError.network : AppError.unknown("restore")
+                }
+            }
         }
     }
 
-    private func remove(_ contribution: CircleContribution) {
-        work { if await circles.delete(contribution) { setNotice(.removed(contribution)) } else { fail() } }
-    }
-
-    private func restore(_ contribution: CircleContribution) {
+    /// D8: la ficha sale ya de la cifra grande y espera sobre tu turno hasta que está guardado. Se puede deshacer.
+    private func received(_ item: CircleProgress) {
         work {
-            // Si vuelve a fallar, el aviso sale otra vez entero.
-            setNotice(nil)
-            if !(await circles.restore(contribution)) { fail(restoring: contribution) }
+            do {
+                try await undo.change(String(localized: "Cobro apuntado"), save: {
+                    guard let saved = await flight.carry(.payout(item), ok: { $0 != nil }, { await circles.setReceived(item.circle, true) })
+                    else { throw CancellationError() }
+                    return saved
+                }, read: { circles.circle(item.circle.id) }, asBefore: { $0.payoutReceivedOn == nil },
+                   revert: { try await circles.undoReceived($0) })
+                receivedCount += 1
+            } catch {
+                fail()
+            }
         }
     }
 
@@ -304,9 +321,6 @@ struct CircleView: View {
         }
     }
 
-    private func fail(restoring contribution: CircleContribution? = nil) {
-        setNotice(circles.error.map { .failed($0, contribution) })
-    }
-
-    private func setNotice(_ value: Notice?) { withAnimation(reduceMotion ? nil : .default) { notice = value } }
+    /// No se ha guardado: el aviso lo dice, en el mismo sitio que los de «Deshacer», y nunca hay dos.
+    private func fail() { if let error = circles.error { undo.failed(error) } }
 }

@@ -67,6 +67,12 @@ final class CreditCardModel: ServerModel {
 
     func summary(for account: Account) -> CreditCardSummary? { summaries[account.id] }
     func installment(for movement: Movement) -> CardInstallment? { installments.first { $0.movementId == movement.id } }
+
+    /// «Deshacer» de una compra a plazos: falla si su aplazado ha cambiado desde que se guardó (docs/decisiones/deshacer.md).
+    func requireUnchanged(_ saved: CardInstallment) async throws {
+        let now = try await service.cardInstallments(in: household.id).first { $0.movementId == saved.movementId }
+        if UndoStep.created(saved: saved.updatedAt, exists: now != nil, now: now?.updatedAt) == .changed { throw AppError.movementChanged }
+    }
     func movements(of account: Account) -> [Movement] { movements[account.id] ?? [] }
     func balance(of accountId: UUID?) -> Money? { accountId.flatMap { balances[$0] } }
 

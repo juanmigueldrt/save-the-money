@@ -215,6 +215,8 @@ public struct Movement: Identifiable, Hashable, Codable, Sendable {
     /// El mismo en las dos patas de una transferencia (la salida es la negativa); nil en el resto de movimientos
     /// y en las transferencias apuntadas antes de que existiera. Lo pone el servidor al crearla; cambiarlo aquí no lo guarda.
     public var transferId: UUID?
+    /// La compra o venta de una inversión que lo apuntó; nil en el resto. Solo se lee: lo pone el servidor con la operación.
+    public var tradeId: UUID?
 
     public init(id: UUID = UUID(), householdId: UUID, accountId: UUID, categoryId: UUID? = nil,
                 bookedOn: CalendarDay, amount: Money, description: String, notes: String? = nil,
@@ -252,6 +254,7 @@ public struct Movement: Identifiable, Hashable, Codable, Sendable {
         case reviewedAt = "reviewed_at"
         case updatedAt = "updated_at"
         case transferId = "transfer_id"
+        case tradeId = "trade_id"
     }
 
     public init(from decoder: Decoder) throws {
@@ -271,6 +274,7 @@ public struct Movement: Identifiable, Hashable, Codable, Sendable {
         importHash = try c.decodeIfPresent(String.self, forKey: .importHash)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
         transferId = try c.decodeIfPresent(UUID.self, forKey: .transferId)
+        tradeId = try c.decodeIfPresent(UUID.self, forKey: .tradeId)
     }
 
     public func encode(to encoder: Encoder) throws {

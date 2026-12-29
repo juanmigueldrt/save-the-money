@@ -7,6 +7,7 @@ import STMUI
 struct ResetHouseholdView: View {
     let household: Household
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
     @Environment(InvestmentModel.self) private var investments
@@ -29,7 +30,7 @@ struct ResetHouseholdView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     VStack(alignment: .leading, spacing: Spacing.s16) {
                         Eyebrow(String(localized: "Empezar de cero"))
-                        Text("Se borrará lo que creaste en «\(household.name)»")
+                        WholeWordsText("Se borrará lo que creaste en «\(household.name)»")
                             .titleFont(.title2)
                             .foregroundStyle(Palette.label)
                         Text("Cuentas, tarjetas, movimientos, categorías propias, presupuestos, pagos fijos, metas, inversiones, préstamos y juntas que creaste tú. Lo que crearon otros miembros se queda, salvo lo que cuelga de algo tuyo. Las categorías de partida vuelven a estar. Los miembros y las invitaciones se quedan.")
@@ -79,6 +80,7 @@ struct ResetHouseholdView: View {
             error = finance.error
             return
         }
+        undo.forget()
         // Lo mismo que ⌘R: el presupuesto y el resto se recargan aunque no hubiera movimientos que cambiaran.
         await HouseholdReload(finance: finance, budgets: budgets, planning: planning, investments: investments,
                               cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles).reload()

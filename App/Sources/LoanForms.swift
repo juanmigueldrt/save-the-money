@@ -8,6 +8,8 @@ struct LoanFormView: View {
 
     let loan: Loan?
     @Environment(LoanModel.self) private var loans
+    @Environment(UndoCenter.self) private var undo
+    @Environment(MoneyFlight.self) private var flight
     @Environment(\.dismiss) private var dismiss
     @AppStorage(LocalReminders.enabledKey) private var remindersEnabled = true
     @State private var direction: LoanDirection
@@ -23,6 +25,7 @@ struct LoanFormView: View {
     @State private var issue: Loan.Issue?
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isDone = false
 
     init(loan: Loan?, direction: LoanDirection) {
         self.loan = loan
@@ -62,7 +65,8 @@ struct LoanFormView: View {
         } footer: {
             VStack(spacing: Spacing.s12) {
                 if !isPersonIssue { ErrorText(message: error ?? issue?.text) }
-                Button("Guardar", action: save).buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
+                SaveButton(title: String(localized: "Guardar"), isWorking: isWorking, isDone: isDone, action: save)
+                    .buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .onChange(of: [amount, person, lentOn?.iso, dueOn?.iso]) {
@@ -106,8 +110,19 @@ struct LoanFormView: View {
         guard issue == nil else { return }
         isWorking = true
         Task {
-            if await loans.save(item) != nil { dismiss() } else { error = loans.error }
-            isWorking = false
+            defer { isWorking = false }
+            guard loan == nil else {
+                // Un cambio no se deshace, y el aviso de antes ya no es de lo último.
+                if await loans.save(item, undo: undo) != nil { dismiss() } else { error = loans.error }
+                return
+            }
+            // D9: la fila de esa persona se abre y la ficha sube de ella al total.
+            let saved = await flight.still {
+                guard let saved = await loans.save(item, undo: undo) else { return false }
+                await flight.close(showing: $isDone, trip: .loan(saved), undo: undo, dismiss: { dismiss() })
+                return true
+            }
+            if !saved { error = loans.error }
         }
     }
 }
@@ -116,6 +131,7 @@ struct LoanFormView: View {
 struct LoanDateView: View {
     let loan: Loan
     @Environment(LoanModel.self) private var loans
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dismiss) private var dismiss
     @State private var picked: CalendarDay?
     @State private var error: String?
@@ -139,7 +155,7 @@ struct LoanDateView: View {
         changed.dueOn = day
         isWorking = true
         Task {
-            if await loans.save(changed) != nil { dismiss() } else { error = loans.error }
+            if await loans.save(changed, undo: undo) != nil { dismiss() } else { error = loans.error }
             isWorking = false
         }
     }
@@ -158,7 +174,7 @@ struct BigAmountField: View {
             Text(label).textStyle(.detalleFuerte).accessibilityHidden(true)
             AmountField(label, text: $text, prompt: Text(verbatim: ""), showsKeysBelow: true)
                 .textFieldStyle(.plain)
-                .font(TextStyle.cifraEnorme.font)
+                .textStyle(.cifraEnorme)
                 .focused($isFocused)
                 .padding(.trailing, Spacing.s40)
                 .overlay(alignment: .topLeading) { currency }
@@ -176,7 +192,9 @@ struct BigAmountField: View {
             Text(verbatim: "€").fixedSize()
         }
         .foregroundStyle(text.isEmpty ? Palette.texto2 : Palette.texto)
-        .font(TextStyle.cifraEnorme.font)
+        // La misma letra que el campo: lo escrito, repetido e invisible, empuja el €.
+        .font(TextStyle.cifraEnorme.numbers)
+        .textStyle(.cifraEnorme)
         .lineLimit(1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

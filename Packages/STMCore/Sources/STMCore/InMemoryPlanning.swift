@@ -77,6 +77,14 @@ extension InMemoryBackend: RecurringService, GoalService {
         chargeList.removeAll { $0.seriesId == seriesId }
     }
 
+    public func deleteRecurring(_ seriesId: UUID, version: String) async throws {
+        guard let series = recurring.first(where: { $0.id == seriesId }) else { return }
+        let user = try requirePlanningMember(of: series.householdId)
+        guard isMine(seriesId, in: series.householdId, user: user) else { return }
+        guard series.updatedAt == version else { throw AppError.movementChanged }
+        try await deleteRecurring(seriesId)
+    }
+
     public func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge] {
         let user = try requirePlanningMember(of: householdId)
         return chargeList.filter { $0.householdId == householdId && isMine($0.id, in: householdId, user: user) }

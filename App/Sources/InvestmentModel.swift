@@ -208,7 +208,75 @@ final class InvestmentModel: ServerModel {
         }
     }
 
+    // MARK: «Deshacer» de una compra o venta (docs/decisiones/deshacer.md)
+
+    /// Ofrece quitar `trade`, con su plan mensual y su movimiento en `accountId`. Sin saber cuál es el movimiento no se ofrece:
+    /// deshacer lo dejaría suelto.
+    func offerUndo(_ trade: InvestmentTrade, plan: InvestmentPlan?, accountId: UUID?, finance: FinanceModel, undo: UndoCenter) async {
+        let saved = trades.first { $0.id == trade.id } ?? trade
+        var movements: [Movement] = []
+        if let accountId {
+            guard let movement = await finance.movement(of: saved, in: accountId) else { return undo.forget() }
+            movements = [movement]
+        }
+        let text = saved.side == .buy ? String(localized: "Compra apuntada") : String(localized: "Venta apuntada")
+        undo.offer(text) { [self] in
+            try await finance.removeSaved(movements, check: { try await requireUnchanged(saved, plan: plan) },
+                                          before: { try await self.undo(saved, plan: plan) })
+        }
+    }
+
+    /// Falla si la operación o su plan han cambiado desde que se guardaron, o si una venta posterior necesita esa compra.
+    func requireUnchanged(_ trade: InvestmentTrade, plan: InvestmentPlan?) async throws {
+        let turn = nextTurn()
+        let newTrades = try await service.trades(in: household.id)
+        let newPlans = try await service.investmentPlans(in: household.id)
+        store(newTrades, in: \.trades, turn: turn)
+        store(newPlans, in: \.plans, turn: turn)
+        let now = newTrades.first { $0.id == trade.id }
+        if UndoStep.created(saved: trade.updatedAt, exists: now != nil, now: now?.updatedAt) == .changed { throw AppError.movementChanged }
+        // Sin la operación, lo que falta por quitar es el resto: un plan que ha cambiado se queda (`undo`).
+        if let plan, now != nil {
+            let nowPlan = newPlans.first { $0.id == plan.id }
+            if UndoStep.created(saved: plan.updatedAt, exists: nowPlan != nil, now: nowPlan?.updatedAt) == .changed {
+                throw AppError.movementChanged
+            }
+        }
+        if let issue = now?.deletionIssue(given: newTrades) { throw AppError.validation(.trade(issue)) }
+    }
+
+    /// Quita la operación y el plan recién guardados, en ese orden: si la operación no se puede quitar, el plan se queda. Con ella
+    /// ya quitada, un plan que ha cambiado también se queda.
+    func undo(_ trade: InvestmentTrade, plan: InvestmentPlan?) async throws {
+        guard let version = trade.updatedAt else { throw AppError.movementChanged }
+        try await service.deleteTrade(trade.id, version: version)
+        markChanged(\.trades)
+        trades.removeAll { $0.id == trade.id }
+        guard let plan else { return }
+        do {
+            guard let planVersion = plan.updatedAt else { throw AppError.movementChanged }
+            try await service.deletePlan(plan.id, version: planVersion)
+            markChanged(\.plans)
+            plans.removeAll { $0.id == plan.id }
+        } catch AppError.movementChanged {
+            await reloadAfterSave {
+                let turn = nextTurn()
+                store(try await service.investmentPlans(in: household.id), in: \.plans, turn: turn)
+            }
+        }
+        await reschedule()
+    }
+
     // MARK: Planes
+
+    /// La aportación mensual que sale de una compra. Si falla se ha vuelto a leer: si está, solo se perdió la respuesta y es la
+    /// guardada (como `addTrade` en Android). Nil si no está.
+    func addPlan(_ plan: InvestmentPlan) async -> InvestmentPlan? {
+        let saved = await save(plan)
+        guard let stored = plans.first(where: { $0.id == plan.id }) else { return nil }
+        if !saved { error = nil }
+        return stored
+    }
 
     /// Como `save(_ holding:)`: sin versión es un alta con el id del formulario; con versión, un cambio sobre ella.
     @discardableResult

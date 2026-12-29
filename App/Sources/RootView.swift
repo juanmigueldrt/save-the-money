@@ -87,6 +87,9 @@ struct RootView: View {
     @State private var dashboards: DashboardModel
     @State private var loans: LoanModel
     @State private var circles: CircleModel
+    /// «Deshacer» de lo último y la ficha del dinero: son de este hogar y solo están en memoria.
+    @State private var undo = UndoCenter()
+    @State private var flight = MoneyFlight()
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
     @State private var newMovementForm = UUID()
@@ -123,6 +126,8 @@ struct RootView: View {
             #endif
             // Modo incógnito y sin céntimos: al cambiar se vuelve a pintar el contenido (los modelos se conservan).
             content.modifier(MoneyDisplayModifier())
+                .overlay(alignment: .bottom) { UndoNotice(undo: undo, flight: flight).padding(.bottom, undoInset) }
+                .overlay { MoneyLayer(flight: flight) }
             // En Mac va abajo: arriba empujaba la ventana por debajo de su barra y tapaba el principio de cada sección.
             #if os(macOS)
             if session.isDemo { DemoBanner() }
@@ -131,6 +136,10 @@ struct RootView: View {
         #if os(macOS)
         .frame(minWidth: 900, minHeight: 600)
         #endif
+        // Otra sección: lo que estaba en el aire era de la anterior (como `cambiaLaPantalla` de Android).
+        .onChange(of: selection) { flight.screenChanged() }
+        // Un guardado nuevo sustituye al aviso del movimiento borrado: nunca hay dos (regla 7). El error de otro guardado, no.
+        .onChange(of: undo.signal) { if undo.hasDone { finance.lastDeleted = nil } }
         // Las hojas de los menús van dentro de los .environment para recibir los modelos.
         .sheet(isPresented: $addingMovement) { MovementFormView(movement: nil, accountId: nil).id(newMovementForm) }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
@@ -159,6 +168,8 @@ struct RootView: View {
         .environment(dashboards)
         .environment(loans)
         .environment(circles)
+        .environment(undo)
+        .environment(flight)
         .task { await finance.load() }
         // Aparte: que falten los paneles, los préstamos o las juntas no toca los datos, ni al revés.
         .task { await dashboards.load() }
@@ -196,6 +207,15 @@ struct RootView: View {
             newMovementForm = UUID()
             addingMovement = true
         }
+    }
+
+    /// El aviso va encima de la barra de abajo.
+    private var undoInset: CGFloat {
+        #if os(iOS)
+        dashboards.isEditing ? 0 : TabBar.height
+        #else
+        0
+        #endif
     }
 
     private var householdReload: HouseholdReload {
@@ -238,12 +258,15 @@ struct RootView: View {
         #else
         NavigationSplitView {
             Sidebar(selection: $selection) { creatingPanel = true }
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+                // Con cristal flota, a 8 del borde y con 208 de ancho (CRISTAL.md); el sistema pone la separación y el radio.
+                .navigationSplitViewColumnWidth(min: 200, ideal: Cristal.isOn ? 208 : 220)
         } detail: {
             NavigationStack {
                 screen(for: selection)
             }
             .id(selection)
+            // B4 en Mac: la sección nueva se funde, sin deslizarse.
+            .tabFade(isSelected: true)
         }
         #endif
     }
@@ -256,6 +279,7 @@ struct RootView: View {
                 NavigationStack {
                     screen(for: section).background(TabStackReader(stack: stacks[section], bottomInset: dashboards.isEditing ? 0 : TabBar.height))
                 }
+                .tabFade(isSelected: selection == section)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(section)
             }

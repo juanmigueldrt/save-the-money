@@ -72,15 +72,18 @@ struct SavingsView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
-            Button("Crear junta") { sheet = .circle }
-                .buttonStyle(PillButtonStyle(fill: Palette.superficie, foreground: Palette.texto, minHeight: STMUI.ControlSize.small))
-                .disabled(!circles.isLoaded)
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { sheet = .goal } label: { Label("Crear meta", systemImage: "plus").labelStyle(.titleAndIcon) }
-                .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small))
-                .disabled(!planning.isLoaded)
+            // Liquid Glass desde macOS 26: los botones seguidos comparten una pieza.
+            HStack(spacing: Spacing.s8) {
+                Button("Crear junta") { sheet = .circle }
+                    .buttonStyle(PillButtonStyle(fill: Palette.superficie, foreground: Palette.texto, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquido))
+                    .disabled(!circles.isLoaded)
+                Button { sheet = .goal } label: { Label("Crear meta", systemImage: "plus").labelStyle(.titleAndIcon) }
+                    .buttonStyle(PillButtonStyle(fill: Palette.acento, foreground: Palette.sobreAcento, minHeight: STMUI.ControlSize.small,
+                                                 glass: Palette.liquidoAcento))
+                    .disabled(!planning.isLoaded)
+            }
+            .cristalGroup(spacing: Spacing.s8)
         }
         .withoutGlass()
         #else
@@ -209,7 +212,7 @@ struct SavingsView: View {
         let saved = goals.reduce(Money.zero) { $0 + $1.saved }, monthly = goals.monthlyPlan
         return VStack(alignment: .leading, spacing: Spacing.s4) {
             Text("Llevas ahorrado").textStyle(.detalle).foregroundStyle(Palette.sobreContraste2)
-            Text(saved.formatted()).textStyle(.cifraGrande).lineLimit(1).minimumScaleFactor(0.4)
+            AmountText(saved).textStyle(.cifraGrande)
             if monthly.minor > 0 { Text("Aportas \(monthly.formatted()) al mes").textStyle(.detalle).foregroundStyle(Palette.sobreContraste2) }
         }
         .foregroundStyle(Palette.sobreContraste)
@@ -227,10 +230,12 @@ struct SavingsView: View {
         }
     }
 
-    @ViewBuilder private func progress(_ fraction: Double, put: String, of total: Money) -> some View {
+    @ViewBuilder private func progress(_ fraction: Double, put: String, of total: Money, spot: String? = nil) -> some View {
         BlockBar(fraction: fraction)
-        PairRow { Text(put).textStyle(.detalleFuerte) } trailing: {
-            Text("de \(total.formatted())").textStyle(.detalle).foregroundStyle(Palette.texto2)
+        PairRow {
+            if let spot { Text(put).textStyle(.detalleFuerte).moneySpot(spot) } else { Text(put).textStyle(.detalleFuerte) }
+        } trailing: {
+            AmountText(.template(String(localized: "de %@"), total.written())).textStyle(.detalle).foregroundStyle(Palette.texto2)
         }
     }
 
@@ -258,7 +263,9 @@ struct SavingsView: View {
             opened = .circle(circle.id)
         } content: {
             if isPot {
-                progress(item.fraction, put: String(localized: "Tu parte: \(item.put.formatted())"), of: item.target)
+                // D6: la ficha de un aporte llega aquí si la junta se ve en la lista.
+                progress(item.fraction, put: String(localized: "Tu parte: \(item.put.formatted())"), of: item.target,
+                         spot: MoneyKeys.circleCard(circle.id))
             } else {
                 TurnRow(item: item, fitting: typeSize >= .xxxLarge ? 3 : 5, side: 40)
                 PairRow { Text(item.payoutText).textStyle(.detalleFuerte) } trailing: { SignedAmount(amount: item.payout, tone: .normal) }

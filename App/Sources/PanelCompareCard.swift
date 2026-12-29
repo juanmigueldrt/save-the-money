@@ -63,7 +63,8 @@ struct ComparePanelCard: View {
             sentence(texts, isWhole: true)
         } else if context.isShort {
             let short = texts.short
-            MainFigure(text: short.amount, context: context)
+            // Sin comparar es solo el total: un importe suelto. Comparado es una frase («5 % más»).
+            if texts.isCompared { MainFigure(text: short.amount, context: context) } else { MainFigure(amount: texts.side.total, context: context) }
             Text(short.what).textStyle(.detalle).foregroundStyle(context.tone.text2).lineLimit(1).minimumScaleFactor(0.8)
             // Una barra por tramo. La frase ya dice lo que cuentan.
             ComparisonBars(groups: totals(texts), today: texts.comparison.today, place: "card")

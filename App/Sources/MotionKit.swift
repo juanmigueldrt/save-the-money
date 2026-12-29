@@ -315,3 +315,111 @@ extension View {
         modifier(ChartEntrance(key: key, thing: thing, today: today, isGrown: isGrown))
     }
 }
+
+// MARK: - Botón que guarda (B2)
+
+/// Cómo está un botón que guarda: los primeros 300 ms no cambia nada; si tarda, dice «Guardando…»; al guardarse, su ✓.
+enum SavePhase: Equatable {
+    case idle, slow, done
+
+    /// Lo que se espera antes de decir que está guardando: si va rápido, no hay giro.
+    static let quietTime = Duration.milliseconds(300)
+    /// Lo que se ve el ✓ antes de cerrar la hoja, como en Android.
+    static let doneTime = Duration.milliseconds(340)
+
+    static func of(isWorking: Bool, isSlow: Bool, isDone: Bool) -> SavePhase {
+        isDone ? .done : isWorking && isSlow ? .slow : .idle
+    }
+}
+
+/// «Guardar», o cualquier botón que tarde. No se puede pulsar dos veces. Si falla, vuelve a ser el de antes y quien lo lleva
+/// enseña el error encima, con lo escrito donde estaba. Vibra al guardarse; en Mac, no.
+struct SaveButton: View {
+    let title: String
+    let isWorking: Bool
+    var isDone = false
+    var workingTitle = String(localized: "Guardando…")
+    let action: () -> Void
+    @State private var isSlow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var phase: SavePhase { .of(isWorking: isWorking, isSlow: isSlow, isDone: isDone) }
+
+    var body: some View {
+        Group {
+            if phase == .done {
+                Button {} label: { label }.buttonStyle(.borderedProminent).tint(Palette.lima).allowsHitTesting(false)
+            } else {
+                Button(action: action) { label }.disabled(isWorking)
+            }
+        }
+        // El giro se queda con «Reducir movimiento», porque dice que está trabajando; los textos cambian con un fundido.
+        .animation(Motion.tinta(Motion.rapido, reduceMotion: reduceMotion), value: phase)
+        .task(id: isWorking) {
+            isSlow = false
+            guard isWorking else { return }
+            try? await Task.sleep(for: SavePhase.quietTime)
+            if !Task.isCancelled { isSlow = true }
+        }
+        .haptic(.success, trigger: isDone) { !$0 && $1 }
+    }
+
+    @ViewBuilder private var label: some View {
+        switch phase {
+        case .idle:
+            Text(title)
+        case .slow:
+            HStack(spacing: Spacing.s8) {
+                ProgressView().controlSize(.small)
+                Text(workingTitle)
+            }
+        case .done:
+            HStack(spacing: Spacing.s8) {
+                DrawnCheck(isDone: true, color: Palette.sobreLima, side: 16, isNew: true)
+                Text("Guardado")
+            }
+            .foregroundStyle(Palette.sobreLima)
+        }
+    }
+}
+
+// MARK: - Cargando (A24) y cambio de pestaña (B4)
+
+private struct AppearsAfterQuiet: ViewModifier {
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isVisible ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: SavePhase.quietTime)
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.rapido) { isVisible = true }
+            }
+    }
+}
+
+/// La pantalla que se abre en la barra de abajo se funde, sin deslizarse (B4).
+private struct TabFade: ViewModifier {
+    let isSelected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ink = 1.0
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(ink)
+            .onChange(of: isSelected) { _, selected in
+                guard selected else { return }
+                ink = 0
+                withAnimation(Motion.tinta(Motion.normal, reduceMotion: reduceMotion)) { ink = 1 }
+            }
+    }
+}
+
+extension View {
+    /// Lo que dice que algo está cargando: los primeros 300 ms no sale, para no parpadear si llega enseguida (A24).
+    func appearsAfterQuiet() -> some View { modifier(AppearsAfterQuiet()) }
+
+    /// Una pestaña: al elegirla se funde en `normal`; con «Reducir movimiento», en 100 ms (B4).
+    func tabFade(isSelected: Bool) -> some View { modifier(TabFade(isSelected: isSelected)) }
+}

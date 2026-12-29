@@ -312,9 +312,9 @@ final class JuntasTests: XCTestCase {
 
     func testLoPuestoDelTotalSinCentimosSiNoLosHay() {
         let texto = Money(minor: 68_400).outOf(Money(minor: 120_000)).replacingOccurrences(of: "\u{A0}", with: " ")
-        XCTAssertEqual(texto, "684 de 1200 €")
+        XCTAssertEqual(texto, "684 de 1.200 €")
         let conCentimos = Money(minor: 68_450).outOf(Money(minor: 120_000)).replacingOccurrences(of: "\u{A0}", with: " ")
-        XCTAssertEqual(conCentimos, "684,50 de 1200 €")
+        XCTAssertEqual(conCentimos, "684,50 de 1.200 €")
     }
 
     func testCadaErrorDeLaJuntaSeDice() {

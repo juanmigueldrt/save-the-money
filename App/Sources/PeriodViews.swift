@@ -14,11 +14,11 @@ struct SpendTodayCard: View {
         let insights = budgets.insights(categories: finance.categories)
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Eyebrow(String(localized: "Puedes gastar hoy"))
-            Text(insights.perDay.formatted())
+            AmountText(insights.perDay)
                 .titleFont(.title1)
                 .foregroundStyle(insights.left.isNegative ? Palette.negativeText : Palette.label)
                 .contentTransition(.numericText())
-            Text(detail(insights))
+            Text(Self.detail(insights))
                 .font(Typography.subheadline)
                 .foregroundStyle(Palette.labelSecondary)
             Text(budgets.hasOwnSchedule ? budgets.schedule.summary : String(localized: "Dinos cuándo cobras en Presupuesto › Día de cobro."))
@@ -30,12 +30,22 @@ struct SpendTodayCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func detail(_ insights: PeriodInsights) -> String {
-        let days = String(localized: "\(insights.daysToPayday) días")
-        if insights.left.isNegative {
-            return String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()) · faltan \(days) para cobrar")
+    /// «Para gastar te quedan X, sin tocar el ahorro.» solo si de verdad se deja fuera un ahorro (`PeriodInsights.keepsSavings`), y
+    /// «Te has pasado X y ya estás usando el ahorro.» solo si lo que falta ya sale de él (`PeriodInsights.usesSavings`); si no,
+    /// «Te quedan X.» o «Te has pasado X.». Detrás, la cuenta de días, «Falta 1 día» en singular. Las mismas frases que Android.
+    static func detail(_ insights: PeriodInsights) -> String {
+        // «Falta 1 día» sale de la variante de plural del catálogo.
+        let days = String(localized: "Faltan \(insights.daysToPayday) días para cobrar.")
+        let lead = if insights.usesSavings {
+            String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()) y ya estás usando el ahorro.")
+        } else if insights.left.isNegative {
+            String(localized: "Te has pasado \(Money(minor: -insights.left.minor).formatted()).")
+        } else if insights.keepsSavings {
+            String(localized: "Para gastar te quedan \(insights.left.formatted()), sin tocar el ahorro.")
+        } else {
+            String(localized: "Te quedan \(insights.left.formatted()).")
         }
-        return String(localized: "Te quedan \(insights.left.formatted()) · faltan \(days) para cobrar")
+        return "\(lead) \(days)"
     }
 }
 
@@ -51,7 +61,7 @@ struct PeriodSwitcher: View {
             .labelStyle(.iconOnly)
             Spacer()
             VStack(spacing: 2) {
-                Text(budgets.period.title)
+                WholeWordsText(budgets.period.title)
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Text(subtitle)
@@ -82,6 +92,7 @@ struct PeriodSwitcher: View {
 
 /// Cuándo cobras: de ahí salen los periodos del presupuesto. Sólo lo ves tú.
 struct PayScheduleView: View {
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(\.dismiss) private var dismiss
     @State private var frequency: PayFrequency = .monthly
@@ -128,7 +139,7 @@ struct PayScheduleView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle("Día de cobro")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
@@ -148,7 +159,12 @@ struct PayScheduleView: View {
         if let issue = schedule.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(schedule) { dismiss() } else { error = budgets.error }
+        if await budgets.save(schedule) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }
 
@@ -164,7 +180,7 @@ struct ExtraBudgetsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Presupuestos extra")
+                WholeWordsText("Presupuestos extra")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -211,13 +227,14 @@ struct ExtraBudgetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack {
-                Label(extra.name, systemImage: extra.isFavorite ? "star.fill" : "flag")
-                    .font(Typography.subheadlineEmphasis)
-                    .foregroundStyle(Palette.label)
-                Spacer()
-                Text("\(spent.formatted()) de \(extra.limit.formatted())")
-                    .font(Typography.subheadline)
+            BesideOrBelow {
+                HStack {
+                    Label { WholeWordsText(extra.name) } icon: { Image(systemName: extra.isFavorite ? "star.fill" : "flag") }
+                        .font(Typography.subheadlineEmphasis)
+                        .foregroundStyle(Palette.label)
+                }
+                AmountText(.template(String(localized: "%@ de %@"), spent.written(), extra.limit.written()))
+                    .textStyle(.cuerpo)
                     .foregroundStyle(spent.minor > extra.limit.minor ? Palette.negativeText : Palette.labelSecondary)
             }
             ProgressBar(fraction: fraction)
@@ -239,6 +256,7 @@ struct ExtraBudgetRow: View {
 struct ExtraBudgetFormView: View {
     let extra: ExtraBudget
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(BudgetModel.self) private var budgets
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -300,12 +318,19 @@ struct ExtraBudgetFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(isNew ? String(localized: "Nuevo presupuesto extra") : extra.name)
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
             .confirmationDialog("¿Borrar «\(extra.name)»?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) {
-                    Task { if await budgets.delete(extra) { dismiss() } else { error = budgets.error } }
+                    Task {
+                        if await budgets.delete(extra) {
+                            undo.forget()
+                            dismiss()
+                        } else {
+                            error = budgets.error
+                        }
+                    }
                 }
             } message: {
                 Text("Los movimientos no se borran.")
@@ -348,6 +373,11 @@ struct ExtraBudgetFormView: View {
         if let issue = updated.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await budgets.save(updated) { dismiss() } else { error = budgets.error }
+        if await budgets.save(updated) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = budgets.error
+        }
     }
 }

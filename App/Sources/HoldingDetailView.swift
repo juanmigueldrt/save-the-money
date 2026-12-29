@@ -9,6 +9,7 @@ import STMUI
 struct HoldingDetailView: View {
     let holdingId: UUID
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @State private var priceRange: ChartRange = .year
     @State private var editing = false
@@ -61,7 +62,7 @@ struct HoldingDetailView: View {
         .confirmationDialog("¿Borrar esta operación?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
-                if let deleting { Task { await investments.delete(deleting) } }
+                if let deleting { Task { if await investments.delete(deleting) { undo.forget() } } }
             }
         } message: {
             Text("No borra el movimiento de la cuenta, si lo había.")
@@ -73,7 +74,7 @@ struct HoldingDetailView: View {
         return VStack(alignment: .leading, spacing: Spacing.s16) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 Eyebrow([holding.kind.title, holding.trimmedSymbol].compactMap { $0 }.joined(separator: " · "))
-                Text(InvestmentText.price(holding.price, currency: holding.currency))
+                WholeWordsText(InvestmentText.price(holding.price, currency: holding.currency))
                     .titleFont(.title1)
                     .foregroundStyle(Palette.label)
                 Text(holding.priceOn.map { "Precio apuntado el \($0.longTitle)" } ?? "Aún no has apuntado ningún precio")
@@ -109,7 +110,7 @@ struct HoldingDetailView: View {
 
     private func positionCard(_ position: Position) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Tu posición")
+            WholeWordsText("Tu posición")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             if position.quantity > 0 {
@@ -119,10 +120,9 @@ struct HoldingDetailView: View {
                         figure(String(localized: "Precio medio"), InvestmentText.price(position.averagePrice, currency: position.holding.currency))
                     }
                     GridRow {
-                        figure(String(localized: "Valor"), position.value.formatted())
-                        figure(String(localized: "Rentabilidad"), [InvestmentText.signed(position.gain),
-                                                position.gainFraction.map(InvestmentText.percent)]
-                            .compactMap { $0 }.joined(separator: " · "),
+                        figure(String(localized: "Valor"), position.value.written()).moneySpot(MoneyKeys.value(position.holding.id))
+                        figure(String(localized: "Rentabilidad"),
+                               position.gain.signedWritten() + .text(position.gainFraction.map { " · " + InvestmentText.percent($0) } ?? ""),
                                color: InvestmentText.gainColor(position.gain))
                     }
                 }
@@ -142,7 +142,7 @@ struct HoldingDetailView: View {
         let list = investments.trades(of: holding)
         return VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Operaciones")
+                WholeWordsText("Operaciones")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -165,10 +165,11 @@ struct HoldingDetailView: View {
                     }
                     .layoutPriority(1)
                     Spacer()
-                    Text(trade.cashImpact.formatted())
-                        .font(Typography.subheadlineEmphasis.monospacedDigit())
+                    AmountText(trade.cashImpact)
+                        .textStyle(.cuerpoFuerte)
                         .foregroundStyle(trade.side == .sell ? Palette.positiveText : Palette.label)
                         .fixedSize()
+                        .moneySpot(MoneyKeys.trade(trade.id))
                     Button("Borrar", systemImage: "trash") { deleting = trade }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.plain)
@@ -190,6 +191,20 @@ struct HoldingDetailView: View {
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Un importe suelto con su nombre encima.
+    private func figure(_ title: String, _ value: WrittenAmount, color: Color = Palette.label) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(Typography.footnote)
+                .foregroundStyle(Palette.labelSecondary)
+            AmountText(value)
+                .textStyle(.cuerpoFuerte)
+                .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

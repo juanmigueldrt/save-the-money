@@ -156,6 +156,30 @@ final class CircleModel: ServerModel {
         }
     }
 
+    /// «Deshacer» de un aporte recién apuntado. No se cambia, así que no tiene versión: basta con su id. Uno que ya no está
+    /// cuenta como deshecho.
+    func undoContribution(_ contribution: CircleContribution) async throws {
+        try await service.deleteCircleContribution(contribution.id)
+        markChanged(\.contributions)
+        contributions.removeAll { $0.id == contribution.id }
+    }
+
+    /// «Deshacer» de «Ya lo he recibido»: vuelve a estar vacío, sobre la versión que dejó el guardado. Si falla se recarga, para
+    /// saber si ya estaba deshecho o lo ha cambiado otro dispositivo.
+    func undoReceived(_ saved: SavingsCircle) async throws {
+        var changed = saved
+        changed.payoutReceivedOn = nil
+        do {
+            let stored = try await service.updateSavingsCircle(changed)
+            markChanged(\.circles)
+            circles.removeAll { $0.id == stored.id }
+            circles.append(stored)
+        } catch {
+            await reload()
+            throw error
+        }
+    }
+
     /// Puede que otro dispositivo lo cambiara antes: se recarga para que se vea lo que hay detrás del aviso.
     private func reload() async {
         await reloadAfterSave { try await read(nextTurn()) }

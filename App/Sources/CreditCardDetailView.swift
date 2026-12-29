@@ -6,6 +6,7 @@ import STMUI
 struct CreditCardDetailView: View {
     let account: Account
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(CreditCardModel.self) private var cards
     @Environment(FinanceModel.self) private var finance
     @State private var editingTerms = false
@@ -17,7 +18,8 @@ struct CreditCardDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 if let summary = cards.summary(for: account) {
-                    CardOverview(name: account.name, summary: summary).card()
+                    // shortcut: la ficha llega a la tarjeta entera, no a «Disponible», y sus cifras no la esperan.
+                    CardOverview(name: account.name, summary: summary).card().moneySpot(MoneyKeys.cardAvailable(account.id))
                     if summary.isOverAlert, let percent = summary.terms.alertPercent {
                         Label("Has pasado del \(percent) % del límite. Te quedan \(summary.available.formatted()).",
                               systemImage: "exclamationmark.triangle")
@@ -73,7 +75,7 @@ struct CreditCardDetailView: View {
         .confirmationDialog("¿Quitar este aplazado?",
                             isPresented: Binding(get: { removingPlan != nil }, set: { if !$0 { removingPlan = nil } }),
                             titleVisibility: .visible, presenting: removingPlan) { plan in
-            Button("Quitar el aplazado", role: .destructive) { Task { await cards.removeInstallment(plan) } }
+            Button("Quitar el aplazado", role: .destructive) { Task { if await cards.removeInstallment(plan) { undo.forget() } } }
         } message: { _ in
             Text("La compra se queda en el extracto como un cargo normal. Puedes volver a aplazarla cuando quieras.")
         }
@@ -81,7 +83,7 @@ struct CreditCardDetailView: View {
 
     private func calendar(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Próximos cargos")
+            WholeWordsText("Próximos cargos")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             ForEach(summary.payments) { payment in
@@ -96,8 +98,8 @@ struct CreditCardDetailView: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(payment.amount.formatted())
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(payment.amount)
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                         if payment.isEstimate {
                             Text("estimado")
@@ -116,7 +118,7 @@ struct CreditCardDetailView: View {
 
     private func revolving(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
-            Text("Lo que cuesta aplazar")
+            WholeWordsText("Lo que cuesta aplazar")
                 .titleFont(.title2)
                 .foregroundStyle(Palette.label)
             HStack(alignment: .top) {
@@ -140,7 +142,7 @@ struct CreditCardDetailView: View {
     private func installmentsCard(_ summary: CreditCardSummary) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s16) {
             HStack {
-                Text("Compras a plazos")
+                WholeWordsText("Compras a plazos")
                     .titleFont(.title2)
                     .foregroundStyle(Palette.label)
                 Spacer()
@@ -158,18 +160,20 @@ struct CreditCardDetailView: View {
             }
             ForEach(plans) { plan in
                 if let movement = cards.movements(of: account).first(where: { $0.id == plan.movementId }) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(MovementText.display(movement.description))
-                                .font(Typography.subheadlineEmphasis)
-                                .foregroundStyle(Palette.label)
-                            Text("\((-movement.amount).formatted()) en \(plan.months) meses · \(movement.bookedOn.shortText)")
-                                .font(Typography.footnote)
-                                .foregroundStyle(Palette.labelSecondary)
+                    BesideOrBelow {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                WholeWordsText(MovementText.display(movement.description))
+                                    .font(Typography.subheadlineEmphasis)
+                                    .foregroundStyle(Palette.label)
+                                Text("\((-movement.amount).formatted()) en \(plan.months) meses · \(movement.bookedOn.shortText)")
+                                    .font(Typography.footnote)
+                                    .foregroundStyle(Palette.labelSecondary)
+                            }
                         }
-                        Spacer()
-                        Text("\(CardInstallment.payment(principal: -movement.amount, months: plan.months, rate: plan.rate).formatted())/mes")
-                            .font(Typography.subheadlineEmphasis.monospacedDigit())
+                        AmountText(.template(String(localized: "%@/mes"),
+                                                 CardInstallment.payment(principal: -movement.amount, months: plan.months, rate: plan.rate).written()))
+                            .textStyle(.cuerpoFuerte)
                             .foregroundStyle(Palette.label)
                     }
                     .contextMenu {
@@ -195,6 +199,7 @@ struct CreditCardDetailView: View {
             }
             Button("Apuntar el pago de la tarjeta") { recordingPayment = true }
                 .buttonStyle(SecondaryButtonStyle())
+                .moneySpot(MoneyKeys.cardPays(account.id))
             Text("El pago se apunta como transferencia de la cuenta a la tarjeta, así el gasto no cuenta dos veces.")
                 .font(Typography.footnote)
                 .foregroundStyle(Palette.labelSecondary)

@@ -58,9 +58,12 @@ struct CompareView: View {
             #if os(macOS)
             // Aparte: el sistema no vuelve a medir uno que cambia de ancho.
             if !isNarrow {
-                ToolbarItem(placement: .primaryAction) { HStack(spacing: Spacing.s8) { filters } }.withoutGlass()
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: Spacing.s8) { filters(onBar: true) }.cristalGroup(spacing: Spacing.s8)
+                }
+                .withoutGlass()
             }
-            ToolbarItem(placement: .primaryAction) { share(comparison).buttonStyle(CircleButtonStyle()) }.withoutGlass()
+            ToolbarItem(placement: .primaryAction) { share(comparison).buttonStyle(CircleButtonStyle(glass: true)) }.withoutGlass()
             #else
             ToolbarItem(placement: .primaryAction) { share(comparison) }
             #endif
@@ -68,9 +71,10 @@ struct CompareView: View {
     }
 
     #if os(macOS)
-    @ViewBuilder private var filters: some View {
-        ComparisonFilterChips(filter: $filter)
-        spanPicker.frame(width: 220)
+    /// En la barra (`onBar`), cada selector con su cápsula de cristal.
+    @ViewBuilder private func filters(onBar: Bool) -> some View {
+        ComparisonFilterChips(filter: $filter, onBar: onBar)
+        spanPicker(onBar: onBar).frame(width: 220)
     }
     #endif
 
@@ -82,8 +86,11 @@ struct CompareView: View {
         }
     }
 
-    private var spanPicker: some View {
-        CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: ComparisonSpan.allCases, minHeight: CircleButtonStyle.side) { $0.title }
+    @ViewBuilder private func spanPicker(onBar: Bool = false) -> some View {
+        let glass = onBar && Cristal.isOn
+        let picker = CapsuleSegmented(String(localized: "Periodo"), selection: $span, options: ComparisonSpan.allCases,
+                                      minHeight: CircleButtonStyle.side, fillsTrack: !glass) { $0.title }
+        if glass { picker.cristalSelector() } else { picker }
     }
 
     // MARK: Contenido
@@ -101,9 +108,9 @@ struct CompareView: View {
         case .ready(let comparison):
             #if os(iOS)
             ComparisonFilterChips(filter: $filter)
-            spanPicker
+            spanPicker()
             #else
-            if isNarrow { HStack(spacing: Spacing.s8) { filters } }
+            if isNarrow { HStack(spacing: Spacing.s8) { filters(onBar: false) } }
             #endif
             let texts = ComparisonTexts(comparison: comparison, filter: filter)
             chart(texts)
@@ -127,7 +134,7 @@ struct CompareView: View {
 
     private func chart(_ texts: ComparisonTexts) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
-            Text(texts.headline).textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
+            WholeWordsText(texts.headline).textStyle(.encabezado).foregroundStyle(Palette.texto).accessibilityAddTraits(.isHeader)
             Text(texts.line).textStyle(.detalle).foregroundStyle(Palette.texto2)
             #if os(iOS)
             ComparisonChart(texts: texts, chosen: Binding { chosen ?? texts.comparison.currentGroup } set: { chosen = $0 })
@@ -275,19 +282,24 @@ struct CompareView: View {
 /// «Gastos», «Ingresos» y «Los dos». Si no caben, se deslizan.
 struct ComparisonFilterChips: View {
     @Binding var filter: ComparisonFilter
+    /// En la barra de Mac: con cristal, la cápsula de fuera es de cristal y sólo la elegida va maciza.
+    var onBar = false
+
+    private var onGlass: Bool { onBar && Cristal.isOn }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
+        let fitted = ViewThatFits(in: .horizontal) {
             chips
             ScrollView(.horizontal) { chips }.scrollIndicators(.hidden)
         }
+        if onGlass { fitted.padding(2).cristalSelector() } else { fitted }
     }
 
     private var chips: some View {
         HStack(spacing: Spacing.s8) {
             ForEach(ComparisonFilter.allCases, id: \.self) { option in
                 Button(option.title) { filter = option }
-                    .buttonStyle(ChipButtonStyle(isSelected: option == filter))
+                    .buttonStyle(ChipButtonStyle(isSelected: option == filter, onGlass: onGlass))
                     .accessibilityAddTraits(option == filter ? .isSelected : [])
                     .fixedSize()
             }

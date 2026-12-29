@@ -27,7 +27,7 @@ actor Parada {
 /// Los pagos fijos del servidor en memoria, con la conexión cortada o parada donde se le diga.
 actor ServidorCortado: RecurringService {
     enum Paso: Hashable {
-        case leer, leerCargos, cambiar, ponerIcono, crearCargo, confirmar, cambiarCargo(ChargeStatus)
+        case leer, leerCargos, crear, cambiar, ponerIcono, crearCargo, confirmar, cambiarCargo(ChargeStatus)
     }
 
     enum Corte {
@@ -69,7 +69,9 @@ actor ServidorCortado: RecurringService {
     func recurringSeries(in householdId: UUID) async throws -> [RecurringSeries] {
         try await pasa(.leer) { [real] in try await real.recurringSeries(in: householdId) }
     }
-    func createRecurring(_ series: RecurringSeries) async throws -> RecurringSeries { try await real.createRecurring(series) }
+    func createRecurring(_ series: RecurringSeries) async throws -> RecurringSeries {
+        try await pasa(.crear) { [real] in try await real.createRecurring(series) }
+    }
     func updateRecurring(_ series: RecurringSeries) async throws -> RecurringSeries {
         try await pasa(.cambiar) { [real, mueveCargos] in
             let antes = try await real.recurringSeries(in: series.householdId).first { $0.id == series.id }
@@ -98,6 +100,7 @@ actor ServidorCortado: RecurringService {
         try await pasa(.ponerIcono) { [real] in try await real.setRecurringIcon(series, icon) }
     }
     func deleteRecurring(_ seriesId: UUID) async throws { try await real.deleteRecurring(seriesId) }
+    func deleteRecurring(_ seriesId: UUID, version: String) async throws { try await real.deleteRecurring(seriesId, version: version) }
     func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge] {
         try await pasa(.leerCargos) { [real] in try await real.recurringCharges(in: householdId) }
     }

@@ -7,6 +7,7 @@ import STMUI
 struct PlanFormView: View {
     let plan: InvestmentPlan?
 
+    @Environment(UndoCenter.self) private var undo
     @Environment(InvestmentModel.self) private var investments
     @Environment(FinanceModel.self) private var finance
     @Environment(\.dismiss) private var dismiss
@@ -84,7 +85,7 @@ struct PlanFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .brandBackground()
+            .sheetBackground()
             .navigationTitle(plan == nil ? "Nuevo plan" : "Editar plan")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -120,11 +121,21 @@ struct PlanFormView: View {
         if let issue = item.issue { error = issue.text; return }
         isWorking = true
         defer { isWorking = false }
-        if await investments.save(item) { dismiss() } else { error = investments.error }
+        if await investments.save(item) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = investments.error
+        }
     }
 
     private func delete() async {
         guard let plan else { return }
-        if await investments.delete(plan) { dismiss() } else { error = investments.error }
+        if await investments.delete(plan) {
+            undo.forget()
+            dismiss()
+        } else {
+            error = investments.error
+        }
     }
 }
