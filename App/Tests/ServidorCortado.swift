@@ -98,6 +98,7 @@ actor ServidorCortado: RecurringService {
         try await pasa(.ponerIcono) { [real] in try await real.setRecurringIcon(series, icon) }
     }
     func deleteRecurring(_ seriesId: UUID) async throws { try await real.deleteRecurring(seriesId) }
+    func deleteRecurring(_ seriesId: UUID, version: String) async throws { try await real.deleteRecurring(seriesId, version: version) }
     func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge] {
         try await pasa(.leerCargos) { [real] in try await real.recurringCharges(in: householdId) }
     }

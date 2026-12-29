@@ -348,7 +348,7 @@ struct SaveButton: View {
     var body: some View {
         Group {
             if phase == .done {
-                Button(action: {}) { label }.buttonStyle(.borderedProminent).tint(Palette.lima).allowsHitTesting(false)
+                Button {} label: { label }.buttonStyle(.borderedProminent).tint(Palette.lima).allowsHitTesting(false)
             } else {
                 Button(action: action) { label }.disabled(isWorking)
             }

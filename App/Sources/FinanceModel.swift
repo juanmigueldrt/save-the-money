@@ -301,8 +301,10 @@ final class FinanceModel: ServerModel {
     /// «Deshacer» de lo que acaba de apuntar un guardado: un movimiento o las dos patas de una transferencia
     /// (docs/decisiones/deshacer.md). Primero se comprueba que siguen como se guardaron y, si alguno ha cambiado, no se toca
     /// ninguno. Lo que ya no está cuenta como hecho, así que repetirlo sigue por donde se quedó. Después se recarga todo.
-    func removeSaved(_ saved: [Movement]) async throws {
+    func removeSaved(_ saved: [Movement], check: () async throws -> Void = {}, before: () async throws -> Void = {}) async throws {
         do {
+            // Primero se comprueba todo; después se quita lo que cuelga de ellos y se borran.
+            try await check()
             let now = try await service.movements(in: household.id, ids: saved.map(\.id))
             let left = try saved.filter { mine in
                 let row = now.first { $0.id == mine.id }
@@ -312,6 +314,7 @@ final class FinanceModel: ServerModel {
                 case .changed: throw AppError.movementChanged
                 }
             }
+            try await before()
             // El cargo de un pago fijo emparejado con ellos vuelve a «por pagar» en el mismo borrado (ORC-490).
             if let transferId = left.first?.transferId {
                 try await service.deleteTransfer(transferId)

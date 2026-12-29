@@ -290,6 +290,9 @@ public protocol RecurringService: Sendable {
     /// Pone o quita (nil) el icono. Aparte de los otros dos, que no lo tocan. `series` es el pago fijo tal como se leyó.
     func setRecurringIcon(_ series: RecurringSeries, _ icon: String?) async throws -> RecurringSeries
     func deleteRecurring(_ seriesId: UUID) async throws
+    /// «Deshacer» de un pago fijo recién creado: lo borra, con sus cargos, solo si sigue en la versión `version`. Como
+    /// `FinanceService.deleteMovement(_:version:)`.
+    func deleteRecurring(_ seriesId: UUID, version: String) async throws
 
     /// Cargos propios de los pagos fijos (pendientes, confirmados y saltados).
     func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge]

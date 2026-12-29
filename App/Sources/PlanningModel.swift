@@ -609,6 +609,36 @@ final class PlanningModel: ServerModel {
         if let index = goals.firstIndex(where: { $0.id == saved.id }) { goals[index] = saved }
     }
 
+    // MARK: «Deshacer» de una compra que se repite (docs/decisiones/deshacer.md)
+
+    /// Los cargos ya cerrados (pagados o saltados) del pago fijo `seriesId`, con su movimiento.
+    func settledCharges(_ seriesId: UUID) -> [UUID: UUID?] {
+        Dictionary(uniqueKeysWithValues: charges.filter { $0.seriesId == seriesId && !$0.isPending }.map { ($0.id, $0.transactionId) })
+    }
+
+    /// Falla si `saved` ha cambiado desde que se guardó, o si después se ha pagado o saltado alguno de sus cargos. `settled`, los
+    /// que ya estaban cerrados al guardar: los emparejó la propia app y no son un cambio.
+    func requireUnchanged(_ saved: RecurringSeries, settled: [UUID: UUID?]) async throws {
+        let turn = nextTurn()
+        store(try await recurringService.recurringSeries(in: household.id), in: \.series, turn: turn)
+        try await readCharges()
+        let now = series.first { $0.id == saved.id }
+        if UndoStep.created(saved: saved.updatedAt, exists: now != nil, now: now?.updatedAt) == .changed { throw AppError.movementChanged }
+        if settledCharges(saved.id).contains(where: { id, movement in settled[id] != .some(movement) }) { throw AppError.movementChanged }
+    }
+
+    /// Quita el pago fijo recién creado, con sus cargos. Si ya no está, está hecho.
+    func undo(_ saved: RecurringSeries) async throws {
+        guard let version = saved.updatedAt else { throw AppError.movementChanged }
+        try await recurringService.deleteRecurring(saved.id, version: version)
+        moving[saved.id] = nil
+        markChanged(\.series)
+        markChanged(\.charges)
+        series.removeAll { $0.id == saved.id }
+        charges.removeAll { $0.seriesId == saved.id }
+        await reschedule()
+    }
+
     @discardableResult
     func delete(_ contribution: GoalContribution) async -> Bool {
         await perform {

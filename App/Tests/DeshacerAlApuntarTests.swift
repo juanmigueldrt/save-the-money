@@ -7,8 +7,21 @@ import STMCore
 final class DeshacerAlApuntarTests: XCTestCase {
     private let hoy = CalendarDay(year: 2026, month: 12, day: 5) ?? CalendarDay()
 
-    private func hogar() async throws -> (FinanceModel, Account, Account) {
-        let services = AppServices.demo()
+    private let services = AppServices.demo()
+
+    private struct Hogar {
+        let finance: FinanceModel
+        let corriente: Account
+        let ahorro: Account
+    }
+
+    private struct Compra {
+        let movimiento: Movement
+        let tarjeta: Account
+        let cards: CreditCardModel
+    }
+
+    private func hogar() async throws -> Hogar {
         let session = SessionModel(services: services)
         try await session.signUp(SignUpForm(username: "ana", password: "contrasena-de-prueba", passwordConfirmation: "contrasena-de-prueba"))
         try await session.createHousehold(name: "Casa de prueba")
@@ -18,11 +31,13 @@ final class DeshacerAlApuntarTests: XCTestCase {
         _ = await finance.createAccount(AccountDraft(name: "Ahorro"))
         let corriente = try XCTUnwrap(finance.activeAccounts.first { $0.name == "Corriente" })
         let ahorro = try XCTUnwrap(finance.activeAccounts.first { $0.name == "Ahorro" })
-        return (finance, corriente, ahorro)
+        return Hogar(finance: finance, corriente: corriente, ahorro: ahorro)
     }
 
     func testDeshacerUnGastoLoQuitaYRepetirloNoFalla() async throws {
-        let (finance, corriente, _) = try await hogar()
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
         let nuevo = await finance.addMovement(MovementDraft(accountId: corriente.id, bookedOn: hoy,
                                                                           amount: Money(minor: -1_250), description: "Pan"))
         let gasto = try XCTUnwrap(nuevo)
@@ -33,7 +48,9 @@ final class DeshacerAlApuntarTests: XCTestCase {
     }
 
     func testSiHaCambiadoNoSeDeshace() async throws {
-        let (finance, corriente, _) = try await hogar()
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
         let nuevo = await finance.addMovement(MovementDraft(accountId: corriente.id, bookedOn: hoy,
                                                                           amount: Money(minor: -1_250), description: "Pan"))
         let gasto = try XCTUnwrap(nuevo)
@@ -49,7 +66,10 @@ final class DeshacerAlApuntarTests: XCTestCase {
     }
 
     func testDeshacerUnaTransferenciaQuitaLasDosPatas() async throws {
-        let (finance, corriente, ahorro) = try await hogar()
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
+        let ahorro = casa.ahorro
         let hecha = await finance.transfer(from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
         XCTAssertTrue(hecha)
         XCTAssertEqual(finance.savedLegs.count, 2)
@@ -59,7 +79,9 @@ final class DeshacerAlApuntarTests: XCTestCase {
     }
 
     func testUnGastoDeEsteMesCuentaEnElPanelYUnaTransferenciaNo() async throws {
-        let (finance, corriente, _) = try await hogar()
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
         let nuevo = await finance.addMovement(MovementDraft(accountId: corriente.id, bookedOn: CalendarDay(),
                                                                           amount: Money(minor: -500), description: "Café"))
         let gasto = try XCTUnwrap(nuevo)
@@ -72,7 +94,10 @@ final class DeshacerAlApuntarTests: XCTestCase {
     }
 
     func testSiUnaPataDeLaTransferenciaHaCambiadoNoSeTocaNinguna() async throws {
-        let (finance, corriente, ahorro) = try await hogar()
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
+        let ahorro = casa.ahorro
         let hecha = await finance.transfer(from: corriente, to: ahorro, amount: Money(minor: 30_000), on: hoy, description: "Al ahorro")
         XCTAssertTrue(hecha)
         let legs = finance.savedLegs
@@ -85,5 +110,131 @@ final class DeshacerAlApuntarTests: XCTestCase {
             XCTFail("Ha cambiado desde entonces")
         } catch AppError.movementChanged {}
         XCTAssertEqual(finance.recent.count, 2, "No se toca ninguna")
+    }
+
+    /// Una compra con la tarjeta, ya guardada, en el modelo de tarjetas.
+    private func compraConTarjeta(_ finance: FinanceModel) async throws -> Compra {
+        _ = await finance.createAccount(AccountDraft(name: "Tarjeta", kind: .creditCard))
+        let tarjeta = try XCTUnwrap(finance.accounts.first { $0.kind == .creditCard })
+        let nueva = await finance.addMovement(MovementDraft(accountId: tarjeta.id, bookedOn: hoy, amount: Money(minor: -60_000),
+                                                            description: "Portátil"))
+        let compra = try XCTUnwrap(nueva)
+        let cards = CreditCardModel(household: finance.household, service: services.creditCards, finance: services.finance, today: { [hoy] in hoy })
+        await cards.load(accounts: finance.accounts, balances: finance.balances, categories: finance.categories)
+        let condiciones = await cards.save(CreditCardTerms(accountId: tarjeta.id, householdId: finance.household.id,
+                                                           creditLimit: Money(minor: 300_000)))
+        XCTAssertTrue(condiciones)
+        return Compra(movimiento: compra, tarjeta: tarjeta, cards: cards)
+    }
+
+    func testDeshacerUnaCompraAPlazosQuitaElMovimientoYSuAplazado() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let datos = try await compraConTarjeta(finance)
+        let compra = datos.movimiento
+        let tarjeta = datos.tarjeta
+        let cards = datos.cards
+        let aplazada = await cards.deferPurchase(compra, months: 6, in: tarjeta)
+        XCTAssertTrue(aplazada)
+        let plan = try XCTUnwrap(cards.installment(for: compra))
+        try await finance.removeSaved([compra], check: { try await cards.requireUnchanged(plan) })
+        XCTAssertFalse(finance.recent.contains { $0.id == compra.id })
+        let quedan = try await services.creditCards.cardInstallments(in: finance.household.id)
+        XCTAssertTrue(quedan.isEmpty, "El aplazado se va con su movimiento")
+    }
+
+    func testSiElAplazadoHaCambiadoNoSeDeshaceLaCompra() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let datos = try await compraConTarjeta(finance)
+        let compra = datos.movimiento
+        let tarjeta = datos.tarjeta
+        let cards = datos.cards
+        let aplazada = await cards.deferPurchase(compra, months: 6, in: tarjeta)
+        XCTAssertTrue(aplazada)
+        let plan = try XCTUnwrap(cards.installment(for: compra))
+        // Otro dispositivo cambia los plazos.
+        let otro = await cards.deferPurchase(compra, months: 12, in: tarjeta)
+        XCTAssertTrue(otro)
+        do {
+            try await finance.removeSaved([compra], check: { try await cards.requireUnchanged(plan) })
+            XCTFail("Los plazos han cambiado")
+        } catch AppError.movementChanged {}
+        XCTAssertTrue(finance.recent.contains { $0.id == compra.id }, "No se toca la compra")
+    }
+
+    func testDeshacerUnaCompraQueSeRepiteQuitaElPagoFijoYLaCompra() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
+        let nueva = await finance.addMovement(MovementDraft(accountId: corriente.id, bookedOn: hoy, amount: Money(minor: -999),
+                                                            description: "Música"))
+        let compra = try XCTUnwrap(nueva)
+        let planning = PlanningModel(household: finance.household, recurring: services.recurring, goals: services.goals, today: { [hoy] in hoy })
+        let fijo = RecurringSeries.fromPurchase(compra)
+        let guardado = await planning.save(fijo)
+        XCTAssertTrue(guardado)
+        let saved = try XCTUnwrap(planning.series.first { $0.id == fijo.id })
+        let cerrados = planning.settledCharges(saved.id)
+        try await finance.removeSaved([compra], check: { try await planning.requireUnchanged(saved, settled: cerrados) },
+                                      before: { try await planning.undo(saved) })
+        XCTAssertFalse(finance.recent.contains { $0.id == compra.id })
+        let series = try await services.recurring.recurringSeries(in: finance.household.id)
+        XCTAssertTrue(series.isEmpty, "El pago fijo se va con sus cargos")
+    }
+
+    func testSiElPagoFijoHaCambiadoNoSeDeshaceNada() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let corriente = casa.corriente
+        let nueva = await finance.addMovement(MovementDraft(accountId: corriente.id, bookedOn: hoy, amount: Money(minor: -999),
+                                                            description: "Música"))
+        let compra = try XCTUnwrap(nueva)
+        let planning = PlanningModel(household: finance.household, recurring: services.recurring, goals: services.goals, today: { [hoy] in hoy })
+        let fijo = RecurringSeries.fromPurchase(compra)
+        let guardado = await planning.save(fijo)
+        XCTAssertTrue(guardado)
+        let saved = try XCTUnwrap(planning.series.first { $0.id == fijo.id })
+        let cerrados = planning.settledCharges(saved.id)
+        var renombrado = saved
+        renombrado.name = "Música y vídeo"
+        let cambiado = await planning.save(renombrado)
+        XCTAssertTrue(cambiado)
+        do {
+            try await finance.removeSaved([compra], check: { try await planning.requireUnchanged(saved, settled: cerrados) },
+                                          before: { try await planning.undo(saved) })
+            XCTFail("El pago fijo ha cambiado")
+        } catch AppError.movementChanged {}
+        XCTAssertTrue(finance.recent.contains { $0.id == compra.id }, "No se toca la compra")
+        let series = try await services.recurring.recurringSeries(in: finance.household.id)
+        XCTAssertEqual(series.count, 1, "Ni el pago fijo")
+    }
+
+    func testSiDespuesSeSaltaUnCargoDelPagoFijoNoSeDeshace() async throws {
+        let casa = try await hogar()
+        let finance = casa.finance
+        let nueva = await finance.addMovement(MovementDraft(accountId: casa.corriente.id, bookedOn: hoy, amount: Money(minor: -999),
+                                                            description: "Música"))
+        let compra = try XCTUnwrap(nueva)
+        // Un mes después: ya hay un cargo pendiente.
+        let luego = hoy.adding(days: 40)
+        let planning = PlanningModel(household: finance.household, recurring: services.recurring, goals: services.goals, today: { luego })
+        let fijo = RecurringSeries.fromPurchase(compra)
+        let guardado = await planning.save(fijo)
+        XCTAssertTrue(guardado)
+        await planning.load()
+        let saved = try XCTUnwrap(planning.series.first { $0.id == fijo.id })
+        let cerrados = planning.settledCharges(saved.id)
+        let pendiente = try XCTUnwrap(planning.pending.first { $0.charge.seriesId == saved.id }, "el cargo del mes siguiente")
+        let saltado = await planning.skip(pendiente)
+        XCTAssertTrue(saltado)
+        do {
+            try await finance.removeSaved([compra], check: { try await planning.requireUnchanged(saved, settled: cerrados) },
+                                          before: { try await planning.undo(saved) })
+            XCTFail("Se ha saltado un cargo después de guardar")
+        } catch AppError.movementChanged {}
+        XCTAssertTrue(finance.recent.contains { $0.id == compra.id }, "No se toca la compra")
+        let series = try await services.recurring.recurringSeries(in: finance.household.id)
+        XCTAssertEqual(series.count, 1, "Ni el pago fijo")
     }
 }

@@ -72,6 +72,10 @@ extension SupabaseBackend: RecurringService, GoalService {
         }
     }
 
+    public func deleteRecurring(_ seriesId: UUID, version: String) async throws {
+        try await deleteUnchanged("recurring_series", id: seriesId, version: version)
+    }
+
     // MARK: Cargos pendientes
 
     public func recurringCharges(in householdId: UUID) async throws -> [RecurringCharge] {

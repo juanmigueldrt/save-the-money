@@ -75,4 +75,28 @@ final class UndoStepTests: XCTestCase {
         let left = try await backend.loans(in: home.id)
         XCTAssertTrue(left.isEmpty)
     }
+
+    func testUnPagoFijoSoloSeBorraEnLaVersionQueSeGuardoConSusCargos() async throws {
+        let backend = InMemoryBackend()
+        _ = try await backend.signUp(username: Username("ana"), password: "contrasena-de-prueba", displayName: nil)
+        let home = try await backend.createHousehold(name: "Casa")
+        let account = try await backend.createAccount(AccountDraft(name: "Corriente"), in: home.id)
+        let day = CalendarDay(year: 2026, month: 12, day: 1)!
+        let saved = try await backend.createRecurring(RecurringSeries(householdId: home.id, name: "Música", kind: .subscription,
+                                                                      amount: Money(minor: 999), accountId: account.id, startsOn: day))
+        var renamed = saved
+        renamed.name = "Música y vídeo"
+        let now = try await backend.updateRecurring(renamed)
+        do {
+            try await backend.deleteRecurring(saved.id, version: try XCTUnwrap(saved.updatedAt))
+            XCTFail("Ha cambiado: no se borra")
+        } catch AppError.movementChanged {}
+        let kept = try await backend.recurringSeries(in: home.id)
+        XCTAssertEqual(kept.count, 1)
+        try await backend.deleteRecurring(saved.id, version: try XCTUnwrap(now.updatedAt))
+        let left = try await backend.recurringSeries(in: home.id)
+        XCTAssertTrue(left.isEmpty)
+        // Ya no está: está deshecho.
+        try await backend.deleteRecurring(saved.id, version: try XCTUnwrap(now.updatedAt))
+    }
 }

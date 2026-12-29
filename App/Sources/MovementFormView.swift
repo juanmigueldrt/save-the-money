@@ -304,9 +304,23 @@ struct MovementFormView: View {
             case .installments:
                 ok = await cards.deferPurchase(created, months: months, in: card)
                 if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido aplazar: \(cards.error ?? String(localized: "inténtalo desde la tarjeta."))"); return }
+                // El servidor borra el aplazado con su movimiento.
+                let plan = cards.installment(for: created)
+                undo.offer(String(localized: "Gasto apuntado")) {
+                    try await finance.removeSaved([created], check: { if let plan { try await cards.requireUnchanged(plan) } })
+                }
             case .recurring:
-                ok = await planning.save(RecurringSeries.fromPurchase(created, recurrence: recurrence))
+                let series = RecurringSeries.fromPurchase(created, recurrence: recurrence)
+                ok = await planning.save(series)
                 if !ok { error = String(localized: "El gasto se ha guardado, pero no se ha podido crear el pago fijo: \(planning.error ?? String(localized: "créalo en Pagos fijos."))"); return }
+                // Los cargos que la propia app emparejó al guardar no son un cambio.
+                if let saved = planning.series.first(where: { $0.id == series.id }) {
+                    let settled = planning.settledCharges(saved.id)
+                    undo.offer(String(localized: "Gasto apuntado")) {
+                        try await finance.removeSaved([created], check: { try await planning.requireUnchanged(saved, settled: settled) },
+                                                      before: { try await planning.undo(saved) })
+                    }
+                }
             case .normal:
                 ok = true
             }
