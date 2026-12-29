@@ -102,6 +102,32 @@ internal fun BoxScope.CapaMenus(menus: Menus, fuente: FuenteCristal?) {
     }
 }
 
+/**
+ * Si el menú no deja salir el foco: solo mientras está abierto. Cerrándose sigue en pantalla mientras se funde, con el foco dentro, y
+ * el foco tiene que poder volver a su botón; si no, se pierde al quitarlo y Android lo pone en lo primero de la pantalla.
+ */
+internal fun menuRetieneElFoco(abierto: Boolean): Boolean = abierto
+
+/**
+ * Las pantallas que atienden Escape, la de encima la última. La actividad les pasa la tecla antes que a nadie
+ * ([atiende]): con una hoja abierta con el dedo no hay nada enfocado, y Compose no la haría llegar a la pantalla.
+ */
+object TeclaEscape {
+    private val pantallas = mutableListOf<(android.view.KeyEvent) -> Boolean>()
+
+    fun pon(pantalla: (android.view.KeyEvent) -> Boolean) {
+        pantallas += pantalla
+    }
+
+    fun quita(pantalla: (android.view.KeyEvent) -> Boolean) {
+        pantallas -= pantalla
+    }
+
+    /** Si la pantalla de encima se ha quedado la tecla. */
+    fun atiende(evento: android.view.KeyEvent): Boolean =
+        evento.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && pantallas.lastOrNull()?.invoke(evento) == true
+}
+
 /** Qué hace la pantalla con una tecla Escape. */
 internal enum class Escape { Pasa, Traga, Atras }
 

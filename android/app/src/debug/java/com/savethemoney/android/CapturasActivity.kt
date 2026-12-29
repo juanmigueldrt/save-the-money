@@ -64,6 +64,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Session
+import com.savethemoney.android.ui.components.TeclaEscape
 import com.savethemoney.android.ui.parejaDe
 import com.savethemoney.android.ui.screens.SCREEN_COUNT
 import com.savethemoney.android.ui.screens.ScreenFor
@@ -91,6 +92,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * sus avisos o el aviso de modo demo. Las pantallas no saben que es una captura.
  */
 class CapturasActivity : ComponentActivity() {
+    // Escape, antes que a nadie, a la pantalla de encima (ORC-532).
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = TeclaEscape.atiende(event) || super.dispatchKeyEvent(event)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
