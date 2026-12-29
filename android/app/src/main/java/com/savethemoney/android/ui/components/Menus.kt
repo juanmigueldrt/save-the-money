@@ -113,7 +113,7 @@ internal enum class Escape { Pasa, Traga, Atras }
  */
 internal fun escapeConAlgoEncima(esEscape: Boolean, alSoltar: Boolean, menu: Boolean, capa: Boolean, yendose: Boolean = false): Escape = when {
     !esEscape || !(menu || capa) -> Escape.Pasa
-    alSoltar && !yendose -> Escape.Atras
+    alSoltar -> Escape.Atras
     else -> Escape.Traga
 }
 
