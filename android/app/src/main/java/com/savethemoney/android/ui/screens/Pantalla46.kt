@@ -36,6 +36,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Destino
@@ -131,12 +132,16 @@ private fun FilaPendiente(item: PendingCharge, detalle: String, icono: Icono, en
     val importe = if (item.series.kind == RecurringKind.Income) abs(item.charge.amountMinor) else -abs(item.charge.amountMinor)
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         LeadIcon(icono, t.relleno, t.texto, 44.dp)
-        Column(Modifier.weight(1f)) {
-            Text(item.series.trimmedName, style = StmType.cuerpoFuerte, color = t.texto)
-            Text(detalle, style = StmType.detalle, color = t.texto2)
-            if (letraGrande()) Importe(importe)
-        }
-        if (!letraGrande()) Importe(importe)
+        AlLadoODebajo(
+            Modifier.weight(1f),
+            nombre = {
+                Column {
+                    Text(item.series.trimmedName, style = StmType.cuerpoFuerte, color = t.texto)
+                    Text(detalle, style = StmType.detalle, color = t.texto2)
+                }
+            },
+            valor = { Importe(importe) },
+        )
     }
     DosBotones(
         Modifier.fillMaxWidth(),

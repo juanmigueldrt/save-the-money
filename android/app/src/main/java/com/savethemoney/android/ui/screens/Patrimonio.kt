@@ -30,6 +30,7 @@ import com.savethemoney.android.data.ImporteEscrito
 import com.savethemoney.android.data.InvestmentBalance
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
 import com.savethemoney.android.ui.components.ImporteSuelto
@@ -127,17 +128,11 @@ internal fun porQueNoSuma(cuenta: Account, finance: FinanceModel): String? = whe
 internal fun <T : Any> GrupoConTotal(titulo: String, total: ImporteEscrito, items: List<T>, id: (T) -> Any, lista: String, fila: @Composable (T) -> Unit) = StmCard(padding = 0.dp) {
     val t = Stm.tokens
     val base = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
-    if (letraGrande()) {
-        Column(base) {
-            Text(titulo, style = StmType.cabecera, color = t.texto)
-            ImporteSuelto(total, StmType.cuerpoFuerte, t.texto, rueda = true, clave = lista)
-        }
-    } else {
-        Row(base, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Text(titulo, Modifier.weight(1f), style = StmType.cabecera, color = t.texto)
-            ImporteSuelto(total, StmType.cuerpoFuerte, t.texto, rueda = true, clave = lista)
-        }
-    }
+    AlLadoODebajo(
+        base, hueco = 8.dp,
+        nombre = { Text(titulo, style = StmType.cabecera, color = t.texto) },
+        valor = { ImporteSuelto(total, StmType.cuerpoFuerte, t.texto, rueda = true, clave = lista) },
+    )
     FilasVivas(items, id, lista = lista, separador = { LineaFila() }, fila = fila)
 }
 

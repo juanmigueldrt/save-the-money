@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +41,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.TextosComparar
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.BarrasComparadas
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Chip
@@ -170,21 +170,13 @@ internal fun CifraDeEtiqueta(importe: Long, que: String) = FlowRow(horizontalArr
     Text(que, style = StmType.micro, color = Stm.tokens.sobreContraste2)
 }
 
-/** Una fila: qué es a la izquierda y las cifras a la derecha o, con la letra grande, debajo. */
+/** Una fila: qué es a la izquierda y las cifras a la derecha o, si no caben o con la letra grande, debajo ([AlLadoODebajo]). */
 @Composable
-private fun Fila(nombre: String, fuerte: Boolean = false, alto: Dp = 60.dp, cifras: @Composable () -> Unit) {
-    val grande = letraGrande()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = alto).padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = Stm.tokens.texto)
-            if (grande) cifras()
-        }
-        if (!grande) cifras()
-    }
-}
+private fun Fila(nombre: String, fuerte: Boolean = false, alto: Dp = 60.dp, cifras: @Composable () -> Unit) = AlLadoODebajo(
+    Modifier.fillMaxWidth().heightIn(min = alto).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, hueco = 10.dp,
+    nombre = { Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = Stm.tokens.texto) },
+    valor = cifras,
+)
 
 /** Las categorías que más cambian: lo de ahora y cuánto más o menos es. Suman la diferencia del titular. */
 @Composable

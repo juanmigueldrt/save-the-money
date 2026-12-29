@@ -139,14 +139,17 @@ internal fun ListaMovimientos(
     val t = Stm.tokens
     FilasVivas(MovementDay.group(items, finance.categories), { it.day }, lista = lista, hueco = 12.dp) { (dia, delDia, total) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(Fechas.diaLargo(dia, finance.today()), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                if (total != 0L) {
-                    // La primera fila de un día abre también su total: sale con su importe.
-                    val suyo = delDia.singleOrNull()?.let { Modifier.conSuDinero(Cifras.movimiento(it.id)) } ?: Modifier
-                    ImporteSuelto(Money.escrito(total, signed = true), StmType.detalle, t.texto2, suyo, clave = "$lista:$dia:total")
-                }
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, hueco = 8.dp,
+                nombre = { Text(Fechas.diaLargo(dia, finance.today()), style = StmType.cuerpoFuerte, color = t.texto) },
+                valor = {
+                    if (total != 0L) {
+                        // La primera fila de un día abre también su total: sale con su importe.
+                        val suyo = delDia.singleOrNull()?.let { Modifier.conSuDinero(Cifras.movimiento(it.id)) } ?: Modifier
+                        ImporteSuelto(Money.escrito(total, signed = true), StmType.detalle, t.texto2, suyo, clave = "$lista:$dia:total")
+                    }
+                },
+            )
             StmCard(padding = 0.dp) {
                 FilasVivas(delDia, { it.id }, lista = "$lista:$dia", separador = { LineaFila() }) { m ->
                     FilaMovimiento(m, finance, elegido = seleccion?.contains(m.id), onClick = { onClick(m) })

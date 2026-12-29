@@ -27,6 +27,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.compartir
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Grupo
@@ -105,7 +106,7 @@ fun Pantalla36(nav: Nav) {
 }
 
 /**
- * Un cargo, con su [dia] (y el mes, si viene de antes). Con la letra grande, el importe y el estado bajan para no cortar el nombre.
+ * Un cargo, con su [dia] (y el mes, si viene de antes). Si no caben o con la letra grande, el importe y el estado bajan para no cortar el nombre.
  * [soloNumero]: el día es una cifra suelta, en Outfit.
  */
 @Composable
@@ -114,16 +115,20 @@ private fun FilaDelPdf(linea: MonthlyBills.Line, dia: String, soloNumero: Boolea
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
     val t = Stm.tokens
-    val grande = letraGrande()
-    val importe = @Composable {
-        ImporteSuelto(Money.escrito(linea.amount), StmType.cuerpoFuerte, t.texto)
-        Etiqueta(linea.status)
-    }
     Text(dia, Modifier.widthIn(min = 24.dp), style = if (soloNumero) StmType.cuerpoFuerte.numeros else StmType.cuerpoFuerte, color = t.texto2)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (grande) 4.dp else 0.dp)) {
-        Text(linea.name, style = StmType.cuerpoFuerte, color = t.texto)
-        linea.accountName?.let { Text(it, style = StmType.detalle, color = t.texto2) }
-        if (grande) importe()
-    }
-    if (!grande) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { importe() }
+    AlLadoODebajo(
+        Modifier.weight(1f), hueco = 10.dp,
+        nombre = {
+            Column {
+                Text(linea.name, style = StmType.cuerpoFuerte, color = t.texto)
+                linea.accountName?.let { Text(it, style = StmType.detalle, color = t.texto2) }
+            }
+        },
+        valor = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ImporteSuelto(Money.escrito(linea.amount), StmType.cuerpoFuerte, t.texto)
+                Etiqueta(linea.status)
+            }
+        },
+    )
 }

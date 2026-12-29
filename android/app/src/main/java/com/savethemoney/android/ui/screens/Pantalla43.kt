@@ -72,6 +72,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.claveDevuelto
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
@@ -452,10 +453,11 @@ private fun CalendarioDePagos(
             Dias(semanas, 48.dp, hoy, marca, elegido = dia, onDia = onDia, soloSemana = suLunes.takeIf { !porMes })
         }
         SeAbre(porPagar.takeIf { !porMes }) { total ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.pagos_por_pagar), Modifier.weight(1f), style = StmType.detalle, color = t.sobreContraste2)
-                Importe(total, contraste = true, rueda = true)
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), hueco = 8.dp,
+                nombre = { Text(stringResource(R.string.pagos_por_pagar), style = StmType.detalle, color = t.sobreContraste2) },
+                valor = { Importe(total, contraste = true, rueda = true) },
+            )
         }
     }
 }
@@ -500,10 +502,11 @@ private fun ListasDelMes(
     // Va aparte de lo que queda por pagar, pero a la vista: es dinero que también sale.
     val saldra = otros.filter { it.amount < 0 }.sumOf { it.amount }
     if (saldra != 0L) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.pagos_aparte_tarjetas_e_inversiones), Modifier.weight(1f), style = StmType.detalle, color = Stm.tokens.texto2)
-            Importe(saldra)
-        }
+        AlLadoODebajo(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, hueco = 8.dp,
+            nombre = { Text(stringResource(R.string.pagos_aparte_tarjetas_e_inversiones), style = StmType.detalle, color = Stm.tokens.texto2) },
+            valor = { Importe(saldra) },
+        )
     }
     // Lo recién marcado no salta de lista: se ve cómo queda hecho donde se ha tocado. Lo recién deshecho, tampoco.
     // Lo devuelto a «por pagar» espera en «Pagado» a que se vaya su aviso.
@@ -623,18 +626,16 @@ private fun FilaPagoDelMes(
 }
 
 @Composable
-private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    val grande = letraGrande()
-    Column(Modifier.weight(1f)) {
-        Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-        Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
-        if (grande) Importe(importe)
-    }
-    if (!grande) Importe(importe)
-}
+private fun FilaPrevista(nombre: String, detalle: String, importe: Long, onClick: () -> Unit) = AlLadoODebajo(
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).tap(StmShapes.interior, onClick = onClick).padding(vertical = 8.dp), hueco = 8.dp,
+    nombre = {
+        Column {
+            Text(nombre, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+        }
+    },
+    valor = { Importe(importe) },
+)
 
 /** «Marcar como pagado»: 32 a la vista y 48 de zona táctil. Se marca al tocarla; si no se guarda, se vacía. Con [abre] hace eso y no se lee. */
 @Composable
@@ -707,13 +708,16 @@ private fun DetalleDelDia(
         Lista(stringResource(R.string.pagos_tambien_previsto)) {
             otrosDelDia.forEachIndexed { i, p ->
                 if (i > 0) Divider(inset = 0.dp, endInset = 0.dp)
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
-                        Text(p.source, style = StmType.detalle, color = Stm.tokens.texto2)
-                    }
-                    Importe(p.amount)
-                }
+                AlLadoODebajo(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp), hueco = 8.dp,
+                    nombre = {
+                        Column {
+                            Text(p.name, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+                            Text(p.source, style = StmType.detalle, color = Stm.tokens.texto2)
+                        }
+                    },
+                    valor = { Importe(p.amount) },
+                )
             }
         }
     }

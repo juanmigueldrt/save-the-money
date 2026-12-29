@@ -19,6 +19,19 @@ class AlLadoODebajoTest {
         assertFalse("una fila sin ancho", cabeAlLado(anchoValor = 1, ancho = 0, parte = 0.6f))
     }
 
+    /** «Suministros» al 130 % en una fila de 236 junto a «1.234,56 €»: el importe cabe en su parte, pero la palabra no a su lado. */
+    @Test
+    fun siLaPalabraMasLargaDelNombreNoCabeAlLadoBaja() {
+        assertFalse(cabeAlLado(anchoValor = 120, ancho = 236, parte = 0.6f, palabra = 130, hueco = 12))
+        assertFalse("justo un punto de más", cabeAlLado(anchoValor = 120, ancho = 236, parte = 0.6f, palabra = 105, hueco = 12))
+    }
+
+    @Test
+    fun siLaPalabraCabeSeQuedaAlLado() {
+        assertTrue(cabeAlLado(anchoValor = 120, ancho = 236, parte = 0.6f, palabra = 70, hueco = 12))
+        assertTrue("justo en el límite", cabeAlLado(anchoValor = 120, ancho = 236, parte = 0.6f, palabra = 104, hueco = 12))
+    }
+
     @Test
     fun enUnaLineaSiCabe() = assertEquals(FormaDelImporte(1, 1f), formaDelImporte(una = 250, dos = 180, ancho = 256))
 

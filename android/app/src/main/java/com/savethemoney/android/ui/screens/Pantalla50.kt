@@ -36,6 +36,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
@@ -345,11 +346,17 @@ private fun FilaPrestado(prestamo: Loan, hoy: LocalDate, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().tap(StmShapes.interior, onClick = onClick).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(inicial(prestamo.trimmedPerson), t.relleno, t.texto, 44.dp)
-            Column(Modifier.weight(1f)) {
-                Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto)
-                Text(prestado, style = StmType.detalle, color = t.texto2)
-            }
-            if (!grande) importe()
+            // Con la letra grande, el importe va más abajo, con el plazo.
+            AlLadoODebajo(
+                Modifier.weight(1f),
+                nombre = {
+                    Column {
+                        Text(prestamo.trimmedPerson, style = StmType.cuerpoFuerte, color = t.texto)
+                        Text(prestado, style = StmType.detalle, color = t.texto2)
+                    }
+                },
+                valor = { if (!grande) importe() },
+            )
         }
         if (grande) {
             importe()

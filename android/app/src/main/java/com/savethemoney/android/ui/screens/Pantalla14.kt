@@ -45,6 +45,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
@@ -217,15 +218,14 @@ private fun LineaGasto(
     val color by recuerdaColor(if (pasado) t.error else t.texto)
     // «80 de 120,00 €» es un importe suelto: los euros en negrita y lo demás en normal.
     val cuanto = if (limite == null) Money.escrito(gastado) else ImporteEscrito.conPlantilla(stringResource(R.string.presupuesto_de_2), Money.escrito(gastado, symbol = false), Money.escrito(limite))
-    val grande = letraGrande()
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             if (icono != null) StmIcon(icono, t.texto, size = 20.dp)
-            Column(Modifier.weight(1f)) {
-                Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto)
-                if (grande) ImporteSuelto(cuanto, StmType.detalleFuerte, color, rueda = true, clave = clave)
-            }
-            if (!grande) ImporteSuelto(cuanto, StmType.detalleFuerte, color, rueda = true, clave = clave)
+            AlLadoODebajo(
+                Modifier.weight(1f),
+                nombre = { Text(nombre, style = if (fuerte) StmType.cuerpoFuerte else StmType.cuerpo, color = t.texto) },
+                valor = { ImporteSuelto(cuanto, StmType.detalleFuerte, color, rueda = true, clave = clave) },
+            )
         }
         if (limite != null) {
             // El porcentaje y «12,00 € por encima», sueltos: en Outfit, con los euros en negrita.

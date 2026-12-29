@@ -31,6 +31,7 @@ import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.EstadoPantalla
@@ -172,14 +173,19 @@ private fun FilaGasto(gasto: Rio.Gasto, porcentaje: Int, finance: FinanceModel, 
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         LeadIcon(iconoCategoria(gasto.categoriaId?.let(finance::category)), t.relleno, t.texto, 36.dp)
-        Column(Modifier.weight(1f)) {
-            Text(gasto.nombre, style = StmType.cuerpo, color = t.texto)
-            Text(
-                stringResource(if (gasto.devuelto) R.string.flujo_ingreso_devuelto_del_gasto else R.string.flujo_del_gasto, porcentaje),
-                style = StmType.detalle, color = t.texto2,
-            )
-        }
-        Importe(-gasto.importe)
+        AlLadoODebajo(
+            Modifier.weight(1f),
+            nombre = {
+                Column {
+                    Text(gasto.nombre, style = StmType.cuerpo, color = t.texto)
+                    Text(
+                        stringResource(if (gasto.devuelto) R.string.flujo_ingreso_devuelto_del_gasto else R.string.flujo_del_gasto, porcentaje),
+                        style = StmType.detalle, color = t.texto2,
+                    )
+                }
+            },
+            valor = { Importe(-gasto.importe) },
+        )
         StmIcon(Iconos.chevronRight, t.texto2, size = 18.dp)
     }
 }
@@ -191,10 +197,11 @@ private fun TeQueda(rio: Rio) {
     val falta = rio.teFaltan > 0
     StmCard {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(if (falta) R.string.flujo_te_faltan else R.string.flujo_te_queda), Modifier.weight(1f), style = StmType.cuerpoFuerte, color = t.texto)
-                ImporteSuelto(Money.escrito(if (falta) rio.teFaltan else rio.teQueda), StmType.cifra, if (falta) t.error else t.texto)
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth(),
+                nombre = { Text(stringResource(if (falta) R.string.flujo_te_faltan else R.string.flujo_te_queda), style = StmType.cuerpoFuerte, color = t.texto) },
+                valor = { ImporteSuelto(Money.escrito(if (falta) rio.teFaltan else rio.teQueda), StmType.cifra, if (falta) t.error else t.texto) },
+            )
             Text(stringResource(if (falta) R.string.flujo_ha_salido_mas else R.string.flujo_lo_que_entra_menos), style = StmType.detalle, color = t.texto2)
         }
     }

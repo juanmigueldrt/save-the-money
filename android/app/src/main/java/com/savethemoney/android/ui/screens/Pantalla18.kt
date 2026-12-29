@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +40,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.Vista
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.BarrasComparadas
 import com.savethemoney.android.ui.components.BotonIcono
@@ -324,14 +324,7 @@ private fun FilaInforme(nombre: String, importe: Long, parte: Double, detalle: S
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     val t = Stm.tokens
-    val grande = letraGrande()
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(nombre, style = StmType.cuerpo, color = t.texto)
-            if (grande) Importe(importe)
-        }
-        if (!grande) Importe(importe)
-    }
+    AlLadoODebajo(Modifier.fillMaxWidth(), hueco = 8.dp, nombre = { Text(nombre, style = StmType.cuerpo, color = t.texto) }, valor = { Importe(importe) })
     Progress(parte.toFloat(), color = t.acento, entrada = entrada, orden = orden)
     Etiqueta(detalle)
 }

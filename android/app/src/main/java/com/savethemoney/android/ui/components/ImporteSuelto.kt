@@ -118,8 +118,9 @@ internal fun formaDelImporte(una: Int, dos: Int?, ancho: Int): FormaDelImporte =
 }
 
 /**
- * [nombre] a la izquierda y [valor] a la derecha. Si el valor no cabe en su parte, o la letra es grande, va debajo del nombre, con
- * todo el ancho de la fila. El valor ocupa lo suyo, hasta [parte] del ancho.
+ * [nombre] a la izquierda y [valor] a la derecha. Si el valor no cabe en su parte, si al nombre no le queda sitio para su palabra
+ * más larga, o si la letra es grande, va debajo del nombre, con todo el ancho de la fila. El valor ocupa lo suyo, hasta [parte] del
+ * ancho. El nombre nunca se parte dentro de una palabra.
  */
 @Composable
 fun AlLadoODebajo(
@@ -143,8 +144,10 @@ fun AlLadoODebajo(
         val ancho = limites.maxWidth
         val espacio = hueco.roundToPx()
         val anchoValor = v.maxIntrinsicWidth(limites.maxHeight)
+        // Lo que no se puede partir del nombre: su palabra más larga.
+        val palabra = n.minIntrinsicWidth(limites.maxHeight)
         val libre = limites.copy(minWidth = 0, minHeight = 0)
-        if (!limites.hasBoundedWidth || cabeAlLado(anchoValor, ancho, parte)) {
+        if (!limites.hasBoundedWidth || cabeAlLado(anchoValor, ancho, parte, palabra, espacio)) {
             val valorMedido = v.measure(libre)
             val nombreMedido = n.measure(libre.copy(maxWidth = (ancho - valorMedido.width - espacio).coerceAtLeast(0)))
             val alto = maxOf(valorMedido.height, nombreMedido.height)
@@ -165,5 +168,9 @@ fun AlLadoODebajo(
     }
 }
 
-/** Si un valor de [anchoValor] cabe al lado de su nombre en una fila de [ancho]: ocupa como mucho [parte] de ella. */
-internal fun cabeAlLado(anchoValor: Int, ancho: Int, parte: Float): Boolean = anchoValor <= ancho * parte
+/**
+ * Si un valor de [anchoValor] cabe al lado de su nombre en una fila de [ancho]: ocupa como mucho [parte] de ella y, con el [hueco]
+ * entre los dos, deja sitio a la palabra más larga del nombre ([palabra]). Si no, el nombre se partiría dentro de una palabra.
+ */
+internal fun cabeAlLado(anchoValor: Int, ancho: Int, parte: Float, palabra: Int = 0, hueco: Int = 0): Boolean =
+    anchoValor <= ancho * parte && palabra <= ancho - anchoValor - hueco

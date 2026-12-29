@@ -40,6 +40,7 @@ import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Bloques
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
@@ -228,15 +229,11 @@ private fun TarjetaJunta(p: CircleProgress, entrada: Entrada, onClick: () -> Uni
                 }
             }
             FilaTurnos(p, turnosQueCaben(p.circle.turns.orEmpty().size, p.currentTurn, if (letraGrande()) 3 else 5), lado = 40.dp)
-            if (letraGrande()) {
-                Text(cuandoCobras(p), style = StmType.detalleFuerte, color = t.texto)
-                Importe(p.payout)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(cuandoCobras(p), Modifier.weight(1f), style = StmType.detalleFuerte, color = t.texto)
-                    Importe(p.payout)
-                }
-            }
+            AlLadoODebajo(
+                Modifier.fillMaxWidth(), hueco = 8.dp,
+                nombre = { Text(cuandoCobras(p), style = StmType.detalleFuerte, color = t.texto) },
+                valor = { Importe(p.payout) },
+            )
         }
     }
 }

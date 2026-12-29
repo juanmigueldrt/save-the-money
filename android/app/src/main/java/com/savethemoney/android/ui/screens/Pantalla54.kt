@@ -41,6 +41,7 @@ import com.savethemoney.android.ui.LocalSession
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.cobraTurno
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.Destino
@@ -242,21 +243,10 @@ fun Pantalla54(nav: Nav, circleId: String) {
     }
 }
 
-/** Un dato a la izquierda y otro a la derecha o, con la letra grande, debajo. */
+/** Un dato a la izquierda y otro a la derecha o, si no cabe o con la letra grande, debajo ([AlLadoODebajo]). */
 @Composable
-private fun DosDatos(modifier: Modifier = Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) {
-    if (letraGrande()) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            uno(Modifier)
-            otro()
-        }
-    } else {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            uno(Modifier.weight(1f))
-            otro()
-        }
-    }
-}
+private fun DosDatos(modifier: Modifier = Modifier, uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) =
+    AlLadoODebajo(modifier.fillMaxWidth(), hueco = 8.dp, nombre = { uno(Modifier) }, valor = otro)
 
 /** Bote común: lo puesto, lo que queda y el próximo aporte. */
 @Composable
@@ -413,13 +403,11 @@ private fun TusCuentas(p: CircleProgress) = Lista(stringResource(R.string.juntas
 @Composable
 private fun TusAportes(aportes: List<CircleContribution>, junta: String, hoy: LocalDate, onClick: (CircleContribution) -> Unit) = Lista(stringResource(R.string.juntas_tus_aportes)) {
     FilasVivas(aportes, { it.id }, lista = "junta:$junta", separador = { Divider(inset = 0.dp, endInset = 0.dp) }) { aporte ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(Fechas.dia(aporte.day, hoy), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
-            ImporteSuelto(Money.escrito(aporte.amountMinor), StmType.cuerpoFuerte, Stm.tokens.texto)
-        }
+        AlLadoODebajo(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).tap(StmShapes.interior) { onClick(aporte) }.padding(vertical = 8.dp), hueco = 8.dp,
+            nombre = { Text(Fechas.dia(aporte.day, hoy), style = StmType.cuerpo, color = Stm.tokens.texto) },
+            valor = { ImporteSuelto(Money.escrito(aporte.amountMinor), StmType.cuerpoFuerte, Stm.tokens.texto) },
+        )
     }
 }
 

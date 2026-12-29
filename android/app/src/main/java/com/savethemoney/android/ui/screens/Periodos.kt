@@ -30,6 +30,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.IconoGrande
@@ -128,7 +129,6 @@ private fun ExtraRow(extra: ExtraBudget, gastado: Long?, entrada: Entrada, orden
     val t = Stm.tokens
     val spent = gastado ?: 0
     val over = spent > extra.limit
-    val grande = letraGrande()
     val fechas = extra.endsOn?.let { stringResource(R.string.periodos_del_al, Fechas.corto(extra.startsOn), Fechas.corto(it)) } ?: stringResource(R.string.periodos_desde_el_sin_fecha_de_fin, Fechas.corto(extra.startsOn))
     val cuanto = @Composable {
         ImporteSuelto(
@@ -139,12 +139,16 @@ private fun ExtraRow(extra: ExtraBudget, gastado: Long?, entrada: Entrada, orden
     Column(Modifier.fillMaxWidth().tap(onClick = onClick).padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             IconoGrande(Iconos.flag)
-            Column(Modifier.weight(1f)) {
-                Text(extra.name, style = StmType.cuerpoFuerte, color = t.texto)
-                Text(if (extra.isFavorite) stringResource(R.string.periodos_favorito, fechas) else fechas, style = StmType.detalle, color = t.texto2)
-                if (grande) cuanto()
-            }
-            if (!grande) cuanto()
+            AlLadoODebajo(
+                Modifier.weight(1f),
+                nombre = {
+                    Column {
+                        Text(extra.name, style = StmType.cuerpoFuerte, color = t.texto)
+                        Text(if (extra.isFavorite) stringResource(R.string.periodos_favorito, fechas) else fechas, style = StmType.detalle, color = t.texto2)
+                    }
+                },
+                valor = cuanto,
+            )
         }
         // Lo primero que llega sale ya puesto: no es un cambio.
         key(gastado == null) {

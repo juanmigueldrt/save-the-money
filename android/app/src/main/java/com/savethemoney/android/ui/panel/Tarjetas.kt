@@ -54,6 +54,7 @@ import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
 import com.savethemoney.android.ui.Nav
 import com.savethemoney.android.ui.Route
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Avatar
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.Importe
@@ -510,14 +511,11 @@ private fun ColumnScope.Detalle(datos: DatosTarjetas, marco: Marco, hoy: LocalDa
     }
     Relleno()
     if (filas.size > 2) return
-    Row(
-        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.relleno).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.tarjetas_disponible), Modifier.weight(1f), style = StmType.detalle, color = t.texto2)
-        ImporteSuelto(Money.escrito(datos.available), StmType.cuerpoFuerte, t.texto, rueda = true)
-    }
+    AlLadoODebajo(
+        Modifier.fillMaxWidth().clip(StmShapes.interior).background(t.relleno).padding(horizontal = 12.dp, vertical = 8.dp), hueco = 8.dp,
+        nombre = { Text(stringResource(R.string.tarjetas_disponible), style = StmType.detalle, color = t.texto2) },
+        valor = { ImporteSuelto(Money.escrito(datos.available), StmType.cuerpoFuerte, t.texto, rueda = true) },
+    )
 }
 
 /** Una tarjeta: su próximo cargo, la barra de uso y cuánto lleva del límite. Al llegar al aviso, barra roja y lo que queda. */

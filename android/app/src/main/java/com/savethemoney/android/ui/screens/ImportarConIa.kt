@@ -57,6 +57,7 @@ import com.savethemoney.android.ui.IaModel
 import com.savethemoney.android.ui.PagoPropuesto
 import com.savethemoney.android.ui.PeticionIa
 import com.savethemoney.android.ui.Propuesta
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
@@ -523,10 +524,11 @@ internal fun BoxScope.HojaPago(
                     p.lineas.reversed().forEachIndexed { i, linea ->
                         val d = filas[linea]?.draft ?: return@forEachIndexed
                         if (i > 0) LineaFila(0.dp)
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Text(Fechas.corto(d.bookedOn), Modifier.weight(1f), style = StmType.cuerpo, color = Stm.tokens.texto)
-                            Importe(d.amountMinor)
-                        }
+                        AlLadoODebajo(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+                            nombre = { Text(Fechas.corto(d.bookedOn), style = StmType.cuerpo, color = Stm.tokens.texto) },
+                            valor = { Importe(d.amountMinor) },
+                        )
                     }
                 }
                 DosBotones(stringResource(R.string.ia_quitar), onQuitar, stringResource(R.string.ia_listo), TipoBoton.Primario) {

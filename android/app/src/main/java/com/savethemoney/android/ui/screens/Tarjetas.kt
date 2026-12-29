@@ -3,7 +3,6 @@ package com.savethemoney.android.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
@@ -29,6 +27,7 @@ import com.savethemoney.android.data.parseDecimal
 import com.savethemoney.android.ui.Cifras
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
+import com.savethemoney.android.ui.components.AlLadoODebajo
 import com.savethemoney.android.ui.components.BotonIcono
 import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.EstadoPantalla
@@ -107,22 +106,10 @@ internal fun Uso(s: CreditCardSummary, medida: Medida, entrada: Entrada, orden: 
     )
 }
 
-/** Dos textos a los lados o, con la letra grande, uno debajo del otro. */
+/** Dos textos a los lados o, si no caben o con la letra grande, uno debajo del otro ([AlLadoODebajo]). */
 @Composable
-private fun DosLados(uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) {
-    val base = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
-    if (letraGrande()) {
-        Column(base) {
-            uno(Modifier)
-            otro()
-        }
-    } else {
-        Row(base, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            uno(Modifier.weight(1f))
-            otro()
-        }
-    }
-}
+private fun DosLados(uno: @Composable (Modifier) -> Unit, otro: @Composable () -> Unit) =
+    AlLadoODebajo(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, hueco = 8.dp, nombre = { uno(Modifier) }, valor = otro)
 
 /** Un aviso que no tapa la pantalla. TalkBack lo lee al salir. */
 @Composable
