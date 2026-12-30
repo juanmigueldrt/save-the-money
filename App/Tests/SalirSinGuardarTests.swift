@@ -297,7 +297,7 @@ final class SalirSinGuardarTests: XCTestCase {
         "ExtraBudgetFormView": ["confirmingDelete"],
         "PlanFormView": ["newPlanId", "confirmingDelete"],
         "RecurringFormView": ["stored", "newSeriesId", "confirmingDelete"],
-        "TransferFormView": ["transferId"],
+        "TransferFormView": ["transferId"]
     ]
 
     /// Lo que nunca es un campo: el error y si está trabajando.
@@ -308,7 +308,7 @@ final class SalirSinGuardarTests: XCTestCase {
         "DeleteAccountView",  // la contraseña que confirma el borrado
         "ResetHouseholdView",  // la palabra que confirma el borrado
         "DeletePanelSheet", "BuyPickerView", "ColorsView", "InviteSheet", "QRCameraSheet", "CircleView",
-        "PanelSheet", "WidgetSheet", "DestinationSheet", "AddWidgetSheet",
+        "PanelSheet", "WidgetSheet", "DestinationSheet", "AddWidgetSheet"
     ]
 
     private struct Form {
