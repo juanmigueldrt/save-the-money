@@ -198,6 +198,7 @@ private struct AsksBeforeLeaving: ViewModifier {
 
     @State private var form = FormChanges()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
 
     func body(content: Content) -> some View {
         content
@@ -227,6 +228,15 @@ private struct AsksBeforeLeaving: ViewModifier {
             .background(SheetDismissAttempt { LeaveGuard.app.leave(form) { dismiss() } })
             #else
             .onExitCommand { LeaveGuard.app.leave(form) { dismiss() } }
+            // Con una hoja abierta, macOS desactiva «Cerrar» (⌘W): la hoja lo atiende y pregunta antes.
+            .background {
+                if isPresented, !pushed {
+                    Button("Cerrar") { LeaveGuard.app.leave(form) { dismiss() } }
+                        .keyboardShortcut("w")
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
+            }
             #endif
             .leaveQuestion(for: form)
     }

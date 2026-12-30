@@ -160,4 +160,36 @@ final class SalirSinGuardarUITests: XCTestCase {
         app.buttons["Más"].tap()
         XCTAssertFalse(dia.waitForExistence(timeout: 2), "Hogar se ha cerrado")
     }
+
+    /// Por el sistema, como al tocarlo en otra app. `app.open(_:)` no vale: cierra la app y la vuelve a abrir con el enlace,
+    /// y así no hay ningún formulario a medias.
+    private func abreElEnlace() throws {
+        XCUIDevice.shared.system.open(URL(string: "savethemoney://nuevo-gasto")!)
+        // El sistema pregunta si abrir la app la primera vez.
+        let abrir = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Abrir"]
+        if abrir.waitForExistence(timeout: 3) { abrir.tap() }
+        // Con otra versión de la app instalada en el simulador, el sistema puede darle el enlace a ella.
+        guard app.wait(for: .runningForeground, timeout: 5) else {
+            throw XCTSkip("savethemoney:// lo ha abierto otra app instalada en el simulador")
+        }
+    }
+
+    /// Un enlace savethemoney://nuevo-gasto con un formulario a medias: pregunta antes de cambiarlo por uno vacío.
+    func testUnEnlaceConAlgoEscritoPreguntaYSeguirAquiLoDeja() throws {
+        abreUnGasto()
+        escribe("Cena")
+        try abreElEnlace()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 10), "El enlace no ha preguntado")
+        captura("Un enlace con algo escrito")
+        pregunta.buttons["Seguir aquí"].tap()
+        XCTAssertTrue(pregunta.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Concepto"].value as? String, "Cena", "Seguir aquí deja lo escrito")
+
+        try abreElEnlace()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 10), "La segunda vez no ha preguntado")
+        pregunta.buttons["Salir"].tap()
+        let concepto = app.textFields["Concepto"]
+        XCTAssertTrue(concepto.waitForExistence(timeout: 10), "No ha abierto el formulario vacío")
+        XCTAssertNotEqual(concepto.value as? String, "Cena", "Salir abre uno vacío")
+    }
 }
