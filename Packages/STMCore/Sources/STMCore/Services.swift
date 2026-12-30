@@ -228,6 +228,8 @@ public struct TransferDraft: Hashable, Sendable {
     /// Lo que ve quien cambia o borra una pata cuando la otra no se puede cambiar con ella.
     public static let otherLegLocked = localized("No se puede cambiar la otra parte de la transferencia. Recarga e inténtalo de nuevo.")
     /// Lo que se avisa antes de borrar una pata: se borran las dos.
+    /// Lo mismo, sin «No se puede deshacer.»: la pregunta lo añade después de qué pagos vuelven a «Por pagar» (ORC-490).
+    public static let deletesBoth = localized("Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra.")
     public static let deleteWarning = localized("Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer.")
     /// Lo que se avisa al editar una pata.
     public static let editNote = localized("Es una transferencia: el importe y la fecha cambian también en el movimiento de la otra cuenta.")

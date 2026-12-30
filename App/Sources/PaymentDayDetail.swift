@@ -52,11 +52,12 @@ private struct PaymentCard: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(actions.working != nil)
-            } else if finance.recent.contains(where: { $0.id == payment.charge?.transactionId }) {
-                Button("Ver movimiento") { actions.open(payment) }.buttonStyle(SecondaryButtonStyle())
+            } else if payment.status == .paid, let charge = payment.charge {
+                PaidWithBox(text: PaidText(series: payment.series, charge: charge, today: actions.today),
+                            movement: finance.recent.first { $0.id == charge.transactionId }) { actions.open(payment) }
             }
             ButtonPair {
-                Button { actions.edit(payment.series) } label: { WholeWordsText("Cambiar") }.buttonStyle(SecondaryButtonStyle())
+                Button { actions.edit(payment.series) } label: { WholeWordsText(changeText) }.buttonStyle(SecondaryButtonStyle())
                 if payment.isOpen { reminder }
             }
         }
@@ -65,7 +66,14 @@ private struct PaymentCard: View {
     }
 
     private var status: some View {
-        PaymentStatusTag(status: payment.status, text: payment.isOpen ? payment.due.dueText(from: actions.today) : nil)
+        PaymentStatusTag(status: payment.status, text: payment.isOpen ? payment.due.dueText(from: actions.today)
+                            : payment.status == .paid && !payment.isExpense ? String(localized: "Cobrado") : nil)
+    }
+
+    /// Pagado, «Cambiar el pago» o «Cambiar el ingreso» (ORC-490).
+    private var changeText: String {
+        guard payment.status == .paid, let charge = payment.charge else { return String(localized: "Cambiar") }
+        return PaidText(series: payment.series, charge: charge).change
     }
 
     /// «Cada mes · Cuenta nómina».

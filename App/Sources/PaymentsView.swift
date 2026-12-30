@@ -184,7 +184,7 @@ struct PaymentsView: View {
                     message(String(localized: "Sin pagos este mes"), detail: String(localized: "Apunta el primero."),
                             action: String(localized: "Añadir pago")) { sheet = .add }
                 } else {
-                    PaymentLists(payments: payments, others: others, recent: recent, actions: actions) { touched = $0 }
+                    PaymentLists(payments: payments, others: others, recent: recent, returned: returned, actions: actions) { touched = $0 }
                 }
                 fixedPayments
             }
@@ -197,6 +197,12 @@ struct PaymentsView: View {
     private var recent: ScheduledPayment? {
         guard let lastMark, lastMark.signal == undo.signal else { return nil }
         return lastMark.mark.payment
+    }
+
+    /// El que se acaba de devolver a «por pagar»: no salta de «Pagado» mientras lo dice el aviso (ORC-490).
+    private var returned: ReturnedPayment? {
+        guard let returned = planning.returnedPayment, returned.signal != nil, returned.signal == undo.signal else { return nil }
+        return returned
     }
 
     private func calendar(_ days: ClosedRange<CalendarDay>, payments: Payments, others: [CalendarPayment], today: CalendarDay,

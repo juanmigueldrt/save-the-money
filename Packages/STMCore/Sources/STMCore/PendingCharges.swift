@@ -42,21 +42,7 @@ public struct ChargeRejection: Hashable, Codable, Sendable {
     /// de lunes a domingo, o mes) o a menos de medio intervalo. Como `private.rejection_applies` del servidor.
     public func applies(to due: CalendarDay, of series: RecurringSeries) -> Bool {
         guard series.id == seriesId else { return false }
-        if series.isOneOff { return true }
-        let unit = series.recurrence.unit
-        func start(_ day: CalendarDay) -> CalendarDay {
-            unit == .week ? day.adding(days: -day.weekdayIndex) : day.adding(days: 1 - day.day)
-        }
-        func closeBefore(_ day: CalendarDay, _ later: CalendarDay) -> Bool {
-            let every = series.recurrence.every
-            let next = switch unit {
-            case .week: day.adding(days: 7 * every)
-            case .month: day.adding(months: every)
-            case .year: day.adding(months: 12 * every)
-            }
-            return day < later && 2 * day.days(until: later) < day.days(until: next)
-        }
-        return start(dueOn) == start(due) || closeBefore(dueOn, due) || closeBefore(due, dueOn)
+        return series.samePayment(dueOn, due)
     }
 }
 

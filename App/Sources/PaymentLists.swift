@@ -44,6 +44,8 @@ struct PaymentLists: View {
     let others: [CalendarPayment]
     /// El que se acaba de marcar: sigue entre los que quedan por pagar, aunque al pagarlo ya no sea de este mes.
     let recent: ScheduledPayment?
+    /// El que se acaba de devolver a «por pagar»: sigue en «Pagado» mientras se ve su aviso (ORC-490).
+    var returned: ReturnedPayment?
     let actions: PaymentActions
     let openDay: (CalendarDay) -> Void
     /// En Mac, el pago elegido con el ratón o las flechas.
@@ -68,12 +70,21 @@ struct PaymentLists: View {
         #endif
     }
 
-    private var pending: [ScheduledPayment] {
-        let kept = recent.map { $0.isExpense ? [$0] : [] } ?? []
-        return (payments.open + kept).sorted { ($0.due, $0.amount.minor) < ($1.due, $1.amount.minor) }
-    }
+    private var pending: [ScheduledPayment] { Self.split(payments, recent: recent, returned: returned).pending }
 
-    private var paid: [ScheduledPayment] { payments.paid.filter { $0.id != recent?.id } }
+    private var paid: [ScheduledPayment] { Self.split(payments, recent: recent, returned: returned).paid }
+
+    /// Lo que va en cada lista. El recién marcado no salta a «Pagado», ni el recién devuelto a «Por pagar», mientras se ve su aviso.
+    static func split(_ payments: Payments, recent: ScheduledPayment?,
+                      returned: ReturnedPayment?) -> (pending: [ScheduledPayment], paid: [ScheduledPayment]) {
+        let order: (ScheduledPayment, ScheduledPayment) -> Bool = { ($0.due, $0.amount.minor) < ($1.due, $1.amount.minor) }
+        let kept = recent.map { $0.isExpense ? [$0] : [] } ?? []
+        let back = Set([returned?.paid.id, returned?.openId].compactMap { $0 })
+        let pending = (payments.open.filter { !back.contains($0.id) } + kept).sorted(by: order)
+        var paid = payments.paid.filter { $0.id != recent?.id && !back.contains($0.id) }
+        if let returned, returned.paid.isExpense, payments.all.contains(where: { back.contains($0.id) }) { paid.append(returned.paid) }
+        return (pending, paid.sorted(by: order))
+    }
 
     @ViewBuilder private var lists: some View {
         let pending = pending, paid = paid
@@ -164,6 +175,7 @@ struct PaymentNote: View {
 struct PaymentRow: View {
     let payment: ScheduledPayment
     let actions: PaymentActions
+    @Environment(FinanceModel.self) private var finance
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -193,7 +205,7 @@ struct PaymentRow: View {
                 Text(dayText).textStyle(.detalle).foregroundStyle(Palette.texto2)
                 if isLarge {
                     SignedAmount(amount: payment.amount, tone: .normal).minimumScaleFactor(0.5)
-                    PaymentStatusTag(status: payment.status)
+                    PaymentStatusTag(status: payment.status, text: statusText)
                 }
             }
             Spacer(minLength: 0)
@@ -206,22 +218,28 @@ struct PaymentRow: View {
     private var trailing: some View {
         #if os(macOS)
         HStack(spacing: Spacing.s12) {
-            PaymentStatusTag(status: payment.status)
+            PaymentStatusTag(status: payment.status, text: statusText)
             SignedAmount(amount: payment.amount, tone: .normal).frame(minWidth: 88, alignment: .trailing)
         }
         #else
         VStack(alignment: .trailing, spacing: Spacing.s4) {
             SignedAmount(amount: payment.amount, tone: .normal)
-            PaymentStatusTag(status: payment.status)
+            PaymentStatusTag(status: payment.status, text: statusText)
         }
         #endif
     }
 
-    /// "Miércoles 23" o, si no es de este mes, "18 de noviembre".
+    /// «Cobrado» en un ingreso ya cobrado.
+    private var statusText: String? { payment.status == .paid && !payment.isExpense ? String(localized: "Cobrado") : nil }
+
+    /// "Miércoles 23" o, si no es de este mes, "18 de noviembre". Pagado, con qué: "Viernes 18 · con Floristería El Patio" (ORC-490).
     private var dayText: String {
         let due = payment.due
-        if MonthKey(due) == MonthKey(actions.today) { return due.weekdayTitle }
-        return due.year == actions.today.year ? due.longTitle : "\(due.longTitle) de \(due.year)"
+        let day = MonthKey(due) == MonthKey(actions.today) ? due.weekdayTitle
+            : due.year == actions.today.year ? due.longTitle : "\(due.longTitle) de \(due.year)"
+        guard payment.status == .paid, let charge = payment.charge else { return day }
+        return PaidText(series: payment.series, charge: charge, today: actions.today)
+            .row(day: day, movement: finance.recent.first { $0.id == charge.transactionId })
     }
 }
 

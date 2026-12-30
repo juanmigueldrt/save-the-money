@@ -156,23 +156,29 @@ extension InMemoryBackend: RecurringService, GoalService {
         return .matched
     }
 
-    /// Devolver a «por pagar» (ORC-490), como `unpay_recurring_charge`. Sin el cambio de día de ORC-497: el cargo vuelve en su día.
+    /// Devolver a «por pagar» (ORC-490), como `unpay_recurring_charge`. Si el pago cambió de día después de pagarse, vuelve en su
+    /// día nuevo y el viejo se salta (ORC-497 para un cargo, `UnpaidDay`). Los que cambian a la vez llevan la misma versión.
     public func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge] {
         guard let index = chargeList.firstIndex(where: { $0.id == chargeId }) else { throw AppError.unknown("P0002") }
         let charge = chargeList[index]
         let user = try requirePlanningMember(of: charge.householdId)
         guard isMine(chargeId, in: charge.householdId, user: user) else { throw AppError.unknown("P0002") }
-        // Repetir la llamada ya hecha devuelve el cargo como quedó.
-        if charge.isPending, charge.transactionId == nil, unpaid.contains(chargeId) { return [charge] }
+        // Repetir la llamada ya hecha devuelve lo mismo que la primera vez: también el del día nuevo, que cambió con él.
+        if charge.status != .confirmed, charge.transactionId == nil, unpaid.contains(chargeId) {
+            return chargeList.filter { $0.id == chargeId || ($0.seriesId == charge.seriesId && $0.isPending && $0.updatedAt == charge.updatedAt) }
+                .sorted { $0.dueOn < $1.dueOn }
+        }
         let stored = movement.flatMap { id in financeMovements.first { $0.id == id } }
         guard charge.status == .confirmed, charge.transactionId == movement, charge.movementOrigin == origin,
               stored?.updatedAt == seen else { throw AppError.movementChanged }
+        let version = nextVersion()
         chargeList[index].status = .pending
         chargeList[index].transactionId = nil
         chargeList[index].movementOrigin = nil
         chargeList[index].amount = charge.planned
-        chargeList[index].updatedAt = nextVersion()
+        chargeList[index].updatedAt = version
         unpaid.insert(chargeId)
+        let changed = toNewDay(index, version: version, by: user)
         if let stored {
             if origin == .created {
                 financeMovements.removeAll { $0.id == stored.id }
@@ -183,7 +189,43 @@ extension InMemoryBackend: RecurringService, GoalService {
                 rejectionList.append((rejection, user))
             }
         }
-        return [chargeList[index]]
+        return changed.sorted { $0.dueOn < $1.dueOn }
+    }
+
+    /// Como `private.charge_to_new_day`: el cargo de `index`, ya por pagar, cae en un día que el pago ya no tiene: sale por pagar en
+    /// su día nuevo y el viejo se salta. Devuelve los que cambian, con la versión `version`.
+    func toNewDay(_ index: Int, version: String, by user: UUID) -> [RecurringCharge] {
+        let charge = chargeList[index]
+        guard let series = recurring.first(where: { $0.id == charge.seriesId }) else { return [charge] }
+        let others = chargeList.filter { $0.seriesId == series.id && $0.id != charge.id }
+        switch UnpaidDay.of(charge, series: series, others: others, today: CalendarDay()) {
+        case .stays: return [charge]
+        case .covered:
+            chargeList[index].status = .skipped
+            return [chargeList[index]]
+        case .moves(let day):
+            chargeList[index].status = .skipped
+            var changed = [chargeList[index]]
+            if let there = chargeList.firstIndex(where: { $0.seriesId == series.id && $0.dueOn == day }) {
+                if chargeList[there].status == .skipped {
+                    chargeList[there].status = .pending
+                    chargeList[there].transactionId = nil
+                    chargeList[there].amount = chargeList[there].planned
+                    chargeList[there].updatedAt = version
+                }
+                changed.append(chargeList[there])
+            } else if day <= CalendarDay() {
+                let amount = series.amount(on: day)
+                var opened = RecurringCharge(householdId: series.householdId, seriesId: series.id, dueOn: day,
+                                             amount: series.kind == .income ? amount : -amount)
+                opened.expected = opened.amount
+                opened.updatedAt = version
+                chargeList.append(opened)
+                creators[opened.id] = creators[charge.id] ?? user
+                changed.append(opened)
+            }
+            return changed
+        }
     }
 
     /// Como `relink_recurring_charge`: quita el rechazo y vuelve a pagar el cargo con ese movimiento y su origen.
@@ -202,6 +244,11 @@ extension InMemoryBackend: RecurringService, GoalService {
             return [chargeList[index]]
         }
         guard charge.transactionId == nil, charge.status != .confirmed else { throw AppError.movementChanged }
+        // Pagado en un día que el pago ya no tiene, tapa los nuevos de su periodo: se saltan otra vez.
+        let series = recurring.first { $0.id == charge.seriesId && !$0.isOneOff && !$0.isDay(charge.dueOn) }
+        let days = series.map { $0.covered(by: [charge]) } ?? []
+        let there = chargeList.indices.filter { chargeList[$0].seriesId == charge.seriesId && $0 != index && days.contains(chargeList[$0].dueOn) }
+        if there.contains(where: { chargeList[$0].status == .confirmed }) { throw AppError.movementChanged }
         if let movement {
             rejectionList.removeAll { $0.by == user && $0.rejection.seriesId == charge.seriesId && $0.rejection.transactionId == movement }
         }
@@ -211,7 +258,13 @@ extension InMemoryBackend: RecurringService, GoalService {
         chargeList[index].amount = stored?.amount ?? amount ?? charge.amount
         chargeList[index].updatedAt = nextVersion()
         unpaid.remove(chargeId)
-        return [chargeList[index]]
+        var changed = [chargeList[index]]
+        for other in there where chargeList[other].isPending {
+            chargeList[other].status = .skipped
+            chargeList[other].updatedAt = nextVersion()
+            changed.append(chargeList[other])
+        }
+        return changed
     }
 
     public func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection] {

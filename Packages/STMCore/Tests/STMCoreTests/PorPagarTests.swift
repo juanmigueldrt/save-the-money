@@ -171,4 +171,116 @@ final class PorPagarTests: XCTestCase {
         let again = try JSONDecoder().decode(RecurringCharge.self, from: JSONEncoder().encode(charge))
         XCTAssertEqual(again, charge)
     }
+
+    // MARK: El pago cambió de día después de pagarse (ORC-497 para un cargo, como `private.charge_to_new_day`)
+
+    /// Paga el cargo del día 18 con un movimiento ajeno y cambia el pago al día `day` del mismo mes.
+    private func pagadoYCambiadoAl(_ day: Int, archived: Bool = false) async throws -> (RecurringCharge, Movement) {
+        let ajeno = try await movement()
+        let unido = try await backend.updateCharge(try await pending(), status: .confirmed, transactionId: ajeno.id)
+        let stored = try await backend.recurringSeries(in: house)
+        var changed = try XCTUnwrap(stored.first)
+        changed.startsOn = CalendarDay(year: 2026, month: 12, day: day)!
+        if archived { changed.archivedAt = Date() }
+        series = try await backend.updateRecurring(changed)
+        return (unido, ajeno)
+    }
+
+    func testSiCambioDeDiaVuelvePorPagarEnSuDiaNuevoYElViejoSeSalta() async throws {
+        let (unido, ajeno) = try await pagadoYCambiadoAl(22)
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        let nuevo = CalendarDay(year: 2026, month: 12, day: 22)!
+        XCTAssertEqual(vueltos.map(\.dueOn), [due, nuevo])
+        XCTAssertEqual(vueltos.map(\.status), [.skipped, .pending], "El viejo se salta y el nuevo queda por pagar")
+        XCTAssertEqual(vueltos.last?.amount, Money(minor: -5_500))
+        let todos = try await backend.recurringCharges(in: house)
+        XCTAssertEqual(Set(todos.map(\.dueOn)), [due, nuevo])
+
+        // Repetirlo devuelve lo mismo, sin apuntar otro.
+        let otraVez = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(otraVez.map(\.id), vueltos.map(\.id))
+        let despues = try await backend.recurringCharges(in: house)
+        XCTAssertEqual(despues.count, 2)
+
+        // «Deshacer» lo vuelve a pagar en su día, y el nuevo se salta otra vez.
+        let pagados = try await backend.relinkCharge(unido.id, movement: ajeno.id, origin: .matched, amount: nil)
+        XCTAssertEqual(pagados.map(\.status), [.confirmed, .skipped])
+    }
+
+    func testSiCambioDeDiaYSuMesYaLoCubreOtroPagoSeSaltaSinMudarse() async throws {
+        let (unido, ajeno) = try await pagadoYCambiadoAl(22)
+        let nuevo = try await backend.createCharges([RecurringCharge(householdId: house, seriesId: series.id,
+                                                                     dueOn: CalendarDay(year: 2026, month: 12, day: 22)!,
+                                                                     amount: Money(minor: -5_500))])
+        let otro = try await movement(on: CalendarDay(year: 2026, month: 12, day: 22)!)
+        _ = try await backend.updateCharge(try XCTUnwrap(nuevo.first), status: .confirmed, transactionId: otro.id)
+
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(vueltos.map(\.status), [.skipped], "No queda nada por pagar: ya está pagado el día 22")
+        let pendientes = try await backend.recurringCharges(in: house).filter(\.isPending)
+        XCTAssertTrue(pendientes.isEmpty)
+    }
+
+    func testSiSuDiaSigueSiendoDelPagoVuelveEnSuDia() async throws {
+        let ajeno = try await movement()
+        let unido = try await backend.updateCharge(try await pending(), status: .confirmed, transactionId: ajeno.id)
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(vueltos.map(\.dueOn), [due])
+        XCTAssertEqual(vueltos.map(\.status), [.pending])
+    }
+
+    func testArchivadoConElDiaNuevoAunPorLlegarSeQuedaEnSuDia() async throws {
+        // Cambiado al día 31 de un mes que aún no ha llegado: nadie lo apuntará al llegar.
+        let lejos = CalendarDay(year: 2099, month: 3, day: 10)!
+        let ajeno = try await movement(on: lejos)
+        let creado = try await backend.createCharges([RecurringCharge(householdId: house, seriesId: series.id, dueOn: lejos,
+                                                                      amount: Money(minor: -5_500))])
+        let unido = try await backend.updateCharge(try XCTUnwrap(creado.first), status: .confirmed, transactionId: ajeno.id)
+        let stored = try await backend.recurringSeries(in: house)
+        var changed = try XCTUnwrap(stored.first)
+        changed.startsOn = CalendarDay(year: 2026, month: 12, day: 20)!
+        changed.archivedAt = Date()
+        series = try await backend.updateRecurring(changed)
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(vueltos.map(\.dueOn), [lejos])
+        XCTAssertEqual(vueltos.map(\.status), [.pending])
+    }
+
+    func testSiOtroPagadoDelMismoMesYaNoEsDiaDelPagoSeSaltaSinMudarse() async throws {
+        // Pagado también el día 5, que tampoco es ya del pago: el mes está cubierto.
+        let cinco = CalendarDay(year: 2026, month: 12, day: 5)!
+        let otro = try await movement(on: cinco)
+        let creado = try await backend.createCharges([RecurringCharge(householdId: house, seriesId: series.id, dueOn: cinco,
+                                                                      amount: Money(minor: -5_500))])
+        _ = try await backend.updateCharge(try XCTUnwrap(creado.first), status: .confirmed, transactionId: otro.id)
+        let (unido, ajeno) = try await pagadoYCambiadoAl(22)
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(vueltos.map(\.status), [.skipped])
+    }
+
+    func testCadaDosMesesSiElDiaNuevoCercanoYaEstaPagadoSeSalta() async throws {
+        let ajeno = try await movement()
+        let unido = try await backend.updateCharge(try await pending(), status: .confirmed, transactionId: ajeno.id)
+        // Ahora cada 2 meses desde el 3 de enero: el día nuevo cercano es ese, y ya está pagado.
+        let enero = CalendarDay(year: 2027, month: 1, day: 3)!
+        let stored = try await backend.recurringSeries(in: house)
+        var changed = try XCTUnwrap(stored.first)
+        changed.startsOn = enero
+        changed.recurrence = Recurrence(every: 2, unit: .month)
+        series = try await backend.updateRecurring(changed)
+        let creado = try await backend.createCharges([RecurringCharge(householdId: house, seriesId: series.id, dueOn: enero,
+                                                                      amount: Money(minor: -5_500))])
+        let otro = try await movement(on: enero)
+        _ = try await backend.updateCharge(try XCTUnwrap(creado.first), status: .confirmed, transactionId: otro.id)
+        let vueltos = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: ajeno.updatedAt, origin: .matched)
+        XCTAssertEqual(vueltos.map(\.status), [.skipped])
+    }
+
+    func testBorrarElMovimientoQuePagaUnPagoQueCambioDeDiaLoMudaAlDiaNuevo() async throws {
+        let (_, ajeno) = try await pagadoYCambiadoAl(22)
+        try await backend.deleteMovement(ajeno.id)
+        let todos = try await backend.recurringCharges(in: house).sorted { $0.dueOn < $1.dueOn }
+        XCTAssertEqual(todos.map(\.dueOn), [due, CalendarDay(year: 2026, month: 12, day: 22)!])
+        XCTAssertEqual(todos.map(\.status), [.skipped, .pending])
+    }
 }

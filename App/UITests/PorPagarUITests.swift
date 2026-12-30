@@ -9,6 +9,10 @@ final class PorPagarUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-STMScreenshotSection", "payments"]
+        // Para mirar las pantallas con la letra más grande: TEST_RUNNER_STM_LETRA=UICTContentSizeCategoryAccessibilityXXXL.
+        if let letra = ProcessInfo.processInfo.environment["STM_LETRA"] {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", letra]
+        }
         app.launch()
     }
 
@@ -23,10 +27,13 @@ final class PorPagarUITests: XCTestCase {
         let alquiler = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alquiler")).firstMatch
         XCTAssertTrue(alquiler.waitForExistence(timeout: 20), "No sale «Alquiler» en Pagos")
         alquiler.tap()
-        let boton = app.buttons["No es este movimiento"]
-        XCTAssertTrue(boton.waitForExistence(timeout: 5), "No se ve con qué se pagó")
-        XCTAssertTrue(app.staticTexts["La app los unió sola porque se parecen en el importe y en la fecha."].exists)
+        XCTAssertTrue(app.staticTexts["La app los unió sola porque se parecen en el importe y en la fecha."].waitForExistence(timeout: 5),
+                      "No se ve con qué se pagó")
         captura("Con qué se pagó")
+        // Con la letra más grande queda más abajo.
+        let boton = app.buttons["No es este movimiento"]
+        for _ in 0..<4 where !boton.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(boton.waitForExistence(timeout: 5), "No está el botón")
 
         boton.tap()
         let pregunta = app.alerts["¿Pasar Alquiler a «Por\u{00A0}pagar»?"]
@@ -36,8 +43,22 @@ final class PorPagarUITests: XCTestCase {
 
         let aviso = app.staticTexts["Alquiler vuelve a «Por\u{00A0}pagar»"]
         XCTAssertTrue(aviso.waitForExistence(timeout: 5), "No sale el aviso")
+        // Mientras se ve el aviso, su fila no salta de «Pagado».
+        XCTAssertTrue(alquiler.label.contains("Pagado"), "La fila ha saltado: \(alquiler.label)")
         captura("Hecho")
         app.buttons["Deshacer"].tap()
         XCTAssertTrue(aviso.waitForNonExistence(timeout: 5))
+    }
+
+    func testElMovimientoDiceDeQuePagoEs() {
+        let alquiler = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alquiler")).firstMatch
+        XCTAssertTrue(alquiler.waitForExistence(timeout: 20), "No sale «Alquiler» en Pagos")
+        alquiler.tap()
+        let movimiento = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pagado con")).firstMatch
+        XCTAssertTrue(movimiento.waitForExistence(timeout: 5), "No se ve con qué se pagó")
+        movimiento.tap()
+        let esElPago = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Es el pago de Alquiler")).firstMatch
+        XCTAssertTrue(esElPago.waitForExistence(timeout: 5), "El movimiento no dice de qué pago es")
+        captura("Es el pago de")
     }
 }

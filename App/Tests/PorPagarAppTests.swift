@@ -100,7 +100,7 @@ final class PorPagarAppTests: XCTestCase {
         let texto = PaidText(series: try XCTUnwrap(pago).series, charge: visto)
         XCTAssertEqual(texto.button, "No está pagado")
         XCTAssertTrue(texto.deletesMovement)
-        XCTAssertTrue(texto.consequence(movimiento).hasPrefix("También se borra su movimiento de 55,00"))
+        XCTAssertTrue(texto.consequence(movimiento, covered: false).hasPrefix("También se borra su movimiento de 55,00"))
 
         let ok = await planning.giveBack(visto, movement: movimiento, finance: finance, undo: undo)
         XCTAssertTrue(ok)
@@ -124,7 +124,7 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertEqual(pago?.status, .paid, "Al borrar la cuenta, sus pagos siguen pagados")
         let texto = PaidText(series: try XCTUnwrap(pago).series, charge: sinMovimiento)
         XCTAssertEqual(texto.withWhat, "sin movimiento")
-        XCTAssertEqual(texto.consequence(nil), "No se borra nada y tu saldo no cambia.")
+        XCTAssertEqual(texto.consequence(nil, covered: false), "No se borra nada y tu saldo no cambia.")
         let ok = await planning.giveBack(sinMovimiento, movement: nil, finance: finance, undo: undo)
         XCTAssertTrue(ok)
         XCTAssertEqual(pago?.status, .overdue)
@@ -186,5 +186,151 @@ final class PorPagarAppTests: XCTestCase {
         await otro.load()
         await otro.syncCharges(movements: finance.recent)
         XCTAssertNil(otro.charges.first?.transactionId)
+    }
+
+    // MARK: Lo que faltaba de las láminas 54 a 56
+
+    func testLaFilaDiceConQueSePagoSalvoSiSeLlamaIgual() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let texto = PaidText(series: try XCTUnwrap(pago).series, charge: try XCTUnwrap(cargo), today: hoy)
+        XCTAssertEqual(texto.row(day: "Viernes 18", movement: ajeno), "Viernes 18 · con FLORISTERÍA EL PATIO")
+        var mismo = ajeno
+        mismo.description = "comunidad "
+        XCTAssertEqual(texto.row(day: "Viernes 18", movement: mismo), "Viernes 18", "Si se llama como el pago, no se repite")
+        XCTAssertEqual(texto.row(day: "Viernes 18", movement: nil), "Viernes 18", "Sin el movimiento cargado, solo el día")
+        XCTAssertEqual(texto.movementText(ajeno), "FLORISTERÍA EL PATIO, sábado 19")
+        XCTAssertEqual(texto.change, "Cambiar el pago")
+    }
+
+    func testPagadoSinMovimientoLoDiceEnLaFila() async throws {
+        try await prepara()
+        _ = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        try await servidor.deleteAccount(cuenta)
+        await finance.load()
+        await planning.load()
+        let texto = PaidText(series: try XCTUnwrap(pago).series, charge: try XCTUnwrap(cargo), today: hoy)
+        XCTAssertEqual(texto.row(day: "Viernes 18", movement: nil), "Viernes 18 · sin movimiento")
+    }
+
+    func testElMovimientoDiceDeQuePagoEs() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let suyo = try XCTUnwrap(planning.payment(paidWith: ajeno.id))
+        XCTAssertEqual(suyo.id, pago?.id)
+        let texto = PaidText(series: suyo.series, charge: try XCTUnwrap(suyo.charge), today: hoy)
+        XCTAssertEqual(texto.isThePayment, "Es el pago de Comunidad")
+        XCTAssertEqual(texto.ofDay, "Del viernes 18 de diciembre")
+        XCTAssertNil(planning.payment(paidWith: UUID()), "Un movimiento que no paga nada no lo dice")
+    }
+
+    func testUnIngresoCobradoDiceCambiarElIngreso() async throws {
+        try await prepara("Nómina", kind: .income)
+        _ = try await apuntaUnoQueSeParece(5_500)
+        let texto = PaidText(series: try XCTUnwrap(pago).series, charge: try XCTUnwrap(cargo), today: hoy)
+        XCTAssertEqual(texto.change, "Cambiar el ingreso")
+        XCTAssertEqual(texto.isThePayment, "Es el cobro de Nómina")
+    }
+
+    func testLaPreguntaDeBorrarDiceQuePagosVuelvenAPorPagar() async throws {
+        try await prepara()
+        let comunidad = try await apuntaUnoQueSeParece()
+        XCTAssertEqual(planning.returning([comunidad], loaded: finance.recent), "Comunidad vuelve a «Por\u{00A0}pagar».")
+        XCTAssertEqual(DeleteWarning.text(before: nil, returning: planning.returning([comunidad], loaded: finance.recent)),
+                       "Comunidad vuelve a «Por\u{00A0}pagar». No se puede deshacer.")
+
+        _ = try await servidor.createRecurring(RecurringSeries(householdId: casa.id, name: "Luz", kind: .essential, amount: Money(minor: 6_420),
+                                                               startsOn: dia(20), pendingFrom: dia(1)))
+        await planning.load()
+        let luz = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(20), amount: Money(minor: -6_420),
+                                                               description: "Eléctrica"), in: casa.id)
+        await finance.load()
+        await planning.syncCharges(movements: finance.recent)
+        XCTAssertEqual(planning.returning([comunidad, luz], loaded: finance.recent), "2 pagos vuelven a «Por\u{00A0}pagar».")
+        let otro = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(2), amount: Money(minor: -100),
+                                                                description: "Panadería"), in: casa.id)
+        XCTAssertNil(planning.returning([otro], loaded: finance.recent), "Si no paga nada, no lo dice")
+        XCTAssertEqual(DeleteWarning.text(before: nil, returning: nil), "No se puede deshacer.")
+    }
+
+    func testLaFilaNoSaltaDePagadoMientrasSeVeElAviso() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let visto = try XCTUnwrap(pago)
+        _ = await planning.giveBack(try XCTUnwrap(cargo), movement: ajeno, finance: finance, undo: undo)
+        let devuelto = try XCTUnwrap(planning.returnedPayment)
+        XCTAssertEqual(devuelto.signal, undo.signal)
+        XCTAssertEqual(devuelto.paid.status, .paid)
+        let mes = planning.schedule.month(MonthKey(year: 2026, month: 12))
+        let mientras = PaymentLists.split(mes, recent: nil, returned: devuelto)
+        XCTAssertEqual(mientras.paid.map(\.id), [visto.id], "Sigue en «Pagado» mientras se ve el aviso")
+        XCTAssertTrue(mientras.pending.isEmpty)
+        let despues = PaymentLists.split(mes, recent: nil, returned: nil)
+        XCTAssertEqual(despues.pending.map(\.id), [visto.id], "Después, en «Por pagar»")
+        XCTAssertTrue(despues.paid.isEmpty)
+    }
+
+    func testSiCambioDeDiaVuelvePorPagarEnElDiaNuevo() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let visto = try XCTUnwrap(cargo)
+        let guardada = try await servidor.recurringSeries(in: casa.id)
+        var serie = try XCTUnwrap(guardada.first)
+        serie.startsOn = dia(20)
+        _ = try await servidor.updateRecurring(serie)
+        await planning.load()
+        _ = await planning.giveBack(planning.current(visto), movement: ajeno, finance: finance, undo: undo)
+        let mes = planning.schedule.month(MonthKey(year: 2026, month: 12))
+        XCTAssertEqual(mes.open.map(\.due), [dia(20)], "Queda por pagar en su día nuevo")
+        XCTAssertEqual(planning.returnedPayment?.openId, "\(serie.id.uuidString)|\(dia(20).iso)")
+        XCTAssertEqual(undo.text, "Comunidad vuelve a «Por\u{00A0}pagar»")
+    }
+
+    func testSiYaHayOtroPagadoEnSuMesNoOfreceDeshacer() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let visto = try XCTUnwrap(cargo)
+        let guardada = try await servidor.recurringSeries(in: casa.id)
+        var serie = try XCTUnwrap(guardada.first)
+        serie.startsOn = dia(20)
+        _ = try await servidor.updateRecurring(serie)
+        let creado = try await servidor.createCharges([RecurringCharge(householdId: casa.id, seriesId: serie.id, dueOn: dia(20),
+                                                                      amount: Money(minor: -5_500))])
+        let otro = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(20), amount: Money(minor: -5_500),
+                                                                description: "Recibo"), in: casa.id)
+        _ = try await servidor.updateCharge(try XCTUnwrap(creado.first), status: .confirmed, transactionId: otro.id)
+        await finance.load()
+        await planning.load()
+        let ahora = planning.current(visto)
+        XCTAssertTrue(planning.isCovered(ahora))
+        let texto = PaidText(series: serie, charge: ahora, today: hoy)
+        XCTAssertTrue(texto.consequence(ajeno, covered: true).hasSuffix(" No se puede deshacer."))
+        XCTAssertNil(planning.returning([ajeno], loaded: finance.recent), "En la pregunta de borrar no vuelve: ya está cubierto")
+
+        let ok = await planning.giveBack(ahora, movement: ajeno, finance: finance, undo: undo)
+        XCTAssertTrue(ok)
+        XCTAssertEqual(undo.text, "Comunidad ya tiene otro pago el 20 de diciembre.")
+        XCTAssertFalse(undo.canUndo, "Serían dos pagados en el mismo mes")
+    }
+
+    func testBorrarElMovimientoCuandoYaHayOtroPagadoLoDiceEnElAviso() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let guardada = try await servidor.recurringSeries(in: casa.id)
+        var serie = try XCTUnwrap(guardada.first)
+        serie.startsOn = dia(20)
+        _ = try await servidor.updateRecurring(serie)
+        let creado = try await servidor.createCharges([RecurringCharge(householdId: casa.id, seriesId: serie.id, dueOn: dia(20),
+                                                                      amount: Money(minor: -5_500))])
+        let otro = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(20), amount: Money(minor: -5_500),
+                                                                description: "Recibo"), in: casa.id)
+        _ = try await servidor.updateCharge(try XCTUnwrap(creado.first), status: .confirmed, transactionId: otro.id)
+        await finance.load()
+        await planning.load()
+        let visto = try XCTUnwrap(finance.recent.first { $0.id == ajeno.id })
+        let ok = await planning.delete(visto, finance: finance)
+        XCTAssertTrue(ok)
+        let borrado = try XCTUnwrap(planning.lastDeletedPaid)
+        XCTAssertEqual(planning.deletedText(borrado), "Movimiento borrado. Comunidad ya tiene otro pago el 20 de diciembre.")
     }
 }

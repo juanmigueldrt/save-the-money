@@ -197,7 +197,7 @@ struct MovementsView: View {
                             isPresented: $confirmingBulkDelete, titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
                 Task {
-                    if await finance.delete(selectedMovements) {
+                    if await planning.delete(selectedMovements, finance: finance) {
                         undo.forget()
                         selection = []
                         selecting = false
@@ -205,18 +205,17 @@ struct MovementsView: View {
                 }
             }
         } message: {
-            Text(selectedMovements.contains { $0.transferId != nil }
-                 ? "Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer."
-                 : "No se puede deshacer.")
+            Text(deleteWarning(selectedMovements, before: selectedMovements.contains { $0.transferId != nil }
+                 ? String(localized: "Las transferencias se borran con sus dos movimientos, el de cada cuenta.") : nil))
         }
         .confirmationDialog("¿Borrar la transferencia?",
                             isPresented: Binding(get: { deletingTransfer != nil }, set: { if !$0 { deletingTransfer = nil } }),
                             titleVisibility: .visible, presenting: deletingTransfer) { movement in
             Button("Borrar los dos movimientos", role: .destructive) {
-                Task { if await finance.delete(movement) { undo.forget() } }
+                Task { if await planning.delete(movement, finance: finance) { undo.forget() } }
             }
-        } message: { _ in
-            Text(TransferDraft.deleteWarning)
+        } message: { movement in
+            Text(deleteWarning([movement], before: TransferDraft.deletesBoth))
         }
         .task(id: ListKey(accountId: account?.id, search: filter.search)) {
             // Al escribir, espera a que se pare un momento antes de preguntar al servidor.
@@ -330,11 +329,16 @@ struct MovementsView: View {
         }
     }
 
-    /// Si pagaba algo, el aviso dice que vuelve a «por pagar» (ORC-490).
+    /// Si pagaba algo, el aviso dice que vuelve a «por pagar» o que ya tiene otro pago (ORC-490).
     private var deletedText: String {
-        guard let deleted = planning.lastDeletedPaid, deleted.movement == finance.lastDeleted?.id, let charge = deleted.charges.first,
-              let item = planning.series.first(where: { $0.id == charge.seriesId }) else { return String(localized: "Movimiento eliminado") }
-        return PaidText(series: item, charge: charge).deleted
+        guard let deleted = planning.lastDeletedPaid, deleted.movement == finance.lastDeleted?.id,
+              let text = planning.deletedText(deleted) else { return String(localized: "Movimiento eliminado") }
+        return text
+    }
+
+    /// La pregunta de borrar: `before`, qué pagos vuelven a «Por pagar» y que no se puede deshacer (ORC-490).
+    private func deleteWarning(_ movements: [Movement], before: String?) -> String {
+        DeleteWarning.text(before: before, returning: planning.returning(movements, loaded: finance.recent + finance.list.rows))
     }
 
     private func toggleSelection(_ movement: Movement) {

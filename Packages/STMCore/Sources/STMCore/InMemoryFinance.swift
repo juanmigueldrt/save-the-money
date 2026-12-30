@@ -362,7 +362,7 @@ extension InMemoryBackend: FinanceService {
     }
 
     /// Como `transactions_charge_back` del servidor: el cargo que tenía un movimiento borrado vuelve a «por pagar», sin él y con el
-    /// previsto. Sus rechazos se borran con el movimiento (`on delete cascade`).
+    /// previsto; si el pago cambió de día, en su día nuevo (`toNewDay`). Sus rechazos se borran con el movimiento (`on delete cascade`).
     private func chargesLose(_ movements: Set<UUID>) {
         for index in chargeList.indices where chargeList[index].transactionId.map(movements.contains) == true {
             chargeList[index].status = .pending
@@ -370,6 +370,7 @@ extension InMemoryBackend: FinanceService {
             chargeList[index].movementOrigin = nil
             chargeList[index].amount = chargeList[index].planned
             chargeList[index].updatedAt = nextVersion()
+            _ = toNewDay(index, version: chargeList[index].updatedAt ?? nextVersion(), by: creators[chargeList[index].id] ?? UUID())
         }
         rejectionList.removeAll { movements.contains($0.rejection.transactionId) }
     }

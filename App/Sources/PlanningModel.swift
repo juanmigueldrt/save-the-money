@@ -8,6 +8,14 @@ struct PaidCharge: Hashable {
     let movement: Movement
 }
 
+/// Un pago devuelto a «por pagar», tal como se veía pagado. `openId`: el que queda por pagar, en su día o en el nuevo. `signal`: el
+/// de su aviso.
+struct ReturnedPayment {
+    let paid: ScheduledPayment
+    let openId: String?
+    let signal: UUID?
+}
+
 /// Lo que pagaba un movimiento borrado (ORC-490).
 struct DeletedPaid {
     let movement: UUID
@@ -51,6 +59,8 @@ final class PlanningModel: ServerModel {
     @ObservationIgnored private var refused: Set<[UUID]> = []
     /// Lo que pagaba el último movimiento borrado, para volver a pagarlo con «Deshacer» (ORC-490).
     private(set) var lastDeletedPaid: DeletedPaid?
+    /// El último pago devuelto a «por pagar»: mientras se ve su aviso, su fila no salta de «Pagado» (ORC-490, como Android).
+    var returnedPayment: ReturnedPayment?
     var isLoading = false
     /// Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido.
     private(set) var isLoaded = false
@@ -417,6 +427,15 @@ final class PlanningModel: ServerModel {
         guard await finance.delete(movement) else { return false }
         lastDeletedPaid = movement.transferId == nil ? DeletedPaid(movement: movement.id, charges: paid, rejections: rejections) : nil
         if !paid.isEmpty { await reloadCharges() }
+        await reschedule()
+        return true
+    }
+
+    /// Borra varios a la vez, sin «Deshacer» (la pregunta lo dice). Los pagos que pagaban vuelven a «por pagar» en el servidor.
+    func delete(_ movements: [Movement], finance: FinanceModel) async -> Bool {
+        let paid = movements.contains { !paidWith($0.id).isEmpty || $0.transferId != nil }
+        guard await finance.delete(movements) else { return false }
+        if paid { await reloadCharges() }
         await reschedule()
         return true
     }
