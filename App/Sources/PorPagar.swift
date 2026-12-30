@@ -212,7 +212,7 @@ extension PlanningModel {
             expenses.count == 1 ? PaidText(series: expenses[0].1, charge: expenses[0].0).returns
                 : expenses.count > 1 ? String(localized: "\(expenses.count) pagos vuelven a «Por\u{00A0}pagar».") : nil,
             income.count == 1 ? PaidText(series: income[0].1, charge: income[0].0).returns
-                : income.count > 1 ? String(localized: "\(income.count) cobros vuelven a estar por cobrar.") : nil,
+                : income.count > 1 ? String(localized: "\(income.count) cobros vuelven a estar por cobrar.") : nil
         ]
         let text = parts.compactMap { $0 }.joined(separator: " ")
         return text.isEmpty ? nil : text

@@ -318,6 +318,11 @@ public protocol RecurringService: Sendable {
     /// `seen` y con el origen `origin`. Si el origen es `created` borra el movimiento; si no, lo deja y queda rechazado para ese
     /// cargo. `AppError.movementChanged` si algo de eso ya no es así.
     func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge]
+    /// «Deshacer» un pago recién marcado (`undo_recurring_charge`): lo mismo que `unpayCharge` con el cargo que tiene `movement`
+    /// y su origen. El cargo se busca por el movimiento, porque el pago puede haber cambiado de día. `seen` es la versión leída del
+    /// movimiento. Vacío si el movimiento ya no existe (también al repetir una llamada ya hecha); `AppError.movementChanged` si ha
+    /// cambiado o ningún cargo está pagado con él.
+    func undoCharge(movement: UUID, seen: String?) async throws -> [RecurringCharge]
     /// El «Deshacer» de `unpayCharge` y del borrado de un movimiento: quita el rechazo y vuelve a pagar el cargo con `movement`,
     /// con el mismo `origin`. Sin movimiento, `amount` es el importe que tenía el cargo.
     func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge]

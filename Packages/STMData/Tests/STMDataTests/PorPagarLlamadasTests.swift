@@ -16,6 +16,16 @@ final class PorPagarLlamadasTests: XCTestCase {
         XCTAssertEqual(matched.params["seen"], .string("2026-12-18T10:00:00.123456+00:00"), "La versión va tal cual llegó")
     }
 
+    /// «Deshacer» un pago recién marcado: el movimiento y su versión, como `undoCharge` en Android.
+    func testDeshacerUnPagoMarcado() {
+        let movement = UUID()
+        let call = SupabaseBackend.undoChargeCall(movement: movement, seen: "2026-12-18T10:00:00.123456+00:00")
+        XCTAssertEqual(call.function, "undo_recurring_charge")
+        XCTAssertEqual(Set(call.params.keys), ["movement", "seen"])
+        XCTAssertEqual(call.params["movement"], .string(movement.uuidString))
+        XCTAssertEqual(call.params["seen"], .string("2026-12-18T10:00:00.123456+00:00"), "La versión va tal cual llegó")
+    }
+
     func testVolverAPagar() {
         let call = SupabaseBackend.relinkChargeCall(UUID(), movement: nil, origin: nil, amount: Money(minor: -5_500))
         XCTAssertEqual(call.function, "relink_recurring_charge")

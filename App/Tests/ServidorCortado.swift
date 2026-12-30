@@ -27,7 +27,7 @@ actor Parada {
 /// Los pagos fijos del servidor en memoria, con la conexión cortada o parada donde se le diga.
 actor ServidorCortado: RecurringService {
     enum Paso: Hashable {
-        case leer, leerCargos, crear, cambiar, ponerIcono, crearCargo, confirmar, cambiarCargo(ChargeStatus), porPagar, volverAPagar
+        case leer, leerCargos, crear, cambiar, ponerIcono, crearCargo, confirmar, cambiarCargo(ChargeStatus), porPagar, deshacer, volverAPagar
     }
 
     enum Corte {
@@ -116,6 +116,9 @@ actor ServidorCortado: RecurringService {
     func deleteCharge(_ chargeId: UUID) async throws { try await real.deleteCharge(chargeId) }
     func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge] {
         try await pasa(.porPagar) { [real] in try await real.unpayCharge(chargeId, movement: movement, seen: seen, origin: origin) }
+    }
+    func undoCharge(movement: UUID, seen: String?) async throws -> [RecurringCharge] {
+        try await pasa(.deshacer) { [real] in try await real.undoCharge(movement: movement, seen: seen) }
     }
     func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge] {
         try await pasa(.volverAPagar) { [real] in try await real.relinkCharge(chargeId, movement: movement, origin: origin, amount: amount) }

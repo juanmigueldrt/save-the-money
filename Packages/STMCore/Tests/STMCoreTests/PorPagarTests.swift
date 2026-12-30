@@ -283,4 +283,68 @@ final class PorPagarTests: XCTestCase {
         XCTAssertEqual(todos.map(\.dueOn), [due, CalendarDay(year: 2026, month: 12, day: 22)!])
         XCTAssertEqual(todos.map(\.status), [.skipped, .pending])
     }
+
+    // MARK: «Deshacer» un pago recién marcado (`undo_recurring_charge`)
+
+    private func marcado() async throws -> (RecurringCharge, Movement) {
+        let creado = try await backend.confirmCharge(try await pending().id, with: MovementDraft(
+            accountId: account, bookedOn: due, amount: Money(minor: -5_500), description: "Comunidad"))
+        return (try await charge(), creado)
+    }
+
+    func testDeshacerUnPagoMarcadoLoDevuelveYBorraSuMovimiento() async throws {
+        let (pagado, creado) = try await marcado()
+        let vueltos = try await backend.undoCharge(movement: creado.id, seen: creado.updatedAt)
+        XCTAssertEqual(vueltos.map(\.id), [pagado.id])
+        XCTAssertEqual(vueltos.first?.status, .pending)
+        XCTAssertNil(vueltos.first?.transactionId)
+        let quedan = try await movements()
+        XCTAssertTrue(quedan.isEmpty, "Se borra el movimiento que apuntó la app")
+
+        // Repetirlo (se perdió la respuesta): el movimiento ya no está, no devuelve nada y no cambia nada.
+        let otraVez = try await backend.undoCharge(movement: creado.id, seen: creado.updatedAt)
+        XCTAssertTrue(otraVez.isEmpty)
+        let sigue = try await charge()
+        XCTAssertEqual(sigue.status, .pending)
+    }
+
+    func testDeshacerConElMovimientoCambiadoNoSueltaNiBorra() async throws {
+        let (pagado, creado) = try await marcado()
+        var editado = creado
+        editado.description = "Comunidad de enero"
+        _ = try await backend.updateMovement(editado)
+        do {
+            _ = try await backend.undoCharge(movement: creado.id, seen: creado.updatedAt)
+            XCTFail("Ha deshecho con un movimiento que cambió en otro dispositivo")
+        } catch AppError.movementChanged {}
+        let sigue = try await charge()
+        XCTAssertEqual(sigue.status, .confirmed)
+        XCTAssertEqual(sigue.transactionId, creado.id)
+        XCTAssertEqual(sigue.id, pagado.id)
+        let quedan = try await movements()
+        XCTAssertEqual(quedan.map(\.id), [creado.id], "El movimiento no se borra")
+    }
+
+    func testDeshacerConUnMovimientoQueNoPagaNadaEsQueHaCambiado() async throws {
+        let suelto = try await movement()
+        do {
+            _ = try await backend.undoCharge(movement: suelto.id, seen: suelto.updatedAt)
+            XCTFail("Ha deshecho sin cargo")
+        } catch AppError.movementChanged {}
+        let quedan = try await movements()
+        XCTAssertEqual(quedan.map(\.id), [suelto.id])
+    }
+
+    /// El cargo se busca por el movimiento: si el pago cambió de día, vuelve por pagar en el nuevo y el viejo se salta.
+    func testDeshacerUnPagoQueCambioDeDiaLoMudaAlDiaNuevo() async throws {
+        let (_, creado) = try await marcado()
+        var changed = series!
+        changed.startsOn = CalendarDay(year: 2026, month: 12, day: 22)!
+        series = try await backend.updateRecurring(changed)
+        let vueltos = try await backend.undoCharge(movement: creado.id, seen: creado.updatedAt)
+        XCTAssertEqual(vueltos.map(\.dueOn), [due, CalendarDay(year: 2026, month: 12, day: 22)!])
+        XCTAssertEqual(vueltos.map(\.status), [.skipped, .pending])
+        let quedan = try await movements()
+        XCTAssertTrue(quedan.isEmpty)
+    }
 }

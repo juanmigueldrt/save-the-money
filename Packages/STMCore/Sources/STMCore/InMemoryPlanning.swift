@@ -192,6 +192,16 @@ extension InMemoryBackend: RecurringService, GoalService {
         return changed.sorted { $0.dueOn < $1.dueOn }
     }
 
+    /// Como `undo_recurring_charge`: `unpayCharge` con el cargo que tiene ese movimiento (el de antes, si hay dos) y su origen.
+    public func undoCharge(movement: UUID, seen: String?) async throws -> [RecurringCharge] {
+        guard let stored = financeMovements.first(where: { $0.id == movement }) else { return [] }
+        _ = try requirePlanningMember(of: stored.householdId)
+        guard let charge = chargeList.filter({ $0.transactionId == movement }).min(by: { $0.dueOn < $1.dueOn }) else {
+            throw AppError.movementChanged
+        }
+        return try await unpayCharge(charge.id, movement: movement, seen: seen, origin: charge.movementOrigin)
+    }
+
     /// Como `private.charge_to_new_day`: el cargo de `index`, ya por pagar, cae en un día que el pago ya no tiene: sale por pagar en
     /// su día nuevo y el viejo se salta. Devuelve los que cambian, con la versión `version`.
     func toNewDay(_ index: Int, version: String, by user: UUID) -> [RecurringCharge] {

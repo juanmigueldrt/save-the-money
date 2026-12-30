@@ -141,6 +141,10 @@ extension SupabaseBackend: RecurringService, GoalService {
         try await changedCharges(Self.unpayChargeCall(chargeId, movement: movement, seen: seen, origin: origin))
     }
 
+    public func undoCharge(movement: UUID, seen: String?) async throws -> [RecurringCharge] {
+        try await changedCharges(Self.undoChargeCall(movement: movement, seen: seen))
+    }
+
     public func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge] {
         try await changedCharges(Self.relinkChargeCall(chargeId, movement: movement, origin: origin, amount: amount))
     }
@@ -149,6 +153,10 @@ extension SupabaseBackend: RecurringService, GoalService {
         RpcCall(function: "unpay_recurring_charge", params: [
             "charge": .uuid(chargeId), "movement": .uuid(movement), "seen": .text(seen), "origin": .text(origin?.rawValue)
         ])
+    }
+
+    static func undoChargeCall(movement: UUID, seen: String?) -> RpcCall {
+        RpcCall(function: "undo_recurring_charge", params: ["movement": .uuid(movement), "seen": .text(seen)])
     }
 
     static func relinkChargeCall(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) -> RpcCall {

@@ -113,14 +113,14 @@ final class PagosTests: XCTestCase {
         XCTAssertEqual(saldo, -6_420)
     }
 
-    /// También si faltaban más días de los que mira el emparejado automático.
-    func testSiDeshacerNoBorraElMovimientoSigueComoPagado() async throws {
+    /// Sin conexión no cambia nada y «Reintentar» lo acaba. También si faltaban más días de los que mira el emparejado automático.
+    func testDeshacerSinConexionSigueComoPagadoYReintentarLoAcaba() async throws {
         for (nombre, vence) in [("Luz", dia(12, 21)), ("Matrícula", dia(12, 30))] {
             try await setUp()
             try await prepara(serie(nombre, vence))
             let pagado = await marca(try unico())
             let paid = try XCTUnwrap(pagado)
-            await servidor.failCalls("deleteMovement(_:)")
+            await red.corta(.deshacer, .sinRed)
             let deshecho = await planning.undoPaid(paid, finance: finance)
             XCTAssertFalse(deshecho)
             XCTAssertEqual(planning.error, AppError.network.text)
@@ -128,7 +128,47 @@ final class PagosTests: XCTestCase {
             let guardados = try await cargos()
             XCTAssertEqual(guardados.map(\.transactionId), [paid.movement.id])
             XCTAssertEqual(saldo, -6_420)
+
+            await red.corta(.deshacer, nil)
+            let otraVez = await planning.undoPaid(paid, finance: finance)
+            XCTAssertTrue(otraVez, nombre)
+            XCTAssertNotEqual(try unico().status, .paid, nombre)
+            let hay = try await movimientos()
+            XCTAssertTrue(hay.isEmpty, nombre)
+            XCTAssertEqual(saldo, 0)
         }
+    }
+
+    /// El movimiento ha cambiado en otro dispositivo: no se borra, sigue pagado y sale el aviso de siempre.
+    func testDeshacerConElMovimientoCambiadoEnOtroDispositivoNoLoBorra() async throws {
+        try await prepara(serie("Luz", dia(12, 23)))
+        let pagado = await marca(try unico())
+        let paid = try XCTUnwrap(pagado)
+        var editado = paid.movement
+        editado.description = "Luz de diciembre"
+        _ = try await servidor.updateMovement(editado)
+        let deshecho = await planning.undoPaid(paid, finance: finance)
+        XCTAssertFalse(deshecho)
+        XCTAssertEqual(planning.error, AppError.movementChanged.text)
+        XCTAssertEqual(try unico().status, .paid)
+        let hay = try await movimientos()
+        XCTAssertEqual(hay.map(\.id), [paid.movement.id])
+        XCTAssertEqual(saldo, -6_420)
+    }
+
+    /// Otro dispositivo borró el movimiento: no hay nada que deshacer y se vuelven a leer los cargos, que el servidor ya devolvió.
+    func testDeshacerConElMovimientoYaBorradoVuelveALeerLosCargos() async throws {
+        try await prepara(serie("Luz", dia(12, 23)))
+        let pagado = await marca(try unico())
+        let paid = try XCTUnwrap(pagado)
+        try await servidor.deleteMovement(paid.movement.id)
+        await red.olvidaVeces()
+        let deshecho = await planning.undoPaid(paid, finance: finance)
+        XCTAssertTrue(deshecho)
+        let lecturas = await red.veces[.leerCargos]
+        XCTAssertEqual(lecturas, 1, "se vuelven a leer los cargos")
+        XCTAssertEqual(try unico().status, .due)
+        XCTAssertEqual(saldo, 0)
     }
 
     func testUnPagoDeUnaVezSoloSaleUnDiaYAlMoverloNoSeRepite() async throws {
@@ -201,58 +241,45 @@ final class PagosTests: XCTestCase {
         XCTAssertEqual(hay.count, 1)
     }
 
-    /// «Deshacer» cortado dos veces: suelta el cargo, no borra el movimiento y no puede volver a enlazarlos. Con el pago
-    /// adelantado, más de lo que mira el emparejado automático.
-    func testDeshacerAMediasYVolverAPagarNoDuplica() async throws {
+    /// «Deshacer» llegó y se perdió la respuesta: está hecho. Volver a pagarlo apunta un solo movimiento. Con el pago adelantado,
+    /// más de lo que mira el emparejado automático.
+    func testDeshacerConLaRespuestaPerdidaYVolverAPagarNoDuplica() async throws {
         try await prepara(serie("Luz", dia(12, 30)))
         let pagado = await marca(try unico())
         let paid = try XCTUnwrap(pagado)
-        await servidor.failCalls("deleteMovement(_:)")
-        await red.corta(.cambiarCargo(.confirmed), .sinRed)
+        await red.corta(.deshacer, .despues)
         let deshecho = await planning.undoPaid(paid, finance: finance)
         XCTAssertFalse(deshecho)
-        XCTAssertEqual(try unico().status, .scheduled)
-        let sinRed = await marca(try unico())
-        XCTAssertNil(sinRed, "no se paga otra vez si el movimiento sigue ahí")
         XCTAssertEqual(planning.error, AppError.network.text)
-
-        await servidor.clearFailures()
-        await red.corta(.cambiarCargo(.confirmed), nil)
+        await red.corta(.deshacer, nil)
+        await planning.load()
         let otraVez = await marca(try unico())
         let hay = try await movimientos()
         XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id])
         XCTAssertEqual(saldo, -6_420)
     }
 
-    /// Lo mismo, y se vuelve a tocar «Deshacer». O se perdió la respuesta al soltar el cargo, al borrar el
-    /// movimiento o al volver a enlazarlos.
+    /// Sin red, o se perdió la respuesta (y la lectura de después), y se vuelve a tocar «Deshacer»: lo acaba.
     func testRepetirDeshacerLoAcaba() async throws {
-        for corte in ["dos veces", "al soltar", "al borrar", "al enlazar"] {
+        for corte in ["sin red", "respuesta perdida"] {
             try await setUp()
             try await prepara(serie("Luz", dia(12, 30)))
             let pagado = await marca(try unico())
             let paid = try XCTUnwrap(pagado)
-            if corte == "al soltar" {
-                await red.corta(.cambiarCargo(.pending), .despues)
-                await red.corta(.leerCargos, .sinRed)
-            } else {
-                await servidor.failCalls("deleteMovement(_:)")
-                await red.corta(.cambiarCargo(.confirmed), corte == "al enlazar" ? .despues : .sinRed)
-                if corte == "al enlazar" { await red.corta(.leerCargos, .sinRed) }
-            }
+            await red.corta(.deshacer, corte == "sin red" ? .sinRed : .despues)
+            if corte == "respuesta perdida" { await red.corta(.leerCargos, .sinRed) }
             let cortado = await planning.undoPaid(paid, finance: finance)
             XCTAssertFalse(cortado, corte)
             XCTAssertEqual(planning.error, AppError.network.text, corte)
 
-            await servidor.clearFailures()
-            if corte == "al borrar" { try await servidor.deleteMovement(paid.movement.id) }
-            for paso in [ServidorCortado.Paso.cambiarCargo(.confirmed), .cambiarCargo(.pending), .leerCargos] { await red.corta(paso, nil) }
+            await red.corta(.deshacer, nil)
+            await red.corta(.leerCargos, nil)
             let deshecho = await planning.undoPaid(paid, finance: finance)
             XCTAssertTrue(deshecho, corte)
-            await planning.load()
             XCTAssertEqual(try unico().status, .scheduled, corte)
             let hay = try await movimientos()
             XCTAssertTrue(hay.isEmpty, corte)
+            XCTAssertFalse(planning.canUndo(paid), corte)
         }
     }
 
@@ -511,81 +538,90 @@ final class PagosTests: XCTestCase {
         }
     }
 
-    /// «Deshacer» cortado dos veces y después cambia de día: al pagarlo en el nuevo se borra el movimiento que quedaba.
-    func testDeshacerAMediasYCambiarDeDiaNoDuplica() async throws {
+    /// «Deshacer» sin red y después cambia de día: al volver la red, «Deshacer» lo deja por pagar en el día nuevo, sin movimiento.
+    func testDeshacerSinRedYCambiarDeDiaLoDejaEnElNuevo() async throws {
         try await prepara(serie("Matrícula", dia(12, 30), unaVez: true))
-        _ = try await deshazAMedias(try unico())
+        let paid = try await deshazCortado(try unico(), .sinRed)
         await planning.save(movida(try unico().series))
-        let otraVez = await marca(try unico())
+        let deshecho = await planning.undoPaid(paid, finance: finance)
+        XCTAssertTrue(deshecho)
+        XCTAssertEqual(delMes.map(\.due), [dia(12, 28)])
+        XCTAssertEqual(delMes.map(\.status), [.scheduled])
         let hay = try await movimientos()
-        XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id])
-        XCTAssertEqual(saldo, -6_420)
+        XCTAssertTrue(hay.isEmpty)
     }
 
-    /// Marca ese pago y corta «Deshacer» dos veces: el cargo queda suelto y su movimiento sigue ahí.
-    private func deshazAMedias(_ pago: ScheduledPayment) async throws -> PaidCharge {
+    /// Marca ese pago y corta su «Deshacer»: sin red no ha cambiado nada; con la respuesta perdida, el servidor ya lo ha hecho.
+    private func deshazCortado(_ pago: ScheduledPayment, _ corte: ServidorCortado.Corte) async throws -> PaidCharge {
         let pagado = await marca(pago), paid = try XCTUnwrap(pagado)
-        await servidor.failCalls("deleteMovement(_:)")
-        await red.corta(.cambiarCargo(.confirmed), .sinRed)
+        await red.corta(.deshacer, corte)
         let deshecho = await planning.undoPaid(paid, finance: finance)
         XCTAssertFalse(deshecho)
-        await servidor.clearFailures()
-        await red.corta(.cambiarCargo(.confirmed), nil)
+        await red.corta(.deshacer, nil)
         return paid
     }
+
+    private static let cortes: [(String, ServidorCortado.Corte)] = [("sin red", .sinRed), ("respuesta perdida", .despues)]
 
     private func pago(_ nombre: String, _ line: UInt = #line) throws -> ScheduledPayment {
         try XCTUnwrap(delMes.first { $0.series.trimmedName == nombre }, line: line)
     }
 
-    /// ORC-456: dos pagos del mismo importe y «Deshacer» a medias en uno. Al volver la red, su movimiento no paga al otro, que está
-    /// a menos de cinco días. «Cuota» no nombra a ningún pago, así que solo lo para el apartado, no la regla de las palabras.
-    func testDeshacerAMediasNoPagaOtroDelMismoImporte() async throws {
-        try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
-        XCTAssertEqual(try pago("Dentista").status, .overdue)
-        _ = try await deshazAMedias(try pago("Cuota"))
-        await planning.syncCharges(movements: try await movimientos())
-        XCTAssertEqual(try pago("Dentista").status, .overdue, "Dentista no sale pagado sin estarlo")
+    /// ORC-456: dos pagos del mismo importe y «Deshacer» cortado en uno. Su movimiento no paga al otro, que está a menos de cinco
+    /// días. «Cuota» no nombra a ningún pago, así que solo lo para la regla, no la de las palabras.
+    func testDeshacerCortadoNoPagaOtroDelMismoImporte() async throws {
+        for (nombre, corte) in Self.cortes {
+            try await setUp()
+            try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
+            XCTAssertEqual(try pago("Dentista").status, .overdue, nombre)
+            let paid = try await deshazCortado(try pago("Cuota"), corte)
+            await planning.syncCharges(movements: try await movimientos())
+            XCTAssertEqual(try pago("Dentista").status, .overdue, "Dentista no sale pagado sin estarlo, \(nombre)")
 
-        let otraVez = await marca(try pago("Cuota"))
-        let hay = try await movimientos()
-        XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id], "queda un solo movimiento")
-        XCTAssertEqual(saldo, -6_420)
-        XCTAssertEqual(try pago("Dentista").status, .overdue)
+            let deshecho = await planning.undoPaid(paid, finance: finance)
+            XCTAssertTrue(deshecho, nombre)
+            let otraVez = await marca(try pago("Cuota"))
+            let hay = try await movimientos()
+            XCTAssertEqual(hay.map(\.id), [otraVez?.movement.id], "queda un solo movimiento, \(nombre)")
+            XCTAssertEqual(saldo, -6_420)
+            XCTAssertEqual(try pago("Dentista").status, .overdue, nombre)
+        }
     }
 
-    /// ORC-456: con «Cuota» a medio deshacer, Dentista se empareja con un movimiento suyo, aunque esté más lejos que el apartado.
-    func testConUnPagoAMedioDeshacerElOtroSeEmparejaConElSuyo() async throws {
-        try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
-        _ = try await deshazAMedias(try pago("Cuota"))
-        let suyo = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(12, 14), amount: Money(minor: -6_420),
-                                                                description: "Clínica", importHash: "huella"), in: casa.id)
-        await planning.syncCharges(movements: try await movimientos())
-        XCTAssertEqual(try pago("Dentista").status, .paid)
-        XCTAssertEqual(try pago("Dentista").charge?.transactionId, suyo.id)
-        XCTAssertNotEqual(try pago("Cuota").status, .paid)
+    /// ORC-456: con «Deshacer» cortado en «Cuota», Dentista se empareja con un movimiento suyo.
+    func testConUnDeshacerCortadoElOtroSeEmparejaConElSuyo() async throws {
+        for (nombre, corte) in Self.cortes {
+            try await setUp()
+            try await prepara(serie("Dentista", dia(12, 18)), serie("Cuota", dia(12, 30)))
+            _ = try await deshazCortado(try pago("Cuota"), corte)
+            let suyo = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(12, 14), amount: Money(minor: -6_420),
+                                                                    description: "Clínica", importHash: "huella"), in: casa.id)
+            await planning.syncCharges(movements: try await movimientos())
+            XCTAssertEqual(try pago("Dentista").status, .paid, nombre)
+            XCTAssertEqual(try pago("Dentista").charge?.transactionId, suyo.id, nombre)
+        }
     }
 
-    /// «Deshacer» a medias, y entretanto lo paga otro dispositivo: repetirlo no toca ese otro pago.
+    /// «Deshacer» con la respuesta perdida, y entretanto lo paga otro dispositivo: repetirlo no toca ese otro pago.
     func testRepetirDeshacerNoSueltaElPagoDeOtroDispositivo() async throws {
         try await prepara(serie("Luz", dia(12, 30)))
-        let paid = try await deshazAMedias(try unico()), otro = modelo()
+        let paid = try await deshazCortado(try unico(), .despues), otro = modelo()
         await otro.load()
         let suyo = try XCTUnwrap(otro.schedule.month(MonthKey(year: 2026, month: 12)).all.first)
         let otroPago = await otro.markPaid(suyo, from: cuenta, finance: finance), movimiento = try XCTUnwrap(otroPago).movement.id
         await planning.load()
-        let repetido = await planning.undoPaid(paid, finance: finance)
-        XCTAssertFalse(repetido)
         XCTAssertFalse(planning.canUndo(paid))
+        _ = await planning.undoPaid(paid, finance: finance)
         XCTAssertEqual(try unico().charge?.transactionId, movimiento)
+        XCTAssertEqual(try unico().status, .paid)
+        let hay = try await movimientos()
+        XCTAssertEqual(hay.map(\.id), [movimiento])
     }
 
-    /// «Deshacer» a medias en diciembre, y otro dispositivo lo vuelve a enlazar: pagar enero no borra el movimiento de diciembre.
-    func testPagarOtroMesNoBorraElMovimientoVueltoAEnlazar() async throws {
+    /// «Deshacer» sin red en diciembre: pagar enero no borra el movimiento de diciembre, que sigue pagándolo.
+    func testPagarOtroMesNoBorraElMovimientoDeDiciembre() async throws {
         try await prepara(serie("Luz", dia(12, 18)))
-        let paid = try await deshazAMedias(try unico()), otro = modelo()
-        await otro.load()
-        await otro.syncCharges(movements: [paid.movement])
+        let paid = try await deshazCortado(try unico(), .sinRed)
         let enero = try XCTUnwrap(planning.schedule.month(MonthKey(year: 2027, month: 1)).all.first)
         let pagado = await marca(enero)
         let hay = try await movimientos(), guardados = try await cargos()
@@ -621,24 +657,24 @@ final class PagosTests: XCTestCase {
         }
     }
 
-    /// Mientras se deshace, el emparejado automático no vuelve a enlazar el movimiento que se está borrando.
+    /// Mientras se deshace, el emparejado automático no vuelve a enlazar el movimiento que se está borrando (ORC-456).
     func testMientrasSeDeshaceNoSeEmpareja() async throws {
         try await prepara(serie("Luz", dia(12, 23)))
         let pagado = await marca(try unico()), paid = try XCTUnwrap(pagado)
-        let enlace = Parada(), planning = planning!, finance = finance!
-        await servidor.failCalls("deleteMovement(_:)")
-        await red.para(.cambiarCargo(.confirmed), en: enlace)
+        let llamada = Parada(), planning = planning!, finance = finance!
+        await red.para(.deshacer, en: llamada)
         await red.olvidaVeces()
         let deshacer = Task { await planning.undoPaid(paid, finance: finance) }
-        await enlace.llega()
+        await llamada.llega()
         let emparejar = Task { await planning.syncCharges(movements: [paid.movement]) }
         try await Task.sleep(for: .milliseconds(50))
-        await enlace.sigue()
-        _ = await deshacer.value
+        await llamada.sigue()
+        let deshecho = await deshacer.value
         await emparejar.value
+        XCTAssertTrue(deshecho)
         let enlaces = await red.veces[.cambiarCargo(.confirmed)]
-        XCTAssertEqual(enlaces, 1)
-        XCTAssertEqual(try unico().status, .paid)
+        XCTAssertNil(enlaces)
+        XCTAssertEqual(try unico().status, .due)
     }
 
     /// Lo que se pagó cuando era mensual no paga el de una vez, tampoco al cambiarlo de día.
