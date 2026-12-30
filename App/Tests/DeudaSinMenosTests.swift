@@ -55,4 +55,20 @@ final class DeudaSinMenosTests: XCTestCase {
         XCTAssertTrue(form.contains("Lo que debías antes del primer movimiento, en negativo."))
         XCTAssertTrue(adjust.contains("DebtWarningView(field: .actual"))
     }
+
+    /// El botón va en la barra del teclado solo si el campo y el aviso entero no caben sobre el teclado.
+    func testElBotonVaEnLaBarraDelTecladoSoloSiElAvisoNoCabe() {
+        var fit = DebtWarningFit(field: CGRect(x: 0, y: 300, width: 300, height: 60),
+                                 warning: CGRect(x: 0, y: 380, width: 300, height: 200), top: 100, keyboardTop: 600)
+        XCTAssertTrue(fit.fits, "De 300 a 580 cabe entre 100 y 600")
+        fit.warning.size.height = 260
+        XCTAssertTrue(fit.fits, "Termina en 640, pero el formulario sube: caben 500 y ocupan 340")
+        fit.warning.size.height = 500
+        XCTAssertFalse(fit.fits, "Ocupan 580 y solo hay 500")
+        fit.keyboardTop = nil
+        XCTAssertTrue(fit.fits, "Sin teclado no tapa nada")
+        fit.keyboardTop = 600
+        fit.warning = .zero
+        XCTAssertTrue(fit.fits, "Sin aviso no hay botón que mover")
+    }
 }

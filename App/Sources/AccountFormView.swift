@@ -33,6 +33,7 @@ struct AccountFormView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var confirmingDelete = false
+    @State private var debtFit = DebtWarningFit()
 
     var body: some View {
         NavigationStack {
@@ -44,14 +45,16 @@ struct AccountFormView: View {
                     }
                     .disabled(isCardLocked)
                     // Con las teclas de cuentas, que traen el menos: en el iPhone es como se escribe una deuda.
-                    AmountField(String(localized: "Saldo inicial, p. ej. 1.250,00"), text: $openingBalance)
+                    AmountField(String(localized: "Saldo inicial, p. ej. 1.250,00"), text: $openingBalance,
+                                replacingKeys: minusKey(DebtWarning(field: .opening, kind: kind, text: openingBalance)))
+                        .measuresDebtField($debtFit)
                 } footer: {
                     VStack(alignment: .leading, spacing: Spacing.s4) {
                         if isCardLocked {
                             Text("Una tarjeta de crédito no puede cambiar de tipo.")
                         }
                         // El aviso de una deuda sin el menos va en el sitio de la ayuda (ORC-502).
-                        DebtWarningView(field: .opening, kind: kind, text: $openingBalance)
+                        DebtWarningView(field: .opening, kind: kind, text: $openingBalance, fit: $debtFit)
                         if DebtWarning(field: .opening, kind: kind, text: openingBalance) == nil {
                             Text(kind.isLiability
                                  ? "Lo que debías antes del primer movimiento, en negativo."
@@ -77,6 +80,7 @@ struct AccountFormView: View {
                 }
             }
             .formStyle(.grouped)
+            .measuresDebtWarningFit($debtFit)
             .sheetBackground()
             .navigationTitle(account == nil ? "Nueva cuenta" : "Editar cuenta")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
@@ -88,6 +92,12 @@ struct AccountFormView: View {
         }
         .frame(minWidth: 360, minHeight: 360)
         .onAppear(perform: fill)
+    }
+
+    /// «Ponerle el menos» en la barra del teclado, si el aviso no cabe encima.
+    private func minusKey(_ warning: DebtWarning?) -> (title: String, action: () -> Void)? {
+        guard let warning, !debtFit.fits else { return nil }
+        return (String(localized: "Ponerle el menos"), { openingBalance = warning.withMinus })
     }
 
     /// Una tarjeta ya creada no puede cambiar de tipo (el servidor también lo rechaza).

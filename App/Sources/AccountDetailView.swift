@@ -145,8 +145,15 @@ struct BalanceAdjustmentView: View {
     @State private var actual = ""
     @State private var error: String?
     @State private var isWorking = false
+    @State private var debtFit = DebtWarningFit()
 
     private var current: Money { finance.balance(of: account) }
+
+    /// «Ponerle el menos» en la barra del teclado, si el aviso no cabe encima.
+    private var minusKey: (title: String, action: () -> Void)? {
+        guard let warning = DebtWarning(field: .actual, kind: account.kind, text: actual), !debtFit.fits else { return nil }
+        return (String(localized: "Ponerle el menos"), { actual = warning.withMinus })
+    }
 
     private var difference: Money? {
         Money(entered: actual).map { Money(minor: $0.minor - current.minor) }
@@ -157,14 +164,15 @@ struct BalanceAdjustmentView: View {
             Form {
                 Section {
                     LabeledContent("Saldo en la app", value: current.formatted())
-                    AmountField(String(localized: "Saldo real, p. ej. 1.250,00"), text: $actual)
+                    AmountField(String(localized: "Saldo real, p. ej. 1.250,00"), text: $actual, replacingKeys: minusKey)
+                        .measuresDebtField($debtFit)
                     if let difference, difference.minor != 0 {
                         LabeledContent("Ajuste", value: difference.signedText())
                     }
                 } footer: {
                     // El aviso de una deuda sin el menos (ORC-502), encima de la explicación de siempre.
                     VStack(alignment: .leading, spacing: Spacing.s4) {
-                        DebtWarningView(field: .actual, kind: account.kind, text: $actual)
+                        DebtWarningView(field: .actual, kind: account.kind, text: $actual, fit: $debtFit)
                         Text("Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.")
                     }
                 }
@@ -173,6 +181,7 @@ struct BalanceAdjustmentView: View {
                 }
             }
             .formStyle(.grouped)
+            .measuresDebtWarningFit($debtFit)
             .sheetBackground()
             .navigationTitle("Actualizar saldo")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })

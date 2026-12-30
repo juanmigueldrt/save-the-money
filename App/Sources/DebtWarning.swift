@@ -42,6 +42,8 @@ struct DebtWarningView: View {
     let field: DebtWarning.Field
     let kind: AccountKind
     @Binding var text: String
+    /// Si no cabe sobre el teclado, su botón va en la barra del teclado y este no se lee: VoiceOver no encuentra dos iguales.
+    @Binding var fit: DebtWarningFit
     /// El aviso que ya estaba al abrir: ese no interrumpe, VoiceOver llega a él al recorrer la pantalla.
     @State private var heard: String?
 
@@ -65,14 +67,18 @@ struct DebtWarningView: View {
                     Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
-                Button("Ponerle el menos") { text = warning.withMinus }
+                let button = Button("Ponerle el menos") { text = warning.withMinus }
                     .font(Typography.footnote.weight(.semibold))
                     .underline()
                     .buttonStyle(.borderless)
+                // Oculto pero en su sitio: el aviso mide lo mismo y no cambia de lado el botón una y otra vez.
+                if fit.fits { button } else { button.hidden() }
             }
             .padding(Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.acentoSuave, in: RoundedRectangle(cornerRadius: Radius.interior))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fit.warning = $0 }
+            .onDisappear { fit.warning = .zero }
             // Se lee una vez, cuando se deja de escribir un segundo; no con cada cifra.
             .task(id: warning.spoken) {
                 guard warning.spoken != heard else { return }
@@ -82,5 +88,45 @@ struct DebtWarningView: View {
                 AccessibilityNotification.Announcement(warning.spoken).post()
             }
         }
+    }
+}
+
+/// Si el campo y el aviso entero caben sobre el teclado. Si no (en el iPhone, con la letra muy grande), «Ponerle el menos» va
+/// en la barra del teclado, en lugar de + − × ÷. Se decide por lo que miden, no por el tamaño de letra.
+struct DebtWarningFit: Equatable {
+    var field: CGRect = .zero
+    var warning: CGRect = .zero
+    /// Donde empieza lo que se ve del formulario, bajo su barra.
+    var top: CGFloat = 0
+    /// Donde empieza el teclado, con su barra. Nulo sin teclado.
+    var keyboardTop: CGFloat?
+
+    var fits: Bool {
+        guard let keyboardTop, warning != .zero else { return true }
+        return warning.maxY - field.minY <= keyboardTop - top
+    }
+}
+
+extension View {
+    /// Mide el campo del saldo para `DebtWarningFit`.
+    func measuresDebtField(_ fit: Binding<DebtWarningFit>) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fit.wrappedValue.field = $0 }
+    }
+
+    /// Mide el formulario y el teclado para `DebtWarningFit`. Va en el `Form`.
+    @ViewBuilder
+    func measuresDebtWarningFit(_ fit: Binding<DebtWarningFit>) -> some View {
+        #if os(iOS)
+        onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + $0.safeAreaInsets.top } action: { fit.wrappedValue.top = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                fit.wrappedValue.keyboardTop = end.minY
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                fit.wrappedValue.keyboardTop = nil
+            }
+        #else
+        self
+        #endif
     }
 }

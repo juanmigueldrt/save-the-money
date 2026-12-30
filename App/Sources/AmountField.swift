@@ -11,15 +11,19 @@ struct AmountField: View {
     let prompt: Text?
     /// En una hoja con el botón de guardar al pie, la barra del teclado lo taparía al salir por primera vez.
     let showsKeysBelow: Bool
+    /// Un botón que va en la barra del teclado en lugar de + − × ÷, como «Ponerle el menos» cuando su aviso no cabe.
+    let replacingKeys: (title: String, action: () -> Void)?
 
     @FocusState private var focused: Bool
     @Environment(\.textStyle) private var style
 
-    init(_ title: String, text: Binding<String>, prompt: Text? = nil, showsKeysBelow: Bool = false) {
+    init(_ title: String, text: Binding<String>, prompt: Text? = nil, showsKeysBelow: Bool = false,
+         replacingKeys: (title: String, action: () -> Void)? = nil) {
         self.title = title
         _text = text
         self.prompt = prompt
         self.showsKeysBelow = showsKeysBelow
+        self.replacingKeys = replacingKeys
     }
 
     /// Debajo del campo va el resultado de la cuenta. «300−» ya es un importe, no una cuenta sin acabar (ORC-502).
@@ -51,7 +55,17 @@ struct AmountField: View {
         }
         #if os(iOS)
         .toolbar {
-            if focused, !showsKeysBelow { ToolbarItemGroup(placement: .keyboard) { keys } }
+            if focused, !showsKeysBelow {
+                ToolbarItemGroup(placement: .keyboard) {
+                    if let replacingKeys {
+                        Spacer()
+                        Button(replacingKeys.title, action: replacingKeys.action).font(Typography.headline)
+                        Spacer()
+                    } else {
+                        keys
+                    }
+                }
+            }
         }
         #endif
     }

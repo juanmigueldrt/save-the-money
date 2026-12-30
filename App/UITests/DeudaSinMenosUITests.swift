@@ -8,6 +8,10 @@ final class DeudaSinMenosUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-STMScreenshotSection", "creditCards"]
+        // Para mirarlo con la letra más grande: TEST_RUNNER_STM_LETRA=UICTContentSizeCategoryAccessibilityXXXL.
+        if let letra = ProcessInfo.processInfo.environment["STM_LETRA"] {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", letra]
+        }
         app.launch()
     }
 
@@ -38,9 +42,25 @@ final class DeudaSinMenosUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Lo que debías antes del primer movimiento, en negativo."].exists, "El aviso va en el sitio de la ayuda")
         captura("Saldo inicial sin el menos")
 
-        app.buttons["Ponerle el menos"].tap()
+        // Con el teclado abierto se ven el campo y el botón. Si el aviso entero no cabe encima (con la letra muy grande),
+        // el botón va en la barra del teclado y VoiceOver solo encuentra ese.
+        let botones = app.buttons.matching(NSPredicate(format: "label == %@", "Ponerle el menos"))
+        let boton = botones.firstMatch
+        XCTAssertTrue(boton.waitForExistence(timeout: 5))
+        XCTAssertEqual(botones.count, 1, "VoiceOver lee dos botones iguales")
+        XCTAssertTrue(boton.isHittable, "El teclado tapa el botón")
+        XCTAssertTrue(saldo.isHittable, "No se ve el campo")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "El teclado se ha cerrado")
+        captura("El botón a la vista")
+
+        boton.tap()
         XCTAssertEqual(saldo.value as? String, "−300,00")
         XCTAssertTrue(aviso.waitForNonExistence(timeout: 5), "El aviso sigue después de ponerle el menos")
         captura("Con el menos")
+        // El foco vuelve al campo, con el cursor detrás de la última cifra: lo que se escribe va al final.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "El foco no ha vuelto al campo")
+        XCTAssertTrue(app.buttons["Menos"].waitForExistence(timeout: 5), "No han vuelto + − × ÷")
+        app.typeText("5")
+        XCTAssertEqual(saldo.value as? String, "−300,005", "No escribe detrás de la última cifra")
     }
 }
