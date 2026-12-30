@@ -280,6 +280,7 @@ struct GoalFormView: View {
         }
         .frame(minWidth: 360, minHeight: 460)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(name, kind, target, starting, monthlyPlan, hasDate, targetOn, accountId)
     }
 
     private func fill() {
@@ -388,6 +389,7 @@ struct ContributionFormView: View {
             .formToolbar(isWorking: isWorking, isDone: isDone, cancel: { dismiss() }, save: { await save() })
         }
         .frame(minWidth: 340, minHeight: 300)
+        .asksBeforeLeaving(amount, isWithdrawal, madeOn, note, saved: isDone)
     }
 
     private func save() async {

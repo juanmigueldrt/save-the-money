@@ -131,6 +131,13 @@ struct HouseholdView: View {
     let profile: Profile
     let household: Household
 
+    /// En iPhone se abre desde Más, dentro de la pestaña; en Mac es una sección de la barra lateral.
+    #if os(iOS)
+    static let isPushed = true
+    #else
+    static let isPushed = false
+    #endif
+
     @Environment(SessionModel.self) private var session
     @Environment(HouseholdModel.self) private var model
     @State private var shownInvite: HouseholdInvite?
@@ -139,6 +146,8 @@ struct HouseholdView: View {
     @State private var promoting: HouseholdMember?
     @State private var renaming = false
     @State private var newName = ""
+    /// «Cambiar nombre» es un cuadro con un campo: «Cancelar» con algo escrito pregunta en su sitio.
+    @State private var renameForm = FormChanges(opening: [])
     @State private var startDay = 1
     @State private var displayName = ""
     @State private var isSaving = false
@@ -164,6 +173,7 @@ struct HouseholdView: View {
                     if myRole == .owner {
                         Button("Cambiar nombre", systemImage: "pencil") {
                             newName = household.name
+                            renameForm = FormChanges(opening: [newName])
                             renaming = true
                         }
                         .labelStyle(.iconOnly)
@@ -260,12 +270,20 @@ struct HouseholdView: View {
             startDay = household.monthStartDay
             displayName = profile.displayName ?? ""
         }
+        // Lo guardado es lo del hogar y el perfil: tras guardarlo ya no hay nada que perder.
+        .asksBeforeLeaving(startDay, displayName,
+                           saved: startDay == household.monthStartDay
+                               && SignUpForm(displayName: displayName).trimmedDisplayName == profile.displayName,
+                           pushed: Self.isPushed)
         .sheet(item: $shownInvite, onDismiss: { Task { await model.load() } }, content: { invite in
             InviteSheet(invite: invite, householdName: household.name)
         })
         .alert("Nombre del hogar", isPresented: $renaming) {
             TextField("Nombre del hogar", text: $newName)
-            Button("Cancelar", role: .cancel) {}
+            Button("Cancelar", role: .cancel) {
+                renameForm.update(FormChanges.snapshot([newName]))
+                LeaveGuard.app.leave(renameForm, then: {}, stay: { renaming = true })
+            }
             Button("Guardar") {
                 Task {
                     do { try await session.renameHousehold(household, to: newName) }
@@ -275,6 +293,7 @@ struct HouseholdView: View {
         } message: {
             Text("Lo verán todos los miembros.")
         }
+        .leaveQuestion(for: renameForm)
         .confirmationDialog("¿Salir de \(household.name)?", isPresented: $confirmingLeave, titleVisibility: .visible) {
             if !ownerWithOthers {
                 Button("Salir del hogar", role: .destructive) {

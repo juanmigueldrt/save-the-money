@@ -82,6 +82,7 @@ struct AccountFormView: View {
         }
         .frame(minWidth: 360, minHeight: 360)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(name, kind, openingBalance, isDefault, includeInNetWorth)
     }
 
     /// Una tarjeta ya creada no puede cambiar de tipo (el servidor también lo rechaza).

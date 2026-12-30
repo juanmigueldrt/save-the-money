@@ -145,6 +145,7 @@ struct PayScheduleView: View {
         }
         .frame(minWidth: 360, minHeight: 360)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(frequency, day1, day2, anchor)
     }
 
     private func fill() {
@@ -338,6 +339,7 @@ struct ExtraBudgetFormView: View {
         }
         .frame(minWidth: 380, minHeight: 480)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(name, limit, start, hasEnd, end, categoryIds, accountIds, isFavorite)
     }
 
     private func binding(_ id: UUID, in set: Binding<Set<UUID>>) -> Binding<Bool> {

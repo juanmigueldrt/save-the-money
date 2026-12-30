@@ -62,7 +62,7 @@ struct ResetHouseholdView: View {
             .background(Palette.bgGrouped)
             .navigationTitle("Borrar datos")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
             }
         }
         .frame(minWidth: 360, minHeight: 420)

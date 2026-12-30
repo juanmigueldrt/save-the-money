@@ -1,0 +1,383 @@
+import XCTest
+import SwiftUI
+@testable import SaveTheMoney
+
+/// «¿Salir sin guardar?» (ORC-466): la regla, cada forma de salir y cada formulario. Como `SinGuardarTest` y `FormulariosTest` de
+/// Android. Los datos son inventados.
+@MainActor
+final class SalirSinGuardarTests: XCTestCase {
+    private var guardian: LeaveGuard!
+
+    override func setUp() async throws {
+        guardian = LeaveGuard()
+        guardian.closingDelay = .zero
+    }
+
+    /// Un formulario abierto con `opened` y con `now` escrito.
+    private func form(_ opened: [Any?], _ now: [Any?]? = nil) -> FormChanges {
+        let form = FormChanges()
+        form.update(FormChanges.snapshot(opened))
+        form.open()
+        form.update(FormChanges.snapshot(now ?? opened))
+        guardian.add(form)
+        return form
+    }
+
+    // MARK: Qué es un cambio
+
+    func testSinCambiosSeCierraComoAhora() {
+        let form = form(["", 0, true])
+        var left = false
+        guardian.leave(form) { left = true }
+        XCTAssertTrue(left)
+        XCTAssertNil(guardian.question)
+    }
+
+    func testEscribirYBorrarDejarEspaciosYElegirLoQueYaEstabaNoSonCambios() {
+        XCTAssertFalse(form(["", "Cena", 3], ["", "Cena", 3]).hasChanges, "escribir y borrar")
+        XCTAssertFalse(form(["", "Cena"], ["   ", " Cena  "]).hasChanges, "solo espacios")
+        XCTAssertFalse(form([UUID?.none], [""]).hasChanges, "vacío es lo mismo que nada")
+        let account = UUID()
+        XCTAssertFalse(form([account], [account]).hasChanges, "elegir lo que ya estaba")
+    }
+
+    func testCualquierCampoDistintoEsUnCambio() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let fields: [Any?] = ["12,50", "Cena", day, UUID(), true, 3]
+        for index in fields.indices {
+            var changed = fields
+            changed[index] = index == 4 ? false : index == 2 ? day.addingTimeInterval(86_400) : "otro"
+            XCTAssertTrue(form(fields, changed).hasChanges, "campo \(index)")
+        }
+    }
+
+    func testLosConjuntosYLosDiccionariosNoDependenDelOrdenYUnaEntradaVaciaNoCuenta() {
+        let a = UUID(), b = UUID()
+        XCTAssertFalse(form([Set([a, b])], [Set([b, a])]).hasChanges)
+        XCTAssertFalse(form([[a: "10", b: "20"]], [[b: "20", a: "10", UUID(): " "]]).hasChanges)
+        XCTAssertTrue(form([[a: "10"]], [[a: "11"]]).hasChanges)
+    }
+
+    func testLoQueRellenaLaAppAlAbrirNoEsUnCambio() async throws {
+        #if os(iOS)
+        let view = Filling()
+        let host = UIHostingController(rootView: view)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        #else
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Filling()))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        #endif
+        try await Task.sleep(for: .milliseconds(300))
+        let opened = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Rellenado al abrir"] })
+        XCTAssertEqual(opened.opened, ["Rellenado al abrir"], "ya abierto, con lo que pone la app")
+        XCTAssertFalse(opened.hasChanges)
+    }
+
+    // MARK: El cuadro
+
+    func testConCambiosPreguntaYSeguirAquiLoDejaTodoComoEstaba() {
+        let form = form([""], ["Cena"])
+        var left = false
+        guardian.leave(form) { left = true }
+        XCTAssertTrue(guardian.question?.form === form)
+        guardian.stay()
+        XCTAssertFalse(left)
+        XCTAssertNil(guardian.question)
+        XCTAssertTrue(form.hasChanges, "lo escrito sigue ahí")
+    }
+
+    func testSalirSaleSinGuardarYYaNoVuelveAPreguntar() {
+        let form = form([""], ["Cena"])
+        var left = 0
+        guardian.leave(form) { left += 1 }
+        guardian.accept()
+        XCTAssertEqual(left, 1)
+        XCTAssertFalse(form.hasChanges)
+        guardian.leave(form) { left += 1 }
+        XCTAssertEqual(left, 2, "la hoja que aún se va no pregunta otra vez")
+    }
+
+    func testAlSalirDespuesDeGuardarNoPregunta() {
+        let form = form([""], ["Cena"])
+        form.isSaved = true
+        var left = false
+        guardian.leave(form) { left = true }
+        XCTAssertTrue(left)
+    }
+
+    func testSiGuardarFallaElFormularioSigueYAlSalirPregunta() {
+        let form = form([""], ["Cena"])
+        // El guardado falla: nadie marca `isSaved` y lo escrito sigue.
+        form.isSaved = false
+        var left = false
+        guardian.leave(form) { left = true }
+        XCTAssertFalse(left)
+        XCTAssertNotNil(guardian.question)
+    }
+
+    func testVolverAEscribirTrasSalirVuelveAContar() {
+        let form = form([""], ["Cena"])
+        guardian.leave(form) {}
+        guardian.accept()
+        form.update(["Comida"])
+        XCTAssertTrue(form.hasChanges)
+    }
+
+    /// «Cambiar nombre» y los demás cuadros con un campo: «Seguir aquí» lo devuelve con lo escrito.
+    func testUnCuadroConUnCampoVuelveConLoEscrito() {
+        let form = FormChanges(opening: ["Casa"])
+        form.update(["Casa nueva"])
+        var reopened = false
+        guardian.leave(form, then: {}, stay: { reopened = true })
+        guardian.stay()
+        XCTAssertTrue(reopened)
+    }
+
+    // MARK: Cada forma de salir
+
+    /// Cambiar de pestaña o de sección, un atajo, un enlace o ⌘Q: pregunta el último formulario con algo escrito, y con «Salir»
+    /// se cierran todos antes de ir.
+    func testIrAOtraParteCierraLosFormulariosAbiertosYDespuesVa() async throws {
+        let below = form([""], ["Cena"]), top = form([""], ["Luz"]), clean = form([""])
+        var closed: [String] = []
+        below.close = { closed.append("abajo") }
+        top.close = { closed.append("arriba") }
+        clean.close = { closed.append("sin cambios") }
+        var went = false
+        guardian.leaveAll { went = true }
+        XCTAssertTrue(guardian.question?.form === top)
+        XCTAssertFalse(went)
+        guardian.accept()
+        XCTAssertEqual(closed, ["abajo", "arriba", "sin cambios"])
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(went, "después de cerrarse, va a donde iba")
+    }
+
+    func testIrAOtraParteSinNadaEscritoVaYa() {
+        _ = form(["Cena"])
+        var went = false
+        guardian.leaveAll { went = true }
+        XCTAssertTrue(went)
+    }
+
+    /// Los menús y los atajos de teclado (⌘1…⌘9, ⌘N, ⌘⇧N, ⌘I): cambiar de sección o abrir otra hoja pregunta antes.
+    func testLosMenusYAtajosDeTecladoPreguntanAntes() {
+        _ = form([""], ["Cena"])
+        var done: [String] = []
+        let actions = AppActions(newMovement: { done.append("movimiento") }, newAccount: { done.append("cuenta") },
+                                 importCSV: { done.append("csv") }, refresh: { done.append("actualizar") },
+                                 show: { done.append($0.rawValue) }).leavingForms(guardian)
+        actions.show(.payments)
+        XCTAssertEqual(done, [])
+        guardian.stay()
+        actions.newMovement()
+        actions.newAccount()
+        actions.importCSV()
+        XCTAssertEqual(done, [], "nada se abre mientras pregunta")
+        guardian.stay()
+        actions.refresh()
+        XCTAssertEqual(done, ["actualizar"], "actualizar no sale del formulario")
+        actions.show(.payments)
+        guardian.accept()
+    }
+
+    #if os(iOS)
+    /// Bajar la hoja con algo escrito: no baja, y el intento pregunta. SwiftUI sigue recibiendo lo demás.
+    func testBajarLaHojaConAlgoEscritoPregunta() async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        let root = UIHostingController(rootView: Color.clear.sheet(isPresented: .constant(true)) { Typed() })
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(800))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+        XCTAssertTrue(form.hasChanges)
+        let sheet = try XCTUnwrap(root.presentedViewController)
+        let presentation = try XCTUnwrap(sheet.presentationController)
+        XCTAssertTrue(sheet.isModalInPresentation, "la hoja no baja con el gesto")
+        XCTAssertTrue(presentation.delegate is DismissAttemptProxy)
+        presentation.delegate?.presentationControllerDidAttemptToDismiss?(presentation)
+        XCTAssertTrue(LeaveGuard.app.question?.form === form)
+        LeaveGuard.app.stay()
+    }
+
+    func testElDelegadoDeLaHojaPasaTodoAlDeSwiftUI() {
+        final class Original: NSObject, UIAdaptivePresentationControllerDelegate {
+            var dismissed = false, attempted = false
+            func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { dismissed = true }
+            func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) { attempted = true }
+        }
+        let original = Original(), proxy = DismissAttemptProxy()
+        var asked = false
+        proxy.original = original
+        proxy.attempt = { asked = true }
+        let presentation = UIPresentationController(presentedViewController: UIViewController(), presenting: nil)
+        XCTAssertTrue(proxy.responds(to: #selector(UIAdaptivePresentationControllerDelegate.presentationControllerDidDismiss(_:))))
+        (proxy as UIAdaptivePresentationControllerDelegate).presentationControllerDidDismiss?(presentation)
+        proxy.presentationControllerDidAttemptToDismiss(presentation)
+        XCTAssertTrue(original.dismissed)
+        XCTAssertTrue(original.attempted)
+        XCTAssertTrue(asked)
+    }
+    #endif
+
+    // MARK: Leído en el código
+
+    private static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources")
+
+    private static func source(_ name: String) throws -> String {
+        try String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    /// Cada salida pasa por `LeaveGuard`: «Cancelar», la X de las hojas, «Cerrar», las pestañas, la barra lateral, los atajos, los
+    /// enlaces y ⌘Q.
+    func testCadaFormaDeSalirPasaPorElMismoSitio() throws {
+        XCTAssertTrue(try Self.source("Components.swift").contains("ToolbarItem(placement: .cancellationAction) { CancelButton(action: cancel) }"),
+                      "«Cancelar» de la barra común")
+        XCTAssertTrue(try Self.source("PanelSheets.swift").contains(#"Button("Cerrar", systemImage: "xmark") { leave { dismiss() } }"#),
+                      "la X de las hojas, que también es Esc en Mac")
+        let root = try Self.source("RootView.swift")
+        XCTAssertTrue(root.contains("LeaveGuard.app.leaveAll { open(action) }"), "Atajos, Siri y savethemoney://nuevo-gasto")
+        XCTAssertTrue(root.contains("Sidebar(selection: leavingSelection)"), "la barra lateral de Mac")
+        XCTAssertTrue(root.contains("LeaveGuard.app.leaveAll { selection = section }"), "otra sección")
+        XCTAssertTrue(root.contains("LeaveGuard.app.leaveAll {\n            if section == selection"), "otra pestaña del iPhone")
+        XCTAssertTrue(root.contains("unguardedActions.leavingForms(.app)"), "los menús de Mac")
+        XCTAssertTrue(root.contains(#"Button("Cerrar") { LeaveGuard.app.leaveAll { importingCSV = false } }"#), "«Cerrar» de Importar CSV")
+        let app = try Self.source("SaveTheMoneyApp.swift")
+        XCTAssertTrue(app.contains("LeaveGuard.app.leaveAll { session.handle(url: url) }"), "un enlace")
+        XCTAssertTrue(app.contains("LeaveGuard.app.leaveAll { sender.terminate(nil) }"), "⌘Q")
+        XCTAssertTrue(try Self.source("LeaveGuard.swift").contains(".onExitCommand { LeaveGuard.app.leave(form) { dismiss() } }"), "Esc en Mac")
+    }
+
+    /// Ningún «Cancelar» cierra sin preguntar.
+    func testNingunCancelarCierraSinPreguntar() throws {
+        for file in try FileManager.default.contentsOfDirectory(atPath: Self.sources.path) where file.hasSuffix(".swift") {
+            let text = try Self.source(file)
+            XCTAssertFalse(text.contains(#"Button("Cancelar") { dismiss() }"#), file)
+            XCTAssertFalse(text.contains(#"Button { dismiss() } label: { WholeWordsText("Cancelar") }"#) && file != "PanelForms.swift", file)
+        }
+    }
+
+    /// Cada formulario y lo que recuerda sin ser un campo: si se guarda, si trabaja, su id o qué hay abierto encima.
+    private static let forms: [String: Set<String>] = [
+        "BalanceAdjustmentView": [],
+        "AccountFormView": ["newAccountId", "confirmingDelete"],
+        "BudgetFormView": [],
+        "BulkEditView": [],
+        "BuyCard": ["tradeId"],
+        "CardPaymentFormView": ["transferId"],
+        "CardTermsFormView": ["seenVersion"],
+        "CategoryFormView": ["newCategoryId", "confirmingDelete"],
+        "ChangePasswordView": ["triedToSubmit"],
+        "CircleFormView": ["step", "isDateOpen", "newId", "issue"],
+        "CircleContributionView": ["typed", "picked", "isDateOpen", "newId"],
+        "CircleNoteView": [],
+        "CreditScoreFormView": [],
+        "CSVImportView": ["choosingFile", "table", "fileText", "createdSeries", "seriesIds", "isImporting", "addingAccount",
+                          "usedSavedFormat", "loadTask", "rows"],
+        "DeferPurchaseView": [],
+        "GoalFormView": ["newGoalId", "confirmingDelete"],
+        "ContributionFormView": ["contributionId"],
+        "HoldingFormView": ["newHoldingId", "confirmingDelete"],
+        "HouseholdView": ["renaming", "newName", "renameForm", "confirmingLeave", "promoting", "removing", "shownInvite", "isSaving"],
+        "RecordPriceView": [],
+        "SellView": ["tradeId"],
+        "LoanFormView": ["openDate", "newId", "issue"],
+        "LoanDateView": ["picked"],
+        "MovementFormView": ["newMovementId", "autoCategory", "similar", "confirmingTransferDelete"],
+        "NewPanelView": ["id", "isTouched"],
+        "RenamePanelSheet": [],
+        "ConfirmChargeView": [],
+        "PayScheduleView": [],
+        "ExtraBudgetFormView": ["confirmingDelete"],
+        "PlanFormView": ["newPlanId", "confirmingDelete"],
+        "RecurringFormView": ["stored", "newSeriesId", "confirmingDelete"],
+        "TransferFormView": ["transferId"],
+    ]
+
+    /// Lo que nunca es un campo: el error y si está trabajando.
+    private static let neverFields: Set<String> = ["error", "isWorking"]
+
+    /// Se escribe, pero no hay nada que guardar, o lo que se toca se guarda al tocarlo.
+    private static let noSave: Set<String> = [
+        "DeleteAccountView",  // la contraseña que confirma el borrado
+        "ResetHouseholdView",  // la palabra que confirma el borrado
+        "DeletePanelSheet", "BuyPickerView", "ColorsView", "InviteSheet", "QRCameraSheet", "CircleView",
+        "PanelSheet", "WidgetSheet", "DestinationSheet", "AddWidgetSheet",
+    ]
+
+    private struct Form {
+        let name: String
+        let text: String
+        var states: [String] {
+            text.matches(of: #/@State (?:private )?var (\w+)/#).map { String($0.output.1) }
+        }
+        var watched: String? {
+            text.firstMatch(of: #/\.asksBeforeLeaving\(([^)]*(?:\([^)]*\)[^)]*)*)\)/#).map { String($0.output.1) }
+        }
+    }
+
+    private static func views() throws -> [Form] {
+        try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { $0.hasSuffix(".swift") }.flatMap { file -> [Form] in
+            let text = try source(file)
+            let starts = text.matches(of: #/(?m)^(?:private |fileprivate )?struct (\w+)[^{\n]*: View/#)
+            return starts.enumerated().map { index, match in
+                let end = index + 1 < starts.count ? starts[index + 1].range.lowerBound : text.endIndex
+                return Form(name: String(match.output.1), text: String(text[match.range.lowerBound..<end]))
+            }
+        }
+    }
+
+    func testLaListaTieneTodosLosFormularios() throws {
+        let watching = try Self.views().filter { $0.watched != nil }.map(\.name).sorted()
+        XCTAssertEqual(watching, Self.forms.keys.sorted())
+    }
+
+    /// Un formulario nuevo, con algo que se escribe y se cierra, va en la lista.
+    func testNingunFormularioSeQuedaFuera() throws {
+        let left = try Self.views().filter { view in
+            view.watched == nil && !Self.noSave.contains(view.name) && view.text.contains(#"\.dismiss"#)
+                && view.text.contains(#/TextField|AmountField\(|SecureField|DatePicker|Toggle\(|Picker\(/#)
+        }.map(\.name)
+        XCTAssertEqual(left, [], "sin `asksBeforeLeaving`")
+    }
+
+    /// Cada campo que recuerda el formulario está en `asksBeforeLeaving`, salvo lo que no es un campo.
+    func testCadaFormularioMiraTodosSusCampos() throws {
+        for view in try Self.views() {
+            guard let watched = view.watched else { continue }
+            let unwatched = Set(view.states.filter { state in
+                watched.range(of: "\\b\(state)\\b", options: .regularExpression) == nil && !Self.neverFields.contains(state)
+            })
+            XCTAssertEqual(unwatched, Self.forms[view.name], view.name)
+        }
+    }
+}
+
+/// Un formulario que rellena un campo al abrirse, como los `fill` de los de la app.
+private struct Filling: View {
+    @State private var text = ""
+    var body: some View {
+        TextField("Campo", text: $text)
+            .onAppear { text = "Rellenado al abrir" }
+            .asksBeforeLeaving(text)
+    }
+}
+
+/// Un formulario en una hoja, con algo escrito nada más abrirse.
+private struct Typed: View {
+    @State private var text = ""
+    var body: some View {
+        NavigationStack { TextField("Campo", text: $text) }
+            .asksBeforeLeaving(text)
+            .task {
+                try? await Task.sleep(for: .milliseconds(100))
+                text = "Algo escrito"
+            }
+    }
+}

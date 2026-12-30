@@ -120,7 +120,7 @@ struct ConfirmChargeView: View {
             .sheetBackground()
             .navigationTitle(item.series.trimmedName)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Confirmar") { Task { await confirm() } }.disabled(isWorking)
                 }
@@ -128,6 +128,7 @@ struct ConfirmChargeView: View {
         }
         .frame(minWidth: 360, minHeight: 360)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(amount, day, accountId, categoryId)
     }
 
     private func fill() {

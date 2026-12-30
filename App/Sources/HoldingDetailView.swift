@@ -40,7 +40,7 @@ struct HoldingDetailView: View {
                     }
                 } trailing: {
                     VStack(alignment: .leading, spacing: Spacing.s24) {
-                        BuyCard(holding: holding)
+                        BuyCard(holding: holding, pushed: true)
                         tradesCard(holding, position: position)
                     }
                 }

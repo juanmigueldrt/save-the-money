@@ -73,6 +73,7 @@ struct LoanFormView: View {
             issue = nil
             error = nil
         }
+        .asksBeforeLeaving(direction, amount, person, lentOn, dueOn, remind, saved: isDone)
     }
 
     @ViewBuilder private var reminder: some View {
@@ -148,6 +149,7 @@ struct LoanDateView: View {
                 Button("Guardar") { save(day) }.buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
             }
         }
+        .asksBeforeLeaving(day)
     }
 
     private func save(_ day: CalendarDay) {

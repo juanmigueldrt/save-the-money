@@ -198,7 +198,7 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink {
-                    CSVImportView()
+                    CSVImportView(pushed: true)
                 } label: {
                     Label("Importar CSV del banco", systemImage: "square.and.arrow.down")
                 }

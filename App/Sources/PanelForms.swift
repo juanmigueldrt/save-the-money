@@ -30,6 +30,7 @@ struct NewPanelView: View {
         } footer: {
             Button("Crear panel", action: create).buttonStyle(PrimaryButtonStyle()).disabled(isWorking)
         }
+        .asksBeforeLeaving(name, start)
     }
 
     private func widgets(_ start: Start) -> [DashboardWidget] {
@@ -109,11 +110,12 @@ struct RenamePanelSheet: View {
             NameField(label: String(localized: "Nombre del panel"), name: $name, error: error ?? issue?.text, submit: save)
         } footer: {
             ButtonPair {
-                Button { dismiss() } label: { WholeWordsText("Cancelar") }.buttonStyle(SecondaryButtonStyle())
+                CancelButton { dismiss() } label: { WholeWordsText("Cancelar") }.buttonStyle(SecondaryButtonStyle())
                 Button(action: save) { WholeWordsText("Guardar") }.buttonStyle(PrimaryButtonStyle()).disabled(issue != nil || isWorking)
             }
         }
         .onAppear { name = dashboards.all.first { $0.id == panelId }?.name ?? "" }
+        .asksBeforeLeaving(name)
     }
 
     private func save() {

@@ -101,6 +101,8 @@ struct CardTermsFormView: View {
         }
         .frame(minWidth: 380, minHeight: 520)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(limit, statementDay, paymentDay, delay, mode, fixed, minPercent, minAmount, revolvingRate, installmentRate,
+                           payFrom, reminds, remindDays, alerts, alertPercent)
     }
 
     private func fill() {

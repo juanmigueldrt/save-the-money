@@ -142,6 +142,7 @@ struct CircleFormView: View {
             issue = nil
             error = nil
         }
+        .asksBeforeLeaving(draft)
     }
 
     private var title: String {
@@ -361,6 +362,7 @@ struct CircleContributionView: View {
             }
         }
         .onChange(of: typed) { error = nil }
+        .asksBeforeLeaving(amount, day, saved: isDone)
     }
 
     private func save(_ amount: String, _ day: CalendarDay) {
@@ -406,6 +408,7 @@ struct CircleNoteView: View {
             Button("Guardar", action: save).buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction).disabled(isWorking)
         }
         .onChange(of: text) { error = nil }
+        .asksBeforeLeaving(text)
     }
 
     private func save() {

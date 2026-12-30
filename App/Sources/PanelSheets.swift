@@ -10,6 +10,7 @@ struct PanelSheet<Content: View, Footer: View>: View {
     @ViewBuilder var footer: Footer
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.leave) private var leave
     @State private var contentHeight: CGFloat = 320
     @State private var headerHeight: CGFloat = 68
     @State private var footerHeight: CGFloat = 0
@@ -52,7 +53,7 @@ struct PanelSheet<Content: View, Footer: View>: View {
                 if let detail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
             }
             Spacer(minLength: 0)
-            Button("Cerrar", systemImage: "xmark") { dismiss() }
+            Button("Cerrar", systemImage: "xmark") { leave { dismiss() } }
                 .buttonStyle(CircleButtonStyle(fill: Palette.relleno(strong: Cristal.isOn)))
                 .keyboardShortcut(.cancelAction)
         }

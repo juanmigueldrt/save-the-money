@@ -1,0 +1,163 @@
+import XCTest
+
+/// «¿Salir sin guardar?» tocando la pantalla (ORC-466): cada forma de salir de un formulario en el iPhone. Modo demo, con datos
+/// inventados y sin servidor.
+final class SalirSinGuardarUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-STMScreenshotSection", "summary"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Añadir"].waitForExistence(timeout: 20), "No ha salido la barra")
+    }
+
+    private func captura(_ nombre: String) {
+        let adjunto = XCTAttachment(screenshot: app.screenshot())
+        adjunto.name = nombre
+        adjunto.lifetime = .keepAlways
+        add(adjunto)
+    }
+
+    private var pregunta: XCUIElement { app.alerts["¿Salir sin guardar?"] }
+
+    /// «Añadir» → «Gasto»: el formulario de un movimiento nuevo, en una hoja.
+    private func abreUnGasto() {
+        app.buttons["Añadir"].tap()
+        let gasto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Gasto")).firstMatch
+        XCTAssertTrue(gasto.waitForExistence(timeout: 5))
+        gasto.tap()
+        XCTAssertTrue(app.navigationBars["Nuevo movimiento"].waitForExistence(timeout: 5), "No ha salido el formulario")
+    }
+
+    private func escribe(_ texto: String, en campo: String = "Concepto") {
+        let field = app.textFields[campo]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(texto)
+    }
+
+    /// El gesto de bajar la hoja, desde su barra hasta abajo.
+    private func bajaLaHoja(desde barra: XCUIElement) {
+        let desde = barra.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        desde.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
+    private func cancelar() { app.navigationBars["Nuevo movimiento"].buttons["Cancelar"].tap() }
+
+    func testCancelarSinNadaEscritoCierraSinPreguntar() {
+        abreUnGasto()
+        cancelar()
+        XCTAssertTrue(app.navigationBars["Nuevo movimiento"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(pregunta.exists)
+    }
+
+    func testEscribirYBorrarNoEsUnCambio() {
+        abreUnGasto()
+        escribe("Cena")
+        app.textFields["Concepto"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        cancelar()
+        XCTAssertTrue(app.navigationBars["Nuevo movimiento"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(pregunta.exists)
+    }
+
+    func testCancelarConAlgoEscritoPreguntaYSeguirAquiLoDejaTodo() {
+        abreUnGasto()
+        escribe("Cena")
+        cancelar()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "No ha preguntado")
+        XCTAssertTrue(pregunta.staticTexts["Se pierde lo que no has guardado."].exists)
+        captura("Cancelar con algo escrito")
+        pregunta.buttons["Seguir aquí"].tap()
+        XCTAssertTrue(pregunta.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Concepto"].value as? String, "Cena", "Seguir aquí deja lo escrito")
+        cancelar()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5))
+        pregunta.buttons["Salir"].tap()
+        XCTAssertTrue(app.navigationBars["Nuevo movimiento"].waitForNonExistence(timeout: 5), "Salir cierra el formulario")
+    }
+
+    func testIrseDeLaAppYVolverNoPierdeLoEscrito() {
+        abreUnGasto()
+        escribe("Cena")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.navigationBars["Nuevo movimiento"].waitForExistence(timeout: 5))
+        cancelar()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Al volver a la app, Cancelar no ha preguntado")
+    }
+
+    func testBajarLaHojaConAlgoEscritoPreguntaYNoBaja() {
+        abreUnGasto()
+        escribe("Cena")
+        let barra = app.navigationBars["Nuevo movimiento"]
+        bajaLaHoja(desde: barra)
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Bajar la hoja no ha preguntado")
+        captura("Bajar la hoja con algo escrito")
+        pregunta.buttons["Seguir aquí"].tap()
+        XCTAssertTrue(barra.exists, "La hoja sigue abierta")
+    }
+
+    func testBajarLaHojaSinNadaEscritoLaCierra() {
+        abreUnGasto()
+        let barra = app.navigationBars["Nuevo movimiento"]
+        bajaLaHoja(desde: barra)
+        XCTAssertTrue(barra.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(pregunta.exists)
+    }
+
+    /// La X de las hojas del rediseño (aquí, «Apuntar préstamo»).
+    func testLaXDeUnaHojaConAlgoEscritoPregunta() {
+        app.buttons["Añadir"].tap()
+        let prestamo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Préstamo")).firstMatch
+        XCTAssertTrue(prestamo.waitForExistence(timeout: 5))
+        prestamo.tap()
+        let persona = app.textFields["Persona"]
+        XCTAssertTrue(persona.waitForExistence(timeout: 5))
+        persona.tap()
+        persona.typeText("Ana")
+        app.buttons["Cerrar"].tap()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "La X no ha preguntado")
+        captura("La X de una hoja con algo escrito")
+        pregunta.buttons["Salir"].tap()
+        XCTAssertTrue(persona.waitForNonExistence(timeout: 5))
+    }
+
+    /// Dentro de una pestaña: volver atrás y cambiar de pestaña con algo cambiado preguntan.
+    func testVolverAtrasYCambiarDePestanaConAlgoCambiadoPreguntan() {
+        app.buttons["Más"].tap()
+        let hogar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hogar")).firstMatch
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5))
+        hogar.tap()
+        let campo = app.textFields["Nombre visible"]
+        XCTAssertTrue(campo.waitForExistence(timeout: 10))
+        campo.tap()
+        campo.typeText("Ana")
+
+        app.navigationBars.buttons["Atrás"].tap()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Volver atrás no ha preguntado")
+        captura("Volver atrás con algo escrito")
+        pregunta.buttons["Seguir aquí"].tap()
+        XCTAssertTrue(campo.waitForExistence(timeout: 5))
+        XCTAssertTrue((campo.value as? String ?? "").hasSuffix("Ana"), "Seguir aquí deja lo escrito")
+        // Sin teclado, que tapa la barra: se borra lo escrito y se cambia el día de inicio, que no se escribe.
+        campo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertFalse(pregunta.waitForExistence(timeout: 2), "Escribir y borrar no es un cambio")
+        hogar.tap()
+        let dia = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Día de inicio del mes")).firstMatch
+        XCTAssertTrue(dia.waitForExistence(timeout: 10))
+        dia.tap()
+        app.buttons["Día 5"].tap()
+
+        app.buttons["Pagos"].tap()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Cambiar de pestaña no ha preguntado")
+        captura("Cambiar de pestaña con algo cambiado")
+        pregunta.buttons["Salir"].tap()
+        let pagos = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "Pagos")).firstMatch
+        XCTAssertTrue(pagos.waitForExistence(timeout: 5), "Salir lleva a la pestaña tocada")
+        app.buttons["Más"].tap()
+        XCTAssertFalse(dia.waitForExistence(timeout: 2), "Hogar se ha cerrado")
+    }
+}

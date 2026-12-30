@@ -44,7 +44,7 @@ struct CardPaymentFormView: View {
             .sheetBackground()
             .navigationTitle("Pago de \(account.name)")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveButton(title: String(localized: "Apuntar"), isWorking: isWorking, isDone: isDone) { Task { await save() } }
                         .disabled(from == nil)
@@ -60,6 +60,7 @@ struct CardPaymentFormView: View {
                 if next.due <= CalendarDay() { day = next.due.date() }
             }
         }
+        .asksBeforeLeaving(amount, day, from, saved: isDone)
     }
 
     private func save() async {

@@ -181,6 +181,8 @@ struct MovementFormView: View {
         }
         .frame(minWidth: 360, minHeight: 420)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(isExpense, amount, concept, purchaseKind, months, recurrence, date, selectedAccount, selectedCategory, notes,
+                           payee, tagsText, excluded, reviewed, saved: isDone)
     }
 
     @ViewBuilder

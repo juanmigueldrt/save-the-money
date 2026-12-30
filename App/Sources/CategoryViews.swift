@@ -156,6 +156,7 @@ struct CategoryFormView: View {
         }
         .frame(minWidth: 360, minHeight: 480)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(name, kind, group, icon)
     }
 
     private func fill() {
