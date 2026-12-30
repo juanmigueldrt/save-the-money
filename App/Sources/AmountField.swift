@@ -22,6 +22,11 @@ struct AmountField: View {
         self.showsKeysBelow = showsKeysBelow
     }
 
+    /// Debajo del campo va el resultado de la cuenta. «300−» ya es un importe, no una cuenta sin acabar (ORC-502).
+    static func showsResult(_ text: String) -> Bool {
+        AmountExpression.hasOperation(text) && Money(parsing: text) == nil
+    }
+
     private var result: Money? {
         AmountExpression.hasOperation(text) ? AmountExpression.evaluate(text) : nil
     }
@@ -34,7 +39,7 @@ struct AmountField: View {
                 .decimalInput()
                 .accessibilityLabel(title)
                 .focused($focused)
-            if AmountExpression.hasOperation(text) {
+            if Self.showsResult(text) {
                 Text(result.map { "= " + $0.formatted(options: .standard) } ?? String(localized: "La cuenta no está completa"))
                     .font(Typography.footnote)
                     .foregroundStyle(result == nil ? Palette.negativeText : Palette.labelSecondary)

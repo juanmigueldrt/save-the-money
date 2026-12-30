@@ -43,14 +43,20 @@ struct AccountFormView: View {
                         ForEach(AccountKind.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .disabled(isCardLocked)
-                    TextField("Saldo inicial, p. ej. 1.250,00", text: $openingBalance)
-                        .decimalInput()
+                    // Con las teclas de cuentas, que traen el menos: en el iPhone es como se escribe una deuda.
+                    AmountField(String(localized: "Saldo inicial, p. ej. 1.250,00"), text: $openingBalance)
                 } footer: {
                     VStack(alignment: .leading, spacing: Spacing.s4) {
                         if isCardLocked {
                             Text("Una tarjeta de crédito no puede cambiar de tipo.")
                         }
-                        Text("El saldo inicial es lo que había en la cuenta antes del primer movimiento que apuntes o importes.")
+                        // El aviso de una deuda sin el menos va en el sitio de la ayuda (ORC-502).
+                        DebtWarningView(field: .opening, kind: kind, text: $openingBalance)
+                        if DebtWarning(field: .opening, kind: kind, text: openingBalance) == nil {
+                            Text(kind.isLiability
+                                 ? "Lo que debías antes del primer movimiento, en negativo."
+                                 : "El saldo inicial es lo que había en la cuenta antes del primer movimiento que apuntes o importes.")
+                        }
                         Text("Solo tú ves esta cuenta.")
                     }
                 }

@@ -162,7 +162,11 @@ struct BalanceAdjustmentView: View {
                         LabeledContent("Ajuste", value: difference.signedText())
                     }
                 } footer: {
-                    Text("Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.")
+                    // El aviso de una deuda sin el menos (ORC-502), encima de la explicación de siempre.
+                    VStack(alignment: .leading, spacing: Spacing.s4) {
+                        DebtWarningView(field: .actual, kind: account.kind, text: $actual)
+                        Text("Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.")
+                    }
                 }
                 if let error {
                     Section { ErrorText(message: error) }

@@ -1,0 +1,86 @@
+import SwiftUI
+import STMCore
+import STMUI
+
+/// El aviso de una deuda escrita sin el menos en una tarjeta o un préstamo (ORC-502). No es un error: deja guardar igual.
+/// La regla es `DebtWithoutMinus`, en STMCore; aquí solo los textos de cada campo. Como `avisoDeDeuda` en Android.
+struct DebtWarning: Equatable {
+    /// Los dos campos en los que se escribe el saldo de una cuenta.
+    enum Field {
+        /// «Saldo inicial», al crear o editar la cuenta.
+        case opening
+        /// «Saldo real», en «Actualizar saldo».
+        case actual
+    }
+
+    let title: String
+    let detail: String
+    /// Lo que deja en el campo «Ponerle el menos».
+    let withMinus: String
+
+    /// Dice el importe aunque estén ocultos: es el que se acaba de escribir justo encima.
+    init?(field: Field, kind: AccountKind, text: String) {
+        guard let inFavor = DebtWithoutMinus.inFavor(kind: kind, text: text) else { return nil }
+        let amount = inFavor.formatted(options: .standard)
+        switch field {
+        case .opening:
+            title = String(localized: "Así empiezas con \(amount) a tu favor")
+            detail = String(localized: "Si es lo que debías, ponle un menos delante.")
+        case .actual:
+            title = String(localized: "Así queda con \(amount) a tu favor")
+            detail = String(localized: "Si es lo que debes, ponle un menos delante.")
+        }
+        withMinus = DebtWithoutMinus.withMinus(inFavor)
+    }
+
+    /// Lo que lee VoiceOver.
+    var spoken: String { "\(title). \(detail)" }
+}
+
+/// El aviso bajo el campo, con su botón «Ponerle el menos», o nada si no hace falta.
+struct DebtWarningView: View {
+    let field: DebtWarning.Field
+    let kind: AccountKind
+    @Binding var text: String
+    /// El aviso que ya estaba al abrir: ese no interrumpe, VoiceOver llega a él al recorrer la pantalla.
+    @State private var heard: String?
+
+    private var warning: DebtWarning? { DebtWarning(field: field, kind: kind, text: text) }
+
+    var body: some View {
+        // Siempre está, aunque vacío: su `onAppear` es el de abrir el formulario, no el de cada vez que sale el aviso.
+        VStack(spacing: 0) { box }
+            .onAppear { heard = warning?.spoken }
+    }
+
+    @ViewBuilder private var box: some View {
+        if let warning {
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                Label {
+                    VStack(alignment: .leading, spacing: Spacing.s4) {
+                        Text(warning.title).font(Typography.footnote.weight(.semibold))
+                        Text(warning.detail).font(Typography.footnote).foregroundStyle(Palette.labelSecondary)
+                    }
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+                Button("Ponerle el menos") { text = warning.withMinus }
+                    .font(Typography.footnote.weight(.semibold))
+                    .underline()
+                    .buttonStyle(.borderless)
+            }
+            .padding(Spacing.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.acentoSuave, in: RoundedRectangle(cornerRadius: Radius.interior))
+            // Se lee una vez, cuando se deja de escribir un segundo; no con cada cifra.
+            .task(id: warning.spoken) {
+                guard warning.spoken != heard else { return }
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                heard = warning.spoken
+                AccessibilityNotification.Announcement(warning.spoken).post()
+            }
+        }
+    }
+}
