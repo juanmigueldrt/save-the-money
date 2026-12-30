@@ -20,6 +20,8 @@ struct PaymentsView: View {
         case add, account
         case edit(RecurringSeries)
         case movement(Movement)
+        /// Un pago ya pagado: con qué se pagó y el botón para devolverlo a «por pagar» (ORC-490).
+        case paid(ScheduledPayment)
 
         var id: Self { self }
     }
@@ -72,6 +74,7 @@ struct PaymentsView: View {
             case .edit(let series): RecurringFormView(series: series)
             case .account: AccountFormView(account: nil)
             case .movement(let movement): MovementFormView(movement: movement, accountId: nil)
+            case .paid(let payment): PaidPaymentSheet(payment: payment)
             }
         }
         // Una alerta y no un diálogo de confirmación: ese sale pegado a la vista de la que cuelga, lejos del pago tocado.
@@ -274,11 +277,11 @@ struct PaymentsView: View {
         planning.schedule.payments(from: payment.due, through: payment.due).first { $0.id == payment.id } ?? payment
     }
 
-    /// Abre el movimiento de un pago ya hecho, si está cargado; si no, su día.
+    /// Abre un pago ya hecho: con qué se pagó, aunque su movimiento no esté cargado (ORC-490). Si no, su día.
     private func open(_ payment: ScheduledPayment) {
         let payment = current(payment)
-        if payment.status == .paid, let movement = finance.recent.first(where: { $0.id == payment.charge?.transactionId }) {
-            sheet = .movement(movement)
+        if payment.status == .paid, payment.charge != nil {
+            sheet = .paid(payment)
         } else {
             touched = payment.due
         }

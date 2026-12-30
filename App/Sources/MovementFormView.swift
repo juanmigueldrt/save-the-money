@@ -324,7 +324,7 @@ struct MovementFormView: View {
 
     private func delete() async {
         guard let movement else { return }
-        if await finance.delete(movement) {
+        if await planning.delete(movement, finance: finance) {
             undo.forget()
             dismiss()
         } else {

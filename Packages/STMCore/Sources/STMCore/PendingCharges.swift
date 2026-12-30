@@ -8,6 +8,58 @@ public enum ChargeStatus: String, Codable, Sendable, CaseIterable {
     case pending, confirmed, skipped
 }
 
+/// De dónde salió el movimiento que paga un cargo (ORC-490). Lo pone el servidor; las apps lo leen y no lo escriben.
+public enum MovementOrigin: String, Codable, Sendable {
+    /// Lo apuntó la app al marcar el pago: «No está pagado» lo borra.
+    case created
+    /// Ya estaba (del CSV o a mano) y se emparejó: «No es este movimiento» lo deja en su sitio.
+    case matched
+}
+
+/// Un movimiento que una persona ha dicho que no es del cargo de ese día (ORC-490, `recurring_charge_rejections`). El servidor no
+/// acepta volver a unirlos: falla con `AppError.notThisMovement`.
+public struct ChargeRejection: Hashable, Codable, Sendable {
+    public var householdId: UUID
+    public var seriesId: UUID
+    public var dueOn: CalendarDay
+    public var transactionId: UUID
+
+    public init(householdId: UUID, seriesId: UUID, dueOn: CalendarDay, transactionId: UUID) {
+        self.householdId = householdId
+        self.seriesId = seriesId
+        self.dueOn = dueOn
+        self.transactionId = transactionId
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case householdId = "household_id"
+        case seriesId = "series_id"
+        case dueOn = "due_on"
+        case transactionId = "transaction_id"
+    }
+
+    /// Si vale para el cargo del día `due` de `series`: en un pago de una vez, siempre; si no, si caen en el mismo periodo (semana
+    /// de lunes a domingo, o mes) o a menos de medio intervalo. Como `private.rejection_applies` del servidor.
+    public func applies(to due: CalendarDay, of series: RecurringSeries) -> Bool {
+        guard series.id == seriesId else { return false }
+        if series.isOneOff { return true }
+        let unit = series.recurrence.unit
+        func start(_ day: CalendarDay) -> CalendarDay {
+            unit == .week ? day.adding(days: -day.weekdayIndex) : day.adding(days: 1 - day.day)
+        }
+        func closeBefore(_ day: CalendarDay, _ later: CalendarDay) -> Bool {
+            let every = series.recurrence.every
+            let next = switch unit {
+            case .week: day.adding(days: 7 * every)
+            case .month: day.adding(months: every)
+            case .year: day.adding(months: 12 * every)
+            }
+            return day < later && 2 * day.days(until: later) < day.days(until: next)
+        }
+        return start(dueOn) == start(due) || closeBefore(dueOn, due) || closeBefore(due, dueOn)
+    }
+}
+
 /// Un cargo concreto de un pago fijo.
 public struct RecurringCharge: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
@@ -21,10 +73,20 @@ public struct RecurringCharge: Identifiable, Hashable, Codable, Sendable {
     public var transactionId: UUID?
     /// Versión de la fila: el `updated_at` del servidor tal cual llegó (como `Movement.updatedAt`). Se devuelve igual al cambiarlo.
     public var updatedAt: String?
+    /// De dónde salió su movimiento. Nulo sin movimiento, o pagado antes de ORC-490, cuando no se guardaba.
+    public var movementOrigin: MovementOrigin?
+    /// El importe previsto (ORC-465): el que vuelve a tener al pasar a «por pagar». Nulo si el servidor no lo ha dicho.
+    public var expected: Money?
+
+    /// Lo que se esperaba pagar: el previsto, o su importe si no se sabe.
+    public var planned: Money { expected ?? amount }
 
     public init(id: UUID = UUID(), householdId: UUID, seriesId: UUID, dueOn: CalendarDay, amount: Money,
-                status: ChargeStatus = .pending, transactionId: UUID? = nil, updatedAt: String? = nil) {
+                status: ChargeStatus = .pending, transactionId: UUID? = nil, updatedAt: String? = nil,
+                movementOrigin: MovementOrigin? = nil, expected: Money? = nil) {
         self.updatedAt = updatedAt
+        self.movementOrigin = movementOrigin
+        self.expected = expected
         self.id = id
         self.householdId = householdId
         self.seriesId = seriesId
@@ -44,6 +106,8 @@ public struct RecurringCharge: Identifiable, Hashable, Codable, Sendable {
         case amountMinor = "amount_minor"
         case transactionId = "transaction_id"
         case updatedAt = "updated_at"
+        case movementOrigin = "movement_origin"
+        case expectedMinor = "expected_minor"
     }
 
     public init(from decoder: Decoder) throws {
@@ -56,6 +120,8 @@ public struct RecurringCharge: Identifiable, Hashable, Codable, Sendable {
         status = try c.decode(ChargeStatus.self, forKey: .status)
         transactionId = try c.decodeIfPresent(UUID.self, forKey: .transactionId)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
+        movementOrigin = try c.decodeIfPresent(MovementOrigin.self, forKey: .movementOrigin)
+        expected = try c.decodeIfPresent(Int.self, forKey: .expectedMinor).map { Money(minor: $0) }
     }
 
     /// Codifica todas las columnas que lee `init(from:)`, para guardarlas y volver a leerlas igual.
@@ -69,6 +135,8 @@ public struct RecurringCharge: Identifiable, Hashable, Codable, Sendable {
         try c.encode(status, forKey: .status)
         try c.encode(transactionId, forKey: .transactionId)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try c.encodeIfPresent(movementOrigin, forKey: .movementOrigin)
+        try c.encodeIfPresent(expected?.minor, forKey: .expectedMinor)
     }
 }
 

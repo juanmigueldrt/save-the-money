@@ -8,6 +8,13 @@ struct PaidCharge: Hashable {
     let movement: Movement
 }
 
+/// Lo que pagaba un movimiento borrado (ORC-490).
+struct DeletedPaid {
+    let movement: UUID
+    let charges: [RecurringCharge]
+    let rejections: [ChargeRejection]
+}
+
 /// Un cambio de día a medias: el cargo del día viejo y si su guardado sigue en marcha. Cada guardado apunta uno nuevo.
 private final class DayMove {
     let chargeId: UUID
@@ -40,6 +47,10 @@ final class PlanningModel: ServerModel {
     @ObservationIgnored private var undoing: Set<UUID> = []
     /// Pagos de una vez, con su cargo, que cambian de día, por serie, hasta que `finishMove` acabe.
     @ObservationIgnored private var moving: [UUID: DayMove] = [:]
+    /// Pares cargo y movimiento que el servidor no acepta unir (STM09, ORC-490): no se vuelven a probar en esta sesión.
+    @ObservationIgnored private var refused: Set<[UUID]> = []
+    /// Lo que pagaba el último movimiento borrado, para volver a pagarlo con «Deshacer» (ORC-490).
+    private(set) var lastDeletedPaid: DeletedPaid?
     var isLoading = false
     /// Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido.
     private(set) var isLoaded = false
@@ -156,18 +167,26 @@ final class PlanningModel: ServerModel {
         // Se apartan antes de emparejar, no después: si no, tapan a un movimiento que sí es del otro pago (ORC-456). Lo que se está
         // deshaciendo no se empareja, porque su movimiento está a punto de borrarse; lo que quedó a medio deshacer, solo con su cargo.
         let halfUndone = Dictionary(undone.map { ($0.value.id, $0.key) }, uniquingKeysWith: { first, _ in first })
-        let pairs = PendingCharges.matches(charges: charges, series: series, movements: movements) { charge, movement in
-            !undoing.contains(movement) && (halfUndone[movement] ?? charge) == charge
-        }
-        for match in pairs {
-            // Mientras se unían los otros se ha podido tocar «Deshacer».
-            guard !undoing.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
-            do {
-                try await change(charge, to: .confirmed, movement: match.movement)
-            } catch {
-                stale = true
+        // Un par que el servidor no acepta (alguien dijo «No es este movimiento», ORC-490) se aparta y se prueba con el siguiente.
+        var newlyRefused: Bool
+        repeat {
+            newlyRefused = false
+            let pairs = PendingCharges.matches(charges: charges, series: series, movements: movements) { [refused] charge, movement in
+                !undoing.contains(movement) && (halfUndone[movement] ?? charge) == charge && !refused.contains([charge, movement])
             }
-        }
+            for match in pairs {
+                // Mientras se unían los otros se ha podido tocar «Deshacer».
+                guard !undoing.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
+                do {
+                    try await change(charge, to: .confirmed, movement: match.movement)
+                } catch AppError.notThisMovement {
+                    refused.insert([match.charge, match.movement])
+                    newlyRefused = true
+                } catch {
+                    stale = true
+                }
+            }
+        } while newlyRefused
         // Si alguno no se pudo enlazar (por ejemplo, otro dispositivo lo cambió antes), se vuelven a leer.
         if stale { await reloadCharges() }
         await repairMoved()
@@ -344,6 +363,78 @@ final class PlanningModel: ServerModel {
         }
         await reschedule()
         return deleted
+    }
+
+    // MARK: Devolver a «por pagar» (ORC-490, docs/decisiones/pagos.md)
+
+    /// El cargo tal como está ahora.
+    func current(_ charge: RecurringCharge) -> RecurringCharge { charges.first { $0.id == charge.id } ?? charge }
+
+    /// Los cargos pagados con ese movimiento.
+    func paidWith(_ movementId: UUID) -> [RecurringCharge] { charges.filter { $0.transactionId == movementId } }
+
+    /// Devuelve a «por pagar» `charge`, visto pagado con `movement` (nil: sin movimiento, o sin cargar si `charge` lo tiene). El
+    /// servidor borra el movimiento si lo apuntó la app; si no, lo deja y no se vuelven a unir. Lanza el fallo tal cual.
+    func unpay(_ charge: RecurringCharge, movement: Movement?) async throws {
+        let changed: [RecurringCharge]
+        do {
+            changed = try await recurringService.unpayCharge(charge.id, movement: charge.transactionId, seen: movement?.updatedAt,
+                                                             origin: charge.movementOrigin)
+        } catch AppError.movementChanged {
+            await reloadCharges()
+            throw AppError.movementChanged
+        }
+        if let id = charge.transactionId, charge.movementOrigin != .created { refused.insert([charge.id, id]) }
+        put(changed)
+        await reschedule()
+    }
+
+    /// «Deshacer» de `unpay` o de borrar el movimiento: vuelve a pagar `charge` con `movement` y el origen que tenía.
+    func relink(_ charge: RecurringCharge, movement: UUID?) async throws {
+        do {
+            put(try await recurringService.relinkCharge(charge.id, movement: movement, origin: charge.movementOrigin,
+                                                         amount: movement == nil ? charge.amount : nil))
+        } catch AppError.movementChanged {
+            await reloadCharges()
+            throw AppError.movementChanged
+        }
+        if let movement { refused.remove([charge.id, movement]) }
+        await reschedule()
+    }
+
+    private func put(_ changed: [RecurringCharge]) {
+        markChanged(\.charges)
+        for charge in changed {
+            if let index = charges.firstIndex(where: { $0.id == charge.id }) { charges[index] = charge } else { charges.append(charge) }
+        }
+    }
+
+    /// Borra un movimiento que no es de una transferencia. Si pagaba algo, el servidor lo devuelve a «por pagar»; se apunta qué
+    /// era, con sus rechazos, para que «Deshacer» lo deje como estaba.
+    func delete(_ movement: Movement, finance: FinanceModel) async -> Bool {
+        let paid = paidWith(movement.id)
+        let rejections = (try? await recurringService.chargeRejections(in: household.id, movement: movement.id)) ?? []
+        guard await finance.delete(movement) else { return false }
+        lastDeletedPaid = movement.transferId == nil ? DeletedPaid(movement: movement.id, charges: paid, rejections: rejections) : nil
+        if !paid.isEmpty { await reloadCharges() }
+        await reschedule()
+        return true
+    }
+
+    /// «Deshacer» del borrado: vuelve a apuntar el movimiento (con otro id), con sus rechazos y pagando lo que pagaba.
+    func undoDelete(finance: FinanceModel) async {
+        guard let movement = finance.lastDeleted else { return }
+        let deleted = lastDeletedPaid?.movement == movement.id ? lastDeletedPaid : nil
+        lastDeletedPaid = nil
+        guard let deleted, !deleted.charges.isEmpty || !deleted.rejections.isEmpty else { return await finance.undoDelete() }
+        finance.lastDeleted = nil
+        guard let again = await finance.addMovement(FinanceModel.copy(of: movement)) else { return }
+        try? await recurringService.addRejections(deleted.rejections.map { var r = $0; r.transactionId = again.id; return r })
+        for charge in deleted.charges {
+            // Otro dispositivo ya lo ha pagado: el movimiento vuelve igual, que es lo que se había borrado.
+            try? await relink(charge, movement: again.id)
+        }
+        await reloadCharges()
     }
 
     /// Si «Deshacer» ese pago aún puede servir. No, si otro dispositivo ya lo cambió.

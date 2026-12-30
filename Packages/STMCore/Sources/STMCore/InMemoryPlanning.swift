@@ -101,6 +101,8 @@ extension InMemoryBackend: RecurringService, GoalService {
             if chargeList.contains(where: { $0.seriesId == charge.seriesId && $0.dueOn == charge.dueOn }) { continue }
             var saved = charge
             saved.updatedAt = nextVersion()
+            // Como el servidor (ORC-465): al crearlo, el previsto es el que llega.
+            saved.expected = charge.amount
             chargeList.append(saved)
             creators[saved.id] = user
             created.append(saved)
@@ -120,6 +122,7 @@ extension InMemoryBackend: RecurringService, GoalService {
         chargeList[index].status = .confirmed
         chargeList[index].transactionId = movement.id
         chargeList[index].amount = movement.amount
+        chargeList[index].movementOrigin = .created
         // Como el servidor: confirmarlo cambia la fila, y con ella su versión.
         chargeList[index].updatedAt = nextVersion()
         return movement
@@ -130,10 +133,102 @@ extension InMemoryBackend: RecurringService, GoalService {
         guard let index = chargeList.firstIndex(where: { $0.id == charge.id }) else { throw AppError.movementChanged }
         _ = try requireCurrent(charge.id, seen: charge.updatedAt, stored: chargeList[index].updatedAt,
                                in: chargeList[index].householdId)
+        let movement = status == .pending ? nil : transactionId
+        chargeList[index].movementOrigin = try origin(linking: chargeList[index], to: movement)
         chargeList[index].status = status
-        chargeList[index].transactionId = status == .pending ? nil : transactionId
+        chargeList[index].transactionId = movement
         chargeList[index].updatedAt = nextVersion()
         return chargeList[index]
+    }
+
+    /// Como `private.charge_link` del servidor: un movimiento rechazado para ese pago no se une (STM09), y el origen lo pone la
+    /// base: el mismo movimiento se queda con el suyo; el de otro cargo del mismo pago lo lleva; si no, emparejado.
+    private func origin(linking charge: RecurringCharge, to movement: UUID?) throws -> MovementOrigin? {
+        guard let movement else { return nil }
+        if movement == charge.transactionId { return charge.movementOrigin }
+        if let series = recurring.first(where: { $0.id == charge.seriesId }),
+           rejectionList.contains(where: { $0.rejection.transactionId == movement && $0.rejection.applies(to: charge.dueOn, of: series) }) {
+            throw AppError.notThisMovement
+        }
+        if let other = chargeList.first(where: { $0.transactionId == movement && $0.seriesId == charge.seriesId && $0.id != charge.id }) {
+            return other.movementOrigin
+        }
+        return .matched
+    }
+
+    /// Devolver a «por pagar» (ORC-490), como `unpay_recurring_charge`. Sin el cambio de día de ORC-497: el cargo vuelve en su día.
+    public func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge] {
+        guard let index = chargeList.firstIndex(where: { $0.id == chargeId }) else { throw AppError.unknown("P0002") }
+        let charge = chargeList[index]
+        let user = try requirePlanningMember(of: charge.householdId)
+        guard isMine(chargeId, in: charge.householdId, user: user) else { throw AppError.unknown("P0002") }
+        // Repetir la llamada ya hecha devuelve el cargo como quedó.
+        if charge.isPending, charge.transactionId == nil, unpaid.contains(chargeId) { return [charge] }
+        let stored = movement.flatMap { id in financeMovements.first { $0.id == id } }
+        guard charge.status == .confirmed, charge.transactionId == movement, charge.movementOrigin == origin,
+              stored?.updatedAt == seen else { throw AppError.movementChanged }
+        chargeList[index].status = .pending
+        chargeList[index].transactionId = nil
+        chargeList[index].movementOrigin = nil
+        chargeList[index].amount = charge.planned
+        chargeList[index].updatedAt = nextVersion()
+        unpaid.insert(chargeId)
+        if let stored {
+            if origin == .created {
+                financeMovements.removeAll { $0.id == stored.id }
+                installmentList.removeAll { $0.movementId == stored.id }
+            } else {
+                let rejection = ChargeRejection(householdId: charge.householdId, seriesId: charge.seriesId, dueOn: charge.dueOn,
+                                                transactionId: stored.id)
+                rejectionList.append((rejection, user))
+            }
+        }
+        return [chargeList[index]]
+    }
+
+    /// Como `relink_recurring_charge`: quita el rechazo y vuelve a pagar el cargo con ese movimiento y su origen.
+    public func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge] {
+        guard let index = chargeList.firstIndex(where: { $0.id == chargeId }) else { throw AppError.unknown("P0002") }
+        let charge = chargeList[index]
+        let user = try requirePlanningMember(of: charge.householdId)
+        guard isMine(chargeId, in: charge.householdId, user: user) else { throw AppError.unknown("P0002") }
+        let stored = movement.flatMap { id in financeMovements.first { $0.id == id && isMine(id, in: charge.householdId, user: user) } }
+        if movement != nil, stored == nil { throw AppError.unknown("P0002") }
+        if origin == .created, stored?.importHash != nil { throw AppError.unknown("22023") }
+        if movement == nil, amount == nil { throw AppError.unknown("22023") }
+        // Ya pagado con ese mismo movimiento (otro dispositivo lo emparejó): solo se pone el origen.
+        if let movement, charge.status == .confirmed, charge.transactionId == movement {
+            chargeList[index].movementOrigin = origin
+            return [chargeList[index]]
+        }
+        guard charge.transactionId == nil, charge.status != .confirmed else { throw AppError.movementChanged }
+        if let movement {
+            rejectionList.removeAll { $0.by == user && $0.rejection.seriesId == charge.seriesId && $0.rejection.transactionId == movement }
+        }
+        chargeList[index].status = .confirmed
+        chargeList[index].transactionId = movement
+        chargeList[index].movementOrigin = movement == nil ? nil : origin
+        chargeList[index].amount = stored?.amount ?? amount ?? charge.amount
+        chargeList[index].updatedAt = nextVersion()
+        unpaid.remove(chargeId)
+        return [chargeList[index]]
+    }
+
+    public func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection] {
+        let user = try requirePlanningMember(of: householdId)
+        return rejectionList.filter { $0.by == user && $0.rejection.householdId == householdId && $0.rejection.transactionId == movement }
+            .map(\.rejection)
+    }
+
+    public func addRejections(_ rejections: [ChargeRejection]) async throws {
+        for rejection in rejections {
+            let user = try requirePlanningMember(of: rejection.householdId)
+            // Como el RLS: solo para una serie y un movimiento propios del mismo hogar.
+            guard recurring.contains(where: { $0.id == rejection.seriesId && $0.householdId == rejection.householdId }),
+                  financeMovements.contains(where: { $0.id == rejection.transactionId && $0.householdId == rejection.householdId }),
+                  isMine(rejection.seriesId, in: rejection.householdId, user: user) else { throw AppError.unknown("42501") }
+            if !rejectionList.contains(where: { $0.rejection == rejection }) { rejectionList.append((rejection, user)) }
+        }
     }
 
     public func deleteCharge(_ chargeId: UUID) async throws {

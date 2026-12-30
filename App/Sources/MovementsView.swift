@@ -307,10 +307,10 @@ struct MovementsView: View {
         // Mientras se ve el error de otro guardado, este espera: nunca hay dos avisos. Al volver, tiene otra vez su tiempo.
         if finance.lastDeleted != nil, !undo.showsSaveError {
             HStack {
-                Text("Movimiento eliminado")
+                Text(deletedText)
                     .font(Typography.subheadline)
                 Spacer()
-                Button("Deshacer") { Task { await finance.undoDelete() } }
+                Button("Deshacer") { Task { await planning.undoDelete(finance: finance) } }
                     .font(Typography.subheadlineEmphasis)
                 Button("Cerrar", systemImage: "xmark") { finance.lastDeleted = nil }
                     .labelStyle(.iconOnly)
@@ -328,6 +328,13 @@ struct MovementsView: View {
                 if !Task.isCancelled { finance.lastDeleted = nil }
             }
         }
+    }
+
+    /// Si pagaba algo, el aviso dice que vuelve a «por pagar» (ORC-490).
+    private var deletedText: String {
+        guard let deleted = planning.lastDeletedPaid, deleted.movement == finance.lastDeleted?.id, let charge = deleted.charges.first,
+              let item = planning.series.first(where: { $0.id == charge.seriesId }) else { return String(localized: "Movimiento eliminado") }
+        return PaidText(series: item, charge: charge).deleted
     }
 
     private func toggleSelection(_ movement: Movement) {
@@ -410,7 +417,7 @@ struct MovementsView: View {
     private func delete(_ movement: Movement) async {
         if movement.transferId != nil {
             deletingTransfer = movement
-        } else if await finance.delete(movement) {
+        } else if await planning.delete(movement, finance: finance) {
             // Su aviso es el de «Movimiento eliminado»: el de antes ya no es de lo último.
             undo.forget()
         }

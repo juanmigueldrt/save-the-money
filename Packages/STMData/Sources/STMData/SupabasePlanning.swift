@@ -7,7 +7,7 @@ import Supabase
 extension SupabaseBackend: RecurringService, GoalService {
     /// Todas: pedir `icon` por su nombre dejaría sin pagos fijos mientras el servidor no tenga esa columna (ORC-423).
     private static let seriesColumns = "*"
-    private static let chargeColumns = "id,household_id,series_id,due_on,amount_minor,status,transaction_id,updated_at"
+    private static let chargeColumns = "id,household_id,series_id,due_on,amount_minor,expected_minor,status,transaction_id,movement_origin,updated_at"
     private static let goalColumns = "id,household_id,name,kind,target_minor,starting_minor,monthly_plan_minor,target_on,account_id,icon,completed_at,archived_at,updated_at"
     private static let contributionColumns = "id,household_id,goal_id,amount_minor,made_on,note"
 
@@ -132,6 +132,52 @@ extension SupabaseBackend: RecurringService, GoalService {
     public func deleteCharge(_ chargeId: UUID) async throws {
         try await mapped {
             try await client.from("recurring_charges").delete().eq("id", value: chargeId.uuidString).execute()
+        }
+    }
+
+    // Devolver a «por pagar» (ORC-490): las funciones de `20261224130000_orc490_por_pagar.sql`.
+
+    public func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge] {
+        try await changedCharges(Self.unpayChargeCall(chargeId, movement: movement, seen: seen, origin: origin))
+    }
+
+    public func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge] {
+        try await changedCharges(Self.relinkChargeCall(chargeId, movement: movement, origin: origin, amount: amount))
+    }
+
+    static func unpayChargeCall(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) -> RpcCall {
+        RpcCall(function: "unpay_recurring_charge", params: [
+            "charge": .uuid(chargeId), "movement": .uuid(movement), "seen": .text(seen), "origin": .text(origin?.rawValue)
+        ])
+    }
+
+    static func relinkChargeCall(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) -> RpcCall {
+        RpcCall(function: "relink_recurring_charge", params: [
+            "charge": .uuid(chargeId), "movement": .uuid(movement), "origin": .text(origin?.rawValue), "amount": .int(amount?.minor)
+        ])
+    }
+
+    private func changedCharges(_ call: RpcCall) async throws -> [RecurringCharge] {
+        try await mapped(call.function) {
+            try await client.rpc(call.function, params: call.params).select(Self.chargeColumns).execute().value
+        }
+    }
+
+    public func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection] {
+        try await mapped {
+            try await client.from("recurring_charge_rejections")
+                .select("household_id,series_id,due_on,transaction_id")
+                .eq("household_id", value: householdId.uuidString)
+                .eq("transaction_id", value: movement.uuidString)
+                .execute()
+                .value
+        }
+    }
+
+    public func addRejections(_ rejections: [ChargeRejection]) async throws {
+        guard !rejections.isEmpty else { return }
+        try await mapped {
+            try await client.from("recurring_charge_rejections").insert(rejections).execute()
         }
     }
 

@@ -111,6 +111,10 @@ Las tres corren con los permisos de quien llama, como todas las que tocan movimi
 - **Al borrar la cuenta entera, no:** sus movimientos se borran en cascada y sus cargos siguen pagados, sin movimiento. Si no, volverían como vencidos todos los de antes. Tampoco al borrar a una persona o un hogar.
 - **Los que ya están «Pagado, sin movimiento» no cambian solos:** puede que estén pagados. Se devuelven con `unpay_recurring_charge`, con `movement` y `origin` nulos.
 
+### En las apps
+
+Android lo hace en `ui/PorPagar.kt` y `ui/TextosPago.kt`. iPhone y Mac, en `App/Sources/PorPagar.swift` (los textos, la hoja del pago pagado y su «Deshacer») y `PlanningModel` (`unpay`, `relink`, borrar un movimiento y deshacerlo, y apartar el par que da `STM09`). El servidor en memoria (`InMemoryPlanning.swift`) hace lo mismo que la migración, salvo mudar el cargo a su día nuevo si el pago cambió de día; lo prueban `PorPagarTests` (STMCore) y `PorPagarAppTests`.
+
 `confirm_recurring_charge` no cambia de firma; ahora guarda `movement_origin = created`. Emparejar sigue siendo `update_recurring_charge` (o el `update` de las apps de antes), y guarda `matched`. El origen va con el movimiento: cuando un pago de una vez cambia de día y su movimiento pasa al cargo del día nuevo (`move_one_off_charge`), ese cargo se lleva también su `movement_origin`. Solo dentro del mismo pago: un cargo de otro pago que se une al mismo movimiento queda `matched`, así que su «por pagar» no borra el movimiento con el que se pagó el primero.
 
 ## Cargos de tarjeta ya pagados

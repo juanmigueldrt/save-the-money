@@ -21,6 +21,9 @@ public enum AppError: Error, Equatable, LocalizedError, Sendable {
     /// Lo que se quería cambiar (un movimiento o cualquier otra fila con versión, ORC-142) ya no es lo que se leyó:
     /// otro dispositivo lo cambió o lo borró antes.
     case movementChanged
+    /// Ese movimiento no es de este pago: alguien lo dijo con «No es este movimiento» y el servidor no acepta volver a unirlos
+    /// (STM09, ORC-490). La app no lo enseña: aparta ese par y prueba con el siguiente movimiento.
+    case notThisMovement
     case unknown(String)
 
     public var errorDescription: String? {
@@ -41,6 +44,7 @@ public enum AppError: Error, Equatable, LocalizedError, Sendable {
         case .validation: localized("Algún dato no es válido. Revisa el formulario.")
         case .movementChanged:
             localized("Esto ha cambiado en otro dispositivo y se ha vuelto a cargar. Ciérralo, revísalo y repite el cambio si hace falta.")
+        case .notThisMovement: localized("Ese movimiento no es de este pago.")
         case .unknown: localized("Algo ha fallado. Inténtalo de nuevo.")
         }
     }
@@ -305,6 +309,19 @@ public protocol RecurringService: Sendable {
     /// cargo con su versión nueva.
     func updateCharge(_ charge: RecurringCharge, status: ChargeStatus, transactionId: UUID?) async throws -> RecurringCharge
     func deleteCharge(_ chargeId: UUID) async throws
+
+    // Devolver a «por pagar» (ORC-490, docs/decisiones/pagos.md). Devuelven los cargos que han cambiado.
+
+    /// Devuelve a «por pagar» el cargo `chargeId`, visto pagado con `movement` (nulo: «Pagado, sin movimiento») en la versión
+    /// `seen` y con el origen `origin`. Si el origen es `created` borra el movimiento; si no, lo deja y queda rechazado para ese
+    /// cargo. `AppError.movementChanged` si algo de eso ya no es así.
+    func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge]
+    /// El «Deshacer» de `unpayCharge` y del borrado de un movimiento: quita el rechazo y vuelve a pagar el cargo con `movement`,
+    /// con el mismo `origin`. Sin movimiento, `amount` es el importe que tenía el cargo.
+    func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge]
+    /// Los rechazos propios de ese movimiento: se leen antes de borrarlo para apuntarlos otra vez si se deshace.
+    func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection]
+    func addRejections(_ rejections: [ChargeRejection]) async throws
 }
 
 /// Metas de ahorro y de deudas, con sus aportaciones.
