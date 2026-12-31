@@ -15,6 +15,10 @@ final class FormChanges {
     private(set) var isLeft = false
     /// Cómo se cierra: su hoja, o volver atrás si está dentro de una pantalla. Nulo si no se puede cerrar solo.
     var close: (() -> Void)?
+    #if os(macOS)
+    /// La ventana en la que está: con varias abiertas, el cuadro sale en la suya y no en la de delante.
+    @ObservationIgnored weak var window: NSWindow?
+    #endif
 
     init() {}
 
@@ -276,6 +280,7 @@ private struct LeaveQuestion: ViewModifier {
         // En Mac, el cuadro de SwiftUI cuelga de la ventana del formulario, y si encima hay otra hoja (la del pago sobre su
         // movimiento) no sale hasta que se cierra. Sale en la de más arriba.
         content
+            .background(FormWindow(form: form))
             .onChange(of: guardian.question?.form === form, initial: true) { _, asks in
                 if asks { TopLeaveAlert.show(for: form, guardian) } else { TopLeaveAlert.hide(for: form) }
             }
@@ -309,8 +314,11 @@ private enum TopLeaveAlert {
     static func show(for form: FormChanges, _ guardian: LeaveGuard) {
         if shown?.form === form { return }
         hide(for: shown?.form)
-        guard var window = NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
+        guard var window = form.window ?? NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
         while let parent = window.sheetParent { window = parent }
+        // Con la app detrás (salir desde el Dock) o con otra ventana delante, el cuadro se vería tarde o no se vería.
+        if !NSApp.isActive { NSApp.activate() }
+        window.orderFront(nil)
         while let sheet = window.attachedSheet { window = sheet }
         let alert = NSAlert()
         alert.messageText = String(localized: "¿Salir sin guardar?")
@@ -343,6 +351,30 @@ private enum TopLeaveAlert {
     private static func finish() {
         if let monitor = shown?.monitor { NSEvent.removeMonitor(monitor) }
         shown = nil
+    }
+}
+
+/// Apunta en el formulario la ventana en la que está.
+private struct FormWindow: NSViewRepresentable {
+    let form: FormChanges
+
+    func makeNSView(context: Context) -> Reader { Reader(form: form) }
+    func updateNSView(_ view: Reader, context: Context) {}
+
+    final class Reader: NSView {
+        private weak var form: FormChanges?
+
+        init(form: FormChanges) {
+            self.form = form
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { form?.window = window }
+        }
     }
 }
 #endif
