@@ -296,7 +296,7 @@ class IaCompartidaRevisionTest {
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
 
         segundaFalla = false
-        pet.pide(ia, filas(), "EUR", emptyList(), reintento = true) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
 
         assertEquals("una llamada más, no dos", 3, servidor.cuerpos.size)
         assertEquals("solo las que faltaban", listOf(151, 152), lineas(servidor.cuerpos[2]))
@@ -325,9 +325,118 @@ class IaCompartidaRevisionTest {
         assertEquals(CodigoIa.IaNoDisponible, ((pet.estado as EstadoIa.Fallo).fallo as FalloIa.DelServidor).error.codigo)
 
         falla = false
-        pet.pide(ia, filas(), "EUR", emptyList(), reintento = true) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
 
         assertEquals((1..152).toList(), servidor.cuerpos.drop(1).flatMap(::lineas).sorted())
+        assertEquals(suscripcion, pet.propuesta!!.lineas)
+    }
+
+    /** Anthropic de mentira para la clave propia: apunta las filas de cada tanda y propone las de [suscripcion]. */
+    private inner class Anthropic : TransporteIa {
+        val tandas = mutableListOf<List<Int>>()
+        override suspend fun envia(clave: String, cuerpo: String): RespuestaHttp {
+            val l = Regex("""\\"fila\\":(\d+)""").findAll(cuerpo).map { it.groupValues[1].toInt() }.toList()
+            // Sin filas es la comprobación de la clave: Anthropic la acepta.
+            if (l.isEmpty()) return RespuestaHttp(200, "{}")
+            tandas += l
+            val f = l.filter { it in suscripcion }.joinToString(",") { "{\"fila\":$it,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
+            val json = "{\"entendida\":true,\"filas\":[$f]}"
+            return RespuestaHttp(200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":${AiRequest.jsonString(json)}}]}")
+        }
+    }
+
+    /** La compartida corta en la segunda tanda: queda Netflix mirado y Spotify (151 y 152) sin mirar. */
+    private suspend fun aMedias(ia: IaModel, servidor: Servidor, pet: PeticionIa) {
+        ia.cuenta = "cuenta-a"
+        ia.cargaEstado()
+        ia.cambiaPermisoServidor(true)
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        assertEquals(2, servidor.cuerpos.size)
+        assertEquals(EstadoIa.Parcial(listOf(151, 152), FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible))), pet.estado)
+    }
+
+    /**
+     * 2.a: lo que hace la pantalla con «Reintentar» junto a la propuesta, con «Enviar» o tras «Pedir otra cosa» con el
+     * mismo texto: la misma llamada que `pedir` en Pantalla32, sin nada que diga que es un reintento.
+     */
+    @Test
+    fun volverAPedirloComoLaPantallaSoloMandaLoQueFalta() = runBlocking {
+        var corta = true
+        val servidor = Servidor(conAcceso) { n, c -> if (n == 2 && corta) RespuestaHttp(503, "") else propone(c) }
+        val ia = modelo(servidor)
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        aMedias(ia, servidor, pet)
+
+        corta = false
+        pet.pidiendoOtra = true
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+
+        assertEquals("una llamada más, con las dos que faltaban", listOf(listOf(151, 152)), servidor.cuerpos.drop(2).map(::lineas))
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertEquals(suscripcion, pet.propuesta!!.lineas)
+        // Otras filas (se ha quitado una): ya no es lo mismo, sale todo.
+        servidor.cuerpos.clear()
+        pet.pide(ia, filas(151), "EUR", emptyList()) { emptySet() }
+        assertEquals((1..151).toList(), servidor.cuerpos.flatMap(::lineas).sorted())
+    }
+
+    /** 2.b: «Usar mi clave» tras un corte a mitad paga solo lo que falta, y lo junta con lo de la compartida. */
+    @Test
+    fun usarMiClaveTrasUnCorteAMitadSoloPagaLoQueFalta() = runBlocking {
+        val anthropic = Anthropic()
+        val servidor = Servidor(conAcceso) { n, c -> if (n == 2) RespuestaHttp(402, "{\"error\":{\"codigo\":\"limite_persona\",\"queda_centimos\":0}}") else propone(c) }
+        val ia = modelo(servidor, anthropic)
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        ia.cuenta = "cuenta-a"
+        ia.comprueba(clave)
+        ia.cambiaPermiso(true)
+        ia.elige(EleccionIa.Compartida)
+        ia.cambiaPermisoServidor(true)
+        ia.cargaEstado()
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        assertTrue(pet.estado is EstadoIa.Parcial)
+
+        // Como `usarPropia` en Pantalla32.
+        pet.conMiClave = true
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+
+        assertEquals(listOf(listOf(151, 152)), anthropic.tandas)
+        assertEquals(2, servidor.cuerpos.size)
+        assertEquals(suscripcion, pet.propuesta!!.lineas)
+        assertEquals(EstadoIa.Nada, pet.estado)
+    }
+
+    /** 2.c: cancelar el reintento no pierde lo ya mirado: el siguiente sigue mandando solo lo que falta. */
+    @Test
+    fun cancelarUnReintentoConservaLoYaMirado() = runBlocking {
+        val salida = CompletableDeferred<Unit>()
+        var corta = true
+        val servidor = Servidor(conAcceso) { n, c ->
+            when {
+                n == 2 && corta -> RespuestaHttp(503, "")
+                n == 3 -> {
+                    salida.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                }
+                else -> propone(c)
+            }
+        }
+        val ia = modelo(servidor)
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        aMedias(ia, servidor, pet)
+        val antes = pet.estado
+        corta = false
+
+        val reintento = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        withTimeout(5_000) { salida.await() }
+        pet.cancela()
+        withTimeout(5_000) { reintento.join() }
+        assertEquals("vuelve a como estaba", antes, pet.estado)
+        assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
+
+        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+
+        assertEquals(listOf(listOf(151, 152), listOf(151, 152)), servidor.cuerpos.drop(2).map(::lineas))
         assertEquals(suscripcion, pet.propuesta!!.lineas)
     }
 

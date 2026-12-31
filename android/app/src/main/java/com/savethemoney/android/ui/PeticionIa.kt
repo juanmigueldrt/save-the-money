@@ -252,12 +252,13 @@ class PeticionIa {
     fun via(ia: IaModel): Via = if (conMiClave && ia.guardada) Via.Propia else ia.via
 
     /**
-     * Lo ya mirado de la última petición que se quedó a medias: con qué texto, la respuesta y las filas que faltan.
-     * «Reintentar» manda solo esas y lo junta; así lo ya mirado no se paga otra vez.
+     * Lo ya mirado de la última petición que se quedó a medias: con qué texto, sobre qué filas, la respuesta y las que
+     * faltan. Volver a pedirlo con el mismo texto y las mismas filas manda solo esas y lo junta; así lo ya mirado no se
+     * paga otra vez, se pida con «Reintentar», con «Enviar» o con «Usar mi clave».
      */
     private var mirado: Mirado? = null
 
-    private class Mirado(val peticion: String, val respuesta: AiAnswer, val sinMirar: Set<Int>)
+    private class Mirado(val peticion: String, val filas: Set<Int>, val respuesta: AiAnswer, val sinMirar: Set<Int>)
 
     /**
      * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
@@ -265,9 +266,9 @@ class PeticionIa {
      * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
      * quitado mientras pensaba tampoco entra.
      *
-     * Con [reintento] («Reintentar») tras una respuesta a medias con el mismo texto, solo salen las filas que quedaron sin
-     * mirar, y su respuesta se junta con la de antes. Sin él («Pedir otra cosa» o una petición nueva) sale todo, porque
-     * cambia lo que se pide.
+     * Tras una respuesta a medias, con el mismo texto y las mismas filas solo salen las que quedaron sin mirar, y su
+     * respuesta se junta con la de antes. Con otro texto («Pedir otra cosa») u otras filas sale todo, porque cambia lo
+     * que se pide. Lo ya mirado solo se cambia al llegar una respuesta: si se cancela, se queda para la vez siguiente.
      */
     suspend fun pide(
         ia: IaModel,
@@ -275,15 +276,14 @@ class PeticionIa {
         moneda: String,
         existentes: List<RecurringSeries>,
         via: Via = this.via(ia),
-        reintento: Boolean = false,
         aMano: () -> Set<Int>,
     ) {
         if (pensando || texto.isBlank()) return
         val peticion = texto
         val validas = filas.filter { it.draft != null }
         if (validas.isEmpty()) return
-        val aMedias = mirado?.takeIf { reintento && it.peticion == peticion }
-        mirado = null
+        val lineas = validas.map { it.line }.toSet()
+        val aMedias = mirado?.takeIf { it.peticion == peticion && it.filas == lineas }
         val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
         val previa = aMedias?.respuesta?.takeIf { salen !== validas }
         val antes = estado
@@ -300,7 +300,7 @@ class PeticionIa {
                 // Cancelada, o ya hay otra más nueva: lo que llega tarde no pisa nada.
                 if (mia != vuelta) return@launch
                 val respuesta = listOfNotNull(previa, pedido.respuesta).takeIf { it.isNotEmpty() }?.let(AiResponse::merge)
-                if (respuesta != null && pedido.sinMirar.isNotEmpty()) mirado = Mirado(peticion, respuesta, pedido.sinMirar.toSet())
+                mirado = if (respuesta != null && pedido.sinMirar.isNotEmpty()) Mirado(peticion, lineas, respuesta, pedido.sinMirar.toSet()) else null
                 if (respuesta == null) {
                     estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
                     return@launch

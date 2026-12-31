@@ -95,14 +95,10 @@ class IaCompartidaEmuladorTest {
     }
 
     /** Un extracto inventado de [n] filas, ya en «Revisar filas», con la petición escrita. */
-    private suspend fun importando(session: Session, n: Int) {
+    private suspend fun importando(session: Session, n: Int, csv: String = extracto(n)) {
         seedSample(session)
         session.start()
         val finance = session.finance!!
-        val csv = buildString {
-            append("Fecha;Concepto;Importe\n")
-            for (i in 1..n) append("%02d/%02d/2026;COMPRA INVENTADA %d;-%d,%02d\n".format(1 + i % 28, 1 + i % 12, i, 1 + i % 90, i % 100))
-        }
         val tabla = CsvTable.parse(csv)
         val cuenta = finance.activeAccounts.first().id
         finance.importacion = ImportacionCsv(cuenta, null).apply {
@@ -114,6 +110,11 @@ class IaCompartidaEmuladorTest {
             ia.texto = "Marca mis suscripciones"
         }
         check(CsvImporter.rows(tabla, CsvMapping.detect(tabla)!!, cuenta).size == n)
+    }
+
+    private fun extracto(n: Int) = buildString {
+        append("Fecha;Concepto;Importe\n")
+        for (i in 1..n) append("%02d/%02d/2026;COMPRA INVENTADA %d;-%d,%02d\n".format(1 + i % 28, 1 + i % 12, i, 1 + i % 90, i % 100))
     }
 
     private fun pinta(session: Session, ruta: Route, fuente: Float = 1f) {
@@ -154,6 +155,44 @@ class IaCompartidaEmuladorTest {
         rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
 
         assertEquals("no vuelve a salir", 0, rule.onAllNodesWithText(texto(R.string.ia_antes_de_enviar)).fetchSemanticsNodes().size)
+    }
+
+    /**
+     * Con una propuesta a medias, «Reintentar» junto al aviso de lo que no se ha mirado manda solo lo que falta. Netflix va
+     * en la primera tanda con las compras de relleno y Spotify, en la segunda, que la primera vez no responde.
+     */
+    @Test
+    fun reintentarJuntoALaPropuestaAMediasSoloMandaLoQueFalta() {
+        val csv = buildString {
+            append("Fecha;Concepto;Importe\n")
+            append("17/11/2026;NETFLIX.COM 17/11;-12,99\n17/12/2026;NETFLIX.COM 17/12;-12,99\n")
+            for (i in 1..148) append("%02d/12/2026;COMPRA INVENTADA %d;-%d,00\n".format(1 + i % 28, i, 1 + i % 90))
+            append("05/11/2026;SPOTIFY 05/11;-10,99\n05/12/2026;SPOTIFY 05/12;-10,99\n")
+        }
+        val servidor = Servidor(conAcceso) { n, c ->
+            if (n == 2) {
+                RespuestaHttp(503, "")
+            } else {
+                val filas = Json.parseToJsonElement(c).jsonObject["filas"]!!.jsonArray.map { it.jsonObject }
+                val f = filas.filter { o -> o["concepto"]!!.jsonPrimitive.content.let { "NETFLIX" in it || "SPOTIFY" in it } }
+                    .joinToString(",") { "{\"fila\":${it["fila"]!!.jsonPrimitive.content},\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
+                RespuestaHttp(200, "{\"entendida\":true,\"filas\":[$f],\"descartadas\":0,\"queda_centimos\":1120}")
+            }
+        }
+        val session = sesion(servidor)
+        runBlocking { importando(session, 152, csv) }
+        session.ia.cambiaPermisoServidor(true)
+        pinta(session, Route.ImportarCsv())
+
+        rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
+        rule.onNodeWithText(contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(texto(R.string.comun_reintentar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 3 }
+        rule.waitForIdle()
+
+        assertEquals("solo las dos de Spotify", 2, lineas(servidor.cuerpos[2]).size)
+        assertEquals(0, rule.onAllNodesWithText(contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)).fetchSemanticsNodes().size)
     }
 
     @Test

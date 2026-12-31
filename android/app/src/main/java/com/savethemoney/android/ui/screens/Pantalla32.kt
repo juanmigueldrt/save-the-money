@@ -201,21 +201,22 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val salen = e.salen(filas)
     // Si puede usar la compartida y lo que ha gastado: se lee al abrir y al pasar a revisar.
     LaunchedEffect(ia, revisando) { ia.cargaEstado() }
-    fun enviar(via: Via, reintento: Boolean = false) {
+    fun enviar(via: Via) {
         foco.clearFocus()
         val moneda = finance.account(cuenta)?.currency ?: Region.CURRENCY
         // Las filas quitadas no salen; lo marcado o quitado mientras piensa se mira al llegar la respuesta.
-        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series, via, reintento) { e.aMano } }
+        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series, via) { e.aMano } }
     }
-    fun pedirCon(reintento: Boolean) {
+    // Tras una respuesta a medias, con el mismo texto y las mismas filas solo sale lo que falta (PeticionIa.pide).
+    val pedir: () -> Unit = {
         if (pet.texto.isNotBlank() && !pet.pensando) {
             foco.clearFocus()
             scope.launch {
                 // Si no se sabe aún por dónde va, se pregunta al servidor antes de enviar nada.
                 if (ia.estado !is Carga.Lista) ia.cargaEstado()
                 when (val via = pet.via(ia)) {
-                    Via.Propia -> if (ia.permiso) enviar(via, reintento) else preguntaPermiso = PERMISO_PROPIA
-                    Via.Compartida -> if (ia.permisoServidor) enviar(via, reintento) else preguntaPermiso = PERMISO_SERVIDOR
+                    Via.Propia -> if (ia.permiso) enviar(via) else preguntaPermiso = PERMISO_PROPIA
+                    Via.Compartida -> if (ia.permisoServidor) enviar(via) else preguntaPermiso = PERMISO_SERVIDOR
                     // Había elegido la compartida y ya no tiene acceso: no se usa su clave sin preguntar.
                     Via.Retirada -> pet.falla(FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)))
                     // No se ha podido comprobar: no se llama a nadie.
@@ -225,9 +226,6 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             }
         }
     }
-    val pedir: () -> Unit = { pedirCon(reintento = false) }
-    // «Reintentar»: tras una respuesta a medias, solo lo que quedó sin mirar.
-    val reintentar: () -> Unit = { pedirCon(reintento = true) }
     // «Usar mi clave»: se toca y se vuelve a pedir; solo entonces paga esa persona, y solo en esta importación. Para dejarla
     // fija está «Qué clave se usa» en Ajustes › IA. Sin clave, a ponerla.
     val usarPropia: () -> Unit = {
@@ -324,10 +322,10 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                 if (puesto == 1) {
                     val propuesta = pet.propuesta
                     if (propuesta == null || pet.pidiendoOtra) {
-                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir, { nav.go(Route.ClaveIa) }, usarPropia, reintentar)
+                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir, { nav.go(Route.ClaveIa) }, usarPropia)
                     }
                     if (propuesta != null) {
-                        ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo)
+                        ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo, pedir)
                         PagosPropuestos(propuesta, porLinea, { pago, si ->
                             // Marcar un dudoso abre su hoja para decir qué es.
                             if (si && pago.dudoso) pagoAbierto = pago.id else pet.cambia(pago.id) { it.copy(marcado = si, tuyo = true) }

@@ -90,7 +90,7 @@ import com.savethemoney.android.ui.theme.StmType
 
 /** Lo que se ve encima de la lista mientras no hay propuesta (o con «Pedir otra cosa»): pedirlo y cómo ha ido. */
 @Composable
-internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit = onPonerClave, onReintentar: () -> Unit = onPedir) = StmCard {
+internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit = onPonerClave) = StmCard {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         StmIcon(Iconos.sparkles, Stm.tokens.texto, size = 22.dp)
         Text(stringResource(R.string.ia_pideselo), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
@@ -124,7 +124,7 @@ internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Uni
             Box(Modifier.padding(top = 12.dp)) { Respuesta(Iconos.info, stringResource(R.string.ia_no_se_que), stringResource(R.string.ia_no_se_que_detalle)) }
             Ejemplos(pet)
         }
-        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, ia, onReintentar, onPonerClave, onUsarPropia) }
+        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, ia, onPedir, onPonerClave, onUsarPropia) }
         is EstadoIa.Parcial -> Unit
     }
 }
@@ -309,7 +309,7 @@ private fun DosBotones(no: String, onNo: () -> Unit, si: String, tipoSi: TipoBot
 
 /** «Propuesta de la IA»: cuántos pagos crea y en cuántas filas, «Pedir otra cosa» y «Deshacer todo». */
 @Composable
-internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedirOtra: () -> Unit, onDeshacer: () -> Unit) {
+internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedirOtra: () -> Unit, onDeshacer: () -> Unit, onReintentar: () -> Unit = {}) {
     val t = Stm.tokens
     Column(
         Modifier.fillMaxWidth().clip(StmShapes.tarjeta).background(t.lima).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
@@ -349,6 +349,8 @@ internal fun ResumenPropuesta(p: Propuesta, sinMirar: EstadoIa.Parcial?, onPedir
                 pluralStringResource(R.plurals.ia_sin_mirar, sinMirar.sinMirar.size, sinMirar.sinMirar.size),
                 style = StmType.detalle, color = t.sobreLima,
             )
+            // Vuelve a pedirlo con el mismo texto: solo salen las filas que faltan, y lo ya mirado no se paga otra vez.
+            Boton(stringResource(R.string.comun_reintentar), onReintentar, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw)
         }
         Box(Modifier.padding(top = 4.dp)) {
             BotonesIa {
