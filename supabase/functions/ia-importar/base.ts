@@ -10,14 +10,17 @@ import type { Base, Reserva, Sesion, Uso } from "./manejador.ts";
 
 const opciones = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 
-export function sesionConSupabase(url: string, clavePublica: string): Sesion {
-  const cliente = createClient(url, clavePublica, opciones);
+export function sesionConSupabase(url: string, clavePublica: string, fetchDePrueba?: typeof fetch): Sesion {
+  const cliente = createClient(url, clavePublica, {
+    ...opciones,
+    ...(fetchDePrueba ? { global: { fetch: fetchDePrueba } } : {}),
+  });
   return async (token) => {
     const { data, error } = await cliente.auth.getUser(token);
     if (error) {
-      // 4xx: el token no vale. Otro estado (o ninguno): no se ha podido comprobar.
+      // 4xx: el token no vale. Un 429 (el límite del propio auth), otro estado o ninguno: no se ha podido comprobar.
       const estado = (error as { status?: number }).status ?? 0;
-      if (estado >= 400 && estado < 500) return null;
+      if (estado >= 400 && estado < 500 && estado !== 429) return null;
       throw new Error("sesion");
     }
     return data.user?.id ?? null;

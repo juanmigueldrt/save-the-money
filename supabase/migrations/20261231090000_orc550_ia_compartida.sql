@@ -172,8 +172,16 @@ begin
     raise exception 'ia_reservar: argumentos no válidos' using errcode = '22023';
   end if;
 
+  -- Antes del cerrojo: una cuenta sin autorizar no espera detrás de las reservas de otras, así que tampoco puede saber
+  -- por el tiempo que hay alguien usándola.
+  perform 1 from private.ia_autorizadas z where z.user_id = p_usuario;
+  if not found then
+    return jsonb_build_object('error', 'sin_autorizar');
+  end if;
+
   select * into a from private.ia_ajustes where id = 1 for update;
 
+  -- Otra vez con el cerrojo: si le acaban de quitar el acceso, ya no pasa.
   select z.tope_mes_nd into v_tope from private.ia_autorizadas z where z.user_id = p_usuario;
   if not found then
     return jsonb_build_object('error', 'sin_autorizar');
@@ -242,7 +250,7 @@ as $$
 declare
   u private.ia_uso;
   v_coste bigint;
-  v_en integer;
+  v_en bigint;
   v_tope bigint;
   v_queda bigint;
   a private.ia_ajustes;
@@ -261,7 +269,7 @@ begin
   end if;
 
   if p_resultado = 'hecha' then
-    v_en := p_entrada + coalesce(p_cache, 0);
+    v_en := p_entrada::bigint + coalesce(p_cache, 0);
     if v_en > u.umbral_largo then
       v_coste := p_entrada::bigint * u.entrada_largo_nd + (p_salida::bigint + coalesce(p_cache, 0)) * u.salida_largo_nd;
     else
@@ -445,6 +453,10 @@ begin
   if p_tope_centimos is null or p_tope_centimos not between 100 and 10000 then
     return jsonb_build_object('error', 'cantidad_no_valida');
   end if;
+  -- El dueño no tiene límite propio: sólo cuenta el de todos.
+  if p_id = (select a.dueno from private.ia_ajustes a where a.id = 1) then
+    return jsonb_build_object('error', 'es_dueno');
+  end if;
   update private.ia_autorizadas set tope_mes_nd = p_tope_centimos::bigint * 10000000 where user_id = p_id;
   if not found then
     return jsonb_build_object('error', 'no_existe');
@@ -498,7 +510,8 @@ grant execute on function public.ia_panel(), public.ia_dar_acceso(text, integer)
 
 -- Sólo desde el editor SQL del panel de Supabase ------------------------------------------------------------------
 
--- Fija quién es el dueño, por su usuario de la app, y le da acceso sin límite propio. Se ejecuta una vez a mano.
+-- Fija quién es el dueño, por su usuario de la app, y le da acceso sin límite propio. Se ejecuta una vez a mano. Si
+-- había otro dueño, pierde el acceso (lo gastado sigue contando); si debe seguir, se le da desde el panel.
 create function private.ia_fijar_dueno(p_usuario text)
 returns void
 language plpgsql
@@ -511,6 +524,8 @@ begin
   if not found then
     raise exception 'No hay ninguna cuenta con ese usuario' using errcode = 'P0002';
   end if;
+  delete from private.ia_autorizadas z
+  where z.user_id = (select a.dueno from private.ia_ajustes a where a.id = 1) and z.user_id <> v_id;
   update private.ia_ajustes set dueno = v_id where id = 1;
   insert into private.ia_autorizadas (user_id, tope_mes_nd) values (v_id, null)
   on conflict (user_id) do update set tope_mes_nd = null;

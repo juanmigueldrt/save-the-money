@@ -110,7 +110,7 @@ Sólo la cuenta que el dueño ha fijado como dueña (ver «Puesta en marcha»). 
 | --- | --- | --- |
 | `rpc/ia_panel` | | `activa`, `clave_rechazada`, `tope_total_centimos`, `gastado_total_centimos`, `queda_total_centimos`, `mes`, `renueva` y `personas`: `id`, `usuario`, `es_dueno`, `tope_centimos` (nulo, sin límite propio), `gastado_centimos`, `en_su_limite`. Primero el dueño y luego por usuario |
 | `rpc/ia_dar_acceso` | `p_usuario` (el usuario exacto con el que entra), `p_tope_centimos` (de 100 a 10000; nulo, 20 $) | `{"id": ...}` o `{"error": "no_existe" \| "ya_tiene_acceso" \| "cantidad_no_valida"}` |
-| `rpc/ia_cambiar_limite` | `p_id`, `p_tope_centimos` (de 100 a 10000) | `{"id": ...}` o `{"error": "no_existe" \| "cantidad_no_valida"}` |
+| `rpc/ia_cambiar_limite` | `p_id`, `p_tope_centimos` (de 100 a 10000) | `{"id": ...}` o `{"error": "no_existe" \| "cantidad_no_valida" \| "es_dueno"}` |
 | `rpc/ia_quitar_acceso` | `p_id` | `{"id": ...}` o `{"error": "no_existe" \| "es_dueno"}` |
 | `rpc/ia_interruptor` | `p_activa` | `{"activa": ...}` |
 
@@ -174,7 +174,7 @@ Ningún agente hace estos pasos. La migración nace apagada y sin nadie autoriza
    update private.ia_ajustes set activa = true;
    ```
 
-   Tu cuenta queda autorizada sin límite propio. A los demás les das acceso desde la app, cuando esté su pantalla. Mientras, desde el editor SQL, con 20 $ al mes:
+   Tu cuenta queda autorizada sin límite propio. Si algún día cambias de dueño con la misma función, el anterior pierde el acceso; lo que gastó sigue contando. A los demás les das acceso desde la app, cuando esté su pantalla. Mientras, desde el editor SQL, con 20 $ al mes:
 
    ```sql
    insert into private.ia_autorizadas (user_id, tope_mes_nd)

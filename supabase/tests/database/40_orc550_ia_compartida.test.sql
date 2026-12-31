@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(80);
+select plan(83);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000550a1', 'marta550@savethemoney.invalid', '{"username":"marta550"}'),
@@ -107,6 +107,8 @@ select is(public.ia_dar_acceso('ivan550', 2000), '{"error": "ya_tiene_acceso"}',
 select is(public.ia_dar_acceso('nora550', null) ->> 'id', '00000000-0000-0000-0000-0000000550c3', 'Nora, con el de por defecto');
 select is(public.ia_quitar_acceso('00000000-0000-0000-0000-0000000550a1'), '{"error": "es_dueno"}',
   'al dueño no se le quita desde el panel');
+select is(public.ia_cambiar_limite('00000000-0000-0000-0000-0000000550a1', 2000), '{"error": "es_dueno"}',
+  'ni se le pone límite propio');
 select pg_temp.logout();
 select is((select tope_mes_nd from private.ia_autorizadas where user_id = '00000000-0000-0000-0000-0000000550c3'),
   20000000000::bigint, 'el de por defecto es 20 $');
@@ -247,6 +249,13 @@ select is((select count(*)::int from private.ia_uso where user_id = '00000000-00
   'y su uso deja de ser suyo');
 select is(private.ia_gastado((select mes from este_mes), null), (select nd from antes2),
   'pero no devuelve presupuesto al total del mes');
+
+-- Cambiar de dueño ---------------------------------------------------------------------------------------------
+select private.ia_fijar_dueno('lucia550');
+select is((select count(*)::int from private.ia_autorizadas where user_id = '00000000-0000-0000-0000-0000000550a1'), 0,
+  'al cambiar de dueño, el anterior pierde el acceso');
+select is((select tope_mes_nd is null from private.ia_autorizadas where user_id = '00000000-0000-0000-0000-0000000550d4'), true,
+  'y el nuevo lo tiene sin límite propio');
 
 select * from finish();
 rollback;

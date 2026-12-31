@@ -132,7 +132,7 @@ async function leeCuerpo(req: Request): Promise<string | CuerpoNoValido> {
 function usoDe(mensaje: unknown): Uso | null {
   const u = (mensaje as { usage?: Record<string, unknown> } | null)?.usage;
   if (typeof u !== "object" || u === null) return null;
-  const entero = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 2_000_000_000;
+  const entero = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 1_000_000_000;
   const opcional = (v: unknown) => v === undefined || v === null || entero(v);
   if (!entero(u.input_tokens) || !entero(u.output_tokens)) return null;
   if (!opcional(u.cache_creation_input_tokens) || !opcional(u.cache_read_input_tokens)) return null;
@@ -193,7 +193,7 @@ async function atiende(req: Request, dep: Dependencias, registra: (c: string) =>
     return error("ia_no_disponible");
   }
   if (!("id" in reserva) || typeof reserva.id !== "string") {
-    const codigo = "error" in reserva && reserva.error in ESTADO_HTTP ? reserva.error : "ia_no_disponible";
+    const codigo = "error" in reserva && Object.hasOwn(ESTADO_HTTP, reserva.error) ? reserva.error : "ia_no_disponible";
     const datos: Record<string, unknown> = {};
     for (const k of DATOS_DE_RESERVA) if (k in reserva) datos[k] = (reserva as Record<string, unknown>)[k];
     return error(codigo, datos);
