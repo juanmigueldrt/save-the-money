@@ -18,11 +18,11 @@ final class IAUITests: XCTestCase {
         try? FileManager.default.removeItem(at: apuntes)
     }
 
-    private func abre(_ guion: String, conClave: Bool = false, dueno: Bool = false, en pantalla: String = "importar") {
+    private func abre(_ guion: String, conClave: Bool = false, propia: Bool = false, dueno: Bool = false, en pantalla: String = "importar") {
         app = XCUIApplication()
         app.launchArguments = ["-STMScreenshotSection", "summary"]
         app.launchEnvironment = ["STM_IA_GUION": guion, "STM_IA_APUNTES": apuntes.path]
-        if conClave { app.launchEnvironment["STM_IA_CLAVE"] = "1" }
+        if conClave || propia { app.launchEnvironment["STM_IA_CLAVE"] = propia ? "propia" : "1" }
         if dueno { app.launchEnvironment["STM_IA_DUENO"] = "1" }
         app.launch()
         toca("Ensayo: \(pantalla)", espera: 20)
@@ -126,6 +126,43 @@ final class IAUITests: XCTestCase {
     }
 
     // MARK: Lo que corta una petición en marcha
+
+    func testCancelarAMitadConservaLoMiradoConLaCompartida() { cancelaAMitad(propia: false) }
+    func testCancelarAMitadConservaLoMiradoConLaPropia() { cancelaAMitad(propia: true) }
+
+    private func cancelaAMitad(propia: Bool) {
+        abre("espera|bien:1,2|espera|bien:151,152", propia: propia)
+        let clave = propia ? "propia" : "compartida"
+        pide()
+        esperaLlamadas(["\(clave) \(primera)"])
+        // Sin nada mirado: vuelve a lo escrito.
+        toca("Cancelar")
+        esperaLlamadas(["\(clave) \(primera)", "cortada"])
+        sale("Se envían la fecha, el concepto y el importe de las 160 filas.")
+        toca("Enviar")
+        let hasta = ["\(clave) \(primera)", "cortada", "\(clave) \(primera)", "\(clave) \(segunda)"]
+        esperaLlamadas(hasta)
+        toca("Cancelar")
+        sale(faltan)
+        sale("1 pago en 2 filas")
+        esperaLlamadas(hasta + ["cortada"])
+        toca("Reintentar")
+        sale("2 pagos en 4 filas")
+        esperaLlamadas(hasta + ["cortada", "\(clave) \(segunda)"])
+    }
+
+    func testParadaSinNingunPagoNoVuelveAPagarLoMirado() {
+        abre("bien:|espera|bien:151,152")
+        pide()
+        let hasta = ["compartida \(primera)", "compartida \(segunda)"]
+        esperaLlamadas(hasta)
+        toca("Cancelar")
+        esperaLlamadas(hasta + ["cortada"])
+        sale("Se envían la fecha, el concepto y el importe de las 160 filas.")
+        toca("Enviar")
+        sale("1 pago en 2 filas")
+        esperaLlamadas(hasta + ["cortada", "compartida \(segunda)"])
+    }
 
     func testDeshacerTodoMientrasPiensaCortaLaPeticion() {
         abre("bien:1,2|http:502|espera|bien:1,2|bien:151,152")

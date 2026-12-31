@@ -267,7 +267,7 @@ final class IAAppTests: IACaso {
         XCTAssertTrue(peticion.isThinking, "esperar no es un error")
         peticion.cancel()
         await espera("no se corta") { !peticion.isThinking }
-        XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: []))
+        XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [.retry]))
         XCTAssertEqual(peticion.review.proposal?.lines, [1])
     }
 

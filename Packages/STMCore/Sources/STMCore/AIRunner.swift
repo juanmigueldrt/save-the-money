@@ -200,6 +200,7 @@ public struct SharedAIClient: Sendable {
             let body = SharedAIRequest.body(request: request, rows: batch, currency: currency)
             var result = try await send(body, batch)
             if result == .failure(.shared(.noSession)) {
+                try Task.checkCancellation()
                 do {
                     try await service.renewSession()
                 } catch {

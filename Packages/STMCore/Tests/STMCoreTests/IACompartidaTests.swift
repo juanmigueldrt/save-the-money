@@ -9,9 +9,13 @@ private actor ServidorIA: SharedAIService {
     private(set) var cuerpos: [Data] = []
     private(set) var renovaciones = 0
     var falloAlRenovar: AppError?
+    /// La persona para mientras esta llamada, o la renovación, está en vuelo; aun así contesta.
+    private let paraEn: Int?, paraAlRenovar: Bool
 
-    init(_ turnos: [Turno], falloAlRenovar: AppError? = nil) {
+    init(_ turnos: [Turno], falloAlRenovar: AppError? = nil, paraEn: Int? = nil, paraAlRenovar: Bool = false) {
         self.turnos = turnos
+        self.paraEn = paraEn
+        self.paraAlRenovar = paraAlRenovar
         self.falloAlRenovar = falloAlRenovar
     }
 
@@ -25,6 +29,7 @@ private actor ServidorIA: SharedAIService {
 
     func sendSharedAIBatch(_ body: Data) async throws -> AIHTTPReply {
         cuerpos.append(body)
+        if cuerpos.count == paraEn { withUnsafeCurrentTask { $0?.cancel() } }
         switch turnos.isEmpty ? .ok([]) : turnos.removeFirst() {
         case .ok(let filas):
             let lista = filas.map { #"{"fila":\#($0),"tipo":"suscripcion","seguridad":"alta"}"# }.joined(separator: ",")
@@ -38,6 +43,7 @@ private actor ServidorIA: SharedAIService {
 
     func renewSession() async throws {
         renovaciones += 1
+        if paraAlRenovar { withUnsafeCurrentTask { $0?.cancel() } }
         if let falloAlRenovar { throw falloAlRenovar }
     }
 
@@ -68,6 +74,48 @@ final class IACompartidaTests: XCTestCase {
     private func pide(_ servidor: ServidorIA, _ filas: [CSVImportRow], de tanda: Int = 2, esperas: Esperas = Esperas()) async -> AIOutcome {
         await SharedAIClient(service: servidor, sleep: { await esperas.apunta($0) })
             .ask(request: "Marca mis suscripciones", rows: filas, currency: "EUR", maxRows: tanda)
+    }
+
+    // MARK: Tras «Parar» no se manda nada más
+
+    /// Lo pide en su propia tarea, que es la que se corta.
+    private func trasParar(_ servidor: ServidorIA, sleep: @escaping AIRunner.Sleep = { _ in }) async -> (salida: AIOutcome, tandas: [[Int]]) {
+        let filas = filas(6)
+        let salida = await Task {
+            await SharedAIClient(service: servidor, sleep: sleep).ask(request: "Marca mis suscripciones", rows: filas, currency: "EUR", maxRows: 4)
+        }.value
+        return (salida, await servidor.tandas)
+    }
+
+    func testTrasPararNoSaleLaSegundaMitadDeUnaTandaPartida() async {
+        for (llamada, esperadas) in [(1, [[1, 2, 3, 4]]), (2, [[1, 2, 3, 4], [1, 2]])] {
+            let (salida, tandas) = await trasParar(ServidorIA([.error("demasiado_grande", http: 413), .ok([1])], paraEn: llamada))
+            XCTAssertEqual(tandas, esperadas)
+            XCTAssertTrue(salida.wasCancelled)
+            XCTAssertEqual(salida.answer?.picks.map(\.line), llamada == 2 ? [1] : nil)
+        }
+    }
+
+    func testTrasPararNoSeRepiteLaTandaAlRenovarLaSesion() async {
+        let mientrasRenueva = ServidorIA([.error("sin_sesion", http: 401)], paraAlRenovar: true)
+        var (salida, tandas) = await trasParar(mientrasRenueva)
+        XCTAssertEqual(tandas, [[1, 2, 3, 4]])
+        XCTAssertTrue(salida.wasCancelled)
+        let antes = ServidorIA([.error("sin_sesion", http: 401)], paraEn: 1)
+        (salida, tandas) = await trasParar(antes)
+        XCTAssertEqual(tandas, [[1, 2, 3, 4]])
+        XCTAssertTrue(salida.wasCancelled)
+        let renovaciones = await antes.renovaciones
+        XCTAssertEqual(renovaciones, 0, "parada antes, ni se renueva")
+    }
+
+    func testTrasPararNoSeRepiteLaTandaAlAcabarLaEspera() async {
+        // La espera acaba sin enterarse de que se ha parado.
+        let (salida, tandas) = await trasParar(ServidorIA([.error("demasiadas_seguidas", #","reintentar_en":37"#, http: 429)])) { _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        XCTAssertEqual(tandas, [[1, 2, 3, 4]])
+        XCTAssertTrue(salida.wasCancelled)
     }
 
     // MARK: Lo que se manda
@@ -396,10 +444,15 @@ final class IACompartidaTests: XCTestCase {
 private actor Anthropic: AITransport {
     private var turnos: [(Int, String)]
     private(set) var llamadas: [(clave: String, cuerpo: Data)] = []
-    init(_ turnos: [(Int, String)]) { self.turnos = turnos }
+    private let paraEn: Int?
+    init(_ turnos: [(Int, String)], paraEn: Int? = nil) {
+        self.turnos = turnos
+        self.paraEn = paraEn
+    }
 
     func send(key: String, body: Data) async throws -> AIHTTPReply {
         llamadas.append((key, body))
+        if llamadas.count == paraEn { withUnsafeCurrentTask { $0?.cancel() } }
         guard !turnos.isEmpty else { throw URLError(.notConnectedToInternet) }
         let (estado, cuerpo) = turnos.removeFirst()
         return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
@@ -415,6 +468,17 @@ final class IAConClavePropiaTests: XCTestCase {
     private func filas(_ n: Int) -> [CSVImportRow] {
         (1...n).map { CSVImportRow(line: $0, draft: MovementDraft(accountId: UUID(), bookedOn: CalendarDay(iso: "2026-10-17")!, amount: Money(minor: -100),
                                                                   description: "COMERCIO INVENTADO"), issue: nil) }
+    }
+
+    /// Con la propia no se parte ni se repite nada: solo queda la tanda siguiente.
+    func testTrasPararNoSaleOtraTanda() async {
+        for primera in [Anthropic.bien(1), (529, ""), (500, "")] {
+            let anthropic = Anthropic([primera, Anthropic.bien(3)], paraEn: 1), filas = filas(4)
+            let salida = await Task { await OwnAIClient(transport: anthropic).ask(key: "clave-inventada", request: "x", rows: filas, currency: "EUR", maxRows: 2) }.value
+            let llamadas = await anthropic.llamadas.count
+            XCTAssertEqual(llamadas, 1, "\(primera.0)")
+            XCTAssertTrue(salida.wasCancelled)
+        }
     }
 
     func testComprobarUnaClave() async throws {

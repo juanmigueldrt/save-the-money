@@ -404,6 +404,16 @@ final class AIRequestModel {
 
     @ObservationIgnored private var asked: Asked?
 
+    /// Una petición parada cuando lo mirado no traía ningún pago: al volver a pedir lo mismo, eso no se paga otra vez.
+    private struct Paused {
+        var asked: Asked
+        let lines: Set<Int>
+        let source: AIModel.Source
+        let account: UUID?
+    }
+
+    @ObservationIgnored private var paused: Paused?
+
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Cambia con cada petición, archivo o cierre: una respuesta de antes no pisa nada.
     @ObservationIgnored private var turn = 0
@@ -423,13 +433,15 @@ final class AIRequestModel {
 
     /// Pide lo escrito sobre `rows` (las que no se han quitado). `byHand` se mira al llegar la respuesta: lo marcado o quitado
     /// mientras pensaba tampoco entra en ningún pago. `continuing` («Reintentar»): repite lo último que se pidió, pero solo se manda
-    /// lo que quedó sin mirar, y se junta con lo de antes. Si no, se manda todo lo escrito.
+    /// lo que quedó sin mirar, y se junta con lo de antes. Si no, se manda todo lo escrito, salvo lo ya mirado de una igual parada sin pagos.
     /// Nunca hay dos en marcha: la nueva espera a que la anterior, cortada, haya terminado del todo.
     func ask(_ ai: AIModel, with source: AIModel.Source, rows: [CSVImportRow], existing: [RecurringSeries], continuing: Bool = false,
              byHand: @escaping @MainActor () -> Set<Int>) {
         let all = rows.filter { $0.draft != nil }
         guard canAsk(continuing: continuing) else { return }
-        let earlier = continuing && asked?.answer != nil ? asked : nil
+        let lines = Set(all.map(\.line)), account = ai.account
+        let same = paused.flatMap { $0.asked.text == text && $0.lines == lines && $0.source == source && $0.account == account ? $0.asked : nil }
+        let earlier = continuing ? (asked?.answer != nil ? asked : nil) : same
         let valid = all.filter { earlier?.seen.contains($0.line) != true }
         guard let currency = valid.first?.draft?.amount.currency else {
             // Lo que faltaba se ha quitado a mano.
@@ -447,7 +459,8 @@ final class AIRequestModel {
                 await self?.advance(mine, rows: valid.count, batch: batch, of: total)
             }
             guard let self else { return }
-            finish(mine, outcome, source: source, new: earlier == nil ? request : nil) { new, unseen in
+            let kept = self.asked
+            finish(mine, outcome, from: earlier ?? Asked(text: request)) { new, unseen in
                 var asked = earlier ?? Asked(text: request)
                 // Lo quitado de la propuesta entre medias no vuelve.
                 let gone = asked.proposed.subtracting(self.review.proposal?.lines ?? [])
@@ -459,7 +472,10 @@ final class AIRequestModel {
                 asked.answer = answer
                 asked.proposed = self.review.proposal?.lines ?? []
                 self.asked = asked
-                return hasNew || (earlier != nil && self.review.proposal != nil)
+                return hasNew || (continuing && earlier != nil && self.review.proposal != nil)
+            } pause: {
+                self.paused = self.asked.map { Paused(asked: $0, lines: lines, source: source, account: account) }
+                if !continuing { self.asked = kept }
             }
         }
     }
@@ -469,17 +485,17 @@ final class AIRequestModel {
         phase = .thinking(rows: rows, batch: batch, of: total)
     }
 
-    /// `new`: lo que se ha pedido, si no era seguir con lo de antes. `apply` pone la respuesta en la propuesta; falso si ninguna fila
-    /// encaja.
-    private func finish(_ mine: Int, _ outcome: AIOutcome?, source: AIModel.Source, new: String?, apply: (AIAnswer, [Int]) -> Bool) {
+    /// `start`: lo que se ha pedido, con lo que ya estaba mirado. `apply` pone la respuesta en la propuesta; falso si ninguna fila
+    /// encaja. `pause` guarda lo mirado sin que se vea.
+    private func finish(_ mine: Int, _ outcome: AIOutcome?, from start: Asked, apply: (AIAnswer, [Int]) -> Bool, pause: () -> Void) {
         guard mine == turn else { return }
-        // Cortada antes de mirar nada, o una petición nueva con la clave de la persona: todo sigue como antes de pedirlo.
-        // Al seguir con lo que faltaba, lo que ya se ha mirado se queda con las dos.
-        guard let outcome, !(outcome.wasCancelled && ((source == .own && new != nil) || outcome.answer == nil)) else { phase = before; return }
-        if let new { asked = Asked(text: new) }
-        var actions = outcome.problem.map { AINoticeText($0).actions.filter(\.continues) } ?? []
-        // Cortar un reintento no quita con qué seguir.
-        if outcome.wasCancelled, new == nil, case .partial(_, let earlier) = before { actions = earlier }
+        // Cortada antes de mirar nada: todo sigue como antes de pedirlo.
+        guard let outcome, !(outcome.wasCancelled && outcome.answer == nil) else { phase = before; return }
+        asked = start
+        paused = nil
+        // «Reintentar» lo que falta, también si la ha cortado la persona, salvo que haga falta otra clave.
+        var actions = outcome.wasCancelled ? [] : outcome.problem.map { AINoticeText($0).actions.filter(\.continues) } ?? []
+        if actions.isEmpty { actions = [.retry] }
         guard let answer = outcome.answer else {
             // Al seguir con lo que faltaba, la propuesta de antes se queda a la vista y su aviso también.
             if case .partial = before, !isAskingAgain, review.proposal != nil {
@@ -492,18 +508,21 @@ final class AIRequestModel {
         if apply(answer, outcome.unseen) {
             isAskingAgain = false
             phase = outcome.unseen.isEmpty ? .idle : .partial(unseen: outcome.unseen.count, actions: actions)
+        } else if outcome.wasCancelled, !outcome.unseen.isEmpty {
+            pause()
+            phase = before
         } else if !outcome.unseen.isEmpty {
             // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
-            phase = outcome.problem.map(Phase.failed) ?? before
+            phase = .failed(outcome.problem ?? .offline)
         } else {
             phase = answer.understood ? .noMatch : .notUnderstood
         }
     }
 
-    /// «Cancelar»: corta la petición. Con la compartida, lo ya mirado se queda.
+    /// «Cancelar», «Parar» y salir de la pantalla: corta la petición. Lo ya mirado se queda.
     func cancel() { task?.cancel() }
 
-    /// Al importar, deshacer, cambiar de filas o cerrar la pantalla: se corta y lo que llegue ya no cuenta.
+    /// Al importar, deshacer o cambiar de filas: se corta y lo que llegue ya no cuenta.
     func stop() {
         turn += 1
         task?.cancel()
@@ -517,6 +536,7 @@ final class AIRequestModel {
         review = AIReviewState()
         isAskingAgain = false
         asked = nil
+        paused = nil
     }
 
     /// Otro archivo es otra importación: también se olvida «Usar mi clave».
@@ -541,5 +561,6 @@ final class AIRequestModel {
         review.undoAll(&rows)
         phase = .idle
         asked = nil
+        paused = nil
     }
 }

@@ -9,7 +9,7 @@ import SwiftUI
 /// - `STM_IA_GUION`: lo que contesta a cada tanda, separado por «|»: `bien:1,2`, `error:limite_persona`, `http:502`, `espera`
 ///   (no contesta hasta que se corta, y entonces apunta «cortada»). Cuando se acaba, que ninguna fila encaja.
 /// - `STM_IA_APUNTES`: archivo donde apunta, una por línea, cada llamada y las filas que lleva.
-/// - `STM_IA_CLAVE`: hay una clave propia guardada, y elegida la compartida.
+/// - `STM_IA_CLAVE`: hay una clave propia guardada, y elegida la compartida; con `propia`, elegida la propia.
 /// - `STM_IA_DUENO`: quien entra es el dueño.
 enum AIRehearsal {
     static var isActive: Bool { value("GUION") != nil }
@@ -27,7 +27,7 @@ enum AIRehearsal {
     static func prepare(_ ai: AIModel) async {
         guard isActive, value("CLAVE") != nil else { return }
         _ = await ai.saveKey(["clave", "inventada", "k7Qm"].joined(separator: "-"))
-        ai.choose(.shared)
+        if value("CLAVE") != "propia" { ai.choose(.shared) }
     }
 
     /// 160 filas: dos tandas, de 150 y 10. La 1 y la 2 son un pago, y la 151 y la 152 otro.

@@ -177,7 +177,8 @@ struct CSVImportView: View {
         .onChange(of: accountId) { _, _ in result = nil; recompute() }
         .onDisappear {
             loadTask?.cancel()
-            request.stop()
+            // Si solo se ha pasado a otra pestaña, lo ya mirado sigue ahí al volver.
+            request.cancel()
         }
         .task { await session.ai.loadStatus() }
         // Importado, ya no hay nada que perder; cambiar algo después lo quita (`result = nil`).

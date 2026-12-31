@@ -123,7 +123,7 @@ struct AIImportSection: View {
         switch request.phase {
         case .thinking(let count, let batch, let total): thinking(count, batch, total)
         case .partial(let unseen, let actions) where request.review.proposal == nil:
-            // Tras cambiar una clave que falló a mitad, sin que encajara nada todavía.
+            // Con otra clave tras fallar la de antes a mitad, sin que encajara nada todavía.
             stillUnseen(unseen, actions)
         case .idle, .partial:
             if request.text.isEmpty {

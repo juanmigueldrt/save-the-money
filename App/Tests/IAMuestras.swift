@@ -12,6 +12,8 @@ actor ServidorIAFalso: SharedAIService {
     var falloAlCambiar: (any Error)?
     /// Las tandas esperan aquí hasta que se abre.
     var retenida = false
+    /// Retenida, no se entera de que la han cortado.
+    var sorda = false
     private(set) var tandas = 0
     /// De quién es la sesión y, por cada tanda, con cuál ha salido y qué filas lleva.
     var sesion = "ana"
@@ -30,6 +32,7 @@ actor ServidorIAFalso: SharedAIService {
     func pon(panel: SharedAIPanel?) { self.panel = panel }
     func pon(falloAlCambiar: (any Error)?) { self.falloAlCambiar = falloAlCambiar }
     func retiene(_ si: Bool) { retenida = si }
+    func pon(sorda: Bool) { self.sorda = sorda }
     func pon(sesion: String) { self.sesion = sesion }
     func pon(respuestas: [String]) { self.respuestas = respuestas }
 
@@ -52,7 +55,9 @@ actor ServidorIAFalso: SharedAIService {
         let raiz = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
         filas.append((raiz?["filas"] as? [[String: Any]])?.compactMap { $0["fila"] as? Int } ?? [])
         let texto = respuestas.isEmpty ? Self.bien([]) : respuestas.removeFirst()
-        while retenida { try await Task.sleep(for: .milliseconds(5)) }
+        while retenida {
+            if sorda { await Task.detached { try? await Task.sleep(for: .milliseconds(5)) }.value } else { try await Task.sleep(for: .milliseconds(5)) }
+        }
         return AIHTTPReply(status: texto.contains("\"error\"") ? 400 : 200, body: Data(texto.utf8))
     }
 
@@ -94,13 +99,15 @@ actor AnthropicFalso: AITransport {
     var cuerpo = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"{\"entendida\":true,\"filas\":[]}"}]}"#
     /// Las llamadas esperan aquí hasta que se abre.
     var retenida = false
-    /// Comprobar una clave contesta aunque esté retenida.
-    var soloFilas = false
+    /// Solo espera la llamada con este número.
+    var soloLa: Int?
     private(set) var llamadas = 0
+    /// Las filas de cada llamada que lleva alguna: la que comprueba la clave no lleva.
+    private(set) var filas: [[Int]] = []
 
-    func retiene(_ si: Bool, soloFilas: Bool = false) {
+    func retiene(_ si: Bool, soloLa: Int? = nil) {
         retenida = si
-        self.soloFilas = soloFilas
+        self.soloLa = soloLa
     }
     func pon(estado: Int, cuerpo: String = "{}") {
         self.estado = estado
@@ -109,8 +116,9 @@ actor AnthropicFalso: AITransport {
 
     func send(key: String, body: Data) async throws -> AIHTTPReply {
         llamadas += 1
-        let llevaFilas = String(bytes: body, encoding: .utf8)?.contains("fila") == true
-        while retenida, llevaFilas || !soloFilas { try await Task.sleep(for: .milliseconds(5)) }
+        let numero = llamadas, lleva = (String(bytes: body, encoding: .utf8) ?? "").matches(of: /\\?"fila\\?":\s*(\d+)/).compactMap { Int($0.1) }
+        if !lleva.isEmpty { filas.append(lleva) }
+        while retenida, soloLa == nil || soloLa == numero { try await Task.sleep(for: .milliseconds(5)) }
         return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
     }
 }

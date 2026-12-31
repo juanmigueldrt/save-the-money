@@ -306,7 +306,7 @@ final class IAReglasTests: IACaso {
         for (clave, tandas) in [("otra-clave-inventada", 1), ("otra-clave-inventada", 3)] {
             // La segunda vuelta guarda la misma («Volver a comprobar»): no hay nada que cortar.
             let peticion = AIRequestModel(), antes = await anthropic.llamadas
-            await anthropic.retiene(true, soloFilas: true)
+            await anthropic.retiene(true, soloLa: antes + 1)
             pide(peticion, ia, .own, filas: largo)
             await espera { await anthropic.llamadas == antes + 1 }
             let guardada = await ia.saveKey(clave)
@@ -315,6 +315,184 @@ final class IAReglasTests: IACaso {
             await espera { !peticion.isThinking }
             let llamadas = await anthropic.llamadas
             XCTAssertEqual(llamadas - antes - 1, tandas, "sin contar la que comprueba la clave")
+        }
+    }
+
+    /// Con las dos claves: lo mirado se queda, y «Reintentar» manda solo lo que falta.
+    func testCancelarAMitadConservaLoMiradoConLasDosClaves() async {
+        llaves = MemoryAIKeyStore(IAMuestras.clave(ana, permiso: true))
+        let texto = #"{\"entendida\":true,\"filas\":[{\"fila\":1,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}]}"#
+        await anthropic.pon(estado: 200, cuerpo: #"{"stop_reason":"end_turn","content":[{"type":"text","text":"\#(texto)"}]}"#)
+        for clave in [AIModel.Source.shared, .own] {
+            let caso = "\(clave)"
+            let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]),
+                                                                                      ServidorIAFalso.error("demasiadas_seguidas", #","reintentar_en":40"#)])
+            let ia = modelo(servidor, sleep: { try await Task.sleep(for: .seconds($0)) }), peticion = AIRequestModel()
+            await abre(ia, ana)
+            await anthropic.retiene(true, soloLa: 2)
+            pide(peticion, ia, clave, filas: largo)
+            await espera(caso) {
+                let suyas = clave == .own ? await self.anthropic.filas.count : await servidor.tandas
+                return suyas == 2
+            }
+            peticion.cancel()
+            await espera(caso) { !peticion.isThinking }
+            XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [.retry]), caso)
+            XCTAssertEqual(peticion.review.proposal?.lines, [1], caso)
+            await anthropic.retiene(false)
+            pide(peticion, ia, clave, filas: largo, sigue: true)
+            await espera(caso) { !peticion.isThinking }
+            let filas = clave == .own ? await anthropic.filas.map { "\($0.first ?? 0)-\($0.last ?? 0)" } : await rangos(servidor)
+            XCTAssertEqual(filas, ["1-150", "151-300", "151-300", "301-320"], caso)
+            XCTAssertEqual(peticion.review.proposal?.lines, [1], caso)
+        }
+    }
+
+    /// Lo mirado no trae ningún pago: se vuelve a lo escrito, y al pedir lo mismo no se paga otra vez.
+    private func paradaSinPagos(_ clave: AIModel.Source) async -> (ServidorIAFalso, AIModel, AIRequestModel) {
+        llaves = MemoryAIKeyStore(IAMuestras.clave(ana, permiso: true))
+        anthropic = AnthropicFalso()
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([]),
+                                                                                  ServidorIAFalso.error("demasiadas_seguidas", #","reintentar_en":40"#)])
+        let ia = modelo(servidor, sleep: { try await Task.sleep(for: .seconds($0)) }), peticion = AIRequestModel()
+        await abre(ia, ana)
+        await anthropic.retiene(true, soloLa: 2)
+        pide(peticion, ia, clave, filas: largo)
+        await espera { await self.mandadas(clave, servidor).count == 2 }
+        peticion.cancel()
+        await espera { !peticion.isThinking }
+        await anthropic.retiene(false)
+        XCTAssertEqual(peticion.phase, .idle)
+        XCTAssertEqual(peticion.text, "Marca mis suscripciones")
+        return (servidor, ia, peticion)
+    }
+
+    private func mandadas(_ clave: AIModel.Source, _ servidor: ServidorIAFalso) async -> [String] {
+        clave == .own ? await anthropic.filas.map { "\($0.first ?? 0)-\($0.last ?? 0)" } : await rangos(servidor)
+    }
+
+    func testParadaSinNingunPagoNoVuelveAPagarLoMirado() async {
+        for clave in [AIModel.Source.shared, .own] {
+            let (servidor, ia, peticion) = await paradaSinPagos(clave)
+            pide(peticion, ia, clave, filas: largo)
+            await espera { !peticion.isThinking }
+            var filas = await mandadas(clave, servidor)
+            XCTAssertEqual(filas, ["1-150", "151-300", "151-300", "301-320"], "\(clave)")
+            XCTAssertEqual(peticion.phase, .noMatch, "\(clave)")
+            // Acabada, pedir lo mismo lo manda todo.
+            pide(peticion, ia, clave, filas: largo)
+            await espera { !peticion.isThinking }
+            filas = await mandadas(clave, servidor)
+            XCTAssertEqual(filas.dropFirst(4), ["1-150", "151-300", "301-320"], "\(clave)")
+        }
+    }
+
+    func testLoMiradoDeUnaParadaNoValeSiCambiaAlgo() async {
+        var revision = CSVRowReview()
+        let todo = ["1-150", "151-300", "301-320"]
+        for cambio in ["texto", "filas", "deshacer", "archivo", "columnas", "clave", "cuenta"] {
+            let (servidor, ia, peticion) = await paradaSinPagos(.shared)
+            var filas = largo, clave = AIModel.Source.shared, esperadas = todo
+            switch cambio {
+            case "filas": (filas, esperadas) = (Array(largo.dropLast()), ["1-150", "151-300", "301-319"])
+            case "deshacer": peticion.undoAll(&revision)
+            case "archivo": peticion.newFile()
+            case "columnas": peticion.otherRows()
+            case "clave": clave = .own
+            case "cuenta":
+                ia.signOut()
+                await abre(ia, luis)
+            default: break
+            }
+            ia.setPermission(true, for: clave)
+            peticion.text = cambio == "texto" ? "Busca los impuestos" : "Marca mis suscripciones"
+            peticion.ask(ia, with: clave, rows: filas, existing: [], byHand: { [] })
+            await espera(cambio) { !peticion.isThinking }
+            let salen = await mandadas(clave, servidor)
+            XCTAssertEqual(Array(salen.suffix(3)), esperadas, cambio)
+            XCTAssertEqual(salen.count, clave == .own ? 3 : 5, cambio)
+        }
+    }
+
+    /// Una petición nueva parada sin pagos no toca la propuesta de antes, ni con qué seguir en ella.
+    func testUnaParadaSinPagosNoTocaLaPropuestaDeAntes() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), ServidorIAFalso.error("ia_no_disponible"),
+                                                                                  ServidorIAFalso.bien([]), ServidorIAFalso.error("demasiadas_seguidas")])
+        let ia = modelo(servidor, sleep: { try await Task.sleep(for: .seconds($0)) }), peticion = AIRequestModel()
+        await abre(ia, ana)
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        // «Pedir otra cosa» con el mismo texto lo manda todo.
+        peticion.isAskingAgain = true
+        pide(peticion, ia, filas: largo)
+        await espera { await servidor.tandas == 4 }
+        peticion.cancel()
+        await espera { !peticion.isThinking }
+        XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [.retry]))
+        XCTAssertEqual(peticion.review.proposal?.lines, [1])
+        await servidor.pon(respuestas: [ServidorIAFalso.bien([151])])
+        pide(peticion, ia, filas: largo, sigue: true)
+        await espera { !peticion.isThinking }
+        let filas = await rangos(servidor)
+        XCTAssertEqual(filas, ["1-150", "151-300", "1-150", "151-300", "151-300", "301-320"])
+        XCTAssertEqual(peticion.review.proposal?.lines, [1, 151])
+    }
+
+    /// Enviar, parar, otra, parar y otra, con la primera aún en vuelo: la tercera espera, aunque la segunda se parara esperando.
+    func testLaTerceraNoSaleMientrasLaPrimeraSigaEnVuelo() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1, 2, 3]), ServidorIAFalso.bien([6])])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        await servidor.pon(sorda: true)
+        await servidor.retiene(true)
+        pide(peticion, ia)
+        await espera { await servidor.tandas == 1 }
+        // Con «Parar» sigue pensando hasta que se suelta: no deja pedir otra. Con las demás acciones, sí.
+        peticion.cancel()
+        XCTAssertFalse(peticion.canAsk(continuing: true))
+        for _ in 1...2 {
+            peticion.stop()
+            pide(peticion, ia)
+            try? await Task.sleep(for: .milliseconds(100))
+            let tandas = await servidor.tandas
+            XCTAssertEqual(tandas, 1)
+        }
+        await servidor.retiene(false)
+        await espera { !peticion.isThinking }
+        let tandas = await servidor.tandas
+        XCTAssertEqual(tandas, 2, "la segunda no llega a salir")
+        XCTAssertEqual(peticion.review.proposal?.lines, [6])
+    }
+
+    func testUnaPeticionNuevaEsperaAQueLaCortadaSeSuelte() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1, 2, 3]), ServidorIAFalso.bien([6])])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        await servidor.pon(sorda: true)
+        await servidor.retiene(true)
+        pide(peticion, ia)
+        await espera { await servidor.tandas == 1 }
+        var revision = CSVRowReview()
+        peticion.undoAll(&revision)
+        pide(peticion, ia)
+        try? await Task.sleep(for: .milliseconds(200))
+        let tandas = await servidor.tandas
+        XCTAssertEqual(tandas, 1, "dos en marcha")
+        XCTAssertTrue(peticion.isThinking)
+        await servidor.retiene(false)
+        await espera { !peticion.isThinking }
+        XCTAssertEqual(peticion.review.proposal?.lines, [6], "lo que llega tarde no cuenta")
+    }
+
+    func testConPropuestaAMediasSoloFaltaReintentarSiHaceFaltaOtraClave() async {
+        for (codigo, accion) in [("ia_rechaza", AINoticeText.Action.retry), ("respuesta_ilegible", .retry), ("ia_no_disponible", .retry), ("sin_sesion", .retry),
+                                 ("limite_persona", .useOwnKey), ("limite_total", .useOwnKey), ("ia_desactivada", .useOwnKey), ("sin_autorizar", .putKey)] {
+            let respuestas = [ServidorIAFalso.bien([1])] + Array(repeating: ServidorIAFalso.error(codigo), count: 2)
+            let ia = modelo(ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: respuestas)), peticion = AIRequestModel()
+            await abre(ia, ana)
+            pide(peticion, ia, filas: largo)
+            await espera(codigo) { !peticion.isThinking }
+            XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [accion]), codigo)
         }
     }
 

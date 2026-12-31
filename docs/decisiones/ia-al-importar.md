@@ -80,14 +80,17 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
-Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Reintentar» si la IA no responde, o «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
+Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación, y «Reintentar» en los demás casos. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
 
-En iPhone y Mac, además (en Android está pendiente de mirar):
+Además, con las dos claves:
 
+- Cancelar o parar corta en el acto: no sale ninguna tanda más. Lo ya mirado se conserva como propuesta a medias, con «Reintentar» para lo que falta. Si no trae ningún pago, o no se ha mirado nada, se vuelve a lo escrito; al volver a pedir el mismo texto sobre las mismas filas y con la misma clave, lo ya mirado no se manda otra vez. «Pedir otra cosa» desde una propuesta sí lo manda todo.
+- Nunca hay dos peticiones en marcha para la misma importación: la nueva espera a que la cortada se suelte.
 - «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa.
-- Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso, sesión), se dice lo segundo, con su botón.
+- Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso), se dice lo segundo, con su botón.
 - Poner la clave desde el aviso no lo borra: su botón pasa a «Usar mi clave» y manda solo lo que falta.
-- «Deshacer todo», importar, cambiar de archivo, de columnas o de cuenta y salir de la pantalla cortan lo que se esté pidiendo. Cambiar o quitar la clave propia, o quitar su permiso, corta lo que se pide con ella.
+- «Deshacer todo», importar y cambiar de archivo, de columnas o de cuenta cortan lo que se esté pidiendo, y lo que llegue tarde no cuenta. «Deshacer todo» descarta también lo ya mirado.
+- Salir de la pantalla corta como cancelar. Cambiar o quitar la clave propia, o quitar su permiso, corta lo que se pide con ella.
 
 ### Errores
 
