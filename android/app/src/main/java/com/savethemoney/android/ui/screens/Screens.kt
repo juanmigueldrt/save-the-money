@@ -63,6 +63,7 @@ fun ScreenFor(route: Route, nav: Nav) {
         is Route.Comprar -> Pantalla67(nav, route.holdingId)
         Route.ClaveIa -> Pantalla68(nav)
         Route.Colores -> Pantalla69(nav)
+        Route.QuienPuedeUsarIa -> Pantalla70(nav)
         is Route.FormPlan -> Pantalla42(nav, route.planId)
         // Fuera del diseño: calendario de pagos.
         Route.Pagos -> Pantalla43(nav)

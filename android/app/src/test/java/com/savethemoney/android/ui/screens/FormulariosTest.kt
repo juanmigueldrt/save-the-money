@@ -31,7 +31,7 @@ class FormulariosTest {
         "HojaPrecio" to setOf("eligeFecha"),
         "DialogoEscribir" to emptySet(),
         "Pantalla66" to setOf("confirmar"),
-        "Pantalla32" to setOf("selector", "tocada", "pagoAbierto", "preguntaPermiso"),
+        "Pantalla32" to setOf("selector", "tocada", "pagoAbierto", "preguntaPermiso", "loQueFaltaAlEnviar"),
         "Pantalla35" to setOf("eligeFecha"),
         "Pantalla38" to setOf("eligeFecha"),
         "Pantalla39" to setOf("encima"),
@@ -47,6 +47,8 @@ class FormulariosTest {
         "Pantalla56" to setOf("eligeFecha"),
         "Pantalla62" to emptySet(),
         "Pantalla67" to setOf("idCompra", "eligeCuenta", "eligeFecha"),
+        "HojaDarAcceso" to setOf("errorUsuario", "errorLimite", "errorGeneral", "enviando"),
+        "HojaPersona" to setOf("errorLimite", "errorGeneral", "enviando"),
     )
 
     /** Se escribe, pero no hay nada que guardar. */
@@ -93,7 +95,7 @@ class FormulariosTest {
     }
 
     /** Los propios campos: lo que recuerdan es si tienen el foco. */
-    private val piezas = setOf("CampoNombre", "CampoImporte", "FilaEscribir", "FilledField", "OutlinedField", "FieldText", "SuffixField")
+    private val piezas = setOf("CampoNombre", "CampoImporte", "FilaEscribir", "FilledField", "OutlinedField", "FieldText", "SuffixField", "CampoPanel")
 
     @Test
     fun cadaFormularioMiraTodosSusCampos() = funciones.filter { it.cambios.isNotEmpty() }.forEach { f ->

@@ -48,7 +48,7 @@ class Session(
     private val olvidaHogar: (String) -> Unit = {},
     /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
-    /** La clave de Anthropic de este dispositivo. Se borra al salir de la cuenta en él. */
+    /** La IA: la clave de Anthropic de este dispositivo y la compartida del servidor. Se borra al salir de la cuenta en él. */
     val ia: IaModel = IaModel.enMemoria(),
     /** Lo que el móvil recuerda de la pareja de colores de cada cuenta. */
     almacenColores: AlmacenColores = AlmacenColoresEnMemoria(),
@@ -248,11 +248,21 @@ class Session(
             State.SignedOut -> colores.alSalir()
             else -> {}
         }
+        // Lo que la IA guarda de cada cuenta (permiso, clave elegida) va con su id: otra cuenta no lo hereda.
+        when (next) {
+            is State.Ready -> ia.cuenta = next.profile.id
+            is State.NeedsHousehold -> ia.cuenta = next.profile.id
+            State.SignedOut -> ia.cuenta = null
+            else -> {}
+        }
     }
 
     suspend fun signIn(username: String, password: String) {
         val usuario = Username.parse(username, forSignIn = true).getOrThrow()
         turno.withLock {
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
             backend.signIn(usuario, password)
             cuenta++
             // La cuenta que llegue no es la de la sesión con que se abrió la app.
@@ -265,6 +275,9 @@ class Session(
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
         val usuario = Username.parse(form.username).getOrThrow()
         turno.withLock {
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
             backend.signUp(usuario, form.password, form.trimmedDisplayName)
             cuenta++
             // La cuenta que llegue no es la de la sesión con que se abrió la app.
@@ -425,17 +438,20 @@ class Session(
 
     /**
      * Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la
-     * app sin sesión. Si el servidor ha [rechazada] la sesión, sus avisos y preferencias se guardan apagados por si vuelve.
+     * app sin sesión. Si el servidor ha [rechazada] la sesión, sus avisos y preferencias se guardan apagados, y la clave y lo
+     * de la IA se quedan atados a su cuenta: al volver la misma persona los tiene y otra no los ve (ORC-550 y ORC-555).
      */
     private fun salirEnEsteDispositivo(rechazada: Boolean = false) {
         cuenta++
         if (rechazada) {
+            // Sin vaciar los pendientes: al volver la misma cuenta, los de tarjetas, préstamos e inversiones siguen ahí.
             alRechazarse()
+            ia.cuenta = null
         } else {
             notifier.replaceReminders(emptyList())
             avisosDeCuenta.borra()
+            ia.borra()
         }
-        ia.borra()
         borrarLocal()
         finance = null
         households = emptyList()

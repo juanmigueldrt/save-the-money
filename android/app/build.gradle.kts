@@ -139,4 +139,8 @@ dependencies {
 }
 
 // Los vectores compartidos con iOS viven fuera del módulo: sin esto, cambiar uno no vuelve a lanzar las pruebas.
-tasks.withType<Test>().configureEach { inputs.dir(rootProject.file("../testdata/vectors")) }
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("../testdata/vectors"))
+    // En el CI no hay informe que abrir: que se vea qué esperaba la prueba que falla.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

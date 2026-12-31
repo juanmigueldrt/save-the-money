@@ -13,11 +13,13 @@ Estado a 22-12-2026. Rutas genéricas a propósito: el repositorio es público.
 | pre-commit | Instalado. Falta `pre-commit install` en cada clon |
 | Docker | **No instalado** |
 | Swift 6.0.3 | Instalado en `~/.local/opt/swift-6.0.3`, sólo para el usuario y fuera del `PATH`. La misma versión que la imagen de CI |
+| Deno 2.9.10 | Instalado en `~/.local/deno-dl`, sólo para el usuario y fuera del `PATH`. La misma versión que CI. Para la función `ia-importar` |
 
 ### Se puede hacer
 
 - Editar todo el código, las migraciones y los documentos.
 - Pasar gitleaks.
+- Pasar las pruebas de la función `ia-importar` con Deno (sin la de integración, que necesita el Supabase local).
 - Pasar las pruebas de STMCore con `tools/test-stmcore-linux.sh`. `STMData`, `STMUI` y la app necesitan un Mac.
 - Compilar Android y ejecutar sus pruebas, Lint y ktlint. Con recursos compartidos, espera tu turno para Gradle y no arranques más de un emulador.
 

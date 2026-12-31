@@ -70,7 +70,7 @@ class RevisionIaTest {
     private fun esComprobacion(cuerpo: String) = cuerpo.contains("\"max_tokens\":1,")
 
     private fun modelo(transporte: TransporteIa = TransporteIa { _, c -> if (esComprobacion(c)) RespuestaHttp(200, "{}") else propone(c) }) =
-        IaModel(ClaveIa(AlmacenEnMemoria()) { aes }, transporte) { dia }
+        IaModel(ClaveIa(AlmacenEnMemoria()) { aes }, transporte) { dia }.apply { cuenta = "cuenta-a" }
 
     private suspend fun conPropuesta(): PeticionIa {
         val ia = modelo()

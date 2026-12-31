@@ -34,6 +34,7 @@ import com.savethemoney.android.data.AppTheme
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.MovementsCsv
+import com.savethemoney.android.data.Via
 import com.savethemoney.android.ui.Action
 import com.savethemoney.android.ui.FilaBloqueo
 import com.savethemoney.android.ui.FinanceModel
@@ -103,11 +104,14 @@ fun Pantalla49(nav: Nav) {
             val categorias = Seccion(Iconos.tag, stringResource(R.string.categorias_categorias), stringResource(R.string.mas_categorias_detalle, gastos, ingresos), Route.Categorias)
             val datos = Seccion(Iconos.fileText, stringResource(R.string.mas_datos), stringResource(R.string.mas_datos_detalle), Route.Datos)
             val anteriores = session.removedHouseholds
+            // Ajustes › IA (ORC-550): sustituye a «Tu clave de Anthropic», que estaba en Más.
+            LaunchedEffect(session.ia) { session.ia.cargaEstado() }
+            val ia = Seccion(Iconos.sparkles, stringResource(R.string.ia_titulo), stringResource(resumenIa(session.ia.via)), Route.ClaveIa)
             if (anteriores.isEmpty()) {
-                Secciones(nav, categorias, datos)
+                Secciones(nav, categorias, datos, ia)
             } else {
                 val cuantos = pluralStringResource(R.plurals.hogares_anteriores_disponibles, anteriores.size, anteriores.size)
-                Secciones(nav, categorias, datos, Seccion(Iconos.house, stringResource(R.string.hogares_anteriores_hogares_anteriores), cuantos, Route.HogaresAnteriores))
+                Secciones(nav, categorias, datos, Seccion(Iconos.house, stringResource(R.string.hogares_anteriores_hogares_anteriores), cuantos, Route.HogaresAnteriores), ia)
             }
             session.profile?.let { yo ->
                 StmCard {
@@ -131,6 +135,13 @@ fun Pantalla49(nav: Nav) {
             )
         }
     }
+}
+
+/** Lo que dice la fila «IA» de Ajustes. Sin acceso no hay ninguna pista de la compartida; si no se sabe, tampoco «pon tu clave». */
+internal fun resumenIa(via: Via): Int = when (via) {
+    Via.Propia, Via.Compartida, Via.Retirada -> R.string.ia_lista_para_usar
+    Via.PonerClave -> R.string.ia_para_usarla_pon_tu_clave
+    Via.NoSeSabe -> R.string.ia_para_usar
 }
 
 /** Fila en rojo que lleva a algo que no se puede deshacer. */
