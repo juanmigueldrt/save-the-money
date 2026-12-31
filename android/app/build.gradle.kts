@@ -49,6 +49,8 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${local("supabase.anonKey")}\"")
         // Logos de comercios: clave PUBLICABLE de logo.dev (pk_…) en local.properties como logodev.token. Opcional.
         buildConfigField("String", "LOGO_DEV_TOKEN", "\"${local("logodev.token")}\"")
+        // Pruebas instrumentadas (src/androidTest): CI solo las compila; se ejecutan en un emulador con connectedDebugAndroidTest.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -128,6 +130,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.6.2")
     implementation("androidx.camera:camera-view:1.6.2")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 // Los vectores compartidos con iOS viven fuera del módulo: sin esto, cambiar uno no vuelve a lanzar las pruebas.

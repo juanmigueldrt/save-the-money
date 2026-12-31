@@ -8,11 +8,13 @@ import com.savethemoney.android.data.AppTheme
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.ChangePasswordForm
 import com.savethemoney.android.data.Backend
+import com.savethemoney.android.data.BudgetAlert
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.NoNotifier
 import com.savethemoney.android.data.Notifier
+import com.savethemoney.android.data.PlannedReminder
 import com.savethemoney.android.data.Profile
 import com.savethemoney.android.data.RemovedHousehold
 import com.savethemoney.android.data.SignUpForm
@@ -168,6 +170,9 @@ class Session(
         val next = try {
             usuario = backend.currentUserId()
             if (usuario == null) {
+                // Supabase borra la sesión guardada cuando rechaza el refresco: no se sabe si fue un rechazo o se salió. Lo
+                // decide lo que se apuntó aquí: si la cuenta que tenía la sesión no llegó a salir, es un rechazo (ORC-555).
+                rechazada = avisosDeCuenta.teniaSesion
                 State.SignedOut
             } else {
                 isOpening = true
@@ -220,7 +225,7 @@ class Session(
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
             if (finance?.household?.id != next.household.id || finance?.household?.monthStartDay != next.household.monthStartDay) {
-                val model = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id))
+                val model = FinanceModel(next.household, financeService, today, avisosDe(quien), panelAbierto(next.profile.id, next.household.id))
                 if (state == State.Loading) opening = model
                 model.load()
                 if (cuenta != quien) return
@@ -247,11 +252,11 @@ class Session(
 
     suspend fun signIn(username: String, password: String) {
         val usuario = Username.parse(username, forSignIn = true).getOrThrow()
-        // La cuenta que llegue no es la de la sesión con que se abrió la app.
-        alArrancar = false
         turno.withLock {
             backend.signIn(usuario, password)
             cuenta++
+            // La cuenta que llegue no es la de la sesión con que se abrió la app.
+            alArrancar = false
         }
         refresh()
     }
@@ -259,11 +264,11 @@ class Session(
     suspend fun signUp(form: SignUpForm) {
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
         val usuario = Username.parse(form.username).getOrThrow()
-        // La cuenta que llegue no es la de la sesión con que se abrió la app.
-        alArrancar = false
         turno.withLock {
             backend.signUp(usuario, form.password, form.trimmedDisplayName)
             cuenta++
+            // La cuenta que llegue no es la de la sesión con que se abrió la app.
+            alArrancar = false
         }
         refresh()
     }
@@ -350,6 +355,8 @@ class Session(
                 if (cuenta != quien) return@withLock
                 // Lo pedido antes ha fallado mientras se esperaba; después de salir ya no habría dónde decirlo.
                 val pendiente = accountError?.takeIf { yaDicho == null }?.let { "No se ha hecho el último cambio que pediste en tu cuenta. $it" }
+                // Antes de cerrarla: si la app muere sin sesión y sin haber borrado, al volver se sabe que se salió.
+                avisosDeCuenta.vaASalir()
                 val fallo = try {
                     backend.signOut()
                     null
@@ -397,6 +404,7 @@ class Session(
             true
         }
         if (existe) return false
+        avisosDeCuenta.vaASalir()
         try {
             backend.signOut()
         } catch (e: CancellationException) {
@@ -437,6 +445,24 @@ class Session(
         state = State.SignedOut
     }
 
+    /**
+     * Los avisos de unas finanzas de la cuenta [quien]. Lo que programe una carga que acaba después de salir o de entrar otra
+     * cuenta no se guarda: ya no es de quien tiene la sesión (ORC-555).
+     */
+    private fun avisosDe(quien: Int): Notifier = object : Notifier by notifier {
+        override fun replaceReminders(reminders: List<PlannedReminder>, prefix: String) {
+            if (cuenta == quien) notifier.replaceReminders(reminders, prefix)
+        }
+
+        override fun hideAmounts() {
+            if (cuenta == quien) notifier.hideAmounts()
+        }
+
+        override fun budgetAlerts(alerts: List<BudgetAlert>) {
+            if (cuenta == quien) notifier.budgetAlerts(alerts)
+        }
+    }
+
     /** El servidor rechaza la sesión: nada de esa cuenta sale ni queda a mano de quien entre después. */
     private fun alRechazarse() {
         alArrancar = false
@@ -475,7 +501,7 @@ class Session(
         households = households.map { if (it.id == updated.id) updated else it }
         val s = state
         if (s is State.Ready && s.household.id == updated.id) {
-            val nuevo = FinanceModel(updated, financeService, today, notifier, panelAbierto(s.profile.id, updated.id)).also { it.load() }
+            val nuevo = FinanceModel(updated, financeService, today, avisosDe(cuenta), panelAbierto(s.profile.id, updated.id)).also { it.load() }
             // Si mientras cargaba se abrió otro hogar, no se pisa.
             val ahora = state
             if (ahora is State.Ready && ahora.household.id == updated.id) {

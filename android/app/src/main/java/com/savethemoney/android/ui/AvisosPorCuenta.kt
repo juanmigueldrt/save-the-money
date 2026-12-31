@@ -75,6 +75,17 @@ class AvisosPorCuenta(private val movil: AvisosDelMovil) {
         movil.apaga()
     }
 
+    /**
+     * Había una cuenta con sesión que no ha salido: si ahora no hay sesión, es que el servidor la rechazó (Supabase la borra
+     * al rechazar el refresco). Sin dueño (nadie, o de antes de ORC-555) o a mitad de salir, no.
+     */
+    val teniaSesion: Boolean get() = movil.dueno != null && !movil.borrando
+
+    /** Se va a cerrar la sesión o a olvidar la cuenta: desde aquí, si la app muere, lo de esa cuenta se borra al volver. */
+    fun vaASalir() {
+        movil.borrando = true
+    }
+
     /** Al cerrar sesión o borrar la cuenta: no queda nada. */
     fun borra() {
         movil.borrando = true

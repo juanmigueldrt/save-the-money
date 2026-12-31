@@ -21,7 +21,7 @@ El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (
 | `Packages/STMCore` | Pruebas de STMCore; si la regla es compartida, vector y pruebas de Android |
 | `Packages/STMData` | Pruebas de STMData; con Supabase local, los scripts de `supabase/tests/api/` |
 | `App/`, `Packages/STMUI` o `project.yml` | Pruebas en un iPhone simulado y en Mac; si cambia lo que se ve, míralo en los dos ([design.md](design.md#revisar-una-pantalla)). Si es `STMUI`, también sus pruebas |
-| `android/` | Pruebas unitarias, Lint y ktlint |
+| `android/` | Pruebas unitarias, Lint y ktlint. Si cambian los avisos o el arranque, las instrumentadas en un emulador (`./gradlew connectedDebugAndroidTest`); CI solo las compila |
 | `supabase/` | `supabase test db` y los scripts de la API |
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |
 | Cualquiera | gitleaks sobre el historial y sobre los archivos |
@@ -37,7 +37,7 @@ Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando 
 
 ## Lo que no hay
 
-- Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo.
+- Pruebas de interfaz de extremo a extremo. Las instrumentadas de Android (`android/app/src/androidTest`) solo prueban los avisos en el móvil y no se ejecutan en CI.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
 - Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 

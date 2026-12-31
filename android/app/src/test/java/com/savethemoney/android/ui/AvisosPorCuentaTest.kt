@@ -115,17 +115,24 @@ class AvisosPorCuentaTest {
         fun reinicia() = alarmas.clear()
     }
 
-    /** El servidor rechaza la sesión mientras [rechaza]; sin red mientras [sinRed]. */
+    /**
+     * Como SupabaseBackend. Al rechazar el refresco ([rechaza]), supabase-kt borra la sesión guardada: currentUserId() da
+     * nulo y avisa por sessionEnded. Sin red ([sinRed]), usuarioConSesion() lanza Network sin perder la sesión. Con
+     * [rechazaConsultas], el servidor rechaza las consultas (PGRST301) con la sesión aún guardada.
+     */
     private class Servidor(val memory: InMemoryBackend) : Backend by memory {
-        var rechaza = false
+        var rechazaConsultas = false
         var sinRed = false
-        val perdida = MutableSharedFlow<Unit>()
+        val perdida = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         override val sessionEnded get() = perdida
-        override suspend fun myProfile() = when {
-            sinRed -> throw AppError.Network
-            rechaza -> throw AppError.NotSignedIn
-            else -> memory.myProfile()
+
+        suspend fun rechaza() {
+            memory.signOut()
+            perdida.tryEmit(Unit)
         }
+
+        override suspend fun currentUserId() = if (sinRed) throw AppError.Network else memory.currentUserId()
+        override suspend fun myProfile() = if (rechazaConsultas) throw AppError.NotSignedIn else memory.myProfile()
     }
 
     private val clave = "secreto123"
@@ -187,12 +194,28 @@ class AvisosPorCuentaTest {
     @Test
     fun rechazadaAlArrancarApagaLosAvisosYNoVuelvenAlReiniciar() = runBlocking {
         val mundo = anaConAvisos()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         val session = mundo.abre()
         session.start()
 
         assertEquals(Session.State.SignedOut, session.state)
         mundo.movil.apagado()
+        assertTrue("se guardan apagados, no se borran", mundo.movil.dormidos && mundo.movil.hayDatos)
+        mundo.movil.noVuelve()
+        assertEquals(1, mundo.exportadosBorrados)
+    }
+
+    /** El servidor rechaza una consulta (PGRST301) con la sesión aún guardada: lo mismo. */
+    @Test
+    fun rechazadaEnUnaConsultaAlArrancarTambienLosApaga() = runBlocking {
+        val mundo = anaConAvisos()
+        mundo.servidor.rechazaConsultas = true
+        val session = mundo.abre()
+        session.start()
+
+        assertEquals(Session.State.SignedOut, session.state)
+        mundo.movil.apagado()
+        assertTrue(mundo.movil.dormidos && mundo.movil.hayDatos)
         mundo.movil.noVuelve()
         assertEquals(1, mundo.exportadosBorrados)
     }
@@ -206,31 +229,40 @@ class AvisosPorCuentaTest {
         assertTrue(session.state is Session.State.Offline)
 
         mundo.servidor.sinRed = false
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         session.start()
 
         assertEquals(Session.State.SignedOut, session.state)
         mundo.movil.apagado()
+        assertTrue(mundo.movil.dormidos && mundo.movil.hayDatos)
         mundo.movil.noVuelve()
         assertEquals(1, mundo.exportadosBorrados)
     }
 
+    /** Por watchSession se apagan y se guardan, como por los otros caminos: si vuelve Ana, los recupera. */
     @Test
-    fun rechazadaConLaAppAbiertaApagaLosAvisos() = runBlocking {
+    fun rechazadaConLaAppAbiertaLosGuardaApagadosParaLaMisma() = runBlocking {
         val mundo = anaConAvisos()
+        val ana = mundo.servidor.memory.currentUserId()
         val session = mundo.abre()
         session.start()
         val vigilancia = launch { session.watchSession() }
         yield()
-        mundo.servidor.rechaza = true
-        mundo.servidor.perdida.emit(Unit)
+        mundo.servidor.rechaza()
         yield()
         vigilancia.cancel()
 
         assertEquals(Session.State.SignedOut, session.state)
         mundo.movil.apagado()
+        assertTrue("se guardan apagados, no se borran", mundo.movil.dormidos && mundo.movil.hayDatos)
         mundo.movil.noVuelve()
-        assertTrue(mundo.exportadosBorrados >= 1)
+        assertEquals(1, mundo.exportadosBorrados)
+
+        session.signIn("ana", clave)
+        assertEquals(ana, mundo.movil.dueno)
+        assertEquals(HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false), mundo.movil.habits)
+        assertTrue(mundo.movil.alarmas.any { it.startsWith("stm.habit.log.") })
+        assertEquals(setOf("stm.budget.comida.80"), mundo.movil.enviados)
     }
 
     // 2. Si entra otra cuenta, también nueva, no hereda nada.
@@ -247,10 +279,9 @@ class AvisosPorCuentaTest {
     @Test
     fun otraCuentaTrasElRechazoNoHeredaNada() = runBlocking {
         val mundo = anaConAvisos()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         val session = mundo.abre()
         session.start()
-        mundo.servidor.rechaza = false
 
         session.signIn("bea", clave)
 
@@ -261,10 +292,9 @@ class AvisosPorCuentaTest {
     @Test
     fun cuentaNuevaTrasElRechazoNoHeredaNada() = runBlocking {
         val mundo = anaConAvisos()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         val session = mundo.abre()
         session.start()
-        mundo.servidor.rechaza = false
 
         session.signUp(SignUpForm(username = "carla", password = clave, passwordConfirmation = clave))
 
@@ -277,11 +307,10 @@ class AvisosPorCuentaTest {
     fun laMismaCuentaRecuperaSusAvisos() = runBlocking {
         val mundo = anaConAvisos()
         val ana = mundo.servidor.memory.currentUserId()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         val session = mundo.abre()
         session.start()
         mundo.movil.apagado()
-        mundo.servidor.rechaza = false
 
         session.signIn("ana", clave)
 
@@ -344,21 +373,19 @@ class AvisosPorCuentaTest {
         val movil = movilDeAntes()
         val memory = InMemoryBackend()
         memory.signUp(usuario("ana"), clave, null)
-        val servidor = Servidor(memory).apply { rechaza = true }
+        val servidor = Servidor(memory)
+        servidor.rechaza()
         Mundo(servidor, movil).abre().start()
         assertFalse(movil.hayDatos)
         movil.apagado()
 
-        // No hay sesión guardada y se entra con usuario y contraseña.
+        // No hay sesión guardada: se borra al arrancar, antes de que entre nadie.
         val otro = movilDeAntes()
-        val memoria = InMemoryBackend()
-        memoria.signUp(usuario("ana"), clave, null)
-        memoria.signOut()
-        val session = Mundo(Servidor(memoria), otro).abre()
+        val session = Mundo(Servidor(InMemoryBackend()), otro).abre()
         session.start()
-        session.signIn("ana", clave)
-        assertEquals(HabitSettings(), otro.habits)
-        assertFalse(deTarjeta.id in otro.alarmas)
+        assertEquals(Session.State.SignedOut, session.state)
+        assertFalse(otro.hayDatos)
+        otro.apagado()
     }
 
     @Test
@@ -367,11 +394,54 @@ class AvisosPorCuentaTest {
         val movil = movilDeAntes()
         val memory = InMemoryBackend()
         memory.signUp(usuario("ana"), clave, null)
-        val servidor = Servidor(memory)
+        val servidor = Servidor(memory).apply { sinRed = true }
         val session = Mundo(servidor, movil).abre()
+        session.start()
+        assertTrue(session.state is Session.State.Offline)
+        assertEquals("sin red no se toca", HabitSettings(HabitSettings.LogReminder.Weekly, 19, weeklySummary = true), movil.habits)
+        assertTrue(deTarjeta.id in movil.alarmas)
+
+        servidor.sinRed = false
         session.signIn("ana", clave)
         assertEquals(HabitSettings(), movil.habits)
         assertFalse(deTarjeta.id in movil.alarmas)
+    }
+
+    // Lo que programa tarde una carga de la cuenta anterior.
+
+    @Test
+    fun lasFinanzasDeAnaNoProgramanNadaSiAcabanDespuesDeSalir() = runBlocking {
+        val mundo = anaConAvisos()
+        val session = mundo.abre()
+        session.start()
+        val deAna = session.finance!!
+        deAna.reschedule()
+        assertTrue("con la sesión de Ana sí programa", mundo.movil.pendientes.any { it.id.startsWith("stm.habit.log.") })
+
+        session.signOut()
+        // Una carga de las finanzas de Ana que acaba ahora.
+        deAna.reschedule()
+
+        assertEquals(emptyList<PlannedReminder>(), mundo.movil.pendientes)
+        mundo.movil.apagado()
+        mundo.movil.noVuelve()
+    }
+
+    @Test
+    fun lasFinanzasDeAnaNoProgramanNadaSiAcabanCuandoYaHaEntradoBea() = runBlocking {
+        val mundo = anaConAvisos()
+        val session = mundo.abre()
+        session.start()
+        val deAna = session.finance!!
+        mundo.servidor.rechaza()
+        session.start()
+        session.signIn("bea", clave)
+        val deBea = mundo.movil.pendientes.toList()
+
+        deAna.reschedule()
+
+        assertEquals("lo de Bea, sin nada de Ana", deBea, mundo.movil.pendientes)
+        mundo.movil.sinNadaDeAna(session.profile?.id)
     }
 
     // 5. Sin conexión o con otro fallo del servidor no se borra nada.
@@ -414,7 +484,7 @@ class AvisosPorCuentaTest {
     @Test
     fun siMuereAMitadDeApagarlosAlVolverLoTermina() = runBlocking {
         val mundo = anaConAvisos()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         mundo.movil.muereEn = "apaga"
         val session = mundo.abre()
         try {
@@ -436,10 +506,9 @@ class AvisosPorCuentaTest {
     @Test
     fun siMuereAMitadDeBorrarloAlVolverLoTermina() = runBlocking {
         val mundo = anaConAvisos()
-        mundo.servidor.rechaza = true
+        mundo.servidor.rechaza()
         val session = mundo.abre()
         session.start()
-        mundo.servidor.rechaza = false
         mundo.movil.muereEn = "olvida"
         try {
             session.signIn("bea", clave)
@@ -458,6 +527,23 @@ class AvisosPorCuentaTest {
         otra.start()
         mundo.movil.sinNadaDeAna(otra.profile?.id)
         assertNull(mundo.movil.pendientes.firstOrNull { it.id == deTarjeta.id })
+    }
+
+    /** Murió tras cerrar la sesión en el servidor y antes de borrar: sin sesión al volver, no es un rechazo y se borra. */
+    @Test
+    fun siMuereAMitadDeCerrarSesionAlVolverSeBorra() = runBlocking {
+        val mundo = anaConAvisos()
+        // Lo que hace signOut() antes de borrar nada: la marca, y el servidor cierra la sesión.
+        AvisosPorCuenta(mundo.movil).vaASalir()
+        mundo.servidor.memory.signOut()
+
+        val session = mundo.abre()
+        session.start()
+
+        assertEquals(Session.State.SignedOut, session.state)
+        assertFalse(mundo.movil.hayDatos)
+        assertNull(mundo.movil.dueno)
+        mundo.movil.apagado()
     }
 
     @Test
