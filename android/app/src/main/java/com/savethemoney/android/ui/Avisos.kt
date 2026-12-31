@@ -136,11 +136,14 @@ class LocalNotifier(private val context: Context) : Notifier, AvisosDelMovil {
         due.forEach { showReminder(it.id, it.title, it.body) }
     }
 
-    /** Muestra un aviso programado una sola vez; si Android no deja mostrarlo, sigue pendiente para el próximo [arm]. */
+    /**
+     * Muestra un aviso programado una sola vez; si Android no deja mostrarlo, sigue pendiente para el próximo [arm]. Si ya no
+     * está pendiente (se canceló o se borró con su cuenta, ORC-555), una alarma que haya quedado no enseña nada.
+     */
     fun showReminder(id: String, title: String, body: String) {
-        if (id in shown() || !show(id, title, body)) return
-        // Sólo los que siguen pendientes, para que la lista no crezca sin fin.
         val ids = pending().mapTo(mutableSetOf()) { it.id }
+        if (id !in ids || id in shown() || !show(id, title, body)) return
+        // Sólo los que siguen pendientes, para que la lista no crezca sin fin.
         prefs.edit { putStringSet(KEY_SHOWN, (shown() + id).filterTo(mutableSetOf()) { it in ids }) }
     }
 

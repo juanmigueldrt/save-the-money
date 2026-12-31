@@ -108,8 +108,9 @@ class AvisosPorCuentaTest {
             borrando = false
         }
 
+        // Como LocalNotifier.showReminder: solo lo que sigue pendiente.
         override fun muestra(id: String, titulo: String, texto: String) {
-            bandeja += id
+            if (pendientes.any { it.id == id }) bandeja += id
         }
 
         fun reinicia() = alarmas.clear()
