@@ -1,5 +1,6 @@
 package com.savethemoney.android.ui
 
+import com.savethemoney.android.R
 import com.savethemoney.android.data.AiRequest
 import com.savethemoney.android.data.AlmacenEnMemoria
 import com.savethemoney.android.data.ClaveIa
@@ -13,6 +14,7 @@ import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.TransporteServidor
 import com.savethemoney.android.data.Via
+import com.savethemoney.android.ui.screens.noPodemosCargar
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -327,6 +329,42 @@ class IaCompartidaRevisionTest {
 
         assertEquals((1..152).toList(), servidor.cuerpos.drop(1).flatMap(::lineas).sorted())
         assertEquals(suscripcion, pet.propuesta!!.lineas)
+    }
+
+    // ---- Sin conexión en Ajustes › IA: «tu gasto» solo si la última vez tenía acceso ----
+
+    @Test
+    fun sinConexionSoloSeHablaDeTuGastoSiLaUltimaVezTeniaAcceso() = runBlocking {
+        val sinAcceso = "{\"autorizada\":false}"
+        val servidor = Servidor(sinAcceso) { _, c -> propone(c) }
+        val ia = modelo(servidor)
+        ia.cuenta = "cuenta-a"
+
+        // Nunca se ha podido leer: nada que dé a entender que hay una clave compartida.
+        servidor.estado = "no es json"
+        ia.cargaEstado()
+        assertEquals(Carga.NoSeSabe, ia.estado)
+        assertEquals(R.string.ia_no_podemos_cargar, noPodemosCargar(ia.teniaAcceso))
+
+        // Sin acceso la última vez: tampoco.
+        servidor.estado = sinAcceso
+        ia.cargaEstado()
+        servidor.estado = "no es json"
+        ia.cargaEstado()
+        assertEquals(R.string.ia_no_podemos_cargar, noPodemosCargar(ia.teniaAcceso))
+
+        // Con acceso la última vez: «No podemos cargar tu gasto.», también al volver a esa cuenta.
+        servidor.estado = conAcceso
+        ia.cargaEstado()
+        servidor.estado = "no es json"
+        ia.cargaEstado()
+        assertEquals(R.string.ia_no_podemos_cargar_gasto, noPodemosCargar(ia.teniaAcceso))
+        ia.entraOtraVez()
+        ia.cuenta = "cuenta-b"
+        assertEquals("otra cuenta no lo hereda", R.string.ia_no_podemos_cargar, noPodemosCargar(ia.teniaAcceso))
+        ia.entraOtraVez()
+        ia.cuenta = "cuenta-a"
+        assertEquals(R.string.ia_no_podemos_cargar_gasto, noPodemosCargar(ia.teniaAcceso))
     }
 
     // ---- 4.2: el interruptor no acepta un segundo toque mientras va el primero ----

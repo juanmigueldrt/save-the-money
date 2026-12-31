@@ -140,6 +140,13 @@ class IaModel(
     var eleccion by mutableStateOf<EleccionIa?>(null)
         private set
 
+    /**
+     * La última vez que se leyó el estado de esta cuenta tenía acceso. Si ahora no se puede leer, solo entonces se habla de
+     * «tu gasto»: a quien no lo tiene no se le da a entender que existe una clave compartida.
+     */
+    var teniaAcceso by mutableStateOf(false)
+        private set
+
     /** Ya ha cerrado la pantalla con el aviso «Ya puedes usar la IA sin tu clave». */
     var avisoVisto by mutableStateOf(false)
         private set
@@ -155,6 +162,7 @@ class IaModel(
         permisoServidor = c != null && porCuenta.lee("$PERMISO$c") == "si"
         eleccion = c?.let { porCuenta.lee("$ELECCION$it") }?.let { e -> EleccionIa.entries.firstOrNull { it.name == e } }
         avisoVisto = c != null && porCuenta.lee("$AVISO$c") == "si"
+        teniaAcceso = c != null && porCuenta.lee("$TENIA$c") == "si"
     }
 
     fun cambiaPermisoServidor(si: Boolean) {
@@ -192,6 +200,10 @@ class IaModel(
         val leido = c.estado()
         if (mia != vueltaEstado || deCuenta != vueltaServidor) return
         estado = leido?.let { Carga.Lista(it) } ?: Carga.NoSeSabe
+        if (leido != null) {
+            teniaAcceso = leido is EstadoServidor.ConAcceso
+            cuenta?.let { porCuenta.pon("$TENIA$it", if (teniaAcceso) "si" else "no") }
+        }
     }
 
     /** Lee el panel del dueño. Si no lo es, el servidor no lo da: «No podemos cargar los accesos». */
@@ -338,6 +350,7 @@ class IaModel(
         permisoServidor = false
         eleccion = null
         avisoVisto = false
+        teniaAcceso = false
     }
 
     /**
@@ -405,6 +418,7 @@ class IaModel(
         private const val PERMISO = "permiso_servidor."
         private const val ELECCION = "eleccion."
         private const val AVISO = "aviso_visto."
+        private const val TENIA = "tenia_acceso."
 
         /** Sin Keystore ni preferencias ni servidor: modo demo y pruebas. La clave se pierde al cerrar la app. */
         fun enMemoria(transporte: TransporteIa = TransporteIa { _, _ -> error("sin red") }, servidor: TransporteServidor? = null): IaModel {

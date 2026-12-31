@@ -2287,7 +2287,9 @@
     <string name="ia_no_cuenta_en_el_limite">No cuenta en el límite de todos.</string>
     <string name="ia_clave_servidor_no_se_ensena">La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
     <!-- Provisional: no está en el diseño. No dice «tu gasto», para no dar pistas a quien no tiene acceso. -->
-    <string name="ia_no_podemos_cargar">No podemos cargar tu gasto.</string>
+    <!-- ORC-550, provisionales hasta que los apruebe el dueño: «tu gasto» solo si la última vez tenía acceso. -->
+    <string name="ia_no_podemos_cargar">No podemos cargar la IA.</string>
+    <string name="ia_no_podemos_cargar_gasto">No podemos cargar tu gasto.</string>
     <string name="ia_clave_encendida">Clave encendida</string>
     <string name="ia_al_apagarla">Al apagarla, nadie puede usarla. Tú tampoco.</string>
     <string name="ia_apagada_para_todos">La IA está apagada para todos</string>

@@ -249,8 +249,9 @@ fun Pantalla68(nav: Nav) {
                     ConAcceso(nav, ia, acceso, avisoAzul, { cambiando = true }, { quitar = true })
                 }
                 ia.estado == Carga.NoSeSabe -> {
-                    // No se dice «sin acceso»: no se sabe. La clave propia, si la hay, se puede cambiar o quitar.
-                    AvisoIa(Iconos.wifiOff, stringResource(R.string.ia_no_podemos_cargar), "", error = true) {
+                    // No se dice «sin acceso»: no se sabe. «Tu gasto» solo si la última vez tenía acceso; si no, nada que dé a
+                    // entender que hay una clave compartida. La clave propia, si la hay, se puede cambiar o quitar.
+                    AvisoIa(Iconos.wifiOff, stringResource(noPodemosCargar(ia.teniaAcceso)), "", error = true) {
                         Boton(stringResource(R.string.comun_reintentar), { scope.launch { ia.cargaEstado() } }, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw)
                     }
                     if (ia.guardada) ClaveGuardada(ia, { cambiando = true }, { quitar = true })
@@ -566,3 +567,6 @@ private fun FilaFuera(texto: String, url: String) {
         StmIcon(Iconos.arrowUpRight, Stm.tokens.texto2, size = 18.dp)
     }
 }
+
+/** El aviso sin conexión de Ajustes › IA (ORC-550, provisional hasta que lo apruebe el dueño). */
+internal fun noPodemosCargar(teniaAcceso: Boolean) = if (teniaAcceso) R.string.ia_no_podemos_cargar_gasto else R.string.ia_no_podemos_cargar
