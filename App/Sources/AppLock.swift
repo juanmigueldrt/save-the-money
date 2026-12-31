@@ -217,6 +217,8 @@ enum AppLockCoverWindow {
 @MainActor
 enum AppLockCoverWindow {
     private static var panel: NSWindow?
+    /// La ventana de bloqueo mientras tapa la app: lo que pregunte la app sale en ella, sin enseñar lo de debajo.
+    static var cover: NSWindow? { panel }
     private static var hidden: [NSWindow] = []
     private static var previousKey: NSWindow?
     private static var observer: NSObjectProtocol?
@@ -248,6 +250,8 @@ enum AppLockCoverWindow {
             (previousKey ?? hidden.first)?.makeKeyAndOrderFront(nil)
             hidden.removeAll()
             previousKey = nil
+            // «¿Salir sin guardar?» que salió en la ventana de bloqueo se ha ido con ella: sale otra vez, en el formulario.
+            LeaveGuard.app.askAgain()
         }
     }
 

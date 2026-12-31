@@ -100,6 +100,8 @@ final class LeaveGuard {
     static let app = LeaveGuard()
 
     struct Question {
+        /// Cada vez que se pregunta es otra, aunque sea el mismo formulario: en Mac, un cuadro que ya no se ve vuelve a salir.
+        fileprivate(set) var id = UUID()
         /// El formulario que enseña el cuadro: el último abierto de los que tienen cambios.
         let form: FormChanges
         let leave: () -> Void
@@ -137,6 +139,11 @@ final class LeaveGuard {
     func leaveAll(then leave: @escaping () -> Void) {
         guard let top = forms.last(where: \.hasChanges) else { question = nil; return leave() }
         question = Question(form: top, leave: leave, all: true)
+    }
+
+    /// Vuelve a enseñar el cuadro si hay pregunta: en Mac, al quitar la pantalla de bloqueo, el que salió en ella se fue con ella.
+    func askAgain() {
+        question?.id = UUID()
     }
 
     /// «Seguir aquí».
@@ -281,8 +288,8 @@ private struct LeaveQuestion: ViewModifier {
         // movimiento) no sale hasta que se cierra. Sale en la de más arriba.
         content
             .background(FormWindow(form: form))
-            .onChange(of: guardian.question?.form === form, initial: true) { _, asks in
-                if asks { TopLeaveAlert.show(for: form, guardian) } else { TopLeaveAlert.hide(for: form) }
+            .onChange(of: guardian.question.flatMap { $0.form === form ? $0.id : nil }, initial: true) { _, asks in
+                if asks != nil { TopLeaveAlert.show(for: form, guardian) } else { TopLeaveAlert.hide(for: form) }
             }
             .onDisappear { TopLeaveAlert.hide(for: form) }
         #else
@@ -312,14 +319,24 @@ private enum TopLeaveAlert {
     private static var shown: Shown?
 
     static func show(for form: FormChanges, _ guardian: LeaveGuard) {
-        if shown?.form === form { return }
+        // Uno que se escondió con su ventana (al bloquearse la app, o al irse la pantalla de bloqueo) no cuenta: sale otro.
+        if let current = shown, current.form === form, current.alert.window.isVisible { return }
         hide(for: shown?.form)
-        guard var window = form.window ?? NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
-        while let parent = window.sheetParent { window = parent }
-        // Con la app detrás (salir desde el Dock) o con otra ventana delante, el cuadro se vería tarde o no se vería.
+        // Con la app detrás (salir desde el Dock) el cuadro no se vería.
         if !NSApp.isActive { NSApp.activate() }
-        window.orderFront(nil)
-        while let sheet = window.attachedSheet { window = sheet }
+        var window: NSWindow
+        if let cover = AppLockCoverWindow.cover {
+            // Bloqueada o tapada: el cuadro sale en la pantalla de bloqueo, y el formulario no se enseña ni un instante.
+            window = cover
+        } else {
+            guard let found = form.window ?? NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
+            window = found
+            while let parent = window.sheetParent { window = parent }
+            // Con otra ventana delante, o en el Dock, el cuadro no se vería.
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.orderFront(nil)
+            while let sheet = window.attachedSheet { window = sheet }
+        }
         let alert = NSAlert()
         alert.messageText = String(localized: "¿Salir sin guardar?")
         alert.informativeText = String(localized: "Se pierde lo que no has guardado.")
