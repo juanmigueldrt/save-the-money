@@ -85,6 +85,12 @@ final class AppLockModel {
         }
     }
 
+    /// En Mac, la app se activa tapada por la ventana de bloqueo. Con todas sus ventanas escondidas antes de verse, SwiftUI no
+    /// pasa la escena a `.active` y no se pediría desbloquear. Pide como al volver, una vez: si después llega `.active`, ya no.
+    func appActivated(now: Date = .now) async {
+        await sceneChanged(to: .active, now: now)
+    }
+
     /// Hace `action` ya, o al desbloquear si la app está bloqueada o va a bloquearse al volver.
     func whenUnlocked(now: Date = .now, _ action: @escaping () -> Void) {
         if locks(now: now) {
@@ -235,6 +241,9 @@ enum AppLockCoverWindow {
     /// Las que se veían al ocultar la app (⌘H). Oculta, ninguna se ve, pero estas vuelven al enseñarla.
     private static var hiddenWithApp: [NSWindow] = []
     private static var appObservers: [NSObjectProtocol] = []
+    /// La opacidad que tenía cada ventana al ocultar la app. Oculta, se quedan transparentes: si al enseñarla se bloquea, macOS
+    /// las enseña o las desvanece igual, y así no se ve nada. Se devuelve al enseñarla sin bloquear o al desbloquear.
+    private static let alphas = NSMapTable<NSWindow, NSNumber>.weakToStrongObjects()
 
     static func update(covered: Bool, isLocked: Bool, lock: AppLockModel) {
         watchApp()
@@ -253,6 +262,12 @@ enum AppLockCoverWindow {
                                                                         queue: .main) { _ in
                     MainActor.assumeIsolated { hideOthers() }
                 })
+                // Activada la app tapada, se pide desbloquear (ya activa al bloquear, o al activarse después).
+                observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                        object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { _ = Task { await lock.appActivated() } }
+                })
+                if NSApp.isActive { Task { await lock.appActivated() } }
                 // Y la que pase a verse por otro camino: la que se saca del Dock, la que vuelve de ⌘H o la que macOS enseña al
                 // activar la app. Sin cola, en el acto, antes de que se dibuje.
                 for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification,
@@ -277,6 +292,7 @@ enum AppLockCoverWindow {
             LeaveGuard.app.hideQuestion()
             window.orderOut(nil)
             panel = nil
+            restoreAlphas()
             hidden.forEach { $0.orderFront(nil) }
             // Una hoja que ya se acabó (un cuadro de antes) no vuelve: suelta, se vería y no contestaría.
             let key = previousKey.flatMap { hidden.contains($0) || $0.sheetParent != nil ? $0 : nil }
@@ -301,7 +317,14 @@ enum AppLockCoverWindow {
         let center = NotificationCenter.default
         appObservers = [
             center.addObserver(forName: NSApplication.willHideNotification, object: nil, queue: nil) { _ in
-                MainActor.assumeIsolated { hiddenWithApp = NSApp.windows.filter(\.isVisible) }
+                MainActor.assumeIsolated {
+                    hiddenWithApp = NSApp.windows.filter(\.isVisible)
+                    // Ya bloqueada, solo se ve la de bloqueo (y su cuadro), y eso no se toca.
+                    for window in hiddenWithApp where panel == nil && alphas.object(forKey: window) == nil {
+                        alphas.setObject(NSNumber(value: Double(window.alphaValue)), forKey: window)
+                        window.alphaValue = 0
+                    }
+                }
             },
             center.addObserver(forName: NSApplication.willUnhideNotification, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated {
@@ -310,9 +333,19 @@ enum AppLockCoverWindow {
                 }
             },
             center.addObserver(forName: NSApplication.didUnhideNotification, object: nil, queue: nil) { _ in
-                MainActor.assumeIsolated { hiddenWithApp = [] }
+                MainActor.assumeIsolated {
+                    hiddenWithApp = []
+                    if panel == nil { restoreAlphas() }
+                }
             }
         ]
+    }
+
+    private static func restoreAlphas() {
+        for case let window as NSWindow in alphas.keyEnumerator().allObjects {
+            window.alphaValue = CGFloat(alphas.object(forKey: window)?.doubleValue ?? 1)
+        }
+        alphas.removeAllObjects()
     }
 
     /// Esconde lo que se ve de la app, menos la ventana de bloqueo. `focus`: además le da el teclado.

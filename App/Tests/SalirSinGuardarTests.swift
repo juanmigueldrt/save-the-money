@@ -674,6 +674,56 @@ final class SalirSinGuardarTests: XCTestCase {
         }
     }
 
+    /// Oculta, cada ventana se queda transparente por si al enseñarla se bloquea. Ninguna se queda así: cada una, con su hoja,
+    /// recupera justo la opacidad que tenía al enseñar la app sin bloquear (también con el bloqueo desactivado, que es lo mismo),
+    /// al desbloquear tras bloquearse dos veces seguidas, y aunque otra ventana se cierre mientras tanto.
+    func testEnMacNingunaVentanaSeQuedaTransparenteAlOcultarYEnsenarLaApp() async throws {
+        let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { Typed() }))
+        withForm.makeKeyAndOrderFront(nil)
+        withForm.alphaValue = 0.5
+        let other = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 320, height: 240)))
+        other.isReleasedWhenClosed = false
+        other.orderFront(nil)
+        defer { withForm.close(); other.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let sheet = try XCTUnwrap(withForm.attachedSheet, "La prueba no ha abierto la hoja")
+        func alphas() -> [CGFloat] { [withForm.alphaValue, sheet.alphaValue] }
+        func hideAndShow(_ during: () -> Void = {}) async throws {
+            NSApp.hide(nil)
+            try await Task.sleep(for: .milliseconds(600))
+            XCTAssertTrue(NSApp.isHidden, "La prueba no ha podido ocultar la app")
+            during()
+            NSApp.unhideWithoutActivation()
+            try await Task.sleep(for: .milliseconds(600))
+        }
+
+        // Sin bloquear (no ha pasado el minuto, o el bloqueo está desactivado), y aunque otra ventana se cierre oculta.
+        try await hideAndShow { other.close() }
+        XCTAssertEqual(alphas(), [0.5, 1], "Al enseñar la app sin bloquear, alguna se queda transparente")
+        XCTAssertTrue(withForm.isVisible && sheet.isVisible)
+
+        // Se bloquea al enseñarla, se vuelve a ocultar bloqueada y se enseña otra vez: sigue sin verse nada.
+        let lock = AppLockModel.shared
+        let lockOnUnhide = NotificationCenter.default.addObserver(forName: NSApplication.willUnhideNotification, object: nil,
+                                                                  queue: nil) { _ in
+            MainActor.assumeIsolated { AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock) }
+        }
+        try await hideAndShow()
+        NotificationCenter.default.removeObserver(lockOnUnhide)
+        var unlocked = false
+        defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+        XCTAssertNotNil(Self.lockWindow(), "se ha bloqueado")
+        try await hideAndShow()
+        XCTAssertNotNil(Self.lockWindow(), "sigue bloqueada")
+        XCTAssertFalse(withForm.isVisible, "bloqueada, el formulario no se ve")
+        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+        unlocked = true
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertTrue(withForm.isVisible && sheet.isVisible, "al desbloquear vuelve el formulario con su hoja")
+        XCTAssertEqual(alphas(), [0.5, 1], "Al desbloquear, alguna se queda transparente")
+    }
+
     /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder.
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)))

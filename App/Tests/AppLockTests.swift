@@ -79,6 +79,45 @@ final class AppLockTests: XCTestCase {
         XCTAssertTrue(modelo.isLocked, "cancelado, sigue bloqueada")
     }
 
+    /// La tercera tanda del Mac: con `105866c6`, al volver de ⌘H con el bloqueo pendiente, no se pidió desbloquear ninguna vez.
+    /// `lockIfDue` bloquea y esconde las ventanas antes de que se vean, y SwiftUI no pasa la escena a `.active`. La app avisa
+    /// al activarse tapada (`appActivated`): se pide una vez, ni dos si después llega `.active`, ni otra sola tras «Cancelar».
+    func testAlActivarseBloqueadaSinPasarLaEscenaAActivaPideUnaVez() async {
+        var peticiones = 0
+        var permite = true
+        let modelo = AppLockModel(isEnabled: { true }, authenticate: { peticiones += 1; return permite })
+        await modelo.sceneChanged(to: .active, now: salida)
+        permite = false
+        peticiones = 0
+        await modelo.sceneChanged(to: .background, now: salida)
+        modelo.lockNow(now: salida.addingTimeInterval(120))
+        XCTAssertEqual(peticiones, 0, "Sin activarse ni pasar a activa, nada lo pide: lo que pasó en la tanda")
+        await modelo.appActivated(now: salida.addingTimeInterval(121))
+        XCTAssertEqual(peticiones, 1, "al activarse tapada pide desbloquear")
+        await modelo.sceneChanged(to: .active, now: salida.addingTimeInterval(121))
+        XCTAssertEqual(peticiones, 1, "si después llega .active, no lo pide otra vez")
+        await modelo.appActivated(now: salida.addingTimeInterval(125))
+        XCTAssertEqual(peticiones, 1, "tras «Cancelar», volver a activarse no lo pide solo")
+        XCTAssertTrue(modelo.isLocked, "cancelado, sigue bloqueada")
+        permite = true
+        await modelo.unlock()
+        XCTAssertEqual(peticiones, 2, "«Desbloquear» sí lo pide")
+        XCTAssertFalse(modelo.isLocked)
+    }
+
+    /// Y si la escena sí pasa a `.active` antes de que la app avise, tampoco se pide dos veces.
+    func testSiLaEscenaPasaAActivaAntesQueElAvisoPideUnaVez() async {
+        var peticiones = 0
+        let modelo = AppLockModel(isEnabled: { true }, authenticate: { peticiones += 1; return false })
+        await modelo.sceneChanged(to: .active, now: salida)
+        peticiones = 0
+        await modelo.sceneChanged(to: .background, now: salida)
+        modelo.lockNow(now: salida.addingTimeInterval(120))
+        await modelo.sceneChanged(to: .active, now: salida.addingTimeInterval(121))
+        await modelo.appActivated(now: salida.addingTimeInterval(121))
+        XCTAssertEqual(peticiones, 1)
+    }
+
     func testDentroDelMargenNoSeBloqueaYa() async {
         let modelo = AppLockModel(isEnabled: { true }, authenticate: { true })
         await modelo.sceneChanged(to: .active, now: salida)
