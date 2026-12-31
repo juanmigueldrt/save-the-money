@@ -73,7 +73,9 @@ final class QuitDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // ⌘Q con un formulario a medias: pregunta antes, y con «Salir» se vuelve a pedir cerrar.
         if LeaveGuard.app.hasChanges {
-            LeaveGuard.app.leaveAll { [terminate] in terminate(sender) }
+            // Fuera de cualquier tarea: si «Salir» llega desde una, mientras macOS espera la respuesta de `terminateLater` no
+            // corre ninguna otra, la respuesta no llega y la app ni se cierra ni atiende otro ⌘Q.
+            LeaveGuard.app.leaveAll { [terminate] in RunLoop.main.perform { MainActor.assumeIsolated { terminate(sender) } } }
             return .terminateCancel
         }
         guard let dashboards = session?.models?.dashboards else { return .terminateNow }

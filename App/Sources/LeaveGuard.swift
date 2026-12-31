@@ -272,19 +272,79 @@ private struct LeaveQuestion: ViewModifier {
     private let guardian = LeaveGuard.app
 
     func body(content: Content) -> some View {
+        #if os(macOS)
+        // En Mac, el cuadro de SwiftUI cuelga de la ventana del formulario, y si encima hay otra hoja (la del pago sobre su
+        // movimiento) no sale hasta que se cierra. Sale en la de más arriba.
+        content
+            .onChange(of: guardian.question?.form === form, initial: true) { _, asks in
+                asks ? TopLeaveAlert.show(for: form, guardian) : TopLeaveAlert.hide(for: form)
+            }
+            .onDisappear { TopLeaveAlert.hide(for: form) }
+        #else
         content.alert("¿Salir sin guardar?",
                       isPresented: Binding(get: { guardian.question?.form === form }, set: { _ in })) {
             Button("Seguir aquí", role: .cancel) { guardian.stay() }
-                #if os(macOS)
-                // Intro elige «Seguir aquí»: lo que no se puede deshacer se elige a propósito.
-                .keyboardShortcut(.defaultAction)
-                #endif
             Button("Salir", role: .destructive) { guardian.accept() }
         } message: {
             Text("Se pierde lo que no has guardado.")
         }
+        #endif
     }
 }
+
+#if os(macOS)
+import AppKit
+
+/// «¿Salir sin guardar?» en la hoja de más arriba de la ventana, aunque lo pregunte un formulario de debajo.
+@MainActor
+private enum TopLeaveAlert {
+    private struct Shown {
+        let form: FormChanges
+        let alert: NSAlert
+        let monitor: Any?
+    }
+
+    private static var shown: Shown?
+
+    static func show(for form: FormChanges, _ guardian: LeaveGuard) {
+        if shown?.form === form { return }
+        hide(for: shown?.form)
+        guard var window = NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
+        while let parent = window.sheetParent { window = parent }
+        while let sheet = window.attachedSheet { window = sheet }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "¿Salir sin guardar?")
+        alert.informativeText = String(localized: "Se pierde lo que no has guardado.")
+        // Intro elige «Seguir aquí»: lo que no se puede deshacer se elige a propósito.
+        let stay = alert.addButton(withTitle: String(localized: "Seguir aquí"))
+        let leave = alert.addButton(withTitle: String(localized: "Salir"))
+        leave.hasDestructiveAction = true
+        // Esc también es «Seguir aquí», como el botón de cancelar del cuadro de SwiftUI.
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53, event.window === alert.window else { return event }
+            stay.performClick(nil)
+            return nil
+        }
+        shown = Shown(form: form, alert: alert, monitor: monitor)
+        alert.beginSheetModal(for: window) { response in
+            guard shown?.alert === alert else { return }
+            finish()
+            response == .alertFirstButtonReturn ? guardian.stay() : guardian.accept()
+        }
+    }
+
+    static func hide(for form: FormChanges?) {
+        guard let form, let current = shown, current.form === form else { return }
+        finish()
+        current.alert.window.sheetParent?.endSheet(current.alert.window)
+    }
+
+    private static func finish() {
+        if let monitor = shown?.monitor { NSEvent.removeMonitor(monitor) }
+        shown = nil
+    }
+}
+#endif
 
 #if os(iOS)
 import UIKit
