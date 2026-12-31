@@ -640,10 +640,12 @@ final class SalirSinGuardarTests: XCTestCase {
             let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
             form.update(["Algo escrito y cambiado"])
             let shown = [withForm] + Self.sheets(of: withForm)
+            // Con el bloqueo activado (un modelo propio: sin tocar el ajuste de la app ni pedir la huella de verdad).
+            let lock = AppLockModel(isEnabled: { true }, authenticate: { false })
+            AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
             NSApp.hide(nil)
             try await Task.sleep(for: .milliseconds(800))
             XCTAssertTrue(NSApp.isHidden, "\(when): la prueba no ha podido ocultar la app")
-            let lock = AppLockModel.shared
             // Lo que hace `lockIfDue` con el bloqueo pendiente: bloquear justo cuando macOS va a enseñar la app.
             let lockOnUnhide = NotificationCenter.default.addObserver(forName: NSApplication.willUnhideNotification, object: nil,
                                                                       queue: nil) { _ in
@@ -674,9 +676,10 @@ final class SalirSinGuardarTests: XCTestCase {
         }
     }
 
-    /// Oculta, cada ventana se queda transparente por si al enseñarla se bloquea. Ninguna se queda así: cada una, con su hoja,
-    /// recupera justo la opacidad que tenía al enseñar la app sin bloquear (también con el bloqueo desactivado, que es lo mismo),
-    /// al desbloquear tras bloquearse dos veces seguidas, y aunque otra ventana se cierre mientras tanto.
+    /// Con el bloqueo activado, oculta, cada ventana se queda transparente por si al enseñarla se bloquea; desactivado, no se
+    /// toca. Ninguna se queda así: cada una, con su hoja, recupera justo la opacidad que tenía al enseñar la app sin bloquear
+    /// (también si el bloqueo se desactiva con la app oculta), al desbloquear tras bloquearse dos veces seguidas, y aunque otra
+    /// ventana se cierre mientras tanto.
     func testEnMacNingunaVentanaSeQuedaTransparenteAlOcultarYEnsenarLaApp() async throws {
         let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
             .sheet(isPresented: .constant(true)) { Typed() }))
@@ -689,6 +692,10 @@ final class SalirSinGuardarTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let sheet = try XCTUnwrap(withForm.attachedSheet, "La prueba no ha abierto la hoja")
         func alphas() -> [CGFloat] { [withForm.alphaValue, sheet.alphaValue] }
+        // Un modelo propio: el bloqueo se activa sin tocar el ajuste de la app, y la huella nunca se pide de verdad.
+        var on = false
+        let lock = AppLockModel(isEnabled: { on }, authenticate: { false })
+        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
         func hideAndShow(_ during: () -> Void = {}) async throws {
             NSApp.hide(nil)
             try await Task.sleep(for: .milliseconds(600))
@@ -698,13 +705,25 @@ final class SalirSinGuardarTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(600))
         }
 
-        // Sin bloquear (no ha pasado el minuto, o el bloqueo está desactivado), y aunque otra ventana se cierre oculta.
-        try await hideAndShow { other.close() }
+        // Con el bloqueo desactivado, ocultar no cambia la opacidad de ninguna.
+        try await hideAndShow { XCTAssertEqual(alphas(), [0.5, 1], "Sin el bloqueo, al ocultar cambia la opacidad") }
+        XCTAssertEqual(alphas(), [0.5, 1])
+
+        // Activado, sin bloquear al volver (no ha pasado el minuto), y aunque otra ventana se cierre oculta.
+        on = true
+        try await hideAndShow {
+            XCTAssertEqual(alphas(), [0, 0], "Con el bloqueo, oculta, se quedan transparentes")
+            other.close()
+        }
         XCTAssertEqual(alphas(), [0.5, 1], "Al enseñar la app sin bloquear, alguna se queda transparente")
         XCTAssertTrue(withForm.isVisible && sheet.isVisible)
 
+        // Activado al ocultar y desactivado al volver: cada una recupera la suya.
+        try await hideAndShow { on = false }
+        XCTAssertEqual(alphas(), [0.5, 1], "Desactivado con la app oculta, alguna se queda transparente")
+        on = true
+
         // Se bloquea al enseñarla, se vuelve a ocultar bloqueada y se enseña otra vez: sigue sin verse nada.
-        let lock = AppLockModel.shared
         let lockOnUnhide = NotificationCenter.default.addObserver(forName: NSApplication.willUnhideNotification, object: nil,
                                                                   queue: nil) { _ in
             MainActor.assumeIsolated { AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock) }

@@ -100,6 +100,9 @@ final class AppLockModel {
         }
     }
 
+    /// El bloqueo está activado (y se puede usar).
+    var isOn: Bool { isEnabled() }
+
     /// Bloqueada, o se bloqueará al volver a la app.
     func locks(now: Date = .now) -> Bool {
         isLocked || AppLock.shouldLock(enabled: isEnabled(), backgroundedAt: backgroundedAt, now: now)
@@ -244,8 +247,11 @@ enum AppLockCoverWindow {
     /// La opacidad que tenía cada ventana al ocultar la app. Oculta, se quedan transparentes: si al enseñarla se bloquea, macOS
     /// las enseña o las desvanece igual, y así no se ve nada. Se devuelve al enseñarla sin bloquear o al desbloquear.
     private static let alphas = NSMapTable<NSWindow, NSNumber>.weakToStrongObjects()
+    /// El de la última vez: al ocultar la app, solo con el bloqueo activado se quedan transparentes.
+    private static weak var model: AppLockModel?
 
     static func update(covered: Bool, isLocked: Bool, lock: AppLockModel) {
+        model = lock
         watchApp()
         if covered {
             if panel == nil {
@@ -319,8 +325,8 @@ enum AppLockCoverWindow {
             center.addObserver(forName: NSApplication.willHideNotification, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated {
                     hiddenWithApp = NSApp.windows.filter(\.isVisible)
-                    // Ya bloqueada, solo se ve la de bloqueo (y su cuadro), y eso no se toca.
-                    for window in hiddenWithApp where panel == nil && alphas.object(forKey: window) == nil {
+                    // Sin el bloqueo activado, nada. Ya bloqueada, solo se ve la de bloqueo (y su cuadro), y eso no se toca.
+                    for window in hiddenWithApp where panel == nil && model?.isOn == true && alphas.object(forKey: window) == nil {
                         alphas.setObject(NSNumber(value: Double(window.alphaValue)), forKey: window)
                         window.alphaValue = 0
                     }
