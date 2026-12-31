@@ -287,9 +287,31 @@ class AvisosPorCuentaTest {
 
         assertEquals(ana, mundo.movil.dueno)
         assertEquals(HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false), mundo.movil.habits)
-        assertTrue("la tarjeta vuelve sin cargar su modelo", deTarjeta.id in mundo.movil.alarmas)
-        assertTrue(mundo.movil.alarmas.any { it.startsWith("stm.habit.") })
+        assertTrue("su recordatorio diario vuelve a estar programado", mundo.movil.alarmas.any { it.startsWith("stm.habit.log.") })
         assertEquals(setOf("stm.budget.comida.80"), mundo.movil.enviados)
+    }
+
+    /**
+     * Tarjetas, préstamos e inversiones se vuelven a programar al cargar sus modelos, pero si esa carga falla o aún no ha
+     * llegado: al entrar la misma cuenta ya está programado lo suyo; al entrar otra, ya no está lo de la anterior.
+     */
+    @Test
+    fun antesDeCargarNadaYaEstaLoSuyoYNoLoDeOtra() {
+        val movil = MovilDePrueba()
+        val avisos = AvisosPorCuenta(movil)
+        avisos.entra("cuenta-ana", alArrancar = true)
+        movil.replaceReminders(listOf(deTarjeta), "stm.card.")
+        avisos.rechazada()
+        movil.apagado()
+
+        avisos.entra("cuenta-ana", alArrancar = false)
+        assertEquals(setOf(deTarjeta.id), movil.alarmas)
+
+        avisos.rechazada()
+        avisos.entra("cuenta-bea", alArrancar = false)
+        assertEquals(emptyList<PlannedReminder>(), movil.pendientes)
+        assertEquals(emptySet<String>(), movil.alarmas)
+        assertEquals("cuenta-bea", movil.dueno)
     }
 
     // 4. Lo guardado antes de ORC-555 no tiene dueño.
@@ -313,7 +335,7 @@ class AvisosPorCuentaTest {
 
         assertEquals(ana, movil.dueno)
         assertEquals(HabitSettings(HabitSettings.LogReminder.Weekly, 19, weeklySummary = true), movil.habits)
-        assertTrue(deTarjeta.id in movil.alarmas)
+        assertTrue(movil.alarmas.any { it.startsWith("stm.habit.log.") })
     }
 
     @Test
