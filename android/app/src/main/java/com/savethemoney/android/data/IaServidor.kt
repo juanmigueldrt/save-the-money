@@ -503,6 +503,8 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
         var renovada = false
         var esperas = 0
         while (true) {
+            // Antes de cada envío, también tras partir, renovar la sesión o esperar: parada o deshecha, no sale.
+            currentCoroutineContext().ensureActive()
             if (!sigue()) throw CancellationException("Ya no es la misma cuenta")
             val r = intenta { transporte.importar(cuerpo) } ?: return falla(tanda, FalloIa.SinConexion, parar = true)
             if (r.estado in 200..299) {
