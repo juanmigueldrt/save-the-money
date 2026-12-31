@@ -62,8 +62,12 @@ final class AppLockTests: XCTestCase {
     /// En Mac, salir desde el Dock con el bloqueo pendiente bloquea antes de enseñar nada; al volver pide desbloquear igual.
     func testBloquearYaLoPendienteYAlVolverPideDesbloquear() async {
         var peticiones = 0
-        let modelo = AppLockModel(isEnabled: { true }, authenticate: { peticiones += 1; return false })
+        var permite = true
+        let modelo = AppLockModel(isEnabled: { true }, authenticate: { peticiones += 1; return permite })
+        // Arranca bloqueada: se desbloquea, y después se cancela.
         await modelo.sceneChanged(to: .active, now: salida)
+        permite = false
+        peticiones = 0
         await modelo.sceneChanged(to: .background, now: salida)
         XCTAssertFalse(modelo.isLocked)
         XCTAssertTrue(modelo.locks(now: salida.addingTimeInterval(120)), "pendiente")
