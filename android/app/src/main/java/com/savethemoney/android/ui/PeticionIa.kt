@@ -22,12 +22,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Cómo va lo último que se ha pedido. Ninguno bloquea: la lista y «Importar» siguen ahí. */
 sealed interface EstadoIa {
@@ -244,6 +242,10 @@ class PeticionIa {
     @Volatile
     private var trabajo: Job? = null
 
+    /** Se completa cuando se han soltado todas las peticiones hasta la última: la siguiente lo espera antes de salir. */
+    @Volatile
+    private var soltadas: Job? = null
+
     /** La petición en marcha y lo que ya ha mirado, para enseñarlo si se para a mitad. */
     private var enMarcha: EnMarcha? = null
 
@@ -305,83 +307,94 @@ class PeticionIa {
         loQueFalta: Boolean = false,
         aMano: () -> Set<Int>,
     ) {
-        if (pensando) return
-        val validas = filas.filter { it.draft != null }
-        if (validas.isEmpty()) return
-        val lineas = validas.map { it.line }.toSet()
-        val aMedias = mirado?.takeIf { it.filas == lineas && (loQueFalta || (it.sinPropuesta && it.peticion == texto)) }
-        // «Reintentar» repite lo que se pidió, no lo que haya ahora en el campo.
-        val peticion = (if (loQueFalta) aMedias?.peticion ?: pedida else null) ?: texto
-        if (peticion.isBlank()) return
-        val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
-        val previa = aMedias?.respuesta?.takeIf { salen !== validas }
-        val antes = estado
-        val mia = ++vuelta
-        pedida = peticion
-        estadoAntes = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
-        estado = EstadoIa.Pensando(salen.size)
-        val marcha = EnMarcha(peticion, validas, existentes, aMano, previa, aMedias?.takeIf { previa != null }?.let { lineas - it.sinMirar }.orEmpty())
-        enMarcha = marcha
-        // Atada a la cuenta de ahora: si mientras espera entra otra o se cierra sesión, no sale con la suya.
-        val turno = ia.turno()
-        // La de antes, cortada, puede no haberse soltado aún: esta no sale hasta entonces.
-        val vieja = trabajo
         val pantalla = currentCoroutineContext().minusKey(Job)
-        // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
-        val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
-            try {
-                // Sin dejarse cortar mientras espera: si no, la siguiente dejaría de esperar a la primera y saldrían dos.
-                withContext(NonCancellable) { vieja?.join() }
-                ensureActive()
-                val pedido = ia.pide(
-                    peticion, salen, moneda, via, turno,
-                    mirada = { respuesta, miradas ->
-                        synchronized(marcha) {
-                            if (mia == vuelta) {
-                                marcha.respuestas += respuesta
-                                marcha.miradas += miradas
+        // Con el mismo cerrojo que [corta]: un «Parar» desde otro hilo no cae entre «Pensando» y guardar el trabajo.
+        val (job, mia) = synchronized(this) {
+            if (pensando) return
+            val validas = filas.filter { it.draft != null }
+            if (validas.isEmpty()) return
+            val lineas = validas.map { it.line }.toSet()
+            val aMedias = mirado?.takeIf { it.filas == lineas && (loQueFalta || (it.sinPropuesta && it.peticion == texto)) }
+            // «Reintentar» repite lo que se pidió, no lo que haya ahora en el campo.
+            val peticion = (if (loQueFalta) aMedias?.peticion ?: pedida else null) ?: texto
+            if (peticion.isBlank()) return
+            val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
+            val previa = aMedias?.respuesta?.takeIf { salen !== validas }
+            val antes = estado
+            val mia = ++vuelta
+            // Atada a la cuenta de ahora: si mientras espera entra otra o se cierra sesión, no sale con la suya.
+            val turno = ia.turno()
+            val marcha = EnMarcha(peticion, validas, existentes, aMano, previa, aMedias?.takeIf { previa != null }?.let { lineas - it.sinMirar }.orEmpty())
+            val anteriores = soltadas
+            // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
+            val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
+                try {
+                    // Espera a que se suelten todas las de antes. Se puede cortar mientras espera: la siguiente no la espera a
+                    // ella sola, sino a [soltadas], que no se completa hasta que se suelten esta y todas las anteriores.
+                    anteriores?.join()
+                    ensureActive()
+                    val pedido = ia.pide(
+                        peticion, salen, moneda, via, turno,
+                        mirada = { respuesta, miradas ->
+                            synchronized(marcha) {
+                                if (mia == vuelta) {
+                                    marcha.respuestas += respuesta
+                                    marcha.miradas += miradas
+                                }
                             }
-                        }
-                    },
-                ) { tanda, tandas ->
-                    if (mia == vuelta) estado = EstadoIa.Pensando(salen.size, tanda, tandas)
-                }
-                // Cancelada, deshecha o ya hay otra más nueva: lo que llega tarde no pisa nada.
-                if (mia != vuelta) return@launch
-                enMarcha = null
-                val respuesta = listOfNotNull(previa, pedido.respuesta).takeIf { it.isNotEmpty() }?.let(AiResponse::merge)
-                mirado = if (respuesta != null && pedido.sinMirar.isNotEmpty()) Mirado(peticion, lineas, respuesta, pedido.sinMirar.toSet()) else null
-                if (respuesta == null) {
-                    estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
-                    return@launch
-                }
-                val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
-                val fuera = aMano() + tuyos.flatMap { it.lineas }
-                val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
-                when {
-                    // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
-                    grupos.isEmpty() && pedido.sinMirar.isNotEmpty() -> estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
-                    grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
-                    grupos.isEmpty() -> estado = EstadoIa.NoEncaja
-                    else -> {
-                        propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
-                        estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
-                        pidiendoOtra = false
-                        deshecha = null
-                        quitado = null
+                        },
+                    ) { tanda, tandas ->
+                        if (mia == vuelta) estado = EstadoIa.Pensando(salen.size, tanda, tandas)
                     }
-                }
-            } catch (e: CancellationException) {
-                // Cancelada: todo sigue como antes de pedirlo, también lo escrito. Si ya hay otra, no se toca.
-                if (mia == vuelta && pensando) {
-                    estado = estadoAntes
-                    // Cortada desde [IaModel] (otra cuenta, sin clave): lo mirado no vale para nadie.
+                    // Cancelada, deshecha o ya hay otra más nueva: lo que llega tarde no pisa nada.
+                    if (mia != vuelta) return@launch
                     enMarcha = null
+                    val respuesta = listOfNotNull(previa, pedido.respuesta).takeIf { it.isNotEmpty() }?.let(AiResponse::merge)
+                    mirado = if (respuesta != null && pedido.sinMirar.isNotEmpty()) Mirado(peticion, lineas, respuesta, pedido.sinMirar.toSet()) else null
+                    if (respuesta == null) {
+                        estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                        return@launch
+                    }
+                    val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
+                    val fuera = aMano() + tuyos.flatMap { it.lineas }
+                    val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
+                    when {
+                        // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
+                        grupos.isEmpty() && pedido.sinMirar.isNotEmpty() -> estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                        grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
+                        grupos.isEmpty() -> estado = EstadoIa.NoEncaja
+                        else -> {
+                            propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
+                            estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
+                            pidiendoOtra = false
+                            deshecha = null
+                            quitado = null
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    // Cancelada: todo sigue como antes de pedirlo, también lo escrito. Si ya hay otra, no se toca.
+                    if (mia == vuelta && pensando) {
+                        estado = estadoAntes
+                        // Cortada desde [IaModel] (otra cuenta, sin clave): lo mirado no vale para nadie.
+                        enMarcha = null
+                    }
+                    throw e
                 }
-                throw e
             }
+            // Se completa cuando se han soltado esta y todas las de antes, aunque esta se corte antes de empezar.
+            val fin = Job()
+            job.invokeOnCompletion { anteriores?.invokeOnCompletion { fin.complete() } ?: fin.complete() }
+            soltadas = fin
+            trabajo = job
+            // Quitar la clave o cambiar de cuenta la corta también mientras espera.
+            ia.ata(job, via)
+            enMarcha = marcha
+            pedida = peticion
+            estadoAntes = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+            // Lo último: hasta aquí no se ve «Pensando» y [cancela] no la ve.
+            estado = EstadoIa.Pensando(salen.size)
+            job to mia
         }
-        trabajo = job
         job.start()
         job.join()
         // Cancelada antes de empezar: el bloque no ha corrido y nadie ha devuelto el estado de antes.
@@ -438,12 +451,12 @@ class PeticionIa {
     }
 
     /** Corta la petición en marcha; dice si la había. Lo que llegue de ella ya no cambia nada. */
-    private fun corta(): Boolean {
+    private fun corta(): Boolean = synchronized(this) {
         val pensaba = pensando
         // Antes de cancelar: la cortada se suelta en otro hilo y, si aún fuera la vigente, volvería al estado de antes.
         if (pensaba) vuelta++
         trabajo?.cancel()
-        return pensaba
+        pensaba
     }
 
     /**

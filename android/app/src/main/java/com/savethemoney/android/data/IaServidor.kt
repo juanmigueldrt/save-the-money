@@ -516,9 +516,13 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
             }
             val error = ErrorIa.lee(r.cuerpo, r.retryAfter, r.estado)
             when (AccionIa.de(error.codigo)) {
-                AccionIa.Renueva -> if (!renovada && transporte.renuevaSesion()) {
-                    renovada = true
-                    continue
+                AccionIa.Renueva -> if (!renovada) {
+                    // Otra cuenta ya: no se renueva su sesión por una petición de la de antes.
+                    if (!sigue()) throw CancellationException("Ya no es la misma cuenta")
+                    if (transporte.renuevaSesion()) {
+                        renovada = true
+                        continue
+                    }
                 }
                 AccionIa.Espera -> if (esperas < MAX_ESPERAS) {
                     esperas++
