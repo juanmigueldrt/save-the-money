@@ -933,7 +933,7 @@ final class SalirSinGuardarTests: XCTestCase {
         "SellView": ["tradeId"],
         "LoanFormView": ["openDate", "newId", "issue"],
         "LoanDateView": ["picked"],
-        "MovementFormView": ["newMovementId", "autoCategory", "similar", "confirmingTransferDelete"],
+        "MovementFormView": ["newMovementId", "autoCategory", "similar", "confirmingTransferDelete", "openPayment"],
         "NewPanelView": ["id", "isTouched"],
         "RenamePanelSheet": [],
         "ConfirmChargeView": [],

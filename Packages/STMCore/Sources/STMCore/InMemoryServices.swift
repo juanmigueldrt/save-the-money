@@ -31,6 +31,10 @@ public actor InMemoryBackend: AuthService, HouseholdService {
     var extraBudgetList: [ExtraBudget] = []
     var recurring: [RecurringSeries] = []
     var chargeList: [RecurringCharge] = []
+    /// Los rechazos de `recurring_charge_rejections` (ORC-490), con quién los apuntó: cada persona solo ve los suyos.
+    var rejectionList: [(rejection: ChargeRejection, by: UUID)] = []
+    /// Los cargos devueltos a «por pagar», para reconocer la repetición de `unpayCharge`.
+    var unpaid: Set<UUID> = []
     var goalList: [Goal] = []
     var goalContributions: [GoalContribution] = []
     var scoresByUser: [UUID: [CreditScore]] = [:]

@@ -20,6 +20,8 @@ struct PaymentsView: View {
         case add, account
         case edit(RecurringSeries)
         case movement(Movement)
+        /// Un pago ya pagado: con qué se pagó y el botón para devolverlo a «por pagar» (ORC-490).
+        case paid(ScheduledPayment)
 
         var id: Self { self }
     }
@@ -72,6 +74,7 @@ struct PaymentsView: View {
             case .edit(let series): RecurringFormView(series: series)
             case .account: AccountFormView(account: nil)
             case .movement(let movement): MovementFormView(movement: movement, accountId: nil)
+            case .paid(let payment): PaidPaymentSheet(payment: payment)
             }
         }
         // Una alerta y no un diálogo de confirmación: ese sale pegado a la vista de la que cuelga, lejos del pago tocado.
@@ -156,7 +159,8 @@ struct PaymentsView: View {
         let today = planning.day
         let shown = anchor ?? today
         let days = span == .month ? MonthKey(shown).period() : shown.startOfWeek...shown.startOfWeek.adding(days: 6)
-        let payments = span == .month ? planning.schedule.month(MonthKey(shown)) : planning.schedule.week(days.lowerBound)
+        // El devuelto a «por pagar» sigue pagado mientras se ve su aviso: en el calendario, los totales y las listas, como en el panel.
+        let payments = (span == .month ? planning.schedule.month(MonthKey(shown)) : planning.schedule.week(days.lowerBound)).holding(returned)
         let others = PaymentCalendar(cards: cards, investments: investments).payments(from: days.lowerBound, through: days.upperBound)
         // Por semana siempre hay un día abierto; por mes, solo si se toca.
         let day = touched ?? (span == .month ? nil : openingDay(payments, week: days, today: today))
@@ -181,7 +185,7 @@ struct PaymentsView: View {
                     message(String(localized: "Sin pagos este mes"), detail: String(localized: "Apunta el primero."),
                             action: String(localized: "Añadir pago")) { sheet = .add }
                 } else {
-                    PaymentLists(payments: payments, others: others, recent: recent, actions: actions) { touched = $0 }
+                    PaymentLists(payments: payments, others: others, recent: recent, returned: returned, actions: actions) { touched = $0 }
                 }
                 fixedPayments
             }
@@ -195,6 +199,9 @@ struct PaymentsView: View {
         guard let lastMark, lastMark.signal == undo.signal else { return nil }
         return lastMark.mark.payment
     }
+
+    /// El que se acaba de devolver a «por pagar»: no salta de «Pagado» mientras lo dice el aviso (ORC-490).
+    private var returned: ReturnedPayment? { planning.returned(while: undo.signal) }
 
     private func calendar(_ days: ClosedRange<CalendarDay>, payments: Payments, others: [CalendarPayment], today: CalendarDay,
                           day: CalendarDay?) -> some View {
@@ -274,11 +281,11 @@ struct PaymentsView: View {
         planning.schedule.payments(from: payment.due, through: payment.due).first { $0.id == payment.id } ?? payment
     }
 
-    /// Abre el movimiento de un pago ya hecho, si está cargado; si no, su día.
+    /// Abre un pago ya hecho: con qué se pagó, aunque su movimiento no esté cargado (ORC-490). Si no, su día.
     private func open(_ payment: ScheduledPayment) {
         let payment = current(payment)
-        if payment.status == .paid, let movement = finance.recent.first(where: { $0.id == payment.charge?.transactionId }) {
-            sheet = .movement(movement)
+        if payment.status == .paid, payment.charge != nil {
+            sheet = .paid(payment)
         } else {
             touched = payment.due
         }
