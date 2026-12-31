@@ -265,8 +265,10 @@ extension PlanningModel {
                     } catch AppError.movementChanged {
                         // Entre intentos, la recarga puede haber unido la copia al cargo del día nuevo, si el pago cambió de día: ya
                         // paga el pago, y borrarla lo devolvería a «por pagar».
-                        if try await pays(copy.id, seriesOf: charge) { return }
+                        if try await pays(copy.id, samePaymentAs: charge) { return }
                         guard await finance.deleteMovement(copy.id) else { throw AppError.network }
+                        // Si la recarga la unió a otro cargo, el servidor lo devuelve a «por pagar» al borrarla.
+                        await reloadCharges()
                         throw AppError.movementChanged
                     }
                 }

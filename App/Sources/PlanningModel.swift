@@ -239,7 +239,7 @@ final class PlanningModel: ServerModel {
     }
 
     /// Nunca falla: si no se pueden leer, se quedan los que había.
-    private func reloadCharges() async { try? await readCharges() }
+    func reloadCharges() async { try? await readCharges() }
 
     private func change(_ charge: RecurringCharge, to status: ChargeStatus, movement: UUID? = nil) async throws {
         let saved = try await recurringService.updateCharge(charge, status: status, transactionId: movement)
@@ -372,10 +372,14 @@ final class PlanningModel: ServerModel {
     /// Los cargos pagados con ese movimiento.
     func paidWith(_ movementId: UUID) -> [RecurringCharge] { charges.filter { $0.transactionId == movementId } }
 
-    /// Si `movement`, leído ahora del servidor, ya paga un cargo del pago de `charge`: la recarga lo ha unido al de su día nuevo.
-    func pays(_ movement: UUID, seriesOf charge: RecurringCharge) async throws -> Bool {
+    /// Si `movement`, leído ahora del servidor, ya paga el mismo pago que `charge`: la recarga lo ha unido al de su día nuevo. No vale
+    /// el de otra semana u otro mes de la serie (`samePayment`): ese lo pagaría por error, y serían dos gastos.
+    func pays(_ movement: UUID, samePaymentAs charge: RecurringCharge) async throws -> Bool {
         try await readCharges()
-        return paidWith(movement).contains { $0.seriesId == charge.seriesId && $0.status == .confirmed }
+        guard let item = series.first(where: { $0.id == charge.seriesId }) else { return false }
+        return paidWith(movement).contains {
+            $0.seriesId == charge.seriesId && $0.status == .confirmed && item.samePayment($0.dueOn, charge.dueOn)
+        }
     }
 
     /// Devuelve a «por pagar» `charge`, visto pagado con `movement` (nil: sin movimiento, o sin cargar si `charge` lo tiene). El

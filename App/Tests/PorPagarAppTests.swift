@@ -343,6 +343,49 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertEqual(pago?.status, .paid)
     }
 
+    /// Un pago semanal marcado el lunes 21 para el miércoles 23: la copia lleva el 21. «Deshacer» se corta después de apuntarla,
+    /// otro dispositivo paga el 23 con lo suyo, y la recarga une la copia al cargo de la semana de al lado, el 16 (a 5 días).
+    /// «Reintentar» la borra: no es el mismo pago. Queda un solo gasto, y el 16 vuelve a «por pagar» también en la app.
+    func testUnPagoSemanalPagadoEnOtroDispositivoNoSeQuedaLaCopiaEnLaSemanaDeAlLado() async throws {
+        let semanal = try await servidor.createRecurring(RecurringSeries(
+            householdId: casa.id, name: "Clases", kind: .essential, amount: Money(minor: 5_500), recurrence: Recurrence(unit: .week),
+            startsOn: dia(9), pendingFrom: dia(1)))
+        await finance.load()
+        await planning.load()
+        func delDia(_ dia: CalendarDay, en pagos: PlanningModel) -> ScheduledPayment? {
+            pagos.schedule.payments(from: dia, through: dia).first { $0.series.id == semanal.id }
+        }
+        let pagado = await planning.markPaid(try XCTUnwrap(delDia(dia(23), en: planning)), from: cuenta, finance: finance)
+        let movimiento = try XCTUnwrap(pagado?.movement)
+        XCTAssertEqual(movimiento.bookedOn, dia(21))
+        let delVeintitres = try XCTUnwrap(planning.charges.first { $0.id == pagado?.chargeId })
+        let devuelto = await planning.giveBack(delVeintitres, movement: movimiento, finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+
+        await red.corta(.volverAPagar, .sinRed)
+        let primero = await undo.undo()
+        XCTAssertFalse(primero)
+        let (otraFinanza, otro) = await otroDispositivo()
+        let delOtro = await otro.markPaid(try XCTUnwrap(delDia(dia(23), en: otro)), from: cuenta, finance: otraFinanza)
+        await red.corta(.volverAPagar, nil)
+        await finance.load()
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        let apuntados = try await gastos()
+        let copia = try XCTUnwrap(apuntados.first { $0.id != delOtro?.movement.id })
+        XCTAssertEqual(delDia(dia(16), en: planning)?.charge?.transactionId, copia.id, "La recarga ha unido la copia a la semana de al lado")
+
+        let reintento = await undo.undo()
+        XCTAssertFalse(reintento)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [try XCTUnwrap(delOtro?.movement.id)], "Quedan dos gastos: la copia paga otra semana")
+        let cargos = try await servidor.recurringCharges(in: casa.id)
+        let delServidor = cargos.first { $0.seriesId == semanal.id && $0.dueOn == dia(16) }
+        XCTAssertNil(delServidor?.transactionId, "En el servidor, el 16 sigue unido a la copia borrada")
+        XCTAssertEqual(delServidor?.status, .pending)
+        XCTAssertNil(delDia(dia(16), en: planning)?.charge?.transactionId, "En la app, el 16 sigue unido a la copia borrada")
+        XCTAssertNotEqual(delDia(dia(16), en: planning)?.status, .paid)
+    }
+
     func testSiYaHayOtroPagadoEnSuMesNoOfreceDeshacer() async throws {
         try await prepara()
         let ajeno = try await apuntaUnoQueSeParece()
