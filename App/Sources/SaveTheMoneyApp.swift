@@ -67,11 +67,13 @@ struct SaveTheMoneyApp: App {
 @MainActor
 final class QuitDelegate: NSObject, NSApplicationDelegate {
     weak var session: SessionModel?
+    /// Volver a pedir cerrar. Las pruebas lo cambian para no cerrar la app de pruebas.
+    var terminate: @MainActor (NSApplication) -> Void = { $0.terminate(nil) }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // ⌘Q con un formulario a medias: pregunta antes, y con «Salir» se vuelve a pedir cerrar.
         if LeaveGuard.app.hasChanges {
-            LeaveGuard.app.leaveAll { sender.terminate(nil) }
+            LeaveGuard.app.leaveAll { [terminate] in terminate(sender) }
             return .terminateCancel
         }
         guard let dashboards = session?.models?.dashboards else { return .terminateNow }

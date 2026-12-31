@@ -283,6 +283,77 @@ final class SalirSinGuardarTests: XCTestCase {
     }
     #endif
 
+    #if os(macOS)
+    /// ⌘Q con algo escrito y «Salir» (la tanda del Mac, paso 3): la app vuelve a pedir cerrar, y como guarda el panel antes,
+    /// responde `terminateLater` y espera a que otra tarea diga que ya puede. Mientras espera, macOS da vueltas a un bucle
+    /// anidado; si ese segundo intento va dentro de una tarea, ninguna otra corre, la respuesta no llega nunca y la app ni se
+    /// cierra ni atiende otro ⌘Q. Aquí, en lugar de cerrar, se hace lo mismo que macOS: esperar a otra tarea.
+    func testSalirDeQuitNoSeQuedaEsperandoUnaTareaQueNoCorre() async throws {
+        let typed = FormChanges(opening: [""])
+        typed.update(["Demo cambiado"])
+        // Como la pantalla del hogar: tiene cómo cerrarse, así que «Salir» espera a que se cierre antes de seguir.
+        typed.close = {}
+        LeaveGuard.app.add(typed)
+        defer { LeaveGuard.app.remove(typed) }
+        final class Box { var ran: Bool? }
+        let result = Box()
+        let quit = QuitDelegate()
+        quit.terminate = { _ in
+            let other = Box()
+            Task { @MainActor in other.ran = true }
+            let end = Date().addingTimeInterval(1)
+            while other.ran == nil, Date() < end { _ = RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+            result.ran = other.ran ?? false
+        }
+        XCTAssertEqual(quit.applicationShouldTerminate(NSApplication.shared), .terminateCancel, "primero pregunta")
+        XCTAssertTrue(LeaveGuard.app.question?.form === typed)
+        LeaveGuard.app.accept()
+        for _ in 0..<40 where result.ran == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(result.ran, true, "Con «Salir», mientras macOS espera para cerrar, la respuesta no llega: la app no se cierra")
+    }
+
+    /// Otra hoja encima del formulario con algo escrito, como la del pago sobre su movimiento (la tanda del Mac, paso 5): ⌘N,
+    /// ⌘Q o un enlace preguntan en el momento, encima de todo, y «Seguir aquí» no pierde lo escrito.
+    func testEnMacConOtraHojaEncimaElCuadroSaleEnElMomento() async throws {
+        let root = Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { TypedUnder(top: AnyView(Text("Otra hoja").frame(width: 320, height: 200))) }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Escrito debajo"] })
+        XCTAssertEqual(Self.sheets(of: window).count, 2, "el formulario y, encima, la otra hoja")
+        var went = false
+        LeaveGuard.app.leaveAll { went = true }
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "Con otra hoja encima no sale el cuadro")
+        LeaveGuard.app.stay()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(went)
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        XCTAssertFalse(Self.sheets(of: window).contains(where: Self.asks), "«Seguir aquí» cierra el cuadro")
+        form.leave()
+    }
+
+    /// Las hojas de la ventana, de abajo arriba.
+    private static func sheets(of window: NSWindow) -> [NSWindow] {
+        var chain: [NSWindow] = [], next = window.attachedSheet
+        while let sheet = next {
+            chain.append(sheet)
+            next = sheet.attachedSheet
+        }
+        return chain
+    }
+
+    /// Es el cuadro «¿Salir sin guardar?».
+    private static func asks(_ window: NSWindow) -> Bool { texts(in: window.contentView).contains("¿Salir sin guardar?") }
+
+    private static func texts(in view: NSView?) -> [String] {
+        guard let view else { return [] }
+        return ((view as? NSTextField).map { [$0.stringValue] } ?? []) + view.subviews.flatMap { texts(in: $0) }
+    }
+    #endif
+
     // MARK: Leído en el código
 
     private static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -308,7 +379,7 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertTrue(root.contains(#"Button("Cerrar") { LeaveGuard.app.leaveAll { importingCSV = false } }"#), "«Cerrar» de Importar CSV")
         let app = try Self.source("SaveTheMoneyApp.swift")
         XCTAssertTrue(app.contains("LeaveGuard.app.leaveAll { session.handle(url: url) }"), "un enlace")
-        XCTAssertTrue(app.contains("LeaveGuard.app.leaveAll { sender.terminate(nil) }"), "⌘Q")
+        XCTAssertTrue(app.contains("LeaveGuard.app.leaveAll { [terminate] in"), "⌘Q")
         XCTAssertTrue(try Self.source("LeaveGuard.swift").contains(".onExitCommand { LeaveGuard.app.leave(form) { dismiss() } }"), "Esc en Mac")
     }
 
