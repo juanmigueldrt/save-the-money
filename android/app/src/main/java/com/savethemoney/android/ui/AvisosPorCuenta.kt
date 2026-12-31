@@ -63,6 +63,12 @@ class AvisosPorCuenta(private val movil: AvisosDelMovil) {
         }
     }
 
+    /** Ha entrado [cuenta] con su contraseña. Si es la dueña, sus avisos se encienden ya, sin esperar a cargar nada suyo. */
+    fun vuelve(cuenta: String) {
+        terminaLoPendiente()
+        if (movil.dueno == cuenta) despierta()
+    }
+
     /** El servidor ha rechazado la sesión. Lo sin dueño (de antes de ORC-555) no es de nadie con sesión: se borra. */
     fun rechazada() {
         terminaLoPendiente()

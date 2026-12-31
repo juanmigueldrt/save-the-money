@@ -141,6 +141,11 @@ class AvisosPorCuentaTest {
 
     /** Aviso de una tarjeta: su modelo no se carga al entrar, así que solo lo cambia la limpieza. */
     private val deTarjeta = PlannedReminder("stm.card.cuenta-1.2027-03-05", "2099-03-04", 9, "Mañana: cargo de Tarjeta de prueba", "Son 123,45 €")
+    private val dePrestamo = PlannedReminder("stm.loan.prestamo-1.2027-03-10", "2099-03-09", 9, "Mañana: cuota del Préstamo de prueba", "Son 250,00 €")
+    private val deInversion = PlannedReminder("stm.investment.plan-1.2027-03-15", "2099-03-14", 9, "Mañana: aportación a Fondo de prueba", "Son 50,00 €")
+
+    /** Los que solo vuelven a programar sus modelos al cargarse: un rechazo no puede vaciarlos. */
+    private val sinCargar get() = listOf(deTarjeta, dePrestamo, deInversion)
 
     private class Mundo(val servidor: Servidor, val movil: MovilDePrueba) {
         var exportadosBorrados = 0
@@ -170,6 +175,8 @@ class AvisosPorCuentaTest {
         movil.habits = HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false)
         movil.replaceReminders(HabitSettings(HabitSettings.LogReminder.Daily, 20, false).plan(LocalDate.now()), "stm.habit.")
         movil.replaceReminders(listOf(deTarjeta), "stm.card.")
+        movil.replaceReminders(listOf(dePrestamo), "stm.loan.")
+        movil.replaceReminders(listOf(deInversion), "stm.investment.")
         movil.budgetAlerts(listOf(BudgetAlert("stm.budget.comida.80", "Comida al 80 %", "Llevas 160 € de 200 €")))
         assertTrue(deTarjeta.id in movil.alarmas)
         assertEquals(setOf("stm.budget.comida.80"), movil.bandeja)
@@ -256,6 +263,7 @@ class AvisosPorCuentaTest {
         assertEquals(Session.State.SignedOut, session.state)
         mundo.movil.apagado()
         assertTrue("se guardan apagados, no se borran", mundo.movil.dormidos && mundo.movil.hayDatos)
+        assertTrue("tarjetas, préstamos e inversiones siguen guardados", mundo.movil.pendientes.containsAll(sinCargar))
         mundo.movil.noVuelve()
         assertEquals(1, mundo.exportadosBorrados)
 
@@ -269,8 +277,12 @@ class AvisosPorCuentaTest {
     // 2. Si entra otra cuenta, también nueva, no hereda nada.
 
     private fun MovilDePrueba.sinNadaDeAna(bea: String?) {
-        assertEquals("la tarjeta de Ana no está", emptyList<PlannedReminder>(), pendientes.filter { it.id.startsWith("stm.card.") })
-        assertFalse("ni su alarma", deTarjeta.id in alarmas)
+        assertEquals(
+            "ni su tarjeta, ni su préstamo, ni su inversión",
+            emptyList<PlannedReminder>(),
+            pendientes.filter { it.id in sinCargar.map(PlannedReminder::id) },
+        )
+        assertTrue("ni sus alarmas", sinCargar.none { it.id in alarmas })
         assertEquals("ni su recordatorio", HabitSettings(), habits)
         assertEquals("ni los límites que se le avisaron", emptySet<String>(), enviados)
         assertTrue(bandeja.isEmpty())
@@ -342,6 +354,34 @@ class AvisosPorCuentaTest {
         assertEquals(emptyList<PlannedReminder>(), movil.pendientes)
         assertEquals(emptySet<String>(), movil.alarmas)
         assertEquals("cuenta-bea", movil.dueno)
+    }
+
+    /** Ana vuelve a entrar, pero la carga falla por la red: sus avisos se encienden igual, también tras reiniciar. */
+    @Test
+    fun laMismaCuentaSinRedAlCargarRecuperaSusAvisos() = runBlocking {
+        val mundo = anaConAvisos()
+        val session = mundo.abre()
+        session.start()
+        val vigilancia = launch { session.watchSession() }
+        yield()
+        mundo.servidor.rechaza()
+        yield()
+        vigilancia.cancel()
+        mundo.movil.apagado()
+
+        mundo.servidor.sinRed = true
+        try {
+            session.signIn("ana", clave)
+        } catch (_: AppError.Network) {
+            // Se avisa en el formulario de entrar.
+        }
+
+        assertTrue(session.state is Session.State.Offline)
+        assertFalse(mundo.movil.dormidos)
+        assertTrue("sin esperar a la carga", sinCargar.all { it.id in mundo.movil.alarmas })
+        mundo.movil.reinicia()
+        AvisosPorCuenta(mundo.movil).alReiniciar()
+        assertTrue("y al reiniciar", sinCargar.all { it.id in mundo.movil.alarmas })
     }
 
     // 4. Lo guardado antes de ORC-555 no tiene dueño.

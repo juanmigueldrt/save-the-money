@@ -110,6 +110,24 @@ class AvisosEnElMovilTest {
         espera("al volver la misma, se programa") { enBandeja("stm.prueba.dos") }
     }
 
+    /** Una alarma que haya quedado de un aviso cancelado o borrado no enseña nada; una de un aviso pendiente, sí. */
+    @Test
+    fun soloSeEnsenaLaAlarmaDeUnAvisoPendiente() {
+        avisos.entra("cuenta-de-prueba-a", alArrancar = false)
+        val manana = LocalDate.now().plusDays(1).toString()
+        val pendiente = PlannedReminder("stm.prueba.manana", manana, 9, "Aviso de prueba", "Texto inventado")
+        val quitado = PlannedReminder("stm.prueba.quitado", manana, 9, "Aviso de prueba", "Texto inventado")
+        movil.replaceReminders(listOf(pendiente, quitado), "stm.prueba.")
+        movil.replaceReminders(listOf(pendiente), "stm.prueba.")
+
+        suena("stm.prueba.quitado")
+        suena("stm.prueba.nunca")
+        sigueVacia("lo que ya no está pendiente no sale")
+
+        suena("stm.prueba.manana")
+        espera("lo pendiente sí sale al sonar") { enBandeja("stm.prueba.manana") }
+    }
+
     @Test
     fun otraCuentaNoHeredaNada() {
         avisos.entra("cuenta-de-prueba-a", alArrancar = false)

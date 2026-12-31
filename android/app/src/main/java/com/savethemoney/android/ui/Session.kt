@@ -263,8 +263,11 @@ class Session(
             // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
             // (de antes de ORC-550) no pasa a esta.
             ia.entraOtraVez()
-            backend.signIn(usuario, password)
+            val id = backend.signIn(usuario, password)
             cuenta++
+            // Si es la cuenta dueña de los avisos dormidos, se encienden ya: aunque la carga falle por la red, no se queda sin
+            // ellos hasta reabrir la app (ORC-555).
+            avisosDeCuenta.vuelve(id)
             // La cuenta que llegue no es la de la sesión con que se abrió la app.
             alArrancar = false
         }
