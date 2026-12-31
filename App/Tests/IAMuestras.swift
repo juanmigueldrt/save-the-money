@@ -81,8 +81,11 @@ actor ServidorIAFalso: SharedAIService {
 actor AnthropicFalso: AITransport {
     var estado = 200
     var cuerpo = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"{\"entendida\":true,\"filas\":[]}"}]}"#
+    /// Las llamadas esperan aquí hasta que se abre.
+    var retenida = false
     private(set) var llamadas = 0
 
+    func retiene(_ si: Bool) { retenida = si }
     func pon(estado: Int, cuerpo: String = "{}") {
         self.estado = estado
         self.cuerpo = cuerpo
@@ -90,6 +93,7 @@ actor AnthropicFalso: AITransport {
 
     func send(key: String, body: Data) async throws -> AIHTTPReply {
         llamadas += 1
+        while retenida { try await Task.sleep(for: .milliseconds(5)) }
         return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
     }
 }

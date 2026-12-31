@@ -160,6 +160,21 @@ final class IAAppTests: XCTestCase {
         XCTAssertEqual(ia.source, .shared)
     }
 
+    func testQuitarLaClaveMientrasSeCompruebaNoLaDevuelve() async {
+        llaves = MemoryAIKeyStore(IAMuestras.clave(ana))
+        let ia = modelo(ServidorIAFalso(estado: .unauthorized))
+        await abre(ia, ana)
+        await anthropic.retiene(true)
+        let comprueba = Task { await ia.checkAgain() }
+        await espera { await anthropic.llamadas == 1 }
+        ia.removeKey()
+        await anthropic.retiene(false)
+        let resultado = await comprueba.value
+        XCTAssertNil(resultado)
+        XCTAssertNil(llaves.load())
+        XCTAssertNil(ia.ownKey)
+    }
+
     // MARK: Reglas 4 y 5: sin acceso y sin saberlo
 
     func testSinAccesoNingunaPistaDeQueOtrosLoTienen() async throws {

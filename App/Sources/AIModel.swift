@@ -185,9 +185,10 @@ final class AIModel {
     /// Comprueba `text` con Anthropic y, si la acepta (aunque no haya saldo), la guarda y pasa a usarla. Nulo si se ha cortado.
     func saveKey(_ text: String) async -> SaveResult? {
         guard let account else { return nil }
-        let mine = epoch
+        let mine = epoch, before = keyEpoch
         let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let check = try? await own.check(key), mine == epoch, !Task.isCancelled else { return nil }
+        // Si entretanto se ha quitado o cambiado la clave, esta respuesta no la devuelve.
+        guard let check = try? await own.check(key), mine == epoch, before == keyEpoch, !Task.isCancelled else { return nil }
         switch check {
         case .bad: return .bad
         case .unknown(.offline): return .offline
