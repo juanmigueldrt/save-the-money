@@ -415,8 +415,8 @@ $$;
 
 -- Da acceso a una cuenta por su usuario exacto (sin búsqueda parcial: no sirve para listar cuentas). Límite de 1 a 100 $,
 -- en céntimos; nulo, el de por defecto. Devuelve {"id", "usuario", "nombre"} o {"error": "no_existe" |
--- "ya_tiene_acceso" | "cantidad_no_valida"}. El usuario es del primero que lo coge al registrarse: el nombre visible
--- sirve para confirmar que es la persona que se quería autorizar (y, si no, quitarle el acceso).
+-- "ya_tiene_acceso" | "cantidad_no_valida"}. El usuario es del primero que lo coge al registrarse y el nombre visible
+-- lo escribe cada uno, así que ninguno de los dos confirma nada: el dueño escribe el usuario que la persona le ha dicho.
 create function public.ia_dar_acceso(p_usuario text, p_tope_centimos integer)
 returns jsonb
 language plpgsql

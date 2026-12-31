@@ -41,3 +41,7 @@ xcuserdata/
 # Lo genera XcodeGen a partir de project.yml
 App/Info.plist
 graphify-out/
+
+# --- Python ----------------------------------------------------------
+__pycache__/
+*.pyc
