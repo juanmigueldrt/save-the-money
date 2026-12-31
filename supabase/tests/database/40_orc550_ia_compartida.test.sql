@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(83);
+select plan(84);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000550a1', 'marta550@savethemoney.invalid', '{"username":"marta550"}'),
@@ -158,8 +158,8 @@ select is((select j - 'mes' - 'renueva' from lp),
   '{"error": "limite_persona", "tope_centimos": 100, "queda_centimos": 94, "coste_maximo_centimos": 101}',
   'no cabe: dice el límite, lo que queda y lo que costaría');
 select is((select j ->> 'mes' from lp), to_char((select mes from este_mes), 'YYYY-MM'), 'con el mes');
-select is((select j ->> 'renueva' from lp), to_char(((select mes from este_mes) + interval '1 month')::date, 'YYYY-MM-DD'),
-  'y la fecha en que se renueva');
+select is((select j ->> 'renueva' from lp), to_char(((select mes from este_mes) + interval '1 month')::date, 'YYYY-MM-DD') || 'T00:00:00Z',
+  'y el instante en que se renueva, en UTC');
 select ok(pg_temp.reserva('00000000-0000-0000-0000-0000000550b2') ? 'id', 'una pequeña sí cabe');
 
 -- Límite de todos -----------------------------------------------------------------------------------------------
@@ -185,6 +185,8 @@ select ok((select count(*) from private.ia_uso where user_id = '00000000-0000-00
 update private.ia_ajustes set peticiones_por_minuto = 600;
 
 -- Mes -----------------------------------------------------------------------------------------------------------
+select is(private.ia_periodo('2026-12-01'), '{"mes": "2026-12", "renueva": "2027-01-01T00:00:00Z"}',
+  'diciembre se renueva el 1 de enero a las 00:00 UTC, que la app enseña en su hora');
 select is(private.ia_mes('2026-12-31 23:59:59+00'), '2026-12-01'::date, 'el 31 a las 23:59 UTC es diciembre');
 select is(private.ia_mes('2027-01-01 00:00:00+00'), '2027-01-01'::date, 'el 1 a las 00:00 UTC ya es enero');
 select is(private.ia_mes('2027-01-01 00:30:00+01'), '2026-12-01'::date, 'el 1 a las 00:30 de Madrid aún es diciembre');
@@ -200,7 +202,7 @@ create temp table e_ivan on commit drop as select public.ia_estado() as j;
 select is((select j - 'mes' - 'renueva' from e_ivan),
   '{"activa": true, "limita": "persona", "es_dueno": false, "autorizada": true, "tope_centimos": 100, "queda_centimos": 94, "gastado_centimos": 6}',
   'Iván ve lo suyo: límite, gastado (hacia arriba) y lo que queda (hacia abajo)');
-select is((select j ->> 'renueva' from e_ivan), to_char(((select mes from este_mes) + interval '1 month')::date, 'YYYY-MM-DD'),
+select is((select j ->> 'renueva' from e_ivan), to_char(((select mes from este_mes) + interval '1 month')::date, 'YYYY-MM-DD') || 'T00:00:00Z',
   'y cuándo se renueva');
 select pg_temp.login('00000000-0000-0000-0000-0000000550a1');
 select is(public.ia_estado() ->> 'es_dueno', 'true', 'la dueña sabe que lo es');

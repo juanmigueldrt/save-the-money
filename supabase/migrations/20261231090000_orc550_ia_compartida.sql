@@ -128,10 +128,12 @@ returns bigint language sql immutable strict set search_path = '' as $$ select (
 create function private.ia_centimos_abajo(nd bigint)
 returns bigint language sql immutable strict set search_path = '' as $$ select greatest(nd, 0) / 10000000; $$;
 
--- El mes y la fecha en que se renueva, para las respuestas.
+-- El mes y el instante en que se renueva, para las respuestas: el día 1 del mes siguiente a las 00:00 UTC, en ISO 8601
+-- («2027-01-01T00:00:00Z»), para que la app lo enseñe en la hora local.
 create function private.ia_periodo(p_mes date)
 returns jsonb language sql immutable set search_path = '' as $$
-  select jsonb_build_object('mes', to_char(p_mes, 'YYYY-MM'), 'renueva', to_char((p_mes + interval '1 month')::date, 'YYYY-MM-DD'));
+  select jsonb_build_object('mes', to_char(p_mes, 'YYYY-MM'),
+                            'renueva', to_char((p_mes + interval '1 month')::date, 'YYYY-MM-DD') || 'T00:00:00Z');
 $$;
 
 create function private.ia_es_dueno()

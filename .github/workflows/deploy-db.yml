@@ -1,11 +1,15 @@
 name: Aplicar migraciones a Supabase
 
-# Sólo corre al fusionar en main cambios de supabase/migrations y espera la
+# Sólo corre al fusionar en main cambios de supabase/migrations o de supabase/functions y espera la
 # aprobación manual de Jean en el entorno "produccion" (Settings > Environments).
+#
+# ORC-550: en el mismo trabajo, y sólo después de que db push haya ido bien, despliega la función
+# ia-importar. Si la aprobación no llega o la migración falla, la función no se despliega. Usa los
+# mismos secretos que las migraciones: el token de acceso y la referencia del proyecto.
 on:
   push:
     branches: [main]
-    paths: ['supabase/migrations/**', '.github/workflows/deploy-db.yml']
+    paths: ['supabase/migrations/**', 'supabase/functions/**', 'supabase/config.toml', '.github/workflows/deploy-db.yml']
   workflow_dispatch:
 
 permissions:
@@ -34,6 +38,8 @@ jobs:
             git diff --name-status "$ANTES" HEAD -- supabase/migrations > cambios.txt
             { echo '```'; cat cambios.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             cat cambios.txt
+            echo '### Ficheros de supabase/functions en este cambio (se despliegan después de las migraciones)' >> "$GITHUB_STEP_SUMMARY"
+            { echo '```'; git diff --name-status "$ANTES" HEAD -- supabase/functions supabase/config.toml; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             # Una migración ya aplicada no se vuelve a aplicar: cambiarla o borrarla no hace nada en producción.
             if grep -v '^A' cambios.txt | grep -q .; then
               echo '::warning::Este cambio modifica o borra migraciones existentes; no se aplicarán en producción.'
@@ -81,3 +87,11 @@ jobs:
       # Desde la CLI 3.x, db push va contra la base local salvo --remote, y pide
       # confirmación salvo --yes (la aprobación del entorno produccion ya la da Jean).
       - run: supabase db push --remote --yes
+      # ORC-550: la función de la IA, siempre después de la migración. Si un paso anterior falla, éste
+      # no corre. --use-api la empaqueta en Supabase, sin Docker. --no-verify-jwt como en config.toml:
+      # la función comprueba la sesión ella misma. La clave de Anthropic no pasa por aquí: es un secreto
+      # que el dueño pone en el panel de Supabase.
+      - name: Desplegar la función ia-importar
+        run: |
+          supabase functions deploy ia-importar --use-api --no-verify-jwt --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+          echo '### Función desplegada: ia-importar' >> "$GITHUB_STEP_SUMMARY"

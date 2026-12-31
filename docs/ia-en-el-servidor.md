@@ -65,7 +65,7 @@ Siempre `{"error": {"codigo": "...", ...}}`. La app decide por `codigo`, no por 
 | `ia_desactivada` | 403 | El dueño la ha apagado para todos | | «La IA está apagada por ahora» |
 | `limite_persona` | 402 | Lo que le queda a la persona no llega para lo más que puede costar esta llamada | `tope_centimos`, `queda_centimos`, `coste_maximo_centimos`, `mes`, `renueva` | «Has llegado a tu límite de este mes» o, si `queda_centimos` > 0, «Te quedan 0,03 $ y esta petición puede costar más» |
 | `limite_total` | 402 | Lo mismo con los 100 $ de todos | `queda_centimos`, `coste_maximo_centimos`, `mes`, `renueva` | «La IA ha llegado a su límite de este mes» |
-| `demasiadas_seguidas` | 429 | Más de 10 llamadas en un minuto de la misma persona | `reintentar_en` (segundos; también en `retry-after`) | Esperar esos segundos |
+| `demasiadas_seguidas` | 429 | Más de 10 llamadas en un minuto de la misma persona | `reintentar_en` (segundos; también en `retry-after`) | Ningún error: espera esos segundos y vuelve a mandar la misma tanda ([un archivo largo](#un-archivo-largo)) |
 | `demasiado_grande` | 413 | Más de 150 filas, un concepto de más de 300 caracteres, un cuerpo de más de 256 KiB o una tanda que podría pasar de 90 000 tokens de entrada | | Partir en tandas más pequeñas |
 | `peticion_no_valida` | 400 | El cuerpo no encaja con el contrato | | Es un fallo de la app |
 | `ia_no_disponible` | 503 | No se ha podido comprobar la sesión o el límite, Anthropic no contesta o falla, falta la clave o Anthropic no la acepta | | «La IA no responde», con «Reintentar» |
@@ -76,7 +76,9 @@ Una cuenta sin autorizar sólo puede recibir `sin_sesion`, `sin_autorizar`, `pet
 
 ### Un archivo largo
 
-La app manda las tandas una detrás de otra, como hoy. Cada tanda es una llamada con su propia reserva, así que el límite puede llegar a mitad de un archivo: lo ya mirado se queda y se enseña con «No se han podido mirar 12 filas. Vuelve a pedirlo o márcalas a mano.». Tras `sin_sesion`, `sin_autorizar`, `ia_desactivada`, `limite_persona`, `limite_total`, `demasiadas_seguidas` o `ia_no_disponible` no se lanzan las tandas siguientes; tras `ia_rechaza` o `respuesta_ilegible`, se sigue con las demás.
+La app manda las tandas una detrás de otra, como hoy. Cada tanda es una llamada con su propia reserva, así que el límite puede llegar a mitad de un archivo: lo ya mirado se queda y se enseña con «No se han podido mirar 12 filas. Vuelve a pedirlo o márcalas a mano.». Tras `sin_sesion`, `sin_autorizar`, `ia_desactivada`, `limite_persona`, `limite_total` o `ia_no_disponible` no se lanzan las tandas siguientes; tras `ia_rechaza` o `respuesta_ilegible`, se sigue con las demás.
+
+Como mucho van 10 llamadas por minuto y persona. Un archivo que necesita más de 10 tandas (más de 1500 filas) no da error: tras `demasiadas_seguidas`, la app espera `reintentar_en` segundos sin decir nada más que el avance de siempre y vuelve a mandar la misma tanda. Esa tanda no se ha reservado ni cobrado. Si la persona cancela mientras espera, se queda lo ya mirado y el resto son filas sin mirar.
 
 El tiempo máximo de una Edge Function en el plan gratuito es de 150 s ([límites](https://supabase.com/docs/guides/functions/limits)). Por eso cada llamada lleva una sola tanda y la función espera a Anthropic como mucho 100 s. Una tanda de 150 filas con Haiku 5.5 y esfuerzo bajo debería caber de sobra, pero no se ha medido con una clave real. La app debe esperar al menos 150 s a cada llamada.
 
@@ -94,13 +96,13 @@ Autorizada:
 {
   "autorizada": true, "activa": true, "es_dueno": false,
   "tope_centimos": 2000, "gastado_centimos": 880, "queda_centimos": 1120, "limita": "persona",
-  "mes": "2026-12", "renueva": "2027-01-01"
+  "mes": "2026-12", "renueva": "2027-01-01T00:00:00Z"
 }
 ```
 
 - `tope_centimos` nulo: sin límite propio (la cuenta del dueño); sólo cuenta el de todos.
 - `queda_centimos` es lo menor entre lo que le queda a la persona y lo que queda entre todos. `limita` dice cuál de los dos es.
-- `mes` y `renueva` salen del servidor, no del dispositivo. El mes se cuenta en UTC: se renueva el día 1 a las 00:00 UTC, que en Madrid es la 1:00 en invierno y las 2:00 en verano.
+- `mes` y `renueva` salen del servidor, no del dispositivo. El mes se cuenta en UTC, como Anthropic: se renueva el día 1 a las 00:00 UTC. `renueva` es ese instante en ISO 8601 con zona (`Z`); la app lo pasa a su hora local para enseñarlo («Se renueva el 1 de enero»; en Madrid es la 1:00 en invierno y las 2:00 en verano). En América, el instante cae aún el último día del mes anterior en la hora local: la app enseña la fecha local que salga, sin corregirla. El mismo campo va en los errores de límite y en el panel del dueño.
 
 ## El panel del dueño
 
@@ -163,10 +165,10 @@ Ante la duda, gastado.
 
 Ningún agente hace estos pasos. La migración nace apagada y sin nadie autorizado: se puede fusionar antes que las apps sin cambiar nada de lo que funciona.
 
-1. **Fusionar el PR.** `deploy-db.yml` pide tu aprobación en el entorno `produccion` y aplica la migración.
-2. **Una clave sólo para esto, con tope.** En la [consola de Anthropic](https://platform.claude.com), crea un espacio de trabajo («Settings › Workspaces») para Save the Money y ponle un límite de gasto mensual en «[Spend limits](https://platform.claude.com/spending/spend-limits)» › «Workspace limits» de 100 $. Si el nuestro fallara, Anthropic para ahí ([espacios de trabajo](https://platform.claude.com/docs/en/manage-claude/workspaces)). Crea dentro de ese espacio una clave nueva; una clave de un espacio de trabajo sólo vale para ese espacio.
-3. **Pegarla en Supabase, sin pasar por ningún chat.** Copia la clave en la consola de Anthropic y pégala directamente en el panel de Supabase: «Edge Functions › Secrets», nombre `IA_ANTHROPIC_CLAVE` ([secretos](https://supabase.com/docs/guides/functions/secrets)). No la pongas en un archivo del repositorio, ni en un correo, ni en la línea de órdenes (quedaría en el historial).
-4. **Desplegar la función**: `supabase functions deploy ia-importar` desde tu equipo, con el proyecto enlazado. Lee `verify_jwt = false` de `config.toml`.
+1. **Una clave sólo para esto, con tope.** En la [consola de Anthropic](https://platform.claude.com), crea un espacio de trabajo («Settings › Workspaces») para Save the Money y ponle un límite de gasto mensual en «[Spend limits](https://platform.claude.com/spending/spend-limits)» › «Workspace limits» de 100 $. Si el nuestro fallara, Anthropic para ahí ([espacios de trabajo](https://platform.claude.com/docs/en/manage-claude/workspaces)). Crea dentro de ese espacio una clave nueva; una clave de un espacio de trabajo sólo vale para ese espacio.
+2. **Pegarla en Supabase, sin pasar por ningún chat.** Copia la clave en la consola de Anthropic y pégala directamente en el panel de Supabase: «Edge Functions › Secrets», nombre `IA_ANTHROPIC_CLAVE` ([secretos](https://supabase.com/docs/guides/functions/secrets)). No la pongas en un archivo del repositorio, ni en un correo, ni en la línea de órdenes (quedaría en el historial). Se puede hacer antes o después del paso 3: sin la clave, la función contesta `ia_no_disponible` y no gasta nada.
+3. **Fusionar el PR y aprobar el despliegue.** `deploy-db.yml` pide tu aprobación en el entorno `produccion`, aplica la migración y, en el mismo trabajo y sólo si la migración ha ido bien, despliega la función `ia-importar` (`supabase functions deploy ia-importar --use-api --no-verify-jwt`). Si no apruebas o la migración falla, la función no se despliega. Usa los secretos de GitHub que ya tiene ese flujo (`SUPABASE_ACCESS_TOKEN` y `SUPABASE_PROJECT_REF`); no hace falta ninguno nuevo. Después, cada cambio en `supabase/functions/` que llegue a `main` vuelve a pedir tu aprobación por el mismo camino.
+4. **Comprobar** en el resumen del flujo que salen las migraciones aplicadas y «Función desplegada: ia-importar».
 5. **Decir quién es el dueño**, en el editor SQL del panel de Supabase, con tu usuario de la app (no se escribe en el repositorio):
 
    ```sql
