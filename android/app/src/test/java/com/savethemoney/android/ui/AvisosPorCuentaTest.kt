@@ -1,14 +1,19 @@
 package com.savethemoney.android.ui
 
+import com.savethemoney.android.data.AiRequest
+import com.savethemoney.android.data.AlmacenEnMemoria
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.Backend
 import com.savethemoney.android.data.BudgetAlert
+import com.savethemoney.android.data.ClaveIa
 import com.savethemoney.android.data.HabitSettings
 import com.savethemoney.android.data.InMemoryBackend
 import com.savethemoney.android.data.InMemoryFinance
 import com.savethemoney.android.data.Notifier
 import com.savethemoney.android.data.PlannedReminder
+import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.SignUpForm
+import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.Username
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -20,6 +25,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import javax.crypto.KeyGenerator
 
 /**
  * ORC-555: si el servidor rechaza la sesión, los avisos y sus preferencias se apagan y no los hereda otra cuenta; si vuelve
@@ -151,11 +157,11 @@ class AvisosPorCuentaTest {
         var exportadosBorrados = 0
 
         /** Abrir la app (otra vez): proceso nuevo, mismo disco. */
-        fun abre(): Session {
+        fun abre(ia: IaModel = IaModel.enMemoria()): Session {
             AvisosPorCuenta(movil).terminaLoPendiente()
             return Session(
                 servidor, InMemoryFinance(servidor.memory), isDemo = true, notifier = movil,
-                avisosDeCuenta = AvisosPorCuenta(movil), borrarExportados = { exportadosBorrados++ },
+                avisosDeCuenta = AvisosPorCuenta(movil), borrarExportados = { exportadosBorrados++ }, ia = ia,
             )
         }
     }
@@ -174,13 +180,18 @@ class AvisosPorCuentaTest {
         assertTrue(session.state is Session.State.Ready)
         movil.habits = HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false)
         movil.replaceReminders(HabitSettings(HabitSettings.LogReminder.Daily, 20, false).plan(LocalDate.now()), "stm.habit.")
-        movil.replaceReminders(listOf(deTarjeta), "stm.card.")
-        movil.replaceReminders(listOf(dePrestamo), "stm.loan.")
-        movil.replaceReminders(listOf(deInversion), "stm.investment.")
+        movil.conTarjetaPrestamoEInversion()
         movil.budgetAlerts(listOf(BudgetAlert("stm.budget.comida.80", "Comida al 80 %", "Llevas 160 € de 200 €")))
         assertTrue(deTarjeta.id in movil.alarmas)
         assertEquals(setOf("stm.budget.comida.80"), movil.bandeja)
         return mundo
+    }
+
+    /** Lo que programarían esos modelos con datos. Al cargarse con los de prueba (sin tarjetas) lo cambian: va después. */
+    private fun MovilDePrueba.conTarjetaPrestamoEInversion() {
+        replaceReminders(listOf(deTarjeta), "stm.card.")
+        replaceReminders(listOf(dePrestamo), "stm.loan.")
+        replaceReminders(listOf(deInversion), "stm.investment.")
     }
 
     private fun MovilDePrueba.apagado() {
@@ -254,6 +265,7 @@ class AvisosPorCuentaTest {
         val ana = mundo.servidor.memory.currentUserId()
         val session = mundo.abre()
         session.start()
+        mundo.movil.conTarjetaPrestamoEInversion()
         val vigilancia = launch { session.watchSession() }
         yield()
         mundo.servidor.rechaza()
@@ -272,6 +284,54 @@ class AvisosPorCuentaTest {
         assertEquals(HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false), mundo.movil.habits)
         assertTrue(mundo.movil.alarmas.any { it.startsWith("stm.habit.log.") })
         assertEquals(setOf("stm.budget.comida.80"), mundo.movil.enviados)
+    }
+
+    /**
+     * Con la unión del PR 235 (ORC-550): un rechazo con la sesión borrada por Supabase, al arrancar o en «Reintentar» y con
+     * la app abierta, no borra la clave de Anthropic ni el permiso, ni vacía los avisos. Falla si la unión deja
+     * `notifier.replaceReminders(emptyList())` o `ia.borra()` en la rama del rechazo, o si el rechazo se toma por salir.
+     */
+    @Test
+    fun rechazoConLaSesionBorradaConservaLaClaveYLosAvisosDeLaMisma() = runBlocking {
+        val aes = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val json = "{\"entendida\":true,\"filas\":[{\"fila\":2,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":3,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}]}"
+        val responde = RespuestaHttp(200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":${AiRequest.jsonString(json)}}]}")
+        for (conLaAppAbierta in listOf(true, false)) {
+            val caso = if (conLaAppAbierta) "con la app abierta" else "al arrancar o en «Reintentar»"
+            val mundo = anaConAvisos()
+            val almacen = AlmacenEnMemoria()
+            val ia = IaModel(ClaveIa(almacen) { aes }, TransporteIa { _, _ -> responde }) { LocalDate.of(2026, 12, 17) }
+            val session = mundo.abre(ia)
+            session.start()
+            mundo.movil.conTarjetaPrestamoEInversion()
+            ia.comprueba("sk-ant-api03-clave-inventada-de-prueba-k7Qm")
+            ia.cambiaPermiso(true)
+            assertTrue("$caso: Ana tiene su clave", ia.guardada)
+
+            if (conLaAppAbierta) {
+                val vigilancia = launch { session.watchSession() }
+                yield()
+                mundo.servidor.rechaza()
+                yield()
+                vigilancia.cancel()
+            } else {
+                mundo.servidor.rechaza()
+                session.start()
+            }
+
+            assertEquals(caso, Session.State.SignedOut, session.state)
+            assertFalse("$caso: sin sesión nadie ve la clave", ia.guardada)
+            assertTrue("$caso: la clave sigue guardada", almacen.valores.isNotEmpty())
+            assertTrue("$caso: los avisos siguen guardados, apagados", mundo.movil.dormidos)
+            assertTrue("$caso: también tarjetas, préstamos e inversiones", mundo.movil.pendientes.containsAll(sinCargar))
+            mundo.movil.apagado()
+
+            session.signIn("ana", clave)
+            assertTrue("$caso: Ana recupera su clave", ia.guardada)
+            assertTrue("$caso: y su permiso", ia.permiso)
+            assertFalse(mundo.movil.dormidos)
+            assertEquals(HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false), mundo.movil.habits)
+        }
     }
 
     // 2. Si entra otra cuenta, también nueva, no hereda nada.
@@ -362,6 +422,7 @@ class AvisosPorCuentaTest {
         val mundo = anaConAvisos()
         val session = mundo.abre()
         session.start()
+        mundo.movil.conTarjetaPrestamoEInversion()
         val vigilancia = launch { session.watchSession() }
         yield()
         mundo.servidor.rechaza()
