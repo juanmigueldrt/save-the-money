@@ -401,6 +401,83 @@ final class SalirSinGuardarTests: XCTestCase {
         form.leave()
     }
 
+    /// Con la app bloqueada y un formulario a medias, ⌘Q pregunta en la pantalla de bloqueo, sin enseñar el formulario ni un
+    /// instante. «Seguir aquí» la deja bloqueada con lo escrito; al desbloquear, el cuadro que se fue con la pantalla de bloqueo
+    /// vuelve en el formulario; y «Salir», también bloqueada, cierra.
+    func testEnMacConLaAppBloqueadaQuitPreguntaSinEnsenarElFormulario() async throws {
+        let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { Typed() }))
+        withForm.makeKeyAndOrderFront(nil)
+        defer { withForm.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+        form.update(["Algo escrito y cambiado"])
+        let lock = AppLockModel.shared
+        AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+        var unlocked = false
+        defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+        let cover = try XCTUnwrap(Self.lockWindow(), "no sale la pantalla de bloqueo")
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(withForm.isVisible, "bloqueada, el formulario no se ve")
+        // Cada vuelta del bucle principal, mientras pregunta: ni un instante a la vista.
+        var seen = false
+        let watch = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
+            MainActor.assumeIsolated { if withForm.isVisible || Self.sheets(of: withForm).contains(where: \.isVisible) { seen = true } }
+        }
+        defer { watch.invalidate() }
+        var quits = 0
+        let quit = QuitDelegate()
+        quit.terminate = { _ in quits += 1 }
+        XCTAssertEqual(quit.applicationShouldTerminate(NSApplication.shared), .terminateCancel, "⌘Q pregunta antes")
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(seen, "Con la app bloqueada, ⌘Q enseña el formulario. \(Self.windows(withForm))")
+        XCTAssertTrue(cover.attachedSheet.map(Self.asks) == true, "La pregunta no sale en la pantalla de bloqueo. \(Self.windows(withForm))")
+        LeaveGuard.app.stay()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertNil(cover.attachedSheet, "«Seguir aquí» cierra el cuadro")
+        XCTAssertTrue(cover.isVisible, "y la app sigue bloqueada")
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        XCTAssertEqual(quits, 0)
+        // Otra vez ⌘Q y, sin contestar, se desbloquea: el cuadro vuelve, ahora en el formulario.
+        _ = quit.applicationShouldTerminate(NSApplication.shared)
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(cover.attachedSheet.map(Self.asks) == true, "Otra vez en la pantalla de bloqueo")
+        XCTAssertFalse(seen, "Con la app bloqueada, el segundo ⌘Q enseña el formulario")
+        watch.invalidate()
+        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+        unlocked = true
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(withForm.isVisible, "al desbloquear vuelve el formulario")
+        XCTAssertTrue(Self.sheets(of: withForm).last.map(Self.asks) == true, "Al desbloquear no vuelve el cuadro. \(Self.windows(withForm))")
+        LeaveGuard.app.stay()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        // Bloqueada otra vez, «Salir» cierra.
+        AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+        unlocked = false
+        _ = quit.applicationShouldTerminate(NSApplication.shared)
+        try await Task.sleep(for: .milliseconds(800))
+        let alert = try XCTUnwrap(Self.lockWindow()?.attachedSheet, "La pregunta no sale en la pantalla de bloqueo")
+        XCTAssertFalse(withForm.isVisible)
+        let leave = try XCTUnwrap(Self.buttons(in: alert.contentView).first { $0.title == "Salir" })
+        leave.performClick(nil)
+        for _ in 0..<30 where quits == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(quits, 1, "«Salir» cierra")
+        XCTAssertFalse(withForm.isVisible, "«Salir» tampoco enseña el formulario")
+    }
+
+    /// La ventana de bloqueo (`AppLockCoverWindow`), a la vista.
+    private static func lockWindow() -> NSWindow? {
+        NSApp.windows.first { window in
+            window.isVisible && window.contentView.map { "\(type(of: $0))".contains("AppLockCover") } == true
+        }
+    }
+
+    private static func buttons(in view: NSView?) -> [NSButton] {
+        guard let view else { return [] }
+        return ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap { buttons(in: $0) }
+    }
+
     /// Las hojas de la ventana, de abajo arriba.
     private static func sheets(of window: NSWindow) -> [NSWindow] {
         var chain: [NSWindow] = [], next = window.attachedSheet
