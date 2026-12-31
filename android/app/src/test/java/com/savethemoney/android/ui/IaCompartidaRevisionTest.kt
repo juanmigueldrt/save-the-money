@@ -626,4 +626,40 @@ class IaCompartidaRevisionTest {
         assertEquals(1, llamadas)
         assertEquals(false, (ia.panel as Carga.Lista).valor.activa)
     }
+
+    /** N5: si se cambia de cuenta con el interruptor en vuelo y falla, no se da la vuelta al panel de la otra cuenta. */
+    @Test
+    fun elInterruptorNoTocaElPanelDeOtraCuenta() = runBlocking {
+        val suelta = CompletableDeferred<Unit>()
+        val enVuelo = CompletableDeferred<Unit>()
+        var activa = true
+        fun panel() = "{\"activa\":$activa,\"clave_rechazada\":false,\"tope_total_centimos\":10000,\"gastado_total_centimos\":0,\"queda_total_centimos\":10000,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\",\"personas\":[]}"
+        val servidor = object : TransporteServidor {
+            override suspend fun rpc(nombre: String, argumentos: JsonObject): RespuestaHttp {
+                if (nombre != "ia_interruptor") return RespuestaHttp(200, panel())
+                enVuelo.complete(Unit)
+                suelta.await()
+                return RespuestaHttp(500, "")
+            }
+            override suspend fun importar(cuerpo: String) = error("no se importa")
+            override suspend fun renuevaSesion() = true
+        }
+        val ia = modelo(servidor)
+        ia.cuenta = "cuenta-a"
+        ia.cargaPanel()
+
+        val toque = launch(Dispatchers.Default) { ia.interruptor(false) }
+        try {
+            withTimeout(5_000) { enVuelo.await() }
+            // Entra otra cuenta, que tiene la clave apagada.
+            ia.cuenta = "cuenta-b"
+            activa = false
+            ia.cargaPanel()
+        } finally {
+            suelta.complete(Unit)
+        }
+        withTimeout(5_000) { toque.join() }
+
+        assertEquals("el panel de la otra cuenta sigue como lo leyó", false, (ia.panel as Carga.Lista).valor.activa)
+    }
 }

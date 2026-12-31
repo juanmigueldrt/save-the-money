@@ -15,14 +15,19 @@ import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.TransporteServidor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -36,6 +41,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.KeyGenerator
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Cortar lo que piensa la IA (revisión de iPhone y Mac al PR 235, ORC-550), regla a regla y con las dos claves: «Parar» a
@@ -70,7 +76,7 @@ class CortarIaTest {
      * Lo que contesta una llamada. [Impide]: límite (compartida) o tope de gasto (propia), que no deja seguir. [SinNada]:
      * la entiende y no marca ninguna fila. [Grande]: el servidor pide partir la tanda (413; solo la compartida).
      */
-    private enum class Dice { Bien, Ilegible, Cae, Impide, SinNada, Grande }
+    private enum class Dice { Bien, Ilegible, Cae, Impide, SinNada, Grande, SinSesion }
 
     private class Llamada(val filas: List<Int>, val cuerpo: String)
 
@@ -86,16 +92,23 @@ class CortarIaTest {
         private val total = AtomicInteger(0)
         val maximo = AtomicInteger(0)
 
+        /** Las veces que se ha renovado la sesión. */
+        val renovaciones = AtomicInteger(0)
+
+        /** Cuándo entra y sale cada llamada, en orden: «entra 2 (151-152)», «sale 2». Para ver si se solapan. */
+        val eventos: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
         private suspend fun llama(cuerpo: String, lineas: List<Int>): RespuestaHttp {
             val n = synchronized(llamadas) {
                 llamadas += Llamada(lineas, cuerpo)
-                total.incrementAndGet()
+                total.incrementAndGet().also { eventos += "entra $it (${lineas.first()}-${lineas.last()})" }
             }
             maximo.accumulateAndGet(aLaVez.incrementAndGet(), ::maxOf)
             try {
                 return responde(contesta(n), lineas)
             } finally {
                 aLaVez.decrementAndGet()
+                eventos += "sale $n"
             }
         }
 
@@ -109,6 +122,7 @@ class CortarIaTest {
                     Dice.Impide -> RespuestaHttp(402, "{\"error\":{\"codigo\":\"limite_persona\",\"queda_centimos\":0}}")
                     Dice.SinNada -> RespuestaHttp(200, "{\"entendida\":true,\"filas\":[],\"descartadas\":0,\"queda_centimos\":1120}")
                     Dice.Grande -> RespuestaHttp(413, "{\"error\":{\"codigo\":\"demasiado_grande\"}}")
+                    Dice.SinSesion -> RespuestaHttp(401, "{\"error\":{\"codigo\":\"sin_sesion\"}}")
                 }
                 Clave.Propia -> when (d) {
                     Dice.Bien -> {
@@ -119,7 +133,7 @@ class CortarIaTest {
                     Dice.Cae -> RespuestaHttp(529, "")
                     Dice.Impide -> RespuestaHttp(429, "{\"error\":{\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}}}")
                     Dice.SinNada -> RespuestaHttp(200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":${AiRequest.jsonString("{\"entendida\":true,\"filas\":[]}")}}]}")
-                    Dice.Grande -> error("Anthropic no parte tandas")
+                    Dice.Grande, Dice.SinSesion -> error("solo la compartida")
                 }
             }
         }
@@ -128,7 +142,10 @@ class CortarIaTest {
             override suspend fun rpc(nombre: String, argumentos: JsonObject) = RespuestaHttp(200, conAcceso)
             override suspend fun importar(cuerpo: String) =
                 llama(cuerpo, Json.parseToJsonElement(cuerpo).jsonObject["filas"]!!.jsonArray.map { it.jsonObject["fila"]!!.jsonPrimitive.content.toInt() })
-            override suspend fun renuevaSesion() = true
+            override suspend fun renuevaSesion(): Boolean {
+                renovaciones.incrementAndGet()
+                return true
+            }
         }
 
         private val anthropic = TransporteIa { _, cuerpo ->
@@ -150,8 +167,48 @@ class CortarIaTest {
         }
     }
 
-    private fun conLasDos(prueba: suspend CoroutineScope.(Clave) -> Unit) = runBlocking {
-        for (c in Clave.entries) prueba(c)
+    /** Las puertas de la prueba en marcha: se sueltan siempre al acabar, también si falla, para no colgar la suite. */
+    private val puertas: MutableList<CompletableDeferred<Unit>> = java.util.Collections.synchronizedList(mutableListOf())
+
+    private fun puerta() = CompletableDeferred<Unit>().also { puertas += it }
+
+    private fun conLasDos(prueba: suspend CoroutineScope.(Clave) -> Unit) = con(*Clave.entries.toTypedArray(), prueba = prueba)
+
+    private fun con(vararg claves: Clave, prueba: suspend CoroutineScope.(Clave) -> Unit) = runBlocking {
+        for (c in claves) {
+            try {
+                prueba(c)
+            } finally {
+                puertas.toList().forEach { it.complete(Unit) }
+                puertas.clear()
+                coroutineContext.cancelChildren()
+            }
+        }
+    }
+
+    /**
+     * Un despachador que guarda lo que le mandan y solo lo corre cuando la prueba [bombea]: así el orden lo pone la
+     * prueba, no el reloj. Lo que corre aquí no cambia de hilo (ni la IA de mentira ni [IaModel] cambian de despachador).
+     */
+    private class Cola : CoroutineDispatcher() {
+        private val cola = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            synchronized(cola) { cola.addLast(block) }
+        }
+
+        /** Corre todo lo pendiente hasta que no queda nada: lo de aquí está hecho o esperando a algo de fuera. */
+        fun bombea() {
+            while (true) (synchronized(cola) { cola.removeFirstOrNull() } ?: return).run()
+        }
+
+        /** Bombea hasta que [trabajo] acaba, mientras lo de fuera (en Dispatchers.Default) sigue a su paso. */
+        suspend fun hasta(trabajo: Job) = withTimeout(5_000) {
+            while (!trabajo.isCompleted) {
+                bombea()
+                yield()
+            }
+        }
     }
 
     private suspend fun PeticionIa.pideTodo(ia: IaModel, n: Int = 152, loQueFalta: Boolean = false) =
@@ -162,7 +219,7 @@ class CortarIaTest {
     @Test
     fun pararAMitadNoMandaMasTandasYEnsenaLoMiradoConReintentar() = conLasDos { c ->
         val enLaSegunda = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(c) { n ->
             if (n == 2) {
                 enLaSegunda.complete(Unit)
@@ -196,7 +253,7 @@ class CortarIaTest {
         val ia = Ia(c) { n ->
             if (n == 1) {
                 enLaPrimera.complete(Unit)
-                CompletableDeferred<Unit>().await()
+                puerta().await()
             }
             Dice.Bien
         }
@@ -220,7 +277,7 @@ class CortarIaTest {
     fun deshacerTodoMientrasReintentaCortaYNoSePagaDosVeces() = conLasDos { c ->
         var reintentando = false
         val enElReintento = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(c) { n ->
             when {
                 reintentando -> {
@@ -261,7 +318,7 @@ class CortarIaTest {
     @Test
     fun trasCancelarLaNuevaEsperaAQueSeSuelteLaVieja() = conLasDos { c ->
         val enLaPrimera = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(c) { n ->
             if (n == 1) {
                 enLaPrimera.complete(Unit)
@@ -276,15 +333,16 @@ class CortarIaTest {
         val vieja = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
         withTimeout(5_000) { enLaPrimera.await() }
         pet.cancela()
-        val nueva = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
-        delay(300)
-        assertEquals("$c: la nueva no sale mientras la vieja sigue", 1, ia.llamadas.size)
+        val cola = Cola()
+        val nueva = launch(cola, CoroutineStart.UNDISPATCHED) { pet.pideTodo(modelo) }
+        // La nueva corre todo lo que puede: o ya ha salido, o espera a la vieja.
+        cola.bombea()
+        val mientras = ia.llamadas.size
         puerta.complete(Unit)
-        withTimeout(5_000) {
-            vieja.join()
-            nueva.join()
-        }
+        cola.hasta(nueva)
+        withTimeout(5_000) { vieja.join() }
 
+        assertEquals("$c: la nueva no sale mientras la vieja sigue (${ia.eventos})", 1, mientras)
         assertEquals("$c: nunca dos a la vez", 1, ia.maximo.get())
         assertEquals("$c: la vieja y las dos tandas de la nueva", 3, ia.llamadas.size)
         assertEquals(suscripcion, pet.propuesta!!.lineas)
@@ -348,7 +406,7 @@ class CortarIaTest {
     @Test
     fun pararAMitadConTresTandasNoMandaLaTercera() = conLasDos { c ->
         val enLaSegunda = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(c) { n ->
             if (n == 2) {
                 enLaSegunda.complete(Unit)
@@ -372,42 +430,54 @@ class CortarIaTest {
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
     }
 
-    /** I1: «Enviar», «Parar», «Reintentar», «Parar» y «Reintentar»: la tercera espera también a la primera. */
+    /**
+     * I1: «Enviar», «Parar», «Reintentar», «Parar» (o cambiar de archivo, [PeticionIa.otrasFilas]) y «Reintentar»: la tercera espera también a la primera, que no se deja
+     * cortar. La segunda se para en los dos momentos posibles: [antesDeEmpezar] (cortada antes de que su corrutina llegue a
+     * correr, que es lo que hacía fallar esta prueba 1 de cada 3 veces) o ya esperando a la primera.
+     */
     @Test
     fun conTresSeguidasNuncaHayDosALaVez() = conLasDos { c ->
-        val enLaPrimera = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
-        val ia = Ia(c) { n ->
-            if (n == 1) {
-                enLaPrimera.complete(Unit)
-                withContext(NonCancellable) { puerta.await() }
+        for (antesDeEmpezar in listOf(true, false)) for (otroArchivo in listOf(false, true)) {
+            val caso = "$c, segunda parada ${if (antesDeEmpezar) "antes de empezar" else "esperando"}" +
+                if (otroArchivo) " con otrasFilas()" else " con «Parar»"
+            val enLaPrimera = CompletableDeferred<Unit>()
+            val puerta = puerta()
+            val ia = Ia(c) { n ->
+                if (n == 1) {
+                    enLaPrimera.complete(Unit)
+                    withContext(NonCancellable) { puerta.await() }
+                }
+                Dice.Bien
             }
-            Dice.Bien
-        }
-        val modelo = ia.modelo()
-        val pet = PeticionIa().apply { texto = pedido }
+            val modelo = ia.modelo()
+            val pet = PeticionIa().apply { texto = pedido }
+            val cola = Cola()
 
-        val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
-        withTimeout(5_000) { enLaPrimera.await() }
-        pet.cancela()
-        val b = launch(Dispatchers.Default) { pet.pideTodo(modelo, loQueFalta = true) }
-        withTimeout(5_000) { while (!pet.pensando) delay(10) }
-        pet.cancela()
-        val tercera = launch(Dispatchers.Default) { pet.pideTodo(modelo, loQueFalta = true) }
-        delay(300)
-        // Se suelta antes de comprobar: si la prueba falla, no se queda colgada esperando a la primera.
-        val mientras = ia.llamadas.size
-        puerta.complete(Unit)
-        withTimeout(5_000) {
-            a.join()
-            b.join()
-            tercera.join()
-        }
+            val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+            withTimeout(5_000) { enLaPrimera.await() }
+            pet.cancela()
+            // La segunda llega hasta lanzar su corrutina, que queda en la cola sin correr.
+            val b = launch(cola, CoroutineStart.UNDISPATCHED) { pet.pideTodo(modelo, loQueFalta = true) }
+            assertTrue(caso, pet.pensando)
+            if (!antesDeEmpezar) cola.bombea()
+            if (otroArchivo) pet.otrasFilas() else pet.cancela()
+            cola.bombea()
+            val tercera = launch(cola, CoroutineStart.UNDISPATCHED) { pet.pideTodo(modelo, loQueFalta = true) }
+            // La tercera corre todo lo que puede: o ya ha salido, o espera.
+            cola.bombea()
+            val mientras = ia.llamadas.size
+            puerta.complete(Unit)
+            cola.hasta(tercera)
+            withTimeout(5_000) {
+                a.join()
+                b.join()
+            }
 
-        assertEquals("$c: la tercera no sale mientras la primera sigue", 1, mientras)
-        assertEquals("$c: nunca dos a la vez", 1, ia.maximo.get())
-        assertEquals("$c: la primera y las dos tandas de la tercera", 3, ia.llamadas.size)
-        assertEquals(suscripcion, pet.propuesta!!.lineas)
+            assertEquals("$caso: la tercera no sale mientras la primera sigue (${ia.eventos})", 1, mientras)
+            assertEquals("$caso: nunca dos a la vez (${ia.eventos})", 1, ia.maximo.get())
+            assertEquals("$caso: la primera y las dos tandas de la tercera (${ia.eventos})", 3, ia.llamadas.size)
+            assertEquals(caso, suscripcion, pet.propuesta!!.lineas)
+        }
     }
 
     /**
@@ -415,9 +485,9 @@ class CortarIaTest {
      * Solo la compartida parte tandas.
      */
     @Test
-    fun pararMientrasSaleLaPrimeraMitadNoMandaLaSegunda() = runBlocking {
+    fun pararMientrasSaleLaPrimeraMitadNoMandaLaSegunda() = con(Clave.Compartida) {
         val enLaMitad = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(Clave.Compartida) { n ->
             when (n) {
                 1 -> Dice.Grande
@@ -445,7 +515,7 @@ class CortarIaTest {
 
     /** Al partir una tanda, si una mitad viene ilegible y la otra con el límite, manda el límite. */
     @Test
-    fun alPartirMandaElFalloQueImpideSeguir() = runBlocking {
+    fun alPartirMandaElFalloQueImpideSeguir() = con(Clave.Compartida) {
         val ia = Ia(Clave.Compartida) { n ->
             when (n) {
                 1 -> Dice.Grande
@@ -472,7 +542,7 @@ class CortarIaTest {
                 n <= 3 -> Dice.SinNada
                 n == 4 -> {
                     enLaCuarta.complete(Unit)
-                    CompletableDeferred<Unit>().await()
+                    puerta().await()
                     Dice.Bien
                 }
                 else -> Dice.Bien
@@ -525,7 +595,7 @@ class CortarIaTest {
         val ia = Ia(c) { n ->
             if (n == 2) {
                 enLaSegunda.complete(Unit)
-                CompletableDeferred<Unit>().await()
+                puerta().await()
             }
             Dice.Bien
         }
@@ -562,7 +632,7 @@ class CortarIaTest {
     @Test
     fun laQueEsperaNoSaleConOtraCuenta() = conLasDos { c ->
         val enLaPrimera = CompletableDeferred<Unit>()
-        val puerta = CompletableDeferred<Unit>()
+        val puerta = puerta()
         val ia = Ia(c) { n ->
             if (n == 1) {
                 enLaPrimera.complete(Unit)
@@ -588,17 +658,76 @@ class CortarIaTest {
         val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
         withTimeout(5_000) { enLaPrimera.await() }
         pet.cancela()
-        val b = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
-        withTimeout(5_000) { while (!pet.pensando) delay(10) }
+        val cola = Cola()
+        val b = launch(cola, CoroutineStart.UNDISPATCHED) { pet.pideTodo(modelo) }
+        cola.bombea()
         modelo.cuenta = "cuenta-b"
         puerta.complete(Unit)
-        withTimeout(5_000) {
-            a.join()
-            b.join()
-        }
+        cola.hasta(b)
+        withTimeout(5_000) { a.join() }
 
         assertEquals("$c: con la otra cuenta no sale nada", 1, ia.llamadas.size)
         assertEquals("$c: nada a la vista", EstadoIa.Nada, pet.estado)
         assertNull("$c", pet.propuesta)
+    }
+
+    /**
+     * N2: quitar la clave propia con una petición que espera a otra que no se suelta: la que espera se corta al momento, sin
+     * quedarse en «Pensando» hasta que la otra se suelte.
+     */
+    @Test
+    fun quitarLaClaveCortaLaQueEspera() = con(Clave.Propia) { c ->
+        val enLaPrimera = CompletableDeferred<Unit>()
+        val puerta = puerta()
+        val ia = Ia(c) { n ->
+            if (n == 1) {
+                enLaPrimera.complete(Unit)
+                withContext(NonCancellable) { puerta.await() }
+            }
+            Dice.Bien
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+        val cola = Cola()
+
+        val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { enLaPrimera.await() }
+        pet.cancela()
+        val b = launch(cola, CoroutineStart.UNDISPATCHED) { pet.pideTodo(modelo) }
+        cola.bombea()
+        assertTrue("espera a la primera", pet.pensando)
+        modelo.quitaClave()
+        cola.bombea()
+        val cortada = b.isCompleted
+        val pensando = pet.pensando
+        puerta.complete(Unit)
+        cola.hasta(b)
+        withTimeout(5_000) { a.join() }
+
+        assertTrue("la que espera se corta sin esperar a la primera", cortada)
+        assertFalse("y no se queda pensando", pensando)
+        assertEquals(EstadoIa.Nada, pet.estado)
+        assertEquals("no sale nada más (${ia.eventos})", 1, ia.llamadas.size)
+    }
+
+    /** N4: si entra otra cuenta entre el 401 y la renovación, no se renueva la sesión (que ya sería la de la otra). */
+    @Test
+    fun noSeRenuevaLaSesionDeOtraCuenta() = con(Clave.Compartida) { c ->
+        lateinit var modelo: IaModel
+        val ia = Ia(c) { n ->
+            if (n == 1) {
+                modelo.cuenta = "cuenta-b"
+                Dice.SinSesion
+            } else {
+                Dice.Bien
+            }
+        }
+        modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+        pet.pideTodo(modelo)
+
+        assertEquals("ninguna renovación", 0, ia.renovaciones.get())
+        assertEquals("nada más sale", 1, ia.llamadas.size)
+        assertEquals(EstadoIa.Nada, pet.estado)
     }
 }
