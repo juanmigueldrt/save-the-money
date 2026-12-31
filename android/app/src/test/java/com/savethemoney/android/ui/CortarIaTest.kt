@@ -66,8 +66,11 @@ class CortarIaTest {
 
     private enum class Clave { Compartida, Propia }
 
-    /** Lo que contesta una llamada. [Impide]: límite (compartida) o tope de gasto (propia), que no deja seguir. */
-    private enum class Dice { Bien, Ilegible, Cae, Impide }
+    /**
+     * Lo que contesta una llamada. [Impide]: límite (compartida) o tope de gasto (propia), que no deja seguir. [SinNada]:
+     * la entiende y no marca ninguna fila. [Grande]: el servidor pide partir la tanda (413; solo la compartida).
+     */
+    private enum class Dice { Bien, Ilegible, Cae, Impide, SinNada, Grande }
 
     private class Llamada(val filas: List<Int>, val cuerpo: String)
 
@@ -101,6 +104,8 @@ class CortarIaTest {
                     Dice.Ilegible -> RespuestaHttp(200, "esto no es JSON")
                     Dice.Cae -> RespuestaHttp(503, "")
                     Dice.Impide -> RespuestaHttp(402, "{\"error\":{\"codigo\":\"limite_persona\",\"queda_centimos\":0}}")
+                    Dice.SinNada -> RespuestaHttp(200, "{\"entendida\":true,\"filas\":[],\"descartadas\":0,\"queda_centimos\":1120}")
+                    Dice.Grande -> RespuestaHttp(413, "{\"error\":{\"codigo\":\"demasiado_grande\"}}")
                 }
                 Clave.Propia -> when (d) {
                     Dice.Bien -> {
@@ -110,6 +115,8 @@ class CortarIaTest {
                     Dice.Ilegible -> RespuestaHttp(200, "{}")
                     Dice.Cae -> RespuestaHttp(529, "")
                     Dice.Impide -> RespuestaHttp(429, "{\"error\":{\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}}}")
+                    Dice.SinNada -> RespuestaHttp(200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":${AiRequest.jsonString("{\"entendida\":true,\"filas\":[]}")}}]}")
+                    Dice.Grande -> error("Anthropic no parte tandas")
                 }
             }
         }
@@ -327,5 +334,214 @@ class CortarIaTest {
         }
         assertEquals("lo escrito no se toca", "Busca impuestos", pet.texto)
         assertEquals(suscripcion, pet.propuesta!!.lineas)
+    }
+
+    // ---- Revisión 3 del PR 235 ----
+
+    /**
+     * Con tres tandas, «Parar» durante la segunda, que no se deja cortar: la tercera no sale. Sin mirar antes de cada
+     * tanda si la petición sigue viva, saldría al soltarse la segunda.
+     */
+    @Test
+    fun pararAMitadConTresTandasNoMandaLaTercera() = conLasDos { c ->
+        val enLaSegunda = CompletableDeferred<Unit>()
+        val puerta = CompletableDeferred<Unit>()
+        val ia = Ia(c) { n ->
+            if (n == 2) {
+                enLaSegunda.complete(Unit)
+                withContext(NonCancellable) { puerta.await() }
+            }
+            Dice.Bien
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+
+        val pidiendo = launch(Dispatchers.Default) { pet.pideTodo(modelo, 452) }
+        withTimeout(5_000) { enLaSegunda.await() }
+        pet.cancela()
+        puerta.complete(Unit)
+        withTimeout(5_000) { pidiendo.join() }
+
+        assertEquals("$c: ni la tercera ni la cuarta", 2, ia.llamadas.size)
+        assertEquals("$c: a medias con lo de la primera", EstadoIa.Parcial((151..452).toList(), null), pet.estado)
+        assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
+    }
+
+    /** I1: «Enviar», «Parar», «Reintentar», «Parar» y «Reintentar»: la tercera espera también a la primera. */
+    @Test
+    fun conTresSeguidasNuncaHayDosALaVez() = conLasDos { c ->
+        val enLaPrimera = CompletableDeferred<Unit>()
+        val puerta = CompletableDeferred<Unit>()
+        val ia = Ia(c) { n ->
+            if (n == 1) {
+                enLaPrimera.complete(Unit)
+                withContext(NonCancellable) { puerta.await() }
+            }
+            Dice.Bien
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+
+        val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { enLaPrimera.await() }
+        pet.cancela()
+        val b = launch(Dispatchers.Default) { pet.pideTodo(modelo, loQueFalta = true) }
+        withTimeout(5_000) { while (!pet.pensando) delay(10) }
+        pet.cancela()
+        val tercera = launch(Dispatchers.Default) { pet.pideTodo(modelo, loQueFalta = true) }
+        delay(300)
+        assertEquals("$c: la tercera no sale mientras la primera sigue", 1, ia.llamadas.size)
+        puerta.complete(Unit)
+        withTimeout(5_000) {
+            a.join()
+            b.join()
+            tercera.join()
+        }
+
+        assertEquals("$c: nunca dos a la vez", 1, ia.maximo.get())
+        assertEquals("$c: la primera y las dos tandas de la tercera", 3, ia.llamadas.size)
+        assertEquals(suscripcion, pet.propuesta!!.lineas)
+    }
+
+    /**
+     * M1: un 413 parte la tanda; «Parar» mientras sale la primera mitad, que no se deja cortar: la segunda mitad no sale.
+     * Solo la compartida parte tandas.
+     */
+    @Test
+    fun pararMientrasSaleLaPrimeraMitadNoMandaLaSegunda() = runBlocking {
+        val enLaMitad = CompletableDeferred<Unit>()
+        val puerta = CompletableDeferred<Unit>()
+        val ia = Ia(Clave.Compartida) { n ->
+            when (n) {
+                1 -> Dice.Grande
+                2 -> {
+                    enLaMitad.complete(Unit)
+                    withContext(NonCancellable) { puerta.await() }
+                    Dice.Bien
+                }
+                else -> Dice.Bien
+            }
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+
+        val pidiendo = launch(Dispatchers.Default) { pet.pideTodo(modelo, 150) }
+        withTimeout(5_000) { enLaMitad.await() }
+        assertEquals("la primera mitad", 75, ia.llamadas[1].filas.size)
+        pet.cancela()
+        puerta.complete(Unit)
+        withTimeout(5_000) { pidiendo.join() }
+
+        assertEquals("la segunda mitad no sale", 2, ia.llamadas.size)
+        assertEquals(EstadoIa.Nada, pet.estado)
+    }
+
+    /** Al partir una tanda, si una mitad viene ilegible y la otra con el límite, manda el límite. */
+    @Test
+    fun alPartirMandaElFalloQueImpideSeguir() = runBlocking {
+        val ia = Ia(Clave.Compartida) { n ->
+            when (n) {
+                1 -> Dice.Grande
+                2 -> Dice.Ilegible
+                else -> Dice.Impide
+            }
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+        pet.pideTodo(modelo)
+
+        assertEquals("tras el límite no sale la segunda tanda", 3, ia.llamadas.size)
+        assertEquals(EstadoIa.Fallo(FalloIa.DelServidor(ErrorIa(CodigoIa.LimitePersona, quedaCentimos = 0))), pet.estado)
+    }
+
+    private class Parada(val modelo: IaModel, val pet: PeticionIa)
+
+    /** Tres tandas miradas sin ningún pago y «Parar» durante la cuarta. Devuelve la IA de mentira, ya sin llamadas apuntadas. */
+    private suspend fun CoroutineScope.tresSinNadaYParar(c: Clave): Pair<Ia, Parada> {
+        val enLaCuarta = CompletableDeferred<Unit>()
+        val ia = Ia(c) { n ->
+            when {
+                n <= 3 -> Dice.SinNada
+                n == 4 -> {
+                    enLaCuarta.complete(Unit)
+                    CompletableDeferred<Unit>().await()
+                    Dice.Bien
+                }
+                else -> Dice.Bien
+            }
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+        val pidiendo = launch(Dispatchers.Default) { pet.pideTodo(modelo, 452) }
+        withTimeout(5_000) { enLaCuarta.await() }
+        pet.cancela()
+        withTimeout(5_000) { pidiendo.join() }
+        assertEquals("$c: vuelve al texto", EstadoIa.Nada, pet.estado)
+        assertNull(pet.propuesta)
+        assertEquals(4, ia.llamadas.size)
+        ia.llamadas.clear()
+        return ia to Parada(modelo, pet)
+    }
+
+    /** M2: lo mirado sin pagos se guarda: pedir otra vez lo mismo manda solo lo que faltaba. */
+    @Test
+    fun pararSinPagosGuardaLoMiradoParaElMismoTexto() = conLasDos { c ->
+        val (ia, p) = tresSinNadaYParar(c)
+        p.pet.pideTodo(p.modelo, 452)
+
+        assertEquals("$c: solo lo que faltaba", listOf(listOf(451, 452)), ia.llamadas.map { it.filas })
+        assertEquals("$c: lo de antes tampoco encajaba", EstadoIa.NoEncaja, p.pet.estado)
+    }
+
+    /** M2: con otro texto u otras filas, lo mirado sin pagos no vale y sale todo. */
+    @Test
+    fun pararSinPagosNoReutilizaConOtroTextoNiOtrasFilas() = conLasDos { c ->
+        val (ia, p) = tresSinNadaYParar(c)
+        p.pet.texto = "Busca impuestos"
+        p.pet.pideTodo(p.modelo, 452)
+        assertEquals("$c: otro texto, todo", (1..452).toList(), ia.llamadas.flatMap { it.filas }.sorted())
+
+        val (ia2, p2) = tresSinNadaYParar(c)
+        p2.pet.pideTodo(p2.modelo, 451)
+        assertEquals("$c: otras filas, todo", (1..451).toList(), ia2.llamadas.flatMap { it.filas }.sorted())
+    }
+
+    /**
+     * M5: si se corta desde [IaModel] (quitar la clave propia o entrar otra cuenta), lo mirado no se enseña a medias, no
+     * sale nada más y la petición siguiente no lo aprovecha.
+     */
+    @Test
+    fun losCortesDesdeElModeloNoEnsenanNiGuardanLoMirado() = conLasDos { c ->
+        val enLaSegunda = CompletableDeferred<Unit>()
+        val ia = Ia(c) { n ->
+            if (n == 2) {
+                enLaSegunda.complete(Unit)
+                CompletableDeferred<Unit>().await()
+            }
+            Dice.Bien
+        }
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = pedido }
+        val pidiendo = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { enLaSegunda.await() }
+        if (c == Clave.Propia) modelo.quitaClave() else modelo.cuenta = "cuenta-b"
+        withTimeout(5_000) { pidiendo.join() }
+
+        assertEquals("$c: no sale nada más", 2, ia.llamadas.size)
+        assertEquals("$c: nada a medias", EstadoIa.Nada, pet.estado)
+        assertNull("$c", pet.propuesta)
+
+        // La misma cuenta, de vuelta y con permiso: lo mirado antes del corte no se aprovecha.
+        if (c == Clave.Propia) {
+            assertEquals(null, modelo.comprueba(clave).second)
+            modelo.cambiaPermiso(true)
+            modelo.elige(EleccionIa.Propia)
+        } else {
+            modelo.cuenta = "cuenta-a"
+            modelo.cargaEstado()
+        }
+        ia.llamadas.clear()
+        pet.pideTodo(modelo, loQueFalta = true)
+        assertEquals("$c: sale todo", (1..152).toList(), ia.llamadas.flatMap { it.filas }.sorted())
     }
 }
