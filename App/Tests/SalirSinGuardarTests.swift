@@ -341,9 +341,10 @@ final class SalirSinGuardarTests: XCTestCase {
         form.leave()
     }
 
-    /// La hoja de encima se cierra con el cuadro a la vista. AppKit esconde el cuadro con ella y no llama a su manejador (visto
-    /// con un programa de AppKit: ni con `endSheet`, ni con `orderOut`, ni con `close`), así que la pregunta sigue en pie sin
-    /// verse. ⌘Q otra vez lo vuelve a enseñar, en el formulario, sin perder lo escrito.
+    /// La hoja de encima se cierra con el cuadro a la vista. Cuando la cierra SwiftUI, AppKit acaba el cuadro con `.stop` y llama a
+    /// su manejador, que lo toma como «Seguir aquí»: la pregunta no se queda en pie sin verse, y ⌘Q otra vez lo vuelve a enseñar,
+    /// en el formulario, sin perder lo escrito. (Cerrada con AppKit directamente, con `endSheet`, `orderOut` o `close`, no lo
+    /// llamaría; la app no las cierra así.)
     func testEnMacSiLaHojaDeEncimaSeCierraConElCuadroQuitLoVuelveAEnsenar() async throws {
         let root = Color.clear.frame(width: 640, height: 480)
             .sheet(isPresented: .constant(true)) { TypedUnder(top: AnyView(ClosesOnSignal())) }
@@ -362,6 +363,7 @@ final class SalirSinGuardarTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_000))
         XCTAssertEqual(Self.sheets(of: window).count, 1, "La hoja de encima se ha cerrado. \(Self.windows(window))")
         XCTAssertFalse(NSApp.windows.contains { $0.isVisible && Self.asks($0) }, "El cuadro se ha ido con ella. \(Self.windows(window))")
+        XCTAssertNil(LeaveGuard.app.question, "Al irse el cuadro con la hoja, cuenta como «Seguir aquí»")
         let quit = QuitDelegate()
         quit.terminate = { _ in went = true }
         XCTAssertEqual(quit.applicationShouldTerminate(NSApplication.shared), .terminateCancel, "⌘Q pregunta antes")
@@ -373,6 +375,29 @@ final class SalirSinGuardarTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(800))
         XCTAssertFalse(Self.sheets(of: window).contains(where: Self.asks), "«Seguir aquí» cierra el cuadro")
         XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        form.leave()
+    }
+
+    /// Con dos ventanas, el cuadro sale en la del formulario que pregunta, aunque delante esté la otra.
+    func testEnMacConDosVentanasElCuadroSaleEnLaDelFormulario() async throws {
+        let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { Typed() }))
+        withForm.makeKeyAndOrderFront(nil)
+        defer { withForm.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let other = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)))
+        other.makeKeyAndOrderFront(nil)
+        defer { other.close() }
+        try await Task.sleep(for: .milliseconds(300))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+        form.update(["Algo escrito y cambiado"])
+        LeaveGuard.app.leaveAll {}
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(Self.sheets(of: withForm).last.map(Self.asks) == true, "No sale en la ventana del formulario. \(Self.windows(withForm))")
+        XCTAssertNil(other.attachedSheet, "Sale en la otra ventana")
+        LeaveGuard.app.stay()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(Self.sheets(of: withForm).contains(where: Self.asks), "«Seguir aquí» cierra el cuadro")
         form.leave()
     }
 
