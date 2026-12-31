@@ -28,8 +28,10 @@
     { "caso": "La IA no ha querido: se sigue con las demás tandas", "http": 422, "cuerpo": "{\"error\":{\"codigo\":\"ia_rechaza\"}}", "codigo": "ia_rechaza", "accion": "sigue", "aviso": "no_ha_salido" },
     { "caso": "Respuesta ilegible: se sigue con las demás tandas", "http": 502, "cuerpo": "{\"error\":{\"codigo\":\"respuesta_ilegible\"}}", "codigo": "respuesta_ilegible", "accion": "sigue", "aviso": "no_ha_salido" },
     { "caso": "Un código que esta versión no conoce no cierra la app", "http": 418, "cuerpo": "{\"error\":{\"codigo\":\"algo_nuevo_del_servidor\"}}", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
-    { "caso": "Una página de error del proxy", "http": 502, "cuerpo": "<html><body>Bad gateway</body></html>", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
-    { "caso": "Un cuerpo vacío", "http": 500, "cuerpo": "", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
+    { "caso": "Una página de error del proxy: la IA no responde", "http": 502, "cuerpo": "<html><body>Bad gateway</body></html>", "codigo": "ia_no_disponible", "accion": "para", "aviso": "no_responde" },
+    { "caso": "Un cuerpo vacío: la IA no responde", "http": 500, "cuerpo": "", "codigo": "ia_no_disponible", "accion": "para", "aviso": "no_responde" },
+    { "caso": "Un 504 sin JSON al pasar el tiempo de la función: la IA no responde", "http": 504, "cuerpo": "upstream request timeout", "codigo": "ia_no_disponible", "accion": "para", "aviso": "no_responde" },
+    { "caso": "Un 4xx sin JSON es un fallo que no se entiende", "http": 404, "cuerpo": "Not found", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
     { "caso": "El código no es texto", "http": 403, "cuerpo": "{\"error\":{\"codigo\":7}}", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" }
   ],
   "estado": [

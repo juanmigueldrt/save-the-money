@@ -3,7 +3,9 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.savethemoney.android.data.AiAnswer
 import com.savethemoney.android.data.AiProposal
+import com.savethemoney.android.data.AiResponse
 import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.CsvRowReview
 import com.savethemoney.android.data.FalloIa
@@ -241,37 +243,64 @@ class PeticionIa {
     val pensando get() = estado is EstadoIa.Pensando
 
     /**
+     * «Usar mi clave» tras un límite, sin acceso o con la IA apagada: vale solo para esta importación. Para dejarla fija
+     * está «Qué clave se usa» en Ajustes › IA.
+     */
+    var conMiClave by mutableStateOf(false)
+
+    /** Por dónde va lo que se pide en esta importación. */
+    fun via(ia: IaModel): Via = if (conMiClave && ia.guardada) Via.Propia else ia.via
+
+    /**
+     * Lo ya mirado de la última petición que se quedó a medias: con qué texto, la respuesta y las filas que faltan.
+     * «Reintentar» manda solo esas y lo junta; así lo ya mirado no se paga otra vez.
+     */
+    private var mirado: Mirado? = null
+
+    private class Mirado(val peticion: String, val respuesta: AiAnswer, val sinMirar: Set<Int>)
+
+    /**
      * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
      * respuesta llega igual. [cancela] la corta de verdad. Las filas de [aMano] (marcadas antes de pedirlo) y las de los
      * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
      * quitado mientras pensaba tampoco entra.
+     *
+     * Con [reintento] («Reintentar») tras una respuesta a medias con el mismo texto, solo salen las filas que quedaron sin
+     * mirar, y su respuesta se junta con la de antes. Sin él («Pedir otra cosa» o una petición nueva) sale todo, porque
+     * cambia lo que se pide.
      */
     suspend fun pide(
         ia: IaModel,
         filas: List<CsvImportRow>,
         moneda: String,
         existentes: List<RecurringSeries>,
-        via: Via = ia.via,
+        via: Via = this.via(ia),
+        reintento: Boolean = false,
         aMano: () -> Set<Int>,
     ) {
         if (pensando || texto.isBlank()) return
         val peticion = texto
         val validas = filas.filter { it.draft != null }
         if (validas.isEmpty()) return
+        val aMedias = mirado?.takeIf { reintento && it.peticion == peticion }
+        mirado = null
+        val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
+        val previa = aMedias?.respuesta?.takeIf { salen !== validas }
         val antes = estado
         val mia = ++vuelta
         estadoAntes = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
-        estado = EstadoIa.Pensando(validas.size)
+        estado = EstadoIa.Pensando(salen.size)
         val pantalla = currentCoroutineContext().minusKey(Job)
         // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
         val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
             try {
-                val pedido = ia.pide(peticion, validas, moneda, via) { tanda, tandas ->
-                    if (mia == vuelta) estado = EstadoIa.Pensando(validas.size, tanda, tandas)
+                val pedido = ia.pide(peticion, salen, moneda, via) { tanda, tandas ->
+                    if (mia == vuelta) estado = EstadoIa.Pensando(salen.size, tanda, tandas)
                 }
                 // Cancelada, o ya hay otra más nueva: lo que llega tarde no pisa nada.
                 if (mia != vuelta) return@launch
-                val respuesta = pedido.respuesta
+                val respuesta = listOfNotNull(previa, pedido.respuesta).takeIf { it.isNotEmpty() }?.let(AiResponse::merge)
+                if (respuesta != null && pedido.sinMirar.isNotEmpty()) mirado = Mirado(peticion, respuesta, pedido.sinMirar.toSet())
                 if (respuesta == null) {
                     estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
                     return@launch
@@ -393,6 +422,8 @@ class PeticionIa {
     /** Con otras filas (otro archivo, separador o cuenta), lo pedido ya no vale. Lo escrito se queda. */
     fun otrasFilas() {
         cancela()
+        mirado = null
+        conMiClave = false
         estado = EstadoIa.Nada
         propuesta = null
         pidiendoOtra = false

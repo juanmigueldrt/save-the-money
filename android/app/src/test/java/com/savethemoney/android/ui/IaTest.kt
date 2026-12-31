@@ -59,7 +59,7 @@ class IaTest {
     }
 
     private fun modelo(almacen: AlmacenEnMemoria = AlmacenEnMemoria(), transporte: TransporteIa = TransporteIa { _, _ -> propone() }) =
-        IaModel(ClaveIa(almacen) { aes }, transporte) { dia }
+        IaModel(ClaveIa(almacen) { aes }, transporte) { dia }.apply { cuenta = "cuenta-a" }
 
     @Test
     fun laClaveSeGuardaCifradaYSoloSeEnsenanSusCuatroUltimos() = runBlocking {
@@ -72,7 +72,7 @@ class IaTest {
         assertEquals(dia, ia.comprobada)
         assertTrue(almacen.valores.isNotEmpty())
         assertTrue("nunca en claro", almacen.valores.values.none { it.contains(clave) || it.contains("sk-ant") })
-        assertEquals("se lee igual después", clave, ClaveIa(almacen) { aes }.lee())
+        assertEquals("se lee igual después", clave, ClaveIa(almacen) { aes }.apply { cuenta = "cuenta-a" }.lee())
     }
 
     @Test
@@ -90,10 +90,10 @@ class IaTest {
     fun conOtraClaveDeCifradoSeOlvidaEnVezDeLeerla() {
         // Una copia de otro móvil, o el Keystore borrado: no se puede descifrar, así que se borra y se vuelve a pedir.
         val almacen = AlmacenEnMemoria()
-        assertTrue(ClaveIa(almacen) { aes }.guarda(clave, dia))
+        assertTrue(ClaveIa(almacen) { aes }.apply { cuenta = "cuenta-a" }.guarda(clave, dia))
         val otra = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
-        assertNull(ClaveIa(almacen) { otra }.lee())
+        assertNull(ClaveIa(almacen) { otra }.apply { cuenta = "cuenta-a" }.lee())
         assertTrue(almacen.valores.isEmpty())
     }
 

@@ -55,7 +55,6 @@ import com.savethemoney.android.data.CsvRowReview
 import com.savethemoney.android.data.CsvSavedFormat
 import com.savethemoney.android.data.CsvTable
 import com.savethemoney.android.data.DateOrder
-import com.savethemoney.android.data.EleccionIa
 import com.savethemoney.android.data.ErrorIa
 import com.savethemoney.android.data.FalloIa
 import com.savethemoney.android.data.ImportMark
@@ -202,21 +201,21 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val salen = e.salen(filas)
     // Si puede usar la compartida y lo que ha gastado: se lee al abrir y al pasar a revisar.
     LaunchedEffect(ia, revisando) { ia.cargaEstado() }
-    fun enviar(via: Via) {
+    fun enviar(via: Via, reintento: Boolean = false) {
         foco.clearFocus()
         val moneda = finance.account(cuenta)?.currency ?: Region.CURRENCY
         // Las filas quitadas no salen; lo marcado o quitado mientras piensa se mira al llegar la respuesta.
-        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series, via) { e.aMano } }
+        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series, via, reintento) { e.aMano } }
     }
-    val pedir: () -> Unit = {
+    fun pedirCon(reintento: Boolean) {
         if (pet.texto.isNotBlank() && !pet.pensando) {
             foco.clearFocus()
             scope.launch {
                 // Si no se sabe aún por dónde va, se pregunta al servidor antes de enviar nada.
                 if (ia.estado !is Carga.Lista) ia.cargaEstado()
-                when (val via = ia.via) {
-                    Via.Propia -> if (ia.permiso) enviar(via) else preguntaPermiso = PERMISO_PROPIA
-                    Via.Compartida -> if (ia.permisoServidor) enviar(via) else preguntaPermiso = PERMISO_SERVIDOR
+                when (val via = pet.via(ia)) {
+                    Via.Propia -> if (ia.permiso) enviar(via, reintento) else preguntaPermiso = PERMISO_PROPIA
+                    Via.Compartida -> if (ia.permisoServidor) enviar(via, reintento) else preguntaPermiso = PERMISO_SERVIDOR
                     // Había elegido la compartida y ya no tiene acceso: no se usa su clave sin preguntar.
                     Via.Retirada -> pet.falla(FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)))
                     // No se ha podido comprobar: no se llama a nadie.
@@ -226,10 +225,14 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             }
         }
     }
-    // «Usar mi clave»: se toca y se vuelve a pedir; solo entonces paga esa persona. Sin clave, a ponerla.
+    val pedir: () -> Unit = { pedirCon(reintento = false) }
+    // «Reintentar»: tras una respuesta a medias, solo lo que quedó sin mirar.
+    val reintentar: () -> Unit = { pedirCon(reintento = true) }
+    // «Usar mi clave»: se toca y se vuelve a pedir; solo entonces paga esa persona, y solo en esta importación. Para dejarla
+    // fija está «Qué clave se usa» en Ajustes › IA. Sin clave, a ponerla.
     val usarPropia: () -> Unit = {
         if (ia.guardada) {
-            ia.elige(EleccionIa.Propia)
+            pet.conMiClave = true
             pedir()
         } else {
             nav.go(Route.ClaveIa)
@@ -321,7 +324,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                 if (puesto == 1) {
                     val propuesta = pet.propuesta
                     if (propuesta == null || pet.pidiendoOtra) {
-                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir, { nav.go(Route.ClaveIa) }, usarPropia)
+                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir, { nav.go(Route.ClaveIa) }, usarPropia, reintentar)
                     }
                     if (propuesta != null) {
                         ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo)
@@ -366,7 +369,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                         ColumnasCsv(t, m, { e.mapeo = it }) { selector = it }
                     }
                     // Solo para quien usa la compartida: sus filas pasan por nuestro servidor.
-                    Ayuda(stringResource(if (ia.via == Via.Compartida) R.string.importar_csv_el_archivo_pasa_por_el_servidor else R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
+                    Ayuda(stringResource(if (pet.via(ia) == Via.Compartida) R.string.importar_csv_el_archivo_pasa_por_el_servidor else R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
                 }
             }
         }

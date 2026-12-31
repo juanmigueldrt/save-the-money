@@ -2144,6 +2144,8 @@
     <string name="ia_termina_en_dia">Termina en %1$s · Comprobada el %2$s</string>
     <string name="ia_cambiar">Cambiar</string>
     <string name="ia_quitar">Quitar</string>
+    <string name="ia_quitando">Quitando…</string>
+    <string name="ia_quitado">Quitado</string>
     <string name="ia_que_puede_ver">Qué puede ver la IA</string>
     <string name="ia_las_filas_que_importas">Las filas que importas</string>
     <string name="ia_las_filas_detalle">Fecha, concepto e importe, con los números de cuenta y de tarjeta tapados.</string>
@@ -2285,8 +2287,7 @@
     <string name="ia_no_cuenta_en_el_limite">No cuenta en el límite de todos.</string>
     <string name="ia_clave_servidor_no_se_ensena">La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
     <!-- Provisional: no está en el diseño. No dice «tu gasto», para no dar pistas a quien no tiene acceso. -->
-    <string name="ia_no_podemos_cargar">No podemos cargar la IA</string>
-    <string name="ia_no_podemos_cargar_detalle">Comprueba la conexión y vuelve a probar.</string>
+    <string name="ia_no_podemos_cargar">No podemos cargar tu gasto.</string>
     <string name="ia_clave_encendida">Clave encendida</string>
     <string name="ia_al_apagarla">Al apagarla, nadie puede usarla. Tú tampoco.</string>
     <string name="ia_apagada_para_todos">La IA está apagada para todos</string>
@@ -2336,12 +2337,13 @@
     <string name="ia_no_se_envian_servidor">No se envían tus saldos, tus categorías ni tus otros movimientos. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
     <string name="ia_limite_persona">Has llegado a tu límite de este mes</string>
     <string name="ia_limite_persona_detalle">Son %1$s y se renueva el %2$s. Mientras, sigue a mano.</string>
-    <string name="ia_queda_poco">Te quedan %1$s y esta petición puede costar más</string>
-    <string name="ia_queda_poco_detalle">Se renueva el %1$s. Mientras, sigue a mano.</string>
+    <string name="ia_queda_poco">Te quedan %1$s y esta petición puede costar más. Se renueva el %2$s.</string>
     <string name="ia_limite_total">La IA ha llegado a su límite de este mes</string>
     <string name="ia_limite_total_detalle">Es el límite entre todos los que la usan. Vuelve el %1$s. Mientras, sigue a mano.</string>
     <string name="ia_ya_no_tienes_acceso">Ya no tienes acceso a la IA</string>
     <string name="ia_ya_no_tienes_acceso_detalle">Para seguir usándola, pon tu propia clave. También puedes seguir a mano.</string>
+    <!-- Propuesta para ORC-550 (5.4), pendiente de aprobar: el diseño solo tiene el caso sin clave guardada. -->
+    <string name="ia_ya_no_tienes_acceso_con_clave">Puedes usar tu clave o seguir a mano.</string>
     <string name="ia_apagada_por_ahora">La IA está apagada por ahora</string>
     <string name="ia_apagada_por_ahora_detalle">Tu petición sigue aquí. Mientras, sigue a mano.</string>
     <string name="ia_no_responde">La IA no responde</string>

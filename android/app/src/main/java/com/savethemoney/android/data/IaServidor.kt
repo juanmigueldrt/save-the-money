@@ -227,10 +227,13 @@ data class ErrorIa(
     val reintentarEn: Int? = null,
 ) {
     companion object {
-        /** Nunca lanza: lo que no se entiende es [CodigoIa.Desconocido]. */
-        fun lee(cuerpo: String?, retryAfter: String? = null): ErrorIa {
+        /**
+         * Nunca lanza: lo que no se entiende es [CodigoIa.Desconocido]. Un 5xx sin el JSON del contrato (la página de error
+         * de un proxy, o un cuerpo vacío al pasar los 150 s) es que la IA no responde, con «Reintentar».
+         */
+        fun lee(cuerpo: String?, retryAfter: String? = null, http: Int? = null): ErrorIa {
             val e = runCatching { Json.parseToJsonElement(cuerpo ?: "").jsonObject["error"]!!.jsonObject }.getOrNull()
-                ?: return ErrorIa(CodigoIa.Desconocido)
+                ?: return ErrorIa(if (http != null && http in 500..599) CodigoIa.IaNoDisponible else CodigoIa.Desconocido)
             val segundos = (e.entero("reintentar_en") ?: retryAfter?.trim()?.toLongOrNull())?.takeIf { it in 0..86_400 }?.toInt()
             return ErrorIa(
                 CodigoIa.de(e.texto("codigo")),
@@ -455,6 +458,7 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
         moneda: String,
         maxFilas: Int = AiRequest.MAX_ROWS,
         avance: (Int, Int) -> Unit = { _, _ -> },
+        sigue: () -> Boolean = { true },
     ): Pedido {
         val tandas = AiRequest.chunks(filas, maxFilas)
         val respuestas = mutableListOf<AiAnswer>()
@@ -467,7 +471,7 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
                 sinMirar += tanda.map { it.line }
                 continue
             }
-            val r = tanda(peticion, tanda, moneda)
+            val r = tanda(peticion, tanda, moneda, sigue)
             respuestas += r.respuestas
             sinMirar += r.sinMirar
             if (r.fallo != null) {
@@ -483,12 +487,14 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
     /** Lo que sale de una tanda (o de sus trozos, si se ha partido). */
     private class DeTanda(val respuestas: List<AiAnswer>, val sinMirar: List<Int>, val fallo: FalloIa?, val parar: Boolean)
 
-    private suspend fun tanda(peticion: String, tanda: List<CsvImportRow>, moneda: String): DeTanda {
+    /** Una tanda. Antes de cada llamada mira [sigue]: si ya no vale (otra cuenta), no sale y se corta todo. */
+    private suspend fun tanda(peticion: String, tanda: List<CsvImportRow>, moneda: String, sigue: () -> Boolean): DeTanda {
         val enviadas = tanda.associate { it.line to it.draft!!.amountMinor }
         val cuerpo = cuerpo(peticion, tanda, moneda)
         var renovada = false
         var esperas = 0
         while (true) {
+            if (!sigue()) throw CancellationException("Ya no es la misma cuenta")
             val r = intenta { transporte.importar(cuerpo) } ?: return falla(tanda, FalloIa.SinConexion, parar = true)
             if (r.estado in 200..299) {
                 // Lo que devuelve es lo mismo que `AiResponse.answer` con la propia clave: pasa por la misma comprobación.
@@ -497,7 +503,7 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
                     { falla(tanda, FalloIa.DelServidor(ErrorIa(CodigoIa.RespuestaIlegible)), parar = false) },
                 )
             }
-            val error = ErrorIa.lee(r.cuerpo, r.retryAfter)
+            val error = ErrorIa.lee(r.cuerpo, r.retryAfter, r.estado)
             when (AccionIa.de(error.codigo)) {
                 AccionIa.Renueva -> if (!renovada && transporte.renuevaSesion()) {
                     renovada = true
@@ -510,9 +516,9 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
                 }
                 AccionIa.Parte -> if (tanda.size > 1) {
                     val mitad = tanda.size / 2
-                    val a = tanda(peticion, tanda.subList(0, mitad), moneda)
+                    val a = tanda(peticion, tanda.subList(0, mitad), moneda, sigue)
                     if (a.parar) return DeTanda(a.respuestas, a.sinMirar + tanda.subList(mitad, tanda.size).map { it.line }, a.fallo, true)
-                    val b = tanda(peticion, tanda.subList(mitad, tanda.size), moneda)
+                    val b = tanda(peticion, tanda.subList(mitad, tanda.size), moneda, sigue)
                     return DeTanda(a.respuestas + b.respuestas, a.sinMirar + b.sinMirar, a.fallo ?: b.fallo, b.parar)
                 }
                 else -> Unit

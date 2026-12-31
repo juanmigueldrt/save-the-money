@@ -16,6 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 interface AlmacenClave {
     fun lee(nombre: String): String?
     fun pon(nombre: String, valor: String)
+    fun quita(nombre: String)
     fun borraTodo()
 }
 
@@ -26,11 +27,19 @@ interface AlmacenClave {
  * borrado), se olvida y hay que volver a ponerla: nunca se guarda en claro.
  *
  * Con la clave se guardan el día en que Anthropic la aceptó y si la persona ya ha dicho que sí a enviar las filas.
+ *
+ * Todo va con el id de la [cuenta] (ORC-550): si el servidor rechaza la sesión y entra otra cuenta en el móvil, no ve
+ * la clave ni el permiso de la anterior; si vuelve la misma, los conserva. Sin cuenta no hay clave.
  */
 class ClaveIa(private val almacen: AlmacenClave, private val clave: () -> SecretKey = ::claveKeystore) {
+    /** La cuenta con sesión. La pone [com.savethemoney.android.ui.IaModel]. */
+    var cuenta: String? = null
+
+    private fun conCuenta(nombre: String): String? = cuenta?.let { "$nombre.$it" }
+
     /** La clave en claro, o nula si no hay o no se puede leer. */
     fun lee(): String? {
-        val guardada = almacen.lee(CLAVE) ?: return null
+        val guardada = conCuenta(CLAVE)?.let(almacen::lee) ?: return null
         return try {
             descifrar(guardada)
         } catch (e: Exception) {
@@ -39,27 +48,48 @@ class ClaveIa(private val almacen: AlmacenClave, private val clave: () -> Secret
         }
     }
 
-    /** Guarda [texto] (ya comprobada [dia]). false si no hay Keystore: entonces no se guarda nada. */
+    /** Guarda [texto] (ya comprobada [dia]). false si no hay Keystore o no hay cuenta: entonces no se guarda nada. */
     fun guarda(texto: String, dia: LocalDate): Boolean {
+        val nombre = conCuenta(CLAVE) ?: return false
         val cifrada = try {
             cifrar(texto)
         } catch (e: Exception) {
             return false
         }
-        almacen.pon(CLAVE, cifrada)
-        almacen.pon(COMPROBADA, dia.toString())
+        almacen.pon(nombre, cifrada)
+        almacen.pon(conCuenta(COMPROBADA)!!, dia.toString())
         return true
     }
 
-    fun comprobada(): LocalDate? = almacen.lee(COMPROBADA)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    fun comprobada(): LocalDate? = conCuenta(COMPROBADA)?.let(almacen::lee)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     /** La persona ya ha aceptado que se envíen las filas. Se pregunta una vez por clave. */
     var permiso: Boolean
-        get() = almacen.lee(PERMISO) == "si"
-        set(valor) = almacen.pon(PERMISO, if (valor) "si" else "no")
+        get() = conCuenta(PERMISO)?.let(almacen::lee) == "si"
+        set(valor) {
+            conCuenta(PERMISO)?.let { almacen.pon(it, if (valor) "si" else "no") }
+        }
 
-    /** Quita la clave, el día y el permiso. Al quitarla, al cerrar sesión y al borrar la cuenta. */
-    fun borra() = almacen.borraTodo()
+    /** Quita la clave, el día y el permiso de esta cuenta. Al quitarla. */
+    fun borra() {
+        listOf(CLAVE, COMPROBADA, PERMISO).forEach { n -> conCuenta(n)?.let(almacen::quita) }
+    }
+
+    /** Quita las de todas las cuentas. Al cerrar sesión y al borrar la cuenta. */
+    fun borraTodas() = almacen.borraTodo()
+
+    /** Hay una clave guardada antes de ORC-550, sin cuenta. */
+    val sinDueno get() = almacen.lee(CLAVE) != null
+
+    /**
+     * La clave de antes de ORC-550 (sin cuenta) pasa a ser de [dueno], con su día y su permiso. Sin dueño (no se puede saber
+     * de quién es), se borra.
+     */
+    fun asigna(dueno: String?) {
+        val antes = listOf(CLAVE, COMPROBADA, PERMISO).associateWith { almacen.lee(it) }
+        if (dueno != null) antes.forEach { (n, v) -> if (v != null) almacen.pon("$n.$dueno", v) }
+        antes.keys.forEach(almacen::quita)
+    }
 
     // Formato guardado: Base64(IV de 12 bytes + texto cifrado con la etiqueta GCM), como SesionCifrada.
     private fun cifrar(texto: String): String {
@@ -95,6 +125,9 @@ class ClaveIa(private val almacen: AlmacenClave, private val clave: () -> Secret
                 override fun pon(nombre: String, valor: String) {
                     prefs.edit { putString(nombre, valor) }
                 }
+                override fun quita(nombre: String) {
+                    prefs.edit { remove(nombre) }
+                }
                 override fun borraTodo() {
                     prefs.edit { clear() }
                 }
@@ -124,6 +157,9 @@ class AlmacenEnMemoria : AlmacenClave {
     override fun lee(nombre: String) = valores[nombre]
     override fun pon(nombre: String, valor: String) {
         valores[nombre] = valor
+    }
+    override fun quita(nombre: String) {
+        valores.remove(nombre)
     }
     override fun borraTodo() = valores.clear()
 }

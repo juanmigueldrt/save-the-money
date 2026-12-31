@@ -39,7 +39,7 @@ Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando 
 
 ## Lo que no hay
 
-- Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo.
+- Pruebas de interfaz de extremo a extremo. De Android solo está `android/app/src/androidTest/` (ORC-550, la IA compartida con un servidor simulado): CI la compila, pero se ejecuta a mano con `./gradlew connectedDebugAndroidTest` y un solo emulador en marcha.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
 - Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 

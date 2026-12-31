@@ -86,14 +86,23 @@ class IaCompartidaTest {
         }
     }
 
+    /** Guarda [clave] como lo hacía la app antes de ORC-550: sin cuenta. */
+    private fun claveDeAntes(almacen: AlmacenEnMemoria) {
+        val c = ClaveIa(almacen) { aes }.apply { cuenta = "x" }
+        assertTrue(c.guarda(clave, dia))
+        c.permiso = true
+        for (n in listOf("clave", "comprobada", "permiso")) almacen.valores[n] = almacen.valores.remove("$n.x")!!
+    }
+
     private fun modelo(servidor: TransporteServidor?, propia: TransporteIa = Propia { propone() }, porCuenta: AlmacenEnMemoria = AlmacenEnMemoria(), almacen: AlmacenEnMemoria = AlmacenEnMemoria()) =
         IaModel(ClaveIa(almacen) { aes }, propia, servidor, porCuenta) { dia }
 
     @Test
     fun quienTeniaSuClaveSigueConEllaHastaQueElija() = runBlocking {
-        val ia = modelo(Servidor(conAcceso))
+        val almacen = AlmacenEnMemoria()
         // La clave es de antes de la compartida: no había nada elegido.
-        ia.comprueba(clave)
+        claveDeAntes(almacen)
+        val ia = modelo(Servidor(conAcceso), almacen = almacen)
         ia.cuenta = "cuenta-a"
         ia.cargaEstado()
 
@@ -128,6 +137,7 @@ class IaCompartidaTest {
             ia.cuenta = "cuenta-a"
             ia.comprueba(clave)
             ia.elige(EleccionIa.Compartida)
+            ia.cambiaPermisoServidor(true)
             ia.cargaEstado()
             propia.llamadas = 0
             val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
@@ -146,9 +156,9 @@ class IaCompartidaTest {
     fun elPermisoDelServidorEsOtroYVaConLaCuenta() = runBlocking {
         val porCuenta = AlmacenEnMemoria()
         val ia = modelo(Servidor(conAcceso), porCuenta = porCuenta)
+        ia.cuenta = "cuenta-a"
         ia.comprueba(clave)
         ia.cambiaPermiso(true)
-        ia.cuenta = "cuenta-a"
 
         // Dio permiso con su clave: por el servidor se pregunta otra vez.
         assertFalse(ia.permisoServidor)
@@ -253,6 +263,7 @@ class IaCompartidaTest {
             }
         }
         val ia = modelo(null, propia)
+        ia.cuenta = "cuenta-a"
         ia.comprueba(clave)
         armada = true
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }

@@ -74,6 +74,7 @@ import com.savethemoney.android.ui.components.tap
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.panel.Hoja
 import com.savethemoney.android.ui.recuerdaCambios
+import com.savethemoney.android.ui.rememberAction
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmShapes
 import com.savethemoney.android.ui.theme.StmType
@@ -355,7 +356,8 @@ private fun BoxScope.HojaPersona(ia: IaModel, p: PanelIa, persona: PersonaIa, on
 /** «¿Quitar el acceso a ivan?»: vale desde la petición siguiente; lo gastado sigue contando en el mes. */
 @Composable
 private fun BoxScope.DialogoQuitar(ia: IaModel, p: PanelIa, persona: PersonaIa, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    // Un segundo toque mientras va el primero no manda otra llamada, y el botón dice «Quitando…».
+    val marcha = rememberAction()
     val noSeHaPodido = stringResource(R.string.ia_no_se_ha_podido_guardar)
     var error by remember { mutableStateOf<String?>(null) }
     DialogoConfirmar(
@@ -363,9 +365,18 @@ private fun BoxScope.DialogoQuitar(ia: IaModel, p: PanelIa, persona: PersonaIa, 
         error ?: stringResource(R.string.ia_quitar_acceso_texto, Fechas.mes(p.mes.atDay(1))),
         stringResource(R.string.ia_quitar),
         onDismiss = onDismiss,
+        marcha = marcha,
+        haciendo = stringResource(R.string.ia_quitando),
+        hecho = stringResource(R.string.ia_quitado),
     ) {
-        scope.launch {
-            if (ia.quitarAcceso(persona.id) == RespuestaPanel.Hecho) onDismiss() else error = noSeHaPodido
+        error = null
+        marcha.run {
+            if (ia.quitarAcceso(persona.id) == RespuestaPanel.Hecho) {
+                marcha.yaEsta()
+                onDismiss()
+            } else {
+                error = noSeHaPodido
+            }
         }
     }
 }

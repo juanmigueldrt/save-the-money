@@ -60,10 +60,10 @@ class IaModel(
     private val cliente = ClienteIa(transporte)
     private val clienteServidor = servidor?.let { ClienteServidor(it) }
 
-    /** Los cuatro últimos caracteres de la clave guardada («Termina en k7Qm»), o nulo si no hay. */
-    var final by mutableStateOf(clave.lee()?.takeLast(4))
+    /** Los cuatro últimos caracteres de la clave guardada («Termina en k7Qm»), o nulo si no hay. Sin cuenta, nunca hay. */
+    var final by mutableStateOf<String?>(null)
         private set
-    var comprobada by mutableStateOf(clave.comprobada())
+    var comprobada by mutableStateOf<LocalDate?>(null)
         private set
 
     /** Lo último que se sabe de la cuenta: sin saldo o en su tope. Se limpia en cuanto una llamada va bien. */
@@ -75,7 +75,7 @@ class IaModel(
         private set
 
     /** Ya ha dicho que sí a enviar las filas con su clave, directas a Anthropic. */
-    var permiso by mutableStateOf(clave.permiso)
+    var permiso by mutableStateOf(false)
         private set
 
     val guardada get() = final != null
@@ -85,16 +85,44 @@ class IaModel(
 
     // ---- La clave compartida (ORC-550) ----
 
-    /** El id de la cuenta con sesión. Lo pone la [Session]; al cambiar, lo leído de la otra cuenta se olvida. */
+    /**
+     * El id de la cuenta con sesión. Lo pone la [Session]. Al cambiar se corta lo que se esté pidiendo (por las dos vías)
+     * y lo leído de la otra cuenta se olvida; su clave propia y su permiso se quedan guardados con su id.
+     *
+     * Una clave guardada antes de ORC-550 no tiene cuenta: es de la primera que llega con la sesión que ya estaba abierta
+     * al arrancar. Si la primera llega con usuario y contraseña ([entraOtraVez]) o no hay sesión, no se sabe de quién es y
+     * se borra.
+     */
     var cuenta: String? = null
         set(valor) {
+            if (clave.sinDueno) clave.asigna(valor.takeIf { alArrancar })
+            alArrancar = false
             if (valor == field) return
             field = valor
-            vueltaServidor++
+            cortaLoQueVa()
+            clave.cuenta = valor
+            leeClave()
             estado = if (clienteServidor == null) Carga.Lista(EstadoServidor.SinAcceso) else Carga.SinPedir
             panel = Carga.SinPedir
             leePorCuenta()
         }
+
+    /** Aún no ha llegado ninguna cuenta desde que se abrió la app. */
+    private var alArrancar = true
+
+    /** Se va a entrar con usuario y contraseña: la cuenta que llegue no es la de la sesión que ya estaba. */
+    fun entraOtraVez() {
+        alArrancar = false
+        cuenta = null
+    }
+
+    private fun leeClave() {
+        final = clave.lee()?.takeLast(4)
+        comprobada = clave.comprobada()
+        permiso = clave.permiso
+        aviso = null
+        yaNoVale = false
+    }
 
     /** Lo que dice el servidor de esta cuenta. */
     var estado by mutableStateOf<Carga<EstadoServidor>>(if (servidor == null) Carga.Lista(EstadoServidor.SinAcceso) else Carga.SinPedir)
@@ -192,15 +220,26 @@ class IaModel(
      * Enciende o apaga la clave para todos, al momento. Si no se puede, el interruptor vuelve a su sitio y devuelve false.
      */
     suspend fun interruptor(activa: Boolean): Boolean {
+        // Un segundo toque mientras va el primero no hace nada: si fallaran en otro orden, se quedaría al revés.
+        if (cambiandoInterruptor) return true
         val actual = (panel as? Carga.Lista)?.valor ?: return false
-        panel = Carga.Lista(actual.copy(activa = activa))
-        val dicho = clienteServidor?.interruptor(activa)
-        if (dicho != activa) {
-            (panel as? Carga.Lista)?.valor?.let { panel = Carga.Lista(it.copy(activa = !activa)) }
-            return false
+        cambiandoInterruptor = true
+        try {
+            panel = Carga.Lista(actual.copy(activa = activa))
+            val dicho = clienteServidor?.interruptor(activa)
+            if (dicho != activa) {
+                (panel as? Carga.Lista)?.valor?.let { panel = Carga.Lista(it.copy(activa = !activa)) }
+                return false
+            }
+            return true
+        } finally {
+            cambiandoInterruptor = false
         }
-        return true
     }
+
+    /** Va una llamada de [interruptor]: el interruptor no acepta otro toque. */
+    var cambiandoInterruptor by mutableStateOf(false)
+        private set
 
     // ---- La clave propia ----
 
@@ -232,7 +271,7 @@ class IaModel(
         permiso = si
     }
 
-    /** Cambia con cada [quitaClave]: lo que se pidió con la clave de antes no cambia nada al llegar. */
+    /** Cambia con cada [quitaClave] y cada cuenta: lo que se pidió con la clave de antes no cambia nada al llegar. */
     private var vuelta = 0
 
     /** Las llamadas en marcha con la clave propia, para cortarlas en [quitaClave]. */
@@ -262,8 +301,7 @@ class IaModel(
      * con ella. Con acceso, la IA pasa a usar la compartida; sin acceso, deja de funcionar en este dispositivo.
      */
     fun quitaClave() {
-        vuelta++
-        synchronized(enMarcha) { enMarcha.toList().also { enMarcha.clear() } }.forEach { it.cancel() }
+        cortaPropia()
         clave.borra()
         final = null
         comprobada = null
@@ -275,9 +313,26 @@ class IaModel(
         eleccion = null
     }
 
+    private fun cortaPropia() {
+        vuelta++
+        synchronized(enMarcha) { enMarcha.toList().also { enMarcha.clear() } }.forEach { it.cancel() }
+    }
+
+    /** Lo que va por las dos vías: al cambiar de cuenta, al cerrar sesión y al borrar la cuenta. */
+    private fun cortaLoQueVa() {
+        cortaPropia()
+        vueltaServidor++
+        synchronized(enServidor) { enServidor.toList().also { enServidor.clear() } }.forEach { it.cancel() }
+    }
+
+    /** Las llamadas en marcha por la compartida, para cortarlas al cambiar de cuenta. */
+    private val enServidor = mutableSetOf<Job>()
+
     /** Al cerrar sesión o borrar la cuenta: la clave propia y todo lo de la compartida, de todas las cuentas. */
     fun borra() {
         quitaClave()
+        cortaLoQueVa()
+        clave.borraTodas()
         porCuenta.borraTodo()
         cuenta = null
         permisoServidor = false
@@ -290,15 +345,32 @@ class IaModel(
      * servidor (modo demo) no sale nada; y si el servidor dice que ya no tiene acceso, se apunta para que la pantalla lo
      * sepa (sin pasarse a la clave propia).
      */
-    suspend fun pide(peticion: String, filas: List<CsvImportRow>, moneda: String, via: Via, avance: (Int, Int) -> Unit): Pedido =
-        if (via == Via.Compartida) pideServidor(peticion, filas, moneda, avance) else pidePropia(peticion, filas, moneda, avance)
+    suspend fun pide(peticion: String, filas: List<CsvImportRow>, moneda: String, via: Via, avance: (Int, Int) -> Unit): Pedido = when (via) {
+        Via.Propia -> pidePropia(peticion, filas, moneda, avance)
+        Via.Compartida -> pideServidor(peticion, filas, moneda, avance)
+        // Sin vía no se llama a nadie: ni al servidor ni, sobre todo, con la clave de la persona.
+        else -> Pedido(null, FalloIa.DelServidor(ErrorIa(if (via == Via.Retirada) CodigoIa.SinAutorizar else CodigoIa.IaNoDisponible)), filas.filter { it.draft != null }.map { it.line })
+    }
 
+    /**
+     * Por la compartida. Aquí y no solo en la pantalla: no sale nada sin el permiso de esta cuenta para el servidor ni si
+     * ahora mismo no se sabe que tiene acceso. Cada tanda mira antes de salir que la cuenta sigue siendo la misma: al
+     * cerrar sesión o entrar otra, se corta y ninguna tanda sale con el token de la otra.
+     */
     private suspend fun pideServidor(peticion: String, filas: List<CsvImportRow>, moneda: String, avance: (Int, Int) -> Unit): Pedido {
         val todas = filas.filter { it.draft != null }.map { it.line }
         val c = clienteServidor ?: return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)), todas)
+        if (!permisoServidor || via != Via.Compartida) return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible)), todas)
         val deCuenta = vueltaServidor
-        val pedido = c.pide(peticion, filas, moneda, avance = avance)
-        if (deCuenta == vueltaServidor) {
+        val job = currentCoroutineContext()[Job]
+        job?.let { synchronized(enServidor) { enServidor += it } }
+        val pedido = try {
+            c.pide(peticion, filas, moneda, avance = avance, sigue = { deCuenta == vueltaServidor })
+        } finally {
+            job?.let { synchronized(enServidor) { enServidor -= it } }
+        }
+        if (deCuenta != vueltaServidor) throw CancellationException("Otra cuenta")
+        run {
             val codigo = (pedido.fallo as? FalloIa.DelServidor)?.error?.codigo
             // Lo que ha dicho la función vale más que lo leído al abrir: se vuelve a leer el estado.
             if (codigo == CodigoIa.SinAutorizar || codigo == CodigoIa.IaDesactivada || codigo == CodigoIa.LimitePersona || codigo == CodigoIa.LimiteTotal) {

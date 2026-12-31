@@ -250,7 +250,7 @@ fun Pantalla68(nav: Nav) {
                 }
                 ia.estado == Carga.NoSeSabe -> {
                     // No se dice «sin acceso»: no se sabe. La clave propia, si la hay, se puede cambiar o quitar.
-                    AvisoIa(Iconos.wifiOff, stringResource(R.string.ia_no_podemos_cargar), stringResource(R.string.ia_no_podemos_cargar_detalle), error = true) {
+                    AvisoIa(Iconos.wifiOff, stringResource(R.string.ia_no_podemos_cargar), "", error = true) {
                         Boton(stringResource(R.string.comun_reintentar), { scope.launch { ia.cargaEstado() } }, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw)
                     }
                     if (ia.guardada) ClaveGuardada(ia, { cambiando = true }, { quitar = true })
@@ -537,7 +537,7 @@ internal fun AvisoIa(icono: Icono, titulo: String, detalle: String, error: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(titulo, style = StmType.cuerpoFuerte, color = color)
-                Text(detalle, style = StmType.detalle, color = t.texto)
+                if (detalle.isNotEmpty()) Text(detalle, style = StmType.detalle, color = t.texto)
             }
             acciones?.invoke()
         }

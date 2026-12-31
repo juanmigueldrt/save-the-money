@@ -52,7 +52,7 @@ class IaCompartidaVectorsTest {
     fun cadaCodigoTieneSuAccionYSuAviso() {
         val vistos = mutableSetOf<CodigoIa>()
         for (c in casos("errores")) {
-            val e = ErrorIa.lee(c.txt("cuerpo"))
+            val e = ErrorIa.lee(c.txt("cuerpo"), http = c.entero("http")?.toInt())
             val caso = c.txt("caso")
             assertEquals(caso, c.txt("codigo"), if (e.codigo == CodigoIa.Desconocido) "desconocido" else e.codigo.texto)
             assertEquals(caso, AccionIa.valueOf(enum(c.txt("accion")!!)), AccionIa.de(e.codigo))

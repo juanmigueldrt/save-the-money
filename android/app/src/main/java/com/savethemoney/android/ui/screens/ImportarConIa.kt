@@ -90,13 +90,13 @@ import com.savethemoney.android.ui.theme.StmType
 
 /** Lo que se ve encima de la lista mientras no hay propuesta (o con «Pedir otra cosa»): pedirlo y cómo ha ido. */
 @Composable
-internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit = onPonerClave) = StmCard {
+internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit = onPonerClave, onReintentar: () -> Unit = onPedir) = StmCard {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         StmIcon(Iconos.sparkles, Stm.tokens.texto, size = 22.dp)
         Text(stringResource(R.string.ia_pideselo), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
     }
     // Sin acceso a la compartida ni clave: lo de siempre. Si no se sabe, no se dice que no tenga acceso.
-    if (ia.via == Via.PonerClave) {
+    if (pet.via(ia) == Via.PonerClave) {
         Text(stringResource(R.string.ia_sin_clave_texto), Modifier.padding(top = 12.dp), style = StmType.cuerpo, color = Stm.tokens.texto)
         Boton(stringResource(R.string.ia_poner_mi_clave), onPonerClave, Modifier.padding(top = 12.dp), TipoBoton.Contraste, icono = Iconos.key)
         return@StmCard
@@ -124,7 +124,7 @@ internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Uni
             Box(Modifier.padding(top = 12.dp)) { Respuesta(Iconos.info, stringResource(R.string.ia_no_se_que), stringResource(R.string.ia_no_se_que_detalle)) }
             Ejemplos(pet)
         }
-        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, ia, onPedir, onPonerClave, onUsarPropia) }
+        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, ia, onReintentar, onPonerClave, onUsarPropia) }
         is EstadoIa.Parcial -> Unit
     }
 }
@@ -228,13 +228,16 @@ private fun RespuestaServidor(error: ErrorIa, ia: IaModel, reintentar: @Composab
     }
     when (AvisoServidor.de(error)) {
         AvisoServidor.SesionCaducada -> Respuesta(Iconos.circleAlert, stringResource(R.string.ia_sesion_caducada), stringResource(R.string.ia_sesion_caducada_detalle), error = true)
-        AvisoServidor.SinAcceso -> Respuesta(Iconos.circleAlert, stringResource(R.string.ia_ya_no_tienes_acceso), stringResource(R.string.ia_ya_no_tienes_acceso_detalle)) {
+        // Con su clave guardada el botón es «Usar mi clave», y el texto no le pide que la ponga.
+        AvisoServidor.SinAcceso -> Respuesta(
+            Iconos.circleAlert, stringResource(R.string.ia_ya_no_tienes_acceso),
+            stringResource(if (ia.guardada) R.string.ia_ya_no_tienes_acceso_con_clave else R.string.ia_ya_no_tienes_acceso_detalle),
+        ) {
             Boton(stringResource(if (ia.guardada) R.string.ia_usar_mi_clave else R.string.ia_poner_mi_clave), onUsarPropia, tipo = TipoBoton.Contraste, icono = Iconos.key)
         }
         AvisoServidor.Apagada -> Respuesta(Iconos.info, stringResource(R.string.ia_apagada_por_ahora), stringResource(R.string.ia_apagada_por_ahora_detalle), acciones = propia)
-        AvisoServidor.QuedaPoco -> Respuesta(
-            Iconos.triangleAlert, stringResource(R.string.ia_queda_poco, Dolares.texto(error.quedaCentimos ?: 0)), stringResource(R.string.ia_queda_poco_detalle, renueva), acciones = propia,
-        )
+        // Una sola frase, como en el diseño.
+        AvisoServidor.QuedaPoco -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_queda_poco, Dolares.texto(error.quedaCentimos ?: 0), renueva), "", acciones = propia)
         AvisoServidor.LimitePersona -> {
             val tope = error.topeCentimos ?: acceso?.topeCentimos ?: Dolares.TOPE_INICIAL
             Respuesta(

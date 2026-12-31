@@ -240,6 +240,9 @@ class Session(
     suspend fun signIn(username: String, password: String) {
         val usuario = Username.parse(username, forSignIn = true).getOrThrow()
         turno.withLock {
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
             backend.signIn(usuario, password)
             cuenta++
         }
@@ -250,6 +253,9 @@ class Session(
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
         val usuario = Username.parse(form.username).getOrThrow()
         turno.withLock {
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
             backend.signUp(usuario, form.password, form.trimmedDisplayName)
             cuenta++
         }
