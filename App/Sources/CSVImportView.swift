@@ -9,6 +9,7 @@ struct CSVImportView: View {
     /// Abierta desde Ajustes, dentro de la pantalla: volver atrás también pregunta.
     var pushed = false
 
+    @Environment(SessionModel.self) private var session
     @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
@@ -33,6 +34,12 @@ struct CSVImportView: View {
     @State private var review = CSVRowReview()
     /// true si las columnas salen de un formato de banco ya usado.
     @State private var usedSavedFormat = false
+    /// Lo pedido a la IA y su propuesta. Nada se guarda hasta «Importar».
+    @State private var request = AIRequestModel()
+    /// Los pagos que no se han creado al importar la propuesta: se dicen todos.
+    @State private var notCreated: (title: String, lines: [String])?
+    /// Lo creado con la propuesta, por tipos. Sin ella, el resultado de siempre.
+    @State private var createdWithAI: String?
 
     /// La lectura en curso; se cancela si la hoja se cierra antes de terminar.
     @State private var loadTask: Task<Void, Never>?
@@ -43,6 +50,7 @@ struct CSVImportView: View {
     @State private var rows: [CSVImportRow] = []
 
     private func recompute() {
+        request.otherRows()
         guard let table, let mapping, let accountId else { rows = []; return }
         rows = MerchantDirectory.categorize(CSVImporter.rows(in: table, mapping: mapping, accountId: accountId),
                                             with: finance.categories,
@@ -76,7 +84,12 @@ struct CSVImportView: View {
                     Button("Crear una cuenta", systemImage: "plus") { addingAccount = true }
                 }
             } footer: {
-                Text("Descarga los movimientos desde la web o la app de tu banco en formato CSV. El archivo no se sube: sólo se guardan los movimientos.")
+                VStack(alignment: .leading, spacing: Spacing.s8) {
+                    Text("Descarga los movimientos desde la web o la app de tu banco en formato CSV. El archivo no se sube: sólo se guardan los movimientos.")
+                    if session.ai.source == .shared {
+                        Text("Solo si usas la IA, sus filas pasan por nuestro servidor y van a Anthropic.")
+                    }
+                }
             }
 
             if usedSavedFormat {
@@ -106,14 +119,21 @@ struct CSVImportView: View {
             }
 
             if !rows.isEmpty {
+                // Importado, ya no hay nada que pedir.
+                if result == nil || error != nil {
+                    AIImportSection(request: request, rows: rows, marks: $marks, review: $review)
+                }
                 PreviewSection(rows: rows, marks: $marks, review: $review, cards: cardAccounts,
-                               categories: finance.categories)
+                               categories: finance.categories, inPayments: request.review.proposal?.lines ?? [])
             }
 
             if let result {
                 Section {
                     Label(resultText(result), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Palette.label)
+                    if let notCreated {
+                        AINotice(systemImage: "info.circle", title: notCreated.title, detail: notCreated.lines.joined(separator: "\n"), tone: .info)
+                    }
                 }
             }
 
@@ -143,16 +163,26 @@ struct CSVImportView: View {
         }
         .onChange(of: mapping) { _, _ in recompute() }
         .onChange(of: accountId) { _, _ in result = nil; recompute() }
-        .onDisappear { loadTask?.cancel() }
+        .onDisappear {
+            loadTask?.cancel()
+            request.stop()
+        }
+        .task { await session.ai.loadStatus() }
         // Importado, ya no hay nada que perder; cambiar algo después lo quita (`result = nil`).
         .asksBeforeLeaving(fileName, mapping, accountId, marks, review.skipped, review.excluded, review.categories,
-                           saved: result != nil, pushed: pushed)
+                           request.text, request.review.proposal, saved: result != nil, pushed: pushed)
     }
 
     private var validDrafts: [MovementDraft] { reviewedRows.compactMap(\.draft) }
 
     private var importPlan: CSVImportPlan {
-        CSVImportPlan.make(rows: reviewedRows, marks: marks, householdId: finance.household.id, existing: planning.series)
+        plan(with: request.review.proposal?.onImport(rows: reviewedRows, marks: marks))
+    }
+
+    private func plan(with proposal: AIReviewedProposal.OnImport?) -> CSVImportPlan {
+        CSVImportPlan.make(rows: reviewedRows, marks: marks, householdId: finance.household.id, existing: planning.series,
+                           payments: CSVImportPayments(lines: proposal?.lines ?? [:],
+                                                       taxCategoryId: proposal == nil ? nil : finance.categories.taxes?.id))
     }
 
     private var importTitle: String {
@@ -185,7 +215,11 @@ struct CSVImportView: View {
     private func resultText(_ result: ImportResult) -> String {
         var text = String(localized: "\(result.inserted) movimientos importados.")
         if result.duplicates > 0 { text += String(localized: " \(result.duplicates) ya estaban y no se han repetido.") }
-        if createdSeries > 0 { text += String(localized: " \(createdSeries) pagos recurrentes creados.") }
+        if let createdWithAI {
+            text += " " + createdWithAI
+        } else if createdSeries > 0 {
+            text += String(localized: " \(createdSeries) pagos recurrentes creados.")
+        }
         return text
     }
 
@@ -248,12 +282,18 @@ struct CSVImportView: View {
     }
 
     private func runImport() async {
-        let plan = importPlan
+        // Lo que estuviera pidiendo a la IA ya no llega a tiempo: se importa lo que se ve.
+        request.stop()
+        let proposal = request.review.proposal, reviewed = reviewedRows
+        let onImport = proposal?.onImport(rows: reviewed, marks: marks)
+        let plan = plan(with: onImport)
         guard !plan.drafts.isEmpty else { return }
         isImporting = true
         defer { isImporting = false }
         error = nil
         createdSeries = 0
+        createdWithAI = nil
+        notCreated = nil
         guard let imported = await finance.importMovements(plan.drafts) else {
             error = finance.error
             return
@@ -261,8 +301,14 @@ struct CSVImportView: View {
         // Importar no se deshace: el aviso de antes ya no es de lo último.
         undo.forget()
         // Los pagos fijos se crean después, para no dejarlos a medias si falla la importación.
+        var created: [RecurringSeries] = []
         for series in Self.pinned(plan.newSeries, ids: &seriesIds) {
-            if await planning.save(series) { createdSeries += 1 } else { error = planning.error }
+            if await planning.save(series) { created.append(series) } else { error = planning.error }
+        }
+        createdSeries = created.count
+        if let proposal, let onImport {
+            createdWithAI = AIImportResult.created(created, taxCategoryId: finance.categories.taxes?.id)
+            notCreated = AIImportResult.notCreated(plan.skipped, others: proposal.notCreated(onImport, rows: reviewed, plan: plan))
         }
         result = imported
         if let table, let mapping {

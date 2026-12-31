@@ -156,6 +156,11 @@ public struct AIReviewedProposal: Hashable, Sendable {
     }
 }
 
+extension [BudgetCategory] {
+    /// La categoría de gasto «Impuestos» del hogar, si la tiene: la llevan las filas que son un impuesto.
+    public var taxes: BudgetCategory? { first { $0.kind == .expense && CSVMapping.normalize($0.name) == "impuestos" } }
+}
+
 extension [CSVImportRow] {
     /// El borrador de cada fila, por su número.
     public var drafts: [Int: MovementDraft] {

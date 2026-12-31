@@ -68,6 +68,16 @@
     "%@, hay pagos por confirmar" : {
 
     },
+    "%@: %@ de %@. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@ de %3$@. %4$@"
+          }
+        }
+      }
+    },
     "%lld juntas" : {
       "localizations" : {
         "es" : {
@@ -133,6 +143,9 @@
     "Bote común o por turnos" : {
 
     },
+    "Busca los impuestos" : {
+
+    },
     "Cartera, compras y aportaciones" : {
 
     },
@@ -157,6 +170,9 @@
     "Límites y próximos cargos" : {
 
     },
+    "Lista para usar al importar" : {
+
+    },
     "Me deben o debo" : {
 
     },
@@ -167,6 +183,9 @@
 
     },
     "Miembros e invitaciones" : {
+
+    },
+    "Mientras, sigue a mano." : {
 
     },
     "Nómina, venta o devolución" : {
@@ -182,6 +201,9 @@
 
     },
     "Por categorías" : {
+
+    },
+    "Por ejemplo" : {
 
     },
     "Protege esta pantalla. Tus datos siguen en tus otros dispositivos." : {
@@ -211,7 +233,26 @@
     "Solo tú ves tus inversiones." : {
 
     },
+    "Son %@ y se renueva el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Son %1$@ y se renueva el %2$@."
+          }
+        }
+      }
+    },
+    "Son %@." : {
+
+    },
     "Tu dinero, claro." : {
+
+    },
+    "Tu gasto en %@" : {
+
+    },
+    "Tu gasto este mes" : {
 
     },
     "Tus categorías" : {
@@ -224,6 +265,9 @@
 
     },
     "¡Meta conseguida!" : {
+
+    },
+    "¿%@? Solo hay 1 fila" : {
 
     },
     "¿Borrar «%@»?" : {
@@ -311,13 +355,22 @@
     "¿Quitar a %@ del hogar?" : {
 
     },
+    "¿Quitar el acceso a %@?" : {
+
+    },
     "¿Quitar este aplazado?" : {
+
+    },
+    "¿Quitar la clave?" : {
 
     },
     "¿Salir de %@?" : {
 
     },
     "¿Unirte a otro hogar?" : {
+
+    },
+    "«%@» ya no es un pago" : {
 
     },
     "(%@)" : {
@@ -365,6 +418,16 @@
     "%@ · oferta" : {
 
     },
+    "%@ (%lld de %lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$lld de %3$lld)"
+          }
+        }
+      }
+    },
     "%@ (incluye %@ de intereses)" : {
       "localizations" : {
         "es" : {
@@ -374,6 +437,9 @@
           }
         }
       }
+    },
+    "%@ (tú)" : {
+
     },
     "%@ %@" : {
       "localizations" : {
@@ -424,12 +490,25 @@
     "%@ de más" : {
 
     },
+    "%@ dólares" : {
+
+    },
     "%@ e %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ e %2$@"
+          }
+        }
+      }
+    },
+    "%@ en %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ en %2$@"
           }
         }
       }
@@ -492,6 +571,9 @@
         }
       }
     },
+    "%@ ya puede usar tu clave." : {
+
+    },
     "%@, %@" : {
       "localizations" : {
         "es" : {
@@ -545,12 +627,52 @@
         }
       }
     },
+    "%@. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%@. %@ gastados, límite de %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@ gastados, límite de %3$@."
+          }
+        }
+      }
+    },
+    "%@. %@ gastados, sin límite propio." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@ gastados, sin límite propio."
+          }
+        }
+      }
+    },
     "%@. Es el turno %lld de %lld." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@. Es el turno %2$lld de %3$lld."
+          }
+        }
+      }
+    },
+    "%@. Ha llegado a su límite de %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. Ha llegado a su límite de %2$@."
           }
         }
       }
@@ -591,6 +713,16 @@
     },
     "%lld categorías" : {
 
+    },
+    "%lld de %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de %2$@"
+          }
+        }
+      }
     },
     "%lld de %lld · %@" : {
       "localizations" : {
@@ -661,6 +793,65 @@
     "%lld elegidas." : {
 
     },
+    "%lld filas" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld filas"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fila"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld filas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld filas, un solo pago" : {
+
+    },
+    "%lld impuestos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld impuestos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld impuesto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld impuestos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld meses" : {
 
     },
@@ -680,8 +871,92 @@
     "%lld movimientos importados." : {
 
     },
+    "%lld pagos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pagos no se han creado" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagos no se han creado"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pago no se ha creado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagos no se han creado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld personas" : {
 
+    },
+    "%lld personas y tú" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personas y tú"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld persona y tú"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personas y tú"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld planes activos" : {
       "localizations" : {
@@ -773,6 +1048,34 @@
         }
       }
     },
+    "%lld recurrentes" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurrentes"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurrente"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recurrentes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld seleccionados" : {
       "localizations" : {
         "es" : {
@@ -803,6 +1106,34 @@
     },
     "%lld sin importar" : {
 
+    },
+    "%lld suscripciones" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suscripciones"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suscripción"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suscripciones"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld vencidos" : {
       "localizations" : {
@@ -1054,6 +1385,9 @@
     "Al año" : {
 
     },
+    "Al apagarla, nadie puede usarla. Tú tampoco." : {
+
+    },
     "Al menos %lld caracteres" : {
 
     },
@@ -1113,10 +1447,16 @@
     "Alquiler, luz, agua, internet o la compra del mes: lo que se paga sí o sí." : {
 
     },
+    "Añade a alguien por su usuario. Podrá usar la IA sin poner ninguna clave." : {
+
+    },
     "Añade antes un activo en la cartera." : {
 
     },
     "Añade lo que quieras ver cada día. Puedes moverlo después." : {
+
+    },
+    "Añade saldo y vuelve a pedirlo, o sigue a mano." : {
 
     },
     "Añade tu primera cuenta para empezar a apuntar movimientos o importar un CSV del banco." : {
@@ -1152,6 +1492,9 @@
     "Añadir %@" : {
 
     },
+    "Añadir a alguien" : {
+
+    },
     "Añadir aportación" : {
 
     },
@@ -1173,6 +1516,9 @@
     "Añadir pago" : {
 
     },
+    "Añadir saldo" : {
+
+    },
     "Añadir suscripción" : {
 
     },
@@ -1186,6 +1532,83 @@
 
     },
     "Año" : {
+
+    },
+    "Antes de enviar nada" : {
+
+    },
+    "Anthropic está ocupado ahora mismo. Prueba en %lld minutos o sigue a mano." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld minutos o sigue a mano."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld minuto o sigue a mano."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld minutos o sigue a mano."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Anthropic está ocupado ahora mismo. Prueba en %lld segundos o sigue a mano." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld segundos o sigue a mano."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld segundo o sigue a mano."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Anthropic está ocupado ahora mismo. Prueba en %lld segundos o sigue a mano."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Anthropic está ocupado ahora mismo. Prueba en un minuto o sigue a mano." : {
+
+    },
+    "Anthropic está ocupado ahora mismo. Prueba en un minuto." : {
+
+    },
+    "Anthropic no acepta la clave del servidor" : {
+
+    },
+    "Anthropic no ha contestado algo que se pueda usar. Prueba con otras palabras o sigue a mano." : {
+
+    },
+    "Anthropic no reconoce esta clave. Cópiala entera o crea otra." : {
+
+    },
+    "Anthropic ya no acepta tu clave" : {
 
     },
     "Anual" : {
@@ -1557,6 +1980,9 @@
     "Cambiar la categoría" : {
 
     },
+    "Cambiar la clave" : {
+
+    },
     "Cambiar la contraseña" : {
 
     },
@@ -1629,6 +2055,15 @@
     "Clase" : {
 
     },
+    "Clave" : {
+
+    },
+    "Clave encendida" : {
+
+    },
+    "Clave guardada" : {
+
+    },
     "Cobra cada persona" : {
 
     },
@@ -1648,6 +2083,9 @@
 
     },
     "Código QR para unirse al hogar" : {
+
+    },
+    "Colores" : {
 
     },
     "Columna %lld" : {
@@ -1738,6 +2176,12 @@
 
     },
     "Compras a plazos" : {
+
+    },
+    "Comprobando…" : {
+
+    },
+    "Comprobar y guardar" : {
 
     },
     "con aviso" : {
@@ -1849,6 +2293,9 @@
     "Crear un hogar" : {
 
     },
+    "Crear una clave en Anthropic" : {
+
+    },
     "Crear una cuenta" : {
 
     },
@@ -1889,6 +2336,9 @@
 
     },
     "Cuota al mes, p. ej. 200" : {
+
+    },
+    "Dar acceso" : {
 
     },
     "Datos" : {
@@ -1950,6 +2400,9 @@
     "De más cara a más barata" : {
 
     },
+    "De momento sigues con la tuya. Cambia cuando quieras." : {
+
+    },
     "de oferta" : {
 
     },
@@ -1957,6 +2410,12 @@
 
     },
     "Dejar de pagarlo desde hoy" : {
+
+    },
+    "Dejará de usar tu clave al momento. Sus datos no cambian. Lo que ha gastado sigue contando en %@." : {
+
+    },
+    "Dejará de usar tu clave al momento. Sus datos no cambian. Lo que ha gastado sigue contando este mes." : {
 
     },
     "Del" : {
@@ -1998,6 +2457,9 @@
     "Demasiadas categorías o cuentas." : {
 
     },
+    "Demasiadas peticiones" : {
+
+    },
     "Desarchivar" : {
 
     },
@@ -2023,6 +2485,9 @@
 
     },
     "Deshacer" : {
+
+    },
+    "Deshacer todo" : {
 
     },
     "Desmarcar %@" : {
@@ -2069,6 +2534,15 @@
 
     },
     "Devuélvelo el %@" : {
+
+    },
+    "Di «marca mis suscripciones» y busca las filas por ti. Necesita tu clave de Anthropic." : {
+
+    },
+    "Di qué filas buscas y qué son" : {
+
+    },
+    "Di qué son, como en estos ejemplos." : {
 
     },
     "Día" : {
@@ -2291,6 +2765,9 @@
     "El concepto es demasiado largo (máximo 200 caracteres)." : {
 
     },
+    "El concepto no dice qué es." : {
+
+    },
     "El de %@ %@." : {
       "localizations" : {
         "es" : {
@@ -2336,6 +2813,9 @@
 
     },
     "El día del extracto va del 1 al 28." : {
+
+    },
+    "El gasto lo pagarías tú, en tu cuenta de Anthropic." : {
 
     },
     "El gasto se ha guardado, pero no se ha podido aplazar: %@" : {
@@ -2437,6 +2917,9 @@
     "El primer turno es el %@." : {
 
     },
+    "El que usa para entrar en Save the Money." : {
+
+    },
     "El reparto tiene que sumar 100 %." : {
 
     },
@@ -2450,6 +2933,9 @@
 
     },
     "El segundo día de cobro tiene que ir después del primero." : {
+
+    },
+    "El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta. Quien te ha dado acceso ve cuánto gastas, pero no qué importas." : {
 
     },
     "Elegir archivo CSV" : {
@@ -2521,19 +3007,43 @@
     "En qué se fue" : {
 
     },
+    "En tu cuenta de Anthropic" : {
+
+    },
     "Entra" : {
 
     },
     "Entre" : {
 
     },
+    "Entre 1 y 100. Puedes cambiarlo cuando quieras." : {
+
+    },
+    "Enviar" : {
+
+    },
     "Es como te ven los demás miembros. Vacío, se usa tu usuario (%@); como mucho 60 caracteres." : {
+
+    },
+    "Es el límite entre todos los que la usan." : {
+
+    },
+    "Es el mismo recibo el %lld de cada mes. Cambian el concepto y el importe." : {
+
+    },
+    "Es el mismo recibo, aunque cambien el concepto y el importe." : {
+
+    },
+    "Es el que tiene tu cuenta de Anthropic. Hasta que lo subas o se renueve, sigue a mano." : {
 
     },
     "Es el único que tienes" : {
 
     },
     "Es un apunte solo tuyo: no se avisa a nadie. El tipo no se puede cambiar después." : {
+
+    },
+    "Es un fallo de la app, no tuyo. Tu petición sigue aquí. Mientras, sigue a mano." : {
 
     },
     "Escala" : {
@@ -2599,6 +3109,12 @@
     "Esta meta ya no existe." : {
 
     },
+    "Esta persona ya no tiene acceso." : {
+
+    },
+    "Esta persona ya tiene acceso." : {
+
+    },
     "Esta semana" : {
 
     },
@@ -2606,6 +3122,9 @@
 
     },
     "Este activo ya no existe." : {
+
+    },
+    "Este dispositivo no puede guardar la clave cifrada. No se ha guardado." : {
 
     },
     "este mes" : {
@@ -2732,6 +3251,12 @@
     "Fecha objetivo" : {
 
     },
+    "Fecha, concepto e importe, con los números de cuenta y de tarjeta tapados." : {
+
+    },
+    "Fecha, concepto e importe. Los números de cuenta y de tarjeta van tapados." : {
+
+    },
     "Fechas" : {
 
     },
@@ -2744,6 +3269,9 @@
           }
         }
       }
+    },
+    "Filas de este pago" : {
+
     },
     "Filas que no se importarán (%lld)" : {
 
@@ -2796,7 +3324,13 @@
     "Gasto" : {
 
     },
+    "Gasto en %@" : {
+
+    },
     "Gasto esencial" : {
+
+    },
+    "Gasto este mes" : {
 
     },
     "Gasto por semana" : {
@@ -2853,6 +3387,9 @@
     "Grupo del 50/30/20" : {
 
     },
+    "Guardando…" : {
+
+    },
     "Guardar" : {
 
     },
@@ -2860,6 +3397,9 @@
 
     },
     "Guardar nombre" : {
+
+    },
+    "Ha llegado a su límite de %@" : {
 
     },
     "Hace falta un mes completo de gastos." : {
@@ -2905,6 +3445,12 @@
     "Hacia " : {
 
     },
+    "Has llegado a tu límite de este mes" : {
+
+    },
+    "Has llegado a tu tope de gasto" : {
+
+    },
     "Has pasado del %lld %% del límite. Te quedan %@." : {
       "localizations" : {
         "es" : {
@@ -2922,6 +3468,9 @@
 
     },
     "Hasta" : {
+
+    },
+    "Hasta %@ al mes. No pagas nada." : {
 
     },
     "Hasta %lld letras." : {
@@ -2951,6 +3500,34 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Hay %lld abonos sin categoría"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Hay %lld impuestos sueltos." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld impuestos sueltos."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld impuesto suelto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld impuestos sueltos."
                 }
               }
             }
@@ -2992,6 +3569,18 @@
     "hay algo previsto" : {
 
     },
+    "Hay filas demasiado largas para la IA. Márcalas a mano." : {
+
+    },
+    "Hay un recibo parecido con otro número." : {
+
+    },
+    "Hay un recibo parecido con otro número. Puede ser otro pago." : {
+
+    },
+    "Hay varios «%@» en el archivo: solo se ha creado el primero." : {
+
+    },
     "Historial" : {
 
     },
@@ -3017,6 +3606,9 @@
 
     },
     "hoy a las %@" : {
+
+    },
+    "IA" : {
 
     },
     "Icono" : {
@@ -3099,6 +3691,12 @@
 
     },
     "Importes ocultos" : {
+
+    },
+    "Impuesto" : {
+
+    },
+    "Impuestos" : {
 
     },
     "Incluye %@ de antes" : {
@@ -3257,10 +3855,19 @@
     "La cámara no está disponible o no tiene permiso. Puedes escribir el código a mano." : {
 
     },
+    "La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta." : {
+
+    },
+    "La clave es buena y está guardada. Añade saldo para usar la IA." : {
+
+    },
     "La comisión no puede ser negativa." : {
 
     },
     "La comisión tiene que estar entre 0 y 10 %." : {
+
+    },
+    "La compartida" : {
 
     },
     "La compra está apuntada, pero no se pudo crear la aportación mensual. Créala en Aportaciones automáticas." : {
@@ -3297,6 +3904,30 @@
 
     },
     "La frecuencia no es válida." : {
+
+    },
+    "La IA deja de funcionar en este dispositivo. En Anthropic la clave sigue activa: si ya no la usas, bórrala también allí." : {
+
+    },
+    "La IA está apagada para todos" : {
+
+    },
+    "La IA está apagada por ahora" : {
+
+    },
+    "La IA está lista" : {
+
+    },
+    "La IA funciona con tu propia cuenta de Anthropic. El uso lo cobra Anthropic a esa cuenta." : {
+
+    },
+    "La IA ha llegado a su límite de este mes" : {
+
+    },
+    "La IA no responde" : {
+
+    },
+    "La IA pasará a usar la compartida. En Anthropic la clave sigue activa: si ya no la usas, bórrala también allí." : {
 
     },
     "La más cara" : {
@@ -3354,13 +3985,50 @@
     "La tarjeta no se puede pagar a sí misma." : {
 
     },
+    "La tuya" : {
+
+    },
+    "La tuya se guarda cifrada en este dispositivo, y las filas van directas a Anthropic." : {
+
+    },
     "La usan %lld movimientos recientes. Se quedarán sin categoría." : {
 
+    },
+    "Las %lld filas del archivo" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Las %lld filas del archivo"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La fila del archivo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Las %lld filas del archivo"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Las compras de 50 € o más del extracto abierto se pueden pagar en 3, 6, 9 o 12 meses al %@ TIN. La cuota se suma a cada cargo." : {
 
     },
     "Las compras que ya apuntaste no se borran." : {
+
+    },
+    "Las demás" : {
 
     },
     "Las etiquetas sirven para juntar gastos de distintas categorías, como un viaje. Sepáralas con comas." : {
@@ -3369,10 +4037,19 @@
     "Las etiquetas sólo pueden tener letras, números, «-» y «_»." : {
 
     },
+    "Las fechas no siguen un ritmo fijo." : {
+
+    },
+    "Las filas que importas" : {
+
+    },
     "Las juntas aún no están disponibles" : {
 
     },
     "Las notas son demasiado largas (máximo 500 caracteres)." : {
+
+    },
+    "Le quedan %@." : {
 
     },
     "Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer." : {
@@ -3381,7 +4058,13 @@
     "Leer QR de una imagen" : {
 
     },
+    "Límite al mes, en dólares" : {
+
+    },
     "Límite cerca" : {
+
+    },
+    "Límite de %@" : {
 
     },
     "Límite superado" : {
@@ -3408,6 +4091,12 @@
     "Lo flexible es todo lo que no son pagos fijos ni ahorro: compra, ocio, restaurantes… Los gastos cuyas categorías usan tus pagos fijos cuentan como fijos." : {
 
     },
+    "Lo ha propuesto la IA" : {
+
+    },
+    "Lo has cambiado tú" : {
+
+    },
     "Lo mismo" : {
 
     },
@@ -3432,6 +4121,9 @@
           }
         }
       }
+    },
+    "Lo que has escrito" : {
+
     },
     "Lo que pagarás" : {
 
@@ -3463,6 +4155,9 @@
     "Los avisos los lanza este dispositivo. Puedes apagar todos los avisos en Ajustes." : {
 
     },
+    "Los conceptos pueden llevar nombres" : {
+
+    },
     "Los demás días no hay pagos." : {
 
     },
@@ -3490,6 +4185,9 @@
     "Los límites no pueden ser negativos." : {
 
     },
+    "Los límites siguen activos. No ha cambiado nada." : {
+
+    },
     "Los movimientos no se borran." : {
 
     },
@@ -3509,6 +4207,9 @@
 
     },
     "Mantén pulsada una tarjeta para moverla. También puedes con «···»." : {
+
+    },
+    "Marca mis suscripciones" : {
 
     },
     "Marcado como cobrado: %@" : {
@@ -3601,6 +4302,34 @@
     "Míralo en tu contrato. Por ejemplo: extracto el día 1 y cargo el día 1 del mes siguiente quiere decir que lo gastado en enero se cobra el 1 de marzo." : {
 
     },
+    "Mirando %lld filas…" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mirando %lld filas…"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mirando %lld fila…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mirando %lld filas…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Mis paneles" : {
 
     },
@@ -3652,7 +4381,13 @@
     "Nada por pagar esta semana" : {
 
     },
+    "Nada se guarda hasta que toques «Importar»." : {
+
+    },
     "Nadie debe nada" : {
+
+    },
+    "Nadie puede usar la IA. Cambia la clave en el servidor; aquí no se puede." : {
 
     },
     "Nadie te debe nada" : {
@@ -3667,6 +4402,9 @@
     "Ningún pago fijo se llama así." : {
 
     },
+    "Ningún pago nuevo" : {
+
+    },
     "Ningún widget se llama así." : {
 
     },
@@ -3674,6 +4412,9 @@
 
     },
     "Ninguna cuenta" : {
+
+    },
+    "Ninguna fila encaja" : {
 
     },
     "Ninguna se paga cada mes." : {
@@ -3700,6 +4441,9 @@
     "No cambiar" : {
 
     },
+    "No cuenta en el límite de todos." : {
+
+    },
     "No debes nada" : {
 
     },
@@ -3707,6 +4451,12 @@
 
     },
     "No disponible: este Mac no tiene Touch ID ni contraseña de usuario." : {
+
+    },
+    "No es tu conexión. Tu petición sigue aquí y no se ha cambiado ninguna fila." : {
+
+    },
+    "No ha salido bien" : {
 
     },
     "No hay cargos en los próximos 30 días." : {
@@ -3730,10 +4480,16 @@
     "No hay movimientos. Apunta uno con + o importa un CSV desde Ajustes." : {
 
     },
+    "No hay ninguna cuenta con ese usuario." : {
+
+    },
     "No hay pagos fijos este mes. Añádelos en Pagos fijos." : {
 
     },
     "No he podido abrir el archivo." : {
+
+    },
+    "No he podido comprobarla. Revisa la conexión." : {
 
     },
     "No he podido leer el texto del archivo." : {
@@ -3775,10 +4531,34 @@
     "No llegan tus suscripciones" : {
 
     },
+    "No lo tengo claro" : {
+
+    },
+    "No necesitas poner ninguna clave." : {
+
+    },
+    "No pagas nada." : {
+
+    },
+    "No podemos cargar la IA" : {
+
+    },
+    "No podemos cargar los accesos" : {
+
+    },
+    "No podemos cargar tu gasto." : {
+
+    },
     "No puede terminar antes de empezar." : {
 
     },
     "No se encontró un QR de invitación en esa imagen." : {
+
+    },
+    "No se envían tu nombre, tus saldos, tus categorías ni tus otros movimientos." : {
+
+    },
+    "No se envían tus saldos, tus categorías ni tus otros movimientos. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta." : {
 
     },
     "No se ha borrado. %@" : {
@@ -3790,16 +4570,31 @@
     "No se ha podido anular la invitación. " : {
 
     },
+    "No se ha podido apagar. Prueba otra vez." : {
+
+    },
     "No se ha podido cambiar el nombre." : {
 
     },
     "No se ha podido cerrar la sesión en el servidor. " : {
 
     },
+    "No se ha podido crear «%@». Puedes añadirlo en Pagos." : {
+
+    },
     "No se ha podido crear el fichero." : {
 
     },
     "No se ha podido crear el PDF." : {
+
+    },
+    "No se ha podido encender. Prueba otra vez." : {
+
+    },
+    "No se ha podido guardar. Prueba otra vez." : {
+
+    },
+    "No se ha podido quitar el acceso. Prueba otra vez." : {
 
     },
     "No se han podido cargar las compras de %lld aplazados" : {
@@ -3839,6 +4634,34 @@
     "No se han podido exportar los datos." : {
 
     },
+    "No se han podido mirar %lld filas. Vuelve a pedirlo o márcalas a mano." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se han podido mirar %lld filas. Vuelve a pedirlo o márcalas a mano."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se ha podido mirar %lld fila. Vuelve a pedirlo o márcala a mano."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se han podido mirar %lld filas. Vuelve a pedirlo o márcalas a mano."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "No se puede borrar esta compra: una venta posterior se quedaría sin participaciones." : {
 
     },
@@ -3848,10 +4671,16 @@
     "No se puede deshacer. Si quieres guardar una copia, exporta antes el CSV." : {
 
     },
+    "No sé qué filas buscas" : {
+
+    },
     "No te has podido unir" : {
 
     },
     "No tienes tantas participaciones para vender." : {
+
+    },
+    "No veo filas así en este archivo. Prueba con otras palabras o marca las filas a mano." : {
 
     },
     "Nombre" : {
@@ -3941,7 +4770,13 @@
     "Ocultar importes" : {
 
     },
+    "Ocultar la clave" : {
+
+    },
     "oferta hasta %@" : {
+
+    },
+    "Opciones de %@" : {
 
     },
     "Operaciones" : {
@@ -4009,6 +4844,9 @@
     "Pago mínimo: al menos (€)" : {
 
     },
+    "Pago recurrente" : {
+
+    },
     "Pagos" : {
 
     },
@@ -4028,6 +4866,9 @@
 
     },
     "Pagos fijos al mes" : {
+
+    },
+    "Pagos recurrentes" : {
 
     },
     "Panel" : {
@@ -4062,6 +4903,12 @@
     "Para aplazar otra compra tiene que ser de 50 € o más y del extracto abierto." : {
 
     },
+    "Para buscar, Save the Money envía esto a Anthropic, la empresa que hace la IA:" : {
+
+    },
+    "Para buscar, Save the Money envía esto a su servidor. De ahí va a Anthropic, la empresa que hace la IA:" : {
+
+    },
     "Para controlar un gasto concreto aparte del presupuesto: unas vacaciones, una reforma o los regalos de Navidad." : {
 
     },
@@ -4082,6 +4929,15 @@
 
     },
     "Para recordártelo hace falta una fecha acordada." : {
+
+    },
+    "Para seguir usándola, pon tu propia clave. También puedes seguir a mano." : {
+
+    },
+    "Para usarla al importar, pon tu clave" : {
+
+    },
+    "Parar" : {
 
     },
     "Participaciones" : {
@@ -4124,6 +4980,15 @@
     "Pedir Face ID, Touch ID o código" : {
 
     },
+    "Pedir otra cosa" : {
+
+    },
+    "Pega aquí tu clave" : {
+
+    },
+    "Pegar" : {
+
+    },
     "Pendiente" : {
 
     },
@@ -4157,6 +5022,9 @@
     "Pide la contraseña actual. Al cambiarla se cierra la sesión en tus otros dispositivos." : {
 
     },
+    "Pídeselo a la IA" : {
+
+    },
     "Planificación" : {
 
     },
@@ -4175,7 +5043,16 @@
     "Pon un objetivo." : {
 
     },
+    "Pon una cantidad entre 1 y 100." : {
+
+    },
     "Poner fecha" : {
+
+    },
+    "Poner mi clave" : {
+
+    },
+    "Poner un límite de gasto" : {
 
     },
     "Ponerles la misma categoría" : {
@@ -4215,6 +5092,9 @@
 
     },
     "Por ejemplo, 3 meses a 6,99 y luego 11,99." : {
+
+    },
+    "Por ejemplo, el de quien te hizo una transferencia." : {
 
     },
     "Por etiqueta" : {
@@ -4307,6 +5187,12 @@
     "Proponer límites (media de 3 periodos)" : {
 
     },
+    "Propuesta de la IA" : {
+
+    },
+    "Propuesta deshecha" : {
+
+    },
     "Proveedor (opcional)" : {
 
     },
@@ -4359,6 +5245,15 @@
     "Próximos cargos de todas las tarjetas" : {
 
     },
+    "Puede que la hayas borrado allí. Pon otra o sigue a mano." : {
+
+    },
+    "Puede ser una compra suelta." : {
+
+    },
+    "Puede usar tu clave" : {
+
+    },
     "Puedes gastar hoy" : {
 
     },
@@ -4371,13 +5266,22 @@
     "Qué" : {
 
     },
+    "Qué clave se usa" : {
+
+    },
     "que en %@" : {
 
     },
     "que en los 3 meses anteriores" : {
 
     },
+    "Qué es" : {
+
+    },
     "Que escanee el QR con su móvil o escriba el código al unirse." : {
+
+    },
+    "Qué puede ver la IA" : {
 
     },
     "queda la %lld.ª" : {
@@ -4392,7 +5296,19 @@
     "Quedan %@" : {
 
     },
+    "Quedan %@ entre todos." : {
+
+    },
     "Quedan %@ por pagar" : {
+
+    },
+    "Quedan %@." : {
+
+    },
+    "Quién puede usar mi clave" : {
+
+    },
+    "Quien te ha dado acceso ve cuánto gastas, pero no qué importas." : {
 
     },
     "Quitado del panel: %@" : {
@@ -4402,6 +5318,9 @@
 
     },
     "Quitar a %@ del hogar" : {
+
+    },
+    "Quitar acceso" : {
 
     },
     "Quitar del hogar" : {
@@ -4428,6 +5347,9 @@
     "Recibido: %@" : {
 
     },
+    "Recibos que se repiten" : {
+
+    },
     "Recordarme" : {
 
     },
@@ -4438,6 +5360,9 @@
 
     },
     "Recordatorios" : {
+
+    },
+    "Recuperar" : {
 
     },
     "Recurrente" : {
@@ -4551,6 +5476,9 @@
     "Score, p. ej. 720" : {
 
     },
+    "Se abre en el navegador" : {
+
+    },
     "Se apunta como un movimiento normal. Si el importe ha cambiado, pon el que te han cobrado de verdad." : {
 
     },
@@ -4609,7 +5537,153 @@
     "se cobra el %@" : {
 
     },
+    "Se envían la fecha, el concepto y el importe de las %lld filas." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se envían la fecha, el concepto y el importe de las %lld filas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se envían la fecha, el concepto y el importe de la fila."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se envían la fecha, el concepto y el importe de las %lld filas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se guarda cifrada en este dispositivo. No sale en informes ni exportaciones." : {
+
+    },
     "Se guarda en tu perfil. «Automático» sigue el modo claro u oscuro del dispositivo." : {
+
+    },
+    "Se han creado %lld pagos" : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se ha creado %lld pago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se han creado %lld pagos de impuestos." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos de impuestos."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se ha creado %lld pago de impuestos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos de impuestos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se han creado %lld pagos recurrentes." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos recurrentes."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se ha creado %lld pago recurrente."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld pagos recurrentes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se han creado %lld suscripciones." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld suscripciones."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se ha creado %lld suscripción."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han creado %lld suscripciones."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Se llama igual que otro pago: solo se creará uno." : {
 
     },
     "Se paga desde" : {
@@ -4621,10 +5695,19 @@
     "Se paga entero en el próximo cargo de la tarjeta." : {
 
     },
+    "Se parece a «%@», que ya tienes en Pagos." : {
+
+    },
+    "Se pregunta una vez. Puedes cambiarlo en «Ajustes › IA»." : {
+
+    },
     "Se puede aplazar de 2 a 48 meses." : {
 
     },
     "Se quita de la lista y no se puede deshacer." : {
+
+    },
+    "Se renueva el %@." : {
 
     },
     "Se repite" : {
@@ -4666,6 +5749,9 @@
     "Seguro" : {
 
     },
+    "Seleccionada, %lld de 2" : {
+
+    },
     "Seleccionar" : {
 
     },
@@ -4702,6 +5788,12 @@
     "Si no eliges ninguna, cuentan todas." : {
 
     },
+    "Si pones menos de lo gastado, no podrá pedir más hasta %@." : {
+
+    },
+    "Si pones menos de lo gastado, no podrá pedir más hasta el mes que viene." : {
+
+    },
     "Si rinde un %@ %% al año, lo aportado en 1 año valdría unos %@ y en 5 años unos %@. Es una estimación, no una promesa." : {
       "localizations" : {
         "es" : {
@@ -4716,6 +5808,9 @@
 
     },
     "Si ya habías apuntado un precio ese día, se sustituye." : {
+
+    },
+    "Siguen guardados los accesos y los límites. Quien tenga su propia clave puede seguir usándola." : {
 
     },
     "Sin aviso" : {
@@ -4761,6 +5856,9 @@
         }
       }
     },
+    "Sin conexión" : {
+
+    },
     "Sin conexión. Datos de %@." : {
 
     },
@@ -4800,7 +5898,13 @@
     "Sin límite" : {
 
     },
+    "Sin límite propio" : {
+
+    },
     "Sin marcar" : {
+
+    },
+    "Sin marcar, se importan como movimientos normales." : {
 
     },
     "Sin más cobros" : {
@@ -4824,6 +5928,9 @@
     "Sin revisar" : {
 
     },
+    "Sin seleccionar, %lld de 2" : {
+
+    },
     "Sin suscripciones" : {
 
     },
@@ -4842,6 +5949,12 @@
     "Sólo este" : {
 
     },
+    "Solo hay 1 fila. Comprueba si se repite." : {
+
+    },
+    "Solo la usas tú" : {
+
+    },
     "Solo la ves tú." : {
 
     },
@@ -4852,6 +5965,9 @@
 
     },
     "Sólo los gastos van en un grupo del 50/30/20." : {
+
+    },
+    "Solo si usas la IA, sus filas pasan por nuestro servidor y van a Anthropic." : {
 
     },
     "Solo tienes un panel" : {
@@ -4987,6 +6103,12 @@
         }
       }
     },
+    "Te quedan %@ y esta petición puede costar más" : {
+
+    },
+    "Te quedan %@." : {
+
+    },
     "Te tienen que devolver" : {
 
     },
@@ -5002,6 +6124,22 @@
     "Tercer mes" : {
 
     },
+    "Termina en %@ · Comprobada el %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Termina en %1$@ · Comprobada el %2$@"
+          }
+        }
+      }
+    },
+    "Termina en %@ · Comprobada hoy" : {
+
+    },
+    "Termina en %@. La pagas tú en Anthropic." : {
+
+    },
     "terminado" : {
 
     },
@@ -5015,6 +6153,24 @@
 
     },
     "Tiene cargo y abono a la vez" : {
+
+    },
+    "Tiene el mismo concepto el %lld de cada mes. El importe cambia." : {
+
+    },
+    "Tiene el mismo concepto y el mismo importe el %lld de cada mes." : {
+
+    },
+    "Tiene el mismo concepto y el mismo importe." : {
+
+    },
+    "Tiene el mismo concepto. El importe cambia." : {
+
+    },
+    "Tiene el mismo importe el %lld de cada mes. El concepto cambia." : {
+
+    },
+    "Tiene el mismo importe. El concepto cambia." : {
 
     },
     "Tiene fecha de fin" : {
@@ -5107,10 +6263,19 @@
     "Tu cartera" : {
 
     },
+    "Tu clave" : {
+
+    },
+    "Tu clave sigue guardada. Si la usas, el gasto lo pagas tú." : {
+
+    },
     "Tú cobras el %@" : {
 
     },
     "Tú cobras en %@" : {
+
+    },
+    "Tu cuenta de Anthropic no tiene saldo" : {
 
     },
     "Tu nombre" : {
@@ -5134,10 +6299,22 @@
     "Tu parte: %@" : {
 
     },
+    "Tu petición sigue aquí y no se ha cambiado ninguna fila." : {
+
+    },
+    "Tu petición sigue aquí. Mientras, sigue a mano." : {
+
+    },
+    "Tu petición, tal cual" : {
+
+    },
     "Tu posición" : {
 
     },
     "Tu score crediticio" : {
+
+    },
+    "Tu sesión ha caducado" : {
 
     },
     "Tu último aporte: %@ el %@" : {
@@ -5258,6 +6435,9 @@
     "Una vez" : {
 
     },
+    "Una vez · Solo la categoría" : {
+
+    },
     "Únete a %@ en Save the Money con el código %@" : {
       "localizations" : {
         "es" : {
@@ -5293,6 +6473,9 @@
     "Usa las flechas para cambiar el orden. Toca un nombre para cambiarlo. Son notas tuyas: no se avisa a nadie." : {
 
     },
+    "Usa tu clave, guardada en el servidor." : {
+
+    },
     "Usado %@" : {
 
     },
@@ -5305,6 +6488,15 @@
           }
         }
       }
+    },
+    "Usar mi clave" : {
+
+    },
+    "Usar mi propia clave" : {
+
+    },
+    "Usar otra clave en este dispositivo" : {
+
     },
     "Usar una plantilla" : {
 
@@ -5342,7 +6534,19 @@
     "Vender" : {
 
     },
+    "Ver la clave" : {
+
+    },
     "Ver las %lld filas" : {
+
+    },
+    "Ver lo que has gastado" : {
+
+    },
+    "Ver mi tope" : {
+
+    },
+    "Verás cuánto gasta, pero no qué importa. Cada persona lo sabrá antes de usarla." : {
 
     },
     "Ver movimiento" : {
@@ -5354,10 +6558,16 @@
     "Volver a 50/30/20" : {
 
     },
+    "Volver a comprobar" : {
+
+    },
     "Volver a contar" : {
 
     },
     "Volver a contar en el presupuesto" : {
+
+    },
+    "Vuelve a iniciar sesión para usar la IA, o sigue a mano." : {
 
     },
     "Vuelve a probar más adelante." : {
@@ -5369,8 +6579,42 @@
     "Vuelve el %@" : {
 
     },
+    "Vuelve el %@." : {
+
+    },
     "Widgets" : {
 
+    },
+    "y %@" : {
+
+    },
+    "Y %lld impuestos sueltos." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y %lld impuestos sueltos."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y %lld impuesto suelto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y %lld impuestos sueltos."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "y %lld más" : {
 
@@ -5402,13 +6646,31 @@
     "Ya lo he recibido" : {
 
     },
+    "Ya lo tienes en Pagos · %@" : {
+
+    },
     "Ya me lo devolvió" : {
 
     },
     "Ya no estás en %@" : {
 
     },
+    "Ya no tienes acceso a la IA" : {
+
+    },
+    "Ya puedes usar la IA" : {
+
+    },
+    "Ya puedes usar la IA sin tu clave" : {
+
+    },
     "Ya tengo cuenta" : {
+
+    },
+    "Ya tenías «%@» en Pagos." : {
+
+    },
+    "Ya tienes «%@» en Pagos: puede ser este recibo." : {
 
     }
   },

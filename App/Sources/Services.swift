@@ -19,6 +19,11 @@ struct AppServices: Sendable {
     let circles: any SavingsCircleService
     /// La pareja de colores de la cuenta (ORC-529).
     let colors: any ColorPairService
+    /// La IA al importar (ORC-550): la función del servidor, las llamadas con la clave propia y dónde se guarda esa clave. Lo que
+    /// no se dice no llama a nadie: es lo del modo demo.
+    var ai: any SharedAIService = InMemoryBackend()
+    var aiTransport: any AITransport = NoAITransport()
+    var aiKeys: any AIKeyStore = MemoryAIKeyStore()
     let isDemo: Bool
 
     static func make(config: AppConfig) -> AppServices {
@@ -33,7 +38,7 @@ struct AppServices: Sendable {
         return AppServices(auth: backend, households: backend, finance: backend, budgets: backend,
                            recurring: backend, goals: backend, creditScores: backend,
                            investments: backend, creditCards: backend, dashboards: backend, loans: backend, circles: backend, colors: backend,
-                           isDemo: false)
+                           ai: backend, aiTransport: AnthropicTransport(), aiKeys: KeychainAIKeyStore(), isDemo: false)
     }
 
     static func demo() -> AppServices {
