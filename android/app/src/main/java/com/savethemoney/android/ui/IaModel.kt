@@ -188,6 +188,7 @@ class IaModel(
     }
 
     /** Cambia con cada cuenta y con cada lectura: una respuesta vieja no pisa otra más nueva. */
+    @Volatile
     private var vueltaServidor = 0
     private var vueltaEstado = 0
     private var vueltaPanel = 0
@@ -285,7 +286,17 @@ class IaModel(
     }
 
     /** Cambia con cada [quitaClave] y cada cuenta: lo que se pidió con la clave de antes no cambia nada al llegar. */
+    @Volatile
     private var vuelta = 0
+
+    /**
+     * La cuenta (y la clave) con la que se pide algo, tomada al pedirlo. Lo pedido queda atado a ella aunque salga más tarde
+     * (esperando a que se suelte otra petición): si entretanto se cierra sesión, entra otra cuenta o se quita la clave, no
+     * sale nada.
+     */
+    class Turno internal constructor(internal val propia: Int, internal val servidor: Int)
+
+    fun turno() = Turno(vuelta, vueltaServidor)
 
     /** Las llamadas en marcha con la clave propia, para cortarlas en [quitaClave]. */
     private val enMarcha = mutableSetOf<Job>()
@@ -294,8 +305,7 @@ class IaModel(
      * Corre [bloque] (que recibe la vuelta en la que empezó) de forma que [quitaClave] lo corte: cancela la corrutina que
      * llama y, si algo llega igual, [sigueValiendo] lo para antes de tocar nada.
      */
-    private suspend fun <T> mientrasValga(bloque: suspend (Int) -> T): T {
-        val mia = vuelta
+    private suspend fun <T> mientrasValga(mia: Int = vuelta, bloque: suspend (Int) -> T): T {
         val job = currentCoroutineContext()[Job]
         job?.let { synchronized(enMarcha) { enMarcha += it } }
         try {
@@ -364,11 +374,12 @@ class IaModel(
         filas: List<CsvImportRow>,
         moneda: String,
         via: Via,
+        turno: Turno = turno(),
         mirada: (AiAnswer, List<Int>) -> Unit = { _, _ -> },
         avance: (Int, Int) -> Unit,
     ): Pedido = when (via) {
-        Via.Propia -> pidePropia(peticion, filas, moneda, mirada, avance)
-        Via.Compartida -> pideServidor(peticion, filas, moneda, mirada, avance)
+        Via.Propia -> pidePropia(peticion, filas, moneda, turno.propia, mirada, avance)
+        Via.Compartida -> pideServidor(peticion, filas, moneda, turno.servidor, mirada, avance)
         // Sin vía no se llama a nadie: ni al servidor ni, sobre todo, con la clave de la persona.
         else -> Pedido(null, FalloIa.DelServidor(ErrorIa(if (via == Via.Retirada) CodigoIa.SinAutorizar else CodigoIa.IaNoDisponible)), filas.filter { it.draft != null }.map { it.line })
     }
@@ -378,11 +389,12 @@ class IaModel(
      * ahora mismo no se sabe que tiene acceso. Cada tanda mira antes de salir que la cuenta sigue siendo la misma: al
      * cerrar sesión o entrar otra, se corta y ninguna tanda sale con el token de la otra.
      */
-    private suspend fun pideServidor(peticion: String, filas: List<CsvImportRow>, moneda: String, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido {
+    private suspend fun pideServidor(peticion: String, filas: List<CsvImportRow>, moneda: String, deCuenta: Int, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido {
+        // Pedida con otra cuenta (o antes de cerrar sesión): no sale con el token de esta.
+        if (deCuenta != vueltaServidor) throw CancellationException("Ya no es la misma cuenta")
         val todas = filas.filter { it.draft != null }.map { it.line }
         val c = clienteServidor ?: return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)), todas)
         if (!permisoServidor || via != Via.Compartida) return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible)), todas)
-        val deCuenta = vueltaServidor
         val job = currentCoroutineContext()[Job]
         job?.let { synchronized(enServidor) { enServidor += it } }
         val pedido = try {
@@ -401,7 +413,9 @@ class IaModel(
         return pedido
     }
 
-    private suspend fun pidePropia(peticion: String, filas: List<CsvImportRow>, moneda: String, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido = mientrasValga { mia ->
+    private suspend fun pidePropia(peticion: String, filas: List<CsvImportRow>, moneda: String, desde: Int, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido = mientrasValga(desde) { mia ->
+        // Pedida con otra cuenta o con la clave de antes: no sale con la clave de ahora.
+        sigueValiendo(mia)
         val k = clave.lee() ?: return@mientrasValga Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), emptyList())
         val pedido = cliente.pide(k, peticion, filas, moneda, mirada = { a, l -> if (mia == vuelta) mirada(a, l) }) { tanda, tandas ->
             sigueValiendo(mia)

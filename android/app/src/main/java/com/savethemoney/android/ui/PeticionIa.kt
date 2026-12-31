@@ -322,6 +322,8 @@ class PeticionIa {
         estado = EstadoIa.Pensando(salen.size)
         val marcha = EnMarcha(peticion, validas, existentes, aMano, previa, aMedias?.takeIf { previa != null }?.let { lineas - it.sinMirar }.orEmpty())
         enMarcha = marcha
+        // Atada a la cuenta de ahora: si mientras espera entra otra o se cierra sesión, no sale con la suya.
+        val turno = ia.turno()
         // La de antes, cortada, puede no haberse soltado aún: esta no sale hasta entonces.
         val vieja = trabajo
         val pantalla = currentCoroutineContext().minusKey(Job)
@@ -332,7 +334,7 @@ class PeticionIa {
                 withContext(NonCancellable) { vieja?.join() }
                 ensureActive()
                 val pedido = ia.pide(
-                    peticion, salen, moneda, via,
+                    peticion, salen, moneda, via, turno,
                     mirada = { respuesta, miradas ->
                         synchronized(marcha) {
                             if (mia == vuelta) {
