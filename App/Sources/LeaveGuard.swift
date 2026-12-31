@@ -277,7 +277,7 @@ private struct LeaveQuestion: ViewModifier {
         // movimiento) no sale hasta que se cierra. Sale en la de más arriba.
         content
             .onChange(of: guardian.question?.form === form, initial: true) { _, asks in
-                asks ? TopLeaveAlert.show(for: form, guardian) : TopLeaveAlert.hide(for: form)
+                if asks { TopLeaveAlert.show(for: form, guardian) } else { TopLeaveAlert.hide(for: form) }
             }
             .onDisappear { TopLeaveAlert.hide(for: form) }
         #else
@@ -329,7 +329,8 @@ private enum TopLeaveAlert {
         alert.beginSheetModal(for: window) { response in
             guard shown?.alert === alert else { return }
             finish()
-            response == .alertFirstButtonReturn ? guardian.stay() : guardian.accept()
+            // Solo «Salir» sale. Si el cuadro se cierra por otra cosa, lo escrito se queda.
+            if response == .alertSecondButtonReturn { guardian.accept() } else { guardian.stay() }
         }
     }
 

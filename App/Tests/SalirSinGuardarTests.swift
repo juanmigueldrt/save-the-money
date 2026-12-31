@@ -326,7 +326,7 @@ final class SalirSinGuardarTests: XCTestCase {
         var went = false
         LeaveGuard.app.leaveAll { went = true }
         try await Task.sleep(for: .milliseconds(800))
-        XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "Con otra hoja encima no sale el cuadro")
+        XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "Con otra hoja encima no sale el cuadro. \(Self.windows(window))")
         LeaveGuard.app.stay()
         try await Task.sleep(for: .milliseconds(800))
         XCTAssertFalse(went)
@@ -343,6 +343,15 @@ final class SalirSinGuardarTests: XCTestCase {
             next = sheet.attachedSheet
         }
         return chain
+    }
+
+    /// Qué ventanas hay, para saber dónde ha salido el cuadro si no sale donde debe.
+    private static func windows(_ window: NSWindow) -> String {
+        func name(_ window: NSWindow?) -> String {
+            guard let window else { return "ninguna" }
+            return "\(type(of: window))(\(window.isVisible ? "visible" : "oculta")\(asks(window) ? ", cuadro" : "")\(window.sheetParent == nil ? "" : ", hoja"))"
+        }
+        return "Clave: \(name(NSApp.keyWindow)). Hojas de la prueba: \(sheets(of: window).map(name)). Todas: \(NSApp.windows.map(name))."
     }
 
     /// Es el cuadro «¿Salir sin guardar?».
