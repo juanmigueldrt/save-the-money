@@ -182,7 +182,7 @@ private fun GastoTotal(p: PanelIa, zona: java.time.ZoneId) = StmCard {
     val renueva = diaDeMes(Dolares.renuevaLocal(p.renueva, zona))
     val queda = Dolares.texto(p.quedaTotalCentimos)
     val pie = if (p.otras.isEmpty()) stringResource(R.string.ia_quedan, queda, renueva) else stringResource(R.string.ia_quedan_entre_todos, queda, renueva)
-    val leido = stringResource(R.string.ia_gasto_total_leido, mes, Dolares.leido(p.gastadoTotalCentimos), Dolares.numero(p.topeTotalCentimos, sinCentimosSiEnteros = true), pie)
+    val leido = LeidoIa.gastoTotal(textosIa(), mes, p.gastadoTotalCentimos, p.topeTotalCentimos, p.quedaTotalCentimos, renueva, p.otras.isNotEmpty())
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = leido }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.ia_gasto_en, mes), style = StmType.cabecera, color = Stm.tokens.texto)
         CifraYTope(p.gastadoTotalCentimos, p.topeTotalCentimos)
@@ -202,11 +202,7 @@ private fun FilaPersona(persona: PersonaIa, onClick: () -> Unit) {
         persona.enSuLimite -> stringResource(R.string.ia_ha_llegado_a_su_limite, Dolares.texto(tope, sinCentimosSiEnteros = true))
         else -> stringResource(R.string.ia_limite_de, Dolares.texto(tope, sinCentimosSiEnteros = true))
     }
-    val leido = when {
-        tope == null -> stringResource(R.string.ia_persona_sin_limite_leida, nombre, Dolares.leido(persona.gastadoCentimos))
-        persona.enSuLimite -> stringResource(R.string.ia_persona_en_su_limite_leida, nombre, Dolares.leido(tope, sinCentimosSiEnteros = true))
-        else -> stringResource(R.string.ia_persona_leida, nombre, Dolares.leido(persona.gastadoCentimos), Dolares.numero(tope, sinCentimosSiEnteros = true))
-    }
+    val leido = LeidoIa.persona(textosIa(), nombre, persona.gastadoCentimos, tope, persona.enSuLimite)
     val abre = !persona.esDueno
     val grande = letraGrande()
     Row(
@@ -332,7 +328,7 @@ private fun BoxScope.HojaPersona(ia: IaModel, p: PanelIa, persona: PersonaIa, on
         cambios.EnEstaCapa()
         StmCard(padding = 16.dp) {
             val queda = persona.quedaCentimos ?: 0
-            val leido = stringResource(R.string.ia_tu_gasto_leido, Fechas.mes(p.mes.atDay(1)), Dolares.leido(persona.gastadoCentimos), Dolares.numero(tope, sinCentimosSiEnteros = true), Dolares.numero(queda), renueva)
+            val leido = LeidoIa.suGasto(textosIa(), Fechas.mes(p.mes.atDay(1)), persona.gastadoCentimos, tope, queda, renueva)
             Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = leido }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.ia_gasto_en, Fechas.mes(p.mes.atDay(1))), style = StmType.cabecera, color = Stm.tokens.texto)
                 CifraYTope(persona.gastadoCentimos, tope)

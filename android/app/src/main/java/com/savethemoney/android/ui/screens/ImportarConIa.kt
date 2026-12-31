@@ -191,16 +191,16 @@ private fun esperaOcupado(segundos: Int?): String = when {
 
 /** Lo que ha dicho la IA cuando no hay propuesta. */
 @Composable
-private fun Respuesta(icono: Icono, titulo: String, detalle: String, error: Boolean = false, acciones: (@Composable () -> Unit)? = null) =
+private fun Respuesta(icono: Icono, titulo: String, detalle: String, error: Boolean = false, leido: String? = null, acciones: (@Composable () -> Unit)? = null) =
     // Lo que dice la IA va en gris; en rojo solo si la persona tiene que hacer algo (sin red o la clave). Captura 69.
-    AvisoIa(icono, titulo, detalle, error, gris = !error, acciones = acciones)
+    AvisoIa(icono, titulo, detalle, error, gris = !error, acciones = acciones, leido = leido)
 
 @Composable
 private fun RespuestaFallo(fallo: FalloIa, ia: IaModel, onReintentar: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit) {
     val reintentar = @Composable { Boton(stringResource(R.string.comun_reintentar), onReintentar, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw) }
     if (fallo is FalloIa.DelServidor) return RespuestaServidor(fallo.error, ia, reintentar, onUsarPropia)
     when (val f = (fallo as? FalloIa.DeLaApi)?.fallo) {
-        null -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_sin_conexion), stringResource(R.string.ia_sin_conexion_detalle), error = true, reintentar)
+        null -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_sin_conexion), stringResource(R.string.ia_sin_conexion_detalle), error = true, acciones = reintentar)
         is AiFailure.Busy -> Respuesta(
             Iconos.clock, stringResource(R.string.ia_ocupado),
             esperaOcupado(f.retryAfter),
@@ -243,17 +243,24 @@ private fun RespuestaServidor(error: ErrorIa, ia: IaModel, reintentar: @Composab
         }
         AvisoServidor.Apagada -> Respuesta(Iconos.info, stringResource(R.string.ia_apagada_por_ahora), stringResource(R.string.ia_apagada_por_ahora_detalle), acciones = propia)
         // Una sola frase, como en el diseño.
-        AvisoServidor.QuedaPoco -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_queda_poco, Dolares.texto(error.quedaCentimos ?: 0), renueva), "", acciones = propia)
+        AvisoServidor.QuedaPoco -> {
+            val queda = error.quedaCentimos ?: 0
+            Respuesta(
+                Iconos.triangleAlert, stringResource(R.string.ia_queda_poco, Dolares.texto(queda), renueva), "",
+                leido = LeidoIa.quedaPoco(textosIa(), queda, renueva), acciones = propia,
+            )
+        }
         AvisoServidor.LimitePersona -> {
             val tope = error.topeCentimos ?: acceso?.topeCentimos ?: Dolares.TOPE_INICIAL
             Respuesta(
                 Iconos.triangleAlert, stringResource(R.string.ia_limite_persona),
-                stringResource(R.string.ia_limite_persona_detalle, Dolares.texto(tope, sinCentimosSiEnteros = true), renueva), acciones = propia,
+                stringResource(R.string.ia_limite_persona_detalle, Dolares.texto(tope, sinCentimosSiEnteros = true), renueva),
+                leido = LeidoIa.limitePersona(textosIa(), tope, renueva), acciones = propia,
             )
         }
         AvisoServidor.LimiteTotal -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_limite_total), stringResource(R.string.ia_limite_total_detalle, renueva), acciones = propia)
         // Tras esperar varias veces lo que pedía el servidor, o sin poder comprobar el límite: no se ha llamado a Anthropic.
-        AvisoServidor.NoResponde -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_no_responde), stringResource(R.string.ia_no_responde_detalle), error = true, reintentar)
+        AvisoServidor.NoResponde -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_no_responde), stringResource(R.string.ia_no_responde_detalle), error = true, acciones = reintentar)
         AvisoServidor.NoHaSalido -> Respuesta(Iconos.info, stringResource(R.string.ia_no_ha_salido), stringResource(R.string.ia_no_ha_salido_detalle))
     }
 }

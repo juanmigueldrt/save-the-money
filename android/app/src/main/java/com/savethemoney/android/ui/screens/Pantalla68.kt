@@ -277,7 +277,10 @@ private fun ConAcceso(nav: Nav, ia: IaModel, acceso: EstadoServidor.ConAcceso, a
     }
     if (ia.guardada) QueClaveSeUsa(ia, acceso)
     if (acceso.esDueno) {
-        Grupo(null, { FilaElegir(stringResource(R.string.ia_quien_puede_usar), detalle = resumenPanel(ia)) { nav.go(Route.QuienPuedeUsarIa) } })
+        val resumen = resumenPanel(ia)
+        Grupo(null, {
+            FilaElegir(stringResource(R.string.ia_quien_puede_usar), detalle = resumen?.first, leido = resumen?.second) { nav.go(Route.QuienPuedeUsarIa) }
+        })
     } else if (usaCompartida) {
         TarjetaGasto(acceso, ia.zona())
     }
@@ -310,14 +313,19 @@ private fun ConAcceso(nav: Nav, ia: IaModel, acceso: EstadoServidor.ConAcceso, a
     Ayuda(pie, Iconos.lock)
 }
 
-/** «2 personas y tú · 31,40 $ en diciembre». Sin el panel, nada: el servidor decide quién lo ve. */
+/**
+ * «2 personas y tú · 31,40 $ en diciembre», y lo que lee el lector, con «dólares». Sin el panel, nada: el servidor
+ * decide quién lo ve.
+ */
 @Composable
-private fun resumenPanel(ia: IaModel): String? {
+private fun resumenPanel(ia: IaModel): Pair<String, String>? {
     val p = (ia.panel as? Carga.Lista)?.valor ?: return null
     val gasto = Dolares.texto(p.gastadoTotalCentimos)
     val mes = Fechas.mes(p.mes.atDay(1))
     val n = p.otras.size
-    return if (n == 0) stringResource(R.string.ia_solo_tu_gasto, gasto, mes) else pluralStringResource(R.plurals.ia_personas_y_tu, n, n, gasto, mes)
+    val visto = if (n == 0) stringResource(R.string.ia_solo_tu_gasto, gasto, mes) else pluralStringResource(R.plurals.ia_personas_y_tu, n, n, gasto, mes)
+    val nombre = stringResource(R.string.ia_quien_puede_usar)
+    return visto to "$nombre. ${LeidoIa.resumenPanel(textosIa(), n, p.gastadoTotalCentimos, mes)}"
 }
 
 /** El círculo con el ✓ y lo que dice: «Ya puedes usar la IA» o «La IA está lista». */
@@ -343,10 +351,7 @@ private fun TarjetaGasto(acceso: EstadoServidor.ConAcceso, zona: java.time.ZoneI
     val mes = Fechas.mes(acceso.mes.atDay(1))
     val tope = acceso.topeCentimos
     val renueva = diaDeMes(Dolares.renuevaLocal(acceso.renueva, zona))
-    val leido = stringResource(
-        R.string.ia_tu_gasto_leido, mes, Dolares.leido(acceso.gastadoCentimos),
-        Dolares.numero(tope ?: 0, sinCentimosSiEnteros = true), Dolares.numero(acceso.quedaCentimos), renueva,
-    )
+    val leido = LeidoIa.tuGasto(textosIa(), mes, acceso.gastadoCentimos, tope ?: 0, acceso.quedaCentimos, renueva)
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = leido }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.ia_tu_gasto_en, mes), style = StmType.cabecera, color = Stm.tokens.texto)
         CifraYTope(acceso.gastadoCentimos, tope)
@@ -526,7 +531,15 @@ private fun BotonPegar(texto: String, onPega: (String) -> Unit) {
 
 /** Un aviso de la cuenta de Anthropic con su enlace o botón debajo. */
 @Composable
-internal fun AvisoIa(icono: Icono, titulo: String, detalle: String, error: Boolean = false, gris: Boolean = false, acciones: (@Composable () -> Unit)? = null) {
+internal fun AvisoIa(
+    icono: Icono,
+    titulo: String,
+    detalle: String,
+    error: Boolean = false,
+    gris: Boolean = false,
+    leido: String? = null,
+    acciones: (@Composable () -> Unit)? = null,
+) {
     val t = Stm.tokens
     val color = if (error) t.error else t.texto
     Row(
@@ -536,7 +549,8 @@ internal fun AvisoIa(icono: Icono, titulo: String, detalle: String, error: Boole
     ) {
         StmIcon(icono, color, size = 20.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.semantics(mergeDescendants = true) {}) {
+            // [leido]: lo que lee el lector si lo escrito lleva importes con «$».
+            Column(if (leido == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clearAndSetSemantics { contentDescription = leido }) {
                 Text(titulo, style = StmType.cuerpoFuerte, color = color)
                 if (detalle.isNotEmpty()) Text(detalle, style = StmType.detalle, color = t.texto)
             }

@@ -2264,8 +2264,10 @@
     <string name="ia_tu_gasto_en">Tu gasto en %1$s</string>
     <string name="ia_de_tope">de %1$s</string>
     <string name="ia_te_quedan_renueva">Te quedan %1$s. Se renueva el %2$s.</string>
-    <!-- Lector de pantalla: «Tu gasto en diciembre: 8,80 dólares de 20. Te quedan 11,20. Se renueva el 1 de enero.» -->
+    <!-- Lector de pantalla: «Tu gasto en diciembre: 8,80 dólares de 20. Te quedan 11,20 dólares. Se renueva el 1 de enero.» -->
     <string name="ia_tu_gasto_leido">Tu gasto en %1$s: %2$s de %3$s. Te quedan %4$s. Se renueva el %5$s.</string>
+    <!-- Lector de pantalla, en la hoja de una persona: «Gasto en diciembre: 8,80 dólares de 20. Le quedan 11,20 dólares. Se renueva el 1 de enero.» -->
+    <string name="ia_su_gasto_leido">Gasto en %1$s: %2$s de %3$s. Le quedan %4$s. Se renueva el %5$s.</string>
     <string name="ia_usar_mi_propia_clave">Usar mi propia clave</string>
     <string name="ia_lo_pagarias_tu">El gasto lo pagarías tú, en tu cuenta de Anthropic.</string>
     <string name="ia_servidor_no_guarda">El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
