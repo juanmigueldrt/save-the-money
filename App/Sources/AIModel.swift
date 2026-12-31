@@ -50,6 +50,8 @@ final class AIModel {
     @ObservationIgnored private var panelReading = 0
     /// Lo que se está pidiendo, para cortarlo si cambia la cuenta, el permiso o la clave.
     @ObservationIgnored private var running: [UUID: (source: Source, task: Task<AIOutcome, Never>)] = [:]
+    /// Cuántas veces se ha cortado cada clave: lo que se pidió antes y aún espera su turno ya no sale.
+    @ObservationIgnored private var cuts: [Source: Int] = [:]
     /// Un cambio del panel en marcha: otra pulsación no manda otra llamada.
     @ObservationIgnored private var isSwitching = false
     @ObservationIgnored private var revoking: Set<UUID> = []
@@ -102,6 +104,7 @@ final class AIModel {
     /// Corta lo que se está pidiendo con `source` (con las dos si no se dice), también la espera entre tandas: la siguiente ya no
     /// sale. Al cerrar sesión se llama antes de cerrarla, para que ninguna salga con la sesión de otra cuenta.
     func cut(_ source: Source? = nil) {
+        for one in [Source.shared, .own] where source == nil || one == source { cuts[one, default: 0] += 1 }
         for item in running.values where source == nil || item.source == source { item.task.cancel() }
     }
 
@@ -262,10 +265,14 @@ final class AIModel {
 
     // MARK: Pedir
 
-    /// Pide `request` sobre `rows` con `source`. Nulo si no ha dado permiso para esa clave (no sale nada, lo pida quien lo pida) o si
-    /// entretanto ha cambiado la cuenta.
-    func ask(_ request: String, rows: [CSVImportRow], currency: String, with source: Source,
+    /// Se guarda al pedir. Cambia si se corta: con otra cuenta, sin el permiso, o con otra clave propia.
+    func ticket(_ source: Source) -> Int { cuts[source, default: 0] }
+
+    /// Pide `request` sobre `rows` con `source`. `ticket`: el de cuando se pidió. Nulo si se ha cortado desde entonces, si no ha dado
+    /// permiso para esa clave (no sale nada, lo pida quien lo pida) o si entretanto ha cambiado la cuenta.
+    func ask(_ request: String, rows: [CSVImportRow], currency: String, with source: Source, ticket: Int,
              progress: @escaping AIRunner.Progress) async -> AIOutcome? {
+        guard ticket == self.ticket(source) else { return nil }
         let mine = epoch
         switch source {
         case .shared:
@@ -449,13 +456,13 @@ final class AIRequestModel {
             return
         }
         turn += 1
-        let mine = turn, request = wording(continuing), previous = task
+        let mine = turn, request = wording(continuing), previous = task, ticket = ai.ticket(source)
         previous?.cancel()
         before = phase
         phase = .thinking(rows: valid.count, batch: 0, of: 1)
         task = Task { [weak self] in
             await previous?.value
-            let outcome = await ai.ask(request, rows: valid, currency: currency, with: source) { [weak self] batch, total in
+            let outcome = await ai.ask(request, rows: valid, currency: currency, with: source, ticket: ticket) { [weak self] batch, total in
                 await self?.advance(mine, rows: valid.count, batch: batch, of: total)
             }
             guard let self else { return }
@@ -470,7 +477,8 @@ final class AIRequestModel {
                 asked.seen.formUnion(Set(valid.map(\.line)).subtracting(unseen))
                 asked.unseen = unseen.count
                 asked.answer = answer
-                asked.proposed = self.review.proposal?.lines ?? []
+                // Si no ha encajado nada, la propuesta a la vista es de otra petición.
+                if hasNew { asked.proposed = self.review.proposal?.lines ?? [] }
                 self.asked = asked
                 return hasNew || (continuing && earlier != nil && self.review.proposal != nil)
             } pause: {

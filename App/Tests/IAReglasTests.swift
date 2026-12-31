@@ -500,6 +500,79 @@ final class IAReglasTests: IACaso {
         }
     }
 
+    /// Una cortada que no se suelta y otra detrás, esperándola: lo que corta a la primera corta también a la que espera.
+    func testLoQueEsperaSuTurnoNoSaleSiSeCortaMientras() async {
+        for cambio in ["cerrar sesión", "otra cuenta", "sesión caducada", "permiso", "permiso de la propia", "quitar la clave", "cambiar la clave", "nada"] {
+            llaves = MemoryAIKeyStore(IAMuestras.clave(ana, permiso: true))
+            anthropic = AnthropicFalso()
+            defaults.set(true, forKey: "stm.ia.permiso.\(luis.uuidString)")
+            let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso), ia = modelo(servidor), peticion = AIRequestModel()
+            await abre(ia, ana)
+            await servidor.pon(sorda: true)
+            await servidor.retiene(true)
+            pide(peticion, ia, filas: largo)
+            await espera(cambio) { await servidor.tandas == 1 }
+            peticion.stop()
+            pide(peticion, ia, cambio.contains("clave") || cambio.contains("propia") ? .own : .shared, filas: largo)
+            switch cambio {
+            case "cerrar sesión": ia.signOut()
+            case "otra cuenta", "sesión caducada":
+                if cambio == "otra cuenta" { ia.signOut() } else { ia.sessionEnded() }
+                await servidor.pon(sesion: "luis")
+                await abre(ia, luis)
+                XCTAssertTrue(ia.hasPermission(.shared), "el suyo, de antes")
+            case "permiso", "permiso de la propia":
+                let clave = cambio == "permiso" ? AIModel.Source.shared : .own
+                ia.setPermission(false, for: clave)
+                // Aunque lo vuelva a dar: lo de antes no sale.
+                ia.setPermission(true, for: clave)
+            case "quitar la clave": ia.removeKey()
+            case "cambiar la clave":
+                let guardada = await ia.saveKey("otra-clave-inventada")
+                XCTAssertEqual(guardada, .saved)
+            default: break
+            }
+            await servidor.retiene(false)
+            await espera(cambio) { !peticion.isThinking }
+            let sesiones = await servidor.sesiones, propias = await anthropic.filas.count
+            XCTAssertEqual(sesiones, Array(repeating: "ana", count: cambio == "nada" ? 4 : 1), cambio)
+            XCTAssertEqual(propias, 0, cambio)
+            XCTAssertEqual(peticion.phase, cambio == "nada" ? .noMatch : .idle, cambio)
+        }
+    }
+
+    /// Con la propuesta de una a la vista, otra se queda a medias sin pagos. Lo que se quite de la primera no es de la segunda.
+    func testQuitarUnPagoDeOtraPeticionNoDescartaSuFila() async throws {
+        for parada in [true, false] {
+            let corte = parada ? ServidorIAFalso.error("demasiadas_seguidas", #","reintentar_en":40"#) : ServidorIAFalso.error("ia_no_disponible")
+            let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), ServidorIAFalso.bien([155]),
+                                                                                      ServidorIAFalso.bien([]), ServidorIAFalso.bien([]), corte])
+            let ia = modelo(servidor, sleep: { try await Task.sleep(for: .seconds($0)) }), peticion = AIRequestModel()
+            await abre(ia, ana)
+            pide(peticion, ia, filas: largo)
+            await espera { !peticion.isThinking }
+            XCTAssertEqual(peticion.review.proposal?.lines, [1, 155])
+
+            peticion.isAskingAgain = true
+            peticion.text = "Busca los impuestos"
+            peticion.ask(ia, with: .shared, rows: largo, existing: [], byHand: { [] })
+            await espera { await servidor.tandas == 5 }
+            if parada { peticion.cancel() }
+            await espera { !peticion.isThinking }
+
+            let pago = try XCTUnwrap(peticion.review.proposal?.payments.first { $0.lines.contains(155) })
+            var revision = CSVRowReview()
+            peticion.review.remove(pago.id, &revision)
+            await servidor.pon(respuestas: [ServidorIAFalso.bien([155], tipo: "impuesto")])
+            peticion.ask(ia, with: .shared, rows: largo, existing: [], continuing: !parada, byHand: { [] })
+            await espera { !peticion.isThinking }
+            let filas = await rangos(servidor)
+            XCTAssertEqual(filas.suffix(2), ["151-300", "301-320"], "parada: \(parada)")
+            XCTAssertEqual(peticion.phase, .idle, "parada: \(parada)")
+            XCTAssertEqual(peticion.review.proposal?.lines.contains(155), true, "parada: \(parada)")
+        }
+    }
+
     // MARK: Lo que se sabía del acceso, si ahora no se puede leer
 
     func testLoUltimoQueSeLeyoDelAccesoVaConLaCuenta() async {
