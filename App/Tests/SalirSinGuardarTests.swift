@@ -341,6 +341,41 @@ final class SalirSinGuardarTests: XCTestCase {
         form.leave()
     }
 
+    /// La hoja de encima se cierra con el cuadro a la vista. AppKit esconde el cuadro con ella y no llama a su manejador (visto
+    /// con un programa de AppKit: ni con `endSheet`, ni con `orderOut`, ni con `close`), así que la pregunta sigue en pie sin
+    /// verse. ⌘Q otra vez lo vuelve a enseñar, en el formulario, sin perder lo escrito.
+    func testEnMacSiLaHojaDeEncimaSeCierraConElCuadroQuitLoVuelveAEnsenar() async throws {
+        let root = Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { TypedUnder(top: AnyView(ClosesOnSignal())) }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Escrito debajo"] })
+        form.update(["Escrito debajo y cambiado"])
+        XCTAssertEqual(Self.sheets(of: window).count, 2, "el formulario y, encima, la otra hoja")
+        var went = false
+        LeaveGuard.app.leaveAll { went = true }
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "Primero sale encima de todo. \(Self.windows(window))")
+        NotificationCenter.default.post(name: ClosesOnSignal.close, object: nil)
+        try await Task.sleep(for: .milliseconds(1_000))
+        XCTAssertEqual(Self.sheets(of: window).count, 1, "La hoja de encima se ha cerrado. \(Self.windows(window))")
+        XCTAssertFalse(NSApp.windows.contains { $0.isVisible && Self.asks($0) }, "El cuadro se ha ido con ella. \(Self.windows(window))")
+        let quit = QuitDelegate()
+        quit.terminate = { _ in went = true }
+        XCTAssertEqual(quit.applicationShouldTerminate(NSApplication.shared), .terminateCancel, "⌘Q pregunta antes")
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "⌘Q no vuelve a enseñar el cuadro. \(Self.windows(window))")
+        XCTAssertFalse(went, "sin contestar no sale")
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        LeaveGuard.app.stay()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(Self.sheets(of: window).contains(where: Self.asks), "«Seguir aquí» cierra el cuadro")
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        form.leave()
+    }
+
     /// Las hojas de la ventana, de abajo arriba.
     private static func sheets(of window: NSWindow) -> [NSWindow] {
         var chain: [NSWindow] = [], next = window.attachedSheet
@@ -543,6 +578,18 @@ private struct TypedUnder: View {
             }
     }
 }
+
+#if os(macOS)
+/// Una hoja que se cierra sola al recibir `close`, como la del pago si se cierra con el cuadro encima.
+private struct ClosesOnSignal: View {
+    static let close = Notification.Name("SalirSinGuardarTests.cierraLaHojaDeEncima")
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Text("Otra hoja").frame(width: 320, height: 200)
+            .onReceive(NotificationCenter.default.publisher(for: Self.close)) { _ in dismiss() }
+    }
+}
+#endif
 
 /// Un formulario sin nada escrito.
 private struct Clean: View {
