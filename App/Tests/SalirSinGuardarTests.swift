@@ -466,6 +466,102 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertFalse(withForm.isVisible, "«Salir» tampoco enseña el formulario")
     }
 
+    /// Las combinaciones de la tabla (`docs/salir-sin-guardar-mac.md`) que se pueden recorrer sin la pantalla: cada forma del
+    /// formulario (una hoja, dos hojas, dos ventanas) pasa por la misma serie de ⌘Q, bloquear, contestar y desbloquear. En cada
+    /// paso: bloqueada no se ve el formulario (a), lo escrito sigue (b), hay como mucho un cuadro y es uno que contesta (c), y ⌘Q
+    /// siempre saca el cuadro (d).
+    func testEnMacCadaFormaDelFormularioPorLaSerieDeQuitBloquearYDesbloquear() async throws {
+        let lock = AppLockModel.shared
+        for layout in ["una hoja", "dos hojas", "dos ventanas"] {
+            let root = Color.clear.frame(width: 640, height: 480)
+            let withForm = NSWindow(contentViewController: NSHostingController(rootView: layout == "dos hojas"
+                ? AnyView(root.sheet(isPresented: .constant(true)) { TypedUnder(top: AnyView(Text("Otra hoja").frame(width: 320, height: 200))) })
+                : AnyView(root.sheet(isPresented: .constant(true)) { Typed() })))
+            withForm.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(1_500))
+            var other: NSWindow?
+            if layout == "dos ventanas" {
+                other = NSWindow(contentViewController: NSHostingController(rootView: root))
+                other?.makeKeyAndOrderFront(nil)
+            }
+            let typed = layout == "dos hojas" ? "Escrito debajo" : "Algo escrito"
+            let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == [typed] }, layout)
+            form.update([typed + " y cambiado"])
+            var quits = 0
+            let quit = QuitDelegate()
+            quit.terminate = { _ in quits += 1 }
+            var seen = false
+            var watching = false
+            let watch = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    if watching, withForm.isVisible || Self.sheets(of: withForm).contains(where: \.isVisible) { seen = true }
+                }
+            }
+            func settle() async throws { try await Task.sleep(for: .milliseconds(800)) }
+            func asking() -> [NSWindow] { NSApp.windows.filter { $0.isVisible && Self.asks($0) } }
+            func check(_ step: String, onCover: Bool, file: StaticString = #filePath, line: UInt = #line) {
+                let here = "\(layout), \(step). \(Self.windows(withForm))"
+                XCTAssertEqual(asking().count, 1, "Un cuadro y solo uno: \(here)", file: file, line: line)
+                XCTAssertFalse(asking().contains { $0.sheetParent == nil }, "Un cuadro suelto que no contesta: \(here)", file: file, line: line)
+                if onCover {
+                    XCTAssertTrue(Self.lockWindow()?.attachedSheet.map(Self.asks) == true, "No sale en la pantalla de bloqueo: \(here)", file: file, line: line)
+                    XCTAssertFalse(seen, "Bloqueada, se ve el formulario: \(here)", file: file, line: line)
+                } else {
+                    XCTAssertTrue(Self.sheets(of: withForm).last.map(Self.asks) == true, "No sale en el formulario: \(here)", file: file, line: line)
+                    XCTAssertNil(other?.attachedSheet, "Sale en la otra ventana: \(here)", file: file, line: line)
+                }
+                XCTAssertTrue(form.hasChanges, "Se ha perdido lo escrito: \(here)", file: file, line: line)
+            }
+            func noQuestion(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
+                XCTAssertEqual(asking().count, 0, "Queda un cuadro: \(layout), \(step). \(Self.windows(withForm))", file: file, line: line)
+                XCTAssertTrue(form.hasChanges, "Se ha perdido lo escrito: \(layout), \(step)", file: file, line: line)
+            }
+            func answerStay() { Self.buttons(in: asking().first?.contentView).first { $0.title == "Seguir aquí" }?.performClick(nil) }
+            func lockApp() { watching = true; AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock) }
+            func unlockApp() { watching = false; AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) }
+
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("desbloqueada, ⌘Q", onCover: false)
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("desbloqueada, ⌘Q con el cuadro a la vista", onCover: false)
+            lockApp()
+            try await settle(); check("se bloquea con el cuadro a la vista", onCover: true)
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("bloqueada, ⌘Q con el cuadro a la vista", onCover: true)
+            unlockApp()
+            try await settle(); check("se desbloquea sin contestar", onCover: false)
+            answerStay()
+            try await settle(); noQuestion("«Seguir aquí» desbloqueada")
+            lockApp()
+            try await settle()
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("bloqueada, ⌘Q", onCover: true)
+            answerStay()
+            try await settle(); noQuestion("«Seguir aquí» bloqueada")
+            XCTAssertNotNil(Self.lockWindow(), "\(layout): sigue bloqueada")
+            unlockApp()
+            try await settle(); noQuestion("se desbloquea tras «Seguir aquí»")
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("⌘Q tras desbloquear", onCover: false)
+            // La serie del hallazgo: el cuadro a la vista, se bloquea, ⌘Q, se contesta y se desbloquea.
+            lockApp()
+            try await settle()
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await settle(); check("bloqueada otra vez, ⌘Q", onCover: true)
+            answerStay()
+            try await settle()
+            unlockApp()
+            try await settle(); noQuestion("contestada bloqueada y desbloqueada")
+            XCTAssertEqual(quits, 0, "\(layout): nada ha cerrado la app")
+
+            watch.invalidate()
+            form.leave()
+            other?.close()
+            withForm.close()
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
     /// La ventana de bloqueo (`AppLockCoverWindow`), a la vista.
     private static func lockWindow() -> NSWindow? {
         NSApp.windows.first { window in
