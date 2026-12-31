@@ -348,8 +348,12 @@ final class IAReglasTests: IACaso {
         }
     }
 
+    private struct Parada {
+        let servidor: ServidorIAFalso, ia: AIModel, peticion: AIRequestModel
+    }
+
     /// Lo mirado no trae ningún pago: se vuelve a lo escrito, y al pedir lo mismo no se paga otra vez.
-    private func paradaSinPagos(_ clave: AIModel.Source) async -> (ServidorIAFalso, AIModel, AIRequestModel) {
+    private func paradaSinPagos(_ clave: AIModel.Source) async -> Parada {
         llaves = MemoryAIKeyStore(IAMuestras.clave(ana, permiso: true))
         anthropic = AnthropicFalso()
         let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([]),
@@ -364,7 +368,7 @@ final class IAReglasTests: IACaso {
         await anthropic.retiene(false)
         XCTAssertEqual(peticion.phase, .idle)
         XCTAssertEqual(peticion.text, "Marca mis suscripciones")
-        return (servidor, ia, peticion)
+        return Parada(servidor: servidor, ia: ia, peticion: peticion)
     }
 
     private func mandadas(_ clave: AIModel.Source, _ servidor: ServidorIAFalso) async -> [String] {
@@ -373,7 +377,7 @@ final class IAReglasTests: IACaso {
 
     func testParadaSinNingunPagoNoVuelveAPagarLoMirado() async {
         for clave in [AIModel.Source.shared, .own] {
-            let (servidor, ia, peticion) = await paradaSinPagos(clave)
+            let parada = await paradaSinPagos(clave), servidor = parada.servidor, ia = parada.ia, peticion = parada.peticion
             pide(peticion, ia, clave, filas: largo)
             await espera { !peticion.isThinking }
             var filas = await mandadas(clave, servidor)
@@ -391,7 +395,7 @@ final class IAReglasTests: IACaso {
         var revision = CSVRowReview()
         let todo = ["1-150", "151-300", "301-320"]
         for cambio in ["texto", "filas", "deshacer", "archivo", "columnas", "clave", "cuenta"] {
-            let (servidor, ia, peticion) = await paradaSinPagos(.shared)
+            let parada = await paradaSinPagos(.shared), servidor = parada.servidor, ia = parada.ia, peticion = parada.peticion
             var filas = largo, clave = AIModel.Source.shared, esperadas = todo
             switch cambio {
             case "filas": (filas, esperadas) = (Array(largo.dropLast()), ["1-150", "151-300", "301-319"])
