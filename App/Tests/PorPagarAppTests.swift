@@ -310,6 +310,39 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertEqual(undo.text, "Comunidad vuelve a «Por\u{00A0}pagar»")
     }
 
+    /// «No está pagado» de un pago que cambió de día: vuelve por pagar en el día nuevo. «Deshacer» se corta después de apuntar la
+    /// copia, y la recarga une la copia al cargo del día nuevo. «Reintentar» no la borra: ya paga el pago.
+    func testSiCambioDeDiaYLaCopiaYaPagaElDiaNuevoReintentarNoLaBorra() async throws {
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let movimiento = try XCTUnwrap(pagado?.movement)
+        let series = try await servidor.recurringSeries(in: casa.id)
+        var serie = try XCTUnwrap(series.first)
+        serie.startsOn = dia(20)
+        _ = try await servidor.updateRecurring(serie)
+        await planning.load()
+        let visto = try XCTUnwrap(cargo)
+        let devuelto = await planning.giveBack(planning.current(visto), movement: movimiento, finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        XCTAssertEqual(planning.schedule.month(MonthKey(year: 2026, month: 12)).open.map(\.due), [dia(20)])
+
+        await red.corta(.volverAPagar, .sinRed)
+        let primero = await undo.undo()
+        XCTAssertFalse(primero)
+        await red.corta(.volverAPagar, nil)
+        await finance.load()
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        let apuntados = try await gastos()
+        let copia = try XCTUnwrap(apuntados.first)
+        XCTAssertEqual(cargo?.transactionId, copia.id, "La recarga ha unido la copia al cargo del día nuevo")
+
+        _ = await undo.undo()
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [copia.id], "«Reintentar» ha borrado la copia que pagaba el pago")
+        await planning.load()
+        XCTAssertEqual(pago?.status, .paid)
+    }
+
     func testSiYaHayOtroPagadoEnSuMesNoOfreceDeshacer() async throws {
         try await prepara()
         let ajeno = try await apuntaUnoQueSeParece()

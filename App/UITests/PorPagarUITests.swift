@@ -23,9 +23,18 @@ final class PorPagarUITests: XCTestCase {
         add(adjunto)
     }
 
-    func testVerConQueSePagoYDevolverloAPorPagar() {
+    /// «Alquiler» en Pagos, ya pagado. La fila sale antes de que la app lo una sola con su movimiento: tocarla entonces abre el
+    /// pago por pagar, sin «Pagado con».
+    private func alquilerPagado() -> XCUIElement {
         let alquiler = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alquiler")).firstMatch
         XCTAssertTrue(alquiler.waitForExistence(timeout: 20), "No sale «Alquiler» en Pagos")
+        let pagado = expectation(for: NSPredicate(format: "label CONTAINS %@", "Pagado"), evaluatedWith: alquiler)
+        XCTAssertEqual(XCTWaiter().wait(for: [pagado], timeout: 20), .completed, "«Alquiler» no sale pagado: \(alquiler.label)")
+        return alquiler
+    }
+
+    func testVerConQueSePagoYDevolverloAPorPagar() {
+        let alquiler = alquilerPagado()
         alquiler.tap()
         XCTAssertTrue(app.staticTexts["La app los unió sola porque se parecen en el importe y en la fecha."].waitForExistence(timeout: 5),
                       "No se ve con qué se pagó")
@@ -51,8 +60,7 @@ final class PorPagarUITests: XCTestCase {
     }
 
     func testElMovimientoDiceDeQuePagoEs() {
-        let alquiler = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alquiler")).firstMatch
-        XCTAssertTrue(alquiler.waitForExistence(timeout: 20), "No sale «Alquiler» en Pagos")
+        let alquiler = alquilerPagado()
         alquiler.tap()
         let movimiento = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pagado con")).firstMatch
         XCTAssertTrue(movimiento.waitForExistence(timeout: 5), "No se ve con qué se pagó")

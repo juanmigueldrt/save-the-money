@@ -263,6 +263,9 @@ extension PlanningModel {
                         guard let again = await finance.addMovement(copy) else { throw AppError.network }
                         try await relink(charge, movement: again.id)
                     } catch AppError.movementChanged {
+                        // Entre intentos, la recarga puede haber unido la copia al cargo del día nuevo, si el pago cambió de día: ya
+                        // paga el pago, y borrarla lo devolvería a «por pagar».
+                        if try await pays(copy.id, seriesOf: charge) { return }
                         guard await finance.deleteMovement(copy.id) else { throw AppError.network }
                         throw AppError.movementChanged
                     }

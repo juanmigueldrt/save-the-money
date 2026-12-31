@@ -372,6 +372,12 @@ final class PlanningModel: ServerModel {
     /// Los cargos pagados con ese movimiento.
     func paidWith(_ movementId: UUID) -> [RecurringCharge] { charges.filter { $0.transactionId == movementId } }
 
+    /// Si `movement`, leído ahora del servidor, ya paga un cargo del pago de `charge`: la recarga lo ha unido al de su día nuevo.
+    func pays(_ movement: UUID, seriesOf charge: RecurringCharge) async throws -> Bool {
+        try await readCharges()
+        return paidWith(movement).contains { $0.seriesId == charge.seriesId && $0.status == .confirmed }
+    }
+
     /// Devuelve a «por pagar» `charge`, visto pagado con `movement` (nil: sin movimiento, o sin cargar si `charge` lo tiene). El
     /// servidor borra el movimiento si lo apuntó la app; si no, lo deja y no se vuelven a unir. Lanza el fallo tal cual.
     func unpay(_ charge: RecurringCharge, movement: Movement?) async throws {
