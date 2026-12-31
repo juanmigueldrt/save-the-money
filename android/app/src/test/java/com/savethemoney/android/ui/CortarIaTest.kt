@@ -553,4 +553,52 @@ class CortarIaTest {
         pet.pideTodo(modelo, loQueFalta = true)
         assertEquals("$c: sale todo", (1..152).toList(), ia.llamadas.flatMap { it.filas }.sorted())
     }
+
+    /**
+     * Pedir y no soltar, «Parar» y volver a pedir, y entrar otra cuenta antes de que se suelte la primera: la que esperaba
+     * no sale con la otra cuenta (ni con su clave ni con su sesión) y en ella no se ve nada. La otra cuenta tiene acceso y
+     * clave, para que pudiera salir si no estuviera atada a la de antes.
+     */
+    @Test
+    fun laQueEsperaNoSaleConOtraCuenta() = conLasDos { c ->
+        val enLaPrimera = CompletableDeferred<Unit>()
+        val puerta = CompletableDeferred<Unit>()
+        val ia = Ia(c) { n ->
+            if (n == 1) {
+                enLaPrimera.complete(Unit)
+                withContext(NonCancellable) { puerta.await() }
+            }
+            Dice.Bien
+        }
+        val modelo = ia.modelo()
+        // La otra cuenta, con lo suyo puesto.
+        modelo.cuenta = "cuenta-b"
+        if (c == Clave.Propia) {
+            assertEquals(null, modelo.comprueba(clave).second)
+            modelo.cambiaPermiso(true)
+            modelo.elige(EleccionIa.Propia)
+        } else {
+            modelo.cargaEstado()
+            modelo.cambiaPermisoServidor(true)
+        }
+        modelo.cuenta = "cuenta-a"
+        modelo.cargaEstado()
+        val pet = PeticionIa().apply { texto = pedido }
+
+        val a = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { enLaPrimera.await() }
+        pet.cancela()
+        val b = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { while (!pet.pensando) delay(10) }
+        modelo.cuenta = "cuenta-b"
+        puerta.complete(Unit)
+        withTimeout(5_000) {
+            a.join()
+            b.join()
+        }
+
+        assertEquals("$c: con la otra cuenta no sale nada", 1, ia.llamadas.size)
+        assertEquals("$c: nada a la vista", EstadoIa.Nada, pet.estado)
+        assertNull("$c", pet.propuesta)
+    }
 }
