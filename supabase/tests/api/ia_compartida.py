@@ -63,7 +63,8 @@ if not shutil.which("psql"):
 
 
 def sql_sin_salir(query):
-    return subprocess.run(["psql", DB_URL, "-v", "ON_ERROR_STOP=1", "-At", "-c", query], capture_output=True, text=True)
+    # -q: sin las etiquetas de las órdenes (el «SET» de un set lock_timeout).
+    return subprocess.run(["psql", DB_URL, "-v", "ON_ERROR_STOP=1", "-qAt", "-c", query], capture_output=True, text=True)
 
 
 def sql(query):
