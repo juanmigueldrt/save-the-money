@@ -68,6 +68,7 @@ Deno.test({
       { status: 200, headers: { "content-type": "application/json" } },
     );
     let llamadas = 0;
+    const codigos: string[] = [];
     const fetchFalso = (() => {
       llamadas++;
       return Promise.resolve(respuestaIa.clone());
@@ -76,7 +77,7 @@ Deno.test({
       sesion: sesionConSupabase(url, anon),
       base: baseConSupabase(url, servicio),
       ia: iaConSdk("sk-ant-prueba-inventada", fetchFalso),
-      registra: () => {},
+      registra: (c) => codigos.push(c),
     });
     const pide = (token: string) =>
       manejador(
@@ -94,7 +95,7 @@ Deno.test({
     try {
       // Ana, autorizada.
       const r = await pide(ana.token);
-      assertEquals(r.status, 200);
+      assertEquals(r.status, 200, `códigos registrados: ${codigos.join(", ")}`);
       const cuerpo = await r.json();
       assertEquals(cuerpo.filas, [{ fila: 1, tipo: "suscripcion", seguridad: "alta" }]);
       assertEquals(llamadas, 1);
