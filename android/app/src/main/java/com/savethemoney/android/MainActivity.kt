@@ -256,6 +256,8 @@ class StmApp : android.app.Application() {
         super.onCreate()
         // Lo exportado en una sesión anterior no debe seguir en la caché.
         borrarExportados(this)
+        // Si la app murió mientras apagaba o borraba los avisos de una cuenta, se termina ahora (ORC-555).
+        com.savethemoney.android.ui.AvisosPorCuenta(LocalNotifier(this)).terminaLoPendiente()
     }
 
     fun session(): Session = session ?: run {
@@ -275,9 +277,10 @@ class StmApp : android.app.Application() {
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         Session(
             backend, finance, isDemo = demo, notifier = avisos,
+            avisosDeCuenta = com.savethemoney.android.ui.AvisosPorCuenta(avisos),
+            borrarExportados = { borrarExportados(this) },
             borrarLocal = {
                 borrarExportados(this)
-                avisos.borrarTodo()
                 UltimoVisto.olvida()
                 PrimeraVez.app?.olvida()
                 // La clave lleva los ids de la persona y de sus hogares.

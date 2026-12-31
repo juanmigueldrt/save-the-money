@@ -33,8 +33,12 @@ class Session(
     val isDemo: Boolean,
     private val today: () -> LocalDate = LocalDate::now,
     private val notifier: Notifier = NoNotifier,
-    /** Borra lo que queda en el dispositivo de la cuenta: exportados y avisos mostrados. */
+    /** Borra lo que queda en el dispositivo de la cuenta al salir de ella: exportados, lo último visto y paneles. */
     private val borrarLocal: () -> Unit = {},
+    /** Los avisos y sus preferencias son de una cuenta: se apagan si el servidor rechaza la sesión (ORC-555). */
+    private val avisosDeCuenta: AvisosPorCuenta = AvisosPorCuenta(AvisosDelMovilEnMemoria()),
+    /** Borra lo exportado. Al rechazarse la sesión, que no lo encuentre quien entre después. */
+    private val borrarExportados: () -> Unit = {},
     /** El hogar que eligió cada persona en este dispositivo (id de usuario a id de hogar), en las preferencias. */
     private val hogarElegido: (String) -> String? = { null },
     private val eligeHogar: (String, String) -> Unit = { _, _ -> },
@@ -105,6 +109,12 @@ class Session(
     /** Cambia cada vez que se entra o se sale: lo pedido con un número no se aplica con otro. */
     private var cuenta = 0
 
+    /**
+     * Aún no se sabe si vale la sesión con la que se abrió la app. Lo guardado sin dueño, de antes de ORC-555, solo pasa a
+     * esa cuenta; si se entra con usuario y contraseña, o la sesión no vale, se borra.
+     */
+    private var alArrancar = true
+
     /** Al abrir la app y en «Reintentar»: el fallo ya queda en el estado. */
     suspend fun start() {
         try {
@@ -140,7 +150,7 @@ class Session(
     suspend fun watchSession() {
         backend.sessionEnded.collect {
             if (state == State.Loading || state == State.SignedOut) return@collect
-            salirEnEsteDispositivo()
+            salirEnEsteDispositivo(rechazada = true)
             signOutNotice = AppError.NotSignedIn.message
         }
     }
@@ -172,6 +182,9 @@ class Session(
                     emptyList()
                 }
                 if (cuenta != quien) return
+                // Antes de cargar nada: los avisos que programe esta carga ya son de esta cuenta.
+                avisosDeCuenta.entra(profile.id, alArrancar)
+                alArrancar = false
                 households = homes
                 removedHouseholds = anteriores
                 val elegido = hogarElegido(profile.id)
@@ -199,8 +212,10 @@ class Session(
         }
         if (cuenta != quien) return
         // También al arrancar: si la app se cerró a mitad de salir, los avisos de esa cuenta seguían programados.
-        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: solo se cambia de pantalla.
+        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: se cambia de pantalla y se apagan
+        // sus avisos, que se encienden si vuelve la misma cuenta (ORC-555).
         if (next == State.SignedOut && !rechazada) return salirEnEsteDispositivo()
+        if (rechazada) alRechazarse()
         if (next is State.Ready) {
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
@@ -232,6 +247,8 @@ class Session(
 
     suspend fun signIn(username: String, password: String) {
         val usuario = Username.parse(username, forSignIn = true).getOrThrow()
+        // La cuenta que llegue no es la de la sesión con que se abrió la app.
+        alArrancar = false
         turno.withLock {
             backend.signIn(usuario, password)
             cuenta++
@@ -242,6 +259,8 @@ class Session(
     suspend fun signUp(form: SignUpForm) {
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
         val usuario = Username.parse(form.username).getOrThrow()
+        // La cuenta que llegue no es la de la sesión con que se abrió la app.
+        alArrancar = false
         turno.withLock {
             backend.signUp(usuario, form.password, form.trimmedDisplayName)
             cuenta++
@@ -396,10 +415,18 @@ class Session(
         signOutNotice = null
     }
 
-    /** Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la app sin sesión. */
-    private fun salirEnEsteDispositivo() {
+    /**
+     * Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la
+     * app sin sesión. Si el servidor ha [rechazada] la sesión, sus avisos y preferencias se guardan apagados por si vuelve.
+     */
+    private fun salirEnEsteDispositivo(rechazada: Boolean = false) {
         cuenta++
-        notifier.replaceReminders(emptyList())
+        if (rechazada) {
+            alRechazarse()
+        } else {
+            notifier.replaceReminders(emptyList())
+            avisosDeCuenta.borra()
+        }
         ia.borra()
         borrarLocal()
         finance = null
@@ -408,6 +435,13 @@ class Session(
         forgetAccountResult()
         colores.alSalir()
         state = State.SignedOut
+    }
+
+    /** El servidor rechaza la sesión: nada de esa cuenta sale ni queda a mano de quien entre después. */
+    private fun alRechazarse() {
+        alArrancar = false
+        avisosDeCuenta.rechazada()
+        borrarExportados()
     }
 
     suspend fun createHousehold(name: String) {
