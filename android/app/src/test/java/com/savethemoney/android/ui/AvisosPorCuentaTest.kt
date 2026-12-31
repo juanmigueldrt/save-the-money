@@ -259,7 +259,8 @@ class AvisosPorCuentaTest {
     }
 
     /** Por watchSession se apagan y se guardan, como por los otros caminos: si vuelve Ana, los recupera. */
-    @Test
+    // Si algo se queda esperando, que falle con su pila y no cuelgue CI.
+    @Test(timeout = 30_000)
     fun rechazadaConLaAppAbiertaLosGuardaApagadosParaLaMisma() = runBlocking {
         val mundo = anaConAvisos()
         val ana = mundo.servidor.memory.currentUserId()
@@ -291,7 +292,8 @@ class AvisosPorCuentaTest {
      * la app abierta, no borra la clave de Anthropic ni el permiso, ni vacía los avisos. Falla si la unión deja
      * `notifier.replaceReminders(emptyList())` o `ia.borra()` en la rama del rechazo, o si el rechazo se toma por salir.
      */
-    @Test
+    // Si algo se queda esperando, que falle con su pila y no cuelgue CI.
+    @Test(timeout = 30_000)
     fun rechazoConLaSesionBorradaConservaLaClaveYLosAvisosDeLaMisma() = runBlocking {
         val aes = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val json = "{\"entendida\":true,\"filas\":[{\"fila\":2,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"},{\"fila\":3,\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}]}"
@@ -417,7 +419,8 @@ class AvisosPorCuentaTest {
     }
 
     /** Ana vuelve a entrar, pero la carga falla por la red: sus avisos se encienden igual, también tras reiniciar. */
-    @Test
+    // Si algo se queda esperando, que falle con su pila y no cuelgue CI.
+    @Test(timeout = 30_000)
     fun laMismaCuentaSinRedAlCargarRecuperaSusAvisos() = runBlocking {
         val mundo = anaConAvisos()
         val session = mundo.abre()
