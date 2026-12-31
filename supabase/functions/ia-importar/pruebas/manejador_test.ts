@@ -219,9 +219,21 @@ Deno.test("reserva: cada motivo de la base de datos llega a la app con su códig
       },
     ],
     [
-      { error: "limite_total", queda_centimos: 0, coste_maximo_centimos: 2, mes: "2026-12", renueva: "2027-01-01T00:00:00Z" },
+      {
+        error: "limite_total",
+        queda_centimos: 0,
+        coste_maximo_centimos: 2,
+        mes: "2026-12",
+        renueva: "2027-01-01T00:00:00Z",
+      },
       402,
-      { codigo: "limite_total", queda_centimos: 0, coste_maximo_centimos: 2, mes: "2026-12", renueva: "2027-01-01T00:00:00Z" },
+      {
+        codigo: "limite_total",
+        queda_centimos: 0,
+        coste_maximo_centimos: 2,
+        mes: "2026-12",
+        renueva: "2027-01-01T00:00:00Z",
+      },
     ],
     // Algo que la app no conoce: no disponible.
     [{ error: "otra_cosa" as never }, 503, { codigo: "ia_no_disponible" }],
