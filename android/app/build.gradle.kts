@@ -40,6 +40,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        // Solo para `connectedDebugAndroidTest` en un emulador (docs/quality.md); CI no la ejecuta.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.savethemoney.android"
         minSdk = 28
         targetSdk = 36
@@ -49,8 +51,6 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${local("supabase.anonKey")}\"")
         // Logos de comercios: clave PUBLICABLE de logo.dev (pk_…) en local.properties como logodev.token. Opcional.
         buildConfigField("String", "LOGO_DEV_TOKEN", "\"${local("logodev.token")}\"")
-        // Pruebas instrumentadas (src/androidTest): CI solo las compila; se ejecutan en un emulador con connectedDebugAndroidTest.
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -130,8 +130,12 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.6.2")
     implementation("androidx.camera:camera-view:1.6.2")
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    // Las pruebas en el emulador (ORC-550): Compose y el lanzador de AndroidX, solo en androidTest y debug.
+    androidTestImplementation(bom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // Los vectores compartidos con iOS viven fuera del módulo: sin esto, cambiar uno no vuelve a lanzar las pruebas.

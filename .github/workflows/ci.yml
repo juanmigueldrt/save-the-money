@@ -82,9 +82,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: ./gradlew testDebugUnitTest lintDebug
-      # Las instrumentadas no se ejecutan aquí (no hay emulador): que al menos compilen.
-      - run: ./gradlew assembleDebugAndroidTest
+      - run: ./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
       - run: ./gradlew ktlintCheck
 
   # La línea base guarda rutas absolutas bajo /repo: por eso se monta ahí.
