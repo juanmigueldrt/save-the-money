@@ -191,7 +191,7 @@ public struct AIHTTPReply: Sendable, CustomStringConvertible, CustomDebugStringC
         self.retryAfter = retryAfter
     }
 
-    var text: String { String(decoding: body, as: UTF8.self) }
+    var text: String { String(bytes: body, encoding: .utf8) ?? "" }
     public var description: String { "AIHTTPReply(\(status))" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: ["status": status]) }

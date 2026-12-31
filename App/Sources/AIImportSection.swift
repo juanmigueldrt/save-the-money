@@ -61,8 +61,7 @@ struct AIImportSection: View {
     }
 
     private func send(with source: AIModel.Source) {
-        request.ask(ai, with: source, rows: leaving, currency: leaving.first?.draft?.amount.currency ?? AppRegion.currency,
-                    existing: planning.series, byHand: { byHand })
+        request.ask(ai, with: source, rows: leaving, existing: planning.series, byHand: { byHand })
     }
 
     private func perform(_ action: AINoticeText.Action) {

@@ -14,8 +14,8 @@ private final class RedFalsa: URLProtocol, @unchecked Sendable {
     static var salidas: [Salida] { cerrojo.withLock { apuntadas } }
     static func olvida() { cerrojo.withLock { apuntadas = [] } }
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         var cuerpo = request.httpBody ?? Data()
@@ -146,8 +146,9 @@ final class IACompartidaRedTests: XCTestCase {
 
     func testLaClaveSeGuardaSoloEnEsteDispositivoYDesbloqueado() {
         let busca = KeychainAIKeyStore.query(service: "pruebas", dataProtection: true)
-        XCTAssertEqual(busca[kSecClass] as! CFString, kSecClassGenericPassword)
+        XCTAssertEqual(busca[kSecClass] as? String, kSecClassGenericPassword as String)
         XCTAssertEqual(busca[kSecAttrSynchronizable] as? Bool, false)
-        XCTAssertEqual(KeychainAIKeyStore.attributes(Data())[kSecAttrAccessible] as! CFString, kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
+        XCTAssertEqual(KeychainAIKeyStore.attributes(Data())[kSecAttrAccessible] as? String,
+                       kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
     }
 }

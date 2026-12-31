@@ -33,7 +33,7 @@ final class IAAppTests: XCTestCase {
     private func pide(_ peticion: AIRequestModel, _ ia: AIModel, _ clave: AIModel.Source = .shared, filas: [CSVImportRow] = IAMuestras.filas,
                       aMano: @escaping @MainActor () -> Set<Int> = { [] }) {
         peticion.text = "Marca mis suscripciones"
-        peticion.ask(ia, with: clave, rows: filas, currency: "EUR", existing: [], byHand: aMano)
+        peticion.ask(ia, with: clave, rows: filas, existing: [], byHand: aMano)
     }
 
     private func espera(_ motivo: String = "no llega", _ condicion: @MainActor () async -> Bool) async {

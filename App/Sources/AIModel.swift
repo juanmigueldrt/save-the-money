@@ -337,10 +337,10 @@ final class AIRequestModel {
 
     /// Pide lo escrito sobre `rows` (las que no se han quitado). `byHand` se mira al llegar la respuesta: lo marcado o quitado
     /// mientras pensaba tampoco entra en ningún pago.
-    func ask(_ ai: AIModel, with source: AIModel.Source, rows: [CSVImportRow], currency: String, existing: [RecurringSeries],
+    func ask(_ ai: AIModel, with source: AIModel.Source, rows: [CSVImportRow], existing: [RecurringSeries],
              byHand: @escaping @MainActor () -> Set<Int>) {
         let valid = rows.filter { $0.draft != nil }
-        guard canSend, !valid.isEmpty else { return }
+        guard canSend, let currency = valid.first?.draft?.amount.currency else { return }
         turn += 1
         let mine = turn, request = text
         before = phase
@@ -349,7 +349,8 @@ final class AIRequestModel {
             let outcome = await ai.ask(request, rows: valid, currency: currency, with: source) { [weak self] batch, total in
                 await self?.advance(mine, rows: valid.count, batch: batch, of: total)
             }
-            self?.finish(mine, outcome, source: source, rows: valid, existing: existing, byHand: byHand)
+            guard let self else { return }
+            finish(mine, outcome, source: source) { self.review.apply($0, rows: valid, existing: existing, byHand: byHand()) }
         }
     }
 
@@ -358,14 +359,14 @@ final class AIRequestModel {
         phase = .thinking(rows: rows, batch: batch, of: total)
     }
 
-    private func finish(_ mine: Int, _ outcome: AIOutcome?, source: AIModel.Source, rows: [CSVImportRow], existing: [RecurringSeries],
-                        byHand: () -> Set<Int>) {
+    /// `apply` pone la respuesta en la propuesta; falso si ninguna fila encaja.
+    private func finish(_ mine: Int, _ outcome: AIOutcome?, source: AIModel.Source, apply: (AIAnswer) -> Bool) {
         guard mine == turn else { return }
         task = nil
         // Cortada antes de mirar nada, o con la clave de la persona: todo sigue como antes de pedirlo.
         guard let outcome, !(outcome.wasCancelled && (source == .own || outcome.answer == nil)) else { phase = before; return }
         guard let answer = outcome.answer else { phase = .failed(outcome.problem ?? .offline); return }
-        if review.apply(answer, rows: rows, existing: existing, byHand: byHand()) {
+        if apply(answer) {
             isAskingAgain = false
             phase = outcome.unseen.isEmpty ? .idle : .partial(unseen: outcome.unseen.count)
         } else if !outcome.unseen.isEmpty {

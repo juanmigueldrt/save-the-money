@@ -82,7 +82,7 @@ final class IACompartidaTests: XCTestCase {
         XCTAssertEqual(Set(filas[0].keys), ["fila", "fecha", "concepto", "importe"])
         XCTAssertEqual(filas[0]["concepto"] as? String, "PAGO [tarjeta] \"X\"")
         XCTAssertEqual(filas[0]["fecha"] as? String, "2026-10-17")
-        XCTAssertTrue(String(decoding: cuerpo, as: UTF8.self).contains(#""importe":-1299"#), "céntimos enteros")
+        XCTAssertTrue(try XCTUnwrap(String(bytes: cuerpo, encoding: .utf8)).contains(#""importe":-1299"#), "céntimos enteros")
     }
 
     func testUnConceptoOUnaPeticionLarguisimosSeCortanALoQueAdmiteElServidor() throws {
@@ -97,8 +97,8 @@ final class IACompartidaTests: XCTestCase {
     func testCadaCodigoDelContratoSeReconoceSeaCualSeaElEstadoHTTP() async {
         let limite = #","tope_centimos":2000,"queda_centimos":3,"coste_maximo_centimos":9,"mes":"2026-12","renueva":"2027-01-01T00:00:00Z""#
         let mes = SharedAIPeriod(month: "2026-12", renews: "2027-01-01T00:00:00Z")
-        let casos: [(String, String, SharedAIFailure)] = [
-            ("sin_autorizar", "", .notAuthorized), ("ia_desactivada", "", .turnedOff),
+        let casos = [
+            ("sin_autorizar", "", SharedAIFailure.notAuthorized), ("ia_desactivada", "", .turnedOff),
             ("limite_persona", limite, .personLimit(limitCents: 2000, leftCents: 3, period: mes)), ("limite_total", limite, .totalLimit(period: mes)),
             ("demasiado_grande", "", .tooBig), ("peticion_no_valida", "", .invalidRequest), ("ia_no_disponible", "", .unavailable),
             ("ia_rechaza", "", .refused), ("respuesta_ilegible", "", .unreadable), ("uno_nuevo", "", .unavailable)
@@ -322,7 +322,8 @@ final class IAConClavePropiaTests: XCTestCase {
             let anthropic = Anthropic([(estado, cuerpo)])
             let resultado = try await OwnAIClient(transport: anthropic).check("clave-inventada")
             XCTAssertEqual(resultado, esperado, "\(estado)")
-            let cuerpo = await String(decoding: anthropic.llamadas[0].cuerpo, as: UTF8.self)
+            let llamadas = await anthropic.llamadas
+            let cuerpo = try XCTUnwrap(String(bytes: llamadas[0].cuerpo, encoding: .utf8))
             XCTAssertTrue(cuerpo.contains(#""max_tokens":1"#))
             XCTAssertFalse(cuerpo.contains("clave-inventada"), "la clave solo va en su cabecera")
         }

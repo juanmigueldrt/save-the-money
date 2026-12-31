@@ -196,7 +196,7 @@ enum IAMuestras {
         let sesion = await sesion(conAcceso, respuestas: [respuesta]), hogar = Household(name: "Casa")
         let peticion = AIRequestModel()
         peticion.text = "Marca mis suscripciones y recibos, y busca impuestos"
-        peticion.ask(sesion.ai, with: .shared, rows: filas, currency: "EUR", existing: [], byHand: { [] })
+        peticion.ask(sesion.ai, with: .shared, rows: filas, existing: [], byHand: { [] })
         for _ in 0..<400 where peticion.isThinking { try? await Task.sleep(for: .milliseconds(5)) }
         let modelos = HouseholdModels(household: hogar, userId: UUID(), services: sesion.services)
         pon(nombre, sesion, AnyView(ImportacionDeMuestra(peticion: peticion).environment(modelos.finance).environment(modelos.planning)))

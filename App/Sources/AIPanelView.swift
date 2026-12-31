@@ -150,7 +150,7 @@ struct AIPanelView: View {
                 Task {
                     do { try await ai.revoke(granted.id) } catch { revokeError = String(localized: "No se ha podido quitar el acceso. Prueba otra vez.") }
                 }
-            }, actionTitle: String(localized: "Quitar"), stays: true) { self.granted = nil }
+            }, actionTitle: String(localized: "Quitar"), stays: true, close: { self.granted = nil })
         }
     }
 }

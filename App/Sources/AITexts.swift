@@ -157,8 +157,9 @@ struct AINoticeText: Equatable {
     func title(of action: Action, hasOwnKey: Bool) -> String {
         switch action {
         case .retry: String(localized: "Reintentar")
-        case .useOwnKey: hasOwnKey ? String(localized: "Usar mi clave") : String(localized: "Usar mi propia clave")
-        case .putKey: hasOwnKey ? String(localized: "Usar mi clave") : String(localized: "Poner mi clave")
+        case .useOwnKey where hasOwnKey, .putKey where hasOwnKey: String(localized: "Usar mi clave")
+        case .useOwnKey: String(localized: "Usar mi propia clave")
+        case .putKey: String(localized: "Poner mi clave")
         case .changeKey: String(localized: "Cambiar la clave")
         case .openLimits: String(localized: "Ver mi tope")
         case .openBilling: String(localized: "Añadir saldo")
@@ -188,13 +189,12 @@ extension ProposedPayment {
         switch group.doubt {
         case .irregular: String(localized: "Las fechas no siguen un ritmo fijo.")
         case .nameClash: String(localized: "Se llama igual que otro pago: solo se creará uno.")
-        case .otherNumbers:
-            inSheet ? String(localized: "Hay un recibo parecido con otro número. Puede ser otro pago.")
-                : String(localized: "Hay un recibo parecido con otro número.")
+        case .otherNumbers where inSheet: String(localized: "Hay un recibo parecido con otro número. Puede ser otro pago.")
+        case .otherNumbers: String(localized: "Hay un recibo parecido con otro número.")
         case .existingOtherNumber: String(localized: "Se parece a «\(group.existingName ?? "")», que ya tienes en Pagos.")
         case .existingUnclear: String(localized: "Ya tienes «\(group.existingName ?? "")» en Pagos: puede ser este recibo.")
-        case .lowConfidence, nil:
-            lines.count == 1 ? String(localized: "Puede ser una compra suelta.") : String(localized: "El concepto no dice qué es.")
+        case .lowConfidence where lines.count == 1, nil where lines.count == 1: String(localized: "Puede ser una compra suelta.")
+        case .lowConfidence, nil: String(localized: "El concepto no dice qué es.")
         }
     }
 
