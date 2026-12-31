@@ -627,6 +627,53 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertEqual(quits, 0)
     }
 
+    /// La tercera tanda del Mac (pasos A y C): bloqueo pendiente, ⌘H y volver. `lockIfDue` bloquea en `willUnhide`, y la
+    /// principal y su hoja se veían unos 250 ms, desvaneciéndose, junto a la ventana de bloqueo. `isVisible` pasa a falso en
+    /// el acto, así que se mira lo que tiene el servidor de ventanas, con su opacidad, cada 2 ms mientras la app se enseña.
+    /// También bloqueando con la app aún oculta. Y al desbloquear, cada ventana vuelve con la opacidad que tenía.
+    func testEnMacAlEnsenarLaAppOcultaYBloquearNoSeVeNadaNiUnInstante() async throws {
+        for when in ["en willUnhide", "con la app oculta"] {
+            let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+                .sheet(isPresented: .constant(true)) { Typed() }))
+            withForm.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(1_500))
+            let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+            form.update(["Algo escrito y cambiado"])
+            let shown = [withForm] + Self.sheets(of: withForm)
+            NSApp.hide(nil)
+            try await Task.sleep(for: .milliseconds(800))
+            XCTAssertTrue(NSApp.isHidden, "\(when): la prueba no ha podido ocultar la app")
+            let lock = AppLockModel.shared
+            // Lo que hace `lockIfDue` con el bloqueo pendiente: bloquear justo cuando macOS va a enseñar la app.
+            let lockOnUnhide = NotificationCenter.default.addObserver(forName: NSApplication.willUnhideNotification, object: nil,
+                                                                      queue: nil) { _ in
+                MainActor.assumeIsolated { AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock) }
+            }
+            if when == "con la app oculta" {
+                NotificationCenter.default.removeObserver(lockOnUnhide)
+                AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+                try await Task.sleep(for: .milliseconds(300))
+            }
+            let screen = ScreenWatch()
+            NSApp.unhideWithoutActivation()
+            try await Task.sleep(for: .milliseconds(1_000))
+            let samples = screen.stop()
+            NotificationCenter.default.removeObserver(lockOnUnhide)
+            let cover = try XCTUnwrap(Self.lockWindow(), "\(when): no sale la pantalla de bloqueo")
+            let allowed = Set(([cover] + Self.sheets(of: cover)).flatMap { [$0] + ($0.childWindows ?? []) }.map(\.windowNumber))
+            let seen = samples.filter { !allowed.contains($0.number) && $0.alpha > 0 }
+            XCTAssertEqual(seen.map(\.text), [], "\(when): bloqueada, al enseñar la app oculta se ve esto un instante")
+            AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+            try await Task.sleep(for: .milliseconds(800))
+            XCTAssertTrue(withForm.isVisible, "\(when): al desbloquear vuelve el formulario")
+            XCTAssertEqual(shown.map(\.alphaValue), shown.map { _ in 1 }, "\(when): al desbloquear, alguna se queda transparente")
+            XCTAssertTrue(form.hasChanges, "\(when): sigue lo escrito")
+            form.leave()
+            withForm.close()
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
     /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder.
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)))
@@ -945,3 +992,41 @@ private struct Clean: View {
     @State private var text = ""
     var body: some View { NavigationStack { TextField("Otro", text: $text) }.asksBeforeLeaving(text) }
 }
+
+#if os(macOS)
+/// Lo que el servidor de ventanas tiene en pantalla de esta app, con su opacidad, cada 2 ms en otro hilo hasta `stop()`.
+/// Una ventana con opacidad mayor que 0 se ve, aunque AppKit ya la dé por escondida (al desvanecerse).
+private final class ScreenWatch: @unchecked Sendable {
+    struct Sample { let number: Int; let alpha: Double; let text: String }
+    private let lock = NSLock()
+    private var samples: [Sample] = []
+    private var running = true
+
+    init() {
+        let pid = Int(ProcessInfo.processInfo.processIdentifier)
+        Thread.detachNewThread { [self] in
+            while lock.withLock({ running }) {
+                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+                let now = list.filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid }.map { info -> Sample in
+                    let bounds = info[kCGWindowBounds as String] as? [String: Any] ?? [:]
+                    let alpha = info[kCGWindowAlpha as String] as? Double ?? 1
+                    let size = "\(bounds["Width"] ?? "?")x\(bounds["Height"] ?? "?")"
+                    return Sample(number: info[kCGWindowNumber as String] as? Int ?? 0, alpha: alpha,
+                                  text: "\(size) opacidad \(String(format: "%.2f", alpha))")
+                }
+                lock.withLock { samples += now }
+                usleep(2_000)
+            }
+        }
+    }
+
+    func stop() -> [Sample] {
+        lock.withLock {
+            running = false
+            // Una vez por ventana y tamaño y opacidad, para que el mensaje se lea.
+            var seen = Set<String>()
+            return samples.filter { seen.insert("\($0.number) \($0.text)").inserted }
+        }
+    }
+}
+#endif
