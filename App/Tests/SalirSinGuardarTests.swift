@@ -41,6 +41,16 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertFalse(form([account], [account]).hasChanges, "elegir lo que ya estaba")
     }
 
+    /// Un importe escrito de otra forma es el mismo importe: «300» y «300,00» no son un cambio.
+    func testUnImporteEscritoDeOtraFormaNoEsUnCambio() {
+        XCTAssertFalse(form(["300"], ["300,00"]).hasChanges)
+        XCTAssertFalse(form(["1250,5"], ["1.250,50"]).hasChanges)
+        XCTAssertFalse(form(["-300"], ["−300,00"]).hasChanges)
+        XCTAssertTrue(form(["300"], ["300,01"]).hasChanges)
+        XCTAssertTrue(form(["300"], ["-300"]).hasChanges)
+        XCTAssertTrue(form(["Cena"], ["Cena 300"]).hasChanges)
+    }
+
     func testCualquierCampoDistintoEsUnCambio() {
         let day = Date(timeIntervalSince1970: 1_800_000_000)
         let fields: [Any?] = ["12,50", "Cena", day, UUID(), true, 3]
@@ -203,6 +213,39 @@ final class SalirSinGuardarTests: XCTestCase {
         presentation.delegate?.presentationControllerDidAttemptToDismiss?(presentation)
         XCTAssertTrue(LeaveGuard.app.question?.form === form)
         LeaveGuard.app.stay()
+    }
+
+    /// Otra hoja encima del formulario con algo escrito: una que no es formulario (como la del pago sobre su movimiento) u otro
+    /// formulario sin cambios (como «Nueva cuenta» sobre el CSV). Un enlace, un atajo o ⌘Q preguntan igual, encima de todo, y
+    /// «Seguir aquí» no pierde lo escrito.
+    func testConOtraHojaEncimaElCuadroSaleIgualYNoPierdeLoEscrito() async throws {
+        for (nombre, encima) in [("hoja", AnyView(Text("Otra hoja"))), ("formulario sin cambios", AnyView(Clean()))] {
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            let root = UIHostingController(rootView: Color.clear.sheet(isPresented: .constant(true)) { TypedUnder(top: encima) })
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .milliseconds(1_500))
+            let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Escrito debajo"] }, nombre)
+            var went = false
+            LeaveGuard.app.leaveAll { went = true }
+            try await Task.sleep(for: .milliseconds(800))
+            var top: UIViewController = root
+            while let next = top.presentedViewController { top = next }
+            let alert = top as? UIAlertController
+            XCTAssertEqual(alert?.title, "¿Salir sin guardar?", "Con \(nombre) encima no sale el cuadro")
+            LeaveGuard.app.stay()
+            try await Task.sleep(for: .milliseconds(1_000))
+            XCTAssertFalse(went, nombre)
+            XCTAssertTrue(form.hasChanges, "Sigue lo escrito con \(nombre) encima")
+            var after: UIViewController = root
+            while let next = after.presentedViewController { after = next }
+            XCTAssertFalse(after is UIAlertController, "«Seguir aquí» cierra el cuadro")
+            form.leave()
+            root.dismiss(animated: false)
+            window.isHidden = true
+            try await Task.sleep(for: .milliseconds(300))
+        }
     }
 
     func testElDelegadoDeLaHojaPasaTodoAlDeSwiftUI() {
@@ -380,4 +423,28 @@ private struct Typed: View {
                 text = "Algo escrito"
             }
     }
+}
+
+/// Un formulario con algo escrito y, encima, otra hoja: `top`.
+private struct TypedUnder: View {
+    let top: AnyView
+    @State private var text = ""
+    @State private var covered = false
+    var body: some View {
+        NavigationStack { TextField("Campo", text: $text) }
+            .asksBeforeLeaving(text)
+            .sheet(isPresented: $covered) { top }
+            .task {
+                try? await Task.sleep(for: .milliseconds(100))
+                text = "Escrito debajo"
+                try? await Task.sleep(for: .milliseconds(200))
+                covered = true
+            }
+    }
+}
+
+/// Un formulario sin nada escrito.
+private struct Clean: View {
+    @State private var text = ""
+    var body: some View { NavigationStack { TextField("Otro", text: $text) }.asksBeforeLeaving(text) }
 }

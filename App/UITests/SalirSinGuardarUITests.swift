@@ -161,6 +161,48 @@ final class SalirSinGuardarUITests: XCTestCase {
         XCTAssertFalse(dia.waitForExistence(timeout: 2), "Hogar se ha cerrado")
     }
 
+    /// Sin nada escrito, deslizar desde el borde vuelve como siempre.
+    func testDeslizarParaVolverSinNadaEscritoVuelve() {
+        app.buttons["Más"].tap()
+        let hogar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hogar")).firstMatch
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5))
+        hogar.tap()
+        XCTAssertTrue(app.textFields["Nombre visible"].waitForExistence(timeout: 10))
+        let ventana = app.windows.firstMatch
+        ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5), "Sin nada escrito, el gesto no vuelve")
+        XCTAssertFalse(app.textFields["Nombre visible"].exists)
+    }
+
+    /// Deslizar desde el borde para volver, con algo escrito en una pantalla abierta dentro de otra (Hogar): pregunta, como la
+    /// flecha, en vez de no hacer nada. «Seguir aquí» deja lo escrito y, sin cambios, el gesto vuelve como siempre.
+    func testDeslizarParaVolverConAlgoEscritoPregunta() {
+        app.buttons["Más"].tap()
+        let hogar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hogar")).firstMatch
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5))
+        hogar.tap()
+        let campo = app.textFields["Nombre visible"]
+        XCTAssertTrue(campo.waitForExistence(timeout: 10))
+        campo.tap()
+        campo.typeText("Ana")
+        let ventana = app.windows.firstMatch
+        let desliza = {
+            ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.4))
+                .press(forDuration: 0.05, thenDragTo: ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        }
+        desliza()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Deslizar para volver no ha preguntado")
+        captura("Deslizar para volver con algo escrito")
+        pregunta.buttons["Seguir aquí"].tap()
+        XCTAssertTrue(campo.waitForExistence(timeout: 5))
+        XCTAssertTrue((campo.value as? String ?? "").hasSuffix("Ana"), "Seguir aquí deja lo escrito")
+        desliza()
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "La segunda vez tampoco pregunta")
+        pregunta.buttons["Salir"].tap()
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5), "Salir no ha vuelto atrás")
+    }
+
     /// Por el sistema, como al tocarlo en otra app. `app.open(_:)` no vale: cierra la app y la vuelve a abrir con el enlace,
     /// y así no hay ningún formulario a medias.
     private func abreElEnlace() throws {

@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import STMCore
 
 /// Lo escrito en un formulario comparado con lo que había al abrirlo (ORC-466). Como `Cambios` en Android (`ui/SinGuardar.kt`).
 @Observable
@@ -49,7 +50,10 @@ final class FormChanges {
         case .optional:
             return mirror.children.first.map { text($0.value) } ?? ""
         default:
-            return String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
+            // Un importe escrito de otra forma es el mismo: «300» y «300,00».
+            if value is String, let amount = Money(parsing: text) { return "importe:\(amount.minor)" }
+            return text
         }
     }
 
@@ -226,6 +230,10 @@ private struct AsksBeforeLeaving: ViewModifier {
             }
             #if os(iOS)
             .background(SheetDismissAttempt { LeaveGuard.app.leave(form) { dismiss() } })
+            // Sin la flecha del sistema tampoco va el gesto de deslizar para volver: lo intenta y pregunta, como la flecha.
+            .background {
+                if pushed { PopGestureAttempt(asks: form.hasChanges) { LeaveGuard.app.leave(form) { dismiss() } } }
+            }
             #else
             .onExitCommand { LeaveGuard.app.leave(form) { dismiss() } }
             // Con una hoja abierta, macOS desactiva «Cerrar» (⌘W): la hoja lo atiende y pregunta antes.
@@ -291,6 +299,49 @@ private struct SheetDismissAttempt: UIViewControllerRepresentable {
             guard top.presentingViewController != nil, let sheet = top.presentationController, sheet.delegate !== proxy else { return }
             proxy.original = sheet.delegate
             sheet.delegate = proxy
+        }
+    }
+}
+
+/// Deslizar desde el borde para volver con algo escrito. Sin la flecha del sistema, el gesto del sistema no empieza: mientras hay
+/// algo escrito, otro igual, desde el borde izquierdo, pregunta en su lugar.
+private struct PopGestureAttempt: UIViewControllerRepresentable {
+    let asks: Bool
+    let attempt: () -> Void
+
+    func makeUIViewController(context: Context) -> Reader { Reader() }
+
+    func updateUIViewController(_ reader: Reader, context: Context) {
+        reader.attempt = attempt
+        reader.edge.isEnabled = asks
+        reader.hook()
+    }
+
+    final class Reader: UIViewController {
+        var attempt: () -> Void = {}
+        lazy var edge: UIScreenEdgePanGestureRecognizer = {
+            let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped))
+            edge.edges = .left
+            return edge
+        }()
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            hook()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            edge.view?.removeGestureRecognizer(edge)
+        }
+
+        func hook() {
+            guard let view = navigationController?.view, edge.view !== view else { return }
+            view.addGestureRecognizer(edge)
+        }
+
+        @objc private func swiped() {
+            if edge.state == .began { attempt() }
         }
     }
 }
