@@ -263,6 +263,12 @@ enum AppLockCoverWindow {
                 window.contentView = NSHostingView(rootView: AppLockCover(lock: lock))
                 window.center()
                 panel = window
+                // Las minimizadas se quedan transparentes: al sacarla del Dock, macOS enseña la ventana en la animación antes de
+                // avisar de que ha salido. Recuperan su opacidad al desbloquear, salgan o no del Dock mientras tanto.
+                for window in NSApp.windows where window.isMiniaturized && alphas.object(forKey: window) == nil {
+                    alphas.setObject(NSNumber(value: Double(window.alphaValue)), forKey: window)
+                    window.alphaValue = 0
+                }
                 // Una ventana que aparece después (la principal al arrancar, otra hoja) también se esconde.
                 observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
                                                                         queue: .main) { _ in

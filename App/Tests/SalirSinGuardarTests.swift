@@ -745,26 +745,54 @@ final class SalirSinGuardarTests: XCTestCase {
 
     /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder. También si sale tapada
     /// (detrás de otra app o con la pantalla apagada, aquí fuera de la pantalla): que ahora no se vea no quiere decir que no se
-    /// vaya a ver, porque se vería en cuanto se destapara.
+    /// vaya a ver, porque se vería en cuanto se destapara. Ni durante la animación de salir del Dock (bloqueada, la minimizada
+    /// está transparente) ni después; al desbloquear recupera su opacidad, también la que sigue minimizada, aunque se bloquee dos
+    /// veces seguidas y aunque otra minimizada se cierre bloqueada (si se vuelve a abrir, no sale transparente).
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
         func content() -> NSViewController { NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)) }
         let covered = CoveredWindow(contentViewController: content())
         covered.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        // La que sigue minimizada todo el tiempo.
+        let stays = NSWindow(contentViewController: content())
+        stays.styleMask.insert(.miniaturizable)
+        stays.alphaValue = 0.5
+        stays.makeKeyAndOrderFront(nil)
+        defer { stays.close() }
+        stays.miniaturize(nil)
+        // La que se cierra bloqueada, sin soltarla, como una que se vuelve a abrir después.
+        let closed = NSWindow(contentViewController: content())
+        closed.styleMask.insert(.miniaturizable)
+        closed.isReleasedWhenClosed = false
+        closed.alphaValue = 0.5
+        closed.makeKeyAndOrderFront(nil)
+        defer { closed.close() }
+        closed.miniaturize(nil)
         let cases: [(String, NSWindow)] = [("a la vista", NSWindow(contentViewController: content())), ("tapada", covered)]
         for (when, window) in cases {
             window.styleMask.insert(.miniaturizable)
+            window.alphaValue = 0.5
             window.makeKeyAndOrderFront(nil)
             defer { window.close() }
             window.miniaturize(nil)
             try await Task.sleep(for: .milliseconds(1_200))
-            XCTAssertTrue(window.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
+            XCTAssertTrue(window.isMiniaturized && stays.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
             let lock = AppLockModel.shared
             AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
             var unlocked = false
             defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
             try await Task.sleep(for: .milliseconds(300))
+            // Bloquearse otra vez ya bloqueada no cambia la opacidad que recuperará.
+            AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+            XCTAssertEqual([window.alphaValue, stays.alphaValue], [0, 0], "\(when): bloqueada, la minimizada no está transparente")
+            if window !== covered {
+                XCTAssertTrue(closed.isMiniaturized && closed.alphaValue == 0, "bloqueada, la que se va a cerrar no está transparente")
+                closed.close()
+            }
+            let screen = ScreenWatch()
             window.deminiaturize(nil)
             try await Task.sleep(for: .milliseconds(1_500))
+            let seen = screen.stop().filter { $0.number == window.windowNumber && $0.alpha > 0 }
+            XCTAssertEqual(seen.map(\.text), [], "\(when): bloqueada, al sacarla del Dock se ve esto un instante")
             if window === covered {
                 XCTAssertFalse(window.isMiniaturized || window.occlusionState.contains(.visible),
                                "tapada: la prueba no ha podido sacarla del Dock tapada")
@@ -776,6 +804,9 @@ final class SalirSinGuardarTests: XCTestCase {
             unlocked = true
             try await Task.sleep(for: .milliseconds(800))
             XCTAssertTrue(window.isVisible, "\(when): al desbloquear vuelve")
+            XCTAssertEqual([window.alphaValue, stays.alphaValue, closed.alphaValue], [0.5, 0.5, 0.5],
+                           "\(when): al desbloquear, alguna se queda transparente")
+            XCTAssertTrue(stays.isMiniaturized, "\(when): al desbloquear, la que seguía minimizada sale del Dock")
         }
     }
 
