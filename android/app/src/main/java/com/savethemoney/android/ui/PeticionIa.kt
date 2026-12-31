@@ -424,10 +424,11 @@ class PeticionIa {
 
     /** Corta la petición en marcha; dice si la había. Lo que llegue de ella ya no cambia nada. */
     private fun corta(): Boolean {
+        val pensaba = pensando
+        // Antes de cancelar: la cortada se suelta en otro hilo y, si aún fuera la vigente, volvería al estado de antes.
+        if (pensaba) vuelta++
         trabajo?.cancel()
-        if (!pensando) return false
-        vuelta++
-        return true
+        return pensaba
     }
 
     /**
