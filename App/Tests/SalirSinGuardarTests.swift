@@ -323,9 +323,12 @@ final class SalirSinGuardarTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(1_500))
         let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Escrito debajo"] })
         XCTAssertEqual(Self.sheets(of: window).count, 2, "el formulario y, encima, la otra hoja")
+        XCTAssertTrue(form.hasChanges, "antes de preguntar, lo escrito cuenta")
         var went = false
         LeaveGuard.app.leaveAll { went = true }
+        XCTAssertTrue(LeaveGuard.app.question?.form === form, "pregunta el formulario de debajo")
         try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(went, "sin contestar no sale")
         XCTAssertTrue(Self.sheets(of: window).last.map(Self.asks) == true, "Con otra hoja encima no sale el cuadro. \(Self.windows(window))")
         LeaveGuard.app.stay()
         try await Task.sleep(for: .milliseconds(800))
