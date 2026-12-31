@@ -322,6 +322,9 @@ final class SalirSinGuardarTests: XCTestCase {
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(1_500))
         let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Escrito debajo"] })
+        // En Mac la hoja termina de abrirse después de lo que escribe `TypedUnder`, así que eso cuenta como lo que había al
+        // abrir: se escribe algo más, ya abierta.
+        form.update(["Escrito debajo y cambiado"])
         XCTAssertEqual(Self.sheets(of: window).count, 2, "el formulario y, encima, la otra hoja")
         XCTAssertTrue(form.hasChanges, "antes de preguntar, lo escrito cuenta")
         var went = false
