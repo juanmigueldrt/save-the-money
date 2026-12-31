@@ -372,6 +372,8 @@ public struct SupabaseBackend: AuthService, HouseholdService {
         case "STM07": .invalidInput(TransferDraft.otherLegLocked)
         // El trigger de household_members: el propietario no sale con otros miembros dentro.
         case "STM08": .invalidInput(LeavingHousehold.ownerMustTransfer)
+        // El trigger de recurring_charges: ese movimiento se rechazó para ese pago (ORC-490).
+        case "STM09": .notThisMovement
         default: .unknown(postgresCode ?? "postgrest")
         }
     }

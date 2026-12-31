@@ -67,6 +67,13 @@ extension InMemoryBackend: FinanceService {
         financeAccounts.removeAll { $0.id == accountId }
         let gone = Set(financeMovements.filter { $0.accountId == accountId }.map(\.id))
         financeMovements.removeAll { $0.accountId == accountId }
+        // Al borrar la cuenta entera, sus cargos siguen pagados, sin movimiento (ORC-490): si no, volverían todos como vencidos.
+        for index in chargeList.indices where chargeList[index].transactionId.map(gone.contains) == true {
+            chargeList[index].transactionId = nil
+            chargeList[index].movementOrigin = nil
+            chargeList[index].updatedAt = nextVersion()
+        }
+        rejectionList.removeAll { gone.contains($0.rejection.transactionId) }
         creditCardList.removeAll { $0.accountId == accountId }
         installmentList.removeAll { $0.accountId == accountId || gone.contains($0.movementId) }
         // Como `on delete set null` del servidor: lo que la usaba se queda sin cuenta y con versión nueva
@@ -354,13 +361,18 @@ extension InMemoryBackend: FinanceService {
         chargesLose(Set([movementId]))
     }
 
-    /// Como `transactions_charge_back` del servidor: el cargo que tenía un movimiento borrado vuelve a «por pagar», sin él.
+    /// Como `transactions_charge_back` del servidor: el cargo que tenía un movimiento borrado vuelve a «por pagar», sin él y con el
+    /// previsto; si el pago cambió de día, en su día nuevo (`toNewDay`). Sus rechazos se borran con el movimiento (`on delete cascade`).
     private func chargesLose(_ movements: Set<UUID>) {
         for index in chargeList.indices where chargeList[index].transactionId.map(movements.contains) == true {
             chargeList[index].status = .pending
             chargeList[index].transactionId = nil
+            chargeList[index].movementOrigin = nil
+            chargeList[index].amount = chargeList[index].planned
             chargeList[index].updatedAt = nextVersion()
+            _ = toNewDay(index, version: chargeList[index].updatedAt ?? nextVersion(), by: creators[chargeList[index].id] ?? UUID())
         }
+        rejectionList.removeAll { movements.contains($0.rejection.transactionId) }
     }
 
     public func deleteMovement(_ movementId: UUID, version: String) async throws {

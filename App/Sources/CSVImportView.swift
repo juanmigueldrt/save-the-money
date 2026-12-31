@@ -6,6 +6,9 @@ import STMUI
 /// Importar un CSV del banco: elegir archivo y cuenta, revisar columnas y vista previa, importar.
 /// El archivo se lee en el dispositivo; al servidor sólo van los movimientos.
 struct CSVImportView: View {
+    /// Abierta desde Ajustes, dentro de la pantalla: volver atrás también pregunta.
+    var pushed = false
+
     @Environment(UndoCenter.self) private var undo
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
@@ -141,6 +144,9 @@ struct CSVImportView: View {
         .onChange(of: mapping) { _, _ in recompute() }
         .onChange(of: accountId) { _, _ in result = nil; recompute() }
         .onDisappear { loadTask?.cancel() }
+        // Importado, ya no hay nada que perder; cambiar algo después lo quita (`result = nil`).
+        .asksBeforeLeaving(fileName, mapping, accountId, marks, review.skipped, review.excluded, review.categories,
+                           saved: result != nil, pushed: pushed)
     }
 
     private var validDrafts: [MovementDraft] { reviewedRows.compactMap(\.draft) }

@@ -8,6 +8,7 @@ struct PaymentsPanelCard: View {
     let context: CardContext
     let retry: () -> Void
     @Environment(PlanningModel.self) private var planning
+    @Environment(UndoCenter.self) private var undo
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var adding = false
 
@@ -17,7 +18,7 @@ struct PaymentsPanelCard: View {
     }
 
     @ViewBuilder private var card: some View {
-        switch PaymentsCardData.state(planning) {
+        switch PaymentsCardData.state(planning, returned: planning.returned(while: undo.signal)) {
         case .loading:
             CardSkeleton(context: context, title: WidgetKind.payments.title, shape: .days)
         case .failed:

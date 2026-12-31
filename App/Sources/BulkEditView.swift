@@ -98,7 +98,7 @@ struct BulkEditView: View {
             .sheetBackground()
             .navigationTitle("Editar \(movements.count) movimientos")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { Task { await save() } }
                         .disabled(isWorking || edit.isEmpty)
@@ -110,6 +110,8 @@ struct BulkEditView: View {
             accountId = finance.defaultAccount?.id
             if let first = movements.first { date = first.bookedOn.date() }
         }
+        .asksBeforeLeaving(changesDate, date, changesCategory, categoryId, changesAccount, accountId, changesPayee, payee, addTags,
+                           removeTags, reviewed, excluded)
     }
 
     private func save() async {

@@ -42,6 +42,8 @@ struct MovementFormView: View {
     /// Tras cambiar la categoría: otros con el mismo concepto a los que ofrecer el mismo cambio.
     @State private var similar: [Movement] = []
     @State private var confirmingTransferDelete = false
+    /// El pago que paga este movimiento, abierto desde «Es el pago de…» (ORC-490).
+    @State private var openPayment: ScheduledPayment?
 
     private var kind: CategoryKind { isExpense ? .expense : .income }
 
@@ -66,6 +68,9 @@ struct MovementFormView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let movement, let payment = planning.payment(paidWith: movement.id) {
+                    Section { IsThePaymentRow(payment: payment, today: planning.day) { openPayment = payment } }
+                }
                 Section {
                     Picker("Tipo", selection: $isExpense) {
                         Text("Gasto").tag(true)
@@ -151,8 +156,10 @@ struct MovementFormView: View {
             .confirmationDialog("¿Borrar la transferencia?", isPresented: $confirmingTransferDelete, titleVisibility: .visible) {
                 Button("Borrar los dos movimientos", role: .destructive) { Task { await delete() } }
             } message: {
-                Text(TransferDraft.deleteWarning)
+                Text(DeleteWarning.text(before: TransferDraft.deletesBoth,
+                                        returning: movement.flatMap { planning.returning([$0], loaded: finance.recent + finance.list.rows) }))
             }
+            .sheet(item: $openPayment) { PaidPaymentSheet(payment: $0) { openPayment = nil; dismiss() } }
             .confirmationDialog("Hay \(similar.count) movimientos con el mismo concepto",
                                 isPresented: Binding(get: { !similar.isEmpty }, set: { if !$0 { similar = []; dismiss() } }),
                                 titleVisibility: .visible) {
@@ -181,6 +188,8 @@ struct MovementFormView: View {
         }
         .frame(minWidth: 360, minHeight: 420)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(isExpense, FormAmount(amount), concept, purchaseKind, months, recurrence, date, selectedAccount, selectedCategory, notes,
+                           payee, tagsText, excluded, reviewed, saved: isDone)
     }
 
     @ViewBuilder
@@ -324,7 +333,7 @@ struct MovementFormView: View {
 
     private func delete() async {
         guard let movement else { return }
-        if await finance.delete(movement) {
+        if await planning.delete(movement, finance: finance) {
             undo.forget()
             dismiss()
         } else {

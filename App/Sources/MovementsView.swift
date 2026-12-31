@@ -197,7 +197,7 @@ struct MovementsView: View {
                             isPresented: $confirmingBulkDelete, titleVisibility: .visible) {
             Button("Borrar", role: .destructive) {
                 Task {
-                    if await finance.delete(selectedMovements) {
+                    if await planning.delete(selectedMovements, finance: finance) {
                         undo.forget()
                         selection = []
                         selecting = false
@@ -205,18 +205,17 @@ struct MovementsView: View {
                 }
             }
         } message: {
-            Text(selectedMovements.contains { $0.transferId != nil }
-                 ? "Las transferencias se borran con sus dos movimientos, el de cada cuenta. No se puede deshacer."
-                 : "No se puede deshacer.")
+            Text(deleteWarning(selectedMovements, before: selectedMovements.contains { $0.transferId != nil }
+                 ? String(localized: "Las transferencias se borran con sus dos movimientos, el de cada cuenta.") : nil))
         }
         .confirmationDialog("¿Borrar la transferencia?",
                             isPresented: Binding(get: { deletingTransfer != nil }, set: { if !$0 { deletingTransfer = nil } }),
                             titleVisibility: .visible, presenting: deletingTransfer) { movement in
             Button("Borrar los dos movimientos", role: .destructive) {
-                Task { if await finance.delete(movement) { undo.forget() } }
+                Task { if await planning.delete(movement, finance: finance) { undo.forget() } }
             }
-        } message: { _ in
-            Text(TransferDraft.deleteWarning)
+        } message: { movement in
+            Text(deleteWarning([movement], before: TransferDraft.deletesBoth))
         }
         .task(id: ListKey(accountId: account?.id, search: filter.search)) {
             // Al escribir, espera a que se pare un momento antes de preguntar al servidor.
@@ -307,10 +306,10 @@ struct MovementsView: View {
         // Mientras se ve el error de otro guardado, este espera: nunca hay dos avisos. Al volver, tiene otra vez su tiempo.
         if finance.lastDeleted != nil, !undo.showsSaveError {
             HStack {
-                Text("Movimiento eliminado")
+                Text(deletedText)
                     .font(Typography.subheadline)
                 Spacer()
-                Button("Deshacer") { Task { await finance.undoDelete() } }
+                Button("Deshacer") { Task { await planning.undoDelete(finance: finance, undo: undo) } }
                     .font(Typography.subheadlineEmphasis)
                 Button("Cerrar", systemImage: "xmark") { finance.lastDeleted = nil }
                     .labelStyle(.iconOnly)
@@ -328,6 +327,18 @@ struct MovementsView: View {
                 if !Task.isCancelled { finance.lastDeleted = nil }
             }
         }
+    }
+
+    /// Si pagaba algo, el aviso dice que vuelve a «por pagar» o que ya tiene otro pago (ORC-490).
+    private var deletedText: String {
+        guard let deleted = planning.lastDeletedPaid, deleted.movement == finance.lastDeleted?.id,
+              let text = planning.deletedText(deleted) else { return String(localized: "Movimiento eliminado") }
+        return text
+    }
+
+    /// La pregunta de borrar: `before`, qué pagos vuelven a «Por pagar» y que no se puede deshacer (ORC-490).
+    private func deleteWarning(_ movements: [Movement], before: String?) -> String {
+        DeleteWarning.text(before: before, returning: planning.returning(movements, loaded: finance.recent + finance.list.rows))
     }
 
     private func toggleSelection(_ movement: Movement) {
@@ -410,7 +421,7 @@ struct MovementsView: View {
     private func delete(_ movement: Movement) async {
         if movement.transferId != nil {
             deletingTransfer = movement
-        } else if await finance.delete(movement) {
+        } else if await planning.delete(movement, finance: finance) {
             // Su aviso es el de «Movimiento eliminado»: el de antes ya no es de lo último.
             undo.forget()
         }

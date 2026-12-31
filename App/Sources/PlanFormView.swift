@@ -88,7 +88,7 @@ struct PlanFormView: View {
             .sheetBackground()
             .navigationTitle(plan == nil ? "Nuevo plan" : "Editar plan")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(plan == nil ? "Crear" : "Guardar") { Task { await save() } }.disabled(isWorking)
                 }
@@ -99,6 +99,7 @@ struct PlanFormView: View {
         }
         .frame(minWidth: 380, minHeight: 520)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(holdingId, FormAmount(amount), recurrence, accountId, startsOn, expectedReturn, remindDaysBefore)
     }
 
     private func fill() {

@@ -167,6 +167,7 @@ struct CreditScoreFormView: View {
                 provider = last.trimmedProvider ?? ""
             }
         }
+        .asksBeforeLeaving(score, maxScore, provider, recordedOn, note)
     }
 
     private func save() async {

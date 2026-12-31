@@ -148,7 +148,7 @@ struct RootView: View {
             NavigationStack {
                 CSVImportView()
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { importingCSV = false } }
+                        ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { LeaveGuard.app.leaveAll { importingCSV = false } } }
                     }
             }
             #if os(macOS)
@@ -196,6 +196,11 @@ struct RootView: View {
 
     private func handleQuickAction() {
         guard let action = router.take() else { return }
+        // Un formulario a medias pregunta antes de que se cierre.
+        LeaveGuard.app.leaveAll { open(action) }
+    }
+
+    private func open(_ action: QuickAction) {
         switch action {
         case .newExpense:
             // Cierra las otras hojas de esta pantalla y abre el formulario vacío, como gasto.
@@ -206,6 +211,14 @@ struct RootView: View {
             #endif
             newMovementForm = UUID()
             addingMovement = true
+        }
+    }
+
+    /// Otra sección: en Mac, la de antes se cierra con lo que tenga abierto.
+    private var leavingSelection: Binding<AppSection> {
+        Binding { selection } set: { section in
+            guard section != selection else { return }
+            LeaveGuard.app.leaveAll { selection = section }
         }
     }
 
@@ -223,7 +236,12 @@ struct RootView: View {
                         cards: cards, tracking: tracking, dashboards: dashboards, loans: loans, circles: circles)
     }
 
+    /// Los menús y atajos de teclado llevan a otra parte: con un formulario a medias, preguntan antes.
     private var actions: AppActions {
+        unguardedActions.leavingForms(.app)
+    }
+
+    private var unguardedActions: AppActions {
         AppActions(
             newMovement: { addingMovement = true },
             newAccount: { addingAccount = true },
@@ -257,7 +275,7 @@ struct RootView: View {
         #endif
         #else
         NavigationSplitView {
-            Sidebar(selection: $selection) { creatingPanel = true }
+            Sidebar(selection: leavingSelection) { creatingPanel = true }
                 // Con cristal flota, a 8 del borde y con 208 de ancho (CRISTAL.md); el sistema pone la separación y el radio.
                 .navigationSplitViewColumnWidth(min: 200, ideal: Cristal.isOn ? 208 : 220)
         } detail: {
@@ -295,7 +313,10 @@ struct RootView: View {
     }
 
     private func select(_ section: AppSection) {
-        if section == selection { stacks[section]?.popToRoot() } else { selection = section }
+        // Volver al principio de la pestaña o ir a otra cierra lo que haya abierto en ella.
+        LeaveGuard.app.leaveAll {
+            if section == selection { stacks[section]?.popToRoot() } else { selection = section }
+        }
     }
     #endif
 

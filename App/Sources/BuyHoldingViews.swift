@@ -7,6 +7,8 @@ import STMUI
 /// Si se elige una cuenta, también apunta el gasto en ella; y puede crear un plan mensual.
 struct BuyCard: View {
     let holding: Holding
+    /// Dentro de la ficha del activo, no en «Comprar activo»: volver atrás también pregunta.
+    var pushed = false
 
     enum Mode: String, CaseIterable { case amount, quantity }
 
@@ -78,6 +80,8 @@ struct BuyCard: View {
         }
         .card()
         .onAppear { if accountId == nil { accountId = holding.accountId } }
+        // Recién comprada, lo que queda elegido ya se ha usado.
+        .asksBeforeLeaving(mode, text, accountId, tradedOn, repeatMonthly, saved: bought != nil && text.isEmpty, pushed: pushed)
     }
 
     private func buy() async {
@@ -141,7 +145,7 @@ struct BuyPickerView: View {
             .background(Palette.bgGrouped)
             .navigationTitle("Comprar activo")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { LeaveGuard.app.leaveAll { dismiss() } } }
             }
             .sheet(isPresented: $addingHolding) { HoldingFormView(holding: nil) }
         }

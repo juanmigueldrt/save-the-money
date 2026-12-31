@@ -76,7 +76,7 @@ private struct QRCameraSheet: View {
             .navigationTitle("Escanear QR")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
             }
             .safeAreaInset(edge: .top) {
                 Text("Apunta al QR de tu pareja.")

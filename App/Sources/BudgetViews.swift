@@ -260,7 +260,7 @@ struct BudgetFormView: View {
             .sheetBackground()
             .navigationTitle(initial.period.title)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { Task { await save() } }.disabled(isWorking || total != 100)
                 }
@@ -268,6 +268,7 @@ struct BudgetFormView: View {
         }
         .frame(minWidth: 380, minHeight: 480)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(FormAmount(income, blankIsZero: true), needs, wants, savings, limits, carryOver, warnPercent)
     }
 
     private func binding(for id: UUID) -> Binding<String> {

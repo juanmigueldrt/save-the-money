@@ -248,6 +248,14 @@ final class FinanceModel: ServerModel {
         }
     }
 
+    /// Borra el movimiento `id`, aunque no esté entre los cargados. Si ya no está, no hace nada.
+    func deleteMovement(_ id: UUID) async -> Bool {
+        await perform {
+            try await service.deleteMovement(id)
+            await reloadAfterSave { try await reloadAll() }
+        }
+    }
+
     /// La cuenta que sale elegida al apuntar: la predeterminada o la primera activa.
     var defaultAccount: Account? { accounts.defaultAccount }
 
@@ -277,11 +285,16 @@ final class FinanceModel: ServerModel {
     func undoDelete() async {
         guard let movement = lastDeleted else { return }
         lastDeleted = nil
-        await add(MovementDraft(accountId: movement.accountId, categoryId: movement.categoryId,
-                                bookedOn: movement.bookedOn, amount: movement.amount,
-                                description: movement.description, notes: movement.notes,
-                                importHash: movement.importHash, excluded: movement.excluded,
-                                payee: movement.payee, tags: movement.tags))
+        await add(Self.copy(of: movement))
+    }
+
+    /// El borrador que vuelve a apuntar un movimiento borrado, con otro id.
+    static func copy(of movement: Movement) -> MovementDraft {
+        MovementDraft(accountId: movement.accountId, categoryId: movement.categoryId,
+                      bookedOn: movement.bookedOn, amount: movement.amount,
+                      description: movement.description, notes: movement.notes,
+                      importHash: movement.importHash, excluded: movement.excluded,
+                      payee: movement.payee, tags: movement.tags)
     }
 
     /// «Actualizar saldo»: apunta un ajuste para que el saldo de la cuenta sea `actual`.

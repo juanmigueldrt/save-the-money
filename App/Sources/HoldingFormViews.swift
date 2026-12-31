@@ -82,6 +82,7 @@ struct HoldingFormView: View {
         }
         .frame(minWidth: 380, minHeight: 520)
         .onAppear(perform: fill)
+        .asksBeforeLeaving(name, symbol, kind, assetClass, accountId, price, feeRate, note)
     }
 
     private func fill() {
@@ -184,6 +185,7 @@ struct RecordPriceView: View {
         }
         .frame(minWidth: 340, minHeight: 280)
         .onAppear { if holding.price > 0 { price = InvestmentText.plain(holding.price) } }
+        .asksBeforeLeaving(price, pricedOn)
     }
 
     private func save() async {
@@ -256,6 +258,7 @@ struct SellView: View {
             price = InvestmentText.plain(holding.price)
             accountId = holding.accountId
         }
+        .asksBeforeLeaving(quantity, price, FormAmount(fee, blankIsZero: true), soldOn, accountId)
     }
 
     private func save() async {

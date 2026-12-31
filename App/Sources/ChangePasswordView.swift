@@ -65,12 +65,13 @@ struct ChangePasswordView: View {
             .background(Palette.bgGrouped)
             .navigationTitle("Contraseña")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(isWorking) }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() }.disabled(isWorking) }
             }
         }
         // Cerrarla no pararía lo pedido, y nadie diría cómo ha acabado.
         .interactiveDismissDisabled(isWorking)
         .frame(minWidth: 360, minHeight: 420)
+        .asksBeforeLeaving(form.currentPassword, form.newPassword, form.newPasswordConfirmation)
     }
 
     private func submit() {
@@ -143,7 +144,7 @@ struct DeleteAccountView: View {
             .background(Palette.bgGrouped)
             .navigationTitle("Borrar mi cuenta")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(isWorking) }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() }.disabled(isWorking) }
             }
         }
         // Cerrarla no pararía lo pedido, y nadie diría cómo ha acabado.

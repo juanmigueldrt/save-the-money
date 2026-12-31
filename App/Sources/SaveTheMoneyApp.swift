@@ -49,7 +49,8 @@ struct SaveTheMoneyApp: App {
                     await session.start()
                 }
                 // Con la app bloqueada, el enlace espera a que se desbloquee.
-                .onOpenURL { url in AppLockModel.shared.whenUnlocked { session.handle(url: url) } }
+                // Un formulario a medias pregunta antes de que el enlace lo cierre.
+                .onOpenURL { url in AppLockModel.shared.whenUnlocked { LeaveGuard.app.leaveAll { session.handle(url: url) } } }
                 .modifier(AppLockModifier(appPhase: scenePhase))
                 .onChange(of: scenePhase) { _, phase in if phase == .active { session.refreshColors() } }
         }
@@ -66,8 +67,17 @@ struct SaveTheMoneyApp: App {
 @MainActor
 final class QuitDelegate: NSObject, NSApplicationDelegate {
     weak var session: SessionModel?
+    /// Volver a pedir cerrar. Las pruebas lo cambian para no cerrar la app de pruebas.
+    var terminate: @MainActor (NSApplication) -> Void = { $0.terminate(nil) }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // ⌘Q con un formulario a medias: pregunta antes, y con «Salir» se vuelve a pedir cerrar.
+        if LeaveGuard.app.hasChanges {
+            // Fuera de cualquier tarea: si «Salir» llega desde una, mientras macOS espera la respuesta de `terminateLater` no
+            // corre ninguna otra, la respuesta no llega y la app ni se cierra ni atiende otro ⌘Q.
+            LeaveGuard.app.leaveAll { [terminate] in RunLoop.main.perform { MainActor.assumeIsolated { terminate(sender) } } }
+            return .terminateCancel
+        }
         guard let dashboards = session?.models?.dashboards else { return .terminateNow }
         Task {
             await dashboards.saveOnLeave()

@@ -359,7 +359,7 @@ extension View {
     func formToolbar(isWorking: Bool, isDone: Bool = false, cancel: @escaping () -> Void,
                      save: @escaping @MainActor () async -> Void) -> some View {
         toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cancel() } }
+            ToolbarItem(placement: .cancellationAction) { CancelButton(action: cancel) }
             ToolbarItem(placement: .confirmationAction) {
                 SaveButton(title: String(localized: "Guardar"), isWorking: isWorking, isDone: isDone) { Task { await save() } }
             }

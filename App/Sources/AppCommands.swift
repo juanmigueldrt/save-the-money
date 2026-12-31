@@ -12,6 +12,20 @@ struct AppActions {
     var show: (AppSection) -> Void
 }
 
+extension AppActions {
+    /// Cada una, después de preguntar «¿Salir sin guardar?» si hay un formulario a medias. «Actualizar» no sale de ninguno.
+    @MainActor
+    func leavingForms(_ guardian: LeaveGuard) -> AppActions {
+        AppActions(
+            newMovement: { guardian.leaveAll(then: newMovement) },
+            newAccount: { guardian.leaveAll(then: newAccount) },
+            importCSV: { guardian.leaveAll(then: importCSV) },
+            refresh: refresh,
+            show: { section in guardian.leaveAll { show(section) } }
+        )
+    }
+}
+
 private struct AppActionsKey: FocusedValueKey {
     typealias Value = AppActions
 }

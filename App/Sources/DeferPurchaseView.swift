@@ -51,13 +51,14 @@ struct DeferPurchaseView: View {
             .sheetBackground()
             .navigationTitle("Aplazar una compra")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplazar") { Task { await save() } }.disabled(movementId == nil || isWorking)
                 }
             }
         }
         .frame(minWidth: 380, minHeight: 360)
+        .asksBeforeLeaving(movementId, months)
     }
 
     private func save() async {

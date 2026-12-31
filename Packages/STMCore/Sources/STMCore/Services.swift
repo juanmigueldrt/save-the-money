@@ -21,6 +21,9 @@ public enum AppError: Error, Equatable, LocalizedError, Sendable {
     /// Lo que se quería cambiar (un movimiento o cualquier otra fila con versión, ORC-142) ya no es lo que se leyó:
     /// otro dispositivo lo cambió o lo borró antes.
     case movementChanged
+    /// Ese movimiento no es de este pago: alguien lo dijo con «No es este movimiento» y el servidor no acepta volver a unirlos
+    /// (STM09, ORC-490). La app no lo enseña: aparta ese par y prueba con el siguiente movimiento.
+    case notThisMovement
     case unknown(String)
 
     public var errorDescription: String? {
@@ -41,6 +44,7 @@ public enum AppError: Error, Equatable, LocalizedError, Sendable {
         case .validation: localized("Algún dato no es válido. Revisa el formulario.")
         case .movementChanged:
             localized("Esto ha cambiado en otro dispositivo y se ha vuelto a cargar. Ciérralo, revísalo y repite el cambio si hace falta.")
+        case .notThisMovement: localized("Ese movimiento no es de este pago.")
         case .unknown: localized("Algo ha fallado. Inténtalo de nuevo.")
         }
     }
@@ -224,6 +228,8 @@ public struct TransferDraft: Hashable, Sendable {
     /// Lo que ve quien cambia o borra una pata cuando la otra no se puede cambiar con ella.
     public static let otherLegLocked = localized("No se puede cambiar la otra parte de la transferencia. Recarga e inténtalo de nuevo.")
     /// Lo que se avisa antes de borrar una pata: se borran las dos.
+    /// Lo mismo, sin «No se puede deshacer.»: la pregunta lo añade después de qué pagos vuelven a «Por pagar» (ORC-490).
+    public static let deletesBoth = localized("Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra.")
     public static let deleteWarning = localized("Se borran los dos movimientos, la salida de una cuenta y la entrada en la otra. No se puede deshacer.")
     /// Lo que se avisa al editar una pata.
     public static let editNote = localized("Es una transferencia: el importe y la fecha cambian también en el movimiento de la otra cuenta.")
@@ -305,6 +311,24 @@ public protocol RecurringService: Sendable {
     /// cargo con su versión nueva.
     func updateCharge(_ charge: RecurringCharge, status: ChargeStatus, transactionId: UUID?) async throws -> RecurringCharge
     func deleteCharge(_ chargeId: UUID) async throws
+
+    // Devolver a «por pagar» (ORC-490, docs/decisiones/pagos.md). Devuelven los cargos que han cambiado.
+
+    /// Devuelve a «por pagar» el cargo `chargeId`, visto pagado con `movement` (nulo: «Pagado, sin movimiento») en la versión
+    /// `seen` y con el origen `origin`. Si el origen es `created` borra el movimiento; si no, lo deja y queda rechazado para ese
+    /// cargo. `AppError.movementChanged` si algo de eso ya no es así.
+    func unpayCharge(_ chargeId: UUID, movement: UUID?, seen: String?, origin: MovementOrigin?) async throws -> [RecurringCharge]
+    /// «Deshacer» un pago recién marcado (`undo_recurring_charge`): lo mismo que `unpayCharge` con el cargo que tiene `movement`
+    /// y su origen. El cargo se busca por el movimiento, porque el pago puede haber cambiado de día. `seen` es la versión leída del
+    /// movimiento. Vacío si el movimiento ya no existe (también al repetir una llamada ya hecha); `AppError.movementChanged` si ha
+    /// cambiado o ningún cargo está pagado con él.
+    func undoCharge(movement: UUID, seen: String?) async throws -> [RecurringCharge]
+    /// El «Deshacer» de `unpayCharge` y del borrado de un movimiento: quita el rechazo y vuelve a pagar el cargo con `movement`,
+    /// con el mismo `origin`. Sin movimiento, `amount` es el importe que tenía el cargo.
+    func relinkCharge(_ chargeId: UUID, movement: UUID?, origin: MovementOrigin?, amount: Money?) async throws -> [RecurringCharge]
+    /// Los rechazos propios de ese movimiento: se leen antes de borrarlo para apuntarlos otra vez si se deshace.
+    func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection]
+    func addRejections(_ rejections: [ChargeRejection]) async throws
 }
 
 /// Metas de ahorro y de deudas, con sus aportaciones.
