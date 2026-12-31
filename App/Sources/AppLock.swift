@@ -231,9 +231,13 @@ enum AppLockCoverWindow {
     static var cover: NSWindow? { panel }
     private static var hidden: [NSWindow] = []
     private static var previousKey: NSWindow?
-    private static var observer: NSObjectProtocol?
+    private static var observers: [NSObjectProtocol] = []
+    /// Las que se veían al ocultar la app (⌘H). Oculta, ninguna se ve, pero estas vuelven al enseñarla.
+    private static var hiddenWithApp: [NSWindow] = []
+    private static var appObservers: [NSObjectProtocol] = []
 
     static func update(covered: Bool, isLocked: Bool, lock: AppLockModel) {
+        watchApp()
         if covered {
             if panel == nil {
                 previousKey = NSApp.keyWindow
@@ -245,17 +249,30 @@ enum AppLockCoverWindow {
                 window.center()
                 panel = window
                 // Una ventana que aparece después (la principal al arrancar, otra hoja) también se esconde.
-                observer = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
-                                                                  queue: .main) { _ in
+                observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
+                                                                        queue: .main) { _ in
                     MainActor.assumeIsolated { hideOthers() }
+                })
+                // Y la que pase a verse por otro camino: la que se saca del Dock, la que vuelve de ⌘H o la que macOS enseña al
+                // activar la app. Sin cola, en el acto, antes de que se dibuje.
+                for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification,
+                             NSApplication.didUnhideNotification, NSApplication.didBecomeActiveNotification] {
+                    observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+                        let window = note.object as? NSWindow
+                        MainActor.assumeIsolated {
+                            // Esconderla también cambia lo que se ve: solo cuenta la que pasa a verse.
+                            if let window, !window.occlusionState.contains(.visible) { return }
+                            hideOthers(focus: false)
+                        }
+                    })
                 }
             }
             hideOthers()
             // «¿Salir sin guardar?» que estaba a la vista se ha escondido con su ventana: sale otra vez, en esta.
             LeaveGuard.app.askAgain()
         } else if let window = panel {
-            observer.map(NotificationCenter.default.removeObserver)
-            observer = nil
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
             // El que salió en la ventana de bloqueo se quita antes que ella, sin contestarlo, y sale otra vez en el formulario.
             LeaveGuard.app.hideQuestion()
             window.orderOut(nil)
@@ -278,14 +295,42 @@ enum AppLockCoverWindow {
         update(covered: true, isLocked: true, lock: lock)
     }
 
-    private static func hideOthers() {
+    /// Una vez: apunta qué se veía al ocultar la app y, al volver a enseñarla, se bloquea antes de que se vea nada.
+    private static func watchApp() {
+        guard appObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        appObservers = [
+            center.addObserver(forName: NSApplication.willHideNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated { hiddenWithApp = NSApp.windows.filter(\.isVisible) }
+            },
+            center.addObserver(forName: NSApplication.willUnhideNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated {
+                    lockIfDue()
+                    hideOthers(focus: false)
+                }
+            },
+            center.addObserver(forName: NSApplication.didUnhideNotification, object: nil, queue: nil) { _ in
+                MainActor.assumeIsolated { hiddenWithApp = [] }
+            }
+        ]
+    }
+
+    /// Esconde lo que se ve de la app, menos la ventana de bloqueo. `focus`: además le da el teclado.
+    private static func hideOthers(focus: Bool = true) {
         guard let panel else { return }
-        // Las hojas se esconden y vuelven con su ventana.
-        for window in NSApp.windows where window !== panel && window.isVisible && window.sheetParent == nil {
+        for window in NSApp.windows where hides(window, panel) {
             window.orderOut(nil)
             if !hidden.contains(window) { hidden.append(window) }
         }
-        if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+        if focus, !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+    }
+
+    /// Una ventana de la app que se ve o, con la app oculta, que volverá a verse al enseñarla (esconderla ahora hace que no vuelva).
+    /// Solo las que pueden ser la principal: las hojas y las hijas (el cristal de un cuadro) se van y vuelven con la suya, y los
+    /// paneles (un cuadro, los del sistema) no se tocan, para que al desbloquear no vuelva uno ya acabado.
+    private static func hides(_ window: NSWindow, _ panel: NSWindow) -> Bool {
+        guard window !== panel, window.sheetParent == nil, window.parent == nil, window.canBecomeMain else { return false }
+        return window.isVisible || NSApp.isHidden && hiddenWithApp.contains(window)
     }
 }
 #endif
