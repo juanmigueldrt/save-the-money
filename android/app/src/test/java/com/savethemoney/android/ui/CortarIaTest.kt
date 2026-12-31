@@ -15,6 +15,7 @@ import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.TransporteServidor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -139,7 +140,7 @@ class CortarIaTest {
         }
     }
 
-    private fun conLasDos(prueba: suspend (Clave) -> Unit) = runBlocking {
+    private fun conLasDos(prueba: suspend CoroutineScope.(Clave) -> Unit) = runBlocking {
         for (c in Clave.entries) prueba(c)
     }
 
