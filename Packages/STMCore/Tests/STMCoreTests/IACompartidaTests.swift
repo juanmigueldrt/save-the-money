@@ -1,0 +1,358 @@
+import XCTest
+@testable import STMCore
+
+/// La función `ia-importar` de mentira: contesta lo que se le diga, por orden, y apunta lo que recibe.
+private actor ServidorIA: SharedAIService {
+    enum Turno { case ok([Int]), error(String, String = "", http: Int = 400), http(Int, String), lanza(any Error) }
+
+    private var turnos: [Turno]
+    private(set) var cuerpos: [Data] = []
+    private(set) var renovaciones = 0
+    var falloAlRenovar: AppError?
+
+    init(_ turnos: [Turno], falloAlRenovar: AppError? = nil) {
+        self.turnos = turnos
+        self.falloAlRenovar = falloAlRenovar
+    }
+
+    /// Las filas de cada llamada, en orden.
+    var tandas: [[Int]] {
+        cuerpos.map { cuerpo in
+            let raiz = try? JSONSerialization.jsonObject(with: cuerpo) as? [String: Any]
+            return (raiz?["filas"] as? [[String: Any]])?.compactMap { $0["fila"] as? Int } ?? []
+        }
+    }
+
+    func sendSharedAIBatch(_ body: Data) async throws -> AIHTTPReply {
+        cuerpos.append(body)
+        switch turnos.isEmpty ? .ok([]) : turnos.removeFirst() {
+        case .ok(let filas):
+            let lista = filas.map { #"{"fila":\#($0),"tipo":"suscripcion","seguridad":"alta"}"# }.joined(separator: ",")
+            return AIHTTPReply(status: 200, body: Data(#"{"entendida":true,"filas":[\#(lista)],"descartadas":0,"queda_centimos":1120}"#.utf8))
+        case .error(let codigo, let datos, let http):
+            return AIHTTPReply(status: http, body: Data(#"{"error":{"codigo":"\#(codigo)"\#(datos)}}"#.utf8))
+        case .http(let estado, let cuerpo): return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
+        case .lanza(let error): throw error
+        }
+    }
+
+    func renewSession() async throws {
+        renovaciones += 1
+        if let falloAlRenovar { throw falloAlRenovar }
+    }
+
+    func sharedAIStatus() async throws -> SharedAIStatus { .unauthorized }
+    func sharedAIPanel() async throws -> SharedAIPanel { throw AppError.network }
+    func grantSharedAI(to username: String, limitCents: Int) async throws -> SharedAIGrant { throw AppError.network }
+    func setSharedAILimit(_ person: UUID, limitCents: Int) async throws {}
+    func revokeSharedAI(_ person: UUID) async throws {}
+    func setSharedAIActive(_ active: Bool) async throws -> Bool { active }
+}
+
+private actor Esperas {
+    private(set) var segundos: [Int] = []
+    func apunta(_ s: Int) { segundos.append(s) }
+}
+
+/// La IA con la clave compartida (ORC-550), contra docs/ia-en-el-servidor.md. Datos inventados.
+final class IACompartidaTests: XCTestCase {
+    private func filas(_ n: Int) -> [CSVImportRow] {
+        (1...n).map { fila($0, "COMERCIO INVENTADO") }
+    }
+
+    private func fila(_ linea: Int, _ concepto: String, _ importe: Int = -1299) -> CSVImportRow {
+        CSVImportRow(line: linea, draft: MovementDraft(accountId: UUID(), bookedOn: CalendarDay(iso: "2026-10-17")!,
+                                                       amount: Money(minor: importe), description: concepto), issue: nil)
+    }
+
+    private func pide(_ servidor: ServidorIA, _ filas: [CSVImportRow], de tanda: Int = 2, esperas: Esperas = Esperas()) async -> AIOutcome {
+        await SharedAIClient(service: servidor, sleep: { await esperas.apunta($0) })
+            .ask(request: "Marca mis suscripciones", rows: filas, currency: "EUR", maxRows: tanda)
+    }
+
+    // MARK: Lo que se manda
+
+    func testElCuerpoLlevaSoloLasClavesDelContratoConLosNumerosTapados() throws {
+        let cuerpo = SharedAIRequest.body(request: "  Busca la 4111 1111 1111 1111  ", rows: [fila(3, "PAGO 4111 1111 1111 1111 \"X\""), CSVImportRow(line: 4, draft: nil, issue: .invalidAmount)], currency: "EUR")
+        let raiz = try XCTUnwrap(JSONSerialization.jsonObject(with: cuerpo) as? [String: Any])
+        XCTAssertEqual(Set(raiz.keys), ["peticion", "moneda", "filas"])
+        XCTAssertEqual(raiz["peticion"] as? String, "Busca la [tarjeta]")
+        let filas = try XCTUnwrap(raiz["filas"] as? [[String: Any]])
+        XCTAssertEqual(filas.count, 1)
+        XCTAssertEqual(Set(filas[0].keys), ["fila", "fecha", "concepto", "importe"])
+        XCTAssertEqual(filas[0]["concepto"] as? String, "PAGO [tarjeta] \"X\"")
+        XCTAssertEqual(filas[0]["fecha"] as? String, "2026-10-17")
+        XCTAssertTrue(String(decoding: cuerpo, as: UTF8.self).contains(#""importe":-1299"#), "céntimos enteros")
+    }
+
+    func testUnConceptoOUnaPeticionLarguisimosSeCortanALoQueAdmiteElServidor() throws {
+        let cuerpo = SharedAIRequest.body(request: String(repeating: "á", count: 3000), rows: [fila(1, String(repeating: "ñ", count: 900))], currency: "EUR")
+        let raiz = try XCTUnwrap(JSONSerialization.jsonObject(with: cuerpo) as? [String: Any])
+        XCTAssertEqual((raiz["peticion"] as? String)?.unicodeScalars.count, 500)
+        XCTAssertEqual(((raiz["filas"] as? [[String: Any]])?[0]["concepto"] as? String)?.unicodeScalars.count, 300)
+    }
+
+    // MARK: Errores
+
+    func testCadaCodigoDelContratoSeReconoceSeaCualSeaElEstadoHTTP() async {
+        let limite = #","tope_centimos":2000,"queda_centimos":3,"coste_maximo_centimos":9,"mes":"2026-12","renueva":"2027-01-01T00:00:00Z""#
+        let mes = SharedAIPeriod(month: "2026-12", renews: "2027-01-01T00:00:00Z")
+        let casos: [(String, String, SharedAIFailure)] = [
+            ("sin_autorizar", "", .notAuthorized), ("ia_desactivada", "", .turnedOff),
+            ("limite_persona", limite, .personLimit(limitCents: 2000, leftCents: 3, period: mes)), ("limite_total", limite, .totalLimit(period: mes)),
+            ("demasiado_grande", "", .tooBig), ("peticion_no_valida", "", .invalidRequest), ("ia_no_disponible", "", .unavailable),
+            ("ia_rechaza", "", .refused), ("respuesta_ilegible", "", .unreadable), ("uno_nuevo", "", .unavailable)
+        ]
+        for (codigo, datos, esperado) in casos {
+            for http in [200, 401, 500] {
+                let salida = await pide(ServidorIA([.error(codigo, datos, http: http)]), filas(1))
+                XCTAssertEqual(salida.problem, .shared(esperado), "\(codigo) \(http)")
+                XCTAssertNil(salida.answer)
+                XCTAssertEqual(salida.unseen, [1])
+            }
+        }
+    }
+
+    func testUnaRespuestaIncomprensibleNoRompeNada() async {
+        for (estado, cuerpo, esperado) in [(200, "<html>", SharedAIFailure.unreadable), (200, "", .unreadable), (200, #"{"entendida":1,"filas":3}"#, .unreadable),
+                                           (502, "<html>", .unavailable), (504, "", .unavailable), (401, #"{"msg":"Invalid JWT"}"#, .unavailable),
+                                           (400, #"{"error":"texto"}"#, .unavailable), (400, #"{"error":{"codigo":7}}"#, .unavailable), (400, #"{"error":null}"#, .unavailable)] {
+            let salida = await pide(ServidorIA([.http(estado, cuerpo)]), filas(1))
+            XCTAssertEqual(salida.problem, .shared(esperado), "\(estado) \(cuerpo)")
+        }
+    }
+
+    // MARK: A mitad de un archivo
+
+    func testLosErroresQueParanDejanLoMiradoYNoLanzanMasTandas() async {
+        for codigo in ["sin_autorizar", "ia_desactivada", "limite_persona", "limite_total", "ia_no_disponible", "peticion_no_valida", "uno_nuevo"] {
+            let servidor = ServidorIA([.ok([1]), .error(codigo)])
+            let salida = await pide(servidor, filas(6))
+            XCTAssertEqual(salida.answer?.picks.map(\.line), [1], codigo)
+            XCTAssertEqual(salida.unseen, [3, 4, 5, 6], codigo)
+            let tandas = await servidor.tandas
+            XCTAssertEqual(tandas, [[1, 2], [3, 4]], codigo)
+        }
+    }
+
+    func testSiLaIARechazaONoSeLeeSeSigueConLasDemas() async {
+        for codigo in ["ia_rechaza", "respuesta_ilegible"] {
+            let salida = await pide(ServidorIA([.ok([1]), .error(codigo), .ok([5])]), filas(6))
+            XCTAssertEqual(salida.answer?.picks.map(\.line), [1, 5], codigo)
+            XCTAssertEqual(salida.unseen, [3, 4], codigo)
+        }
+    }
+
+    func testUnaTandaDemasiadoGrandeSeParteEnDos() async {
+        let servidor = ServidorIA([.error("demasiado_grande", http: 413), .ok([1]), .ok([3])])
+        let salida = await pide(servidor, filas(4), de: 4)
+        let tandas = await servidor.tandas
+        XCTAssertEqual(tandas, [[1, 2, 3, 4], [1, 2], [3, 4]])
+        XCTAssertEqual(salida, AIOutcome(answer: salida.answer, problem: nil, unseen: []))
+        XCTAssertEqual(salida.answer?.picks.map(\.line), [1, 3])
+    }
+
+    func testDemasiadasSeguidasEsperaLoQueDiceElServidorYRepiteLaMismaTanda() async {
+        let turnos: [ServidorIA.Turno] = (0..<10).map { .ok([$0 * 2 + 1]) } + [.error("demasiadas_seguidas", #","reintentar_en":37"#, http: 429), .ok([21])]
+        let servidor = ServidorIA(turnos), esperas = Esperas()
+        let salida = await pide(servidor, filas(24), esperas: esperas)
+        let segundos = await esperas.segundos, tandas = await servidor.tandas
+        XCTAssertEqual(segundos, [37])
+        XCTAssertEqual(tandas.count, 13)
+        XCTAssertEqual(tandas[10], tandas[11])
+        XCTAssertNil(salida.problem)
+        XCTAssertEqual(salida.unseen, [])
+        XCTAssertEqual(salida.answer?.picks.count, 11)
+    }
+
+    func testCancelarDuranteLaEsperaDejaLoMirado() async {
+        let servidor = ServidorIA([.ok([1]), .error("demasiadas_seguidas", #","reintentar_en":600"#)])
+        let filas = filas(6)
+        let (espera, avisa) = AsyncStream.makeStream(of: Void.self)
+        let tarea = Task {
+            await SharedAIClient(service: servidor, sleep: { segundos in
+                avisa.yield()
+                try await Task.sleep(for: .seconds(segundos))
+            }).ask(request: "x", rows: filas, currency: "EUR", maxRows: 2)
+        }
+        for await _ in espera { break }
+        tarea.cancel()
+        let salida = await tarea.value
+        XCTAssertTrue(salida.wasCancelled)
+        XCTAssertEqual(salida.answer?.picks.map(\.line), [1])
+        XCTAssertEqual(salida.unseen, [3, 4, 5, 6])
+    }
+
+    // MARK: No pagar dos veces
+
+    func testAlRenovarLaSesionSoloSeRepiteLaTandaRechazada() async {
+        let servidor = ServidorIA([.ok([1]), .error("sin_sesion", http: 401), .ok([3]), .ok([5])])
+        let salida = await pide(servidor, filas(6))
+        let tandas = await servidor.tandas, renovaciones = await servidor.renovaciones
+        XCTAssertEqual(tandas, [[1, 2], [3, 4], [3, 4], [5, 6]])
+        XCTAssertEqual(renovaciones, 1)
+        XCTAssertNil(salida.problem)
+    }
+
+    func testSiTrasRenovarSigueSinSesionPara() async {
+        let servidor = ServidorIA([.error("sin_sesion"), .error("sin_sesion"), .ok([1])])
+        let salida = await pide(servidor, filas(4))
+        let tandas = await servidor.tandas
+        XCTAssertEqual(tandas.count, 2)
+        XCTAssertEqual(salida.problem, .shared(.noSession))
+
+        let caducada = ServidorIA([.error("sin_sesion")], falloAlRenovar: .notSignedIn)
+        let otra = await pide(caducada, filas(4)), llamadas = await caducada.tandas
+        XCTAssertEqual(llamadas.count, 1)
+        XCTAssertEqual(otra.problem, .shared(.noSession))
+    }
+
+    func testTrasUnCorteNoSeRepiteLaTanda() async {
+        for (error, esperado) in [(AppError.network as any Error, AIProblem.offline), (AppError.unknown("tiempo"), .shared(.unavailable)),
+                                  (URLError(.badServerResponse), .shared(.unavailable))] {
+            let servidor = ServidorIA([.ok([1]), .lanza(error), .ok([3])])
+            let salida = await pide(servidor, filas(6))
+            let tandas = await servidor.tandas
+            XCTAssertEqual(tandas, [[1, 2], [3, 4]])
+            XCTAssertEqual(salida.problem, esperado)
+            XCTAssertEqual(salida.unseen, [3, 4, 5, 6])
+        }
+    }
+
+    // MARK: Lo que se lee del servidor
+
+    private func lee<T: Decodable>(_ json: String, _ tipo: T.Type = T.self) throws -> T { try JSONDecoder().decode(T.self, from: Data(json.utf8)) }
+
+    func testSinAccesoNoEsLoMismoQueNoPoderLeerlo() throws {
+        XCTAssertEqual(try lee(#"{"autorizada":false}"#, SharedAIStatus.self), .unauthorized)
+        XCTAssertThrowsError(try lee("{}", SharedAIStatus.self))
+        XCTAssertThrowsError(try lee(#"{"autorizada":true}"#, SharedAIStatus.self))
+    }
+
+    func testElEstadoSeLeeEnCentimosEnterosYLosCamposDeMasNoEstorban() throws {
+        let estado: SharedAIStatus = try lee(#"""
+        {"autorizada":true,"activa":true,"es_dueno":false,"tope_centimos":2000,"gastado_centimos":880,"queda_centimos":1120,
+         "limita":"persona","mes":"2026-12","renueva":"2027-01-01T00:00:00Z","nuevo":{"x":1}}
+        """#)
+        XCTAssertEqual(estado, SharedAIStatus(isAuthorized: true, isActive: true, limitCents: 2000, spentCents: 880, leftCents: 1120,
+                                              period: SharedAIPeriod(month: 12, renews: Date(timeIntervalSince1970: 1_798_761_600))))
+        XCTAssertThrowsError(try lee(#"{"autorizada":true,"activa":true,"gastado_centimos":8.5,"queda_centimos":1}"#, SharedAIStatus.self))
+    }
+
+    func testElMesYLaRenovacionSalenDelServidor() throws {
+        let periodo = SharedAIPeriod(month: "2026-12", renews: "2027-01-01T00:00:00Z")
+        XCTAssertEqual(periodo.month, 12)
+        XCTAssertEqual(periodo.nextMonth, 1)
+        XCTAssertEqual(periodo.renewalDay(in: TimeZone(identifier: "Europe/Madrid")!), CalendarDay(iso: "2027-01-01"))
+        XCTAssertEqual(periodo.renewalDay(in: TimeZone(identifier: "Asia/Tokyo")!), CalendarDay(iso: "2027-01-01"))
+        // El contrato lo pide así: el mismo instante, en la hora local, sin corregirlo.
+        XCTAssertEqual(periodo.renewalDay(in: TimeZone(identifier: "America/Lima")!), CalendarDay(iso: "2026-12-31"))
+        XCTAssertEqual(SharedAIPeriod(month: "2026-13", renews: "mañana"), SharedAIPeriod())
+    }
+
+    func testElPanelSeLeeConNombreSinElYConCamposDeMas() throws {
+        let panel: SharedAIPanel = try lee(#"""
+        {"activa":true,"clave_rechazada":false,"tope_total_centimos":10000,"gastado_total_centimos":3140,"queda_total_centimos":6860,
+         "mes":"2026-12","renueva":"2027-01-01T00:00:00Z","otro":1,"personas":[
+          {"id":"00000000-0000-0000-0000-000000000001","usuario":"marta","nombre":null,"es_dueno":true,"tope_centimos":null,"gastado_centimos":1260,"en_su_limite":false},
+          {"id":"00000000-0000-0000-0000-000000000002","usuario":"ivan","nombre":"Iván","es_dueno":false,"tope_centimos":2000,"gastado_centimos":880,"en_su_limite":false,"mas":[]},
+          {"id":"00000000-0000-0000-0000-000000000003","usuario":"nora","es_dueno":false,"tope_centimos":1000,"gastado_centimos":1000,"en_su_limite":true}]}
+        """#)
+        XCTAssertEqual(panel.people.map(\.displayName), ["marta", "Iván", "nora"])
+        XCTAssertEqual(panel.people.map(\.limitCents), [nil, 2000, 1000])
+    }
+
+    func testElLimiteDeUnaPersonaVaDe1A100Dolares() {
+        XCTAssertEqual(SharedAILimit.cents("20"), 2000)
+        XCTAssertEqual(SharedAILimit.cents(" 1 "), 100)
+        XCTAssertEqual(SharedAILimit.cents("12,50"), 1250)
+        XCTAssertEqual(SharedAILimit.cents("100"), 10_000)
+        for malo in ["", "0", "0,99", "100,01", "-5", "veinte"] { XCTAssertNil(SharedAILimit.cents(malo), malo) }
+    }
+
+    func testLaDescripcionDeUnaRespuestaNoLlevaElCuerpo() {
+        let respuesta = AIHTTPReply(status: 502, body: Data("FARMACIA INVENTADA".utf8))
+        var volcado = ""
+        dump(respuesta, to: &volcado)
+        for texto in ["\(respuesta)", String(reflecting: respuesta), volcado] {
+            XCTAssertFalse(texto.contains("FARMACIA") || texto.contains("18 bytes"), texto)
+        }
+    }
+
+    func testEnModoDemoNoSeLlamaANadie() async throws {
+        let demo = InMemoryBackend()
+        let estado = try await demo.sharedAIStatus()
+        XCTAssertFalse(estado.isAuthorized)
+        let salida = await SharedAIClient(service: demo).ask(request: "x", rows: filas(1), currency: "EUR")
+        XCTAssertEqual(salida.problem, .offline)
+        let clave = try await OwnAIClient(transport: NoAITransport()).check("clave-inventada")
+        XCTAssertEqual(clave, .unknown(.offline))
+    }
+}
+
+/// Anthropic de mentira.
+private actor Anthropic: AITransport {
+    private var turnos: [(Int, String)]
+    private(set) var llamadas: [(clave: String, cuerpo: Data)] = []
+    init(_ turnos: [(Int, String)]) { self.turnos = turnos }
+
+    func send(key: String, body: Data) async throws -> AIHTTPReply {
+        llamadas.append((key, body))
+        guard !turnos.isEmpty else { throw URLError(.notConnectedToInternet) }
+        let (estado, cuerpo) = turnos.removeFirst()
+        return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
+    }
+
+    static func bien(_ fila: Int) -> (Int, String) {
+        (200, #"{"stop_reason":"end_turn","content":[{"type":"text","text":"{\"entendida\":true,\"filas\":[{\"fila\":\#(fila),\"tipo\":\"impuesto\",\"seguridad\":\"alta\"}]}"}]}"#)
+    }
+}
+
+/// La clave de la persona (ORC-518): lo mismo que `ClienteIaTest.kt`.
+final class IAConClavePropiaTests: XCTestCase {
+    private func filas(_ n: Int) -> [CSVImportRow] {
+        (1...n).map { CSVImportRow(line: $0, draft: MovementDraft(accountId: UUID(), bookedOn: CalendarDay(iso: "2026-10-17")!, amount: Money(minor: -100),
+                                                                  description: "COMERCIO INVENTADO"), issue: nil) }
+    }
+
+    func testComprobarUnaClave() async throws {
+        let tope = #"{"error":{"details":{"error_code":"enforced_spend_limit_reached"}}}"#
+        for (estado, cuerpo, esperado) in [(200, "{}", AIKeyCheck.good), (400, "{}", .good), (401, "", .bad), (403, "", .bad), (402, "", .noCredit),
+                                           (429, tope, .spendCap), (529, "", .unknown(.own(.busy(retryAfter: nil))))] {
+            let anthropic = Anthropic([(estado, cuerpo)])
+            let resultado = try await OwnAIClient(transport: anthropic).check("clave-inventada")
+            XCTAssertEqual(resultado, esperado, "\(estado)")
+            let cuerpo = await String(decoding: anthropic.llamadas[0].cuerpo, as: UTF8.self)
+            XCTAssertTrue(cuerpo.contains(#""max_tokens":1"#))
+            XCTAssertFalse(cuerpo.contains("clave-inventada"), "la clave solo va en su cabecera")
+        }
+    }
+
+    func testUnaClaveQueNoCabeEnLaCabeceraNoSaleALaRed() async throws {
+        let anthropic = Anthropic([])
+        for clave in ["", "con espacio", "“tipográfica”", "salto\nen medio", "ñ"] {
+            let resultado = try await OwnAIClient(transport: anthropic).check(clave)
+            XCTAssertEqual(resultado, .bad)
+        }
+        let llamadas = await anthropic.llamadas.count
+        XCTAssertEqual(llamadas, 0)
+    }
+
+    func testConLaClaveMalaSinSaldoSinRedOConUn429Para() async {
+        for estado in [401, 402, 429, 0] {
+            let anthropic = Anthropic([Anthropic.bien(1)] + (estado == 0 ? [] : [(estado, "{}")]))
+            let salida = await OwnAIClient(transport: anthropic).ask(key: "k", request: "x", rows: filas(6), currency: "EUR", maxRows: 2)
+            let llamadas = await anthropic.llamadas.count
+            XCTAssertEqual(llamadas, 2, "\(estado)")
+            XCTAssertEqual(salida.unseen, [3, 4, 5, 6])
+            XCTAssertEqual(salida.answer?.picks.count, 1)
+        }
+    }
+
+    func testConUnFalloSueltoSigueConLasDemas() async {
+        let anthropic = Anthropic([Anthropic.bien(1), (529, ""), Anthropic.bien(5)])
+        let salida = await OwnAIClient(transport: anthropic).ask(key: "k", request: "x", rows: filas(6), currency: "EUR", maxRows: 2)
+        XCTAssertEqual(salida.answer?.picks.map(\.line), [1, 5])
+        XCTAssertEqual(salida.unseen, [3, 4])
+    }
+}
