@@ -87,11 +87,21 @@ final class AppLockModel {
 
     /// Hace `action` ya, o al desbloquear si la app está bloqueada o va a bloquearse al volver.
     func whenUnlocked(now: Date = .now, _ action: @escaping () -> Void) {
-        if isLocked || AppLock.shouldLock(enabled: isEnabled(), backgroundedAt: backgroundedAt, now: now) {
+        if locks(now: now) {
             pending.append(action)
         } else {
             action()
         }
+    }
+
+    /// Bloqueada, o se bloqueará al volver a la app.
+    func locks(now: Date = .now) -> Bool {
+        isLocked || AppLock.shouldLock(enabled: isEnabled(), backgroundedAt: backgroundedAt, now: now)
+    }
+
+    /// Se bloquea ya lo que se iba a bloquear al volver. Al volver pide desbloquear, como siempre.
+    func lockNow(now: Date = .now) {
+        if locks(now: now) { isLocked = true }
     }
 
     func unlock() async {
@@ -241,18 +251,31 @@ enum AppLockCoverWindow {
                 }
             }
             hideOthers()
+            // «¿Salir sin guardar?» que estaba a la vista se ha escondido con su ventana: sale otra vez, en esta.
+            LeaveGuard.app.askAgain()
         } else if let window = panel {
             observer.map(NotificationCenter.default.removeObserver)
             observer = nil
+            // El que salió en la ventana de bloqueo se quita antes que ella, sin contestarlo, y sale otra vez en el formulario.
+            LeaveGuard.app.hideQuestion()
             window.orderOut(nil)
             panel = nil
             hidden.forEach { $0.orderFront(nil) }
-            (previousKey ?? hidden.first)?.makeKeyAndOrderFront(nil)
+            // Una hoja que ya se acabó (un cuadro de antes) no vuelve: suelta, se vería y no contestaría.
+            let key = previousKey.flatMap { hidden.contains($0) || $0.sheetParent != nil ? $0 : nil }
+            (key ?? hidden.first)?.makeKeyAndOrderFront(nil)
             hidden.removeAll()
             previousKey = nil
-            // «¿Salir sin guardar?» que salió en la ventana de bloqueo se ha ido con ella: sale otra vez, en el formulario.
             LeaveGuard.app.askAgain()
         }
+    }
+
+    /// Más de un minuto fuera: se bloquea ya, sin esperar a que la app se active (lo que pregunte sale tapado).
+    static func lockIfDue() {
+        let lock = AppLockModel.shared
+        guard panel == nil, lock.locks() else { return }
+        lock.lockNow()
+        update(covered: true, isLocked: true, lock: lock)
     }
 
     private static func hideOthers() {

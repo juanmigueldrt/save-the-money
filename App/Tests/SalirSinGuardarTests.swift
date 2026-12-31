@@ -466,7 +466,7 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertFalse(withForm.isVisible, "«Salir» tampoco enseña el formulario")
     }
 
-    /// Las combinaciones de la tabla (`docs/salir-sin-guardar-mac.md`) que se pueden recorrer sin la pantalla: cada forma del
+    /// Las combinaciones de la tabla (la del informe de ORC-466) que se pueden recorrer sin la pantalla: cada forma del
     /// formulario (una hoja, dos hojas, dos ventanas) pasa por la misma serie de ⌘Q, bloquear, contestar y desbloquear. En cada
     /// paso: bloqueada no se ve el formulario (a), lo escrito sigue (b), hay como mucho un cuadro y es uno que contesta (c), y ⌘Q
     /// siempre saca el cuadro (d).

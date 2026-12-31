@@ -146,6 +146,13 @@ final class LeaveGuard {
         question?.id = UUID()
     }
 
+    #if os(macOS)
+    /// Quita el cuadro a la vista sin contestarlo: la pregunta sigue, y `askAgain` lo vuelve a sacar.
+    func hideQuestion() {
+        TopLeaveAlert.hideShown()
+    }
+    #endif
+
     /// «Seguir aquí».
     func stay() {
         let stay = question?.stay
@@ -319,19 +326,24 @@ private enum TopLeaveAlert {
     private static var shown: Shown?
 
     static func show(for form: FormChanges, _ guardian: LeaveGuard) {
-        // Uno que se escondió con su ventana (al bloquearse la app, o al irse la pantalla de bloqueo) no cuenta: sale otro.
-        if let current = shown, current.form === form, current.alert.window.isVisible { return }
-        hide(for: shown?.form)
+        // Más de un minuto fuera: se bloquea ya, antes de traer nada delante, y no al activarse.
+        AppLockCoverWindow.lockIfDue()
         // Con la app detrás (salir desde el Dock) el cuadro no se vería.
         if !NSApp.isActive { NSApp.activate() }
+        let cover = AppLockCoverWindow.cover
+        // Uno que se escondió con su ventana (al bloquearse la app, o al irse la pantalla de bloqueo) no cuenta: sale otro.
+        if let current = shown, current.form === form, current.alert.window.isVisible {
+            if cover == nil { root(of: current.alert.window).orderFront(nil) }
+            return
+        }
+        hide(for: shown?.form)
         var window: NSWindow
-        if let cover = AppLockCoverWindow.cover {
-            // Bloqueada o tapada: el cuadro sale en la pantalla de bloqueo, y el formulario no se enseña ni un instante.
+        if let cover {
+            // Bloqueada: el cuadro sale en la pantalla de bloqueo, y el formulario no se enseña ni un instante.
             window = cover
         } else {
             guard let found = form.window ?? NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
-            window = found
-            while let parent = window.sheetParent { window = parent }
+            window = root(of: found)
             // Con otra ventana delante, o en el Dock, el cuadro no se vería.
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.orderFront(nil)
@@ -363,6 +375,16 @@ private enum TopLeaveAlert {
         guard let form, let current = shown, current.form === form else { return }
         finish()
         current.alert.window.sheetParent?.endSheet(current.alert.window)
+        // Acabado, ya no contesta: que nada lo vuelva a traer a la vista (el desbloqueo trae la ventana que tenía el teclado).
+        current.alert.window.orderOut(nil)
+    }
+
+    static func hideShown() { hide(for: shown?.form) }
+
+    private static func root(of window: NSWindow) -> NSWindow {
+        var window = window
+        while let parent = window.sheetParent { window = parent }
+        return window
     }
 
     private static func finish() {
