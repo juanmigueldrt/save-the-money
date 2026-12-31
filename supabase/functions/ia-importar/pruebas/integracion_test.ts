@@ -52,26 +52,28 @@ Deno.test({
     await sql(`update private.ia_ajustes set activa = true, peticiones_por_minuto = 600;
                insert into private.ia_autorizadas (user_id, tope_mes_nd) values ('${ana.id}', 1000000000);`);
 
-    let respuestaIa = new Response(
-      JSON.stringify({
-        id: "msg_prueba",
-        type: "message",
-        role: "assistant",
-        model: "claude-haiku-5-5",
-        stop_reason: "end_turn",
-        content: [{
-          type: "text",
-          text: '{"entendida":true,"filas":[{"fila":1,"tipo":"suscripcion","seguridad":"alta"}]}',
-        }],
-        usage: { input_tokens: 812, output_tokens: 40 },
-      }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
+    // Cada llamada, una respuesta nueva (una copia con clone() la lee el SDK como texto, no como JSON).
+    let respuestaIa = () =>
+      new Response(
+        JSON.stringify({
+          id: "msg_prueba",
+          type: "message",
+          role: "assistant",
+          model: "claude-haiku-5-5",
+          stop_reason: "end_turn",
+          content: [{
+            type: "text",
+            text: '{"entendida":true,"filas":[{"fila":1,"tipo":"suscripcion","seguridad":"alta"}]}',
+          }],
+          usage: { input_tokens: 812, output_tokens: 40 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
     let llamadas = 0;
     const codigos: string[] = [];
     const fetchFalso = (() => {
       llamadas++;
-      return Promise.resolve(respuestaIa.clone());
+      return Promise.resolve(respuestaIa());
     }) as typeof fetch;
     const manejador = creaManejador({
       sesion: sesionConSupabase(url, anon),
@@ -117,13 +119,11 @@ Deno.test({
       assertEquals((await rf.json()).error.codigo, "sin_sesion");
 
       // Anthropic rechaza la clave: no cuenta y el dueño lo ve.
-      respuestaIa = new Response(
-        JSON.stringify({ type: "error", error: { type: "authentication_error", message: "x" } }),
-        {
+      respuestaIa = () =>
+        new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "x" } }), {
           status: 401,
           headers: { "content-type": "application/json" },
-        },
-      );
+        });
       const rk = await pide(ana.token);
       assertEquals((await rk.json()).error.codigo, "ia_no_disponible");
       assertEquals(await sql("select clave_rechazada_en is not null from private.ia_ajustes"), "t");
