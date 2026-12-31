@@ -1,12 +1,12 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes.
+Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes. De la clave compartida está hecho el servidor; las pantallas, pendientes en las tres.
 
-Cada persona pone su propia clave de la API de Anthropic. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
+Cada persona pone su propia clave de la API de Anthropic, o usa la del dueño si él la ha autorizado. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
 ## Decisiones
 
-- **La clave** se guarda cifrada en cada dispositivo y se borra al quitarla, al cerrar sesión y al borrar la cuenta. Nunca sale en registros, informes de error, exportaciones, copias ni capturas.
+- **La clave propia** se guarda cifrada en cada dispositivo y se borra al quitarla, al cerrar sesión y al borrar la cuenta. Nunca sale en registros, informes de error, exportaciones, copias ni capturas.
 - **Qué se envía:** la fecha, el concepto y el importe de las filas del archivo, y la petición de la persona, todo con los números de cuenta y de tarjeta tapados. Nada más: ni categorías, ni saldos, ni cuentas, ni los pagos que ya hay.
 - **Qué devuelve la IA:** solo filas, tipo (suscripción, recurrente o impuesto) y seguridad (alta o baja). Todo lo demás lo calcula el dispositivo, y lo que vuelve se comprueba: una fila que no se envió, repetida, un ingreso, o un tipo o una seguridad desconocidos se tiran.
 - **Impuesto:** es un pago recurrente (`essential`) con la categoría «Impuestos». Si es de una sola vez, solo lleva la categoría. No hace falta ninguna migración.
@@ -94,11 +94,24 @@ Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una
 
 Fuentes: [errores](https://platform.claude.com/docs/en/api/errors) y [salida estructurada](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), leídas el 2026-12-26. Sin una clave real no se ha comprobado qué devuelve una cuenta sin saldo.
 
+## Clave compartida en el servidor (ORC-550)
+
+Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispositivo. Decidido por el dueño el 2026-12-31, con las pantallas y los textos aprobados ese día:
+
+- **Dónde:** en Supabase, en la Edge Function `ia-importar`. La clave es un secreto de la función; las apps nunca la ven. Contrato, errores y puesta en marcha: [ia-en-el-servidor.md](../ia-en-el-servidor.md).
+- **Quién:** sólo las cuentas que autoriza el dueño, desde su panel en la app. El dueño se fija una vez desde el editor SQL de Supabase, con su usuario, para que no se escriba en el repositorio. Su cuenta no tiene límite propio.
+- **Cuánto:** 100 $ al mes como máximo entre todos, y 20 $ por persona salvo que el dueño ponga otro (de 1 a 100 $). Además, un tope de 100 $ en el espacio de trabajo de Anthropic de esa clave, por si falla el nuestro.
+- **Qué se envía:** lo mismo que con la propia clave, con el mismo modelo, instrucciones y esquema. El servidor vuelve a tapar los números. Se guarda quién, cuándo, tokens y coste, nunca el contenido.
+- **El mes** se cuenta en UTC, como la facturación de Anthropic.
+- **La propia clave** sigue funcionando igual, llamando directamente a Anthropic. La app no cambia sola de una a otra.
+
 ## Diferencias con el diseño en Android
 
 - **TalkBack al llegar la propuesta.** El diseño dice que el foco va a «N pagos en M filas». En Android se anuncia ese título (región viva), pero el foco no se mueve. Llevar el foco con `FocusRequester` no lo movía para TalkBack, y además dejaba de anunciarse. Lo aceptó el coordinador el 2026-12-26.
 
 ## Pendiente
+
+- La clave compartida en las tres apps: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md).
 
 - iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
