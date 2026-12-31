@@ -135,7 +135,7 @@ try:
           sum(1 for _, b in respuestas if isinstance(b, dict) and "id" in b))
     check("las otras 23 dicen limite_total", 23,
           sum(1 for _, b in respuestas if isinstance(b, dict) and b.get("error") == "limite_total"))
-    check("el total del mes no pasa del límite", "true",
+    check("el total del mes no pasa del límite", "t",
           sql("select private.ia_gastado(private.ia_mes(now()), null) <= tope_total_mes_nd from private.ia_ajustes"))
 
     # 3. Desde la app no se reserva ni se ven las tablas.
