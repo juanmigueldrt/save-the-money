@@ -52,15 +52,17 @@ jobs:
     needs: revisar
     runs-on: ubuntu-latest
     environment: produccion
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    # El token y la contraseña los ve sólo el paso que los usa, no checkout ni setup-cli: el token
+    # en los pasos de la CLI, y la contraseña sólo en los que se conectan a la base de datos.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.0.0
       - run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       # Sólo lectura, antes de tocar nada. El repositorio es público: aquí sólo salen fechas de
       # copias y nombres de migraciones, nunca filas. Cómo comprobar la copia y cómo volver atrás:
       # docs/operaciones/copias-y-vuelta-atras.md
@@ -69,6 +71,8 @@ jobs:
       # automáticas y todavía no se sabe qué responde ahí la CLI, y un fallo aquí dejaría el
       # proyecto sin poder recibir migraciones. Quien aprueba comprueba la copia a mano.
       - name: Copias de seguridad disponibles (sólo lectura)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if supabase backups list > copias.txt 2>&1; then
             { echo '### Copias de seguridad del proyecto'; echo '```'; cat copias.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -79,6 +83,9 @@ jobs:
           cat copias.txt
       # Si no se puede leer, el job falla y no se aplica nada.
       - name: Migraciones pendientes (sólo lectura)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           if ! supabase migration list --remote > migraciones.txt 2>&1; then cat migraciones.txt; exit 1; fi
           test -s migraciones.txt
@@ -87,11 +94,17 @@ jobs:
       # Desde la CLI 3.x, db push va contra la base local salvo --remote, y pide
       # confirmación salvo --yes (la aprobación del entorno produccion ya la da Jean).
       - run: supabase db push --remote --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       # ORC-550: la función de la IA, siempre después de la migración. Si un paso anterior falla, éste
-      # no corre. --use-api la empaqueta en Supabase, sin Docker. --no-verify-jwt como en config.toml:
-      # la función comprueba la sesión ella misma. La clave de Anthropic no pasa por aquí: es un secreto
+      # no corre. --use-api la empaqueta en Supabase, sin Docker y sin leer deno.lock (ver «Seguridad»
+      # en docs/ia-en-el-servidor.md). --no-verify-jwt como en config.toml: la función comprueba la
+      # sesión ella misma. La clave de Anthropic no pasa por aquí: es un secreto
       # que el dueño pone en el panel de Supabase.
       - name: Desplegar la función ia-importar
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase functions deploy ia-importar --use-api --no-verify-jwt --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
           echo '### Función desplegada: ia-importar' >> "$GITHUB_STEP_SUMMARY"
