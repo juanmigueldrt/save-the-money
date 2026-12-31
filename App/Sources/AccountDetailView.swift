@@ -146,13 +146,15 @@ struct BalanceAdjustmentView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var debtFit = DebtWarningFit()
+    /// Cuántas veces se ha tocado «Ponerle el menos»: con cada una, VoiceOver vuelve al campo.
+    @State private var minusApplied = 0
 
     private var current: Money { finance.balance(of: account) }
 
     /// «Ponerle el menos» en la barra del teclado, si el aviso no cabe encima.
     private var minusKey: (title: String, action: () -> Void)? {
         guard let warning = DebtWarning(field: .actual, kind: account.kind, text: actual), !debtFit.fits else { return nil }
-        return (String(localized: "Ponerle el menos"), { actual = warning.withMinus })
+        return (String(localized: "Ponerle el menos"), { actual = warning.withMinus; minusApplied += 1 })
     }
 
     private var difference: Money? {
@@ -164,7 +166,8 @@ struct BalanceAdjustmentView: View {
             Form {
                 Section {
                     LabeledContent("Saldo en la app", value: current.formatted())
-                    AmountField(String(localized: "Saldo real, p. ej. 1.250,00"), text: $actual, replacingKeys: minusKey)
+                    AmountField(String(localized: "Saldo real, p. ej. 1.250,00"), text: $actual, replacingKeys: minusKey,
+                                voiceOverReturn: minusApplied)
                         .measuresDebtField($debtFit)
                     if let difference, difference.minor != 0 {
                         LabeledContent("Ajuste", value: difference.signedText())
@@ -172,7 +175,7 @@ struct BalanceAdjustmentView: View {
                 } footer: {
                     // El aviso de una deuda sin el menos (ORC-502), encima de la explicación de siempre.
                     VStack(alignment: .leading, spacing: Spacing.s4) {
-                        DebtWarningView(field: .actual, kind: account.kind, text: $actual, fit: $debtFit)
+                        DebtWarningView(field: .actual, kind: account.kind, text: $actual, fit: $debtFit) { minusApplied += 1 }
                         Text("Se apunta un movimiento «Ajuste de saldo» por la diferencia, hoy. No cuenta como gasto ni como ingreso.")
                     }
                 }

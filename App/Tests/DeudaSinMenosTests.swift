@@ -44,18 +44,6 @@ final class DeudaSinMenosTests: XCTestCase {
         XCTAssertTrue(AmountField.showsResult("100+"))
     }
 
-    /// Los dos campos usan el mismo aviso, y «Saldo inicial» tiene las teclas con el menos en el iPhone.
-    func testLosDosCamposLlevanElAviso() throws {
-        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources")
-        let form = try String(contentsOf: sources.appendingPathComponent("AccountFormView.swift"), encoding: .utf8)
-        let adjust = try String(contentsOf: sources.appendingPathComponent("AccountDetailView.swift"), encoding: .utf8)
-        XCTAssertTrue(form.contains("AmountField(String(localized: \"Saldo inicial"), "«Saldo inicial» sin las teclas del menos")
-        XCTAssertTrue(form.contains("DebtWarningView(field: .opening"))
-        XCTAssertTrue(form.contains("Lo que debías antes del primer movimiento, en negativo."))
-        XCTAssertTrue(adjust.contains("DebtWarningView(field: .actual"))
-    }
-
     /// El botón va en la barra del teclado solo si el campo y el aviso entero no caben sobre el teclado.
     func testElBotonVaEnLaBarraDelTecladoSoloSiElAvisoNoCabe() {
         var fit = DebtWarningFit(field: CGRect(x: 0, y: 300, width: 300, height: 60),

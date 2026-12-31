@@ -44,16 +44,26 @@ struct DebtWarningView: View {
     @Binding var text: String
     /// Si no cabe sobre el teclado, su botón va en la barra del teclado y este no se lee: VoiceOver no encuentra dos iguales.
     @Binding var fit: DebtWarningFit
-    /// El aviso que ya estaba al abrir: ese no interrumpe, VoiceOver llega a él al recorrer la pantalla.
+    /// Después de «Ponerle el menos»: el formulario devuelve VoiceOver al campo.
+    let applied: () -> Void
+    /// El último que se ha leído. Empieza con el que ya estaba al abrir, con lo guardado y no con lo que haya en el campo cuando
+    /// salga: ese no interrumpe, VoiceOver llega a él al recorrer la pantalla.
     @State private var heard: String?
+
+    /// `opened`: el aviso de lo guardado, al editar.
+    init(field: DebtWarning.Field, kind: AccountKind, text: Binding<String>, fit: Binding<DebtWarningFit>, opened: DebtWarning? = nil,
+         applied: @escaping () -> Void = {}) {
+        self.field = field
+        self.kind = kind
+        _text = text
+        _fit = fit
+        self.applied = applied
+        _heard = State(initialValue: opened?.spoken)
+    }
 
     private var warning: DebtWarning? { DebtWarning(field: field, kind: kind, text: text) }
 
-    var body: some View {
-        // Siempre está, aunque vacío: su `onAppear` es el de abrir el formulario, no el de cada vez que sale el aviso.
-        VStack(spacing: 0) { box }
-            .onAppear { heard = warning?.spoken }
-    }
+    var body: some View { box }
 
     @ViewBuilder private var box: some View {
         if let warning {
@@ -67,7 +77,10 @@ struct DebtWarningView: View {
                     Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
-                let button = Button("Ponerle el menos") { text = warning.withMinus }
+                let button = Button("Ponerle el menos") {
+                    text = warning.withMinus
+                    applied()
+                }
                     .font(Typography.footnote.weight(.semibold))
                     .underline()
                     .buttonStyle(.borderless)
