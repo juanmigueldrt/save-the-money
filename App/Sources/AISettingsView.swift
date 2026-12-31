@@ -115,23 +115,23 @@ struct AISettingsView: View {
             AISpending(title: status.period.monthName.map { String(localized: "Tu gasto en \($0)") } ?? String(localized: "Tu gasto este mes"),
                        spentCents: status.spentCents, limitCents: limit,
                        note: String(localized: "Te quedan \(Dollars.text(status.leftCents)).") + renewal,
-                       spokenNote: String(localized: "Te quedan \(Dollars.exact(status.leftCents)).") + renewal)
+                       spokenNote: String(localized: "Te quedan \(Dollars.spoken(status.leftCents)).") + renewal)
                 .card()
         }
     }
 
     private var ownerRow: some View {
-        NavigationLink { AIPanelView() } label: { AIRowLabel(title: String(localized: "Quién puede usar mi clave"), detail: ownerDetail) }
+        NavigationLink { AIPanelView() } label: { AIRowLabel(title: String(localized: "Quién puede usar mi clave"), detail: ownerDetail(Dollars.text), spokenDetail: ownerDetail(Dollars.spoken)) }
             .buttonStyle(.plain)
             .card()
     }
 
-    /// «2 personas y tú · 31,40 $ en diciembre».
-    private var ownerDetail: String {
+    /// «2 personas y tú · 31,40 $ en diciembre»; VoiceOver lee «31,40 dólares».
+    private func ownerDetail(_ amount: (Int) -> String) -> String {
         guard let panel = ai.panel else { return ai.panelFailed ? String(localized: "No podemos cargar los accesos") : "" }
         let others = panel.people.filter { !$0.isOwner }.count
         let who = others == 0 ? String(localized: "Solo la usas tú") : String(localized: "\(others) personas y tú")
-        let spent = Dollars.text(panel.spentCents)
+        let spent = amount(panel.spentCents)
         return who + " · " + (panel.period.monthName.map { String(localized: "\(spent) en \($0)") } ?? spent)
     }
 

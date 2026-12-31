@@ -18,7 +18,7 @@ enum Dollars {
     static func rounded(_ cents: Int) -> String { cents % 100 == 0 ? String(exact(cents).dropLast(3)) : exact(cents) }
 
     /// «8,80», «1.234,50».
-    static func exact(_ cents: Int) -> String {
+    private static func exact(_ cents: Int) -> String {
         let rest = abs(cents) % 100
         var whole = "\(abs(cents) / 100)"
         for place in stride(from: 3, to: 12, by: 4) where whole.count > place {
@@ -83,13 +83,21 @@ struct AINoticeText: Equatable {
     var systemImage: String
     var title: String
     var detail: String
+    /// Lo que lee VoiceOver: lo mismo, con «dólares» en vez de «$».
+    var spokenTitle: String
+    var spokenDetail: String
     var tone = Tone.plain
     var actions: [Action] = []
+
+    /// Al llegar se lee entero, sin mover el foco.
+    var announcement: String { "\(spokenTitle). \(spokenDetail)" }
 
     init(_ systemImage: String, _ title: String, _ detail: String, tone: Tone = .plain, actions: [Action] = []) {
         self.systemImage = systemImage
         self.title = title
         self.detail = detail
+        spokenTitle = title
+        spokenDetail = detail
         self.tone = tone
         self.actions = actions
     }
@@ -140,19 +148,10 @@ struct AINoticeText: Equatable {
             self.init("info.circle", String(localized: "La IA está apagada por ahora"),
                       String(localized: "Tu petición sigue aquí. Mientras, sigue a mano."), actions: [.useOwnKey])
         case .personLimit(let limit, let left, let period):
-            let byHand = String(localized: "Mientras, sigue a mano.")
-            if left > 0 {
-                self.init("exclamationmark.triangle", String(localized: "Te quedan \(Dollars.text(left)) y esta petición puede costar más"),
-                          (period.renewalText(in: timeZone).map { String(localized: "Se renueva el \($0).") + " " } ?? "") + byHand, actions: [.useOwnKey])
-            } else {
-                let sentence = switch (limit, period.renewalText(in: timeZone)) {
-                case (let limit?, let day?): String(localized: "Son \(Dollars.short(limit)) y se renueva el \(day).") + " "
-                case (nil, let day?): String(localized: "Se renueva el \(day).") + " "
-                case (let limit?, nil): String(localized: "Son \(Dollars.short(limit)).") + " "
-                case (nil, nil): ""
-                }
-                self.init("exclamationmark.triangle", String(localized: "Has llegado a tu límite de este mes"), sentence + byHand, actions: [.useOwnKey])
-            }
+            let day = period.renewalText(in: timeZone)
+            let shown = Self.personLimit(limit.map(Dollars.short), left > 0 ? Dollars.text(left) : nil, day)
+            self.init("exclamationmark.triangle", shown.title, shown.detail, actions: [.useOwnKey])
+            (spokenTitle, spokenDetail) = Self.personLimit(limit.map(Dollars.spokenShort), left > 0 ? Dollars.spoken(left) : nil, day)
         case .totalLimit(let period):
             let back = period.renewalText(in: timeZone).map { " " + String(localized: "Vuelve el \($0).") } ?? ""
             self.init("exclamationmark.triangle", String(localized: "La IA ha llegado a su límite de este mes"),
@@ -169,6 +168,22 @@ struct AINoticeText: Equatable {
             self.init("icloud.slash", String(localized: "La IA no responde"),
                       String(localized: "No es tu conexión. Tu petición sigue aquí y no se ha cambiado ninguna fila."), tone: .error, actions: [.retry])
         }
+    }
+
+    /// El límite de la persona, con los importes ya escritos: con «$» para verlo y con «dólares» para leerlo. `left`: solo si queda algo.
+    private static func personLimit(_ limit: String?, _ left: String?, _ day: String?) -> (title: String, detail: String) {
+        let byHand = String(localized: "Mientras, sigue a mano.")
+        if let left {
+            return (String(localized: "Te quedan \(left) y esta petición puede costar más"),
+                    (day.map { String(localized: "Se renueva el \($0).") + " " } ?? "") + byHand)
+        }
+        let sentence = switch (limit, day) {
+        case (let limit?, let day?): String(localized: "Son \(limit) y se renueva el \(day).") + " "
+        case (nil, let day?): String(localized: "Se renueva el \(day).") + " "
+        case (let limit?, nil): String(localized: "Son \(limit).") + " "
+        case (nil, nil): ""
+        }
+        return (String(localized: "Has llegado a tu límite de este mes"), sentence + byHand)
     }
 
     /// Hasta 90 segundos, en segundos; más, en minutos hacia arriba. Si Anthropic no lo dice, «un minuto».

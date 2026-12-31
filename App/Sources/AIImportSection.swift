@@ -143,7 +143,8 @@ struct AIImportSection: View {
     }
 
     private func failure(_ text: AINoticeText) -> some View {
-        AINotice(systemImage: text.systemImage, title: text.title, detail: text.detail, tone: text.tone == .error ? .error : .plain) {
+        AINotice(systemImage: text.systemImage, title: text.title, detail: text.detail, spokenTitle: text.spokenTitle, spokenDetail: text.spokenDetail,
+                 tone: text.tone == .error ? .error : .plain) {
             if !text.actions.isEmpty {
                 AIButtons {
                     ForEach(text.actions, id: \.self) { action in
@@ -159,7 +160,7 @@ struct AIImportSection: View {
                 }
             }
         }
-        .announces("\(text.title). \(text.detail)")
+        .announces(text.announcement)
     }
 
     /// Tocar un ejemplo lo escribe, no lo envía.

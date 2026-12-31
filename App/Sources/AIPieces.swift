@@ -9,6 +9,9 @@ struct AINotice<Actions: View>: View {
     let systemImage: String
     let title: String
     var detail: String?
+    /// Lo mismo como se lee, si lleva importes: con «dólares» en vez de «$».
+    var spokenTitle: String?
+    var spokenDetail: String?
     var tone = Tone.plain
     @ViewBuilder var actions: Actions
 
@@ -18,7 +21,8 @@ struct AINotice<Actions: View>: View {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).textStyle(.cuerpoFuerte).foregroundStyle(tone == .error ? Palette.error : Palette.texto)
-                    if let detail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto) }
+                        .accessibilityLabel(spokenTitle ?? title)
+                    if let detail { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto).accessibilityLabel(spokenDetail ?? detail) }
                 }
                 .accessibilityElement(children: .combine)
                 actions
@@ -153,13 +157,15 @@ struct AIToggle: View {
 struct AIRowLabel: View {
     let title: String
     let detail: String
+    /// El detalle como se lee, si lleva importes: con «dólares» en vez de «$».
+    var spokenDetail: String?
     var systemImage = "chevron.right"
 
     var body: some View {
         HStack(spacing: Spacing.s12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).textStyle(.cuerpo).foregroundStyle(Palette.texto)
-                if !detail.isEmpty { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2) }
+                if !detail.isEmpty { Text(detail).textStyle(.detalle).foregroundStyle(Palette.texto2).accessibilityLabel(spokenDetail ?? detail) }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)

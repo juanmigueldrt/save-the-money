@@ -385,21 +385,81 @@ final class IAAccesibilidadTests: IACaso {
         XCTAssertEqual(propia.valor, "Seleccionada, 2 de 2")
         sesion.ai.choose(.shared)
         let dia = try XCTUnwrap(IAMuestras.periodo.renewalText())
-        _ = try await busca("Tu gasto en diciembre: 8,80 dólares de 20. Te quedan 11,20. Se renueva el \(dia).")
+        _ = try await busca("Tu gasto en diciembre: 8,80 dólares de 20. Te quedan 11,20 dólares. Se renueva el \(dia).")
         // La barra y las cifras no se leen aparte.
-        XCTAssertFalse(elementos().contains { $0.etiqueta.contains("8,80\u{A0}$") })
+        sinDolarSuelto()
     }
 
     func testVoiceOverLeeLasPersonasYElInterruptorComoDicenLosTextos() async throws {
         let sesion = await IAMuestras.sesion(IAMuestras.dueno, panel: IAMuestras.panel)
         ensena(NavigationStack { AIPanelView() }.environment(sesion).toggleStyle(AccentToggleStyle()))
-        let ivan = try await busca("ivan. 8,80 dólares gastados, límite de 20.")
+        let ivan = try await busca("ivan. 8,80 dólares gastados, límite de 20 dólares.")
         XCTAssertEqual(ivan.rasgos.contains(.button), true)
         // Con nombre visible se lee también el usuario, que es con el que se da el acceso.
         let nora = try await busca("Nora, nora. Ha llegado a su límite de 10 dólares.")
         XCTAssertEqual(nora.rasgos.contains(.button), true)
         let interruptor = try await busca("Clave encendida, Al apagarla, nadie puede usarla. Tú tampoco.")
         XCTAssertEqual(interruptor.valor, "1", "activado")
+    }
+
+    // MARK: Los importes, con «dólares» como en Android: las mismas frases e importes que LeidoIaTest
+
+    /// Nada de lo que lee VoiceOver en la pantalla lleva «$».
+    private func sinDolarSuelto(_ linea: UInt = #line) {
+        let sueltos = elementos().map { $0.etiqueta + $0.valor }.filter { $0.contains("$") }
+        XCTAssertEqual(sueltos, [], line: linea)
+    }
+
+    private func panel(_ personas: [SharedAIPerson]) -> SharedAIPanel {
+        SharedAIPanel(isActive: true, limitCents: 10_000, spentCents: 3140, leftCents: 6860, period: IAMuestras.periodo, people: personas)
+    }
+
+    func testVoiceOverEnLaHojaDeUnaPersonaDiceLeQuedanConDolares() async throws {
+        let sesion = await IAMuestras.sesion(IAMuestras.dueno, panel: IAMuestras.panel), dia = try XCTUnwrap(IAMuestras.periodo.renewalText())
+        ensena(AIPersonView(person: IAMuestras.personas[1], period: IAMuestras.periodo).environment(sesion))
+        _ = try await busca("Gasto en diciembre: 8,80 dólares de 20. Le quedan 11,20 dólares. Se renueva el \(dia).")
+        sinDolarSuelto()
+    }
+
+    func testVoiceOverLeeDolaresEnElPanelYEnSuFila() async throws {
+        let dia = try XCTUnwrap(IAMuestras.periodo.renewalText())
+        let marta = IAMuestras.personas[0], ivan = IAMuestras.personas[1]
+        let nora = SharedAIPerson(username: "nora", limitCents: 1000, spentCents: 1000, isAtLimit: true)
+        let lucia = SharedAIPerson(username: "lucia", limitCents: 100, spentCents: 40)
+        let leidos = [marta: "marta (tú). 12,60 dólares gastados, sin límite propio.", ivan: "ivan. 8,80 dólares gastados, límite de 20 dólares.",
+                      nora: "nora. Ha llegado a su límite de 10 dólares.", lucia: "lucia. 0,40 dólares gastados, límite de 1 dólar."]
+        for (personas, quien, queda) in [([marta, ivan, nora], "2 personas y tú", " entre todos"), ([marta, lucia], "1 persona y tú", " entre todos"),
+                                         ([marta], "Solo la usas tú", "")] {
+            let sesion = await IAMuestras.sesion(IAMuestras.dueno, panel: panel(personas))
+            ensena(NavigationStack { AISettingsView() }.environment(sesion))
+            _ = try await busca("Quién puede usar mi clave, \(quien) · 31,40 dólares en diciembre")
+            sinDolarSuelto()
+            ensena(NavigationStack { AIPanelView() }.environment(sesion).toggleStyle(AccentToggleStyle()))
+            _ = try await busca("Gasto en diciembre: 31,40 dólares de 100. Quedan 68,60 dólares\(queda). Se renueva el \(dia).")
+            for persona in personas where personas.count > 1 { _ = try await busca(try XCTUnwrap(leidos[persona])) }
+            sinDolarSuelto()
+        }
+    }
+
+    /// Lo que se ve sigue con «$»; lo que se lee en el aviso y lo que se anuncia al llegar, con «dólares».
+    func testVoiceOverLeeDolaresEnLosAvisosDelLimiteAlImportar() async throws {
+        let dia = try XCTUnwrap(IAMuestras.periodo.renewalText())
+        for (tope, queda, titulo, detalle, visto) in [
+            (2000, 3, "Te quedan 0,03 dólares y esta petición puede costar más", "Se renueva el \(dia). Mientras, sigue a mano.", "0,03\u{A0}$"),
+            (2000, 0, "Has llegado a tu límite de este mes", "Son 20 dólares y se renueva el \(dia). Mientras, sigue a mano.", "20\u{A0}$"),
+            (100, 0, "Has llegado a tu límite de este mes", "Son 1 dólar y se renueva el \(dia). Mientras, sigue a mano.", "1\u{A0}$")
+        ] {
+            let datos = #","tope_centimos":\#(tope),"queda_centimos":\#(queda),"mes":"2026-12","renueva":"2027-01-01T00:00:00Z""#
+            let peticion = try await abreImportacion(respuestas: [ServidorIAFalso.error("limite_persona", datos)])
+            _ = try await busca("\(titulo), \(detalle)")
+            sinDolarSuelto()
+            guard case .failed(let problema) = peticion.phase else { XCTFail(titulo); continue }
+            let aviso = AINoticeText(problema)
+            XCTAssertEqual(aviso.announcement, "\(titulo). \(detalle)")
+            XCTAssertTrue((aviso.title + aviso.detail).contains(visto), aviso.title + aviso.detail)
+        }
+        XCTAssertTrue(try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/AIImportSection.swift"), encoding: .utf8).contains(".announces(text.announcement)"))
     }
 
     /// Sin poder leer el estado, solo quien tenía acceso la última vez ve algo de la compartida. Se mira todo lo que lee VoiceOver.
@@ -458,7 +518,7 @@ final class IAAccesibilidadTests: IACaso {
             let peticion = try await abreImportacion(respuestas: Array(repeating: respuesta, count: 8))
             guard case .failed(let problema) = peticion.phase else { XCTFail(respuesta); continue }
             if let esperado { XCTAssertEqual(problema, .shared(esperado)) }
-            _ = try await busca("\(AINoticeText(problema).title), \(AINoticeText(problema).detail)")
+            _ = try await busca("\(AINoticeText(problema).spokenTitle), \(AINoticeText(problema).spokenDetail)")
             let importar = try await busca("Importar 2 movimientos")
             XCTAssertEqual(importar.rasgos.contains(.notEnabled), false, respuesta)
         }
