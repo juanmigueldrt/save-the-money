@@ -49,7 +49,7 @@ final class AIModel {
     @ObservationIgnored private var statusReading = 0
     @ObservationIgnored private var panelReading = 0
     /// Lo que se está pidiendo, para cortarlo si cambia la cuenta, el permiso o la clave.
-    @ObservationIgnored private var running: [(id: UUID, source: Source, task: Task<AIOutcome, Never>)] = []
+    @ObservationIgnored private var running: [UUID: (source: Source, task: Task<AIOutcome, Never>)] = [:]
     /// Un cambio del panel en marcha: otra pulsación no manda otra llamada.
     @ObservationIgnored private var isSwitching = false
     @ObservationIgnored private var revoking: Set<UUID> = []
@@ -101,7 +101,7 @@ final class AIModel {
     /// Corta lo que se está pidiendo con `source` (con las dos si no se dice), también la espera entre tandas: la siguiente ya no
     /// sale. Al cerrar sesión se llama antes de cerrarla, para que ninguna salga con la sesión de otra cuenta.
     func cut(_ source: Source? = nil) {
-        for item in running where source == nil || item.source == source { item.task.cancel() }
+        for item in running.values where source == nil || item.source == source { item.task.cancel() }
     }
 
     private func forgetAccount() {
@@ -297,8 +297,8 @@ final class AIModel {
     /// Hace `work` de forma que lo corten `cut` y quien lo ha pedido.
     private func run(_ source: Source, _ work: @escaping @Sendable () async -> AIOutcome) async -> AIOutcome {
         let id = UUID(), task = Task { await work() }
-        running.append((id, source, task))
-        defer { running.removeAll { $0.id == id } }
+        running[id] = (source, task)
+        defer { running[id] = nil }
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 

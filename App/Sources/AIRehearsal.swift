@@ -75,7 +75,7 @@ private actor RehearsalServer: SharedAIService, AITransport {
 
     /// Los números de fila que lleva el cuerpo, sea el de la función o el de Anthropic.
     private func rows(in body: Data) -> [String] {
-        String(decoding: body, as: UTF8.self).matches(of: /\\?"fila\\?":\s*(\d+)/).map { String($0.1) }
+        (String(bytes: body, encoding: .utf8) ?? "").matches(of: /\\?"fila\\?":\s*(\d+)/).map { String($0.1) }
     }
 
     private func answer() async throws -> (status: Int, body: String) {
