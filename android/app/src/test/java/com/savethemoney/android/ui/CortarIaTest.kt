@@ -390,7 +390,8 @@ class CortarIaTest {
         pet.cancela()
         val tercera = launch(Dispatchers.Default) { pet.pideTodo(modelo, loQueFalta = true) }
         delay(300)
-        assertEquals("$c: la tercera no sale mientras la primera sigue", 1, ia.llamadas.size)
+        // Se suelta antes de comprobar: si la prueba falla, no se queda colgada esperando a la primera.
+        val mientras = ia.llamadas.size
         puerta.complete(Unit)
         withTimeout(5_000) {
             a.join()
@@ -398,6 +399,7 @@ class CortarIaTest {
             tercera.join()
         }
 
+        assertEquals("$c: la tercera no sale mientras la primera sigue", 1, mientras)
         assertEquals("$c: nunca dos a la vez", 1, ia.maximo.get())
         assertEquals("$c: la primera y las dos tandas de la tercera", 3, ia.llamadas.size)
         assertEquals(suscripcion, pet.propuesta!!.lineas)
@@ -427,11 +429,11 @@ class CortarIaTest {
 
         val pidiendo = launch(Dispatchers.Default) { pet.pideTodo(modelo, 150) }
         withTimeout(5_000) { enLaMitad.await() }
-        assertEquals("la primera mitad", 75, ia.llamadas[1].filas.size)
         pet.cancela()
         puerta.complete(Unit)
         withTimeout(5_000) { pidiendo.join() }
 
+        assertEquals("la primera mitad", 75, ia.llamadas[1].filas.size)
         assertEquals("la segunda mitad no sale", 2, ia.llamadas.size)
         assertEquals(EstadoIa.Nada, pet.estado)
     }
