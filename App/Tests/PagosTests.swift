@@ -171,6 +171,27 @@ final class PagosTests: XCTestCase {
         XCTAssertEqual(saldo, 0)
     }
 
+    /// Otro dispositivo borró el movimiento y después lo pagó con otro: «Deshacer» ya no tiene nada que hacer. No dice que ha
+    /// cambiado ni suelta el pago del otro: se ve cómo ha quedado.
+    func testDeshacerConElMovimientoBorradoYPagadoConOtroNoLoSuelta() async throws {
+        try await prepara(serie("Luz", dia(12, 23)))
+        let pagado = await marca(try unico())
+        let paid = try XCTUnwrap(pagado)
+        try await servidor.deleteMovement(paid.movement.id)
+        let otro = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: hoy, amount: Money(minor: -6_420),
+                                                                description: "Recibo de la luz"), in: casa.id)
+        let guardados = try await cargos()
+        let suelto = try XCTUnwrap(guardados.first { $0.dueOn == dia(12, 23) })
+        _ = try await servidor.updateCharge(suelto, status: .confirmed, transactionId: otro.id)
+        let deshecho = await planning.undoPaid(paid, finance: finance)
+        XCTAssertTrue(deshecho, "No hay nada que deshacer: no es un error")
+        XCTAssertNil(planning.error)
+        XCTAssertEqual(try unico().status, .paid)
+        XCTAssertEqual(try unico().charge?.transactionId, otro.id, "Sigue pagado con el del otro dispositivo")
+        let hay = try await movimientos()
+        XCTAssertEqual(hay.map(\.id), [otro.id])
+    }
+
     func testUnPagoDeUnaVezSoloSaleUnDiaYAlMoverloNoSeRepite() async throws {
         try await prepara(serie("Matrícula", dia(12, 18), unaVez: true))
         var item = try XCTUnwrap(planning.series.first)
@@ -665,7 +686,9 @@ final class PagosTests: XCTestCase {
         await red.para(.deshacer, en: llamada)
         await red.olvidaVeces()
         let deshacer = Task { await planning.undoPaid(paid, finance: finance) }
-        await llamada.llega()
+        // Con un plazo: si «Deshacer» no hace esa llamada, la prueba falla en vez de quedarse esperando.
+        let llego = await llamada.llega(en: .seconds(5))
+        XCTAssertTrue(llego, "«Deshacer» no llama a undo_recurring_charge")
         let emparejar = Task { await planning.syncCharges(movements: [paid.movement]) }
         try await Task.sleep(for: .milliseconds(50))
         await llamada.sigue()

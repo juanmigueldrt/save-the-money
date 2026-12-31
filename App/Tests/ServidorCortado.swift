@@ -17,6 +17,13 @@ actor Parada {
         if !haLlegado { await withCheckedContinuation { quienEspera.append($0) } }
     }
 
+    /// Como `llega`, pero no espera más de `plazo`: false si no ha llegado, para que la prueba falle en vez de quedarse colgada.
+    func llega(en plazo: Duration) async -> Bool {
+        let hasta = ContinuousClock.now + plazo
+        while !haLlegado, ContinuousClock.now < hasta { try? await Task.sleep(for: .milliseconds(10)) }
+        return haLlegado
+    }
+
     func sigue() {
         abierta = true
         retenidas.forEach { $0.resume() }
@@ -28,6 +35,7 @@ actor Parada {
 actor ServidorCortado: RecurringService {
     enum Paso: Hashable {
         case leer, leerCargos, crear, cambiar, ponerIcono, crearCargo, confirmar, cambiarCargo(ChargeStatus), porPagar, deshacer, volverAPagar
+        case leerRechazos, rechazar
     }
 
     enum Corte {
@@ -124,7 +132,9 @@ actor ServidorCortado: RecurringService {
         try await pasa(.volverAPagar) { [real] in try await real.relinkCharge(chargeId, movement: movement, origin: origin, amount: amount) }
     }
     func chargeRejections(in householdId: UUID, movement: UUID) async throws -> [ChargeRejection] {
-        try await real.chargeRejections(in: householdId, movement: movement)
+        try await pasa(.leerRechazos) { [real] in try await real.chargeRejections(in: householdId, movement: movement) }
     }
-    func addRejections(_ rejections: [ChargeRejection]) async throws { try await real.addRejections(rejections) }
+    func addRejections(_ rejections: [ChargeRejection]) async throws {
+        try await pasa(.rechazar) { [real] in try await real.addRejections(rejections) }
+    }
 }

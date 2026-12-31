@@ -14,6 +14,9 @@ struct ReturnedPayment {
     let paid: ScheduledPayment
     let openId: String?
     let signal: UUID?
+
+    /// Los que no salen por pagar mientras se ve el aviso: el que se veía pagado y el que queda por pagar.
+    var ids: Set<String> { Set([paid.id, openId].compactMap { $0 }) }
 }
 
 /// Lo que pagaba un movimiento borrado (ORC-490).
@@ -59,6 +62,11 @@ final class PlanningModel: ServerModel {
     private(set) var lastDeletedPaid: DeletedPaid?
     /// El último pago devuelto a «por pagar»: mientras se ve su aviso, su fila no salta de «Pagado» (ORC-490, como Android).
     var returnedPayment: ReturnedPayment?
+    /// `returnedPayment` mientras se ve su aviso, el de `signal`; después, nulo. Pagos y el panel lo enseñan igual.
+    func returned(while signal: UUID?) -> ReturnedPayment? {
+        guard let returnedPayment, returnedPayment.signal != nil, returnedPayment.signal == signal else { return nil }
+        return returnedPayment
+    }
     var isLoading = false
     /// Los pagos fijos y sus cargos han llegado alguna vez. Sin los cargos, algo ya pagado parecería vencido.
     private(set) var isLoaded = false
@@ -390,8 +398,17 @@ final class PlanningModel: ServerModel {
     /// Borra un movimiento que no es de una transferencia. Si pagaba algo, el servidor lo devuelve a «por pagar»; se apunta qué
     /// era, con sus rechazos, para que «Deshacer» lo deje como estaba.
     func delete(_ movement: Movement, finance: FinanceModel) async -> Bool {
-        let paid = paidWith(movement.id)
-        let rejections = (try? await recurringService.chargeRejections(in: household.id, movement: movement.id)) ?? []
+        // Leídos ahora, como Android: con los de memoria, viejos, «Deshacer» no volvería a pagar lo que pagaba. Si no llegan, no se
+        // borra, que «Deshacer» los perdería.
+        let paid: [RecurringCharge], rejections: [ChargeRejection]
+        do {
+            try await readCharges()
+            paid = paidWith(movement.id)
+            rejections = try await recurringService.chargeRejections(in: household.id, movement: movement.id)
+        } catch {
+            finance.error = (error as? AppError)?.text ?? AppError.network.text
+            return false
+        }
         guard await finance.delete(movement) else { return false }
         lastDeletedPaid = movement.transferId == nil ? DeletedPaid(movement: movement.id, charges: paid, rejections: rejections) : nil
         if !paid.isEmpty { await reloadCharges() }
@@ -408,20 +425,61 @@ final class PlanningModel: ServerModel {
         return true
     }
 
-    /// «Deshacer» del borrado: vuelve a apuntar el movimiento (con otro id), con sus rechazos y pagando lo que pagaba.
-    func undoDelete(finance: FinanceModel) async {
+    /// «Deshacer» del borrado: vuelve a apuntar el movimiento (con otro id), con sus rechazos y pagando lo que pagaba, como
+    /// `vuelveAApuntar` en Android. Sin conexión a medias, el aviso ofrece «Reintentar», que sigue con la misma copia: cada paso se
+    /// puede repetir sin apuntarlo dos veces. Mientras tanto la copia se aparta, para que la recarga no la una a otro pago.
+    func undoDelete(finance: FinanceModel, undo: UndoCenter) async {
         guard let movement = finance.lastDeleted else { return }
         let deleted = lastDeletedPaid?.movement == movement.id ? lastDeletedPaid : nil
         lastDeletedPaid = nil
         guard let deleted, !deleted.charges.isEmpty || !deleted.rejections.isEmpty else { return await finance.undoDelete() }
         finance.lastDeleted = nil
-        guard let again = await finance.addMovement(FinanceModel.copy(of: movement)) else { return }
-        try? await recurringService.addRejections(deleted.rejections.map { var r = $0; r.transactionId = again.id; return r })
-        for charge in deleted.charges {
-            // Otro dispositivo ya lo ha pagado: el movimiento vuelve igual, que es lo que se había borrado.
-            try? await relink(charge, movement: again.id)
+        let copy = FinanceModel.copy(of: movement)
+        // shortcut: si nunca se reintenta, la copia sigue apartada hasta cerrar la app; basta para no unirla al pago rechazado.
+        undoing.insert(copy.id)
+        let again = { [self] in try await relinkAgain(copy, deleted, finance: finance) }
+        do {
+            try await again()
+        } catch AppError.network {
+            undo.offerRetry(String(localized: "No se ha deshecho. Revisa la conexión."), retry: again)
+        } catch {
+            undo.cannot((error as? AppError)?.text ?? AppError.unknown("undoDelete").text ?? "")
         }
+    }
+
+    private func relinkAgain(_ copy: MovementDraft, _ deleted: DeletedPaid, finance: FinanceModel) async throws {
+        guard let again = await finance.addMovement(copy) else { throw AppError.network }
+        do {
+            try await recurringService.addRejections(deleted.rejections.map { var r = $0; r.transactionId = again.id; return r })
+        } catch AppError.network {
+            throw AppError.network
+        } catch is AppError {
+            // El pago del que se rechazó ya no existe: no hay nada que apartar.
+        }
+        for charge in deleted.charges {
+            do {
+                try await relink(charge, movement: again.id)
+            } catch AppError.movementChanged {
+                // Otro dispositivo ya lo ha pagado: el movimiento vuelve igual, que es lo que se había borrado.
+            }
+        }
+        undoing.remove(copy.id)
         await reloadCharges()
+    }
+
+    /// Falla con `movementChanged` si `charge`, leído ahora del servidor, ya está pagado con otro movimiento que `movement`: apuntar
+    /// otra vez el que se borró lo cobraría dos veces (`requireFree` en Android).
+    func requireFree(_ charge: RecurringCharge, movement: UUID) async throws {
+        try await readCharges()
+        guard let now = charges.first(where: { $0.id == charge.id }) else { throw AppError.movementChanged }
+        if now.status == .confirmed, now.transactionId != movement { throw AppError.movementChanged }
+    }
+
+    /// Aparta `movement` mientras dura `work`: la recarga no lo empareja con un pago.
+    func setAside<T>(_ movement: UUID, _ work: () async throws -> T) async rethrows -> T {
+        undoing.insert(movement)
+        defer { undoing.remove(movement) }
+        return try await work()
     }
 
     /// Si «Deshacer» ese pago aún puede servir. No, si otro dispositivo ya lo cambió.

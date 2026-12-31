@@ -159,7 +159,8 @@ struct PaymentsView: View {
         let today = planning.day
         let shown = anchor ?? today
         let days = span == .month ? MonthKey(shown).period() : shown.startOfWeek...shown.startOfWeek.adding(days: 6)
-        let payments = span == .month ? planning.schedule.month(MonthKey(shown)) : planning.schedule.week(days.lowerBound)
+        // El devuelto a «por pagar» sigue pagado mientras se ve su aviso: en el calendario, los totales y las listas, como en el panel.
+        let payments = (span == .month ? planning.schedule.month(MonthKey(shown)) : planning.schedule.week(days.lowerBound)).holding(returned)
         let others = PaymentCalendar(cards: cards, investments: investments).payments(from: days.lowerBound, through: days.upperBound)
         // Por semana siempre hay un día abierto; por mes, solo si se toca.
         let day = touched ?? (span == .month ? nil : openingDay(payments, week: days, today: today))
@@ -200,10 +201,7 @@ struct PaymentsView: View {
     }
 
     /// El que se acaba de devolver a «por pagar»: no salta de «Pagado» mientras lo dice el aviso (ORC-490).
-    private var returned: ReturnedPayment? {
-        guard let returned = planning.returnedPayment, returned.signal != nil, returned.signal == undo.signal else { return nil }
-        return returned
-    }
+    private var returned: ReturnedPayment? { planning.returned(while: undo.signal) }
 
     private func calendar(_ days: ClosedRange<CalendarDay>, payments: Payments, others: [CalendarPayment], today: CalendarDay,
                           day: CalendarDay?) -> some View {

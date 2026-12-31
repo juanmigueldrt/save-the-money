@@ -309,7 +309,7 @@ struct MovementsView: View {
                 Text(deletedText)
                     .font(Typography.subheadline)
                 Spacer()
-                Button("Deshacer") { Task { await planning.undoDelete(finance: finance) } }
+                Button("Deshacer") { Task { await planning.undoDelete(finance: finance, undo: undo) } }
                     .font(Typography.subheadlineEmphasis)
                 Button("Cerrar", systemImage: "xmark") { finance.lastDeleted = nil }
                     .labelStyle(.iconOnly)

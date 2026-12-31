@@ -166,7 +166,7 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertEqual(PaidText(series: try XCTUnwrap(pago).series, charge: try XCTUnwrap(borrado.charges.first)).deleted,
                        "Movimiento borrado. Comunidad vuelve a «Por\u{00A0}pagar».")
 
-        await planning.undoDelete(finance: finance)
+        await planning.undoDelete(finance: finance, undo: undo)
         XCTAssertEqual(pago?.status, .paid, "«Deshacer» lo vuelve a pagar con el movimiento que vuelve")
         XCTAssertEqual(cargo?.movementOrigin, .matched)
         XCTAssertTrue(finance.recent.contains { $0.description == "Floristería El Patio" })
@@ -180,7 +180,7 @@ final class PorPagarAppTests: XCTestCase {
         let visto = try XCTUnwrap(finance.recent.first { $0.id == ajeno.id })
         let ok = await planning.delete(visto, finance: finance)
         XCTAssertTrue(ok)
-        await planning.undoDelete(finance: finance)
+        await planning.undoDelete(finance: finance, undo: undo)
         // Otro dispositivo, que no recuerda nada: el servidor no deja unirlos.
         let otro = PlanningModel(household: casa, recurring: red, goals: servidor, today: { [hoy] in hoy })
         await otro.load()
@@ -270,6 +270,30 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertTrue(despues.paid.isEmpty)
     }
 
+    /// Mientras se ve el aviso, la tarjeta del panel dice lo mismo que Pagos: el pago devuelto sigue pagado. Después, los dos lo
+    /// dan por pagar.
+    func testElPanelDiceLoMismoQuePagosMientrasSeVeElAviso() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let visto = try XCTUnwrap(pago)
+        _ = await planning.giveBack(try XCTUnwrap(cargo), movement: ajeno, finance: finance, undo: undo)
+        let devuelto = planning.returned(while: undo.signal)
+        XCTAssertNotNil(devuelto)
+        let lista = PaymentLists.split(planning.schedule.month(MonthKey(year: 2026, month: 12)), recent: nil, returned: devuelto)
+        guard case .ready(let mientras) = PaymentsCardData.state(planning, returned: devuelto) else { return XCTFail("Sin tarjeta") }
+        XCTAssertEqual(lista.paid.map(\.id), [visto.id])
+        XCTAssertEqual(mientras.month.paid.map(\.id), lista.paid.map(\.id), "El panel también lo da por pagado")
+        XCTAssertEqual(mientras.month.open.filter { $0.due == dia(18) }.map(\.id), [])
+        XCTAssertEqual(mientras.month.mark(dia(18)), .paid)
+        XCTAssertEqual(mientras.overdue, 0)
+
+        undo.forget()
+        XCTAssertNil(planning.returned(while: undo.signal))
+        guard case .ready(let despues) = PaymentsCardData.state(planning, returned: nil) else { return XCTFail("Sin tarjeta") }
+        XCTAssertEqual(despues.month.mark(dia(18)), .overdue)
+        XCTAssertEqual(despues.overdue, 1)
+    }
+
     func testSiCambioDeDiaVuelvePorPagarEnElDiaNuevo() async throws {
         try await prepara()
         let ajeno = try await apuntaUnoQueSeParece()
@@ -332,5 +356,180 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertTrue(ok)
         let borrado = try XCTUnwrap(planning.lastDeletedPaid)
         XCTAssertEqual(planning.deletedText(borrado), "Movimiento borrado. Comunidad ya tiene otro pago el 20 de diciembre.")
+    }
+
+    // MARK: Lo que vio la revisión aparte (ORC-490)
+
+    private func gastos() async throws -> [Movement] {
+        try await servidor.movements(in: casa.id, accountId: nil, limit: 50).filter { $0.amount.minor == -5_500 }
+    }
+
+    /// Otro dispositivo, con su propio modelo, sobre el mismo servidor y sin cortes.
+    private func otroDispositivo() async -> (FinanceModel, PlanningModel) {
+        let finanzas = FinanceModel(household: casa, service: servidor)
+        let pagos = PlanningModel(household: casa, recurring: servidor, goals: servidor, today: { [hoy] in hoy })
+        await finanzas.load()
+        await pagos.load()
+        return (finanzas, pagos)
+    }
+
+    /// «No está pagado» borra el movimiento de la app; después llega el recibo de verdad y se une solo. «Deshacer» no puede apuntar
+    /// otra vez el gasto: serían dos de 55 €.
+    func testDeshacerNoEstaPagadoCuandoYaLoPagaOtroMovimientoNoApuntaElGastoDosVeces() async throws {
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let movimiento = try XCTUnwrap(pagado?.movement)
+        let devuelto = await planning.giveBack(try XCTUnwrap(cargo), movement: movimiento, finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        let recibo = try await apuntaUnoQueSeParece()
+        XCTAssertEqual(cargo?.transactionId, recibo.id, "La app ha unido el recibo")
+
+        let deshecho = await undo.undo()
+        XCTAssertFalse(deshecho)
+        XCTAssertEqual(undo.notice?.text, UndoCenter.changedText)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [recibo.id], "Solo el recibo: el gasto no se apunta dos veces")
+        await finance.load()
+        XCTAssertEqual(finance.balances[cuenta]?.minor, -5_500)
+    }
+
+    /// Igual, pero otro dispositivo lo paga justo mientras este vuelve a apuntar el movimiento: la copia se borra.
+    func testDeshacerNoEstaPagadoSiOtroLoPagaMientrasSeApuntaBorraLaCopia() async throws {
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let movimiento = try XCTUnwrap(pagado?.movement)
+        let devuelto = await planning.giveBack(try XCTUnwrap(cargo), movement: movimiento, finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        let llamada = Parada(), undo = undo!
+        await red.para(.volverAPagar, en: llamada)
+        let deshacer = Task { await undo.undo() }
+        let llego = await llamada.llega(en: .seconds(5))
+        XCTAssertTrue(llego, "No llega a volver a pagarlo")
+        let (otraFinanza, otro) = await otroDispositivo()
+        let delOtro = await otro.markPaid(try XCTUnwrap(otro.schedule.month(MonthKey(year: 2026, month: 12)).all.first), from: cuenta,
+                                          finance: otraFinanza)
+        await llamada.sigue()
+        let deshecho = await deshacer.value
+        XCTAssertFalse(deshecho)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [try XCTUnwrap(delOtro?.movement.id)], "La copia se borra: solo queda el del otro dispositivo")
+    }
+
+    /// Un movimiento rechazado («No es este movimiento») que se borra. Al deshacerlo se corta la red justo al guardar el rechazo:
+    /// el aviso ofrece «Reintentar», y al reintentarlo el rechazo vuelve. Sin él, la app lo uniría otra vez a ese pago.
+    func testDeshacerElBorradoSinRedAlGuardarElRechazoOfreceReintentar() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        _ = await planning.giveBack(try XCTUnwrap(cargo), movement: ajeno, finance: finance, undo: undo)
+        await finance.load()
+        let borrado = await planning.delete(try XCTUnwrap(finance.recent.first { $0.id == ajeno.id }), finance: finance)
+        XCTAssertTrue(borrado)
+        await red.corta(.rechazar, .sinRed)
+        await planning.undoDelete(finance: finance, undo: undo)
+        XCTAssertTrue(undo.isPending, "Sin red, el aviso ofrece «Reintentar»")
+        XCTAssertEqual(undo.notice?.action, "Reintentar")
+
+        // Mientras tanto la app recarga: no lo une al pago del que se dijo que no era.
+        await finance.load()
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        XCTAssertNil(cargo?.transactionId)
+
+        await red.corta(.rechazar, nil)
+        let deshecho = await undo.undo()
+        XCTAssertTrue(deshecho)
+        XCTAssertEqual(finance.recent.filter { $0.description == "Floristería El Patio" }.count, 1, "Vuelve una vez")
+        let (otraFinanza, otro) = await otroDispositivo()
+        await otro.syncCharges(movements: otraFinanza.recent)
+        XCTAssertNil(otro.charges.first?.transactionId, "El rechazo ha vuelto: tampoco se unen en otro dispositivo")
+    }
+
+    /// Borrar el movimiento que paga y deshacerlo con la red cortada al volver a pagar: «Reintentar» lo acaba.
+    func testDeshacerElBorradoSinRedAlVolverAPagarOfreceReintentar() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let borrado = await planning.delete(ajeno, finance: finance)
+        XCTAssertTrue(borrado)
+        await red.corta(.volverAPagar, .sinRed)
+        await planning.undoDelete(finance: finance, undo: undo)
+        XCTAssertTrue(undo.isPending, "Sin red, el aviso ofrece «Reintentar»")
+        XCTAssertEqual(pago?.status, .overdue)
+
+        await red.corta(.volverAPagar, nil)
+        let deshecho = await undo.undo()
+        XCTAssertTrue(deshecho)
+        XCTAssertEqual(pago?.status, .paid)
+        XCTAssertEqual(cargo?.movementOrigin, .matched)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.count, 1, "Reintentar no lo apunta dos veces")
+        XCTAssertEqual(cargo?.transactionId, hay.first?.id)
+    }
+
+    /// Mientras se deshace el borrado, la recarga que lanza apuntar el movimiento no lo une al pago del que se rechazó.
+    func testMientrasSeDeshaceElBorradoNoSeEmparejaConElPagoRechazado() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        _ = await planning.giveBack(try XCTUnwrap(cargo), movement: ajeno, finance: finance, undo: undo)
+        await finance.load()
+        let borrado = await planning.delete(try XCTUnwrap(finance.recent.first { $0.id == ajeno.id }), finance: finance)
+        XCTAssertTrue(borrado)
+        let llamada = Parada(), planning = planning!, finance = finance!, undo = undo!
+        await red.para(.rechazar, en: llamada)
+        let deshacer = Task { await planning.undoDelete(finance: finance, undo: undo) }
+        let llego = await llamada.llega(en: .seconds(5))
+        XCTAssertTrue(llego, "No llega a guardar el rechazo")
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        await llamada.sigue()
+        await deshacer.value
+        let guardados = try await servidor.recurringCharges(in: casa.id)
+        XCTAssertEqual(guardados.compactMap(\.transactionId), [], "No se ha unido al pago del que se dijo que no era")
+    }
+
+    /// Si no llegan los rechazos del movimiento, no se borra: «Deshacer» los perdería.
+    func testSiNoLleganLosRechazosNoSeBorra() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        await red.corta(.leerRechazos, .sinRed)
+        let borrado = await planning.delete(ajeno, finance: finance)
+        XCTAssertFalse(borrado)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [ajeno.id])
+    }
+
+    /// Otro dispositivo unió el movimiento al pago y este aún no lo sabe: al borrarlo se lee qué pagaba, y «Deshacer» lo vuelve a pagar.
+    func testBorrarConLosCargosSinLeerVuelveAPagarAlDeshacer() async throws {
+        try await prepara()
+        let movimiento = try await servidor.addMovement(MovementDraft(accountId: cuenta, bookedOn: dia(19), amount: Money(minor: -5_500),
+                                                                      description: "Floristería El Patio"), in: casa.id)
+        await finance.load()
+        let (otraFinanza, otro) = await otroDispositivo()
+        await otro.syncCharges(movements: otraFinanza.recent)
+        XCTAssertEqual(otro.charges.first?.transactionId, movimiento.id)
+        XCTAssertNil(cargo?.transactionId, "Este dispositivo aún no lo sabe")
+
+        let borrado = await planning.delete(movimiento, finance: finance)
+        XCTAssertTrue(borrado)
+        await planning.undoDelete(finance: finance, undo: undo)
+        await planning.load()
+        XCTAssertEqual(pago?.status, .paid, "«Deshacer» vuelve a pagarlo")
+    }
+
+    /// Borrar dos movimientos que pagan dos pagos a la vez: los dos vuelven a «por pagar», sin «Deshacer».
+    func testBorrarVariosALaVezLosDevuelveAPorPagar() async throws {
+        try await prepara()
+        _ = try await servidor.createRecurring(RecurringSeries(householdId: casa.id, name: "Agua", kind: .essential, amount: Money(minor: 3_100),
+                                                               startsOn: dia(18), pendingFrom: dia(1)))
+        await planning.load()
+        let delMes = planning.schedule.month(MonthKey(year: 2026, month: 12)).all
+        XCTAssertEqual(delMes.count, 2)
+        var pagados: [Movement] = []
+        for item in delMes {
+            if let hecho = await planning.markPaid(item, from: cuenta, finance: finance) { pagados.append(hecho.movement) }
+        }
+        XCTAssertEqual(pagados.count, 2)
+        let borrados = await planning.delete(pagados, finance: finance)
+        XCTAssertTrue(borrados)
+        XCTAssertEqual(planning.schedule.month(MonthKey(year: 2026, month: 12)).all.map(\.status), [.overdue, .overdue])
+        XCTAssertNil(finance.lastDeleted, "Sin «Deshacer»: la pregunta lo dice")
+        XCTAssertEqual(finance.balances[cuenta]?.minor ?? 0, 0)
     }
 }

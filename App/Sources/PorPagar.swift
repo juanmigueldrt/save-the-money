@@ -255,8 +255,18 @@ extension PlanningModel {
         }
         undo.offer(text.done) { [self] in
             if let copy {
-                guard let again = await finance.addMovement(copy) else { throw AppError.network }
-                try await relink(charge, movement: again.id)
+                // Como Android: si otro dispositivo ya lo ha pagado, o la app lo ha unido a otro movimiento, apuntarlo otra vez lo cobraría
+                // dos veces. Si lo pagan entre medias, la copia se borra.
+                try await setAside(copy.id) {
+                    try await requireFree(charge, movement: copy.id)
+                    guard let again = await finance.addMovement(copy) else { throw AppError.network }
+                    do {
+                        try await relink(charge, movement: again.id)
+                    } catch AppError.movementChanged {
+                        guard await finance.delete([again]) else { throw AppError.network }
+                        throw AppError.movementChanged
+                    }
+                }
             } else {
                 try await relink(charge, movement: charge.transactionId)
             }
@@ -349,6 +359,8 @@ enum DeleteWarning {
 /// La hoja de un pago ya pagado: con qué se pagó, por qué y el botón para devolverlo a «por pagar» (láminas 54 a 56).
 struct PaidPaymentSheet: View {
     let payment: ScheduledPayment
+    /// Se ha borrado su movimiento: quien la abrió desde la ficha de ese movimiento la cierra también, como Android.
+    var deletedMovement: () -> Void = {}
 
     @Environment(PlanningModel.self) private var planning
     @Environment(FinanceModel.self) private var finance
@@ -449,9 +461,11 @@ struct PaidPaymentSheet: View {
     private func giveBack(_ charge: RecurringCharge) async {
         working = true
         defer { working = false }
+        let deletes = PaidText(series: payment.series, charge: charge, today: planning.day).deletesMovement
         let done = await planning.giveBack(charge, movement: movement, finance: finance, undo: undo)
         // Sin conexión también se cierra: el aviso dice cómo queda y ofrece «Reintentar».
         if done || undo.isPending { dismiss() }
+        if done, deletes { deletedMovement() }
     }
 }
 

@@ -2,6 +2,18 @@ import SwiftUI
 import STMCore
 import STMUI
 
+extension Payments {
+    /// Como se veían antes de devolver `returned` a «por pagar»: mientras se ve su aviso, sigue pagado en Pagos y en el panel, y no
+    /// sale por pagar ni en su día ni en el nuevo (ORC-490).
+    func holding(_ returned: ReturnedPayment?) -> Payments {
+        guard let returned, all.contains(where: { returned.ids.contains($0.id) }) else { return self }
+        var held = self
+        held.all.removeAll { returned.ids.contains($0.id) }
+        held.all.insert(returned.paid, at: held.all.firstIndex { $0.due > returned.paid.due } ?? held.all.endIndex)
+        return held
+    }
+}
+
 /// «Por pagar» y «Pagado» del mes y, aparte, lo que saldrá de tarjetas e inversiones: también es dinero que sale.
 struct PaymentTotals: View {
     let payments: Payments
@@ -78,11 +90,10 @@ struct PaymentLists: View {
     static func split(_ payments: Payments, recent: ScheduledPayment?,
                       returned: ReturnedPayment?) -> (pending: [ScheduledPayment], paid: [ScheduledPayment]) {
         let order: (ScheduledPayment, ScheduledPayment) -> Bool = { ($0.due, $0.amount.minor) < ($1.due, $1.amount.minor) }
+        let payments = payments.holding(returned)
         let kept = recent.map { $0.isExpense ? [$0] : [] } ?? []
-        let back = Set([returned?.paid.id, returned?.openId].compactMap { $0 })
-        let pending = (payments.open.filter { !back.contains($0.id) } + kept).sorted(by: order)
-        var paid = payments.paid.filter { $0.id != recent?.id && !back.contains($0.id) }
-        if let returned, returned.paid.isExpense, payments.all.contains(where: { back.contains($0.id) }) { paid.append(returned.paid) }
+        let pending = (payments.open + kept).sorted(by: order)
+        let paid = payments.paid.filter { $0.id != recent?.id }
         return (pending, paid.sorted(by: order))
     }
 

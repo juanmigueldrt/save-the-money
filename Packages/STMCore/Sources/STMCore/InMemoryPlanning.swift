@@ -169,8 +169,9 @@ extension InMemoryBackend: RecurringService, GoalService {
                 .sorted { $0.dueOn < $1.dueOn }
         }
         let stored = movement.flatMap { id in financeMovements.first { $0.id == id } }
+        // Como el servidor: la versión solo se mira con movimiento, y un movimiento que ya no está también es un cambio.
         guard charge.status == .confirmed, charge.transactionId == movement, charge.movementOrigin == origin,
-              stored?.updatedAt == seen else { throw AppError.movementChanged }
+              movement == nil || (stored != nil && stored?.updatedAt == seen) else { throw AppError.movementChanged }
         let version = nextVersion()
         chargeList[index].status = .pending
         chargeList[index].transactionId = nil

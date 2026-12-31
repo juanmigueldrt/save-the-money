@@ -61,4 +61,35 @@ final class PorPagarUITests: XCTestCase {
         XCTAssertTrue(esElPago.waitForExistence(timeout: 5), "El movimiento no dice de qué pago es")
         captura("Es el pago de")
     }
+
+    /// «No está pagado» abierto desde la ficha de su movimiento, que lo apuntó la app: el movimiento se borra, y su ficha se cierra
+    /// con la hoja del pago. No se queda abierta la de un movimiento que ya no existe.
+    func testNoEstaPagadoDesdeSuMovimientoCierraLaFicha() {
+        let marcar = app.buttons["Marcar Comunidad como pagado"]
+        XCTAssertTrue(marcar.waitForExistence(timeout: 20), "No sale «Comunidad» por pagar")
+        marcar.tap()
+        XCTAssertTrue(app.buttons["Desmarcar Comunidad"].waitForExistence(timeout: 5), "No se ha marcado")
+        let comunidad = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Comunidad")).firstMatch
+        comunidad.tap()
+        let movimiento = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pagado con")).firstMatch
+        XCTAssertTrue(movimiento.waitForExistence(timeout: 5), "No se ve con qué se pagó")
+        movimiento.tap()
+        let esElPago = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Es el pago de Comunidad")).firstMatch
+        XCTAssertTrue(esElPago.waitForExistence(timeout: 5), "El movimiento no dice de qué pago es")
+        esElPago.tap()
+
+        // También está el de la primera hoja, debajo: vale el que se puede tocar.
+        let botones = app.buttons.matching(NSPredicate(format: "label == %@", "No está pagado"))
+        XCTAssertTrue(botones.firstMatch.waitForExistence(timeout: 5), "No está el botón")
+        let boton = botones.allElementsBoundByIndex.last { $0.isHittable } ?? botones.element(boundBy: botones.count - 1)
+        boton.tap()
+        let pregunta = app.alerts["¿Pasar Comunidad a «Por\u{00A0}pagar»?"]
+        XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "No pregunta")
+        pregunta.buttons["Pasar y borrar el movimiento"].tap()
+
+        XCTAssertTrue(app.staticTexts["Comunidad vuelve a «Por\u{00A0}pagar»"].waitForExistence(timeout: 5), "No sale el aviso")
+        XCTAssertTrue(app.navigationBars["Editar movimiento"].waitForNonExistence(timeout: 5),
+                      "Sigue abierta la ficha de un movimiento que ya no existe")
+        captura("Cerrada la ficha del movimiento")
+    }
 }

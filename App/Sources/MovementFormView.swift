@@ -159,7 +159,7 @@ struct MovementFormView: View {
                 Text(DeleteWarning.text(before: TransferDraft.deletesBoth,
                                         returning: movement.flatMap { planning.returning([$0], loaded: finance.recent + finance.list.rows) }))
             }
-            .sheet(item: $openPayment) { PaidPaymentSheet(payment: $0) }
+            .sheet(item: $openPayment) { PaidPaymentSheet(payment: $0) { openPayment = nil; dismiss() } }
             .confirmationDialog("Hay \(similar.count) movimientos con el mismo concepto",
                                 isPresented: Binding(get: { !similar.isEmpty }, set: { if !$0 { similar = []; dismiss() } }),
                                 titleVisibility: .visible) {

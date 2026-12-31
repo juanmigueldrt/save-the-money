@@ -347,4 +347,22 @@ final class PorPagarTests: XCTestCase {
         let quedan = try await movements()
         XCTAssertTrue(quedan.isEmpty)
     }
+
+    /// Como el servidor: con un movimiento que ya no está, el cargo pagado con él no se suelta aunque no llegue su versión (STM05).
+    func testConUnMovimientoQueYaNoEstaYSinVersionNoSeSuelta() async throws {
+        let ajeno = try await movement(-5_000)
+        let unido = try await backend.updateCharge(try await pending(), status: .confirmed, transactionId: ajeno.id)
+        await backend.quitaSinTocarLosCargos(ajeno.id)
+        do {
+            _ = try await backend.unpayCharge(unido.id, movement: ajeno.id, seen: nil, origin: .matched)
+            XCTFail("Lo ha soltado sin el movimiento")
+        } catch AppError.movementChanged {}
+        let ahora = try await charge()
+        XCTAssertEqual(ahora.status, .confirmed)
+    }
+}
+
+private extension InMemoryBackend {
+    /// La fila desaparece sin pasar por `deleteMovement`, que devolvería el cargo a «por pagar».
+    func quitaSinTocarLosCargos(_ id: UUID) { financeMovements.removeAll { $0.id == id } }
 }
