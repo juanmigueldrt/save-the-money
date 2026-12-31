@@ -55,7 +55,12 @@ final class PlanningModel: ServerModel {
     /// Movimientos que se están deshaciendo ahora mismo.
     @ObservationIgnored private var undoing: Set<UUID> = []
     /// La copia de un borrado cuyo «Deshacer» se cortó: apartada mientras su aviso ofrece «Reintentar» (`signal`), no después.
-    @ObservationIgnored private var retrying: (copy: UUID, signal: UUID?, undo: UndoCenter)?
+    @ObservationIgnored private var retrying: Retrying?
+    private struct Retrying {
+        let copy: UUID
+        let signal: UUID?
+        let undo: UndoCenter
+    }
     /// Lo que no se empareja ahora: lo que se está deshaciendo y la copia que espera «Reintentar».
     private var setAsideNow: Set<UUID> {
         guard let retrying, retrying.undo.isPending, retrying.undo.signal == retrying.signal else { return undoing }
@@ -448,7 +453,7 @@ final class PlanningModel: ServerModel {
             try await again()
         } catch AppError.network {
             undo.offerRetry(String(localized: "No se ha deshecho. Revisa la conexión."), retry: again)
-            retrying = (copy.id, undo.signal, undo)
+            retrying = Retrying(copy: copy.id, signal: undo.signal, undo: undo)
         } catch {
             undo.cannot((error as? AppError)?.text ?? AppError.unknown("undoDelete").text ?? "")
         }
