@@ -465,7 +465,8 @@ class IaCompartidaRevisionTest {
         withTimeout(5_000) { salida.await() }
         pet.cancela()
         withTimeout(5_000) { reintento.join() }
-        assertEquals("vuelve a como estaba", antes, pet.estado)
+        // Lo mirado antes sigue a medias, con «Reintentar»; el corte ya no es el de la tanda que falló.
+        assertEquals("sigue a medias", EstadoIa.Parcial((antes as EstadoIa.Parcial).sinMirar, null), pet.estado)
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
 
         pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }

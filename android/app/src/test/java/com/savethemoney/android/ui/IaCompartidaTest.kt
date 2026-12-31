@@ -268,18 +268,23 @@ class IaCompartidaTest {
         armada = true
         val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
 
+        val antes = propia.llamadas
         val primera = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
         withTimeout(5_000) { salida.await() }
         pet.cancela()
-        // «Cancelar» devuelve la caja al momento: se puede pedir otra aunque la vieja no se haya soltado.
+        // «Cancelar» devuelve la caja al momento, pero la nueva no sale hasta que la vieja se suelta: nunca dos a la vez.
         assertFalse(pet.pensando)
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
-        val nueva = pet.propuesta
-        assertNotNull(nueva)
+        val segunda = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        kotlinx.coroutines.delay(300)
+        assertEquals("la nueva espera", antes + 1, propia.llamadas)
         puerta.complete(Unit)
-        withTimeout(5_000) { primera.join() }
+        withTimeout(5_000) {
+            primera.join()
+            segunda.join()
+        }
 
-        assertEquals(nueva, pet.propuesta)
+        assertEquals(antes + 2, propia.llamadas)
+        assertNotNull("la vieja, que acaba tarde y no entiende nada, no pisa la nueva", pet.propuesta)
         assertEquals(EstadoIa.Nada, pet.estado)
     }
 
