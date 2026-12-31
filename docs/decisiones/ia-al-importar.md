@@ -82,6 +82,13 @@ Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una
 
 Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Reintentar» si la IA no responde, o «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
 
+En iPhone y Mac, además (en Android está pendiente de mirar):
+
+- «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa.
+- Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso, sesión), se dice lo segundo, con su botón.
+- Poner la clave desde el aviso no lo borra: su botón pasa a «Usar mi clave» y manda solo lo que falta.
+- «Deshacer todo», importar, cambiar de archivo, de columnas o de cuenta y salir de la pantalla cortan lo que se esté pidiendo. Cambiar o quitar la clave propia, o quitar su permiso, corta lo que se pide con ella.
+
 ### Errores
 
 | Respuesta | Fallo |

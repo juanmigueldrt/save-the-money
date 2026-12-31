@@ -185,6 +185,139 @@ final class IAReglasTests: IACaso {
         XCTAssertEqual(primeras, [1, 151, 1, 1, 151, 301])
     }
 
+    // MARK: Los seis fallos de la revisión independiente (ORC-550)
+
+    private func rangos(_ servidor: ServidorIAFalso) async -> [String] { await servidor.filas.map { "\($0.first ?? 0)-\($0.last ?? 0)" } }
+
+    func testDeshacerTodoConLaIAPensandoLaCortaYLaPropuestaNoVuelve() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), ServidorIAFalso.error("ia_no_disponible"),
+                                                                                  ServidorIAFalso.bien([151])])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        await servidor.retiene(true)
+        pide(peticion, ia, filas: largo, sigue: true)
+        await espera { await servidor.tandas == 3 }
+        var revision = CSVRowReview()
+        peticion.undoAll(&revision)
+        XCTAssertEqual(peticion.phase, .idle)
+        await servidor.retiene(false)
+        try? await Task.sleep(for: .milliseconds(200))
+        var filas = await rangos(servidor)
+        XCTAssertEqual(filas, ["1-150", "151-300", "151-300"], "no sale otra tanda")
+        XCTAssertNil(peticion.review.proposal, "la propuesta deshecha no vuelve sola")
+        XCTAssertEqual(peticion.phase, .idle)
+
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        filas = await rangos(servidor)
+        XCTAssertEqual(filas.dropFirst(3), ["1-150", "151-300", "301-320"])
+    }
+
+    /// La primera tanda no encaja con nada y la segunda llega al límite: no hay propuesta, solo el aviso.
+    func testPonerLaClaveDesdeElAvisoSiguePorLoQueFalta() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([]), ServidorIAFalso.error("limite_persona")])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        let aviso = peticion.phase
+        guard case .failed(.shared(.personLimit)) = aviso else { return XCTFail("\(aviso)") }
+        let guardada = await ia.saveKey(IAMuestras.clave(ana).key)
+        XCTAssertEqual(guardada, .saved)
+        peticion.keyChanged()
+        XCTAssertEqual(peticion.phase, aviso, "su botón ya es «Usar mi clave»")
+        let antes = await anthropic.llamadas
+        pide(peticion, ia, .own, filas: largo, sigue: true)
+        await espera { !peticion.isThinking }
+        let llamadas = await anthropic.llamadas
+        XCTAssertEqual(llamadas - antes, 2, "151-300 y 301-320, no 1-150")
+        XCTAssertEqual(peticion.phase, .noMatch)
+    }
+
+    func testConDosFallosDistintosMandaElQueImpideSeguir() async {
+        for (codigo, accion) in [("limite_persona", AINoticeText.Action.useOwnKey), ("limite_total", .useOwnKey), ("ia_desactivada", .useOwnKey),
+                                 ("sin_autorizar", .putKey)] {
+            for conPropuesta in [true, false] {
+                let caso = "\(codigo), con propuesta: \(conPropuesta)"
+                let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: (conPropuesta ? [ServidorIAFalso.bien([1])] : [])
+                    + [ServidorIAFalso.error("respuesta_ilegible"), ServidorIAFalso.error(codigo)])
+                let ia = modelo(servidor), peticion = AIRequestModel()
+                await abre(ia, ana)
+                pide(peticion, ia, filas: largo)
+                await espera(caso) { !peticion.isThinking }
+                if conPropuesta {
+                    XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [accion]), caso)
+                } else if case .failed(let problema) = peticion.phase {
+                    XCTAssertEqual(AINoticeText(problema).actions, [accion], caso)
+                } else {
+                    XCTFail(caso)
+                }
+            }
+        }
+    }
+
+    func testCerrarSesionSinHaberCargadoElPerfilBorraLoDeLaCuenta() async throws {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso), servicios = IAMuestras.servicios(servidor, anthropic, llaves: llaves)
+        let primera = try await sesion(servicios, alta: "ana"), cuenta = try XCTUnwrap(primera.ai.account)
+        await primera.ai.lee()
+        primera.ai.setPermission(true, for: .shared)
+        primera.ai.choose(.shared)
+        XCTAssertTrue(primera.ai.hadAccess)
+
+        // Se abre la app sin conexión: la sesión sigue, el perfil no se carga y se cierra desde ahí.
+        let sinRed = SessionModel(services: servicios, defaults: defaults, colorStore: MemoryColorPairStore())
+        XCTAssertNil(sinRed.ai.account)
+        await sinRed.signOut()
+
+        await servidor.pon(estado: nil)
+        let otraVez = modelo(servidor)
+        await abre(otraVez, cuenta)
+        XCTAssertFalse(otraVez.hasPermission(.shared))
+        XCTAssertNil(otraVez.chosen)
+        XCTAssertFalse(otraVez.hadAccess)
+    }
+
+    func testReintentarRepiteLoQueSePidioAunqueElCampoEsteVacio() async {
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), ServidorIAFalso.error("ia_no_disponible"),
+                                                                                  ServidorIAFalso.bien([151])])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        XCTAssertFalse(peticion.canAsk(continuing: true), "nada escrito ni pedido")
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        peticion.isAskingAgain = true
+        peticion.text = ""
+        XCTAssertFalse(peticion.canSend)
+        XCTAssertTrue(peticion.canAsk(continuing: true))
+        peticion.ask(ia, with: .shared, rows: largo, existing: [], continuing: true, byHand: { [] })
+        await espera { !peticion.isThinking }
+        let filas = await rangos(servidor)
+        XCTAssertEqual(filas, ["1-150", "151-300", "151-300", "301-320"])
+        XCTAssertEqual(peticion.review.proposal?.lines, [1, 151])
+        XCTAssertEqual(peticion.text, "")
+    }
+
+    func testCambiarLaClavePropiaCortaLoQueSePideConLaDeAntes() async {
+        llaves = MemoryAIKeyStore(IAMuestras.clave(ana, permiso: true))
+        let ia = modelo(ServidorIAFalso(estado: .unauthorized))
+        await abre(ia, ana)
+        for (clave, tandas) in [("otra-clave-inventada", 1), ("otra-clave-inventada", 3)] {
+            // La segunda vuelta guarda la misma («Volver a comprobar»): no hay nada que cortar.
+            let peticion = AIRequestModel(), antes = await anthropic.llamadas
+            await anthropic.retiene(true, soloFilas: true)
+            pide(peticion, ia, .own, filas: largo)
+            await espera { await anthropic.llamadas == antes + 1 }
+            let guardada = await ia.saveKey(clave)
+            XCTAssertEqual(guardada, .saved)
+            await anthropic.retiene(false)
+            await espera { !peticion.isThinking }
+            let llamadas = await anthropic.llamadas
+            XCTAssertEqual(llamadas - antes - 1, tandas, "sin contar la que comprueba la clave")
+        }
+    }
+
     // MARK: Lo que se sabía del acceso, si ahora no se puede leer
 
     func testLoUltimoQueSeLeyoDelAccesoVaConLaCuenta() async {

@@ -84,9 +84,10 @@ final class AIModel {
         Task { await loadStatus() }
     }
 
-    /// Al cerrar sesión o borrar la cuenta: no queda la clave, ni los permisos, ni lo elegido.
-    func signOut() {
-        if let account {
+    /// Al cerrar sesión o borrar la cuenta: no queda la clave, ni los permisos, ni lo elegido. `user`: de quién es la sesión, por si
+    /// no se ha llegado a cargar su perfil.
+    func signOut(_ user: UUID? = nil) {
+        if let account = account ?? user {
             defaults.removeObject(forKey: Self.permissionKey(account))
             defaults.removeObject(forKey: Self.chosenKey(account))
             defaults.removeObject(forKey: Self.accessKey(account))
@@ -228,7 +229,10 @@ final class AIModel {
         }
         // Cambiar la clave no vuelve a preguntar: el permiso es para mandar las filas a Anthropic, no para una clave concreta.
         let stored = StoredAIKey(key: key, account: account, checkedOn: CalendarDay(), hasPermission: ownPermission)
+        // Con otra clave, lo que se pide con la de antes no sigue. «Volver a comprobar» guarda la misma.
+        let isOther = keys.load()?.key != key
         guard keys.save(stored) else { return .notStored }
+        if isOther { cut(.own) }
         keyEpoch += 1
         show(stored)
         accountNotice = check == .noCredit ? .noCredit : check == .spendCap ? .spendCap : nil
@@ -259,7 +263,7 @@ final class AIModel {
     // MARK: Pedir
 
     /// Pide `request` sobre `rows` con `source`. Nulo si no ha dado permiso para esa clave (no sale nada, lo pida quien lo pida) o si
-    /// entretanto ha cambiado la cuenta o la clave con la que se pidió.
+    /// entretanto ha cambiado la cuenta.
     func ask(_ request: String, rows: [CSVImportRow], currency: String, with source: Source,
              progress: @escaping AIRunner.Progress) async -> AIOutcome? {
         let mine = epoch
@@ -283,7 +287,9 @@ final class AIModel {
             guard hasPermission(.own) else { return nil }
             let key = keyEpoch, client = own
             let outcome = await run(.own) { await client.ask(key: stored.key, request: request, rows: rows, currency: currency, progress: progress) }
-            guard mine == epoch, key == keyEpoch else { return nil }
+            guard mine == epoch else { return nil }
+            // Se ha cambiado o quitado la clave: lo ya mirado vale, y lo que dijera Anthropic era de la de antes.
+            guard key == keyEpoch else { return AIOutcome(answer: outcome.answer, problem: nil, unseen: outcome.unseen, wasCancelled: true) }
             switch outcome.problem {
             case .own(.invalidKey): accountNotice = .keyRejected
             case .own(.noCredit): accountNotice = .noCredit
@@ -364,7 +370,7 @@ final class AIRequestModel {
         /// Lo ha entendido, pero ninguna fila encaja.
         case noMatch
         case notUnderstood
-        /// Hay propuesta, y estas filas no se han podido mirar. `actions`: con qué se puede seguir por donde se quedó.
+        /// Estas filas no se han podido mirar; en las demás puede haber propuesta o no. `actions`: con qué se sigue por donde se quedó.
         case partial(unseen: Int, actions: [AINoticeText.Action])
     }
 
@@ -390,6 +396,7 @@ final class AIRequestModel {
     private struct Asked {
         var text: String
         var seen: Set<Int> = []
+        var unseen = 0
         var answer: AIAnswer?
         /// Las filas que la respuesta dejó en la propuesta: las que ya no estén, las ha quitado la persona.
         var proposed: Set<Int> = []
@@ -404,20 +411,25 @@ final class AIRequestModel {
     @ObservationIgnored private var before = Phase.idle
 
     var isThinking: Bool { if case .thinking = phase { true } else { false } }
-    var canSend: Bool { !isThinking && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var canSend: Bool { canAsk() }
+
+    /// `continuing`: lo que se repite es lo que se pidió, aunque el campo esté vacío o diga otra cosa.
+    func canAsk(continuing: Bool = false) -> Bool { !isThinking && !wording(continuing).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private func wording(_ continuing: Bool) -> String { continuing ? asked?.text ?? text : text }
 
     /// Con qué clave se pide en esta importación.
     func source(_ ai: AIModel) -> AIModel.Source? { usesOwnKey && ai.ownKey != nil ? .own : ai.source }
     func useOwnKey() { usesOwnKey = true }
 
     /// Pide lo escrito sobre `rows` (las que no se han quitado). `byHand` se mira al llegar la respuesta: lo marcado o quitado
-    /// mientras pensaba tampoco entra en ningún pago. `continuing` («Reintentar»): si lo escrito no ha cambiado, solo se manda lo que
-    /// quedó sin mirar, y se junta con lo de antes. Si no, se manda todo.
+    /// mientras pensaba tampoco entra en ningún pago. `continuing` («Reintentar»): repite lo último que se pidió, pero solo se manda
+    /// lo que quedó sin mirar, y se junta con lo de antes. Si no, se manda todo lo escrito.
+    /// Nunca hay dos en marcha: la nueva espera a que la anterior, cortada, haya terminado del todo.
     func ask(_ ai: AIModel, with source: AIModel.Source, rows: [CSVImportRow], existing: [RecurringSeries], continuing: Bool = false,
              byHand: @escaping @MainActor () -> Set<Int>) {
         let all = rows.filter { $0.draft != nil }
-        guard canSend else { return }
-        let earlier = continuing && asked?.text == text ? asked : nil
+        guard canAsk(continuing: continuing) else { return }
+        let earlier = continuing && asked?.answer != nil ? asked : nil
         let valid = all.filter { earlier?.seen.contains($0.line) != true }
         guard let currency = valid.first?.draft?.amount.currency else {
             // Lo que faltaba se ha quitado a mano.
@@ -425,15 +437,17 @@ final class AIRequestModel {
             return
         }
         turn += 1
-        let mine = turn, request = text
+        let mine = turn, request = wording(continuing), previous = task
+        previous?.cancel()
         before = phase
         phase = .thinking(rows: valid.count, batch: 0, of: 1)
         task = Task { [weak self] in
+            await previous?.value
             let outcome = await ai.ask(request, rows: valid, currency: currency, with: source) { [weak self] batch, total in
                 await self?.advance(mine, rows: valid.count, batch: batch, of: total)
             }
             guard let self else { return }
-            finish(mine, outcome, source: source, isNew: earlier == nil) { new, unseen in
+            finish(mine, outcome, source: source, new: earlier == nil ? request : nil) { new, unseen in
                 var asked = earlier ?? Asked(text: request)
                 // Lo quitado de la propuesta entre medias no vuelve.
                 let gone = asked.proposed.subtracting(self.review.proposal?.lines ?? [])
@@ -441,6 +455,7 @@ final class AIRequestModel {
                 let answer = AIResponse.merge([asked.answer, new].compactMap { $0 })
                 let hasNew = self.review.apply(answer, rows: all, existing: existing, byHand: byHand().union(gone))
                 asked.seen.formUnion(Set(valid.map(\.line)).subtracting(unseen))
+                asked.unseen = unseen.count
                 asked.answer = answer
                 asked.proposed = self.review.proposal?.lines ?? []
                 self.asked = asked
@@ -454,17 +469,17 @@ final class AIRequestModel {
         phase = .thinking(rows: rows, batch: batch, of: total)
     }
 
-    /// `apply` pone la respuesta en la propuesta; falso si ninguna fila encaja.
-    private func finish(_ mine: Int, _ outcome: AIOutcome?, source: AIModel.Source, isNew: Bool, apply: (AIAnswer, [Int]) -> Bool) {
+    /// `new`: lo que se ha pedido, si no era seguir con lo de antes. `apply` pone la respuesta en la propuesta; falso si ninguna fila
+    /// encaja.
+    private func finish(_ mine: Int, _ outcome: AIOutcome?, source: AIModel.Source, new: String?, apply: (AIAnswer, [Int]) -> Bool) {
         guard mine == turn else { return }
-        task = nil
-        // Cortada antes de mirar nada, o con la clave de la persona: todo sigue como antes de pedirlo.
+        // Cortada antes de mirar nada, o una petición nueva con la clave de la persona: todo sigue como antes de pedirlo.
         // Al seguir con lo que faltaba, lo que ya se ha mirado se queda con las dos.
-        guard let outcome, !(outcome.wasCancelled && ((source == .own && isNew) || outcome.answer == nil)) else { phase = before; return }
-        if isNew { asked = nil }
+        guard let outcome, !(outcome.wasCancelled && ((source == .own && new != nil) || outcome.answer == nil)) else { phase = before; return }
+        if let new { asked = Asked(text: new) }
         var actions = outcome.problem.map { AINoticeText($0).actions.filter(\.continues) } ?? []
         // Cortar un reintento no quita con qué seguir.
-        if outcome.wasCancelled, !isNew, case .partial(_, let earlier) = before { actions = earlier }
+        if outcome.wasCancelled, new == nil, case .partial(_, let earlier) = before { actions = earlier }
         guard let answer = outcome.answer else {
             // Al seguir con lo que faltaba, la propuesta de antes se queda a la vista y su aviso también.
             if case .partial = before, !isAskingAgain, review.proposal != nil {
@@ -488,11 +503,10 @@ final class AIRequestModel {
     /// «Cancelar»: corta la petición. Con la compartida, lo ya mirado se queda.
     func cancel() { task?.cancel() }
 
-    /// Al importar o cerrar la pantalla: se corta y lo que llegue ya no cuenta.
+    /// Al importar, deshacer, cambiar de filas o cerrar la pantalla: se corta y lo que llegue ya no cuenta.
     func stop() {
         turn += 1
         task?.cancel()
-        task = nil
         if isThinking { phase = before }
     }
 
@@ -511,13 +525,21 @@ final class AIRequestModel {
         otherRows()
     }
 
-    /// Tras poner la clave o elegir otra: el aviso era de la de antes.
-    func forgetFailure() {
-        if case .failed = phase { phase = .idle }
+    /// Tras poner la clave o cambiarla: lo que se decía de la de antes ya no vale, y se puede seguir con lo que quedó sin mirar. Los
+    /// avisos de la compartida se quedan: su botón ya es «Usar mi clave».
+    func keyChanged() {
+        switch phase {
+        case .failed(.own): phase = asked?.answer == nil ? .idle : .partial(unseen: asked?.unseen ?? 0, actions: [.retry])
+        case .partial(let unseen, [.changeKey]): phase = .partial(unseen: unseen, actions: [.retry])
+        default: break
+        }
     }
 
+    /// «Deshacer todo»: también lo que se esté pidiendo y lo ya mirado.
     func undoAll(_ rows: inout CSVRowReview) {
+        stop()
         review.undoAll(&rows)
         phase = .idle
+        asked = nil
     }
 }

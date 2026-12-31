@@ -42,7 +42,8 @@ struct AIImportSection: View {
     /// Envía si ya ha dicho que sí con esa clave; si no, pregunta antes. `continuing`: solo lo que quedó sin mirar.
     private func ask(with source: AIModel.Source?, continuing: Bool = false) {
         // Sin acceso ya y sin clave, `ask` lo dice sin mandar nada.
-        guard let source = source ?? (ai.isUnknown || ai.status == nil ? nil : .shared), request.canSend, !leaving.isEmpty else { return }
+        guard let source = source ?? (ai.isUnknown || ai.status == nil ? nil : .shared), request.canAsk(continuing: continuing),
+              !leaving.isEmpty else { return }
         if ai.hasPermission(source) || (source == .shared && !ai.isAuthorized && ai.status != nil) {
             send(with: source, continuing: continuing)
         } else {
@@ -121,6 +122,9 @@ struct AIImportSection: View {
     @ViewBuilder private var answer: some View {
         switch request.phase {
         case .thinking(let count, let batch, let total): thinking(count, batch, total)
+        case .partial(let unseen, let actions) where request.review.proposal == nil:
+            // Tras cambiar una clave que falló a mitad, sin que encajara nada todavía.
+            stillUnseen(unseen, actions)
         case .idle, .partial:
             if request.text.isEmpty {
                 examples
@@ -178,6 +182,15 @@ struct AIImportSection: View {
 
     // MARK: La propuesta
 
+    /// Lo que no se ha podido mirar y con qué seguir.
+    @ViewBuilder
+    private func stillUnseen(_ unseen: Int, _ actions: [AINoticeText.Action]) -> some View {
+        Text("No se han podido mirar \(unseen) filas. Vuelve a pedirlo o márcalas a mano.").textStyle(.detalleFuerte)
+        ForEach(actions, id: \.self) { action in
+            Button(action.title(hasOwnKey: ai.ownKey != nil)) { perform(action) }.buttonStyle(PillButtonStyle.contrast)
+        }
+    }
+
     private func summary(_ proposal: AIReviewedProposal) -> some View {
         let count = proposal.created.count, taxes = proposal.looseTaxes
         let title = count == 0 ? String(localized: "Ningún pago nuevo")
@@ -189,10 +202,7 @@ struct AIImportSection: View {
             WholeWordsText(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
             Text([loose, saved].compactMap { $0 }.joined(separator: " ")).textStyle(.detalle)
             if case .partial(let unseen, let actions) = request.phase {
-                Text("No se han podido mirar \(unseen) filas. Vuelve a pedirlo o márcalas a mano.").textStyle(.detalleFuerte)
-                ForEach(actions, id: \.self) { action in
-                    Button(action.title(hasOwnKey: ai.ownKey != nil)) { perform(action) }.buttonStyle(PillButtonStyle.contrast)
-                }
+                stillUnseen(unseen, actions)
             } else if case .thinking(let count, let batch, let total) = request.phase, !request.isAskingAgain {
                 // «Reintentar» lo que faltaba, con la caja cerrada.
                 thinking(count, batch, total, color: Palette.sobreLima)
@@ -277,7 +287,7 @@ struct AIRequestSheets: ViewModifier {
                 }
             }
             .sheet(isPresented: $request.isPuttingKey) { AIKeySheet() }
-            .onChange(of: session.ai.ownKey?.ending) { request.forgetFailure() }
+            .onChange(of: session.ai.ownKey?.ending) { request.keyChanged() }
     }
 }
 

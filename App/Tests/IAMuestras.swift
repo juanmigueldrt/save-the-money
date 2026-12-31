@@ -94,9 +94,14 @@ actor AnthropicFalso: AITransport {
     var cuerpo = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"{\"entendida\":true,\"filas\":[]}"}]}"#
     /// Las llamadas esperan aquí hasta que se abre.
     var retenida = false
+    /// Comprobar una clave contesta aunque esté retenida.
+    var soloFilas = false
     private(set) var llamadas = 0
 
-    func retiene(_ si: Bool) { retenida = si }
+    func retiene(_ si: Bool, soloFilas: Bool = false) {
+        retenida = si
+        self.soloFilas = soloFilas
+    }
     func pon(estado: Int, cuerpo: String = "{}") {
         self.estado = estado
         self.cuerpo = cuerpo
@@ -104,7 +109,8 @@ actor AnthropicFalso: AITransport {
 
     func send(key: String, body: Data) async throws -> AIHTTPReply {
         llamadas += 1
-        while retenida { try await Task.sleep(for: .milliseconds(5)) }
+        let llevaFilas = String(bytes: body, encoding: .utf8)?.contains("fila") == true
+        while retenida, llevaFilas || !soloFilas { try await Task.sleep(for: .milliseconds(5)) }
         return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
     }
 }

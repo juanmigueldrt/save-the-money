@@ -70,7 +70,7 @@ public enum AIRunner {
                     try await sleep(seconds)
                     continue
                 case .wait:
-                    problem = problem ?? .shared(.unavailable)
+                    problem = .shared(.unavailable)
                     return outcome()
                 case .split(let why):
                     let batch = batches[index]
@@ -81,7 +81,8 @@ public enum AIRunner {
                     problem = problem ?? why
                     unseen += batch.map(\.line)
                 case .failure(let why, let stops):
-                    problem = problem ?? why
+                    // El que impide seguir manda sobre los de tandas sueltas: es el que hay que decir y resolver.
+                    problem = stops ? why : problem ?? why
                     if stops { return outcome() }
                     unseen += batches[index].map(\.line)
                 }

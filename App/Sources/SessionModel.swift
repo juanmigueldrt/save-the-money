@@ -194,13 +194,15 @@ final class SessionModel {
     func signOut() async {
         signOutError = nil
         ai.cut()
+        // Sin conexión, el perfil puede no haberse cargado: `ai` no sabe de quién es lo que hay que borrar.
+        let user = await services.auth.currentUserId()
         do {
             try await services.auth.signOut()
         } catch {
             signOutError = String(localized: "No se ha podido cerrar la sesión en el servidor. ") + ((error as? AppError)?.text ?? "")
         }
         // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
-        ai.signOut()
+        ai.signOut(user)
         await clearLocalData()
         households = []
         removedHouseholds = []

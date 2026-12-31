@@ -153,6 +153,17 @@ final class IACompartidaTests: XCTestCase {
         }
     }
 
+    /// Con una tanda suelta que falla y luego uno que impide seguir, se dice el que impide seguir.
+    func testElFalloQueParaMandaSobreElDeUnaTandaSuelta() async {
+        for (codigo, fallo) in [("sin_autorizar", SharedAIFailure.notAuthorized), ("ia_desactivada", .turnedOff), ("ia_no_disponible", .unavailable)] {
+            let salida = await pide(ServidorIA([.error("ia_rechaza"), .ok([3]), .error(codigo)]), filas(6))
+            XCTAssertEqual(salida.problem, .shared(fallo), codigo)
+            XCTAssertEqual(salida.unseen, [1, 2, 5, 6], codigo)
+        }
+        let sueltos = await pide(ServidorIA([.error("ia_rechaza"), .error("respuesta_ilegible")]), filas(4))
+        XCTAssertEqual(sueltos.problem, .shared(.refused), "si ninguno para, el primero")
+    }
+
     func testUnaTandaDemasiadoGrandeSeParteEnDos() async {
         let servidor = ServidorIA([.error("demasiado_grande", http: 413), .ok([1]), .ok([3])])
         let salida = await pide(servidor, filas(4), de: 4)

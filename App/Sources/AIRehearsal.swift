@@ -7,7 +7,7 @@ import SwiftUI
 /// la pantalla (`IAUITests`). Datos inventados; no llama a nadie. Se activa con el entorno:
 ///
 /// - `STM_IA_GUION`: lo que contesta a cada tanda, separado por «|»: `bien:1,2`, `error:limite_persona`, `http:502`, `espera`
-///   (no contesta hasta que se corta). Cuando se acaba, que ninguna fila encaja.
+///   (no contesta hasta que se corta, y entonces apunta «cortada»). Cuando se acaba, que ninguna fila encaja.
 /// - `STM_IA_APUNTES`: archivo donde apunta, una por línea, cada llamada y las filas que lleva.
 /// - `STM_IA_CLAVE`: hay una clave propia guardada, y elegida la compartida.
 /// - `STM_IA_DUENO`: quien entra es el dueño.
@@ -82,7 +82,7 @@ private actor RehearsalServer: SharedAIService, AITransport {
         let step = (script.isEmpty ? "bien:" : script.removeFirst()).split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         switch step[0] {
         case "espera":
-            try await Task.sleep(for: .seconds(600))
+            do { try await Task.sleep(for: .seconds(600)) } catch { note("cortada") }
             throw CancellationError()
         case "error": return (400, #"{"error":{"codigo":"\#(step[1])"}}"#)
         case "http": return (Int(step[1]) ?? 500, "<html></html>")

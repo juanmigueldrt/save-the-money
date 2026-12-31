@@ -100,15 +100,17 @@ final class IAUITests: XCTestCase {
         sale(faltan)
         sale("1 pago en 2 filas")
 
+        esperaLlamadas(["compartida \(primera)"] + Array(repeating: "compartida \(segunda)", count: 3) + ["cortada"])
         toca("Reintentar")
         sale("2 pagos en 4 filas")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No se han podido mirar")).firstMatch.exists)
-        esperaLlamadas(["compartida \(primera)"] + Array(repeating: "compartida \(segunda)", count: 4))
+        let hastaAqui = ["compartida \(primera)"] + Array(repeating: "compartida \(segunda)", count: 3) + ["cortada", "compartida \(segunda)"]
+        esperaLlamadas(hastaAqui)
 
         // «Pedir otra cosa» manda todo, y lo marcado a mano no entra aunque la IA lo diga.
         toca("Pedir otra cosa")
         toca("Enviar")
-        esperaLlamadas(["compartida \(primera)"] + Array(repeating: "compartida \(segunda)", count: 4) + ["compartida \(primera)", "compartida \(segunda)"])
+        esperaLlamadas(hastaAqui + ["compartida \(primera)", "compartida \(segunda)"])
         sale("3 pagos en 5 filas")
         for _ in 0..<4 where !marcada.exists { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(marcada.exists, "la marca de la persona se queda")
@@ -121,6 +123,77 @@ final class IAUITests: XCTestCase {
         toca("Reintentar")
         sale("1 pago en 2 filas")
         esperaLlamadas(["compartida \(primera)", "compartida \(primera)", "compartida \(segunda)"])
+    }
+
+    // MARK: Lo que corta una petición en marcha
+
+    func testDeshacerTodoMientrasPiensaCortaLaPeticion() {
+        abre("bien:1,2|http:502|espera|bien:1,2|bien:151,152")
+        pide()
+        sale(faltan)
+        toca("Reintentar")
+        let cortada = ["compartida \(primera)", "compartida \(segunda)", "compartida \(segunda)", "cortada"]
+        esperaLlamadas(Array(cortada.dropLast()))
+        toca("Deshacer todo")
+        esperaLlamadas(cortada)
+        sale("Propuesta deshecha")
+        XCTAssertFalse(app.buttons["Cancelar"].exists)
+        toca("Enviar")
+        sale("2 pagos en 4 filas")
+        esperaLlamadas(cortada + ["compartida \(primera)", "compartida \(segunda)"])
+    }
+
+    func testVolverAtrasMientrasPiensaCortaLaPeticion() {
+        abre("espera")
+        pide()
+        esperaLlamadas(["compartida \(primera)"])
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        toca("Salir")
+        esperaLlamadas(["compartida \(primera)", "cortada"])
+    }
+
+    func testImportarMientrasPiensaCortaLaPeticion() {
+        abre("espera")
+        pide()
+        esperaLlamadas(["compartida \(primera)"])
+        let importar = app.buttons["Importar 160 movimientos"]
+        for _ in 0..<60 where !(importar.exists && importar.isHittable) { app.swipeUp(velocity: .fast) }
+        importar.tap()
+        esperaLlamadas(["compartida \(primera)", "cortada"])
+    }
+
+    func testReintentarConElCampoVacioRepiteLoQueSePidio() {
+        abre("bien:1,2|http:502|bien:151,152")
+        pide()
+        sale(faltan)
+        toca("Pedir otra cosa")
+        let campo = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", "Di qué filas buscas y qué son",
+                                                                         "Marca mis suscripciones")).firstMatch
+        XCTAssertTrue(campo.waitForExistence(timeout: 5))
+        // Al final del texto, para que se borre entero.
+        campo.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        campo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))
+        XCTAssertFalse(app.buttons["Enviar"].firstMatch.isEnabled)
+        toca("Reintentar")
+        sale("2 pagos en 4 filas")
+        esperaLlamadas(["compartida \(primera)", "compartida \(segunda)", "compartida \(segunda)"])
+    }
+
+    /// Sin clave guardada: se pone desde el aviso y se sigue por lo que falta.
+    func testPonerLaClaveDesdeElAvisoMandaSoloLoQueFalta() {
+        abre("bien:|error:limite_persona|bien:151,152")
+        pide()
+        sale("Has llegado a tu límite de este mes")
+        toca("Usar mi propia clave")
+        let campo = app.secureTextFields.firstMatch
+        XCTAssertTrue(campo.waitForExistence(timeout: 5))
+        campo.tap()
+        campo.typeText("clave-inventada")
+        toca("Comprobar y guardar")
+        toca("Usar mi clave")
+        acepta()
+        sale("1 pago en 2 filas")
+        esperaLlamadas(["compartida \(primera)", "compartida \(segunda)", "propia \(segunda)"])
     }
 
     // MARK: E y D: «Usar mi clave» sigue por donde se quedó, y solo en esta importación
