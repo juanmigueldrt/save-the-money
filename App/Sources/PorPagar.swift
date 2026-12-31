@@ -256,14 +256,14 @@ extension PlanningModel {
         undo.offer(text.done) { [self] in
             if let copy {
                 // Como Android: si otro dispositivo ya lo ha pagado, o la app lo ha unido a otro movimiento, apuntarlo otra vez lo cobraría
-                // dos veces. Si lo pagan entre medias, la copia se borra.
+                // dos veces. La copia se borra siempre, también si se apuntó en un intento anterior que se cortó.
                 try await setAside(copy.id) {
-                    try await requireFree(charge, movement: copy.id)
-                    guard let again = await finance.addMovement(copy) else { throw AppError.network }
                     do {
+                        try await requireFree(charge, movement: copy.id)
+                        guard let again = await finance.addMovement(copy) else { throw AppError.network }
                         try await relink(charge, movement: again.id)
                     } catch AppError.movementChanged {
-                        guard await finance.delete([again]) else { throw AppError.network }
+                        guard await finance.deleteMovement(copy.id) else { throw AppError.network }
                         throw AppError.movementChanged
                     }
                 }

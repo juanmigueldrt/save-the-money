@@ -54,6 +54,13 @@ final class PlanningModel: ServerModel {
     private var knownMovements: [Movement] = []
     /// Movimientos que se están deshaciendo ahora mismo.
     @ObservationIgnored private var undoing: Set<UUID> = []
+    /// La copia de un borrado cuyo «Deshacer» se cortó: apartada mientras su aviso ofrece «Reintentar» (`signal`), no después.
+    @ObservationIgnored private var retrying: (copy: UUID, signal: UUID?, undo: UndoCenter)?
+    /// Lo que no se empareja ahora: lo que se está deshaciendo y la copia que espera «Reintentar».
+    private var setAsideNow: Set<UUID> {
+        guard let retrying, retrying.undo.isPending, retrying.undo.signal == retrying.signal else { return undoing }
+        return undoing.union([retrying.copy])
+    }
     /// Pagos de una vez, con su cargo, que cambian de día, por serie, hasta que `finishMove` acabe.
     @ObservationIgnored private var moving: [UUID: DayMove] = [:]
     /// Pares cargo y movimiento que el servidor no acepta unir (STM09, ORC-490): no se vuelven a probar en esta sesión.
@@ -186,12 +193,13 @@ final class PlanningModel: ServerModel {
         var newlyRefused: Bool
         repeat {
             newlyRefused = false
+            let aside = setAsideNow
             let pairs = PendingCharges.matches(charges: charges, series: series, movements: movements) { [refused] charge, movement in
-                !undoing.contains(movement) && !refused.contains([charge, movement])
+                !aside.contains(movement) && !refused.contains([charge, movement])
             }
             for match in pairs {
                 // Mientras se unían los otros se ha podido tocar «Deshacer».
-                guard !undoing.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
+                guard !setAsideNow.contains(match.movement), let charge = charges.first(where: { $0.id == match.charge }) else { continue }
                 do {
                     try await change(charge, to: .confirmed, movement: match.movement)
                 } catch AppError.notThisMovement {
@@ -435,13 +443,12 @@ final class PlanningModel: ServerModel {
         guard let deleted, !deleted.charges.isEmpty || !deleted.rejections.isEmpty else { return await finance.undoDelete() }
         finance.lastDeleted = nil
         let copy = FinanceModel.copy(of: movement)
-        // shortcut: si nunca se reintenta, la copia sigue apartada hasta cerrar la app; basta para no unirla al pago rechazado.
-        undoing.insert(copy.id)
-        let again = { [self] in try await relinkAgain(copy, deleted, finance: finance) }
+        let again = { [self] in try await setAside(copy.id) { try await relinkAgain(copy, deleted, finance: finance) } }
         do {
             try await again()
         } catch AppError.network {
             undo.offerRetry(String(localized: "No se ha deshecho. Revisa la conexión."), retry: again)
+            retrying = (copy.id, undo.signal, undo)
         } catch {
             undo.cannot((error as? AppError)?.text ?? AppError.unknown("undoDelete").text ?? "")
         }
@@ -463,7 +470,6 @@ final class PlanningModel: ServerModel {
                 // Otro dispositivo ya lo ha pagado: el movimiento vuelve igual, que es lo que se había borrado.
             }
         }
-        undoing.remove(copy.id)
         await reloadCharges()
     }
 

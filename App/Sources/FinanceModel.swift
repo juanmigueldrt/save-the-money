@@ -248,6 +248,14 @@ final class FinanceModel: ServerModel {
         }
     }
 
+    /// Borra el movimiento `id`, aunque no esté entre los cargados. Si ya no está, no hace nada.
+    func deleteMovement(_ id: UUID) async -> Bool {
+        await perform {
+            try await service.deleteMovement(id)
+            await reloadAfterSave { try await reloadAll() }
+        }
+    }
+
     /// La cuenta que sale elegida al apuntar: la predeterminada o la primera activa.
     var defaultAccount: Account? { accounts.defaultAccount }
 

@@ -415,6 +415,103 @@ final class PorPagarAppTests: XCTestCase {
         XCTAssertEqual(hay.map(\.id), [try XCTUnwrap(delOtro?.movement.id)], "La copia se borra: solo queda el del otro dispositivo")
     }
 
+    /// «Deshacer» de «No está pagado» con la red cortada al volver a pagarlo: la copia ya está apuntada. Antes de «Reintentar»,
+    /// otro dispositivo lo paga con su propio movimiento. Reintentar borra la copia: si no, serían dos gastos.
+    func testDeshacerNoEstaPagadoSinRedYPagadoEnOtroDispositivoBorraLaCopiaAlReintentar() async throws {
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let devuelto = await planning.giveBack(try XCTUnwrap(cargo), movement: try XCTUnwrap(pagado?.movement), finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        await red.corta(.volverAPagar, .sinRed)
+        let primero = await undo.undo()
+        XCTAssertFalse(primero)
+        XCTAssertEqual(undo.notice?.action, "Reintentar")
+        let apuntados = try await gastos()
+        XCTAssertEqual(apuntados.count, 1, "La copia ya está apuntada")
+
+        let (otraFinanza, otro) = await otroDispositivo()
+        let delOtro = await otro.markPaid(try XCTUnwrap(otro.schedule.month(MonthKey(year: 2026, month: 12)).all.first), from: cuenta,
+                                          finance: otraFinanza)
+        await red.corta(.volverAPagar, nil)
+        let reintento = await undo.undo()
+        XCTAssertFalse(reintento)
+        XCTAssertEqual(undo.notice?.text, UndoCenter.changedText)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [try XCTUnwrap(delOtro?.movement.id)], "La copia se borra: solo queda el del otro dispositivo")
+    }
+
+    /// Otro dispositivo lo paga mientras se vuelve a apuntar, y el borrado de la copia no llega: «Reintentar» la borra.
+    func testDeshacerNoEstaPagadoSinRedAlBorrarLaCopiaLaBorraAlReintentar() async throws {
+        let finanzas = FinanzasCortadas(servidor)
+        finance = FinanceModel(household: casa, service: finanzas)
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let devuelto = await planning.giveBack(try XCTUnwrap(cargo), movement: try XCTUnwrap(pagado?.movement), finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        let llamada = Parada(), undo = undo!
+        await red.para(.volverAPagar, en: llamada)
+        await finanzas.cortaAlBorrar(true)
+        let deshacer = Task { await undo.undo() }
+        let llego = await llamada.llega(en: .seconds(5))
+        XCTAssertTrue(llego, "No llega a volver a pagarlo")
+        let (otraFinanza, otro) = await otroDispositivo()
+        let delOtro = await otro.markPaid(try XCTUnwrap(otro.schedule.month(MonthKey(year: 2026, month: 12)).all.first), from: cuenta,
+                                          finance: otraFinanza)
+        await llamada.sigue()
+        let primero = await deshacer.value
+        XCTAssertFalse(primero)
+        XCTAssertEqual(undo.notice?.action, "Reintentar", "Sin red al borrar la copia, se puede reintentar")
+        let apuntados = try await gastos()
+        XCTAssertEqual(apuntados.count, 2)
+
+        await finanzas.cortaAlBorrar(false)
+        let reintento = await undo.undo()
+        XCTAssertFalse(reintento)
+        XCTAssertEqual(undo.notice?.text, UndoCenter.changedText)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.map(\.id), [try XCTUnwrap(delOtro?.movement.id)], "La copia se borra: solo queda el del otro dispositivo")
+    }
+
+    /// El servidor vuelve a pagarlo con la copia, pero se pierde la respuesta. «Reintentar» lo da por bueno: no borra la copia.
+    func testDeshacerNoEstaPagadoConLaRespuestaPerdidaReintentarNoBorraLaCopia() async throws {
+        try await prepara()
+        let pagado = await planning.markPaid(try XCTUnwrap(pago), from: cuenta, finance: finance)
+        let devuelto = await planning.giveBack(try XCTUnwrap(cargo), movement: try XCTUnwrap(pagado?.movement), finance: finance, undo: undo)
+        XCTAssertTrue(devuelto)
+        await red.corta(.volverAPagar, .despues)
+        let primero = await undo.undo()
+        XCTAssertFalse(primero)
+        XCTAssertEqual(undo.notice?.action, "Reintentar")
+
+        await red.corta(.volverAPagar, nil)
+        let reintento = await undo.undo()
+        XCTAssertTrue(reintento)
+        let hay = try await gastos()
+        XCTAssertEqual(hay.count, 1, "Queda la copia, una vez")
+        XCTAssertEqual(pago?.status, .paid)
+        XCTAssertEqual(cargo?.transactionId, hay.first?.id)
+        XCTAssertEqual(cargo?.movementOrigin, .created)
+    }
+
+    /// Mientras se ofrece «Reintentar», la copia del borrado sigue apartada; cuando el aviso se va, ya no: la recarga la une.
+    func testLaCopiaDelBorradoSeSueltaCuandoYaNoSePuedeReintentar() async throws {
+        try await prepara()
+        let ajeno = try await apuntaUnoQueSeParece()
+        let borrado = await planning.delete(ajeno, finance: finance)
+        XCTAssertTrue(borrado)
+        await red.corta(.volverAPagar, .sinRed)
+        await planning.undoDelete(finance: finance, undo: undo)
+        XCTAssertTrue(undo.isPending)
+        await red.corta(.volverAPagar, nil)
+        await finance.load()
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        XCTAssertEqual(pago?.status, .overdue, "Mientras se ofrece «Reintentar», la copia sigue apartada")
+
+        undo.forget()
+        await planning.syncCharges(movements: finance.recent, reread: true)
+        XCTAssertEqual(pago?.status, .paid, "Sin aviso, la copia ya no está apartada")
+    }
+
     /// Un movimiento rechazado («No es este movimiento») que se borra. Al deshacerlo se corta la red justo al guardar el rechazo:
     /// el aviso ofrece «Reintentar», y al reintentarlo el rechazo vuelve. Sin él, la app lo uniría otra vez a ese pago.
     func testDeshacerElBorradoSinRedAlGuardarElRechazoOfreceReintentar() async throws {
