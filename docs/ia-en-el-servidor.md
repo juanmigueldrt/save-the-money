@@ -29,7 +29,7 @@ Las cuentas que autoriza el dueño usan la IA al importar sin poner ninguna clav
 
 | Campo | Regla |
 | --- | --- |
-| `peticion` | Lo que ha escrito la persona, tal cual. El servidor quita los espacios de los extremos, la tapa y la corta a 500 puntos de código |
+| `peticion` | Lo que ha escrito la persona, tal cual, hasta 2000 puntos de código (más larga, `demasiado_grande`). El servidor quita los espacios de los extremos, la tapa y la corta a 500 puntos de código |
 | `moneda` | Código ISO de la cuenta, tres letras mayúsculas |
 | `filas` | De 1 a 150, las de una tanda de `AiRequest.chunks` / `AIRequest.chunks`. Sólo las que se pueden importar |
 | `fila` | Número de fila del archivo, entero desde 1, sin repetir |
@@ -52,7 +52,7 @@ No se admiten más claves, ni en el cuerpo ni en las filas. El cuerpo no puede p
 }
 ```
 
-`entendida`, `filas` y `descartadas` son lo mismo que hoy da `AiResponse.answer` con la propia clave: la app puede pasar `{"entendida", "filas"}` por esa misma comprobación y seguir con la propuesta como ahora. `queda_centimos` es lo que le queda a la persona este mes después de esta llamada, en céntimos de dólar; nulo si no se ha podido apuntar el gasto.
+`entendida`, `filas` y `descartadas` son lo mismo que hoy da `AiResponse.answer` con la propia clave: la app puede pasar `{"entendida", "filas"}` por esa misma comprobación y seguir con la propuesta como ahora. `queda_centimos` es lo que le queda a la persona este mes después de esta llamada, en céntimos de dólar; nulo si no se ha podido apuntar el gasto o si el dueño le ha quitado el acceso mientras la llamada estaba en marcha.
 
 ## Errores
 
@@ -66,7 +66,7 @@ Siempre `{"error": {"codigo": "...", ...}}`. La app decide por `codigo`, no por 
 | `limite_persona` | 402 | Lo que le queda a la persona no llega para lo más que puede costar esta llamada | `tope_centimos`, `queda_centimos`, `coste_maximo_centimos`, `mes`, `renueva` | «Has llegado a tu límite de este mes» o, si `queda_centimos` > 0, «Te quedan 0,03 $ y esta petición puede costar más» |
 | `limite_total` | 402 | Lo mismo con los 100 $ de todos | `queda_centimos`, `coste_maximo_centimos`, `mes`, `renueva` | «La IA ha llegado a su límite de este mes» |
 | `demasiadas_seguidas` | 429 | Más de 10 llamadas en un minuto de la misma persona | `reintentar_en` (segundos; también en `retry-after`) | Ningún error: espera esos segundos y vuelve a mandar la misma tanda ([un archivo largo](#un-archivo-largo)) |
-| `demasiado_grande` | 413 | Más de 150 filas, un concepto de más de 300 caracteres, un cuerpo de más de 256 KiB o una tanda que podría pasar de 90 000 tokens de entrada | | Partir en tandas más pequeñas |
+| `demasiado_grande` | 413 | Más de 150 filas, una petición de más de 2000 caracteres, un concepto de más de 300, un cuerpo de más de 256 KiB o una tanda que podría pasar de 90 000 tokens de entrada | | Partir en tandas más pequeñas |
 | `peticion_no_valida` | 400 | El cuerpo no encaja con el contrato | | Es un fallo de la app |
 | `ia_no_disponible` | 503 | No se ha podido comprobar la sesión o el límite, Anthropic no contesta o falla, falta la clave o Anthropic no la acepta | | «La IA no responde», con «Reintentar» |
 | `ia_rechaza` | 422 | La IA no ha querido contestar (`refusal`) | | Como `AiFailure.Refused` |
@@ -110,13 +110,15 @@ Sólo la cuenta que el dueño ha fijado como dueña (ver «Puesta en marcha»). 
 
 | Llamada | Argumentos | Devuelve |
 | --- | --- | --- |
-| `rpc/ia_panel` | | `activa`, `clave_rechazada`, `tope_total_centimos`, `gastado_total_centimos`, `queda_total_centimos`, `mes`, `renueva` y `personas`: `id`, `usuario`, `es_dueno`, `tope_centimos` (nulo, sin límite propio), `gastado_centimos`, `en_su_limite`. Primero el dueño y luego por usuario |
-| `rpc/ia_dar_acceso` | `p_usuario` (el usuario exacto con el que entra), `p_tope_centimos` (de 100 a 10000; nulo, 20 $) | `{"id": ...}` o `{"error": "no_existe" \| "ya_tiene_acceso" \| "cantidad_no_valida"}` |
+| `rpc/ia_panel` | | `activa`, `clave_rechazada`, `tope_total_centimos`, `gastado_total_centimos`, `queda_total_centimos`, `mes`, `renueva` y `personas`: `id`, `usuario`, `nombre`, `es_dueno`, `tope_centimos` (nulo, sin límite propio), `gastado_centimos`, `en_su_limite`. Primero el dueño y luego por usuario |
+| `rpc/ia_dar_acceso` | `p_usuario` (el usuario exacto con el que entra), `p_tope_centimos` (de 100 a 10000; nulo, 20 $) | `{"id", "usuario", "nombre"}` o `{"error": "no_existe" \| "ya_tiene_acceso" \| "cantidad_no_valida"}` |
 | `rpc/ia_cambiar_limite` | `p_id`, `p_tope_centimos` (de 100 a 10000) | `{"id": ...}` o `{"error": "no_existe" \| "cantidad_no_valida" \| "es_dueno"}` |
 | `rpc/ia_quitar_acceso` | `p_id` | `{"id": ...}` o `{"error": "no_existe" \| "es_dueno"}` |
 | `rpc/ia_interruptor` | `p_activa` | `{"activa": ...}` |
 
 - Buscar un usuario sólo vale con el nombre exacto: no hay búsqueda parcial ni lista de cuentas.
+- `nombre` es el nombre visible de la persona (texto, puede ser nulo). Es nulo si no lo tiene puesto, y también si está vacío o sólo tiene espacios. Con nulo, la app enseña `usuario`.
+- El usuario es del primero que lo coge al registrarse, así que alguien podría registrar antes el que vas a escribir. Por eso `ia_dar_acceso` devuelve `usuario` y `nombre`: la app los enseña justo después de dar el acceso, para confirmar que es la persona que querías. Si no lo es, se le quita el acceso con `ia_quitar_acceso`.
 - `gastado_total_centimos` incluye lo gastado por cuentas a las que se ha quitado el acceso o que se han borrado, aunque ya no salgan en `personas`.
 - `clave_rechazada` es verdadero si la última vez Anthropic contestó 401 o 403, o faltaba el secreto con la clave. Se borra con la siguiente llamada que va bien. A los demás sólo les llega `ia_no_disponible`.
 - Los límites de cada persona pueden sumar más de 100 $: manda siempre el de todos. El de todos no se cambia desde la app.
@@ -130,7 +132,7 @@ Sólo la cuenta que el dueño ha fijado como dueña (ver «Puesta en marcha»). 
 
 ### La reserva
 
-Antes de llamar se reserva lo más que puede costar: los tokens de entrada como mucho son los bytes de todo lo que se manda más 4000 (un token nunca es menos de un byte, y el margen cubre lo que añade la salida estructurada), y los de salida, `max_tokens` (16 000). La reserva, el ritmo y los dos límites se comprueban con la fila de ajustes bloqueada, así que dos reservas a la vez no se pasan: la segunda ve la primera (`supabase/tests/api/ia_compartida.py` lo prueba con 25 a la vez).
+Antes de llamar se reserva lo más que puede costar: los tokens de entrada como mucho son los bytes de todo lo que se manda más 4000 (un token nunca es menos de un byte, y el margen cubre lo que añade la salida estructurada), y los de salida, `max_tokens` (16 000). La reserva, el ritmo y los dos límites se comprueban con la fila de ajustes bloqueada, así que dos reservas a la vez no se pasan: la segunda ve la primera (`supabase/tests/api/ia_compartida.py` lo prueba con 25 a la vez; la prueba depende del orden en que lleguen, así que sin el cerrojo lo normal es que falle, pero no es seguro). Una cuenta sin autorizar contesta antes de coger el cerrojo, así que no espera a nadie ni puede saber por el tiempo que alguien la está usando; también lo prueba ese archivo.
 
 ### Qué se cuenta como gastado
 
@@ -165,7 +167,7 @@ Ante la duda, gastado.
 
 Ningún agente hace estos pasos. La migración nace apagada y sin nadie autorizado: se puede fusionar antes que las apps sin cambiar nada de lo que funciona.
 
-1. **Una clave sólo para esto, con tope.** En la [consola de Anthropic](https://platform.claude.com), crea un espacio de trabajo («Settings › Workspaces») para Save the Money y ponle un límite de gasto mensual en «[Spend limits](https://platform.claude.com/spending/spend-limits)» › «Workspace limits» de 100 $. Si el nuestro fallara, Anthropic para ahí ([espacios de trabajo](https://platform.claude.com/docs/en/manage-claude/workspaces)). Crea dentro de ese espacio una clave nueva; una clave de un espacio de trabajo sólo vale para ese espacio.
+1. **Una clave sólo para esto, con tope.** En la [consola de Anthropic](https://platform.claude.com), crea un espacio de trabajo («Settings › Workspaces») para Save the Money, déjalo con el enrutado global (sin residencia de datos sólo en EE. UU.: con ella todo cuesta 1,1 veces más y lo apuntado quedaría un 10 % por debajo de lo real, porque `private.ia_precios` tiene el precio del enrutado global) y ponle un límite de gasto mensual en «[Spend limits](https://platform.claude.com/spending/spend-limits)» › «Workspace limits» de 100 $. Si el nuestro fallara, Anthropic para ahí ([espacios de trabajo](https://platform.claude.com/docs/en/manage-claude/workspaces)). Crea dentro de ese espacio una clave nueva; una clave de un espacio de trabajo sólo vale para ese espacio.
 2. **Pegarla en Supabase, sin pasar por ningún chat.** Copia la clave en la consola de Anthropic y pégala directamente en el panel de Supabase: «Edge Functions › Secrets», nombre `IA_ANTHROPIC_CLAVE` ([secretos](https://supabase.com/docs/guides/functions/secrets)). No la pongas en un archivo del repositorio, ni en un correo, ni en la línea de órdenes (quedaría en el historial). Se puede hacer antes o después del paso 3: sin la clave, la función contesta `ia_no_disponible` y no gasta nada.
 3. **Fusionar el PR y aprobar el despliegue.** `deploy-db.yml` pide tu aprobación en el entorno `produccion`, aplica la migración y, en el mismo trabajo y sólo si la migración ha ido bien, despliega la función `ia-importar` (`supabase functions deploy ia-importar --use-api --no-verify-jwt`). Si no apruebas o la migración falla, la función no se despliega. Usa los secretos de GitHub que ya tiene ese flujo (`SUPABASE_ACCESS_TOKEN` y `SUPABASE_PROJECT_REF`); no hace falta ninguno nuevo. Después, cada cambio en `supabase/functions/` que llegue a `main` vuelve a pedir tu aprobación por el mismo camino.
 4. **Comprobar** en el resumen del flujo que salen las migraciones aplicadas y «Función desplegada: ia-importar».
@@ -176,9 +178,18 @@ Ningún agente hace estos pasos. La migración nace apagada y sin nadie autoriza
    update private.ia_ajustes set activa = true;
    ```
 
-   Tu cuenta queda autorizada sin límite propio. Si algún día cambias de dueño con la misma función, el anterior pierde el acceso; lo que gastó sigue contando. A los demás les das acceso desde la app, cuando esté su pantalla. Mientras, desde el editor SQL, con 20 $ al mes:
+   Tu cuenta queda autorizada sin límite propio. Si algún día cambias de dueño con la misma función, el anterior pierde el acceso; lo que gastó sigue contando.
+6. **Probar una vez, con poco.** Justo después de encenderla, haz tú una importación pequeña con la IA: un CSV inventado de 3 o 4 filas, una de ellas de una suscripción (por ejemplo `NETFLIX.COM`), y la petición «Marca mis suscripciones». Lo que tiene que pasar:
+   - La propuesta marca la fila de la suscripción. El resto se importa como siempre.
+   - En el editor SQL, `select estado, tokens_entrada, tokens_salida, coste_nd from private.ia_uso order by creada_en desc limit 1;` da `hecha`, con los tokens y un coste de menos de 17 000 000 nanodólares (menos de 2 céntimos).
+   - En «Edge Functions › ia-importar › Logs» no sale ninguna línea `ia-importar: …`.
+
+   Si la app dice «La IA no responde», mira esos registros. `ia-importar: anthropic_400` quiere decir que Anthropic no acepta la petición tal como va, y lo más probable es que el modelo no acepte `effort: "low"`: no cuesta nada, pero la IA no funcionará hasta cambiarlo en el código (`ESFUERZO` en `peticion.ts`, y lo mismo en las apps y en `ai_request.json`). `anthropic_401` o `falta_la_clave` es la clave. Si algo va mal, apágala (abajo) hasta arreglarlo.
+7. **Dar acceso a los demás.** Desde la app, cuando esté su pantalla. Mientras, desde el editor SQL. Antes, confirma que el usuario es de esa persona: mira su nombre visible y pregúntale si es el suyo, porque el usuario es del primero que lo coge al registrarse.
 
    ```sql
+   select username, display_name, created_at from public.profiles where username = 'su_usuario';
+   -- Si es ella, con 20 $ al mes:
    insert into private.ia_autorizadas (user_id, tope_mes_nd)
    select id, 20000000000 from public.profiles where username = 'su_usuario';
    ```
@@ -195,5 +206,5 @@ Leídas el 2026-12-31:
 ## Pendiente
 
 - Las pantallas y la llamada en Android, iPhone y Mac.
-- Probar con una clave real: cuánto tarda una tanda de 150 filas y si la reserva calculada queda por encima del uso real.
+- Probar con una clave real (el paso 6 de la puesta en marcha): si Haiku 5.5 acepta `effort: "low"`, cuánto tarda una tanda de 150 filas y si la reserva calculada queda por encima del uso real.
 - Si Anthropic cambia el precio de Haiku 5.5, cambiar la fila de `private.ia_precios`.

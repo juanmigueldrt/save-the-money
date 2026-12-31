@@ -4,12 +4,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(84);
+select plan(88);
 
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-0000000550a1', 'marta550@savethemoney.invalid', '{"username":"marta550"}'),
-  ('00000000-0000-0000-0000-0000000550b2', 'ivan550@savethemoney.invalid', '{"username":"ivan550"}'),
-  ('00000000-0000-0000-0000-0000000550c3', 'nora550@savethemoney.invalid', '{"username":"nora550"}'),
+  ('00000000-0000-0000-0000-0000000550a1', 'marta550@savethemoney.invalid', '{"username":"marta550","display_name":"Marta"}'),
+  ('00000000-0000-0000-0000-0000000550b2', 'ivan550@savethemoney.invalid', '{"username":"ivan550","display_name":"Iván"}'),
+  ('00000000-0000-0000-0000-0000000550c3', 'nora550@savethemoney.invalid', '{"username":"nora550","display_name":"   "}'),
   ('00000000-0000-0000-0000-0000000550d4', 'lucia550@savethemoney.invalid', '{"username":"lucia550"}');
 
 create function pg_temp.login(user_id uuid) returns void language sql as $$
@@ -90,6 +90,8 @@ select throws_ok($$ select public.ia_dar_acceso('ivan550', 2000) $$, '42501', nu
 select throws_ok($$ select public.ia_interruptor(true) $$, '42501', null, 'ni la enciende');
 select throws_ok($$ select public.ia_cambiar_limite('00000000-0000-0000-0000-0000000550b2', 10000) $$, '42501', null,
   'ni se sube el límite');
+select throws_ok($$ select public.ia_quitar_acceso('00000000-0000-0000-0000-0000000550c3') $$, '42501', null,
+  'ni se quita el acceso a otra');
 select throws_ok($$ select public.ia_reservar('00000000-0000-0000-0000-0000000550b2', 'claude-haiku-5-5', 1, 1) $$, '42501',
   null, 'ni reserva por su cuenta');
 select throws_ok($$ delete from private.ia_uso $$, '42501', null, 'ni borra el uso');
@@ -102,7 +104,9 @@ select is(public.ia_dar_acceso('ivan550', 99), '{"error": "cantidad_no_valida"}'
 select is(public.ia_dar_acceso('ivan550', 10001), '{"error": "cantidad_no_valida"}', 'ni más de 100 $');
 select is(public.ia_dar_acceso('iva', 2000), '{"error": "no_existe"}', 'sin búsqueda parcial');
 select is(public.ia_dar_acceso('nadie550', 2000), '{"error": "no_existe"}', 'un usuario que no existe');
-select is(public.ia_dar_acceso(' IVAN550 ', 2000) ->> 'id', '00000000-0000-0000-0000-0000000550b2', 'da acceso a Iván con 20 $');
+select is(public.ia_dar_acceso(' IVAN550 ', 2000),
+  '{"id": "00000000-0000-0000-0000-0000000550b2", "usuario": "ivan550", "nombre": "Iván"}',
+  'da acceso a Iván con 20 $, y enseña su nombre para confirmar que es él');
 select is(public.ia_dar_acceso('ivan550', 2000), '{"error": "ya_tiene_acceso"}', 'dos veces no');
 select is(public.ia_dar_acceso('nora550', null) ->> 'id', '00000000-0000-0000-0000-0000000550c3', 'Nora, con el de por defecto');
 select is(public.ia_quitar_acceso('00000000-0000-0000-0000-0000000550a1'), '{"error": "es_dueno"}',
@@ -210,6 +214,8 @@ select is(public.ia_estado() ->> 'tope_centimos', null, 'sin límite propio');
 create temp table panel on commit drop as select public.ia_panel() as j;
 select is((select jsonb_agg(p ->> 'usuario') from panel, jsonb_array_elements(j -> 'personas') p),
   '["marta550", "ivan550", "nora550"]', 'el panel: la dueña primero y luego por usuario');
+select is((select jsonb_agg(p -> 'nombre') from panel, jsonb_array_elements(j -> 'personas') p),
+  '["Marta", "Iván", null]', 'con el nombre visible de cada una; sólo espacios sale nulo');
 select is((select j ->> 'tope_total_centimos' from panel), '10000', 'de 100 $');
 select is((select j ->> 'clave_rechazada' from panel), 'false', 'la clave no ha fallado');
 
@@ -236,9 +242,16 @@ select pg_temp.login('00000000-0000-0000-0000-0000000550a1');
 select public.ia_interruptor(true);
 
 -- Quitar el acceso ----------------------------------------------------------------------------------------------
+-- Iván tiene una petición en marcha cuando la dueña le quita el acceso.
+select pg_temp.logout();
+create temp table rq on commit drop as select pg_temp.reserva('00000000-0000-0000-0000-0000000550b2') as j;
+select ok((select j ? 'id' from rq), 'Iván tiene una petición en marcha');
+select pg_temp.login('00000000-0000-0000-0000-0000000550a1');
 select is(public.ia_quitar_acceso('00000000-0000-0000-0000-0000000550b2') ->> 'id', '00000000-0000-0000-0000-0000000550b2',
   'la dueña quita el acceso a Iván');
 select pg_temp.logout();
+select is((select public.ia_cerrar((j ->> 'id')::uuid, 'sin_coste', null, null, null, false) from rq),
+  '{"cerrada": true, "queda_centimos": null}', 'esa petición se cierra sin decirle cuánto queda entre todos');
 select is(pg_temp.reserva('00000000-0000-0000-0000-0000000550b2'), '{"error": "sin_autorizar"}', 'desde la petición siguiente');
 select is(private.ia_gastado((select mes from este_mes), null), (select nd from antes), 'lo que gastó sigue contando');
 

@@ -295,9 +295,13 @@ begin
     update private.ia_ajustes set clave_rechazada_en = null where id = 1 and clave_rechazada_en is not null;
   end if;
 
-  -- Lo que le queda a quien ha pedido, para la respuesta.
+  -- Lo que le queda a quien ha pedido, para la respuesta. Si le han quitado el acceso mientras tanto, nulo: sin
+  -- autorizar no sabe cuánto queda entre todos.
   select * into a from private.ia_ajustes where id = 1;
   select z.tope_mes_nd into v_tope from private.ia_autorizadas z where z.user_id = u.user_id;
+  if not found then
+    return jsonb_build_object('cerrada', true, 'queda_centimos', null);
+  end if;
   v_queda := a.tope_total_mes_nd - private.ia_gastado(u.mes, null);
   if v_tope is not null then
     v_queda := least(v_queda, v_tope - private.ia_gastado(u.mes, u.user_id));
@@ -396,6 +400,7 @@ begin
       select jsonb_agg(jsonb_build_object(
           'id', z.user_id,
           'usuario', pr.username,
+          'nombre', nullif(btrim(pr.display_name), ''),
           'es_dueno', z.user_id = a.dueno,
           'tope_centimos', private.ia_centimos_abajo(z.tope_mes_nd),
           'gastado_centimos', private.ia_centimos_arriba(g.nd),
@@ -409,8 +414,9 @@ end;
 $$;
 
 -- Da acceso a una cuenta por su usuario exacto (sin búsqueda parcial: no sirve para listar cuentas). Límite de 1 a 100 $,
--- en céntimos; nulo, el de por defecto. Devuelve {"id": ...} o {"error": "no_existe" | "ya_tiene_acceso" |
--- "cantidad_no_valida"}.
+-- en céntimos; nulo, el de por defecto. Devuelve {"id", "usuario", "nombre"} o {"error": "no_existe" |
+-- "ya_tiene_acceso" | "cantidad_no_valida"}. El usuario es del primero que lo coge al registrarse: el nombre visible
+-- sirve para confirmar que es la persona que se quería autorizar (y, si no, quitarle el acceso).
 create function public.ia_dar_acceso(p_usuario text, p_tope_centimos integer)
 returns jsonb
 language plpgsql
@@ -419,13 +425,16 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_usuario text;
+  v_nombre text;
   v_tope bigint;
 begin
   perform private.ia_solo_dueno();
   if p_tope_centimos is not null and p_tope_centimos not between 100 and 10000 then
     return jsonb_build_object('error', 'cantidad_no_valida');
   end if;
-  select pr.id into v_id from public.profiles pr where pr.username = lower(btrim(coalesce(p_usuario, '')));
+  select pr.id, pr.username, nullif(btrim(pr.display_name), '') into v_id, v_usuario, v_nombre
+  from public.profiles pr where pr.username = lower(btrim(coalesce(p_usuario, '')));
   if not found then
     return jsonb_build_object('error', 'no_existe');
   end if;
@@ -438,7 +447,7 @@ begin
   if not found then
     return jsonb_build_object('error', 'ya_tiene_acceso');
   end if;
-  return jsonb_build_object('id', v_id);
+  return jsonb_build_object('id', v_id, 'usuario', v_usuario, 'nombre', v_nombre);
 end;
 $$;
 

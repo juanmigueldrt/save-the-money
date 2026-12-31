@@ -8,6 +8,7 @@ import {
   MAX_CONCEPTO,
   MAX_FILAS,
   MAX_PETICION,
+  MAX_PETICION_CUERPO,
   MAX_TOKENS,
   MODELO,
   parametros,
@@ -98,6 +99,13 @@ Deno.test("petición: más de 150 filas o un concepto demasiado largo es demasia
   const largo = "á".repeat(MAX_CONCEPTO + 1);
   assertEquals(leePedido(cuerpo({ filas: [fila(1, { concepto: largo })] })), "demasiado_grande");
   assert(typeof leePedido(cuerpo({ filas: [fila(1, { concepto: largo.slice(1) })] })) === "object");
+});
+
+Deno.test("petición: una de más de 2000 puntos de código se rechaza antes de taparla", () => {
+  // Emojis: dos unidades UTF-16 cada uno, pero un punto de código.
+  const larga = "😀".repeat(MAX_PETICION_CUERPO + 1);
+  assertEquals(leePedido(cuerpo({ peticion: larga })), "demasiado_grande");
+  assert(typeof leePedido(cuerpo({ peticion: larga.slice(2) })) === "object");
 });
 
 Deno.test("petición: el servidor vuelve a tapar los conceptos y la petición", () => {

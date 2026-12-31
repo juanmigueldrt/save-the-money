@@ -12,6 +12,11 @@ export const ESFUERZO = "low";
 export const MAX_FILAS = 150;
 /** Lo más largo que se envía de la petición de la persona, en puntos de código (se corta, como en las apps). */
 export const MAX_PETICION = 500;
+/**
+ * Lo más largo que se admite de la petición tal como llega, en puntos de código. Una más larga se rechaza antes de
+ * taparla: taparla entera es trabajo que no sirve de nada, porque sólo se envían [MAX_PETICION].
+ */
+export const MAX_PETICION_CUERPO = 2000;
 /** Lo más largo que se admite de un concepto, en puntos de código. Uno más largo no se corta: la llamada se rechaza. */
 export const MAX_CONCEPTO = 300;
 /** Lo más largo que se admite del cuerpo de la llamada, en bytes. */
@@ -96,6 +101,7 @@ export function leePedido(valor: unknown): Pedido | CuerpoNoValido {
   if (typeof peticion !== "string" || typeof moneda !== "string" || !/^[A-Z]{3}$/.test(moneda)) {
     return "peticion_no_valida";
   }
+  if (longitud(peticion) > MAX_PETICION_CUERPO) return "demasiado_grande";
   if (!Array.isArray(filas)) return "peticion_no_valida";
   if (filas.length > MAX_FILAS) return "demasiado_grande";
   if (filas.length === 0) return "peticion_no_valida";

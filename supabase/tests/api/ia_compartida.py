@@ -7,7 +7,10 @@ importaciones en marcha. Es lo que las pruebas de base de datos, que van en una 
   1. Una persona con sitio para 5 reservas exactas lanza 25 a la vez: entran 5 y las otras 20 dicen limite_persona.
   2. Dos personas sin límite propio, con sitio para 7 en el total, lanzan 15 cada una a la vez: entran 7 entre las dos.
   3. Lo reservado en la base de datos no pasa nunca del límite.
-  4. Con la clave anónima o con la sesión de una cuenta no se puede reservar, y las tablas no se ven por la API.
+  4. Con la clave anónima o con la sesión de una cuenta no se puede reservar ni cerrar.
+  5. Mientras otra reserva tiene el cerrojo, una cuenta sin autorizar contesta sin esperar; una autorizada sí espera.
+
+La 1 y la 2 dependen del orden en que lleguen las peticiones: sin el cerrojo lo normal es que fallen, pero no es seguro.
 
 Uso, con el Supabase local arrancado (`supabase start`): python3 supabase/tests/api/ia_compartida.py
 Usa la URL, la clave anónima, la de servicio y la de la base de datos que imprime `supabase status`, y psql para
@@ -25,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -58,11 +62,39 @@ if not shutil.which("psql"):
     sys.exit("Hace falta psql para autorizar las cuentas de prueba.")
 
 
+def sql_sin_salir(query):
+    return subprocess.run(["psql", DB_URL, "-v", "ON_ERROR_STOP=1", "-At", "-c", query], capture_output=True, text=True)
+
+
 def sql(query):
-    r = subprocess.run(["psql", DB_URL, "-v", "ON_ERROR_STOP=1", "-At", "-c", query], capture_output=True, text=True)
+    r = sql_sin_salir(query)
     if r.returncode != 0:
         sys.exit(f"psql falló: {r.stderr.strip()}")
     return r.stdout.strip()
+
+
+def con_el_cerrojo_cogido(segundos):
+    """Abre otra sesión que coge el cerrojo de ia_ajustes durante [segundos], como una reserva en marcha, y vuelve
+    cuando ya lo tiene."""
+    otra = subprocess.Popen(["psql", DB_URL, "-v", "ON_ERROR_STOP=1", "-At", "-c",
+                             "begin; select 1 from private.ia_ajustes where id = 1 for update; "
+                             f"select pg_sleep({segundos}); commit;"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    hasta = time.monotonic() + 10
+    while time.monotonic() < hasta:
+        if sql("select count(*) from pg_locks l join pg_class c on c.oid = l.relation "
+               "where c.relname = 'ia_ajustes' and l.mode = 'RowShareLock' and l.granted") != "0":
+            return otra
+        time.sleep(0.1)
+    otra.kill()
+    sys.exit("La otra sesión no ha cogido el cerrojo de ia_ajustes")
+
+
+def reserva_sin_esperar(user_id):
+    """Reserva con lock_timeout de 1 s: si tiene que esperar al cerrojo, psql falla con 55P03."""
+    r = sql_sin_salir(f"set lock_timeout = '1s'; "
+                      f"select public.ia_reservar('{user_id}', 'claude-haiku-5-5', 1000, 1000) ->> 'error'")
+    return r.stdout.strip() if r.returncode == 0 else ("espera" if "lock timeout" in r.stderr else r.stderr.strip())
 
 
 def call(method, path, body=None, key=None, token=None):
@@ -111,6 +143,7 @@ antes = sql("select row_to_json(a) from private.ia_ajustes a")
 ana, ana_token = signup()
 bruno, _ = signup()
 carla, _ = signup()
+dani, _ = signup()
 try:
     sql(f"""
       update private.ia_ajustes set activa = true, peticiones_por_minuto = 600, tope_total_mes_nd = 1000000000000;
@@ -138,7 +171,8 @@ try:
     check("el total del mes no pasa del límite", "t",
           sql("select private.ia_gastado(private.ia_mes(now()), null) <= tope_total_mes_nd from private.ia_ajustes"))
 
-    # 3. Desde la app no se reserva ni se ven las tablas.
+    # 3. Desde la app no se reserva ni se cierra. Que las tablas no se lean lo prueba el pgTAP: aquí daría 404 igual,
+    # porque el esquema private no está publicado.
     status, _ = call("POST", "/rest/v1/rpc/ia_reservar",
                      {"p_usuario": ana, "p_modelo": "claude-haiku-5-5", "p_entrada": 1, "p_salida": 1})
     check("con la clave anónima no se reserva", True, status in (401, 403, 404))
@@ -149,16 +183,23 @@ try:
                      {"p_id": ana, "p_resultado": "sin_coste", "p_entrada": None, "p_salida": None, "p_cache": None,
                       "p_clave_rechazada": False}, token=ana_token)
     check("ni se cierra una reserva para quitarse el gasto", True, status in (401, 403, 404))
-    status, _ = call("GET", "/rest/v1/ia_uso?select=*", token=ana_token)
-    check("las tablas no se ven por la API", True, status in (400, 401, 403, 404, 406))
     status, body = call("POST", "/rest/v1/rpc/ia_estado", {}, token=ana_token)
     check("su estado sí lo ve", (200, True), (status, isinstance(body, dict) and body.get("autorizada")))
+
+    # 4. Sin autorizar no espera al cerrojo (así no sabe por el tiempo si alguien la está usando). Bruno, autorizado, sí
+    # espera: es la prueba de que la sesión de al lado tiene el cerrojo de verdad.
+    otra = con_el_cerrojo_cogido(6)
+    try:
+        check("con el cerrojo cogido, Dani (sin autorizar) contesta sin esperar", "sin_autorizar", reserva_sin_esperar(dani))
+        check("y Bruno (autorizado) espera", "espera", reserva_sin_esperar(bruno))
+    finally:
+        otra.wait(timeout=30)
 finally:
     a = json.loads(antes)
     sql(f"""
       update private.ia_ajustes set activa = {str(a['activa']).lower()}, peticiones_por_minuto = {a['peticiones_por_minuto']},
         tope_total_mes_nd = {a['tope_total_mes_nd']};
-      delete from auth.users where id in ('{ana}', '{bruno}', '{carla}');
+      delete from auth.users where id in ('{ana}', '{bruno}', '{carla}', '{dani}');
     """)
 
 if failures:
