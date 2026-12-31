@@ -22,9 +22,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Cómo va lo último que se ha pedido. Ninguno bloquea: la lista y «Importar» siguen ahí. */
 sealed interface EstadoIa {
@@ -278,7 +281,8 @@ class PeticionIa {
      */
     private var mirado: Mirado? = null
 
-    private class Mirado(val peticion: String, val filas: Set<Int>, val respuesta: AiAnswer, val sinMirar: Set<Int>)
+    /** [sinPropuesta]: se paró sin ningún pago en lo mirado; «Enviar» con el mismo texto y las mismas filas también lo aprovecha. */
+    private class Mirado(val peticion: String, val filas: Set<Int>, val respuesta: AiAnswer, val sinMirar: Set<Int>, val sinPropuesta: Boolean = false)
 
     /**
      * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
@@ -288,8 +292,9 @@ class PeticionIa {
      *
      * Con [loQueFalta] («Reintentar» o «Usar mi clave» tras una respuesta a medias), con las mismas filas
      * solo salen las que quedaron sin mirar, y su respuesta se junta con la de antes. Sin él («Enviar», «Pedir otra
-     * cosa») u otras filas, sale todo. Con [loQueFalta] se pide con el texto de [pedida], no con el del campo. Nunca hay dos
-     * en marcha: si la de antes, cortada, aún no se ha soltado, esta espera.
+     * cosa») u otras filas, sale todo, salvo si se paró sin ningún pago en lo mirado: con el mismo texto y las mismas filas
+     * también salen solo las que faltaban. Con [loQueFalta] se pide con el texto de [pedida], no con el del campo. Nunca hay
+     * dos en marcha: si la de antes, cortada, aún no se ha soltado, esta espera, y espera aunque también la corten.
      */
     suspend fun pide(
         ia: IaModel,
@@ -304,7 +309,7 @@ class PeticionIa {
         val validas = filas.filter { it.draft != null }
         if (validas.isEmpty()) return
         val lineas = validas.map { it.line }.toSet()
-        val aMedias = mirado?.takeIf { loQueFalta && it.filas == lineas }
+        val aMedias = mirado?.takeIf { it.filas == lineas && (loQueFalta || (it.sinPropuesta && it.peticion == texto)) }
         // «Reintentar» repite lo que se pidió, no lo que haya ahora en el campo.
         val peticion = (if (loQueFalta) aMedias?.peticion ?: pedida else null) ?: texto
         if (peticion.isBlank()) return
@@ -323,7 +328,9 @@ class PeticionIa {
         // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
         val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
             try {
-                vieja?.join()
+                // Sin dejarse cortar mientras espera: si no, la siguiente dejaría de esperar a la primera y saldrían dos.
+                withContext(NonCancellable) { vieja?.join() }
+                ensureActive()
                 val pedido = ia.pide(
                     peticion, salen, moneda, via,
                     mirada = { respuesta, miradas ->
@@ -364,7 +371,11 @@ class PeticionIa {
                 }
             } catch (e: CancellationException) {
                 // Cancelada: todo sigue como antes de pedirlo, también lo escrito. Si ya hay otra, no se toca.
-                if (mia == vuelta && pensando) estado = estadoAntes
+                if (mia == vuelta && pensando) {
+                    estado = estadoAntes
+                    // Cortada desde [IaModel] (otra cuenta, sin clave): lo mirado no vale para nadie.
+                    enMarcha = null
+                }
                 throw e
             }
         }
@@ -408,8 +419,10 @@ class PeticionIa {
         val respuesta = AiResponse.merge(respuestas)
         val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
         val grupos = AiProposal.build(m.validas, respuesta.picks, m.existentes, m.aMano() + tuyos.flatMap { it.lineas })
-        // Lo mirado no trae ningún pago: no hay propuesta a medias que enseñar; como si no se hubiera pedido.
+        // Lo mirado no trae ningún pago: no hay propuesta a medias que enseñar y se vuelve a como estaba. Lo mirado se guarda:
+        // pedir lo mismo otra vez no lo manda ni lo paga de nuevo.
         if (grupos.isEmpty()) {
+            if (sinMirar.isNotEmpty()) mirado = Mirado(m.peticion, m.validas.map { it.line }.toSet(), respuesta, sinMirar.toSet(), sinPropuesta = true)
             estado = estadoAntes
             return
         }

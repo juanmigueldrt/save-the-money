@@ -366,7 +366,9 @@ class CortarIaTest {
         withTimeout(5_000) { pidiendo.join() }
 
         assertEquals("$c: ni la tercera ni la cuarta", 2, ia.llamadas.size)
-        assertEquals("$c: a medias con lo de la primera", EstadoIa.Parcial((151..452).toList(), null), pet.estado)
+        // Las tandas no van por orden de línea (AiRequest.chunks): falta todo lo que no iba en la primera.
+        val primera = ia.llamadas[0].filas.toSet()
+        assertEquals("$c: a medias con lo de la primera", EstadoIa.Parcial((1..452).filter { it !in primera }, null), pet.estado)
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
     }
 
@@ -459,7 +461,8 @@ class CortarIaTest {
         assertEquals(EstadoIa.Fallo(FalloIa.DelServidor(ErrorIa(CodigoIa.LimitePersona, quedaCentimos = 0))), pet.estado)
     }
 
-    private class Parada(val modelo: IaModel, val pet: PeticionIa)
+    /** [cuarta]: las filas de la tanda cortada, las únicas que no se han mirado. */
+    private class Parada(val modelo: IaModel, val pet: PeticionIa, val cuarta: List<Int>)
 
     /** Tres tandas miradas sin ningún pago y «Parar» durante la cuarta. Devuelve la IA de mentira, ya sin llamadas apuntadas. */
     private suspend fun CoroutineScope.tresSinNadaYParar(c: Clave): Pair<Ia, Parada> {
@@ -484,8 +487,9 @@ class CortarIaTest {
         assertEquals("$c: vuelve al texto", EstadoIa.Nada, pet.estado)
         assertNull(pet.propuesta)
         assertEquals(4, ia.llamadas.size)
+        val cuarta = ia.llamadas[3].filas.sorted()
         ia.llamadas.clear()
-        return ia to Parada(modelo, pet)
+        return ia to Parada(modelo, pet, cuarta)
     }
 
     /** M2: lo mirado sin pagos se guarda: pedir otra vez lo mismo manda solo lo que faltaba. */
@@ -494,8 +498,8 @@ class CortarIaTest {
         val (ia, p) = tresSinNadaYParar(c)
         p.pet.pideTodo(p.modelo, 452)
 
-        assertEquals("$c: solo lo que faltaba", listOf(listOf(451, 452)), ia.llamadas.map { it.filas })
-        assertEquals("$c: lo de antes tampoco encajaba", EstadoIa.NoEncaja, p.pet.estado)
+        assertEquals("$c: solo lo que faltaba", p.cuarta, ia.llamadas.flatMap { it.filas }.sorted())
+        assertEquals("$c: lo que propone es lo de la tanda que faltaba", p.cuarta.filter { it in suscripcion }.toSet(), p.pet.propuesta?.lineas.orEmpty())
     }
 
     /** M2: con otro texto u otras filas, lo mirado sin pagos no vale y sale todo. */
