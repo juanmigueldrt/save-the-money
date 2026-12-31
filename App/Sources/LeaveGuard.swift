@@ -333,7 +333,7 @@ private enum TopLeaveAlert {
         let cover = AppLockCoverWindow.cover
         // Uno que se escondió con su ventana (al bloquearse la app, o al irse la pantalla de bloqueo) no cuenta: sale otro.
         if let current = shown, current.form === form, current.alert.window.isVisible {
-            if cover == nil { root(of: current.alert.window).orderFront(nil) }
+            if cover == nil { bringFront(root(of: current.alert.window)) }
             return
         }
         hide(for: shown?.form)
@@ -344,9 +344,7 @@ private enum TopLeaveAlert {
         } else {
             guard let found = form.window ?? NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) else { return }
             window = root(of: found)
-            // Con otra ventana delante, o en el Dock, el cuadro no se vería.
-            if window.isMiniaturized { window.deminiaturize(nil) }
-            window.orderFront(nil)
+            bringFront(window)
             while let sheet = window.attachedSheet { window = sheet }
         }
         let alert = NSAlert()
@@ -380,6 +378,12 @@ private enum TopLeaveAlert {
     }
 
     static func hideShown() { hide(for: shown?.form) }
+
+    /// Con otra ventana delante, o en el Dock, el cuadro no se vería. Nunca con la app bloqueada.
+    private static func bringFront(_ window: NSWindow) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.orderFront(nil)
+    }
 
     private static func root(of window: NSWindow) -> NSWindow {
         var window = window
