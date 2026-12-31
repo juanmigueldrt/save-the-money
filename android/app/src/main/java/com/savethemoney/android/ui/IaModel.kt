@@ -3,6 +3,7 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.savethemoney.android.data.AiAnswer
 import com.savethemoney.android.data.AiFailure
 import com.savethemoney.android.data.AlmacenClave
 import com.savethemoney.android.data.AlmacenEnMemoria
@@ -358,9 +359,16 @@ class IaModel(
      * servidor (modo demo) no sale nada; y si el servidor dice que ya no tiene acceso, se apunta para que la pantalla lo
      * sepa (sin pasarse a la clave propia).
      */
-    suspend fun pide(peticion: String, filas: List<CsvImportRow>, moneda: String, via: Via, avance: (Int, Int) -> Unit): Pedido = when (via) {
-        Via.Propia -> pidePropia(peticion, filas, moneda, avance)
-        Via.Compartida -> pideServidor(peticion, filas, moneda, avance)
+    suspend fun pide(
+        peticion: String,
+        filas: List<CsvImportRow>,
+        moneda: String,
+        via: Via,
+        mirada: (AiAnswer, List<Int>) -> Unit = { _, _ -> },
+        avance: (Int, Int) -> Unit,
+    ): Pedido = when (via) {
+        Via.Propia -> pidePropia(peticion, filas, moneda, mirada, avance)
+        Via.Compartida -> pideServidor(peticion, filas, moneda, mirada, avance)
         // Sin vía no se llama a nadie: ni al servidor ni, sobre todo, con la clave de la persona.
         else -> Pedido(null, FalloIa.DelServidor(ErrorIa(if (via == Via.Retirada) CodigoIa.SinAutorizar else CodigoIa.IaNoDisponible)), filas.filter { it.draft != null }.map { it.line })
     }
@@ -370,7 +378,7 @@ class IaModel(
      * ahora mismo no se sabe que tiene acceso. Cada tanda mira antes de salir que la cuenta sigue siendo la misma: al
      * cerrar sesión o entrar otra, se corta y ninguna tanda sale con el token de la otra.
      */
-    private suspend fun pideServidor(peticion: String, filas: List<CsvImportRow>, moneda: String, avance: (Int, Int) -> Unit): Pedido {
+    private suspend fun pideServidor(peticion: String, filas: List<CsvImportRow>, moneda: String, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido {
         val todas = filas.filter { it.draft != null }.map { it.line }
         val c = clienteServidor ?: return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)), todas)
         if (!permisoServidor || via != Via.Compartida) return Pedido(null, FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible)), todas)
@@ -378,7 +386,7 @@ class IaModel(
         val job = currentCoroutineContext()[Job]
         job?.let { synchronized(enServidor) { enServidor += it } }
         val pedido = try {
-            c.pide(peticion, filas, moneda, avance = avance, sigue = { deCuenta == vueltaServidor })
+            c.pide(peticion, filas, moneda, mirada = { a, l -> if (deCuenta == vueltaServidor) mirada(a, l) }, avance = avance, sigue = { deCuenta == vueltaServidor })
         } finally {
             job?.let { synchronized(enServidor) { enServidor -= it } }
         }
@@ -393,9 +401,9 @@ class IaModel(
         return pedido
     }
 
-    private suspend fun pidePropia(peticion: String, filas: List<CsvImportRow>, moneda: String, avance: (Int, Int) -> Unit): Pedido = mientrasValga { mia ->
+    private suspend fun pidePropia(peticion: String, filas: List<CsvImportRow>, moneda: String, mirada: (AiAnswer, List<Int>) -> Unit, avance: (Int, Int) -> Unit): Pedido = mientrasValga { mia ->
         val k = clave.lee() ?: return@mientrasValga Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), emptyList())
-        val pedido = cliente.pide(k, peticion, filas, moneda) { tanda, tandas ->
+        val pedido = cliente.pide(k, peticion, filas, moneda, mirada = { a, l -> if (mia == vuelta) mirada(a, l) }) { tanda, tandas ->
             sigueValiendo(mia)
             avance(tanda, tandas)
         }

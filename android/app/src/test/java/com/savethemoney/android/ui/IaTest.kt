@@ -2,6 +2,8 @@ package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AiRequest
 import com.savethemoney.android.data.AlmacenEnMemoria
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Backend
 import com.savethemoney.android.data.ClaveIa
 import com.savethemoney.android.data.Comprobacion
 import com.savethemoney.android.data.CsvImportRow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -129,6 +132,56 @@ class IaTest {
             assertEquals(Session.State.SignedOut, session.state)
             assertTrue("borrarCuenta=$borrarCuenta", almacen.valores.isEmpty())
             assertFalse(ia.guardada)
+        }
+    }
+
+    /**
+     * Si el servidor rechaza la sesión, con la app abierta ([Session.watchSession]) o al arrancar, la clave se queda atada
+     * a su cuenta: la misma persona la tiene al volver a entrar y otra no la ve. Solo se borra al cerrar sesión o borrar la
+     * cuenta.
+     */
+    @Test
+    fun unRechazoDeSesionNoBorraLaClaveDeNadie() = runBlocking {
+        for (conLaAppAbierta in listOf(true, false)) {
+            for (vuelve in listOf("ana", "bea")) {
+                val memory = InMemoryBackend()
+                memory.signUp(Username.parse("bea").getOrThrow(), "secreto123", null)
+                memory.signOut()
+                memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+                val perdida = MutableSharedFlow<Unit>()
+                var rechaza = false
+                val backend = object : Backend by memory {
+                    override val sessionEnded = perdida
+
+                    override suspend fun myProfile() = if (rechaza) throw AppError.NotSignedIn else memory.myProfile()
+                }
+                val almacen = AlmacenEnMemoria()
+                val ia = modelo(almacen)
+                val session = Session(backend, InMemoryFinance(), isDemo = true, ia = ia)
+                session.refresh()
+                ia.comprueba(clave)
+                ia.cambiaPermiso(true)
+                val caso = "abierta=$conLaAppAbierta, vuelve $vuelve"
+
+                if (conLaAppAbierta) {
+                    val vigilancia = launch { session.watchSession() }
+                    yield()
+                    perdida.emit(Unit)
+                    yield()
+                    vigilancia.cancel()
+                } else {
+                    rechaza = true
+                    session.refresh()
+                    rechaza = false
+                }
+                assertEquals(caso, Session.State.SignedOut, session.state)
+                assertFalse("$caso: sin sesión nadie la ve", ia.guardada)
+
+                session.signIn(vuelve, "secreto123")
+                assertEquals("$caso: solo la ve su cuenta", vuelve == "ana", ia.guardada)
+                assertEquals(caso, vuelve == "ana", ia.permiso)
+                assertTrue("$caso: sigue guardada", almacen.valores.isNotEmpty())
+            }
         }
     }
 

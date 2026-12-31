@@ -10,7 +10,9 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -457,6 +459,7 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
         filas: List<CsvImportRow>,
         moneda: String,
         maxFilas: Int = AiRequest.MAX_ROWS,
+        mirada: (AiAnswer, List<Int>) -> Unit = { _, _ -> },
         avance: (Int, Int) -> Unit = { _, _ -> },
         sigue: () -> Boolean = { true },
     ): Pedido {
@@ -471,11 +474,17 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
                 sinMirar += tanda.map { it.line }
                 continue
             }
+            // Parada o deshecha: no sale ninguna tanda más, aunque la anterior no se haya dejado cortar.
+            currentCoroutineContext().ensureActive()
             val r = tanda(peticion, tanda, moneda, sigue)
             respuestas += r.respuestas
             sinMirar += r.sinMirar
+            if (r.respuestas.isNotEmpty()) {
+                val faltan = r.sinMirar.toSet()
+                mirada(AiResponse.merge(r.respuestas), tanda.map { it.line }.filter { it !in faltan })
+            }
             if (r.fallo != null) {
-                primerFallo = primerFallo ?: r.fallo
+                primerFallo = primerFallo.yOtro(r.fallo)
                 parar = r.parar
             }
         }
@@ -519,7 +528,8 @@ class ClienteServidor(private val transporte: TransporteServidor, private val es
                     val a = tanda(peticion, tanda.subList(0, mitad), moneda, sigue)
                     if (a.parar) return DeTanda(a.respuestas, a.sinMirar + tanda.subList(mitad, tanda.size).map { it.line }, a.fallo, true)
                     val b = tanda(peticion, tanda.subList(mitad, tanda.size), moneda, sigue)
-                    return DeTanda(a.respuestas + b.respuestas, a.sinMirar + b.sinMirar, a.fallo ?: b.fallo, b.parar)
+                    val fallo = b.fallo?.let { a.fallo.yOtro(it) } ?: a.fallo
+                    return DeTanda(a.respuestas + b.respuestas, a.sinMirar + b.sinMirar, fallo, b.parar)
                 }
                 else -> Unit
             }

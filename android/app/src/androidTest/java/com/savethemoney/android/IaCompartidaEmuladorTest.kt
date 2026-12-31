@@ -171,15 +171,93 @@ class IaCompartidaEmuladorTest {
     }
 
     /** La función propone las suscripciones de la tanda; la segunda contesta [http] con [cuerpo]. */
-    private fun cortaEnLaSegunda(http: Int, cuerpo: String) = Servidor(conAcceso) { n, c ->
-        if (n == 2) {
-            RespuestaHttp(http, cuerpo)
-        } else {
-            val filas = Json.parseToJsonElement(c).jsonObject["filas"]!!.jsonArray.map { it.jsonObject }
-            val f = filas.filter { o -> o["concepto"]!!.jsonPrimitive.content.let { "NETFLIX" in it || "SPOTIFY" in it } }
-                .joinToString(",") { "{\"fila\":${it["fila"]!!.jsonPrimitive.content},\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
-            RespuestaHttp(200, "{\"entendida\":true,\"filas\":[$f],\"descartadas\":0,\"queda_centimos\":1120}")
+    private fun cortaEnLaSegunda(http: Int, cuerpo: String) = Servidor(conAcceso) { n, c -> if (n == 2) RespuestaHttp(http, cuerpo) else propone(c) }
+
+    /** Lo que contesta la función a una tanda: las suscripciones que lleva. */
+    private fun propone(cuerpo: String): RespuestaHttp {
+        val filas = Json.parseToJsonElement(cuerpo).jsonObject["filas"]!!.jsonArray.map { it.jsonObject }
+        val f = filas.filter { o -> o["concepto"]!!.jsonPrimitive.content.let { "NETFLIX" in it || "SPOTIFY" in it } }
+            .joinToString(",") { "{\"fila\":${it["fila"]!!.jsonPrimitive.content},\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
+        return RespuestaHttp(200, "{\"entendida\":true,\"filas\":[$f],\"descartadas\":0,\"queda_centimos\":1120}")
+    }
+
+    private val dosSinMirar get() = contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)
+
+    /**
+     * «Parar» mientras mira la segunda tanda: no sale nada más, lo de la primera (Netflix) se enseña a medias con lo que
+     * falta, y «Reintentar» manda solo la segunda.
+     */
+    @Test
+    fun pararAMitadEnsenaLoMiradoYReintentarSoloMandaLoQueFalta() {
+        val enLaSegunda = CompletableDeferred<Unit>()
+        val servidor = Servidor(conAcceso) { n, c ->
+            if (n == 2) {
+                enLaSegunda.complete(Unit)
+                CompletableDeferred<Unit>().await()
+            }
+            propone(c)
         }
+        val session = sesion(servidor)
+        runBlocking { importando(session, 152, dosTandas) }
+        session.ia.cambiaPermisoServidor(true)
+        pinta(session, Route.ImportarCsv())
+
+        rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { enLaSegunda.isCompleted }
+        rule.onNodeWithContentDescription(texto(R.string.ia_parar)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(dosSinMirar).performScrollTo().assertIsDisplayed()
+        Thread.sleep(1_000)
+        assertEquals("tras «Parar» no sale nada más", 2, servidor.cuerpos.size)
+
+        rule.onNodeWithText(texto(R.string.comun_reintentar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 3 }
+        rule.waitForIdle()
+
+        assertEquals("solo las dos de Spotify", 2, lineas(servidor.cuerpos[2]).size)
+        assertEquals(0, rule.onAllNodesWithText(dosSinMirar).fetchSemanticsNodes().size)
+    }
+
+    /**
+     * «Deshacer todo» mientras reintenta: corta lo que piensa, no sale nada más y lo ya mirado se descarta, así que
+     * enviarlo otra vez lo manda todo.
+     */
+    @Test
+    fun deshacerTodoMientrasReintentaLoCortaYLoDescartaTodo() {
+        val enElReintento = CompletableDeferred<Unit>()
+        val suelta = CompletableDeferred<Unit>()
+        val servidor = Servidor(conAcceso) { n, c ->
+            when (n) {
+                2 -> RespuestaHttp(503, "")
+                3 -> {
+                    enElReintento.complete(Unit)
+                    suelta.await()
+                    propone(c)
+                }
+                else -> propone(c)
+            }
+        }
+        val session = sesion(servidor)
+        runBlocking { importando(session, 152, dosTandas) }
+        session.ia.cambiaPermisoServidor(true)
+        pinta(session, Route.ImportarCsv())
+
+        rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
+        rule.onNodeWithText(dosSinMirar).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(texto(R.string.comun_reintentar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { enElReintento.isCompleted }
+        rule.onNodeWithText(texto(R.string.ia_deshacer_todo)).performScrollTo().performClick()
+        suelta.complete(Unit)
+        rule.waitForIdle()
+        Thread.sleep(1_000)
+
+        assertEquals("tras «Deshacer todo» no sale nada más", 3, servidor.cuerpos.size)
+        assertEquals("lo que llega tarde no trae nada", 0, rule.onAllNodesWithText(dosSinMirar).fetchSemanticsNodes().size)
+
+        rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 5 }
+        assertEquals("lo mirado se descartó: sale todo", 152, servidor.cuerpos.drop(3).sumOf { lineas(it).size })
     }
 
     /**
@@ -196,7 +274,7 @@ class IaCompartidaEmuladorTest {
 
         rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
         rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
-        rule.onNodeWithText(contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(dosSinMirar).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(texto(R.string.comun_reintentar)).performScrollTo().performClick()
         rule.waitUntil(10_000) { servidor.cuerpos.size == 3 }
         rule.waitForIdle()

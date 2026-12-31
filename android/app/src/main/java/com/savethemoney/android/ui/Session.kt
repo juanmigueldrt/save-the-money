@@ -140,7 +140,7 @@ class Session(
     suspend fun watchSession() {
         backend.sessionEnded.collect {
             if (state == State.Loading || state == State.SignedOut) return@collect
-            salirEnEsteDispositivo()
+            salirEnEsteDispositivo(rechazada = true)
             signOutNotice = AppError.NotSignedIn.message
         }
     }
@@ -409,11 +409,15 @@ class Session(
         signOutNotice = null
     }
 
-    /** Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la app sin sesión. */
-    private fun salirEnEsteDispositivo() {
+    /**
+     * Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la
+     * app sin sesión. Si el servidor ha [rechazada] la sesión, la clave y lo de la IA se quedan, atados a su cuenta: al volver
+     * la misma persona los tiene y otra no los ve.
+     */
+    private fun salirEnEsteDispositivo(rechazada: Boolean = false) {
         cuenta++
         notifier.replaceReminders(emptyList())
-        ia.borra()
+        if (rechazada) ia.cuenta = null else ia.borra()
         borrarLocal()
         finance = null
         households = emptyList()

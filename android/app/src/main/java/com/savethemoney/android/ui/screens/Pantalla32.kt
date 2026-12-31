@@ -212,7 +212,8 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     // [loQueFalta]: «Reintentar» o «Usar mi clave» tras una respuesta a medias, que mandan solo lo que falta
     // (PeticionIa.pide). «Enviar» y «Pedir otra cosa» lo mandan todo.
     fun pedir(loQueFalta: Boolean) {
-        if (pet.texto.isNotBlank() && !pet.pensando) {
+        // «Reintentar» repite lo pedido aunque el campo esté vacío.
+        if ((pet.texto.isNotBlank() || (loQueFalta && pet.pedida != null)) && !pet.pensando) {
             foco.clearFocus()
             scope.launch {
                 // Si no se sabe aún por dónde va, se pregunta al servidor antes de enviar nada.
