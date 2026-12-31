@@ -909,8 +909,8 @@ final class SalirSinGuardarTests: XCTestCase {
 
     /// Cada formulario y lo que recuerda sin ser un campo: si se guarda, si trabaja, su id o qué hay abierto encima.
     private static let forms: [String: Set<String>] = [
-        "BalanceAdjustmentView": [],
-        "AccountFormView": ["newAccountId", "confirmingDelete"],
+        "BalanceAdjustmentView": ["debtFit", "minusApplied"],
+        "AccountFormView": ["newAccountId", "confirmingDelete", "debtFit", "minusApplied"],
         "BudgetFormView": [],
         "BulkEditView": [],
         "BuyCard": ["tradeId"],

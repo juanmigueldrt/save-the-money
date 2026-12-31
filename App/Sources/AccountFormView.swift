@@ -33,6 +33,9 @@ struct AccountFormView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var confirmingDelete = false
+    @State private var debtFit = DebtWarningFit()
+    /// Cuántas veces se ha tocado «Ponerle el menos»: con cada una, VoiceOver vuelve al campo.
+    @State private var minusApplied = 0
 
     var body: some View {
         NavigationStack {
@@ -43,14 +46,25 @@ struct AccountFormView: View {
                         ForEach(AccountKind.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .disabled(isCardLocked)
-                    TextField("Saldo inicial, p. ej. 1.250,00", text: $openingBalance)
-                        .decimalInput()
+                    // Con las teclas de cuentas, que traen el menos: en el iPhone es como se escribe una deuda.
+                    AmountField(String(localized: "Saldo inicial, p. ej. 1.250,00"), text: $openingBalance,
+                                replacingKeys: minusKey(DebtWarning(field: .opening, kind: kind, text: openingBalance)),
+                                voiceOverReturn: minusApplied)
+                        .measuresDebtField($debtFit)
                 } footer: {
                     VStack(alignment: .leading, spacing: Spacing.s4) {
                         if isCardLocked {
                             Text("Una tarjeta de crédito no puede cambiar de tipo.")
                         }
-                        Text("El saldo inicial es lo que había en la cuenta antes del primer movimiento que apuntes o importes.")
+                        // El aviso de una deuda sin el menos va en el sitio de la ayuda (ORC-502).
+                        DebtWarningView(field: .opening, kind: kind, text: $openingBalance, fit: $debtFit,
+                                        opened: account.flatMap { DebtWarning(field: .opening, kind: $0.kind, text: Self.openingText($0)) },
+                                        applied: { minusApplied += 1 })
+                        if DebtWarning(field: .opening, kind: kind, text: openingBalance) == nil {
+                            Text(kind.isLiability
+                                 ? "Lo que debías antes del primer movimiento, en negativo."
+                                 : "El saldo inicial es lo que había en la cuenta antes del primer movimiento que apuntes o importes.")
+                        }
                         Text("Solo tú ves esta cuenta.")
                     }
                 }
@@ -71,6 +85,7 @@ struct AccountFormView: View {
                 }
             }
             .formStyle(.grouped)
+            .measuresDebtWarningFit($debtFit)
             .sheetBackground()
             .navigationTitle(account == nil ? "Nueva cuenta" : "Editar cuenta")
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
@@ -85,6 +100,12 @@ struct AccountFormView: View {
         .asksBeforeLeaving(name, kind, FormAmount(openingBalance, blankIsZero: true), isDefault, includeInNetWorth)
     }
 
+    /// «Ponerle el menos» en la barra del teclado, si el aviso no cabe encima.
+    private func minusKey(_ warning: DebtWarning?) -> (title: String, action: () -> Void)? {
+        guard let warning, !debtFit.fits else { return nil }
+        return (String(localized: "Ponerle el menos"), { openingBalance = warning.withMinus; minusApplied += 1 })
+    }
+
     /// Una tarjeta ya creada no puede cambiar de tipo (el servidor también lo rechaza).
     private var isCardLocked: Bool { account?.kind == .creditCard }
 
@@ -95,9 +116,14 @@ struct AccountFormView: View {
         }
         name = account.name
         kind = account.kind
-        openingBalance = account.openingBalance.minor == 0 ? "" : account.openingBalance.plainText
+        openingBalance = Self.openingText(account)
         isDefault = account.isDefault
         includeInNetWorth = account.includeInNetWorth
+    }
+
+    /// El saldo inicial guardado, como sale en el campo al editar.
+    static func openingText(_ account: Account) -> String {
+        account.openingBalance.minor == 0 ? "" : account.openingBalance.plainText
     }
 
     private var parsedOpening: Money? {
