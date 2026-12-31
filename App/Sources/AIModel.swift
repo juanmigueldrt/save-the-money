@@ -265,16 +265,22 @@ final class AIModel {
 
     // MARK: Pedir
 
-    /// Se guarda al pedir. Cambia si se corta: con otra cuenta, sin el permiso, o con otra clave propia.
-    func ticket(_ source: Source) -> Int { cuts[source, default: 0] }
+    /// Con qué clave se pide y cuántas veces se había cortado. Se guarda al pedir: deja de valer con otra cuenta, sin el permiso o con
+    /// otra clave propia.
+    struct Ticket: Equatable {
+        let source: Source
+        fileprivate let cuts: Int
+    }
 
-    /// Pide `request` sobre `rows` con `source`. `ticket`: el de cuando se pidió. Nulo si se ha cortado desde entonces, si no ha dado
+    func ticket(_ source: Source) -> Ticket { Ticket(source: source, cuts: cuts[source, default: 0]) }
+
+    /// Pide `request` sobre `rows`. `ticket`: el de cuando se pidió. Nulo si se ha cortado desde entonces, si no ha dado
     /// permiso para esa clave (no sale nada, lo pida quien lo pida) o si entretanto ha cambiado la cuenta.
-    func ask(_ request: String, rows: [CSVImportRow], currency: String, with source: Source, ticket: Int,
+    func ask(_ request: String, rows: [CSVImportRow], currency: String, with ticket: Ticket,
              progress: @escaping AIRunner.Progress) async -> AIOutcome? {
-        guard ticket == self.ticket(source) else { return nil }
+        guard ticket == self.ticket(ticket.source) else { return nil }
         let mine = epoch
-        switch source {
+        switch ticket.source {
         case .shared:
             // Se sabe que ya no tiene acceso: las filas no salen para nada.
             if let status, !status.isAuthorized {
@@ -462,7 +468,7 @@ final class AIRequestModel {
         phase = .thinking(rows: valid.count, batch: 0, of: 1)
         task = Task { [weak self] in
             await previous?.value
-            let outcome = await ai.ask(request, rows: valid, currency: currency, with: source, ticket: ticket) { [weak self] batch, total in
+            let outcome = await ai.ask(request, rows: valid, currency: currency, with: ticket) { [weak self] batch, total in
                 await self?.advance(mine, rows: valid.count, batch: batch, of: total)
             }
             guard let self else { return }
