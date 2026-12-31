@@ -253,8 +253,8 @@ class PeticionIa {
 
     /**
      * Lo ya mirado de la última petición que se quedó a medias: con qué texto, sobre qué filas, la respuesta y las que
-     * faltan. Volver a pedirlo con el mismo texto y las mismas filas manda solo esas y lo junta; así lo ya mirado no se
-     * paga otra vez, se pida con «Reintentar», con «Enviar» o con «Usar mi clave».
+     * faltan. «Reintentar» y «Usar mi clave» tras el corte, con el mismo texto y las mismas filas, mandan solo esas y lo
+     * juntan; así lo ya mirado no se paga otra vez. «Enviar» y «Pedir otra cosa» lo mandan todo.
      */
     private var mirado: Mirado? = null
 
@@ -266,9 +266,10 @@ class PeticionIa {
      * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
      * quitado mientras pensaba tampoco entra.
      *
-     * Tras una respuesta a medias, con el mismo texto y las mismas filas solo salen las que quedaron sin mirar, y su
-     * respuesta se junta con la de antes. Con otro texto («Pedir otra cosa») u otras filas sale todo, porque cambia lo
-     * que se pide. Lo ya mirado solo se cambia al llegar una respuesta: si se cancela, se queda para la vez siguiente.
+     * Con [loQueFalta] («Reintentar» o «Usar mi clave» tras una respuesta a medias), con el mismo texto y las mismas filas
+     * solo salen las que quedaron sin mirar, y su respuesta se junta con la de antes. Sin él («Enviar», «Pedir otra
+     * cosa»), u otro texto u otras filas, sale todo. Lo ya mirado solo se cambia al llegar una respuesta: si se cancela,
+     * se queda para la vez siguiente.
      */
     suspend fun pide(
         ia: IaModel,
@@ -276,6 +277,7 @@ class PeticionIa {
         moneda: String,
         existentes: List<RecurringSeries>,
         via: Via = this.via(ia),
+        loQueFalta: Boolean = false,
         aMano: () -> Set<Int>,
     ) {
         if (pensando || texto.isBlank()) return
@@ -283,7 +285,7 @@ class PeticionIa {
         val validas = filas.filter { it.draft != null }
         if (validas.isEmpty()) return
         val lineas = validas.map { it.line }.toSet()
-        val aMedias = mirado?.takeIf { it.peticion == peticion && it.filas == lineas }
+        val aMedias = mirado?.takeIf { loQueFalta && it.peticion == peticion && it.filas == lineas }
         val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
         val previa = aMedias?.respuesta?.takeIf { salen !== validas }
         val antes = estado

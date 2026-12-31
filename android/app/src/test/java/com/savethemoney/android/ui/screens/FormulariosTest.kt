@@ -31,7 +31,7 @@ class FormulariosTest {
         "HojaPrecio" to setOf("eligeFecha"),
         "DialogoEscribir" to emptySet(),
         "Pantalla66" to setOf("confirmar"),
-        "Pantalla32" to setOf("selector", "tocada", "pagoAbierto", "preguntaPermiso"),
+        "Pantalla32" to setOf("selector", "tocada", "pagoAbierto", "preguntaPermiso", "loQueFaltaAlEnviar"),
         "Pantalla35" to setOf("eligeFecha"),
         "Pantalla38" to setOf("eligeFecha"),
         "Pantalla39" to setOf("encima"),

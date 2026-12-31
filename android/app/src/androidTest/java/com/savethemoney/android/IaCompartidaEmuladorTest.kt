@@ -89,8 +89,13 @@ class IaCompartidaEmuladorTest {
 
     private val sinRed = TransporteIa { _, _ -> RespuestaHttp(200, "{}") }
 
-    private fun sesion(servidor: TransporteServidor, zona: ZoneId = ZoneId.of("Europe/Madrid"), almacen: AlmacenEnMemoria = AlmacenEnMemoria()): Session {
-        val ia = IaModel(ClaveIa(almacen) { aes }, sinRed, servidor, AlmacenEnMemoria(), { zona }) { dia }
+    private fun sesion(
+        servidor: TransporteServidor,
+        zona: ZoneId = ZoneId.of("Europe/Madrid"),
+        almacen: AlmacenEnMemoria = AlmacenEnMemoria(),
+        propia: TransporteIa = sinRed,
+    ): Session {
+        val ia = IaModel(ClaveIa(almacen) { aes }, propia, servidor, AlmacenEnMemoria(), { zona }) { dia }
         return Session(InMemoryBackend(), InMemoryFinance(), isDemo = true, today = { dia }, ia = ia)
     }
 
@@ -157,30 +162,35 @@ class IaCompartidaEmuladorTest {
         assertEquals("no vuelve a salir", 0, rule.onAllNodesWithText(texto(R.string.ia_antes_de_enviar)).fetchSemanticsNodes().size)
     }
 
+    /** Netflix (filas 1 y 2) va en la primera tanda con 148 compras de relleno; Spotify (151 y 152), en la segunda. */
+    private val dosTandas = buildString {
+        append("Fecha;Concepto;Importe\n")
+        append("17/11/2026;NETFLIX.COM 17/11;-12,99\n17/12/2026;NETFLIX.COM 17/12;-12,99\n")
+        for (i in 1..148) append("%02d/12/2026;COMPRA INVENTADA %d;-%d,00\n".format(1 + i % 28, i, 1 + i % 90))
+        append("05/11/2026;SPOTIFY 05/11;-10,99\n05/12/2026;SPOTIFY 05/12;-10,99\n")
+    }
+
+    /** La función propone las suscripciones de la tanda; la segunda contesta [http] con [cuerpo]. */
+    private fun cortaEnLaSegunda(http: Int, cuerpo: String) = Servidor(conAcceso) { n, c ->
+        if (n == 2) {
+            RespuestaHttp(http, cuerpo)
+        } else {
+            val filas = Json.parseToJsonElement(c).jsonObject["filas"]!!.jsonArray.map { it.jsonObject }
+            val f = filas.filter { o -> o["concepto"]!!.jsonPrimitive.content.let { "NETFLIX" in it || "SPOTIFY" in it } }
+                .joinToString(",") { "{\"fila\":${it["fila"]!!.jsonPrimitive.content},\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
+            RespuestaHttp(200, "{\"entendida\":true,\"filas\":[$f],\"descartadas\":0,\"queda_centimos\":1120}")
+        }
+    }
+
     /**
      * Con una propuesta a medias, «Reintentar» junto al aviso de lo que no se ha mirado manda solo lo que falta. Netflix va
      * en la primera tanda con las compras de relleno y Spotify, en la segunda, que la primera vez no responde.
      */
     @Test
     fun reintentarJuntoALaPropuestaAMediasSoloMandaLoQueFalta() {
-        val csv = buildString {
-            append("Fecha;Concepto;Importe\n")
-            append("17/11/2026;NETFLIX.COM 17/11;-12,99\n17/12/2026;NETFLIX.COM 17/12;-12,99\n")
-            for (i in 1..148) append("%02d/12/2026;COMPRA INVENTADA %d;-%d,00\n".format(1 + i % 28, i, 1 + i % 90))
-            append("05/11/2026;SPOTIFY 05/11;-10,99\n05/12/2026;SPOTIFY 05/12;-10,99\n")
-        }
-        val servidor = Servidor(conAcceso) { n, c ->
-            if (n == 2) {
-                RespuestaHttp(503, "")
-            } else {
-                val filas = Json.parseToJsonElement(c).jsonObject["filas"]!!.jsonArray.map { it.jsonObject }
-                val f = filas.filter { o -> o["concepto"]!!.jsonPrimitive.content.let { "NETFLIX" in it || "SPOTIFY" in it } }
-                    .joinToString(",") { "{\"fila\":${it["fila"]!!.jsonPrimitive.content},\"tipo\":\"suscripcion\",\"seguridad\":\"alta\"}" }
-                RespuestaHttp(200, "{\"entendida\":true,\"filas\":[$f],\"descartadas\":0,\"queda_centimos\":1120}")
-            }
-        }
+        val servidor = cortaEnLaSegunda(503, "")
         val session = sesion(servidor)
-        runBlocking { importando(session, 152, csv) }
+        runBlocking { importando(session, 152, dosTandas) }
         session.ia.cambiaPermisoServidor(true)
         pinta(session, Route.ImportarCsv())
 
@@ -194,6 +204,78 @@ class IaCompartidaEmuladorTest {
         assertEquals("solo las dos de Spotify", 2, lineas(servidor.cuerpos[2]).size)
         assertEquals(0, rule.onAllNodesWithText(contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)).fetchSemanticsNodes().size)
     }
+
+    /** Anthropic de mentira para la clave propia: apunta cuántas filas lleva cada tanda y no propone nada. */
+    private class Anthropic : TransporteIa {
+        val tandas = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        override suspend fun envia(clave: String, cuerpo: String): RespuestaHttp {
+            val n = Regex("""\\"fila\\":(\d+)""").findAll(cuerpo).count()
+            // Sin filas es la comprobación de la clave: la acepta.
+            if (n == 0) return RespuestaHttp(200, "{}")
+            tandas += n
+            val json = "{\"entendida\":true,\"filas\":[]}"
+            return RespuestaHttp(200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":${com.savethemoney.android.data.AiRequest.jsonString(json)}}]}")
+        }
+    }
+
+    /**
+     * A medias tras un límite, la IA apagada o el acceso retirado, «Reintentar» no serviría y no sale: con su clave
+     * guardada sale «Usar mi clave», que paga solo las dos filas que faltan; sin clave, [sinClave], lo de TEXTOS.md.
+     */
+    private fun aMediasSinReintentar(http: Int, cuerpo: String, conClave: Boolean, sinClave: Int = R.string.ia_usar_mi_propia_clave) {
+        val sinMirar = contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)
+        val anthropic = Anthropic()
+        val servidor = cortaEnLaSegunda(http, cuerpo)
+        val session = sesion(servidor, propia = anthropic)
+        runBlocking {
+            importando(session, 152, dosTandas)
+            if (conClave) {
+                session.ia.comprueba("sk-ant-api03-clave-inventada-de-prueba-k7Qm")
+                session.ia.cambiaPermiso(true)
+                session.ia.elige(com.savethemoney.android.data.EleccionIa.Compartida)
+            }
+        }
+        assertEquals(conClave, session.ia.guardada)
+        session.ia.cambiaPermisoServidor(true)
+        pinta(session, Route.ImportarCsv())
+
+        rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
+        rule.onNodeWithText(sinMirar).performScrollTo().assertIsDisplayed()
+        assertEquals("sin «Reintentar»", 0, rule.onAllNodesWithText(texto(R.string.comun_reintentar)).fetchSemanticsNodes().size)
+        if (conClave) {
+            rule.onNodeWithText(texto(R.string.ia_usar_mi_clave)).performScrollTo().performClick()
+            rule.waitUntil(10_000) { anthropic.tandas.isNotEmpty() }
+            rule.waitForIdle()
+            assertEquals("solo las dos de Spotify, con su clave", listOf(2), anthropic.tandas.toList())
+            assertEquals(2, servidor.cuerpos.size)
+        } else {
+            rule.onNodeWithText(texto(sinClave)).performScrollTo().assertIsDisplayed()
+            assertEquals(0, anthropic.tandas.size)
+        }
+    }
+
+    private val limite = "{\"error\":{\"codigo\":\"limite_persona\",\"queda_centimos\":0}}"
+    private val apagada = "{\"error\":{\"codigo\":\"ia_desactivada\"}}"
+    private val retirado = "{\"error\":{\"codigo\":\"sin_autorizar\"}}"
+
+    @Test
+    fun aMediasTrasElLimiteConClaveSaleUsarMiClave() = aMediasSinReintentar(402, limite, conClave = true)
+
+    @Test
+    fun aMediasTrasElLimiteSinClaveSaleUsarMiPropiaClave() = aMediasSinReintentar(402, limite, conClave = false)
+
+    @Test
+    fun aMediasConLaIaApagadaConClaveSaleUsarMiClave() = aMediasSinReintentar(403, apagada, conClave = true)
+
+    @Test
+    fun aMediasConLaIaApagadaSinClaveSaleUsarMiPropiaClave() = aMediasSinReintentar(403, apagada, conClave = false)
+
+    @Test
+    fun aMediasSinAccesoConClaveSaleUsarMiClave() = aMediasSinReintentar(403, retirado, conClave = true)
+
+    @Test
+    fun aMediasSinAccesoSinClaveSalePonerMiClave() = aMediasSinReintentar(403, retirado, conClave = false, sinClave = R.string.ia_poner_mi_clave)
 
     @Test
     fun alEntrarOtraCuentaConUnaImportacionEnMarchaNoSaleNingunaTandaMas() {

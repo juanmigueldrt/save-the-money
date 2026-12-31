@@ -1,6 +1,7 @@
 package com.savethemoney.android.ui
 
 import com.savethemoney.android.R
+import com.savethemoney.android.data.AiFailure
 import com.savethemoney.android.data.AiRequest
 import com.savethemoney.android.data.AlmacenEnMemoria
 import com.savethemoney.android.data.ClaveIa
@@ -15,6 +16,8 @@ import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.TransporteServidor
 import com.savethemoney.android.data.Via
 import com.savethemoney.android.ui.screens.noPodemosCargar
+import com.savethemoney.android.ui.screens.sinReintentar
+import com.savethemoney.android.ui.screens.textoPropia
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -296,7 +299,7 @@ class IaCompartidaRevisionTest {
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
 
         segundaFalla = false
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
 
         assertEquals("una llamada más, no dos", 3, servidor.cuerpos.size)
         assertEquals("solo las que faltaban", listOf(151, 152), lineas(servidor.cuerpos[2]))
@@ -325,7 +328,7 @@ class IaCompartidaRevisionTest {
         assertEquals(CodigoIa.IaNoDisponible, ((pet.estado as EstadoIa.Fallo).fallo as FalloIa.DelServidor).error.codigo)
 
         falla = false
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
 
         assertEquals((1..152).toList(), servidor.cuerpos.drop(1).flatMap(::lineas).sorted())
         assertEquals(suscripcion, pet.propuesta!!.lineas)
@@ -346,21 +349,18 @@ class IaCompartidaRevisionTest {
     }
 
     /** La compartida corta en la segunda tanda: queda Netflix mirado y Spotify (151 y 152) sin mirar. */
-    private suspend fun aMedias(ia: IaModel, servidor: Servidor, pet: PeticionIa) {
+    private suspend fun aMedias(ia: IaModel, servidor: Servidor, pet: PeticionIa, fallo: FalloIa = FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible))) {
         ia.cuenta = "cuenta-a"
         ia.cargaEstado()
         ia.cambiaPermisoServidor(true)
         pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
         assertEquals(2, servidor.cuerpos.size)
-        assertEquals(EstadoIa.Parcial(listOf(151, 152), FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible))), pet.estado)
+        assertEquals(EstadoIa.Parcial(listOf(151, 152), fallo), pet.estado)
     }
 
-    /**
-     * 2.a: lo que hace la pantalla con «Reintentar» junto a la propuesta, con «Enviar» o tras «Pedir otra cosa» con el
-     * mismo texto: la misma llamada que `pedir` en Pantalla32, sin nada que diga que es un reintento.
-     */
+    /** 2.a: «Reintentar» junto a la propuesta a medias, como lo pide la pantalla, manda solo lo que falta. */
     @Test
-    fun volverAPedirloComoLaPantallaSoloMandaLoQueFalta() = runBlocking {
+    fun reintentarJuntoALaPropuestaSoloMandaLoQueFalta() = runBlocking {
         var corta = true
         val servidor = Servidor(conAcceso) { n, c -> if (n == 2 && corta) RespuestaHttp(503, "") else propone(c) }
         val ia = modelo(servidor)
@@ -368,16 +368,50 @@ class IaCompartidaRevisionTest {
         aMedias(ia, servidor, pet)
 
         corta = false
-        pet.pidiendoOtra = true
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
 
         assertEquals("una llamada más, con las dos que faltaban", listOf(listOf(151, 152)), servidor.cuerpos.drop(2).map(::lineas))
         assertEquals(EstadoIa.Nada, pet.estado)
         assertEquals(suscripcion, pet.propuesta!!.lineas)
-        // Otras filas (se ha quitado una): ya no es lo mismo, sale todo.
+    }
+
+    /** Con otras filas (se ha quitado una), lo mirado ya no vale: aunque sea «Reintentar», sale todo. */
+    @Test
+    fun reintentarConOtrasFilasLoMandaTodo() = runBlocking {
+        var corta = true
+        val servidor = Servidor(conAcceso) { n, c -> if (n == 2 && corta) RespuestaHttp(503, "") else propone(c) }
+        val ia = modelo(servidor)
+        val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+        aMedias(ia, servidor, pet)
+
+        corta = false
         servidor.cuerpos.clear()
-        pet.pide(ia, filas(151), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(151), "EUR", emptyList(), loQueFalta = true) { emptySet() }
         assertEquals((1..151).toList(), servidor.cuerpos.flatMap(::lineas).sorted())
+    }
+
+    /**
+     * «Pedir otra cosa» lo manda todo, también con el mismo texto: es una petición nueva, no un reintento. Lo mismo con
+     * «Enviar» tras un corte: solo «Reintentar» y «Usar mi clave» aprovechan lo ya mirado.
+     */
+    @Test
+    fun pedirOtraCosaConElMismoTextoLoMandaTodo() = runBlocking {
+        for (otraCosa in listOf(true, false)) {
+            var corta = true
+            val servidor = Servidor(conAcceso) { n, c -> if (n == 2 && corta) RespuestaHttp(503, "") else propone(c) }
+            val ia = modelo(servidor)
+            val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+            aMedias(ia, servidor, pet)
+
+            corta = false
+            pet.pidiendoOtra = otraCosa
+            pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+
+            assertEquals("todas otra vez, en dos tandas", (1..152).toList(), servidor.cuerpos.drop(2).flatMap(::lineas).sorted())
+            assertEquals(4, servidor.cuerpos.size)
+            assertEquals(EstadoIa.Nada, pet.estado)
+            assertEquals(suscripcion, pet.propuesta!!.lineas)
+        }
     }
 
     /** 2.b: «Usar mi clave» tras un corte a mitad paga solo lo que falta, y lo junta con lo de la compartida. */
@@ -398,7 +432,7 @@ class IaCompartidaRevisionTest {
 
         // Como `usarPropia` en Pantalla32.
         pet.conMiClave = true
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
 
         assertEquals(listOf(listOf(151, 152)), anthropic.tandas)
         assertEquals(2, servidor.cuerpos.size)
@@ -427,17 +461,101 @@ class IaCompartidaRevisionTest {
         val antes = pet.estado
         corta = false
 
-        val reintento = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() } }
+        val reintento = launch(Dispatchers.Default) { pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() } }
         withTimeout(5_000) { salida.await() }
         pet.cancela()
         withTimeout(5_000) { reintento.join() }
         assertEquals("vuelve a como estaba", antes, pet.estado)
         assertEquals(setOf(1, 2), pet.propuesta!!.lineas)
 
-        pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+        pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
 
         assertEquals(listOf(listOf(151, 152), listOf(151, 152)), servidor.cuerpos.drop(2).map(::lineas))
         assertEquals(suscripcion, pet.propuesta!!.lineas)
+    }
+
+    // ---- A medias tras un límite, la IA apagada o sin acceso: «Usar mi clave», no «Reintentar» ----
+
+    /** Los tres cortes en los que «Reintentar» no serviría, con lo que contesta el servidor en la segunda tanda. */
+    private val cortes = listOf(
+        Triple(CodigoIa.LimitePersona, 402, "{\"error\":{\"codigo\":\"limite_persona\",\"queda_centimos\":0}}"),
+        Triple(CodigoIa.LimiteTotal, 402, "{\"error\":{\"codigo\":\"limite_total\",\"queda_centimos\":0}}"),
+        Triple(CodigoIa.IaDesactivada, 403, "{\"error\":{\"codigo\":\"ia_desactivada\"}}"),
+        Triple(CodigoIa.SinAutorizar, 403, "{\"error\":{\"codigo\":\"sin_autorizar\"}}"),
+    )
+
+    /**
+     * Con su clave guardada, junto a la propuesta a medias sale «Usar mi clave» (no «Reintentar»), y tocarlo paga solo las
+     * filas que faltan, con su clave, y lo junta con lo de la compartida.
+     */
+    @Test
+    fun aMediasTrasUnCorteSinReintentarConClaveSaleUsarMiClaveYSoloPagaLoQueFalta() = runBlocking {
+        for ((codigo, http, cuerpo) in cortes) {
+            val anthropic = Anthropic()
+            val servidor = Servidor(conAcceso) { n, c -> if (n == 2) RespuestaHttp(http, cuerpo) else propone(c) }
+            val ia = modelo(servidor, anthropic)
+            val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+            ia.cuenta = "cuenta-a"
+            ia.comprueba(clave)
+            ia.cambiaPermiso(true)
+            ia.elige(EleccionIa.Compartida)
+            ia.cambiaPermisoServidor(true)
+            ia.cargaEstado()
+            pet.pide(ia, filas(), "EUR", emptyList()) { emptySet() }
+
+            val parcial = pet.estado as EstadoIa.Parcial
+            assertEquals(codigo.name, listOf(151, 152), parcial.sinMirar)
+            val aviso = sinReintentar(parcial.fallo)
+            assertTrue("$codigo: sin «Reintentar»", aviso != null)
+            assertEquals(codigo.name, R.string.ia_usar_mi_clave, textoPropia(aviso!!, ia.guardada))
+
+            pet.conMiClave = true
+            pet.pide(ia, filas(), "EUR", emptyList(), loQueFalta = true) { emptySet() }
+
+            assertEquals(codigo.name, listOf(listOf(151, 152)), anthropic.tandas)
+            assertEquals(codigo.name, 2, servidor.cuerpos.size)
+            assertEquals(codigo.name, suscripcion, pet.propuesta!!.lineas)
+            assertEquals(codigo.name, EstadoIa.Nada, pet.estado)
+        }
+    }
+
+    /** Sin clave propia, lo de TEXTOS.md: «Poner mi clave» si ya no tiene acceso; «Usar mi propia clave» en los demás. */
+    @Test
+    fun aMediasTrasUnCorteSinReintentarSinClaveSaleLoDeTextos() = runBlocking {
+        val esperado = mapOf(
+            CodigoIa.LimitePersona to R.string.ia_usar_mi_propia_clave,
+            CodigoIa.LimiteTotal to R.string.ia_usar_mi_propia_clave,
+            CodigoIa.IaDesactivada to R.string.ia_usar_mi_propia_clave,
+            CodigoIa.SinAutorizar to R.string.ia_poner_mi_clave,
+        )
+        for ((codigo, http, cuerpo) in cortes) {
+            val propia = Propia()
+            val servidor = Servidor(conAcceso) { n, c -> if (n == 2) RespuestaHttp(http, cuerpo) else propone(c) }
+            val ia = modelo(servidor, propia)
+            val pet = PeticionIa().apply { texto = "Marca mis suscripciones" }
+            aMedias(ia, servidor, pet, FalloIa.DelServidor(ErrorIa.lee(cuerpo, http = http)))
+
+            assertFalse(ia.guardada)
+            val aviso = sinReintentar((pet.estado as EstadoIa.Parcial).fallo)
+            assertTrue("$codigo: sin «Reintentar»", aviso != null)
+            assertEquals(codigo.name, esperado[codigo], textoPropia(aviso!!, ia.guardada))
+            assertEquals("sin clave no se llama a Anthropic", 0, propia.llamadas)
+        }
+    }
+
+    /** En los demás cortes (la IA no responde, sin conexión, Anthropic ocupada) sí sale «Reintentar». */
+    @Test
+    fun enLosDemasCortesSaleReintentar() {
+        for (fallo in listOf(
+            FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible)),
+            FalloIa.DelServidor(ErrorIa(CodigoIa.DemasiadasSeguidas)),
+            FalloIa.DelServidor(ErrorIa(CodigoIa.SinSesion)),
+            FalloIa.SinConexion,
+            FalloIa.DeLaApi(AiFailure.Busy(null)),
+            null,
+        )) {
+            assertNull(fallo.toString(), sinReintentar(fallo))
+        }
     }
 
     // ---- Sin conexión en Ajustes › IA: «tu gasto» solo si la última vez tenía acceso ----
