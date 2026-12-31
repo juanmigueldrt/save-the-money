@@ -562,6 +562,142 @@ final class SalirSinGuardarTests: XCTestCase {
         }
     }
 
+    /// La tanda del Mac, paso 11a: la app oculta (⌘H) se bloquea al preguntar desde el Dock, pasado el minuto (`lockIfDue`). Oculta,
+    /// ninguna ventana se ve (`isVisible` es falso), pero macOS enseña otra vez las que se veían al enseñar la app, y la ventana de
+    /// bloqueo la enseña. Bloqueada no vuelve a verse ninguna con contenido, ni debajo de la de bloqueo, que es más pequeña; ⌘Q
+    /// sigue preguntando en ella; y al desbloquear vuelven las que había, con lo escrito, y ninguna más.
+    func testEnMacSiSeBloqueaConLaAppOcultaNoVuelveAVerseNada() async throws {
+        let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { Typed() }))
+        withForm.makeKeyAndOrderFront(nil)
+        defer { withForm.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+        form.update(["Algo escrito y cambiado"])
+        defer { form.leave() }
+        let before = Set(Self.contentWindows().map(ObjectIdentifier.init))
+        NSApp.hide(nil)
+        defer { NSApp.unhideWithoutActivation() }
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(NSApp.isHidden, "La prueba no ha podido ocultar la app")
+        let lock = AppLockModel.shared
+        var seen: [String] = []
+        let watch = Timer(timeInterval: 0.01, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                guard let cover = Self.lockWindow() else { return }
+                let shown = Self.contentWindows().filter { $0 !== cover }
+                if !shown.isEmpty, seen.isEmpty { seen = shown.map { "\(type(of: $0))" } }
+            }
+        }
+        RunLoop.main.add(watch, forMode: .common)
+        defer { watch.invalidate() }
+        AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+        var unlocked = false
+        defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+        try await Task.sleep(for: .milliseconds(300))
+        // Por si la ventana de bloqueo no ha enseñado la app: la enseña macOS, como al hacer clic en su icono.
+        NSApp.unhideWithoutActivation()
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(NSApp.isHidden)
+        let cover = try XCTUnwrap(Self.lockWindow(), "no sale la pantalla de bloqueo")
+        XCTAssertEqual(seen, [], "Bloqueada, al enseñar la app oculta vuelve a verse esto. \(Self.windows(withForm))")
+        XCTAssertFalse(withForm.isVisible || Self.sheets(of: withForm).contains(where: \.isVisible) || Self.onScreen(withForm),
+                       "Bloqueada, el formulario se ve. \(Self.windows(withForm))")
+        var quits = 0
+        let quit = QuitDelegate()
+        quit.terminate = { _ in quits += 1 }
+        XCTAssertEqual(quit.applicationShouldTerminate(NSApplication.shared), .terminateCancel, "⌘Q pregunta antes")
+        try await Task.sleep(for: .milliseconds(800))
+        let alert = try XCTUnwrap(cover.attachedSheet, "La pregunta no sale en la pantalla de bloqueo. \(Self.windows(withForm))")
+        XCTAssertTrue(Self.asks(alert))
+        Self.buttons(in: alert.contentView).first { $0.title == "Seguir aquí" }?.performClick(nil)
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertFalse(Self.onScreen(alert), "El cuadro contestado sigue en pantalla, sobre la de bloqueo")
+        XCTAssertEqual(seen, [], "Bloqueada, con ⌘Q vuelve a verse esto. \(Self.windows(withForm))")
+        watch.invalidate()
+        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+        unlocked = true
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(withForm.isVisible, "al desbloquear vuelve el formulario")
+        XCTAssertEqual(Self.sheets(of: withForm).count, 1, "con su hoja. \(Self.windows(withForm))")
+        XCTAssertEqual(Set(Self.contentWindows().map(ObjectIdentifier.init)), before,
+                       "Al desbloquear no vuelven las mismas que había. \(Self.windows(withForm))")
+        XCTAssertTrue(form.hasChanges, "Sigue lo escrito")
+        XCTAssertEqual(quits, 0)
+    }
+
+    /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder.
+    func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)))
+        window.styleMask.insert(.miniaturizable)
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        window.miniaturize(nil)
+        try await Task.sleep(for: .milliseconds(1_200))
+        XCTAssertTrue(window.isMiniaturized, "La prueba no ha podido minimizar la ventana")
+        let lock = AppLockModel.shared
+        AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+        var unlocked = false
+        defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+        try await Task.sleep(for: .milliseconds(300))
+        window.deminiaturize(nil)
+        try await Task.sleep(for: .milliseconds(1_500))
+        XCTAssertFalse(window.isVisible || Self.onScreen(window), "Bloqueada, la ventana sacada del Dock se ve. \(Self.windows(window))")
+        XCTAssertNotNil(Self.lockWindow(), "sigue bloqueada")
+        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+        unlocked = true
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertTrue(window.isVisible, "al desbloquear vuelve")
+    }
+
+    /// La tanda del Mac, pasos 3 y 11b: el cuadro contestado se va de la pantalla, también para el servidor de ventanas, y ⌘Q otra
+    /// vez saca uno solo. Desbloqueada y bloqueada.
+    func testEnMacUnCuadroContestadoSeVaDeLaPantalla() async throws {
+        let withForm = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)
+            .sheet(isPresented: .constant(true)) { Typed() }))
+        withForm.makeKeyAndOrderFront(nil)
+        defer { withForm.close() }
+        try await Task.sleep(for: .milliseconds(1_500))
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["Algo escrito"] })
+        form.update(["Algo escrito y cambiado"])
+        defer { form.leave() }
+        let lock = AppLockModel.shared
+        var locked = false
+        defer { if locked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+        let quit = QuitDelegate()
+        quit.terminate = { _ in }
+        var answered: [NSWindow] = []
+        for step in ["desbloqueada", "desbloqueada otra vez", "bloqueada", "bloqueada otra vez"] {
+            if step == "bloqueada" {
+                AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+                locked = true
+                try await Task.sleep(for: .milliseconds(300))
+            }
+            _ = quit.applicationShouldTerminate(NSApplication.shared)
+            try await Task.sleep(for: .milliseconds(800))
+            let shown = NSApp.windows.filter { $0.isVisible && Self.asks($0) }
+            XCTAssertEqual(shown.count, 1, "\(step): un cuadro y solo uno. \(Self.windows(withForm))")
+            XCTAssertEqual(answered.filter(Self.onScreen).count, 0, "\(step): un cuadro ya contestado sigue en pantalla")
+            let alert = try XCTUnwrap(shown.first, step)
+            Self.buttons(in: alert.contentView).first { $0.title == "Seguir aquí" }?.performClick(nil)
+            try await Task.sleep(for: .milliseconds(800))
+            answered.append(alert)
+            XCTAssertFalse(alert.isVisible || Self.onScreen(alert), "\(step): el cuadro contestado sigue en pantalla. \(Self.windows(withForm))")
+            XCTAssertTrue(form.hasChanges, "\(step): sigue lo escrito")
+        }
+    }
+
+    /// Las ventanas de la app con contenido que se ven: todas menos los paneles (los cuadros).
+    private static func contentWindows() -> [NSWindow] {
+        NSApp.windows.filter { $0.isVisible && !($0 is NSPanel) && $0.sheetParent == nil }
+    }
+
+    /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
+    private static func onScreen(_ window: NSWindow) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
+    }
+
     /// La ventana de bloqueo (`AppLockCoverWindow`), a la vista.
     private static func lockWindow() -> NSWindow? {
         NSApp.windows.first { window in
