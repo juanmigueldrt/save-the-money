@@ -85,19 +85,20 @@ class ClaveIa(private val almacen: AlmacenClave, private val clave: () -> Secret
         private const val TRANSFORMACION = "AES/GCM/NoPadding"
         private const val IV = 12
 
-        fun de(context: Context): ClaveIa {
-            val prefs = context.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
-            return ClaveIa(
-                object : AlmacenClave {
-                    override fun lee(nombre: String) = prefs.getString(nombre, null)
-                    override fun pon(nombre: String, valor: String) {
-                        prefs.edit { putString(nombre, valor) }
-                    }
-                    override fun borraTodo() {
-                        prefs.edit { clear() }
-                    }
-                },
-            )
+        fun de(context: Context): ClaveIa = ClaveIa(almacen(context, ARCHIVO))
+
+        /** Unas preferencias propias como [AlmacenClave]. */
+        fun almacen(context: Context, archivo: String): AlmacenClave {
+            val prefs = context.getSharedPreferences(archivo, Context.MODE_PRIVATE)
+            return object : AlmacenClave {
+                override fun lee(nombre: String) = prefs.getString(nombre, null)
+                override fun pon(nombre: String, valor: String) {
+                    prefs.edit { putString(nombre, valor) }
+                }
+                override fun borraTodo() {
+                    prefs.edit { clear() }
+                }
+            }
         }
 
         private fun claveKeystore(): SecretKey {

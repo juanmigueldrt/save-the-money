@@ -42,14 +42,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AiFailure
+import com.savethemoney.android.data.AvisoServidor
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.CsvRowReview
+import com.savethemoney.android.data.Dolares
+import com.savethemoney.android.data.ErrorIa
 import com.savethemoney.android.data.FalloIa
 import com.savethemoney.android.data.ImportPaymentKind
 import com.savethemoney.android.data.ProposalDoubt
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurrenceUnit
+import com.savethemoney.android.data.Via
 import com.savethemoney.android.ui.EstadoIa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -86,12 +90,13 @@ import com.savethemoney.android.ui.theme.StmType
 
 /** Lo que se ve encima de la lista mientras no hay propuesta (o con «Pedir otra cosa»): pedirlo y cómo ha ido. */
 @Composable
-internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit) = StmCard {
+internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit = onPonerClave) = StmCard {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         StmIcon(Iconos.sparkles, Stm.tokens.texto, size = 22.dp)
         Text(stringResource(R.string.ia_pideselo), Modifier.weight(1f).semantics { heading() }, style = StmType.cabecera, color = Stm.tokens.texto)
     }
-    if (!ia.guardada) {
+    // Sin acceso a la compartida ni clave: lo de siempre. Si no se sabe, no se dice que no tenga acceso.
+    if (ia.via == Via.PonerClave) {
         Text(stringResource(R.string.ia_sin_clave_texto), Modifier.padding(top = 12.dp), style = StmType.cuerpo, color = Stm.tokens.texto)
         Boton(stringResource(R.string.ia_poner_mi_clave), onPonerClave, Modifier.padding(top = 12.dp), TipoBoton.Contraste, icono = Iconos.key)
         return@StmCard
@@ -119,7 +124,7 @@ internal fun CajaIa(pet: PeticionIa, ia: IaModel, filas: Int, onPedir: () -> Uni
             Box(Modifier.padding(top = 12.dp)) { Respuesta(Iconos.info, stringResource(R.string.ia_no_se_que), stringResource(R.string.ia_no_se_que_detalle)) }
             Ejemplos(pet)
         }
-        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, onPedir, onPonerClave) }
+        is EstadoIa.Fallo -> Box(Modifier.padding(top = 12.dp)) { RespuestaFallo(estado.fallo, ia, onPedir, onPonerClave, onUsarPropia) }
         is EstadoIa.Parcial -> Unit
     }
 }
@@ -183,8 +188,9 @@ private fun Respuesta(icono: Icono, titulo: String, detalle: String, error: Bool
     AvisoIa(icono, titulo, detalle, error, gris = !error, acciones = acciones)
 
 @Composable
-private fun RespuestaFallo(fallo: FalloIa, onReintentar: () -> Unit, onPonerClave: () -> Unit) {
+private fun RespuestaFallo(fallo: FalloIa, ia: IaModel, onReintentar: () -> Unit, onPonerClave: () -> Unit, onUsarPropia: () -> Unit) {
     val reintentar = @Composable { Boton(stringResource(R.string.comun_reintentar), onReintentar, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw) }
+    if (fallo is FalloIa.DelServidor) return RespuestaServidor(fallo.error, ia, reintentar, onUsarPropia)
     when (val f = (fallo as? FalloIa.DeLaApi)?.fallo) {
         null -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_sin_conexion), stringResource(R.string.ia_sin_conexion_detalle), error = true, reintentar)
         is AiFailure.Busy -> Respuesta(
@@ -209,18 +215,59 @@ private fun RespuestaFallo(fallo: FalloIa, onReintentar: () -> Unit, onPonerClav
 }
 
 /**
- * «Antes de enviar nada»: sale la primera vez, después de escribir y antes de enviar. «Ahora no» cierra y deja lo
- * escrito; se retira en «Tu clave de Anthropic».
+ * Lo que ha dicho el servidor de la compartida (ORC-550). Ninguno bloquea: las filas, lo escrito y lo marcado se quedan, e
+ * «Importar» sigue ahí. «Reintentar» solo si la IA no responde. Nunca se pasa sola a la clave propia: «Usar mi clave» se
+ * toca, y solo entonces paga esa persona.
  */
 @Composable
-internal fun BoxScope.HojaPermiso(filas: Int, onEnviar: () -> Unit, onDismiss: () -> Unit) = Hoja(stringResource(R.string.ia_antes_de_enviar), onDismiss) {
+private fun RespuestaServidor(error: ErrorIa, ia: IaModel, reintentar: @Composable () -> Unit, onUsarPropia: () -> Unit) {
+    val acceso = ia.conAcceso
+    val renueva = diaDeMes(Dolares.renuevaLocal(error.renueva ?: acceso?.renueva ?: siguienteMes(), ia.zona()))
+    val propia = @Composable {
+        Boton(stringResource(if (ia.guardada) R.string.ia_usar_mi_clave else R.string.ia_usar_mi_propia_clave), onUsarPropia, tipo = TipoBoton.Texto)
+    }
+    when (AvisoServidor.de(error)) {
+        AvisoServidor.SesionCaducada -> Respuesta(Iconos.circleAlert, stringResource(R.string.ia_sesion_caducada), stringResource(R.string.ia_sesion_caducada_detalle), error = true)
+        AvisoServidor.SinAcceso -> Respuesta(Iconos.circleAlert, stringResource(R.string.ia_ya_no_tienes_acceso), stringResource(R.string.ia_ya_no_tienes_acceso_detalle)) {
+            Boton(stringResource(if (ia.guardada) R.string.ia_usar_mi_clave else R.string.ia_poner_mi_clave), onUsarPropia, tipo = TipoBoton.Contraste, icono = Iconos.key)
+        }
+        AvisoServidor.Apagada -> Respuesta(Iconos.info, stringResource(R.string.ia_apagada_por_ahora), stringResource(R.string.ia_apagada_por_ahora_detalle), acciones = propia)
+        AvisoServidor.QuedaPoco -> Respuesta(
+            Iconos.triangleAlert, stringResource(R.string.ia_queda_poco, Dolares.texto(error.quedaCentimos ?: 0)), stringResource(R.string.ia_queda_poco_detalle, renueva), acciones = propia,
+        )
+        AvisoServidor.LimitePersona -> {
+            val tope = error.topeCentimos ?: acceso?.topeCentimos ?: Dolares.TOPE_INICIAL
+            Respuesta(
+                Iconos.triangleAlert, stringResource(R.string.ia_limite_persona),
+                stringResource(R.string.ia_limite_persona_detalle, Dolares.texto(tope, sinCentimosSiEnteros = true), renueva), acciones = propia,
+            )
+        }
+        AvisoServidor.LimiteTotal -> Respuesta(Iconos.triangleAlert, stringResource(R.string.ia_limite_total), stringResource(R.string.ia_limite_total_detalle, renueva), acciones = propia)
+        // Tras esperar varias veces lo que pedía el servidor, o sin poder comprobar el límite: no se ha llamado a Anthropic.
+        AvisoServidor.NoResponde -> Respuesta(Iconos.wifiOff, stringResource(R.string.ia_no_responde), stringResource(R.string.ia_no_responde_detalle), error = true, reintentar)
+        AvisoServidor.NoHaSalido -> Respuesta(Iconos.info, stringResource(R.string.ia_no_ha_salido), stringResource(R.string.ia_no_ha_salido_detalle))
+    }
+}
+
+/** El día 1 del mes que viene en UTC, por si el servidor no dice cuándo se renueva. */
+private fun siguienteMes(): java.time.Instant = java.time.YearMonth.now(java.time.ZoneOffset.UTC).plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
+
+/**
+ * «Antes de enviar nada»: sale la primera vez, después de escribir y antes de enviar. «Ahora no» cierra y deja lo
+ * escrito; se retira en «Ajustes › IA». Con [servidor], el de la compartida (ORC-550), que es otro permiso.
+ */
+@Composable
+internal fun BoxScope.HojaPermiso(filas: Int, onEnviar: () -> Unit, onDismiss: () -> Unit, servidor: Boolean = false, esDueno: Boolean = false) = Hoja(stringResource(R.string.ia_antes_de_enviar), onDismiss) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.ia_para_buscar), style = StmType.cuerpo, color = Stm.tokens.texto)
+        // Por el servidor las filas pasan por otro sitio: se pregunta otra vez, aunque ya dijera que sí con su clave.
+        Text(stringResource(if (servidor) R.string.ia_para_buscar_servidor else R.string.ia_para_buscar), style = StmType.cuerpo, color = Stm.tokens.texto)
         LoQueSale(Iconos.list, pluralStringResource(R.plurals.ia_las_n_filas, filas, filas), stringResource(R.string.ia_filas_tapadas))
         LineaFila(0.dp)
         LoQueSale(Iconos.pencil, stringResource(R.string.ia_lo_que_has_escrito), stringResource(R.string.ia_tu_peticion))
         AvisoIa(Iconos.info, stringResource(R.string.ia_nombres), stringResource(R.string.ia_nombres_detalle))
-        Ayuda(stringResource(R.string.ia_no_se_envian), Iconos.lock)
+        Ayuda(stringResource(if (servidor) R.string.ia_no_se_envian_servidor else R.string.ia_no_se_envian), Iconos.lock)
+        // Al dueño no: nadie le ha dado acceso.
+        if (servidor && !esDueno) Ayuda(stringResource(R.string.ia_quien_te_ha_dado), Iconos.eye)
         Text(stringResource(R.string.ia_se_pregunta_una_vez), style = StmType.detalle, color = Stm.tokens.texto2)
         DosBotones(stringResource(R.string.ia_ahora_no), onDismiss, stringResource(R.string.ia_enviar), TipoBoton.Primario, onEnviar)
     }

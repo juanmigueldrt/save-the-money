@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +37,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.TextToolbar
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
@@ -49,7 +54,12 @@ import androidx.compose.ui.unit.dp
 import com.savethemoney.android.R
 import com.savethemoney.android.data.AiFailure
 import com.savethemoney.android.data.Comprobacion
+import com.savethemoney.android.data.Dolares
+import com.savethemoney.android.data.EleccionIa
+import com.savethemoney.android.data.EstadoServidor
 import com.savethemoney.android.data.FalloIa
+import com.savethemoney.android.data.Via
+import com.savethemoney.android.ui.Carga
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.IaModel
 import com.savethemoney.android.ui.LocalSession
@@ -58,18 +68,23 @@ import com.savethemoney.android.ui.Route
 import com.savethemoney.android.ui.components.Ayuda
 import com.savethemoney.android.ui.components.Boton
 import com.savethemoney.android.ui.components.BotonIcono
+import com.savethemoney.android.ui.components.CargandoLista
 import com.savethemoney.android.ui.components.Destino
 import com.savethemoney.android.ui.components.DialogoConfirmar
 import com.savethemoney.android.ui.components.DosBotones
 import com.savethemoney.android.ui.components.FilaCambia
+import com.savethemoney.android.ui.components.FilaElegir
 import com.savethemoney.android.ui.components.Grupo
+import com.savethemoney.android.ui.components.LineaFila
 import com.savethemoney.android.ui.components.PieAccion
+import com.savethemoney.android.ui.components.Progress
 import com.savethemoney.android.ui.components.StmCard
 import com.savethemoney.android.ui.components.StmIcon
 import com.savethemoney.android.ui.components.StmScreen
 import com.savethemoney.android.ui.components.Tab
 import com.savethemoney.android.ui.components.TipoBoton
 import com.savethemoney.android.ui.components.tap
+import com.savethemoney.android.ui.components.tapSelect
 import com.savethemoney.android.ui.icons.Icono
 import com.savethemoney.android.ui.icons.Iconos
 import com.savethemoney.android.ui.theme.Stm
@@ -86,21 +101,32 @@ internal object ConsolaAnthropic {
 }
 
 /**
- * 68 Tu clave de Anthropic (ORC-518): ponerla, comprobarla, cambiarla y quitarla. Mientras está abierta no se pueden
- * hacer capturas. La clave sale con puntos; el ojo la enseña solo mientras se escribe, y guardada ya no se puede ver.
+ * 68 Ajustes › IA (ORC-518 y ORC-550). Sin acceso a la compartida es lo de siempre: poner, comprobar, cambiar y quitar la
+ * propia clave. Con acceso, lo que se ha gastado este mes y, si tiene su clave, cuál se usa. Al dueño le lleva a «Quién
+ * puede usar mi clave». Mientras está abierta no se pueden hacer capturas. La clave sale con puntos; el ojo la enseña
+ * solo mientras se escribe, y guardada ya no se puede ver.
  */
 @Composable
 fun Pantalla68(nav: Nav) {
     val ia = LocalSession.current.ia
+    // El aviso azul sale hasta que elige una clave o cierra la pantalla.
+    var avisoEnsenado by remember { mutableStateOf(false) }
     DisposableEffect(ia) {
         ia.conClaveEnPantalla = true
-        onDispose { ia.conClaveEnPantalla = false }
+        onDispose {
+            ia.conClaveEnPantalla = false
+            if (avisoEnsenado) ia.marcaAvisoVisto()
+        }
     }
+    // El gasto sale del servidor al abrir la pantalla.
+    LaunchedEffect(ia) { ia.cargaEstado() }
     val scope = rememberCoroutineScope()
     val foco = LocalFocusManager.current
+    val volverAImportar = nav.stack.getOrNull(nav.stack.size - 2) is Route.ImportarCsv
     // Lo escrito no se guarda al girar ni en el estado de la actividad: no sale del campo.
     var escrita by remember { mutableStateOf("") }
-    var cambiando by rememberSaveable { mutableStateOf(false) }
+    // Desde «Importar» se llega para poner la clave: el campo, directamente.
+    var cambiando by rememberSaveable { mutableStateOf(volverAImportar) }
     var comprobando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var quitar by remember { mutableStateOf(false) }
@@ -110,8 +136,9 @@ fun Pantalla68(nav: Nav) {
     val ocupado = stringResource(R.string.ia_ocupado_al_comprobar)
     val sinKeystore = stringResource(R.string.ia_no_se_puede_guardar)
 
-    val escribiendo = !ia.guardada || cambiando
-    val volverAImportar = nav.stack.getOrNull(nav.stack.size - 2) is Route.ImportarCsv
+    val acceso = ia.conAcceso
+    val sinAcceso = (ia.estado as? Carga.Lista)?.valor == EstadoServidor.SinAcceso
+    val escribiendo = cambiando || (sinAcceso && !ia.guardada)
 
     fun comprobar() {
         if (comprobando || escrita.isBlank()) return
@@ -142,7 +169,7 @@ fun Pantalla68(nav: Nav) {
         comprobando = false
     }
 
-    BackHandler(enabled = cambiando && ia.guardada) {
+    BackHandler(enabled = cambiando && (ia.guardada || acceso != null) && !volverAImportar) {
         cancelar()
         cambiando = false
         escrita = ""
@@ -150,7 +177,7 @@ fun Pantalla68(nav: Nav) {
     }
 
     StmScreen(
-        topBar = { CabeceraInterna(stringResource(R.string.ia_tu_clave), nav::back) },
+        topBar = { CabeceraInterna(stringResource(R.string.ia_titulo), nav::back) },
         destino = if (escribiendo || ia.aviso == Comprobacion.SinSaldo) null else Destino(Tab.Mas, nav),
         bottomBar = when {
             escribiendo -> {
@@ -161,57 +188,227 @@ fun Pantalla68(nav: Nav) {
                     )
                 }
             }
-            ia.aviso == Comprobacion.SinSaldo -> {
+            ia.aviso == Comprobacion.SinSaldo && ia.via == Via.Propia -> {
                 { PieAccion(stringResource(R.string.ia_volver_a_comprobar), tipo = TipoBoton.Contraste) { scope.launch { ia.vuelveAComprobar() } } }
             }
             else -> null
         },
         overlay = if (!quitar) null else ({
             DialogoConfirmar(
-                stringResource(R.string.ia_quitar_pregunta), stringResource(R.string.ia_quitar_texto), stringResource(R.string.ia_quitar),
+                stringResource(R.string.ia_quitar_pregunta),
+                // Con acceso, al quitar la suya pasa a la compartida; sin acceso, deja de funcionar.
+                stringResource(if (acceso != null) R.string.ia_quitar_texto_compartida else R.string.ia_quitar_texto),
+                stringResource(R.string.ia_quitar),
                 onDismiss = { quitar = false },
             ) {
-                ia.borra()
+                ia.quitaClave()
                 quitar = false
             }
         }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (escribiendo) {
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(48.dp).clip(StmShapes.completo).background(Stm.tokens.lima), contentAlignment = Alignment.Center) {
-                        StmIcon(Iconos.key, Stm.tokens.sobreLima, size = 24.dp)
-                    }
-                    Text(stringResource(R.string.ia_funciona_con_tu_cuenta), style = StmType.cuerpo, color = Stm.tokens.texto)
-                    CampoClave(escrita, { escrita = it; error = null }, error, !comprobando, ::comprobar)
-                    if (comprobando) {
-                        Boton(stringResource(R.string.comun_cancelar), ::cancelar, Modifier.fillMaxWidth(), TipoBoton.Secundario)
-                    } else {
-                        BotonPegar(if (error == noValida) stringResource(R.string.ia_pegar_otra) else stringResource(R.string.ia_pegar)) {
-                            escrita = it
-                            error = null
-                            foco.clearFocus()
+            when {
+                escribiendo -> {
+                    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(48.dp).clip(StmShapes.completo).background(Stm.tokens.lima), contentAlignment = Alignment.Center) {
+                            StmIcon(Iconos.key, Stm.tokens.sobreLima, size = 24.dp)
                         }
+                        Text(stringResource(R.string.ia_funciona_con_tu_cuenta), style = StmType.cuerpo, color = Stm.tokens.texto)
+                        CampoClave(escrita, { escrita = it; error = null }, error, !comprobando, ::comprobar)
+                        if (comprobando) {
+                            Boton(stringResource(R.string.comun_cancelar), ::cancelar, Modifier.fillMaxWidth(), TipoBoton.Secundario)
+                        } else {
+                            BotonPegar(if (error == noValida) stringResource(R.string.ia_pegar_otra) else stringResource(R.string.ia_pegar)) {
+                                escrita = it
+                                error = null
+                                foco.clearFocus()
+                            }
+                        }
+                        EnlaceFuera(stringResource(R.string.ia_crear_clave), ConsolaAnthropic.CLAVES)
                     }
-                    EnlaceFuera(stringResource(R.string.ia_crear_clave), ConsolaAnthropic.CLAVES)
+                    // Si no se ha podido guardar cifrada, la ayuda no sería cierta.
+                    if (error != sinKeystore) Ayuda(stringResource(R.string.ia_se_guarda_cifrada), Iconos.lock)
                 }
-            } else {
-                AvisoCuenta(ia)
-                ClaveGuardada(ia, { cambiando = true }, { quitar = true })
-                Grupo(
-                    stringResource(R.string.ia_que_puede_ver),
-                    { FilaCambia(stringResource(R.string.ia_las_filas_que_importas), ia.permiso, stringResource(R.string.ia_las_filas_detalle)) { ia.cambiaPermiso(it) } },
-                )
-                Grupo(
-                    stringResource(R.string.ia_en_tu_cuenta),
-                    { FilaFuera(stringResource(R.string.ia_ver_gastado), ConsolaAnthropic.GASTO) },
-                    { FilaFuera(stringResource(R.string.ia_poner_limite), ConsolaAnthropic.LIMITES) },
-                )
+                sinAcceso -> {
+                    AvisoCuenta(ia)
+                    ClaveGuardada(ia, { cambiando = true }, { quitar = true })
+                    Grupo(
+                        stringResource(R.string.ia_que_puede_ver),
+                        { FilaCambia(stringResource(R.string.ia_las_filas_que_importas), ia.permiso, stringResource(R.string.ia_las_filas_detalle)) { ia.cambiaPermiso(it) } },
+                    )
+                    Grupo(
+                        stringResource(R.string.ia_en_tu_cuenta),
+                        { FilaFuera(stringResource(R.string.ia_ver_gastado), ConsolaAnthropic.GASTO) },
+                        { FilaFuera(stringResource(R.string.ia_poner_limite), ConsolaAnthropic.LIMITES) },
+                    )
+                    Ayuda(stringResource(R.string.ia_se_guarda_cifrada), Iconos.lock)
+                }
+                acceso != null -> {
+                    val avisoAzul = ia.guardada && ia.eleccion == null && !ia.avisoVisto
+                    if (avisoAzul) LaunchedEffect(Unit) { avisoEnsenado = true }
+                    ConAcceso(nav, ia, acceso, avisoAzul, { cambiando = true }, { quitar = true })
+                }
+                ia.estado == Carga.NoSeSabe -> {
+                    // No se dice «sin acceso»: no se sabe. La clave propia, si la hay, se puede cambiar o quitar.
+                    AvisoIa(Iconos.wifiOff, stringResource(R.string.ia_no_podemos_cargar), stringResource(R.string.ia_no_podemos_cargar_detalle), error = true) {
+                        Boton(stringResource(R.string.comun_reintentar), { scope.launch { ia.cargaEstado() } }, tipo = TipoBoton.Contraste, icono = Iconos.rotateCw)
+                    }
+                    if (ia.guardada) ClaveGuardada(ia, { cambiando = true }, { quitar = true })
+                }
+                else -> CargandoLista()
             }
-            // Si no se ha podido guardar cifrada, la ayuda no sería cierta.
-            if (error != sinKeystore) Ayuda(stringResource(R.string.ia_se_guarda_cifrada), Iconos.lock)
         }
     }
+}
+
+/** Con acceso a la compartida: el dueño, quien solo tiene la compartida y quien además tiene su clave. */
+@Composable
+private fun ConAcceso(nav: Nav, ia: IaModel, acceso: EstadoServidor.ConAcceso, avisoAzul: Boolean, onUsarPropia: () -> Unit, onQuitar: () -> Unit) {
+    val usaCompartida = ia.via == Via.Compartida
+    if (acceso.esDueno) LaunchedEffect(ia) { ia.cargaPanel() }
+    when {
+        avisoAzul -> AvisoIa(Iconos.info, stringResource(R.string.ia_ya_puedes_sin_tu_clave), stringResource(R.string.ia_sigues_con_la_tuya))
+        !usaCompartida -> AvisoCuenta(ia)
+        !acceso.activa -> AvisoIa(Iconos.info, stringResource(R.string.ia_apagada_por_ahora), stringResource(R.string.ia_apagada_para_todos_detalle))
+        ia.guardada -> Unit
+        acceso.esDueno -> CabeceraLista(stringResource(R.string.ia_esta_lista), stringResource(R.string.ia_usa_tu_clave_servidor))
+        else -> CabeceraLista(stringResource(R.string.ia_ya_puedes), stringResource(R.string.ia_no_necesitas_clave))
+    }
+    if (ia.guardada) QueClaveSeUsa(ia, acceso)
+    if (acceso.esDueno) {
+        Grupo(null, { FilaElegir(stringResource(R.string.ia_quien_puede_usar), detalle = resumenPanel(ia)) { nav.go(Route.QuienPuedeUsarIa) } })
+    } else if (usaCompartida) {
+        TarjetaGasto(acceso, ia.zona())
+    }
+    if (ia.guardada) {
+        Grupo(stringResource(R.string.ia_tu_clave_grupo), {
+            DosBotones(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                { Boton(stringResource(R.string.ia_cambiar), onUsarPropia, it, TipoBoton.Secundario) },
+                { Boton(stringResource(R.string.ia_quitar), onQuitar, it, TipoBoton.Destructivo) },
+            )
+        })
+    }
+    Grupo(
+        stringResource(R.string.ia_que_puede_ver),
+        if (usaCompartida) ({
+            FilaCambia(stringResource(R.string.ia_las_filas_que_importas), ia.permisoServidor, stringResource(R.string.ia_las_filas_detalle)) { ia.cambiaPermisoServidor(it) }
+        }) else ({
+            FilaCambia(stringResource(R.string.ia_las_filas_que_importas), ia.permiso, stringResource(R.string.ia_las_filas_detalle)) { ia.cambiaPermiso(it) }
+        }),
+    )
+    if (!ia.guardada) {
+        val (nombre, detalle) = if (acceso.esDueno) R.string.ia_usar_otra_clave to R.string.ia_no_cuenta_en_el_limite else R.string.ia_usar_mi_propia_clave to R.string.ia_lo_pagarias_tu
+        Grupo(null, { FilaElegir(stringResource(nombre), detalle = stringResource(detalle), onClick = onUsarPropia) })
+    }
+    val pie = when {
+        !usaCompartida -> stringResource(R.string.ia_la_tuya_cifrada)
+        acceso.esDueno -> stringResource(R.string.ia_clave_servidor_no_se_ensena)
+        else -> stringResource(R.string.ia_dos_frases, stringResource(R.string.ia_servidor_no_guarda), stringResource(R.string.ia_quien_te_ha_dado))
+    }
+    Ayuda(pie, Iconos.lock)
+}
+
+/** «2 personas y tú · 31,40 $ en diciembre». Sin el panel, nada: el servidor decide quién lo ve. */
+@Composable
+private fun resumenPanel(ia: IaModel): String? {
+    val p = (ia.panel as? Carga.Lista)?.valor ?: return null
+    val gasto = Dolares.texto(p.gastadoTotalCentimos)
+    val mes = Fechas.mes(p.mes.atDay(1))
+    val n = p.otras.size
+    return if (n == 0) stringResource(R.string.ia_solo_tu_gasto, gasto, mes) else pluralStringResource(R.plurals.ia_personas_y_tu, n, n, gasto, mes)
+}
+
+/** El círculo con el ✓ y lo que dice: «Ya puedes usar la IA» o «La IA está lista». */
+@Composable
+private fun CabeceraLista(titulo: String, detalle: String) = StmCard {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(StmShapes.completo).background(Stm.tokens.lima), contentAlignment = Alignment.Center) {
+            StmIcon(Iconos.check, Stm.tokens.sobreLima, size = 20.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+            Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+        }
+    }
+}
+
+/**
+ * «Tu gasto en diciembre»: lo gastado de su límite, la barra y lo que queda. El lector lo lee de una vez y la barra no se
+ * lee aparte. La fecha de renovación, en la hora del dispositivo.
+ */
+@Composable
+private fun TarjetaGasto(acceso: EstadoServidor.ConAcceso, zona: java.time.ZoneId) = StmCard {
+    val mes = Fechas.mes(acceso.mes.atDay(1))
+    val tope = acceso.topeCentimos
+    val renueva = diaDeMes(Dolares.renuevaLocal(acceso.renueva, zona))
+    val leido = stringResource(
+        R.string.ia_tu_gasto_leido, mes, Dolares.leido(acceso.gastadoCentimos),
+        Dolares.numero(tope ?: 0, sinCentimosSiEnteros = true), Dolares.numero(acceso.quedaCentimos), renueva,
+    )
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = leido }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.ia_tu_gasto_en, mes), style = StmType.cabecera, color = Stm.tokens.texto)
+        CifraYTope(acceso.gastadoCentimos, tope)
+        if (tope != null && tope > 0) Progress((acceso.gastadoCentimos.toFloat() / tope).coerceIn(0f, 1f))
+        Text(stringResource(R.string.ia_te_quedan_renueva, Dolares.texto(acceso.quedaCentimos), renueva), style = StmType.detalle, color = Stm.tokens.texto2)
+    }
+}
+
+/** «8,80 $ de 20 $»: con la letra grande, el tope baja debajo. */
+@Composable
+internal fun CifraYTope(gastado: Long, tope: Long?) {
+    val cifra = @Composable { Text(Dolares.texto(gastado), style = StmType.encabezado, color = Stm.tokens.texto) }
+    val de = @Composable { if (tope != null) Text(stringResource(R.string.ia_de_tope, Dolares.texto(tope, sinCentimosSiEnteros = true)), style = StmType.detalle, color = Stm.tokens.texto2) }
+    if (letraGrande()) {
+        Column {
+            cifra()
+            de()
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            cifra()
+            Box(Modifier.padding(bottom = 3.dp)) { de() }
+        }
+    }
+}
+
+/** «Qué clave se usa»: dos botones de opción. Solo la persona lo cambia: nunca se cambia solo. */
+@Composable
+private fun QueClaveSeUsa(ia: IaModel, acceso: EstadoServidor.ConAcceso) {
+    val compartida = ia.via == Via.Compartida
+    val tope = acceso.topeCentimos
+    val detalle = if (tope == null) stringResource(R.string.ia_usa_tu_clave_servidor) else stringResource(R.string.ia_hasta_al_mes, Dolares.texto(tope, sinCentimosSiEnteros = true))
+    val detalleLeido = if (tope == null) detalle else stringResource(R.string.ia_hasta_al_mes, Dolares.leido(tope, sinCentimosSiEnteros = true))
+    Grupo(stringResource(R.string.ia_que_clave_se_usa), {
+        Column(Modifier.selectableGroup()) {
+            OpcionClave(stringResource(R.string.ia_la_compartida), detalle, detalleLeido, compartida) { ia.elige(EleccionIa.Compartida) }
+            LineaFila()
+            val tuya = stringResource(R.string.ia_la_tuya_detalle, ia.final.orEmpty())
+            OpcionClave(stringResource(R.string.ia_la_tuya), tuya, tuya, !compartida) { ia.elige(EleccionIa.Propia) }
+        }
+    })
+}
+
+@Composable
+private fun OpcionClave(titulo: String, detalle: String, detalleLeido: String, elegida: Boolean, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).tapSelect(elegida, Role.RadioButton, onClick)
+        .semantics { contentDescription = "$titulo. $detalleLeido" }.padding(horizontal = 16.dp, vertical = 8.dp),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(titulo, style = StmType.cuerpoFuerte, color = Stm.tokens.texto)
+        Text(detalle, style = StmType.detalle, color = Stm.tokens.texto2)
+    }
+    Circulo(elegida)
+}
+
+/** El círculo de un botón de opción. */
+@Composable
+private fun Circulo(elegido: Boolean) = Box(
+    Modifier.size(22.dp).clip(StmShapes.completo).border(2.dp, if (elegido) Stm.tokens.texto else Stm.tokens.bordeControl, StmShapes.completo),
+    contentAlignment = Alignment.Center,
+) {
+    if (elegido) Box(Modifier.size(10.dp).clip(StmShapes.completo).background(Stm.tokens.texto))
 }
 
 /** Sin saldo, en el tope o con una clave que ya no vale: lo último que ha dicho Anthropic. */

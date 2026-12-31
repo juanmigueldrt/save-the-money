@@ -11,6 +11,7 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.Username
+import com.savethemoney.android.data.Via
 import com.savethemoney.android.data.lineaDeError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -138,7 +139,7 @@ class IaTest {
         ia.comprueba(clave)
         estado = 401
 
-        ia.pide("Marca mis suscripciones", filas(), "EUR") { _, _ -> }
+        ia.pide("Marca mis suscripciones", filas(), "EUR", Via.Propia) { _, _ -> }
 
         assertTrue(ia.yaNoVale)
         assertTrue("se queda guardada hasta que la persona la cambie o la quite", ia.guardada)

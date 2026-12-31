@@ -53,6 +53,9 @@ sealed interface FalloIa {
     data object SinConexion : FalloIa
 
     data class DeLaApi(val fallo: AiFailure) : FalloIa
+
+    /** Lo que ha dicho el servidor de la clave compartida (ORC-550), con su código. */
+    data class DelServidor(val error: ErrorIa) : FalloIa
 }
 
 /** Lo que pasa al comprobar una clave. */

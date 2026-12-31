@@ -2122,7 +2122,6 @@
     <string name="sin_guardar_seguir_aqui">Seguir aquí</string>
     <string name="sin_guardar_salir">Salir</string>
     <!-- IA al importar (ORC-518): docs/decisiones/ia-al-importar.md -->
-    <string name="ia_tu_clave">Tu clave de Anthropic</string>
     <string name="ia_para_usar">Para usar la IA al importar</string>
     <string name="ia_funciona_con_tu_cuenta">La IA funciona con tu propia cuenta de Anthropic. El uso lo cobra Anthropic a esa cuenta.</string>
     <string name="ia_clave">Clave</string>
@@ -2181,7 +2180,7 @@
     <string name="ia_nombres">Los conceptos pueden llevar nombres</string>
     <string name="ia_nombres_detalle">Por ejemplo, el de quien te hizo una transferencia.</string>
     <string name="ia_no_se_envian">No se envían tu nombre, tus saldos, tus categorías ni tus otros movimientos.</string>
-    <string name="ia_se_pregunta_una_vez">Se pregunta una vez. Puedes cambiarlo en «Tu clave de Anthropic».</string>
+    <string name="ia_se_pregunta_una_vez">Se pregunta una vez. Puedes cambiarlo en «Ajustes › IA».</string>
     <string name="ia_ahora_no">Ahora no</string>
     <string name="ia_ninguna_encaja">Ninguna fila encaja</string>
     <string name="ia_ninguna_encaja_detalle">No veo filas así en este archivo. Prueba con otras palabras o marca las filas a mano.</string>
@@ -2254,6 +2253,109 @@
     <!-- Una línea del aviso de pagos sin crear cuando no hay fila que lo lleve o su concepto no da nombre (ORC-518). -->
     <string name="ia_no_creado_sin_fila">No se ha podido crear «%1$s». Puedes añadirlo en Pagos.</string>
     <string name="ia_parar">Parar</string>
+    <!-- La IA con la clave compartida (ORC-550). Textos aprobados por el dueño el 31-12-2026, salvo los marcados como provisionales. -->
+    <string name="ia_titulo">IA</string>
+    <string name="ia_lista_para_usar">Lista para usar al importar</string>
+    <string name="ia_para_usarla_pon_tu_clave">Para usarla al importar, pon tu clave</string>
+    <string name="ia_ya_puedes">Ya puedes usar la IA</string>
+    <string name="ia_no_necesitas_clave">No necesitas poner ninguna clave.</string>
+    <string name="ia_tu_gasto_en">Tu gasto en %1$s</string>
+    <string name="ia_de_tope">de %1$s</string>
+    <string name="ia_te_quedan_renueva">Te quedan %1$s. Se renueva el %2$s.</string>
+    <!-- Lector de pantalla: «Tu gasto en diciembre: 8,80 dólares de 20. Te quedan 11,20. Se renueva el 1 de enero.» -->
+    <string name="ia_tu_gasto_leido">Tu gasto en %1$s: %2$s de %3$s. Te quedan %4$s. Se renueva el %5$s.</string>
+    <string name="ia_usar_mi_propia_clave">Usar mi propia clave</string>
+    <string name="ia_lo_pagarias_tu">El gasto lo pagarías tú, en tu cuenta de Anthropic.</string>
+    <string name="ia_servidor_no_guarda">El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
+    <string name="ia_quien_te_ha_dado">Quien te ha dado acceso ve cuánto gastas, pero no qué importas.</string>
+    <string name="ia_ya_puedes_sin_tu_clave">Ya puedes usar la IA sin tu clave</string>
+    <string name="ia_sigues_con_la_tuya">De momento sigues con la tuya. Cambia cuando quieras.</string>
+    <string name="ia_que_clave_se_usa">Qué clave se usa</string>
+    <string name="ia_la_compartida">La compartida</string>
+    <string name="ia_hasta_al_mes">Hasta %1$s al mes. No pagas nada.</string>
+    <string name="ia_la_tuya">La tuya</string>
+    <string name="ia_la_tuya_detalle">Termina en %1$s. La pagas tú en Anthropic.</string>
+    <string name="ia_tu_clave_grupo">Tu clave</string>
+    <string name="ia_la_tuya_cifrada">La tuya se guarda cifrada en este dispositivo, y las filas van directas a Anthropic.</string>
+    <string name="ia_quitar_texto_compartida">La IA pasará a usar la compartida. En Anthropic la clave sigue activa: si ya no la usas, bórrala también allí.</string>
+    <string name="ia_esta_lista">La IA está lista</string>
+    <string name="ia_usa_tu_clave_servidor">Usa tu clave, guardada en el servidor.</string>
+    <string name="ia_quien_puede_usar">Quién puede usar mi clave</string>
+    <string name="ia_usar_otra_clave">Usar otra clave en este dispositivo</string>
+    <string name="ia_no_cuenta_en_el_limite">No cuenta en el límite de todos.</string>
+    <string name="ia_clave_servidor_no_se_ensena">La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
+    <!-- Provisional: no está en el diseño. No dice «tu gasto», para no dar pistas a quien no tiene acceso. -->
+    <string name="ia_no_podemos_cargar">No podemos cargar la IA</string>
+    <string name="ia_no_podemos_cargar_detalle">Comprueba la conexión y vuelve a probar.</string>
+    <string name="ia_clave_encendida">Clave encendida</string>
+    <string name="ia_al_apagarla">Al apagarla, nadie puede usarla. Tú tampoco.</string>
+    <string name="ia_apagada_para_todos">La IA está apagada para todos</string>
+    <string name="ia_apagada_para_todos_detalle">Siguen guardados los accesos y los límites. Quien tenga su propia clave puede seguir usándola.</string>
+    <string name="ia_gasto_en">Gasto en %1$s</string>
+    <string name="ia_quedan_entre_todos">Quedan %1$s entre todos. Se renueva el %2$s.</string>
+    <string name="ia_quedan">Quedan %1$s. Se renueva el %2$s.</string>
+    <string name="ia_gasto_total_leido">Gasto en %1$s: %2$s de %3$s. %4$s</string>
+    <string name="ia_personas">Personas</string>
+    <string name="ia_tu_sufijo">%1$s (tú)</string>
+    <string name="ia_sin_limite_propio">Sin límite propio</string>
+    <string name="ia_limite_de">Límite de %1$s</string>
+    <string name="ia_ha_llegado_a_su_limite">Ha llegado a su límite de %1$s</string>
+    <string name="ia_persona_leida">%1$s. %2$s gastados, límite de %3$s.</string>
+    <string name="ia_persona_en_su_limite_leida">%1$s. Ha llegado a su límite de %2$s.</string>
+    <string name="ia_persona_sin_limite_leida">%1$s. %2$s gastados, sin límite propio.</string>
+    <string name="ia_anadir_a_alguien">Añadir a alguien</string>
+    <string name="ia_usuario">Usuario</string>
+    <string name="ia_usuario_ayuda">El que usa para entrar en Save the Money.</string>
+    <string name="ia_limite_al_mes">Límite al mes, en dólares</string>
+    <string name="ia_limite_ayuda">Entre 1 y 100. Puedes cambiarlo cuando quieras.</string>
+    <string name="ia_veras_cuanto_gasta">Verás cuánto gasta, pero no qué importa. Cada persona lo sabrá antes de usarla.</string>
+    <string name="ia_dar_acceso">Dar acceso</string>
+    <string name="ia_no_existe_usuario">No hay ninguna cuenta con ese usuario.</string>
+    <string name="ia_ya_tiene_acceso">Esta persona ya tiene acceso.</string>
+    <string name="ia_cantidad_no_valida">Pon una cantidad entre 1 y 100.</string>
+    <!-- Provisional: sin red al dar acceso, cambiar el límite o quitarlo. -->
+    <string name="ia_no_se_ha_podido_guardar">No se ha podido guardar. Prueba otra vez.</string>
+    <string name="ia_puede_usar_tu_clave">Puede usar tu clave</string>
+    <string name="ia_nombre_y_puede">%1$s · Puede usar tu clave</string>
+    <string name="ia_le_quedan">Le quedan %1$s. Se renueva el %2$s.</string>
+    <string name="ia_si_pones_menos">Si pones menos de lo gastado, no podrá pedir más hasta %1$s.</string>
+    <string name="ia_quitar_acceso">Quitar acceso</string>
+    <string name="ia_quitar_acceso_pregunta">¿Quitar el acceso a %1$s?</string>
+    <string name="ia_quitar_acceso_texto">Dejará de usar tu clave al momento. Sus datos no cambian. Lo que ha gastado sigue contando en %1$s.</string>
+    <string name="ia_solo_la_usas_tu">Solo la usas tú</string>
+    <string name="ia_solo_la_usas_tu_detalle">Añade a alguien por su usuario. Podrá usar la IA sin poner ninguna clave.</string>
+    <string name="ia_clave_servidor_falla">Anthropic no acepta la clave del servidor</string>
+    <string name="ia_clave_servidor_falla_detalle">Nadie puede usar la IA. Cambia la clave en el servidor; aquí no se puede.</string>
+    <string name="ia_no_cargan_accesos">No podemos cargar los accesos</string>
+    <string name="ia_no_cargan_accesos_detalle">Los límites siguen activos. No ha cambiado nada.</string>
+    <string name="ia_no_se_ha_podido_apagar">No se ha podido apagar. Prueba otra vez.</string>
+    <!-- Provisional: el diseño solo dice qué pasa al apagarla. -->
+    <string name="ia_no_se_ha_podido_encender">No se ha podido encender. Prueba otra vez.</string>
+    <string name="ia_solo_tu_gasto">Solo tú · %1$s en %2$s</string>
+    <string name="ia_para_buscar_servidor">Para buscar, Save the Money envía esto a su servidor. De ahí va a Anthropic, la empresa que hace la IA:</string>
+    <string name="ia_no_se_envian_servidor">No se envían tus saldos, tus categorías ni tus otros movimientos. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
+    <string name="ia_limite_persona">Has llegado a tu límite de este mes</string>
+    <string name="ia_limite_persona_detalle">Son %1$s y se renueva el %2$s. Mientras, sigue a mano.</string>
+    <string name="ia_queda_poco">Te quedan %1$s y esta petición puede costar más</string>
+    <string name="ia_queda_poco_detalle">Se renueva el %1$s. Mientras, sigue a mano.</string>
+    <string name="ia_limite_total">La IA ha llegado a su límite de este mes</string>
+    <string name="ia_limite_total_detalle">Es el límite entre todos los que la usan. Vuelve el %1$s. Mientras, sigue a mano.</string>
+    <string name="ia_ya_no_tienes_acceso">Ya no tienes acceso a la IA</string>
+    <string name="ia_ya_no_tienes_acceso_detalle">Para seguir usándola, pon tu propia clave. También puedes seguir a mano.</string>
+    <string name="ia_apagada_por_ahora">La IA está apagada por ahora</string>
+    <string name="ia_apagada_por_ahora_detalle">Tu petición sigue aquí. Mientras, sigue a mano.</string>
+    <string name="ia_no_responde">La IA no responde</string>
+    <string name="ia_no_responde_detalle">No es tu conexión. Tu petición sigue aquí y no se ha cambiado ninguna fila.</string>
+    <string name="ia_usar_mi_clave">Usar mi clave</string>
+    <!-- Provisional: la sesión no se ha podido renovar. -->
+    <string name="ia_sesion_caducada">Tu sesión ha caducado</string>
+    <string name="ia_sesion_caducada_detalle">Vuelve a entrar para usar la IA. Tu petición sigue aquí.</string>
+    <string name="importar_csv_el_archivo_pasa_por_el_servidor">El archivo no se sube. Solo si usas la IA, sus filas pasan por nuestro servidor y van a Anthropic.</string>
+    <plurals name="ia_personas_y_tu">
+        <item quantity="one">%1$d persona y tú · %2$s en %3$s</item>
+        <item quantity="many">%1$d personas y tú · %2$s en %3$s</item>
+        <item quantity="other">%1$d personas y tú · %2$s en %3$s</item>
+    </plurals>
     <plurals name="ia_se_envian">
         <item quantity="one">Se envían la fecha, el concepto y el importe de la fila.</item>
         <item quantity="many">Se envían la fecha, el concepto y el importe de las %1$d filas.</item>

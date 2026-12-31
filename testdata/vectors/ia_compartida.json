@@ -1,0 +1,84 @@
+{
+  "descripcion": "La IA con la clave compartida en las apps (ORC-550): por dónde va lo que se pide, qué se hace con cada código de error de ia-importar, el aviso que sale, cómo se leen ia_estado e ia_panel, los dólares y el día de renovación. Contrato: docs/ia-en-el-servidor.md. Todos los datos son inventados.",
+  "via": [
+    { "caso": "Sin acceso ni clave: pon tu clave", "estado": "sin_acceso", "propia": false, "eleccion": null, "via": "poner_clave" },
+    { "caso": "Sin acceso con su clave", "estado": "sin_acceso", "propia": true, "eleccion": null, "via": "propia" },
+    { "caso": "Con acceso y sin clave: la compartida", "estado": "con_acceso", "propia": false, "eleccion": null, "via": "compartida" },
+    { "caso": "Ya tenía su clave: sigue con ella hasta que elija", "estado": "con_acceso", "propia": true, "eleccion": null, "via": "propia" },
+    { "caso": "Ha elegido la compartida", "estado": "con_acceso", "propia": true, "eleccion": "compartida", "via": "compartida" },
+    { "caso": "Ha elegido la suya", "estado": "con_acceso", "propia": true, "eleccion": "propia", "via": "propia" },
+    { "caso": "Había elegido la compartida y le quitan el acceso: nunca se pasa sola a la suya", "estado": "sin_acceso", "propia": true, "eleccion": "compartida", "via": "retirada" },
+    { "caso": "Quitó su clave con acceso: pasa a la compartida", "estado": "con_acceso", "propia": false, "eleccion": "propia", "via": "compartida" },
+    { "caso": "Quitó su clave sin acceso: pon tu clave", "estado": "sin_acceso", "propia": false, "eleccion": "propia", "via": "poner_clave" },
+    { "caso": "No se sabe el estado y no tiene clave: no se dice que no tenga acceso", "estado": null, "propia": false, "eleccion": null, "via": "no_se_sabe" },
+    { "caso": "No se sabe y había elegido la compartida: tampoco se usa la suya", "estado": null, "propia": true, "eleccion": "compartida", "via": "no_se_sabe" },
+    { "caso": "No se sabe, pero usa su clave: sigue con ella", "estado": null, "propia": true, "eleccion": null, "via": "propia" }
+  ],
+  "errores": [
+    { "caso": "Sesión caducada: se renueva y se repite una vez", "http": 401, "cuerpo": "{\"error\":{\"codigo\":\"sin_sesion\"}}", "codigo": "sin_sesion", "accion": "renueva", "aviso": "sesion_caducada" },
+    { "caso": "Le han quitado el acceso", "http": 403, "cuerpo": "{\"error\":{\"codigo\":\"sin_autorizar\"}}", "codigo": "sin_autorizar", "accion": "para", "aviso": "sin_acceso" },
+    { "caso": "El dueño la ha apagado", "http": 403, "cuerpo": "{\"error\":{\"codigo\":\"ia_desactivada\"}}", "codigo": "ia_desactivada", "accion": "para", "aviso": "apagada" },
+    { "caso": "Su límite, sin nada", "http": 402, "cuerpo": "{\"error\":{\"codigo\":\"limite_persona\",\"tope_centimos\":2000,\"queda_centimos\":0,\"coste_maximo_centimos\":12,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}}", "codigo": "limite_persona", "accion": "para", "aviso": "limite_persona", "queda_centimos": 0, "tope_centimos": 2000, "renueva": "2027-01-01T00:00:00Z" },
+    { "caso": "Su límite, con algo que no llega", "http": 402, "cuerpo": "{\"error\":{\"codigo\":\"limite_persona\",\"tope_centimos\":2000,\"queda_centimos\":3,\"coste_maximo_centimos\":12,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}}", "codigo": "limite_persona", "accion": "para", "aviso": "queda_poco", "queda_centimos": 3, "tope_centimos": 2000, "renueva": "2027-01-01T00:00:00Z" },
+    { "caso": "El límite de todos", "http": 402, "cuerpo": "{\"error\":{\"codigo\":\"limite_total\",\"queda_centimos\":4,\"coste_maximo_centimos\":12,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}}", "codigo": "limite_total", "accion": "para", "aviso": "limite_total", "queda_centimos": 4, "renueva": "2027-01-01T00:00:00Z" },
+    { "caso": "Más de 10 en un minuto: se espera sin enseñar error", "http": 429, "cuerpo": "{\"error\":{\"codigo\":\"demasiadas_seguidas\",\"reintentar_en\":17}}", "codigo": "demasiadas_seguidas", "accion": "espera", "aviso": "no_responde", "reintentar_en": 17 },
+    { "caso": "Una tanda demasiado grande: se parte", "http": 413, "cuerpo": "{\"error\":{\"codigo\":\"demasiado_grande\"}}", "codigo": "demasiado_grande", "accion": "parte", "aviso": "no_ha_salido" },
+    { "caso": "Fallo de la app", "http": 400, "cuerpo": "{\"error\":{\"codigo\":\"peticion_no_valida\"}}", "codigo": "peticion_no_valida", "accion": "para", "aviso": "no_ha_salido" },
+    { "caso": "La IA no responde", "http": 503, "cuerpo": "{\"error\":{\"codigo\":\"ia_no_disponible\"}}", "codigo": "ia_no_disponible", "accion": "para", "aviso": "no_responde" },
+    { "caso": "La IA no ha querido: se sigue con las demás tandas", "http": 422, "cuerpo": "{\"error\":{\"codigo\":\"ia_rechaza\"}}", "codigo": "ia_rechaza", "accion": "sigue", "aviso": "no_ha_salido" },
+    { "caso": "Respuesta ilegible: se sigue con las demás tandas", "http": 502, "cuerpo": "{\"error\":{\"codigo\":\"respuesta_ilegible\"}}", "codigo": "respuesta_ilegible", "accion": "sigue", "aviso": "no_ha_salido" },
+    { "caso": "Un código que esta versión no conoce no cierra la app", "http": 418, "cuerpo": "{\"error\":{\"codigo\":\"algo_nuevo_del_servidor\"}}", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
+    { "caso": "Una página de error del proxy", "http": 502, "cuerpo": "<html><body>Bad gateway</body></html>", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
+    { "caso": "Un cuerpo vacío", "http": 500, "cuerpo": "", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" },
+    { "caso": "El código no es texto", "http": 403, "cuerpo": "{\"error\":{\"codigo\":7}}", "codigo": "desconocido", "accion": "para", "aviso": "no_ha_salido" }
+  ],
+  "estado": [
+    { "caso": "Sin autorizar: no dice nada más", "respuesta": "{\"autorizada\":false}", "lee": "sin_acceso" },
+    { "caso": "Sin autorizar, aunque traiga más campos: se ignoran", "respuesta": "{\"autorizada\":false,\"activa\":true}", "lee": "sin_acceso" },
+    { "caso": "Autorizada", "respuesta": "{\"autorizada\":true,\"activa\":true,\"es_dueno\":false,\"tope_centimos\":2000,\"gastado_centimos\":880,\"queda_centimos\":1120,\"limita\":\"persona\",\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}", "lee": "con_acceso", "tope_centimos": 2000, "gastado_centimos": 880, "queda_centimos": 1120, "es_dueno": false, "activa": true, "limita_todos": false },
+    { "caso": "El dueño, sin límite propio", "respuesta": "{\"autorizada\":true,\"activa\":true,\"es_dueno\":true,\"tope_centimos\":null,\"gastado_centimos\":1260,\"queda_centimos\":6860,\"limita\":\"total\",\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}", "lee": "con_acceso", "tope_centimos": null, "gastado_centimos": 1260, "queda_centimos": 6860, "es_dueno": true, "activa": true, "limita_todos": true },
+    { "caso": "Le falta un campo: no se sabe", "respuesta": "{\"autorizada\":true,\"activa\":true}", "lee": null },
+    { "caso": "Sin «autorizada»: no se sabe, nunca «sin acceso»", "respuesta": "{}", "lee": null },
+    { "caso": "«autorizada» como texto: no se sabe", "respuesta": "{\"autorizada\":\"false\"}", "lee": null },
+    { "caso": "No es JSON: no se sabe", "respuesta": "<html></html>", "lee": null }
+  ],
+  "panel": [
+    { "caso": "Con nombre visible, sin él y con uno de espacios", "respuesta": "{\"activa\":true,\"clave_rechazada\":false,\"tope_total_centimos\":10000,\"gastado_total_centimos\":3140,\"queda_total_centimos\":6860,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\",\"personas\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"usuario\":\"marta\",\"nombre\":\"Marta\",\"es_dueno\":true,\"tope_centimos\":null,\"gastado_centimos\":1260,\"en_su_limite\":false},{\"id\":\"00000000-0000-4000-8000-000000000002\",\"usuario\":\"ivan\",\"nombre\":null,\"es_dueno\":false,\"tope_centimos\":2000,\"gastado_centimos\":880,\"en_su_limite\":false},{\"id\":\"00000000-0000-4000-8000-000000000003\",\"usuario\":\"nora\",\"nombre\":\"  \",\"es_dueno\":false,\"tope_centimos\":1000,\"gastado_centimos\":1000,\"en_su_limite\":true}]}", "lee": true, "personas": [ { "usuario": "marta", "nombre": "Marta" }, { "usuario": "ivan", "nombre": null }, { "usuario": "nora", "nombre": null } ] },
+    { "caso": "Sin el campo «nombre» (versión anterior del servidor)", "respuesta": "{\"activa\":false,\"clave_rechazada\":true,\"tope_total_centimos\":10000,\"gastado_total_centimos\":0,\"queda_total_centimos\":10000,\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\",\"personas\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"usuario\":\"marta\",\"es_dueno\":true,\"tope_centimos\":null,\"gastado_centimos\":0,\"en_su_limite\":false}]}", "lee": true, "personas": [ { "usuario": "marta", "nombre": null } ] },
+    { "caso": "La respuesta de PostgREST a quien no es el dueño", "respuesta": "{\"code\":\"42501\",\"message\":\"permission denied\"}", "lee": false }
+  ],
+  "dolares": [
+    { "centimos": 880, "texto": "8,80 $", "leido": "8,80 dólares" },
+    { "centimos": 1000, "texto": "10,00 $", "leido": "10,00 dólares" },
+    { "centimos": 3, "texto": "0,03 $", "leido": "0,03 dólares" },
+    { "centimos": 0, "texto": "0,00 $", "leido": "0,00 dólares" },
+    { "centimos": 123450, "texto": "1.234,50 $", "leido": "1.234,50 dólares" },
+    { "centimos": 2000, "sin_centimos_si_enteros": true, "texto": "20 $", "leido": "20 dólares" },
+    { "centimos": 10000, "sin_centimos_si_enteros": true, "texto": "100 $", "leido": "100 dólares" },
+    { "centimos": 100, "sin_centimos_si_enteros": true, "texto": "1 $", "leido": "1 dólar" },
+    { "centimos": 2050, "sin_centimos_si_enteros": true, "texto": "20,50 $", "leido": "20,50 dólares" }
+  ],
+  "limite": [
+    { "escrito": "20", "centimos": 2000 },
+    { "escrito": " 15 ", "centimos": 1500 },
+    { "escrito": "1", "centimos": 100 },
+    { "escrito": "100", "centimos": 10000 },
+    { "escrito": "20,5", "centimos": 2050 },
+    { "escrito": "20.50", "centimos": 2050 },
+    { "escrito": "0", "centimos": null },
+    { "escrito": "0,99", "centimos": null },
+    { "escrito": "100,01", "centimos": null },
+    { "escrito": "101", "centimos": null },
+    { "escrito": "", "centimos": null },
+    { "escrito": "veinte", "centimos": null },
+    { "escrito": "-5", "centimos": null },
+    { "escrito": "20,555", "centimos": null }
+  ],
+  "renueva": [
+    { "caso": "Madrid en invierno: la 1:00 del día 1", "renueva": "2027-01-01T00:00:00Z", "zona": "Europe/Madrid", "dia_local": "2027-01-01" },
+    { "caso": "Nueva York: aún es el día anterior", "renueva": "2027-01-01T00:00:00Z", "zona": "America/New_York", "dia_local": "2026-12-31" },
+    { "caso": "Canarias, como UTC en invierno", "renueva": "2027-01-01T00:00:00Z", "zona": "Atlantic/Canary", "dia_local": "2027-01-01" },
+    { "caso": "Tokio", "renueva": "2027-01-01T00:00:00Z", "zona": "Asia/Tokyo", "dia_local": "2027-01-01" },
+    { "caso": "Ciudad de México en verano", "renueva": "2027-07-01T00:00:00Z", "zona": "America/Mexico_City", "dia_local": "2027-06-30" }
+  ]
+}

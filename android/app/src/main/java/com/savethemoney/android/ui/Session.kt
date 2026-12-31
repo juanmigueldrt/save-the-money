@@ -42,7 +42,7 @@ class Session(
     private val olvidaHogar: (String) -> Unit = {},
     /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
-    /** La clave de Anthropic de este dispositivo. Se borra al salir de la cuenta en él. */
+    /** La IA: la clave de Anthropic de este dispositivo y la compartida del servidor. Se borra al salir de la cuenta en él. */
     val ia: IaModel = IaModel.enMemoria(),
     /** Lo que el móvil recuerda de la pareja de colores de cada cuenta. */
     almacenColores: AlmacenColores = AlmacenColoresEnMemoria(),
@@ -226,6 +226,13 @@ class Session(
             is State.NeedsHousehold -> colores.carga(next.profile.id)
             // El servidor rechazó la sesión: sin sesión, «Original».
             State.SignedOut -> colores.alSalir()
+            else -> {}
+        }
+        // Lo que la IA guarda de cada cuenta (permiso, clave elegida) va con su id: otra cuenta no lo hereda.
+        when (next) {
+            is State.Ready -> ia.cuenta = next.profile.id
+            is State.NeedsHousehold -> ia.cuenta = next.profile.id
+            State.SignedOut -> ia.cuenta = null
             else -> {}
         }
     }

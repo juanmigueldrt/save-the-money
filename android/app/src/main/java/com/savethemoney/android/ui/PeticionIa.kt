@@ -15,6 +15,7 @@ import com.savethemoney.android.data.ProposalGroup
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.SeriesPlan
+import com.savethemoney.android.data.Via
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -245,20 +246,31 @@ class PeticionIa {
      * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
      * quitado mientras pensaba tampoco entra.
      */
-    suspend fun pide(ia: IaModel, filas: List<CsvImportRow>, moneda: String, existentes: List<RecurringSeries>, aMano: () -> Set<Int>) {
+    suspend fun pide(
+        ia: IaModel,
+        filas: List<CsvImportRow>,
+        moneda: String,
+        existentes: List<RecurringSeries>,
+        via: Via = ia.via,
+        aMano: () -> Set<Int>,
+    ) {
         if (pensando || texto.isBlank()) return
         val peticion = texto
         val validas = filas.filter { it.draft != null }
         if (validas.isEmpty()) return
         val antes = estado
+        val mia = ++vuelta
+        estadoAntes = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
         estado = EstadoIa.Pensando(validas.size)
         val pantalla = currentCoroutineContext().minusKey(Job)
         // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
         val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
             try {
-                val pedido = ia.pide(peticion, validas, moneda) { tanda, tandas ->
-                    estado = EstadoIa.Pensando(validas.size, tanda, tandas)
+                val pedido = ia.pide(peticion, validas, moneda, via) { tanda, tandas ->
+                    if (mia == vuelta) estado = EstadoIa.Pensando(validas.size, tanda, tandas)
                 }
+                // Cancelada, o ya hay otra más nueva: lo que llega tarde no pisa nada.
+                if (mia != vuelta) return@launch
                 val respuesta = pedido.respuesta
                 if (respuesta == null) {
                     estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
@@ -281,8 +293,8 @@ class PeticionIa {
                     }
                 }
             } catch (e: CancellationException) {
-                // Cancelada: todo sigue como antes de pedirlo, también lo escrito.
-                estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+                // Cancelada: todo sigue como antes de pedirlo, también lo escrito. Si ya hay otra, no se toca.
+                if (mia == vuelta && pensando) estado = estadoAntes
                 throw e
             }
         }
@@ -290,13 +302,35 @@ class PeticionIa {
         job.start()
         job.join()
         // Cancelada antes de empezar: el bloque no ha corrido y nadie ha devuelto el estado de antes.
-        if (job.isCancelled && pensando) estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+        if (job.isCancelled && pensando && mia == vuelta) estado = estadoAntes
     }
 
-    /** Corta la petición en marcha. Lo escrito y la propuesta de antes se quedan. */
+    /** Dice por qué no se ha podido pedir, sin llamar a nadie (no se sabe si puede usar la IA, o ya no tiene acceso). */
+    fun falla(fallo: FalloIa) {
+        if (!pensando) estado = EstadoIa.Fallo(fallo)
+    }
+
+    /**
+     * Cambia con cada petición y con cada «Cancelar»: lo que llega de una petición vieja (cancelada, o tapada por otra más
+     * nueva) no cambia nada.
+     */
+    @Volatile
+    private var vuelta = 0
+
+    /** Lo que había antes de la petición en marcha, para volver a ello al cancelar. */
+    private var estadoAntes: EstadoIa = EstadoIa.Nada
+
+    /**
+     * Corta la petición en marcha. Lo escrito y la propuesta de antes se quedan, al momento: aunque la llamada tarde en
+     * soltarse, se puede pedir otra, y lo que traiga la vieja ya no cambia nada.
+     */
     fun cancela() {
         trabajo?.cancel()
         trabajo = null
+        if (pensando) {
+            vuelta++
+            estado = estadoAntes
+        }
     }
 
     /**

@@ -47,6 +47,7 @@ import com.savethemoney.android.data.AmountColumns
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.CategoryKind
 import com.savethemoney.android.data.CategoryLearner
+import com.savethemoney.android.data.CodigoIa
 import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.CsvImporter
 import com.savethemoney.android.data.CsvMapping
@@ -54,12 +55,17 @@ import com.savethemoney.android.data.CsvRowReview
 import com.savethemoney.android.data.CsvSavedFormat
 import com.savethemoney.android.data.CsvTable
 import com.savethemoney.android.data.DateOrder
+import com.savethemoney.android.data.EleccionIa
+import com.savethemoney.android.data.ErrorIa
+import com.savethemoney.android.data.FalloIa
 import com.savethemoney.android.data.ImportMark
 import com.savethemoney.android.data.MerchantDirectory
 import com.savethemoney.android.data.Money
 import com.savethemoney.android.data.MovementText
 import com.savethemoney.android.data.Region
 import com.savethemoney.android.data.SkippedSeries
+import com.savethemoney.android.data.Via
+import com.savethemoney.android.ui.Carga
 import com.savethemoney.android.ui.EstadoIa
 import com.savethemoney.android.ui.Fechas
 import com.savethemoney.android.ui.FinanceModel
@@ -135,7 +141,8 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     var tocada by remember { mutableStateOf<CsvImportRow?>(null) }
     // El pago de la propuesta con su hoja abierta, y la hoja del permiso. Sobreviven al giro.
     var pagoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
-    var preguntaPermiso by rememberSaveable { mutableStateOf(false) }
+    // El permiso que se pregunta: el de la propia clave o el del servidor (ORC-550). Nulo, ninguno.
+    var preguntaPermiso by rememberSaveable { mutableStateOf<String?>(null) }
     val ia = session.ia
     val pet = e.ia
     val foco = LocalFocusManager.current
@@ -193,18 +200,39 @@ fun Pantalla32(nav: Nav, accountId: String?) {
     val porLinea = remember(filas) { filas.associateBy { it.line } }
     // Lo que sale hacia Anthropic: las filas que no se han quitado.
     val salen = e.salen(filas)
-    fun enviar() {
+    // Si puede usar la compartida y lo que ha gastado: se lee al abrir y al pasar a revisar.
+    LaunchedEffect(ia, revisando) { ia.cargaEstado() }
+    fun enviar(via: Via) {
         foco.clearFocus()
         val moneda = finance.account(cuenta)?.currency ?: Region.CURRENCY
         // Las filas quitadas no salen; lo marcado o quitado mientras piensa se mira al llegar la respuesta.
-        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series) { e.aMano } }
+        scope.launch { pet.pide(ia, salen, moneda, finance.planning.series, via) { e.aMano } }
     }
     val pedir: () -> Unit = {
         if (pet.texto.isNotBlank() && !pet.pensando) {
-            if (ia.permiso) enviar() else {
-                foco.clearFocus()
-                preguntaPermiso = true
+            foco.clearFocus()
+            scope.launch {
+                // Si no se sabe aún por dónde va, se pregunta al servidor antes de enviar nada.
+                if (ia.estado !is Carga.Lista) ia.cargaEstado()
+                when (val via = ia.via) {
+                    Via.Propia -> if (ia.permiso) enviar(via) else preguntaPermiso = PERMISO_PROPIA
+                    Via.Compartida -> if (ia.permisoServidor) enviar(via) else preguntaPermiso = PERMISO_SERVIDOR
+                    // Había elegido la compartida y ya no tiene acceso: no se usa su clave sin preguntar.
+                    Via.Retirada -> pet.falla(FalloIa.DelServidor(ErrorIa(CodigoIa.SinAutorizar)))
+                    // No se ha podido comprobar: no se llama a nadie.
+                    Via.NoSeSabe -> pet.falla(FalloIa.DelServidor(ErrorIa(CodigoIa.IaNoDisponible)))
+                    Via.PonerClave -> Unit
+                }
             }
+        }
+    }
+    // «Usar mi clave»: se toca y se vuelve a pedir; solo entonces paga esa persona. Sin clave, a ponerla.
+    val usarPropia: () -> Unit = {
+        if (ia.guardada) {
+            ia.elige(EleccionIa.Propia)
+            pedir()
+        } else {
+            nav.go(Route.ClaveIa)
         }
     }
 
@@ -253,13 +281,14 @@ fun Pantalla32(nav: Nav, accountId: String?) {
             ?: pet.deshecha?.let {
                 { AvisoIaConBoton(stringResource(R.string.ia_propuesta_deshecha), stringResource(R.string.ia_recuperar), { e.recupera(filas) }, pet::olvidaAvisos) }
             },
-        overlay = if (preguntaPermiso && revisando) {
+        overlay = if (preguntaPermiso != null && revisando) {
             {
+                val servidor = preguntaPermiso == PERMISO_SERVIDOR
                 HojaPermiso(salen.count { it.draft != null }, {
-                    ia.cambiaPermiso(true)
-                    preguntaPermiso = false
-                    enviar()
-                }) { preguntaPermiso = false }
+                    if (servidor) ia.cambiaPermisoServidor(true) else ia.cambiaPermiso(true)
+                    preguntaPermiso = null
+                    enviar(if (servidor) Via.Compartida else Via.Propia)
+                }, { preguntaPermiso = null }, servidor, ia.conAcceso?.esDueno == true)
             }
         } else pet.propuesta?.pagos?.firstOrNull { it.id == pagoAbierto }?.takeIf { revisando }?.let { pago ->
             {
@@ -292,7 +321,7 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                 if (puesto == 1) {
                     val propuesta = pet.propuesta
                     if (propuesta == null || pet.pidiendoOtra) {
-                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir) { nav.go(Route.ClaveIa) }
+                        CajaIa(pet, ia, salen.count { it.draft != null }, pedir, { nav.go(Route.ClaveIa) }, usarPropia)
                     }
                     if (propuesta != null) {
                         ResumenPropuesta(propuesta, pet.estado as? EstadoIa.Parcial, { pet.pidiendoOtra = true }, e::deshazTodo)
@@ -336,7 +365,8 @@ fun Pantalla32(nav: Nav, accountId: String?) {
                         if (m == null) Alerta(stringResource(R.string.importar_csv_no_he_reconocido_las_columnas_de), stringResource(R.string.importar_csv_si_las_columnas_salen_mal_prueba), error = true)
                         ColumnasCsv(t, m, { e.mapeo = it }) { selector = it }
                     }
-                    Ayuda(stringResource(R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
+                    // Solo para quien usa la compartida: sus filas pasan por nuestro servidor.
+                    Ayuda(stringResource(if (ia.via == Via.Compartida) R.string.importar_csv_el_archivo_pasa_por_el_servidor else R.string.importar_csv_el_archivo_no_se_sube_solo), Iconos.lock)
                 }
             }
         }
@@ -686,3 +716,6 @@ private val SEPARADORES = listOf(';', '\t', ',')
     '\t' -> stringResource(R.string.importar_csv_tabulador_2)
     else -> stringResource(R.string.importar_csv_coma)
 }
+
+private const val PERMISO_PROPIA = "propia"
+private const val PERMISO_SERVIDOR = "servidor"
