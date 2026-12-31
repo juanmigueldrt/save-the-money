@@ -99,7 +99,7 @@ struct PlanFormView: View {
         }
         .frame(minWidth: 380, minHeight: 520)
         .onAppear(perform: fill)
-        .asksBeforeLeaving(holdingId, amount, recurrence, accountId, startsOn, expectedReturn, remindDaysBefore)
+        .asksBeforeLeaving(holdingId, FormAmount(amount), recurrence, accountId, startsOn, expectedReturn, remindDaysBefore)
     }
 
     private func fill() {

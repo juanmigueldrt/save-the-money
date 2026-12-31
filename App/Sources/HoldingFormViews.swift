@@ -258,7 +258,7 @@ struct SellView: View {
             price = InvestmentText.plain(holding.price)
             accountId = holding.accountId
         }
-        .asksBeforeLeaving(quantity, price, fee, soldOn, accountId)
+        .asksBeforeLeaving(quantity, price, FormAmount(fee, blankIsZero: true), soldOn, accountId)
     }
 
     private func save() async {

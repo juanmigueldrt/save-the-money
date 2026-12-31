@@ -50,10 +50,8 @@ final class FormChanges {
         case .optional:
             return mirror.children.first.map { text($0.value) } ?? ""
         default:
-            let text = String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
-            // Un importe escrito de otra forma es el mismo: «300» y «300,00».
-            if value is String, let amount = Money(parsing: text) { return "importe:\(amount.minor)" }
-            return text
+            if let amount = value as? FormAmount { return amount.compared }
+            return String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
@@ -68,6 +66,25 @@ final class FormChanges {
     }
 
     func leave() { isLeft = true }
+}
+
+/// Un campo de importe en `asksBeforeLeaving`: escrito de otra forma es el mismo, «300» y «300,00». Solo los importes: en un nombre
+/// o una nota, «2024» y «2.024» son distintos. `blankIsZero`: el formulario guarda vacío como 0, así que «0» y vacío también son
+/// lo mismo; si no, vacío es «sin importe» y es otra cosa.
+struct FormAmount {
+    let text: String
+    var blankIsZero = false
+
+    init(_ text: String, blankIsZero: Bool = false) {
+        self.text = text
+        self.blankIsZero = blankIsZero
+    }
+
+    fileprivate var compared: String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return blankIsZero ? "importe:0" : "" }
+        return Money(entered: trimmed).map { "importe:\($0.minor)" } ?? trimmed
+    }
 }
 
 /// Pregunta «¿Salir sin guardar?» antes de salir de un formulario con algo sin guardar. Es el único sitio que lo decide: por aquí

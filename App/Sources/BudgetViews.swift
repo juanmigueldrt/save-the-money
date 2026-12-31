@@ -268,7 +268,7 @@ struct BudgetFormView: View {
         }
         .frame(minWidth: 380, minHeight: 480)
         .onAppear(perform: fill)
-        .asksBeforeLeaving(income, needs, wants, savings, limits, carryOver, warnPercent)
+        .asksBeforeLeaving(FormAmount(income, blankIsZero: true), needs, wants, savings, limits, carryOver, warnPercent)
     }
 
     private func binding(for id: UUID) -> Binding<String> {

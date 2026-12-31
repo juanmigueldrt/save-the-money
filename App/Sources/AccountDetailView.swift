@@ -174,7 +174,7 @@ struct BalanceAdjustmentView: View {
             .formToolbar(isWorking: isWorking, cancel: { dismiss() }, save: { await save() })
         }
         .frame(minWidth: 360, minHeight: 300)
-        .asksBeforeLeaving(actual)
+        .asksBeforeLeaving(FormAmount(actual))
     }
 
     private func save() async {

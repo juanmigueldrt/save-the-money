@@ -56,7 +56,7 @@ struct TransferFormView: View {
                 if to == nil { to = finance.activeAccounts.first { $0.id != from }?.id }
             }
         }
-        .asksBeforeLeaving(from, to, amount, concept, date, saved: isDone)
+        .asksBeforeLeaving(from, to, FormAmount(amount), concept, date, saved: isDone)
     }
 
     private func save() async {

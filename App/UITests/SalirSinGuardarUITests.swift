@@ -203,6 +203,35 @@ final class SalirSinGuardarUITests: XCTestCase {
         XCTAssertTrue(hogar.waitForExistence(timeout: 5), "Salir no ha vuelto atrás")
     }
 
+    /// Desde iOS 26 también se vuelve deslizando desde el centro de la pantalla. Sin nada escrito vuelve; con algo escrito, el
+    /// gesto del sistema no empieza (va sin la flecha del sistema): no vuelve y lo escrito sigue. Solo pregunta desde el borde.
+    func testDeslizarDesdeElCentroConAlgoEscritoNoVuelveNiLoPierde() {
+        app.buttons["Más"].tap()
+        let hogar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hogar")).firstMatch
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5))
+        let ventana = app.windows.firstMatch
+        let desliza = {
+            ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)),
+                       withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        hogar.tap()
+        let campo = app.textFields["Nombre visible"]
+        XCTAssertTrue(campo.waitForExistence(timeout: 10))
+        desliza()
+        XCTAssertTrue(hogar.waitForExistence(timeout: 5), "Sin nada escrito, deslizar desde el centro no vuelve")
+
+        hogar.tap()
+        XCTAssertTrue(campo.waitForExistence(timeout: 10))
+        campo.tap()
+        campo.typeText("Ana")
+        desliza()
+        sleep(1)
+        captura("Deslizar desde el centro con algo escrito")
+        XCTAssertTrue(campo.exists, "Ha vuelto sin preguntar")
+        XCTAssertTrue((campo.value as? String ?? "").hasSuffix("Ana"), "Se ha perdido lo escrito")
+    }
+
     /// Por el sistema, como al tocarlo en otra app. `app.open(_:)` no vale: cierra la app y la vuelve a abrir con el enlace,
     /// y así no hay ningún formulario a medias.
     private func abreElEnlace() throws {

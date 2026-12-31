@@ -128,7 +128,7 @@ struct ConfirmChargeView: View {
         }
         .frame(minWidth: 360, minHeight: 360)
         .onAppear(perform: fill)
-        .asksBeforeLeaving(amount, day, accountId, categoryId)
+        .asksBeforeLeaving(FormAmount(amount), day, accountId, categoryId)
     }
 
     private func fill() {

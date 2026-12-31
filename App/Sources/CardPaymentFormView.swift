@@ -60,7 +60,7 @@ struct CardPaymentFormView: View {
                 if next.due <= CalendarDay() { day = next.due.date() }
             }
         }
-        .asksBeforeLeaving(amount, day, from, saved: isDone)
+        .asksBeforeLeaving(FormAmount(amount), day, from, saved: isDone)
     }
 
     private func save() async {

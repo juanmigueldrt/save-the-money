@@ -339,7 +339,7 @@ struct ExtraBudgetFormView: View {
         }
         .frame(minWidth: 380, minHeight: 480)
         .onAppear(perform: fill)
-        .asksBeforeLeaving(name, limit, start, hasEnd, end, categoryIds, accountIds, isFavorite)
+        .asksBeforeLeaving(name, FormAmount(limit), start, hasEnd, end, categoryIds, accountIds, isFavorite)
     }
 
     private func binding(_ id: UUID, in set: Binding<Set<UUID>>) -> Binding<Bool> {

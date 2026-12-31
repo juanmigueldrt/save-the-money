@@ -43,12 +43,27 @@ final class SalirSinGuardarTests: XCTestCase {
 
     /// Un importe escrito de otra forma es el mismo importe: «300» y «300,00» no son un cambio.
     func testUnImporteEscritoDeOtraFormaNoEsUnCambio() {
-        XCTAssertFalse(form(["300"], ["300,00"]).hasChanges)
-        XCTAssertFalse(form(["1250,5"], ["1.250,50"]).hasChanges)
-        XCTAssertFalse(form(["-300"], ["−300,00"]).hasChanges)
-        XCTAssertTrue(form(["300"], ["300,01"]).hasChanges)
-        XCTAssertTrue(form(["300"], ["-300"]).hasChanges)
-        XCTAssertTrue(form(["Cena"], ["Cena 300"]).hasChanges)
+        XCTAssertFalse(form([FormAmount("300")], [FormAmount("300,00")]).hasChanges)
+        XCTAssertFalse(form([FormAmount("1250,5")], [FormAmount("1.250,50")]).hasChanges)
+        XCTAssertFalse(form([FormAmount("-300")], [FormAmount("−300,00")]).hasChanges)
+        XCTAssertTrue(form([FormAmount("300")], [FormAmount("300,01")]).hasChanges)
+        XCTAssertTrue(form([FormAmount("300")], [FormAmount("-300")]).hasChanges)
+        XCTAssertTrue(form([FormAmount("300")], [FormAmount("300 €x")]).hasChanges)
+    }
+
+    /// Solo los importes: en un nombre o una nota, «2024» y «2.024» son distintos, y salir pregunta.
+    func testEnUnNombreOUnaNotaUnNumeroEscritoDeOtraFormaEsUnCambio() {
+        XCTAssertTrue(form(["2024"], ["2.024"]).hasChanges)
+        XCTAssertTrue(form(["Viaje 300"], ["Viaje 300,00"]).hasChanges)
+        XCTAssertTrue(form(["300"], ["300,00"]).hasChanges, "Sin `FormAmount` es texto")
+    }
+
+    /// «0» y vacío son lo mismo solo donde el formulario guarda vacío como 0.
+    func testCeroYVacioSonLoMismoSoloSiSeGuardanIgual() {
+        XCTAssertFalse(form([FormAmount("", blankIsZero: true)], [FormAmount("0", blankIsZero: true)]).hasChanges)
+        XCTAssertFalse(form([FormAmount("0,00", blankIsZero: true)], [FormAmount("", blankIsZero: true)]).hasChanges)
+        XCTAssertTrue(form([FormAmount("")], [FormAmount("0")]).hasChanges, "Vacío es «sin importe»: no es 0")
+        XCTAssertTrue(form([FormAmount("", blankIsZero: true)], [FormAmount("5", blankIsZero: true)]).hasChanges)
     }
 
     func testCualquierCampoDistintoEsUnCambio() {
@@ -361,7 +376,7 @@ final class SalirSinGuardarTests: XCTestCase {
             text.matches(of: #/@State (?:private )?var (\w+)/#).map { String($0.output.1) }
         }
         var watched: String? {
-            text.firstMatch(of: #/\.asksBeforeLeaving\(([^)]*(?:\([^)]*\)[^)]*)*)\)/#).map { String($0.output.1) }
+            text.firstMatch(of: #/\.asksBeforeLeaving\(([^()]*(?:\([^()]*\)[^()]*)*)\)/#).map { String($0.output.1) }
         }
     }
 

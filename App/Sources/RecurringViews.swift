@@ -335,7 +335,7 @@ struct RecurringFormView: View {
             let wanted: CategoryKind = newKind == .income ? .income : .expense
             if let categoryId, finance.category(categoryId)?.kind != wanted { self.categoryId = nil }
         }
-        .asksBeforeLeaving(name, kind, amount, recurrence, startsOn, hasEnd, endsOn, accountId, categoryId, hasIntro, introAmount,
+        .asksBeforeLeaving(name, kind, FormAmount(amount), recurrence, startsOn, hasEnd, endsOn, accountId, categoryId, hasIntro, FormAmount(introAmount),
                            introCharges, reminds, remindDays, createsPending, icon)
     }
 

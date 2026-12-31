@@ -73,7 +73,7 @@ struct LoanFormView: View {
             issue = nil
             error = nil
         }
-        .asksBeforeLeaving(direction, amount, person, lentOn, dueOn, remind, saved: isDone)
+        .asksBeforeLeaving(direction, FormAmount(amount), person, lentOn, dueOn, remind, saved: isDone)
     }
 
     @ViewBuilder private var reminder: some View {

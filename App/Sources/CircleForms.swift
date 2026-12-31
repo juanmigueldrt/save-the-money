@@ -362,7 +362,7 @@ struct CircleContributionView: View {
             }
         }
         .onChange(of: typed) { error = nil }
-        .asksBeforeLeaving(amount, day, saved: isDone)
+        .asksBeforeLeaving(FormAmount(amount), day, saved: isDone)
     }
 
     private func save(_ amount: String, _ day: CalendarDay) {
