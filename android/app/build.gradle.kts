@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -142,5 +143,11 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("../testdata/vectors"))
     // En el CI no hay informe que abrir: que se vea qué esperaba la prueba que falla.
-    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // Que el registro del CI diga qué prueba empieza: si una se cuelga, es la última que empezó y no acabó.
+        events("started", "passed", "skipped", "failed")
+    }
+    // Una prueba colgada no debe agotar la media hora del CI sin decir nada.
+    timeout.set(Duration.ofMinutes(15))
 }
