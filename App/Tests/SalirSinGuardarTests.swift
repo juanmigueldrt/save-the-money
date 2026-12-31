@@ -613,6 +613,7 @@ final class SalirSinGuardarTests: XCTestCase {
         Self.buttons(in: alert.contentView).first { $0.title == "Seguir aquí" }?.performClick(nil)
         try await Task.sleep(for: .milliseconds(800))
         XCTAssertFalse(Self.onScreen(alert), "El cuadro contestado sigue en pantalla, sobre la de bloqueo")
+        XCTAssertEqual(Self.ghosts(), [], "Queda en pantalla algo que no se ve, sobre la de bloqueo. \(Self.windows(withForm))")
         XCTAssertEqual(seen, [], "Bloqueada, con ⌘Q vuelve a verse esto. \(Self.windows(withForm))")
         watch.invalidate()
         AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
@@ -683,13 +684,27 @@ final class SalirSinGuardarTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(800))
             answered.append(alert)
             XCTAssertFalse(alert.isVisible || Self.onScreen(alert), "\(step): el cuadro contestado sigue en pantalla. \(Self.windows(withForm))")
+            XCTAssertEqual(Self.ghosts(), [], "\(step): queda en pantalla algo que no se ve. \(Self.windows(withForm))")
             XCTAssertTrue(form.hasChanges, "\(step): sigue lo escrito")
         }
     }
 
-    /// Las ventanas de la app con contenido que se ven: todas menos los paneles (los cuadros).
+    /// Las ventanas de la app con contenido que se ven: las que pueden ser la principal. Las hojas y las hijas van con la suya; los
+    /// paneles (los cuadros) no cuentan.
     private static func contentWindows() -> [NSWindow] {
-        NSApp.windows.filter { $0.isVisible && !($0 is NSPanel) && $0.sheetParent == nil }
+        NSApp.windows.filter { $0.isVisible && $0.canBecomeMain && $0.sheetParent == nil && $0.parent == nil }
+    }
+
+    /// Lo que el servidor de ventanas tiene en pantalla y AppKit da por escondido (en la tanda, rectángulos grises del tamaño del
+    /// cuadro delante de la ventana de bloqueo), o un cristal de cuadro sin su cuadro.
+    private static func ghosts() -> [String] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let numbers = Set(list.compactMap { $0[kCGWindowNumber as String] as? Int })
+        let alertShown = NSApp.windows.contains { $0.isVisible && asks($0) }
+        return NSApp.windows.filter { window in
+            numbers.contains(window.windowNumber)
+                && (!window.isVisible || !alertShown && "\(type(of: window))".contains("Glass"))
+        }.map { "\(type(of: $0))" }
     }
 
     /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
