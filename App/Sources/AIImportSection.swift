@@ -10,25 +10,15 @@ struct AIImportSection: View {
     @Binding var marks: [Int: CSVRowMark]
     @Binding var review: CSVRowReview
 
-    /// La clave para la que se pide permiso.
-    private struct Asking: Identifiable {
-        let source: AIModel.Source
-        var id: String { source.rawValue }
-    }
-
     private struct Opened: Identifiable { let id: String }
 
     @Environment(SessionModel.self) private var session
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
-    /// «Usar mi clave» en esta importación, tras un aviso de la compartida. No cambia lo elegido en Ajustes.
-    @State private var usesOwnHere = false
-    @State private var asking: Asking?
     @State private var opened: Opened?
-    @State private var puttingKey = false
 
     private var ai: AIModel { session.ai }
-    private var source: AIModel.Source? { usesOwnHere && ai.ownKey != nil ? .own : ai.source }
+    private var source: AIModel.Source? { request.source(ai) }
 
     /// Las filas que salen: las válidas que no se han quitado.
     private var leaving: [CSVImportRow] { rows.filter { $0.draft != nil && !review.skipped.contains($0.line) } }
@@ -49,29 +39,32 @@ struct AIImportSection: View {
 
     // MARK: Pedir
 
-    /// Envía si ya ha dicho que sí con esa clave; si no, pregunta antes.
-    private func ask(with source: AIModel.Source?) {
+    /// Envía si ya ha dicho que sí con esa clave; si no, pregunta antes. `continuing`: solo lo que quedó sin mirar.
+    private func ask(with source: AIModel.Source?, continuing: Bool = false) {
         // Sin acceso ya y sin clave, `ask` lo dice sin mandar nada.
         guard let source = source ?? (ai.isUnknown || ai.status == nil ? nil : .shared), request.canSend, !leaving.isEmpty else { return }
         if ai.hasPermission(source) || (source == .shared && !ai.isAuthorized && ai.status != nil) {
-            send(with: source)
+            send(with: source, continuing: continuing)
         } else {
-            asking = Asking(source: source)
+            request.asking = AIRequestModel.Asking(source: source, rows: leaving.count) {
+                ai.setPermission(true, for: source)
+                send(with: source, continuing: continuing)
+            }
         }
     }
 
-    private func send(with source: AIModel.Source) {
-        request.ask(ai, with: source, rows: leaving, existing: planning.series, byHand: { byHand })
+    private func send(with source: AIModel.Source, continuing: Bool) {
+        request.ask(ai, with: source, rows: leaving, existing: planning.series, continuing: continuing, byHand: { byHand })
     }
 
     private func perform(_ action: AINoticeText.Action) {
         switch action {
-        case .retry: ask(with: source)
+        case .retry: ask(with: source, continuing: true)
         case .useOwnKey, .putKey:
-            guard ai.ownKey != nil else { puttingKey = true; return }
-            usesOwnHere = true
-            ask(with: .own)
-        case .changeKey: puttingKey = true
+            guard ai.ownKey != nil else { request.isPuttingKey = true; return }
+            request.useOwnKey()
+            ask(with: .own, continuing: true)
+        case .changeKey: request.isPuttingKey = true
         case .openLimits, .openBilling: break
         }
     }
@@ -89,27 +82,22 @@ struct AIImportSection: View {
             }
         }
         .padding(.vertical, Spacing.s4)
-        .sheet(item: $asking) { asking in
-            AIPermissionSheet(source: asking.source, isOwner: ai.isOwner, rows: leaving.count) {
-                self.asking = nil
-                ai.setPermission(true, for: asking.source)
-                send(with: asking.source)
-            }
-        }
-        .sheet(isPresented: $puttingKey) { AIKeySheet() }
-        .onChange(of: ai.ownKey?.ending) { request.forgetFailure() }
     }
 
     @ViewBuilder private var withoutKey: some View {
         if !ai.isUnknown {
             Text("Di «marca mis suscripciones» y busca las filas por ti. Necesita tu clave de Anthropic.").textStyle(.cuerpo).foregroundStyle(Palette.texto)
-            Button { puttingKey = true } label: { Label("Poner mi clave", systemImage: "key") }.buttonStyle(PillButtonStyle.contrast)
+            Button { request.isPuttingKey = true } label: { Label("Poner mi clave", systemImage: "key") }.buttonStyle(PillButtonStyle.contrast)
         } else if ai.statusFailed {
             AINotice(systemImage: "exclamationmark.circle", title: String(localized: "No podemos cargar la IA"),
                      detail: String(localized: "Mientras, sigue a mano.")) {
                 AIButtons {
                     Button("Reintentar") { Task { await ai.loadStatus() } }.buttonStyle(PillButtonStyle.contrast).disabled(ai.isLoadingStatus)
-                    Button("Usar mi propia clave") { puttingKey = true }.buttonStyle(TextButtonStyle())
+                    // Había elegido la compartida: la suya solo se usa si la toca.
+                    Button(ai.ownKey != nil ? "Usar mi clave" : ai.hadAccess ? "Usar mi propia clave" : "Poner mi clave") {
+                        if ai.ownKey == nil { request.isPuttingKey = true } else { request.useOwnKey() }
+                    }
+                    .buttonStyle(TextButtonStyle())
                 }
             }
         } else {
@@ -117,19 +105,22 @@ struct AIImportSection: View {
         }
     }
 
+    private func thinking(_ count: Int, _ batch: Int, _ total: Int, color: Color = Palette.texto2) -> some View {
+        let looking = String(localized: "Mirando \(count) filas…")
+        let text = total > 1 ? String(localized: "\(looking) (\(batch + 1) de \(total))") : looking
+        return BesideOrBelow {
+            HStack(spacing: Spacing.s8) {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(text).textStyle(.detalle).foregroundStyle(color)
+            }
+            Button("Cancelar") { request.cancel() }.buttonStyle(PillButtonStyle.secondary)
+        }
+        .announces(text)
+    }
+
     @ViewBuilder private var answer: some View {
         switch request.phase {
-        case .thinking(let count, let batch, let total):
-            let looking = String(localized: "Mirando \(count) filas…")
-            let text = total > 1 ? String(localized: "\(looking) (\(batch + 1) de \(total))") : looking
-            BesideOrBelow {
-                HStack(spacing: Spacing.s8) {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
-                    Text(text).textStyle(.detalle).foregroundStyle(Palette.texto2)
-                }
-                Button("Cancelar") { request.cancel() }.buttonStyle(PillButtonStyle.secondary)
-            }
-            .announces(text)
+        case .thinking(let count, let batch, let total): thinking(count, batch, total)
         case .idle, .partial:
             if request.text.isEmpty {
                 examples
@@ -143,7 +134,7 @@ struct AIImportSection: View {
             notice("info.circle", String(localized: "No sé qué filas buscas"), String(localized: "Di qué son, como en estos ejemplos."))
             examples
         case .failed(let problem):
-            failure(AINoticeText(problem))
+            failure(AINoticeText(problem, hasOwnKey: ai.ownKey != nil))
         }
     }
 
@@ -156,7 +147,7 @@ struct AIImportSection: View {
             if !text.actions.isEmpty {
                 AIButtons {
                     ForEach(text.actions, id: \.self) { action in
-                        let title = text.title(of: action, hasOwnKey: ai.ownKey != nil)
+                        let title = action.title(hasOwnKey: ai.ownKey != nil)
                         switch action {
                         case .openLimits: AIConsoleLink(title: title, url: AnthropicConsole.limits)
                         case .openBilling: AIConsoleLink(title: title, url: AnthropicConsole.billing)
@@ -196,8 +187,14 @@ struct AIImportSection: View {
             Label("Propuesta de la IA", systemImage: "sparkles").textStyle(.detalleFuerte)
             WholeWordsText(title).textStyle(.encabezado).accessibilityAddTraits(.isHeader)
             Text([loose, saved].compactMap { $0 }.joined(separator: " ")).textStyle(.detalle)
-            if case .partial(let unseen) = request.phase {
+            if case .partial(let unseen, let actions) = request.phase {
                 Text("No se han podido mirar \(unseen) filas. Vuelve a pedirlo o márcalas a mano.").textStyle(.detalleFuerte)
+                ForEach(actions, id: \.self) { action in
+                    Button(action.title(hasOwnKey: ai.ownKey != nil)) { perform(action) }.buttonStyle(PillButtonStyle.contrast)
+                }
+            } else if case .thinking(let count, let batch, let total) = request.phase, !request.isAskingAgain {
+                // «Reintentar» lo que faltaba, con la caja cerrada.
+                thinking(count, batch, total, color: Palette.sobreLima)
             }
             AIButtons {
                 Button("Pedir otra cosa") { request.isAskingAgain = true }.buttonStyle(PillButtonStyle.contrast)
@@ -262,6 +259,24 @@ struct AIImportSection: View {
                 if let footer { Text(footer) }
             }
         }
+    }
+}
+
+/// Las hojas de la petición. Van en el formulario entero: colgadas de la fila de la caja, que se va al llegar la propuesta, no salen.
+struct AIRequestSheets: ViewModifier {
+    @Bindable var request: AIRequestModel
+    @Environment(SessionModel.self) private var session
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $request.asking) { asking in
+                AIPermissionSheet(source: asking.source, isOwner: session.ai.isOwner, rows: asking.rows) {
+                    request.asking = nil
+                    asking.allow()
+                }
+            }
+            .sheet(isPresented: $request.isPuttingKey) { AIKeySheet() }
+            .onChange(of: session.ai.ownKey?.ending) { request.forgetFailure() }
     }
 }
 

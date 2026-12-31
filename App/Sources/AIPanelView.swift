@@ -109,8 +109,8 @@ struct AIPanelView: View {
                           spentCents: panel.spentCents, limitCents: panel.limitCents,
                           note: (isAlone ? String(localized: "Quedan \(Dollars.text(panel.leftCents)).")
                               : String(localized: "Quedan \(Dollars.text(panel.leftCents)) entre todos.")) + renewal,
-                          spokenNote: (isAlone ? String(localized: "Quedan \(Dollars.rounded(panel.leftCents)).")
-                              : String(localized: "Quedan \(Dollars.rounded(panel.leftCents)) entre todos.")) + renewal)
+                          spokenNote: (isAlone ? String(localized: "Quedan \(Dollars.exact(panel.leftCents)).")
+                              : String(localized: "Quedan \(Dollars.exact(panel.leftCents)) entre todos.")) + renewal)
     }
 
     @ViewBuilder
@@ -174,7 +174,7 @@ private struct AIPersonRow: View {
         guard let limit = person.limitCents else {
             return String(localized: "\(name). \(Dollars.spoken(person.spentCents)) gastados, sin límite propio.")
         }
-        return person.isAtLimit ? String(localized: "\(name). Ha llegado a su límite de \(Dollars.spoken(limit)).")
+        return person.isAtLimit ? String(localized: "\(name). Ha llegado a su límite de \(Dollars.spokenShort(limit)).")
             : String(localized: "\(name). \(Dollars.spoken(person.spentCents)) gastados, límite de \(Dollars.rounded(limit)).")
     }
 
@@ -287,7 +287,7 @@ struct AIPersonView: View {
                     AISpending(title: period.monthName.map { String(localized: "Gasto en \($0)") } ?? String(localized: "Gasto este mes"),
                                spentCents: person.spentCents, limitCents: current,
                                note: String(localized: "Le quedan \(Dollars.text(left)).") + renewal,
-                               spokenNote: String(localized: "Le quedan \(Dollars.rounded(left)).") + renewal)
+                               spokenNote: String(localized: "Le quedan \(Dollars.exact(left)).") + renewal)
                 }
                 AIPanelField(label: String(localized: "Límite al mes, en dólares"), text: $limit, focus: $focus, field: .limit, issue: issue,
                              help: period.nextMonthName.map { String(localized: "Si pones menos de lo gastado, no podrá pedir más hasta \($0).") }

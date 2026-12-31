@@ -13,6 +13,10 @@ actor ServidorIAFalso: SharedAIService {
     /// Las tandas esperan aquí hasta que se abre.
     var retenida = false
     private(set) var tandas = 0
+    /// De quién es la sesión y, por cada tanda, con cuál ha salido y qué filas lleva.
+    var sesion = "ana"
+    private(set) var sesiones: [String] = []
+    private(set) var filas: [[Int]] = []
     private(set) var cambios: [String] = []
     private(set) var lecturas = 0
 
@@ -26,6 +30,8 @@ actor ServidorIAFalso: SharedAIService {
     func pon(panel: SharedAIPanel?) { self.panel = panel }
     func pon(falloAlCambiar: (any Error)?) { self.falloAlCambiar = falloAlCambiar }
     func retiene(_ si: Bool) { retenida = si }
+    func pon(sesion: String) { self.sesion = sesion }
+    func pon(respuestas: [String]) { self.respuestas = respuestas }
 
     static func bien(_ filas: [Int], tipo: String = "suscripcion") -> String {
         let lista = filas.map { #"{"fila":\#($0),"tipo":"\#(tipo)","seguridad":"alta"}"# }.joined(separator: ",")
@@ -42,6 +48,9 @@ actor ServidorIAFalso: SharedAIService {
 
     func sendSharedAIBatch(_ body: Data) async throws -> AIHTTPReply {
         tandas += 1
+        sesiones.append(sesion)
+        let raiz = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        filas.append((raiz?["filas"] as? [[String: Any]])?.compactMap { $0["fila"] as? Int } ?? [])
         let texto = respuestas.isEmpty ? Self.bien([]) : respuestas.removeFirst()
         while retenida { try await Task.sleep(for: .milliseconds(5)) }
         return AIHTTPReply(status: texto.contains("\"error\"") ? 400 : 200, body: Data(texto.utf8))
@@ -68,11 +77,13 @@ actor ServidorIAFalso: SharedAIService {
     func revokeSharedAI(_ person: UUID) async throws {
         if let falloAlCambiar { throw falloAlCambiar }
         cambios.append("quitar")
+        while retenida { try await Task.sleep(for: .milliseconds(5)) }
     }
 
     func setSharedAIActive(_ active: Bool) async throws -> Bool {
         if let falloAlCambiar { throw falloAlCambiar }
         cambios.append("activa \(active)")
+        while retenida { try await Task.sleep(for: .milliseconds(5)) }
         return active
     }
 }
@@ -171,6 +182,7 @@ enum IAMuestras {
         pon("05b-panel-apagado", await sesion(dueno, panel: apagado), NavigationStack { AIPanelView() })
         pon("06-anadir", deDueno, AIGrantView { _ in })
         pon("07-persona", deDueno, AIPersonView(person: personas[1], period: periodo))
+        pon("08-tu-clave", deDueno, AIKeySheet())
         pon("09-permiso", deDueno, AIPermissionSheet(source: .shared, isOwner: false, rows: 118) {})
         let limite = #","tope_centimos":2000,"queda_centimos":0,"coste_maximo_centimos":9,"mes":"2026-12","renueva":"2027-01-01T00:00:00Z""#
         for (nombre, codigo, datos) in [("10-tu-limite", "limite_persona", limite), ("11-limite-de-todos", "limite_total", limite),

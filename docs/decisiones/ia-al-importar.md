@@ -80,6 +80,8 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
+Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Reintentar» si la IA no responde, o «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
+
 ### Errores
 
 | Respuesta | Fallo |

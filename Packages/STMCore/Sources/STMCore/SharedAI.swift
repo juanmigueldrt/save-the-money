@@ -44,6 +44,28 @@ public struct SharedAIStatus: Hashable, Sendable, Decodable {
     }
 }
 
+/// Con qué clave va lo que se pide, según el acceso, la clave guardada y lo elegido. Igual en Android (`Via`); vector
+/// `ia_compartida.json`. Nunca se pasa sola a la clave de la persona: lo pagaría ella.
+public enum AIRoute: Hashable, Sendable {
+    case own, shared
+    /// Sin acceso ni clave.
+    case needsKey
+    /// Había elegido la compartida y ya no tiene acceso. Tiene la suya, pero no se usa sin que lo diga.
+    case withdrawn
+    /// No se ha podido leer el acceso. No es lo mismo que no tenerlo.
+    case unknown
+
+    /// `status` nulo: no se sabe. `choseShared` nulo: aún no ha elegido, y sigue con la suya si la tiene.
+    public init(status: SharedAIStatus?, hasOwnKey: Bool, choseShared: Bool?) {
+        self = switch status?.isAuthorized {
+        case _ where hasOwnKey && choseShared != true: .own
+        case true?: .shared
+        case false?: hasOwnKey ? .withdrawn : .needsKey
+        case nil: .unknown
+        }
+    }
+}
+
 /// El mes del gasto y cuándo se renueva. Los dos salen del servidor: aquí no se mira el reloj.
 public struct SharedAIPeriod: Hashable, Sendable, Decodable {
     /// 1...12, de «2026-12».
@@ -109,6 +131,20 @@ public struct SharedAIPerson: Hashable, Sendable, Identifiable, Decodable {
         case limitCents = "tope_centimos", spentCents = "gastado_centimos", isAtLimit = "en_su_limite"
     }
 
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), username: try c.decode(String.self, forKey: .username),
+                  name: try c.decodeIfPresent(String.self, forKey: .name).flatMap(Self.visible),
+                  isOwner: try c.decode(Bool.self, forKey: .isOwner), limitCents: try c.decodeIfPresent(Int.self, forKey: .limitCents),
+                  spentCents: try c.decode(Int.self, forKey: .spentCents), isAtLimit: try c.decode(Bool.self, forKey: .isAtLimit))
+    }
+
+    /// Un nombre de solo espacios es como no tenerlo.
+    static func visible(_ name: String) -> String? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
     public var displayName: String { name ?? username }
 }
 
@@ -164,7 +200,7 @@ public struct SharedAIGrant: Hashable, Sendable {
     public init(id: UUID, username: String, name: String? = nil) {
         self.id = id
         self.username = username
-        self.name = name
+        self.name = name.flatMap(SharedAIPerson.visible)
     }
 }
 
@@ -248,8 +284,9 @@ public enum SharedAIFailure: Error, Hashable, Sendable {
     case tooMany(retryIn: Int)
     case tooBig
     case invalidRequest
-    /// También un código que esta versión no conoce, o una respuesta sin código.
     case unavailable
+    /// Un código que esta versión no conoce, o una respuesta sin código que no es un fallo del servidor.
+    case unknown
     case refused
     case unreadable
 
@@ -278,14 +315,16 @@ public enum SharedAIFailure: Error, Hashable, Sendable {
         case "peticion_no_valida": .invalidRequest
         case "ia_rechaza": .refused
         case "respuesta_ilegible": .unreadable
-        default: .unavailable
+        case "ia_no_disponible": .unavailable
+        default: .unknown
         }
     }
 
     /// Lee la respuesta a una tanda. `sent`: número de fila → importe, como en `AIResponse.answer`.
-    static func read(_ reply: AIHTTPReply, sent: [Int: Int]) -> Result<AIAnswer, SharedAIFailure> {
+    public static func read(_ reply: AIHTTPReply, sent: [Int: Int]) -> Result<AIAnswer, SharedAIFailure> {
         if let error = JSONValue.parse(reply.text)?["error"] { return .failure(SharedAIFailure(code: error["codigo"]?.string, data: error)) }
-        guard (200..<300).contains(reply.status) else { return .failure(.unavailable) }
+        // Sin código no hay contrato que leer: un 5xx es de algo que va por delante de la función, y la IA no responde.
+        guard (200..<300).contains(reply.status) else { return .failure((500..<600).contains(reply.status) ? .unavailable : .unknown) }
         return AIResponse.answer(reply.text, sent: sent).mapError { _ in .unreadable }
     }
 }

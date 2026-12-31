@@ -1217,6 +1217,9 @@
     "=" : {
 
     },
+    "1 dólar" : {
+
+    },
     "1 día antes" : {
 
     },
@@ -4543,6 +4546,9 @@
     "No podemos cargar la IA" : {
 
     },
+    "No podemos cargar la IA." : {
+
+    },
     "No podemos cargar los accesos" : {
 
     },
@@ -5246,6 +5252,9 @@
 
     },
     "Puede que la hayas borrado allí. Pon otra o sigue a mano." : {
+
+    },
+    "Puedes usar tu clave o seguir a mano." : {
 
     },
     "Puede ser una compra suelta." : {

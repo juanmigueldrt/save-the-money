@@ -8,6 +8,14 @@ import STMUI
 struct CSVImportView: View {
     /// Abierta desde Ajustes, dentro de la pantalla: volver atrás también pregunta.
     var pushed = false
+    /// Las pruebas la abren con un archivo ya leído y lo que conteste la IA.
+    private var opening: CSVLoadedFile?
+
+    init(pushed: Bool = false, opening: CSVLoadedFile? = nil, request: AIRequestModel? = nil) {
+        self.pushed = pushed
+        self.opening = opening
+        if let request { _request = State(initialValue: request) }
+    }
 
     @Environment(SessionModel.self) private var session
     @Environment(UndoCenter.self) private var undo
@@ -157,7 +165,11 @@ struct CSVImportView: View {
             load(picked)
         }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
-        .onAppear { if accountId == nil { accountId = finance.defaultAccount?.id } }
+        .modifier(AIRequestSheets(request: request))
+        .onAppear {
+            if accountId == nil { accountId = finance.defaultAccount?.id }
+            if let opening, fileName == nil { apply(opening) }
+        }
         .onChange(of: finance.activeAccounts) { _, accounts in
             if accountId == nil { accountId = accounts.first?.id }
         }
@@ -255,6 +267,7 @@ struct CSVImportView: View {
 
     /// Pone en pantalla lo leído. La cuenta del formato guardado sólo se usa si todavía existe.
     private func apply(_ file: CSVLoadedFile) {
+        request.newFile()
         fileText = file.text
         fileName = file.fileName
         marks = [:]

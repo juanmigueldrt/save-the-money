@@ -93,6 +93,21 @@ final class IACompartidaRedTests: XCTestCase {
         }
     }
 
+    /// Sin JSON se decide por el estado HTTP: tiene que llegar por el camino de verdad, SDK incluido.
+    func testElEstadoHTTPLlegaPorElSDKYDecideSiNoHayJSON() async {
+        let filas = CSVImporter.rows(in: CSVTable(rows: [["2026-10-17", "COMERCIO INVENTADO", "-12,99"]], delimiter: ";"),
+                                     mapping: CSVMapping(headerRow: nil, date: 0, description: 1, amount: .signed(2)), accountId: UUID())
+        for (estado, cuerpo, esperado) in [(502, "<html><body>Bad gateway</body></html>", SharedAIFailure.unavailable), (500, "", .unavailable),
+                                           (504, "Gateway Timeout", .unavailable), (404, "Not Found", .unknown),
+                                           (503, #"{"error":{"codigo":"ia_desactivada"}}"#, .turnedOff)] {
+            RedFalsa.olvida()
+            RedFalsa.contesta = { _ in .success((estado, cuerpo)) }
+            let salida = await SharedAIClient(service: servidor()).ask(request: "x", rows: filas, currency: "EUR")
+            XCTAssertEqual(salida.problem, .shared(esperado), "\(estado)")
+            XCTAssertEqual(RedFalsa.salidas.count, 1, "\(estado)")
+        }
+    }
+
     func testElPanelLlamaACadaFuncionConSusArgumentos() async throws {
         let persona = UUID()
         RedFalsa.contesta = { peticion in

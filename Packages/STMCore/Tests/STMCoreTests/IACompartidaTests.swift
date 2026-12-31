@@ -101,7 +101,7 @@ final class IACompartidaTests: XCTestCase {
             ("sin_autorizar", "", SharedAIFailure.notAuthorized), ("ia_desactivada", "", .turnedOff),
             ("limite_persona", limite, .personLimit(limitCents: 2000, leftCents: 3, period: mes)), ("limite_total", limite, .totalLimit(period: mes)),
             ("demasiado_grande", "", .tooBig), ("peticion_no_valida", "", .invalidRequest), ("ia_no_disponible", "", .unavailable),
-            ("ia_rechaza", "", .refused), ("respuesta_ilegible", "", .unreadable), ("uno_nuevo", "", .unavailable)
+            ("ia_rechaza", "", .refused), ("respuesta_ilegible", "", .unreadable), ("uno_nuevo", "", .unknown)
         ]
         for (codigo, datos, esperado) in casos {
             for http in [200, 401, 500] {
@@ -115,10 +115,20 @@ final class IACompartidaTests: XCTestCase {
 
     func testUnaRespuestaIncomprensibleNoRompeNada() async {
         for (estado, cuerpo, esperado) in [(200, "<html>", SharedAIFailure.unreadable), (200, "", .unreadable), (200, #"{"entendida":1,"filas":3}"#, .unreadable),
-                                           (502, "<html>", .unavailable), (504, "", .unavailable), (401, #"{"msg":"Invalid JWT"}"#, .unavailable),
-                                           (400, #"{"error":"texto"}"#, .unavailable), (400, #"{"error":{"codigo":7}}"#, .unavailable), (400, #"{"error":null}"#, .unavailable)] {
+                                           (401, #"{"msg":"Invalid JWT"}"#, .unknown), (404, "", .unknown),
+                                           (400, #"{"error":"texto"}"#, .unknown), (400, #"{"error":{"codigo":7}}"#, .unknown), (400, #"{"error":null}"#, .unknown)] {
             let salida = await pide(ServidorIA([.http(estado, cuerpo)]), filas(1))
             XCTAssertEqual(salida.problem, .shared(esperado), "\(estado) \(cuerpo)")
+        }
+    }
+
+    /// Regla G: una página de error de algo que va por delante de la función, o un cuerpo vacío.
+    func testUn5xxSinJSONEsQueLaIANoRespondeYPara() async {
+        for (estado, cuerpo) in [(500, ""), (502, "<html><body>Bad gateway</body></html>"), (503, "Service Unavailable"), (504, "")] {
+            let servidor = ServidorIA([.http(estado, cuerpo), .ok([3])])
+            let salida = await pide(servidor, filas(4))
+            XCTAssertEqual(salida.problem, .shared(.unavailable), "\(estado)")
+            XCTAssertEqual(salida.unseen, [1, 2, 3, 4], "\(estado)")
         }
     }
 
@@ -216,6 +226,87 @@ final class IACompartidaTests: XCTestCase {
             XCTAssertEqual(tandas, [[1, 2], [3, 4]])
             XCTAssertEqual(salida.problem, esperado)
             XCTAssertEqual(salida.unseen, [3, 4, 5, 6])
+        }
+    }
+
+    // MARK: El vector que comparte con Android
+
+    private static func vector(_ parte: String) throws -> [[String: Any]] {
+        var raiz = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { raiz.deleteLastPathComponent() }
+        let datos = try Data(contentsOf: raiz.appendingPathComponent("testdata/vectors/ia_compartida.json"))
+        let todo = try XCTUnwrap(JSONSerialization.jsonObject(with: datos) as? [String: Any])
+        return try XCTUnwrap(todo[parte] as? [[String: Any]])
+    }
+
+    func testVectorPorDondeVaLoQueSePide() throws {
+        let vias: [String: AIRoute] = ["propia": .own, "compartida": .shared, "poner_clave": .needsKey, "retirada": .withdrawn, "no_se_sabe": .unknown]
+        for caso in try Self.vector("via") {
+            let estado = (caso["estado"] as? String).map { SharedAIStatus(isAuthorized: $0 == "con_acceso", isActive: true) }
+            let via = AIRoute(status: estado, hasOwnKey: try XCTUnwrap(caso["propia"] as? Bool), choseShared: (caso["eleccion"] as? String).map { $0 == "compartida" })
+            XCTAssertEqual(via, vias[try XCTUnwrap(caso["via"] as? String)], "\(caso["caso"] ?? "")")
+        }
+    }
+
+    /// Lo que hace el cliente con cada error en la primera de dos tandas: qué manda después, qué espera y si renueva la sesión.
+    func testVectorQueSeHaceConCadaError() async throws {
+        let codigos: [String: SharedAIFailure] = ["sin_sesion": .noSession, "sin_autorizar": .notAuthorized, "ia_desactivada": .turnedOff,
+                                                  "demasiado_grande": .tooBig, "peticion_no_valida": .invalidRequest, "ia_no_disponible": .unavailable,
+                                                  "ia_rechaza": .refused, "respuesta_ilegible": .unreadable, "desconocido": .unknown]
+        let tandas: [String: [[Int]]] = ["para": [[1, 2]], "sigue": [[1, 2], [3, 4]], "espera": [[1, 2], [1, 2], [3, 4]],
+                                         "renueva": [[1, 2], [1, 2], [3, 4]], "parte": [[1, 2], [1], [2], [3, 4]]]
+        for caso in try Self.vector("errores") {
+            let nombre = try XCTUnwrap(caso["caso"] as? String)
+            let http = try XCTUnwrap(caso["http"] as? Int), cuerpo = try XCTUnwrap(caso["cuerpo"] as? String)
+            let codigo = try XCTUnwrap(caso["codigo"] as? String), accion = try XCTUnwrap(caso["accion"] as? String)
+            let periodo = SharedAIPeriod(month: "2026-12", renews: caso["renueva"] as? String)
+            let esperado = switch codigo {
+            case "limite_persona": SharedAIFailure.personLimit(limitCents: caso["tope_centimos"] as? Int, leftCents: try XCTUnwrap(caso["queda_centimos"] as? Int), period: periodo)
+            case "limite_total": SharedAIFailure.totalLimit(period: periodo)
+            case "demasiadas_seguidas": SharedAIFailure.tooMany(retryIn: try XCTUnwrap(caso["reintentar_en"] as? Int))
+            default: try XCTUnwrap(codigos[codigo], nombre)
+            }
+            XCTAssertEqual(SharedAIFailure.read(AIHTTPReply(status: http, body: Data(cuerpo.utf8)), sent: [:]), .failure(esperado), nombre)
+
+            let servidor = ServidorIA([.http(http, cuerpo)]), esperas = Esperas()
+            _ = await pide(servidor, filas(4), esperas: esperas)
+            let mandadas = await servidor.tandas, renovaciones = await servidor.renovaciones, segundos = await esperas.segundos
+            XCTAssertEqual(mandadas, tandas[accion], nombre)
+            XCTAssertEqual(renovaciones, accion == "renueva" ? 1 : 0, nombre)
+            XCTAssertEqual(segundos, accion == "espera" ? [caso["reintentar_en"] as? Int ?? 0] : [], nombre)
+        }
+    }
+
+    func testVectorComoSeLeenElEstadoYElPanel() throws {
+        for caso in try Self.vector("estado") {
+            let nombre = "\(caso["caso"] ?? "")", json = Data(try XCTUnwrap(caso["respuesta"] as? String).utf8)
+            let estado = try? JSONDecoder().decode(SharedAIStatus.self, from: json)
+            guard let lee = caso["lee"] as? String else { XCTAssertNil(estado, nombre); continue }
+            guard lee == "con_acceso" else { XCTAssertEqual(estado, .unauthorized, nombre); continue }
+            // `limita_todos` no se lee: ninguna pantalla lo usa.
+            XCTAssertEqual(estado, SharedAIStatus(isAuthorized: true, isActive: try XCTUnwrap(caso["activa"] as? Bool), isOwner: try XCTUnwrap(caso["es_dueno"] as? Bool),
+                                                  limitCents: caso["tope_centimos"] as? Int, spentCents: try XCTUnwrap(caso["gastado_centimos"] as? Int),
+                                                  leftCents: try XCTUnwrap(caso["queda_centimos"] as? Int),
+                                                  period: SharedAIPeriod(month: "2026-12", renews: "2027-01-01T00:00:00Z")), nombre)
+        }
+        for caso in try Self.vector("panel") {
+            let nombre = "\(caso["caso"] ?? "")", json = Data(try XCTUnwrap(caso["respuesta"] as? String).utf8)
+            let panel = try? JSONDecoder().decode(SharedAIPanel.self, from: json)
+            guard caso["lee"] as? Bool == true else { XCTAssertNil(panel, nombre); continue }
+            let personas = try XCTUnwrap(caso["personas"] as? [[String: Any]])
+            XCTAssertEqual(panel?.people.map(\.username), personas.map { $0["usuario"] as? String }, nombre)
+            XCTAssertEqual(panel?.people.map(\.name), personas.map { $0["nombre"] as? String }, nombre)
+        }
+    }
+
+    func testVectorElLimiteQueSeEscribeYElDiaDeRenovacion() throws {
+        for caso in try Self.vector("limite") {
+            let escrito = try XCTUnwrap(caso["escrito"] as? String)
+            XCTAssertEqual(SharedAILimit.cents(escrito), caso["centimos"] as? Int, "«\(escrito)»")
+        }
+        for caso in try Self.vector("renueva") {
+            let zona = try XCTUnwrap(TimeZone(identifier: try XCTUnwrap(caso["zona"] as? String)))
+            XCTAssertEqual(SharedAIPeriod(month: nil, renews: caso["renueva"] as? String).renewalDay(in: zona)?.iso, caso["dia_local"] as? String, "\(caso["caso"] ?? "")")
         }
     }
 

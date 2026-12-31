@@ -40,7 +40,8 @@ struct AISettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if ai.isUnknown {
+        // Con clave propia sí hay qué enseñar, aunque no se sepa lo de la compartida.
+        if ai.isUnknown, ai.ownKey == nil {
             if ai.statusFailed {
                 notLoaded
                 ownKeyRow
@@ -67,9 +68,12 @@ struct AISettingsView: View {
         }
     }
 
+    /// No se sabe si tiene acceso, y la última vez no lo tenía o nunca se ha leído: nada puede dar a entender que hay una compartida.
+    private var mustNotHint: Bool { ai.status == nil && !ai.hadAccess }
+
     /// No se ha podido saber: no se dice que no tenga acceso, ni que otras personas puedan tenerlo.
     private var notLoaded: some View {
-        AINotice(systemImage: "exclamationmark.circle", title: String(localized: "No podemos cargar la IA")) {
+        AINotice(systemImage: "exclamationmark.circle", title: ai.hadAccess ? String(localized: "No podemos cargar tu gasto.") : String(localized: "No podemos cargar la IA.")) {
             Button("Reintentar") { Task { await ai.loadStatus(); await ai.loadPanel() } }
                 .buttonStyle(PillButtonStyle.contrast)
                 .disabled(ai.isLoadingStatus)
@@ -111,7 +115,7 @@ struct AISettingsView: View {
             AISpending(title: status.period.monthName.map { String(localized: "Tu gasto en \($0)") } ?? String(localized: "Tu gasto este mes"),
                        spentCents: status.spentCents, limitCents: limit,
                        note: String(localized: "Te quedan \(Dollars.text(status.leftCents)).") + renewal,
-                       spokenNote: String(localized: "Te quedan \(Dollars.rounded(status.leftCents)).") + renewal)
+                       spokenNote: String(localized: "Te quedan \(Dollars.exact(status.leftCents)).") + renewal)
                 .card()
         }
     }
@@ -133,7 +137,7 @@ struct AISettingsView: View {
 
     // MARK: Qué clave se usa
 
-    private var showsChoice: Bool { ai.ownKey != nil && (ai.isAuthorized || (ai.status == nil && ai.chosen == .shared)) }
+    private var showsChoice: Bool { ai.ownKey != nil && (ai.isAuthorized || (ai.status == nil && ai.hadAccess && ai.chosen == .shared)) }
 
     private var choice: some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
@@ -142,8 +146,8 @@ struct AISettingsView: View {
             AIKeyOption(title: String(localized: "La compartida"),
                         detail: ai.isOwner ? String(localized: "Usa tu clave, guardada en el servidor.")
                             : limit.map { String(localized: "Hasta \(Dollars.short($0)) al mes. No pagas nada.") } ?? String(localized: "No pagas nada."),
-                        spokenDetail: ai.isOwner ? nil : limit.map { String(localized: "Hasta \(Dollars.spoken($0)) al mes. No pagas nada.") },
-                        position: 1, isSelected: ai.source == .shared) { ai.choose(.shared) }
+                        spokenDetail: ai.isOwner ? nil : limit.map { String(localized: "Hasta \(Dollars.spokenShort($0)) al mes. No pagas nada.") },
+                        position: 1, isSelected: ai.chosen == .shared) { ai.choose(.shared) }
             Divider().overlay(Palette.borde)
             AIKeyOption(title: String(localized: "La tuya"),
                         detail: String(localized: "Termina en \(ai.ownKey?.ending ?? ""). La pagas tú en Anthropic."),
@@ -192,9 +196,14 @@ struct AISettingsView: View {
 
     private var ownKeyRow: some View {
         Button { puttingKey = true } label: {
-            AIRowLabel(title: ai.isOwner ? String(localized: "Usar otra clave en este dispositivo") : String(localized: "Usar mi propia clave"),
-                       detail: ai.isOwner ? String(localized: "No cuenta en el límite de todos.")
-                           : String(localized: "El gasto lo pagarías tú, en tu cuenta de Anthropic."))
+            if mustNotHint {
+                AIRowLabel(title: String(localized: "Poner mi clave"),
+                           detail: String(localized: "La IA funciona con tu propia cuenta de Anthropic. El uso lo cobra Anthropic a esa cuenta."))
+            } else {
+                AIRowLabel(title: ai.isOwner ? String(localized: "Usar otra clave en este dispositivo") : String(localized: "Usar mi propia clave"),
+                           detail: ai.isOwner ? String(localized: "No cuenta en el límite de todos.")
+                               : String(localized: "El gasto lo pagarías tú, en tu cuenta de Anthropic."))
+            }
         }
         .buttonStyle(.plain)
         .card()
@@ -231,7 +240,7 @@ struct AISettingsView: View {
                 ? String(localized: "La tuya se guarda cifrada en este dispositivo, y las filas van directas a Anthropic.")
                 : String(localized: "Se guarda cifrada en este dispositivo. No sale en informes ni exportaciones.")
         }
-        if lostShared { return String(localized: "Se guarda cifrada en este dispositivo. No sale en informes ni exportaciones.") }
+        if lostShared || mustNotHint { return String(localized: "Se guarda cifrada en este dispositivo. No sale en informes ni exportaciones.") }
         if ai.isOwner {
             return String(localized: "La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.")
         }

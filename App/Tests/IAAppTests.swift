@@ -3,13 +3,13 @@ import SwiftUI
 @testable import SaveTheMoney
 import STMCore
 
-/// La IA al importar en la app (ORC-550): con qué clave se pide, los permisos, lo que se dice y lo que no se pisa. Datos inventados.
+/// Lo común a las pruebas de la IA en la app. Datos inventados.
 @MainActor
-final class IAAppTests: XCTestCase {
-    private let ana = UUID(), luis = UUID()
-    private var defaults: UserDefaults!
-    private var llaves: MemoryAIKeyStore!
-    private var anthropic: AnthropicFalso!
+class IACaso: XCTestCase {
+    let ana = UUID(), luis = UUID()
+    var defaults: UserDefaults!
+    var llaves: MemoryAIKeyStore!
+    var anthropic: AnthropicFalso!
     private let suite = "ia-app-tests"
 
     override func setUp() async throws {
@@ -21,22 +21,23 @@ final class IAAppTests: XCTestCase {
 
     override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
 
-    private func modelo(_ servidor: ServidorIAFalso, sleep: @escaping AIRunner.Sleep = { _ in }) -> AIModel {
+    func modelo(_ servidor: ServidorIAFalso, sleep: @escaping AIRunner.Sleep = { _ in }) -> AIModel {
         AIModel(services: IAMuestras.servicios(servidor, anthropic, llaves: llaves), defaults: defaults, sleep: sleep)
     }
 
-    private func abre(_ ia: AIModel, _ cuenta: UUID) async {
+    func abre(_ ia: AIModel, _ cuenta: UUID) async {
         ia.open(cuenta)
         await ia.lee()
     }
 
-    private func pide(_ peticion: AIRequestModel, _ ia: AIModel, _ clave: AIModel.Source = .shared, filas: [CSVImportRow] = IAMuestras.filas,
-                      aMano: @escaping @MainActor () -> Set<Int> = { [] }) {
+    func pide(_ peticion: AIRequestModel, _ ia: AIModel, _ clave: AIModel.Source = .shared, filas: [CSVImportRow] = IAMuestras.filas,
+              permiso: Bool = true, sigue: Bool = false, aMano: @escaping @MainActor () -> Set<Int> = { [] }) {
+        if permiso { ia.setPermission(true, for: clave) }
         peticion.text = "Marca mis suscripciones"
-        peticion.ask(ia, with: clave, rows: filas, existing: [], byHand: aMano)
+        peticion.ask(ia, with: clave, rows: filas, existing: [], continuing: sigue, byHand: aMano)
     }
 
-    private func espera(_ motivo: String = "no llega", _ condicion: @MainActor () async -> Bool) async {
+    func espera(_ motivo: String = "no llega", _ condicion: @MainActor () async -> Bool) async {
         for _ in 0..<600 {
             if await condicion() { return }
             try? await Task.sleep(for: .milliseconds(5))
@@ -44,6 +45,15 @@ final class IAAppTests: XCTestCase {
         XCTFail(motivo)
     }
 
+    /// 320 filas: tres tandas, de 150, 150 y 20.
+    var largo: [CSVImportRow] {
+        (1...320).map { IAMuestras.fila($0, "2026-\($0 <= 150 ? "10" : $0 <= 300 ? "11" : "12")-05", "MUSICA INVENTADA \($0 % 150)", -999) }
+    }
+}
+
+/// La IA al importar en la app (ORC-550): con qué clave se pide, los permisos, lo que se dice y lo que no se pisa. Datos inventados.
+@MainActor
+final class IAAppTests: IACaso {
     // MARK: Regla 1: nunca cambia de clave sola
 
     func testSiLaCompartidaFallaNoSePasaSolaALaClaveDeLaPersona() async {
@@ -215,18 +225,18 @@ final class IAAppTests: XCTestCase {
         XCTAssertEqual(limite.title, "Has llegado a tu límite de este mes")
         XCTAssertEqual(limite.detail, "Son 20\u{A0}$ y se renueva el 1 de enero. Mientras, sigue a mano.")
         XCTAssertEqual(limite.actions, [.useOwnKey])
-        XCTAssertEqual(limite.title(of: .useOwnKey, hasOwnKey: false), "Usar mi propia clave")
-        XCTAssertEqual(limite.title(of: .useOwnKey, hasOwnKey: true), "Usar mi clave")
+        XCTAssertEqual(limite.actions[0].title(hasOwnKey: false), "Usar mi propia clave")
+        XCTAssertEqual(limite.actions[0].title(hasOwnKey: true), "Usar mi clave")
         XCTAssertEqual(aviso(.personLimit(limitCents: 2000, leftCents: 3, period: periodo)).title, "Te quedan 0,03\u{A0}$ y esta petición puede costar más")
         XCTAssertEqual(aviso(.totalLimit(period: periodo)).detail, "Es el límite entre todos los que la usan. Vuelve el 1 de enero. Mientras, sigue a mano.")
         XCTAssertEqual(aviso(.notAuthorized).title, "Ya no tienes acceso a la IA")
         XCTAssertEqual(aviso(.turnedOff).title, "La IA está apagada por ahora")
         XCTAssertEqual(aviso(.noSession).title, "Tu sesión ha caducado")
         XCTAssertEqual(aviso(.unavailable).title, "La IA no responde")
-        for fallo in [SharedAIFailure.refused, .unreadable, .tooBig, .invalidRequest] { XCTAssertEqual(aviso(fallo).title, "No ha salido bien") }
+        for fallo in [SharedAIFailure.refused, .unreadable, .tooBig, .invalidRequest, .unknown] { XCTAssertEqual(aviso(fallo).title, "No ha salido bien") }
         // «Reintentar» solo si la IA no responde.
         for fallo in [SharedAIFailure.personLimit(limitCents: nil, leftCents: 0, period: SharedAIPeriod()), .totalLimit(period: SharedAIPeriod()),
-                      .notAuthorized, .turnedOff, .noSession, .refused, .unreadable, .tooBig, .invalidRequest] {
+                      .notAuthorized, .turnedOff, .noSession, .refused, .unreadable, .tooBig, .invalidRequest, .unknown] {
             XCTAssertFalse(aviso(fallo).actions.contains(.retry))
             XCTAssertFalse(aviso(fallo).detail.isEmpty)
         }
@@ -235,17 +245,13 @@ final class IAAppTests: XCTestCase {
 
     // MARK: Reglas 7 y 8: a mitad de un archivo
 
-    private var largo: [CSVImportRow] {
-        (1...320).map { IAMuestras.fila($0, "2026-\($0 <= 150 ? "10" : $0 <= 300 ? "11" : "12")-05", "MUSICA INVENTADA \($0 % 150)", -999) }
-    }
-
     func testElLimiteAMitadDejaLoMiradoYDiceCuantasFaltan() async {
         let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), ServidorIAFalso.error("limite_persona")])
         let ia = modelo(servidor), peticion = AIRequestModel()
         await abre(ia, ana)
         pide(peticion, ia, filas: largo)
         await espera { !peticion.isThinking }
-        XCTAssertEqual(peticion.phase, .partial(unseen: 170))
+        XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: [.useOwnKey]))
         XCTAssertEqual(peticion.review.proposal?.lines, [1])
         let tandas = await servidor.tandas
         XCTAssertEqual(tandas, 2, "no se lanza la tercera")
@@ -261,7 +267,7 @@ final class IAAppTests: XCTestCase {
         XCTAssertTrue(peticion.isThinking, "esperar no es un error")
         peticion.cancel()
         await espera("no se corta") { !peticion.isThinking }
-        XCTAssertEqual(peticion.phase, .partial(unseen: 170))
+        XCTAssertEqual(peticion.phase, .partial(unseen: 170, actions: []))
         XCTAssertEqual(peticion.review.proposal?.lines, [1])
     }
 

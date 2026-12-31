@@ -179,7 +179,7 @@ struct AIConsoleLink: View {
     var body: some View {
         Link(destination: url) {
             HStack(spacing: Spacing.s4) {
-                Text(title).underline()
+                Text(title).underline().multilineTextAlignment(.leading)
                 Image(systemName: "arrow.up.right").accessibilityHidden(true)
             }
             .textStyle(.cuerpoFuerte)

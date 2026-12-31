@@ -7,14 +7,24 @@ enum Dollars {
     static func text(_ cents: Int) -> String { exact(cents) + "\u{00A0}$" }
     /// Un límite: «20 $», o «20,50 $» si no es redondo.
     static func short(_ cents: Int) -> String { rounded(cents) + "\u{00A0}$" }
-    /// Lo que lee VoiceOver: «8,80 dólares».
-    static func spoken(_ cents: Int) -> String { String(localized: "\(rounded(cents)) dólares") }
+    /// Lo que lee VoiceOver de un gasto: «8,80 dólares».
+    static func spoken(_ cents: Int) -> String { inWords(exact(cents)) }
+    /// Y de un límite: «20 dólares», «1 dólar».
+    static func spokenShort(_ cents: Int) -> String { inWords(rounded(cents)) }
+    private static func inWords(_ number: String) -> String {
+        number == "1" ? String(localized: "1 dólar") : String(localized: "\(number) dólares")
+    }
     /// Para el campo del límite: «20» o «20,50».
-    static func rounded(_ cents: Int) -> String { cents % 100 == 0 ? "\(cents / 100)" : exact(cents) }
+    static func rounded(_ cents: Int) -> String { cents % 100 == 0 ? String(exact(cents).dropLast(3)) : exact(cents) }
 
+    /// «8,80», «1.234,50».
     static func exact(_ cents: Int) -> String {
         let rest = abs(cents) % 100
-        return "\(cents < 0 ? "−" : "")\(abs(cents) / 100),\(rest < 10 ? "0" : "")\(rest)"
+        var whole = "\(abs(cents) / 100)"
+        for place in stride(from: 3, to: 12, by: 4) where whole.count > place {
+            whole.insert(".", at: whole.index(whole.endIndex, offsetBy: -place))
+        }
+        return "\(cents < 0 ? "−" : "")\(whole),\(rest < 10 ? "0" : "")\(rest)"
     }
 }
 
@@ -53,6 +63,21 @@ struct AINoticeText: Equatable {
         case putKey
         case changeKey
         case openLimits, openBilling
+
+        /// Sirve para mirar lo que ha quedado sin mirar.
+        var continues: Bool { self != .openLimits && self != .openBilling }
+
+        func title(hasOwnKey: Bool) -> String {
+            switch self {
+            case .retry: String(localized: "Reintentar")
+            case .useOwnKey where hasOwnKey, .putKey where hasOwnKey: String(localized: "Usar mi clave")
+            case .useOwnKey: String(localized: "Usar mi propia clave")
+            case .putKey: String(localized: "Poner mi clave")
+            case .changeKey: String(localized: "Cambiar la clave")
+            case .openLimits: String(localized: "Ver mi tope")
+            case .openBilling: String(localized: "Añadir saldo")
+            }
+        }
     }
 
     var systemImage: String
@@ -69,13 +94,14 @@ struct AINoticeText: Equatable {
         self.actions = actions
     }
 
-    init(_ problem: AIProblem, timeZone: TimeZone = .current) {
+    /// `hasOwnKey`: hay una clave propia guardada en este dispositivo.
+    init(_ problem: AIProblem, hasOwnKey: Bool = false, timeZone: TimeZone = .current) {
         switch problem {
         case .offline:
             self.init("wifi.slash", String(localized: "Sin conexión"), String(localized: "Tu petición sigue aquí y no se ha cambiado ninguna fila."),
                       tone: .error, actions: [.retry])
         case .own(let failure): self.init(own: failure)
-        case .shared(let failure): self.init(shared: failure, timeZone: timeZone)
+        case .shared(let failure): self.init(shared: failure, hasOwnKey: hasOwnKey, timeZone: timeZone)
         }
     }
 
@@ -101,14 +127,15 @@ struct AINoticeText: Equatable {
         }
     }
 
-    private init(shared failure: SharedAIFailure, timeZone: TimeZone) {
+    private init(shared failure: SharedAIFailure, hasOwnKey: Bool, timeZone: TimeZone) {
         switch failure {
         case .noSession:
             self.init("person.crop.circle.badge.exclamationmark", String(localized: "Tu sesión ha caducado"),
                       String(localized: "Vuelve a iniciar sesión para usar la IA, o sigue a mano."))
         case .notAuthorized:
             self.init("lock", String(localized: "Ya no tienes acceso a la IA"),
-                      String(localized: "Para seguir usándola, pon tu propia clave. También puedes seguir a mano."), actions: [.putKey])
+                      hasOwnKey ? String(localized: "Puedes usar tu clave o seguir a mano.")
+                          : String(localized: "Para seguir usándola, pon tu propia clave. También puedes seguir a mano."), actions: [.putKey])
         case .turnedOff:
             self.init("info.circle", String(localized: "La IA está apagada por ahora"),
                       String(localized: "Tu petición sigue aquí. Mientras, sigue a mano."), actions: [.useOwnKey])
@@ -136,7 +163,7 @@ struct AINoticeText: Equatable {
         case .invalidRequest:
             self.init("info.circle", String(localized: "No ha salido bien"),
                       String(localized: "Es un fallo de la app, no tuyo. Tu petición sigue aquí. Mientras, sigue a mano."))
-        case .refused, .unreadable: self = Self.notWell
+        case .refused, .unreadable, .unknown: self = Self.notWell
         // `tooMany` se espera sin decir nada; si llega aquí es que el servidor no deja de pedirlo.
         case .unavailable, .tooMany:
             self.init("icloud.slash", String(localized: "La IA no responde"),
@@ -152,18 +179,6 @@ struct AINoticeText: Equatable {
         if seconds <= 90 { return String(localized: "Anthropic está ocupado ahora mismo. Prueba en \(seconds) segundos o sigue a mano.") }
         let minutes = (seconds + 59) / 60
         return String(localized: "Anthropic está ocupado ahora mismo. Prueba en \(minutes) minutos o sigue a mano.")
-    }
-
-    func title(of action: Action, hasOwnKey: Bool) -> String {
-        switch action {
-        case .retry: String(localized: "Reintentar")
-        case .useOwnKey where hasOwnKey, .putKey where hasOwnKey: String(localized: "Usar mi clave")
-        case .useOwnKey: String(localized: "Usar mi propia clave")
-        case .putKey: String(localized: "Poner mi clave")
-        case .changeKey: String(localized: "Cambiar la clave")
-        case .openLimits: String(localized: "Ver mi tope")
-        case .openBilling: String(localized: "Añadir saldo")
-        }
     }
 }
 

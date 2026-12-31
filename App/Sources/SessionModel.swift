@@ -193,6 +193,7 @@ final class SessionModel {
 
     func signOut() async {
         signOutError = nil
+        ai.cut()
         do {
             try await services.auth.signOut()
         } catch {
