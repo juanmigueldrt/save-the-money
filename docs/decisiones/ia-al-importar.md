@@ -1,6 +1,6 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes. De la clave compartida está hecho el servidor; las pantallas, pendientes en las tres.
+Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Con la clave propia está hecho en Android, iPhone y Mac. Con la compartida están hechos el servidor, iPhone y Mac; Android, pendiente.
 
 Cada persona pone su propia clave de la API de Anthropic, o usa la del dueño si él la ha autorizado. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
@@ -111,8 +111,6 @@ Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispo
 
 ## Pendiente
 
-- La clave compartida en las tres apps: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md).
-
-- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
+- La clave compartida en Android: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md). iPhone y Mac ya lo tienen: [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
 - El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.

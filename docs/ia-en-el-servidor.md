@@ -1,6 +1,6 @@
 # La IA con la clave del dueño, en el servidor (ORC-550)
 
-Estado: la parte del servidor está hecha (función `supabase/functions/ia-importar` y migración `20261231090000_orc550_ia_compartida.sql`). Las pantallas de Android, iPhone y Mac están pendientes; sus textos y reglas, aprobados por el dueño el 2026-12-31, están en el diseño de ORC-550. La decisión está en [ia-al-importar.md](decisiones/ia-al-importar.md#clave-compartida-en-el-servidor-orc-550).
+Estado: la parte del servidor está hecha (función `supabase/functions/ia-importar` y migración `20261231090000_orc550_ia_compartida.sql`). iPhone y Mac ya la usan ([ia-al-importar-ios.md](ia-al-importar-ios.md)); Android está pendiente. Los textos y reglas de las pantallas, aprobados por el dueño el 2026-12-31, están en el diseño de ORC-550. La decisión está en [ia-al-importar.md](decisiones/ia-al-importar.md#clave-compartida-en-el-servidor-orc-550).
 
 Las cuentas que autoriza el dueño usan la IA al importar sin poner ninguna clave: la app manda las filas a la función `ia-importar`, que llama a Anthropic con la clave del dueño y apunta lo que cuesta. Quien tenga su propia clave puede seguir usándola como hasta ahora; las dos formas mandan lo mismo a Anthropic.
 
@@ -205,6 +205,6 @@ Leídas el 2026-12-31:
 
 ## Pendiente
 
-- Las pantallas y la llamada en Android, iPhone y Mac.
+- Las pantallas y la llamada en Android.
 - Probar con una clave real (el paso 6 de la puesta en marcha): que la petición entera se acepta (también `effort: "low"`, que la documentación dice que Haiku 5.5 admite), cuánto tarda una tanda de 150 filas y si la reserva calculada queda por encima del uso real.
 - Si Anthropic cambia el precio de Haiku 5.5, cambiar la fila de `private.ia_precios`.

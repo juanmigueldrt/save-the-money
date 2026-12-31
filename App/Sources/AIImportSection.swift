@@ -208,7 +208,13 @@ struct AIImportSection: View {
         }
         .foregroundStyle(Palette.sobreLima)
         .frame(maxWidth: .infinity, alignment: .leading)
+        #if os(macOS)
+        // Los formularios de Mac no pintan `listRowBackground`.
+        .padding(Spacing.s16)
+        .background(Palette.lima, in: RoundedRectangle(cornerRadius: Radius.interior, style: .continuous))
+        #else
         .listRowBackground(Palette.lima)
+        #endif
         .announces(title)
     }
 
@@ -291,8 +297,10 @@ private struct AIRequestField: View {
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
-            TextField("Di qué filas buscas y qué son", text: $request.text, axis: .vertical)
+            TextField("Di qué filas buscas y qué son", text: $request.text, prompt: Text("Di qué filas buscas y qué son"), axis: .vertical)
                 .textFieldStyle(.plain)
+                // En un formulario de Mac, el título sale al lado del campo.
+                .labelsHidden()
                 .lineLimit(1...4)
                 .textStyle(.cuerpo)
                 .foregroundStyle(Palette.texto)
@@ -317,8 +325,8 @@ private struct AIRequestField: View {
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)
         .frame(minHeight: 52)
-        .background(Palette.superficie, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.bordeControl, lineWidth: 1) }
+        .background(Palette.superficie, in: RoundedRectangle(cornerRadius: Radius.tarjeta, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radius.tarjeta, style: .continuous).strokeBorder(Palette.bordeControl, lineWidth: 1) }
     }
 
     private static var round: CircleButtonStyle { CircleButtonStyle(fill: Palette.contraste, foreground: Palette.sobreContraste) }
