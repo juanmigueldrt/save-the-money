@@ -81,12 +81,15 @@ class CortarIaTest {
     private inner class Ia(val clave: Clave, val contesta: suspend (Int) -> Dice) {
         val llamadas: MutableList<Llamada> = java.util.Collections.synchronizedList(mutableListOf())
         private val aLaVez = AtomicInteger(0)
+
+        // Aparte de [llamadas], que las pruebas vacían: la n de [contesta] cuenta todas desde el principio.
+        private val total = AtomicInteger(0)
         val maximo = AtomicInteger(0)
 
         private suspend fun llama(cuerpo: String, lineas: List<Int>): RespuestaHttp {
             val n = synchronized(llamadas) {
                 llamadas += Llamada(lineas, cuerpo)
-                llamadas.size
+                total.incrementAndGet()
             }
             maximo.accumulateAndGet(aLaVez.incrementAndGet(), ::maxOf)
             try {
