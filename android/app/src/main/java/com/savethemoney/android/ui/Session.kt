@@ -8,11 +8,13 @@ import com.savethemoney.android.data.AppTheme
 import com.savethemoney.android.data.AppError
 import com.savethemoney.android.data.ChangePasswordForm
 import com.savethemoney.android.data.Backend
+import com.savethemoney.android.data.BudgetAlert
 import com.savethemoney.android.data.FinanceService
 import com.savethemoney.android.data.Household
 import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.NoNotifier
 import com.savethemoney.android.data.Notifier
+import com.savethemoney.android.data.PlannedReminder
 import com.savethemoney.android.data.Profile
 import com.savethemoney.android.data.RemovedHousehold
 import com.savethemoney.android.data.SignUpForm
@@ -33,8 +35,12 @@ class Session(
     val isDemo: Boolean,
     private val today: () -> LocalDate = LocalDate::now,
     private val notifier: Notifier = NoNotifier,
-    /** Borra lo que queda en el dispositivo de la cuenta: exportados y avisos mostrados. */
+    /** Borra lo que queda en el dispositivo de la cuenta al salir de ella: exportados, lo último visto y paneles. */
     private val borrarLocal: () -> Unit = {},
+    /** Los avisos y sus preferencias son de una cuenta: se apagan si el servidor rechaza la sesión (ORC-555). */
+    private val avisosDeCuenta: AvisosPorCuenta = AvisosPorCuenta(AvisosDelMovilEnMemoria()),
+    /** Borra lo exportado. Al rechazarse la sesión, que no lo encuentre quien entre después. */
+    private val borrarExportados: () -> Unit = {},
     /** El hogar que eligió cada persona en este dispositivo (id de usuario a id de hogar), en las preferencias. */
     private val hogarElegido: (String) -> String? = { null },
     private val eligeHogar: (String, String) -> Unit = { _, _ -> },
@@ -42,7 +48,7 @@ class Session(
     private val olvidaHogar: (String) -> Unit = {},
     /** El panel que dejó abierto cada persona en cada hogar (id de usuario e id de hogar), en este dispositivo. */
     private val panelAbierto: (String, String) -> OpenPanel = { _, _ -> OpenPanel() },
-    /** La clave de Anthropic de este dispositivo. Se borra al salir de la cuenta en él. */
+    /** La IA: la clave de Anthropic de este dispositivo y la compartida del servidor. Se borra al salir de la cuenta en él. */
     val ia: IaModel = IaModel.enMemoria(),
     /** Lo que el móvil recuerda de la pareja de colores de cada cuenta. */
     almacenColores: AlmacenColores = AlmacenColoresEnMemoria(),
@@ -105,6 +111,12 @@ class Session(
     /** Cambia cada vez que se entra o se sale: lo pedido con un número no se aplica con otro. */
     private var cuenta = 0
 
+    /**
+     * Aún no se sabe si vale la sesión con la que se abrió la app. Lo guardado sin dueño, de antes de ORC-555, solo pasa a
+     * esa cuenta; si se entra con usuario y contraseña, o la sesión no vale, se borra.
+     */
+    private var alArrancar = true
+
     /** Al abrir la app y en «Reintentar»: el fallo ya queda en el estado. */
     suspend fun start() {
         try {
@@ -140,7 +152,7 @@ class Session(
     suspend fun watchSession() {
         backend.sessionEnded.collect {
             if (state == State.Loading || state == State.SignedOut) return@collect
-            salirEnEsteDispositivo()
+            salirEnEsteDispositivo(rechazada = true)
             signOutNotice = AppError.NotSignedIn.message
         }
     }
@@ -158,6 +170,9 @@ class Session(
         val next = try {
             usuario = backend.currentUserId()
             if (usuario == null) {
+                // Supabase borra la sesión guardada cuando rechaza el refresco: no se sabe si fue un rechazo o se salió. Lo
+                // decide lo que se apuntó aquí: si la cuenta que tenía la sesión no llegó a salir, es un rechazo (ORC-555).
+                rechazada = avisosDeCuenta.teniaSesion
                 State.SignedOut
             } else {
                 isOpening = true
@@ -172,6 +187,9 @@ class Session(
                     emptyList()
                 }
                 if (cuenta != quien) return
+                // Antes de cargar nada: los avisos que programe esta carga ya son de esta cuenta.
+                avisosDeCuenta.entra(profile.id, alArrancar)
+                alArrancar = false
                 households = homes
                 removedHouseholds = anteriores
                 val elegido = hogarElegido(profile.id)
@@ -199,13 +217,15 @@ class Session(
         }
         if (cuenta != quien) return
         // También al arrancar: si la app se cerró a mitad de salir, los avisos de esa cuenta seguían programados.
-        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: solo se cambia de pantalla.
+        // Si es el servidor quien rechaza la sesión, sigue guardada y puede volver a valer: se cambia de pantalla y se apagan
+        // sus avisos, que se encienden si vuelve la misma cuenta (ORC-555).
         if (next == State.SignedOut && !rechazada) return salirEnEsteDispositivo()
+        if (rechazada) alRechazarse()
         if (next is State.Ready) {
             // Se carga antes de cambiar de estado para que Inicio no aparezca a ceros. Otro día de inicio del mes
             // también da modelos nuevos: presupuestos e informes van por otros periodos.
             if (finance?.household?.id != next.household.id || finance?.household?.monthStartDay != next.household.monthStartDay) {
-                val model = FinanceModel(next.household, financeService, today, notifier, panelAbierto(next.profile.id, next.household.id))
+                val model = FinanceModel(next.household, financeService, today, avisosDe(quien), panelAbierto(next.profile.id, next.household.id))
                 if (state == State.Loading) opening = model
                 model.load()
                 if (cuenta != quien) return
@@ -228,13 +248,28 @@ class Session(
             State.SignedOut -> colores.alSalir()
             else -> {}
         }
+        // Lo que la IA guarda de cada cuenta (permiso, clave elegida) va con su id: otra cuenta no lo hereda.
+        when (next) {
+            is State.Ready -> ia.cuenta = next.profile.id
+            is State.NeedsHousehold -> ia.cuenta = next.profile.id
+            State.SignedOut -> ia.cuenta = null
+            else -> {}
+        }
     }
 
     suspend fun signIn(username: String, password: String) {
         val usuario = Username.parse(username, forSignIn = true).getOrThrow()
         turno.withLock {
-            backend.signIn(usuario, password)
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
+            val id = backend.signIn(usuario, password)
             cuenta++
+            // Si es la cuenta dueña de los avisos dormidos, se encienden ya: aunque la carga falle por la red, no se queda sin
+            // ellos hasta reabrir la app (ORC-555).
+            avisosDeCuenta.vuelve(id)
+            // La cuenta que llegue no es la de la sesión con que se abrió la app.
+            alArrancar = false
         }
         refresh()
     }
@@ -243,8 +278,13 @@ class Session(
         form.firstIssue?.let { throw AppError.InvalidInput(it) }
         val usuario = Username.parse(form.username).getOrThrow()
         turno.withLock {
+            // Antes de cambiar el token: lo que fuera por la IA de la cuenta de antes se corta aquí, y una clave sin cuenta
+            // (de antes de ORC-550) no pasa a esta.
+            ia.entraOtraVez()
             backend.signUp(usuario, form.password, form.trimmedDisplayName)
             cuenta++
+            // La cuenta que llegue no es la de la sesión con que se abrió la app.
+            alArrancar = false
         }
         refresh()
     }
@@ -331,6 +371,8 @@ class Session(
                 if (cuenta != quien) return@withLock
                 // Lo pedido antes ha fallado mientras se esperaba; después de salir ya no habría dónde decirlo.
                 val pendiente = accountError?.takeIf { yaDicho == null }?.let { "No se ha hecho el último cambio que pediste en tu cuenta. $it" }
+                // Antes de cerrarla: si la app muere sin sesión y sin haber borrado, al volver se sabe que se salió.
+                avisosDeCuenta.vaASalir()
                 val fallo = try {
                     backend.signOut()
                     null
@@ -353,13 +395,21 @@ class Session(
     suspend fun deleteAccount(currentPassword: String) {
         val usuario = profile?.id
         cambioDeCuenta {
+            // Antes de borrarla, como al cerrar sesión: si la app muere con la cuenta ya borrada, al volver no se toma por un
+            // rechazo y se borra lo suyo (ORC-555).
+            avisosDeCuenta.vaASalir()
             try {
                 backend.deleteAccount(currentPassword)
             } catch (e: CancellationException) {
+                avisosDeCuenta.sigue()
                 throw e
             } catch (e: Exception) {
                 // La respuesta pudo perderse con la cuenta ya borrada; al reintentar, la contraseña tampoco valdría.
-                if (!olvidaSiNoExiste()) throw e
+                if (!olvidaSiNoExiste()) {
+                    // No se ha borrado (sin red, contraseña equivocada): la sesión sigue y no se pierde nada suyo.
+                    avisosDeCuenta.sigue()
+                    throw e
+                }
             }
             cuentaBorrada(usuario)
         }
@@ -378,6 +428,7 @@ class Session(
             true
         }
         if (existe) return false
+        avisosDeCuenta.vaASalir()
         try {
             backend.signOut()
         } catch (e: CancellationException) {
@@ -396,11 +447,22 @@ class Session(
         signOutNotice = null
     }
 
-    /** Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la app sin sesión. */
-    private fun salirEnEsteDispositivo() {
+    /**
+     * Lo que queda de la cuenta en este dispositivo: avisos, exportados, la clave de Anthropic y lo cargado en memoria. Deja la
+     * app sin sesión. Si el servidor ha [rechazada] la sesión, sus avisos y preferencias se guardan apagados, y la clave y lo
+     * de la IA se quedan atados a su cuenta: al volver la misma persona los tiene y otra no los ve (ORC-550 y ORC-555).
+     */
+    private fun salirEnEsteDispositivo(rechazada: Boolean = false) {
         cuenta++
-        notifier.replaceReminders(emptyList())
-        ia.borra()
+        if (rechazada) {
+            // Sin vaciar los pendientes: al volver la misma cuenta, los de tarjetas, préstamos e inversiones siguen ahí.
+            alRechazarse()
+            ia.cuenta = null
+        } else {
+            notifier.replaceReminders(emptyList())
+            avisosDeCuenta.borra()
+            ia.borra()
+        }
         borrarLocal()
         finance = null
         households = emptyList()
@@ -408,6 +470,31 @@ class Session(
         forgetAccountResult()
         colores.alSalir()
         state = State.SignedOut
+    }
+
+    /**
+     * Los avisos de unas finanzas de la cuenta [quien]. Lo que programe una carga que acaba después de salir o de entrar otra
+     * cuenta no se guarda: ya no es de quien tiene la sesión (ORC-555).
+     */
+    private fun avisosDe(quien: Int): Notifier = object : Notifier by notifier {
+        override fun replaceReminders(reminders: List<PlannedReminder>, prefix: String) {
+            if (cuenta == quien) notifier.replaceReminders(reminders, prefix)
+        }
+
+        override fun hideAmounts() {
+            if (cuenta == quien) notifier.hideAmounts()
+        }
+
+        override fun budgetAlerts(alerts: List<BudgetAlert>) {
+            if (cuenta == quien) notifier.budgetAlerts(alerts)
+        }
+    }
+
+    /** El servidor rechaza la sesión: nada de esa cuenta sale ni queda a mano de quien entre después. */
+    private fun alRechazarse() {
+        alArrancar = false
+        avisosDeCuenta.rechazada()
+        borrarExportados()
     }
 
     suspend fun createHousehold(name: String) {
@@ -441,7 +528,7 @@ class Session(
         households = households.map { if (it.id == updated.id) updated else it }
         val s = state
         if (s is State.Ready && s.household.id == updated.id) {
-            val nuevo = FinanceModel(updated, financeService, today, notifier, panelAbierto(s.profile.id, updated.id)).also { it.load() }
+            val nuevo = FinanceModel(updated, financeService, today, avisosDe(cuenta), panelAbierto(s.profile.id, updated.id)).also { it.load() }
             // Si mientras cargaba se abrió otro hogar, no se pisa.
             val ahora = state
             if (ahora is State.Ready && ahora.household.id == updated.id) {

@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="com.savethemoney.android_preferences.xml" />
     <exclude domain="sharedpref" path="clave_ia.xml" />
+    <exclude domain="sharedpref" path="ia_cuenta.xml" />
 </full-backup-content>

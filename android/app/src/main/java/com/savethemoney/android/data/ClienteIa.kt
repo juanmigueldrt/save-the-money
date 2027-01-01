@@ -9,6 +9,8 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -53,6 +55,9 @@ sealed interface FalloIa {
     data object SinConexion : FalloIa
 
     data class DeLaApi(val fallo: AiFailure) : FalloIa
+
+    /** Lo que ha dicho el servidor de la clave compartida (ORC-550), con su código. */
+    data class DelServidor(val error: ErrorIa) : FalloIa
 }
 
 /** Lo que pasa al comprobar una clave. */
@@ -75,6 +80,23 @@ enum class Comprobacion {
  * han fallado, por orden. Sin ninguna tanda buena, [respuesta] es nula y [fallo] dice por qué.
  */
 class Pedido(val respuesta: AiAnswer?, val fallo: FalloIa?, val sinMirar: List<Int>)
+
+/**
+ * Un fallo que no deja seguir con este archivo: el límite, la IA apagada o el acceso retirado por la compartida; la clave,
+ * el saldo o el tope con la propia. Repetir no lo arregla.
+ */
+fun FalloIa.impideSeguir(): Boolean = when (this) {
+    is FalloIa.DelServidor -> error.codigo == CodigoIa.LimitePersona || error.codigo == CodigoIa.LimiteTotal ||
+        error.codigo == CodigoIa.IaDesactivada || error.codigo == CodigoIa.SinAutorizar
+    is FalloIa.DeLaApi -> fallo == AiFailure.InvalidKey || fallo == AiFailure.NoCredit || fallo == AiFailure.SpendCap
+    FalloIa.SinConexion -> false
+}
+
+/**
+ * De dos fallos del mismo archivo, el que manda: el que impide seguir, aunque otra tanda haya venido antes ilegible; si
+ * no, el primero. Así sale su aviso y «Usar mi clave», no «Reintentar», que no serviría.
+ */
+fun FalloIa?.yOtro(nuevo: FalloIa): FalloIa = if (this == null || (!impideSeguir() && nuevo.impideSeguir())) nuevo else this
 
 /**
  * Las llamadas a la API de Anthropic (docs/decisiones/ia-al-importar.md). Solo salen la petición y la fecha, el
@@ -109,7 +131,8 @@ class ClienteIa(private val transporte: TransporteIa) {
     /**
      * Pide [peticion] sobre [filas], en tandas de [AiRequest.MAX_ROWS] una detrás de otra. [avance] dice cuántas tandas
      * van de cuántas. Si una tanda falla por algo que no se arregla repitiendo (clave, saldo, tope o red), se para; si
-     * no, se sigue con las demás y sus filas quedan en [Pedido.sinMirar].
+     * no, se sigue con las demás y sus filas quedan en [Pedido.sinMirar]. [mirada] recibe cada tanda buena en cuanto
+     * llega, con sus filas: si se para a mitad, lo ya mirado no se pierde.
      */
     suspend fun pide(
         clave: String,
@@ -117,6 +140,7 @@ class ClienteIa(private val transporte: TransporteIa) {
         filas: List<CsvImportRow>,
         moneda: String,
         maxFilas: Int = AiRequest.MAX_ROWS,
+        mirada: (AiAnswer, List<Int>) -> Unit = { _, _ -> },
         avance: (Int, Int) -> Unit = { _, _ -> },
     ): Pedido {
         if (!valeEnCabecera(clave)) return Pedido(null, FalloIa.DeLaApi(AiFailure.InvalidKey), filas.filter { it.draft != null }.map { it.line })
@@ -131,11 +155,16 @@ class ClienteIa(private val transporte: TransporteIa) {
                 sinMirar += tanda.map { it.line }
                 continue
             }
+            // Parada o deshecha: no sale ninguna tanda más, aunque la anterior no se haya dejado cortar.
+            currentCoroutineContext().ensureActive()
             val enviadas = tanda.associate { it.line to it.draft!!.amountMinor }
             val resultado = tanda(clave, AiRequest.body(peticion, tanda, moneda).toString(), enviadas)
-            resultado.onSuccess { respuestas += it }.onFailure {
+            resultado.onSuccess {
+                respuestas += it
+                mirada(it, tanda.map { l -> l.line })
+            }.onFailure {
                 val f = it as FalloComoExcepcion
-                primerFallo = primerFallo ?: f.fallo
+                primerFallo = primerFallo.yOtro(f.fallo)
                 parar = f.parar || para(f.fallo)
                 sinMirar += tanda.map { l -> l.line }
             }

@@ -58,9 +58,11 @@ No se admiten más claves, ni en el cuerpo ni en las filas. El cuerpo no puede p
 
 Siempre `{"error": {"codigo": "...", ...}}`. La app decide por `codigo`, no por el estado HTTP. Ninguno bloquea: las filas, lo escrito y lo marcado se quedan como estaban, e «Importar» sigue ahí.
 
+Un 5xx sin ese JSON (la página de error de un proxy, un cuerpo vacío o un 504 al pasar los 150 s) se trata como `ia_no_disponible`: «La IA no responde», con «Reintentar». Un 4xx sin ese JSON es un código que no se conoce: «No ha salido bien».
+
 | `codigo` | HTTP | Qué pasa | Datos | En la app |
 | --- | --- | --- | --- | --- |
-| `sin_sesion` | 401 | Sin token, o uno que no vale (también si la cuenta se ha borrado) | | Volver a iniciar sesión |
+| `sin_sesion` | 401 | Sin token, o uno que no vale (también si la cuenta se ha borrado) | | Renovar la sesión y repetir la misma tanda una vez; si vuelve a fallar, volver a iniciar sesión |
 | `sin_autorizar` | 403 | La cuenta no puede usar la clave del dueño, o se le ha quitado | | «Ya no tienes acceso a la IA» |
 | `ia_desactivada` | 403 | El dueño la ha apagado para todos | | «La IA está apagada por ahora» |
 | `limite_persona` | 402 | Lo que le queda a la persona no llega para lo más que puede costar esta llamada | `tope_centimos`, `queda_centimos`, `coste_maximo_centimos`, `mes`, `renueva` | «Has llegado a tu límite de este mes» o, si `queda_centimos` > 0, «Te quedan 0,03 $ y esta petición puede costar más» |
@@ -76,7 +78,7 @@ Una cuenta sin autorizar sólo puede recibir `sin_sesion`, `sin_autorizar`, `pet
 
 ### Un archivo largo
 
-La app manda las tandas una detrás de otra, como hoy. Cada tanda es una llamada con su propia reserva, así que el límite puede llegar a mitad de un archivo: lo ya mirado se queda y se enseña con «No se han podido mirar 12 filas. Vuelve a pedirlo o márcalas a mano.». Tras `sin_sesion`, `sin_autorizar`, `ia_desactivada`, `limite_persona`, `limite_total` o `ia_no_disponible` no se lanzan las tandas siguientes; tras `ia_rechaza` o `respuesta_ilegible`, se sigue con las demás.
+La app manda las tandas una detrás de otra, como hoy. Cada tanda es una llamada con su propia reserva, así que el límite puede llegar a mitad de un archivo: lo ya mirado se queda y se enseña con «No se han podido mirar 12 filas. Vuelve a pedirlo o márcalas a mano.». Tras `sin_sesion`, la app renueva la sesión y repite esa misma tanda una vez: el servidor la rechaza antes de reservar nada, así que no se cobra dos veces. Si no se puede renovar o vuelve a dar `sin_sesion`, para. Tras `sin_autorizar`, `ia_desactivada`, `limite_persona`, `limite_total` o `ia_no_disponible` no se lanzan las tandas siguientes; tras `ia_rechaza` o `respuesta_ilegible`, se sigue con las demás.
 
 Como mucho van 10 llamadas por minuto y persona. Un archivo que necesita más de 10 tandas (más de 1500 filas) no da error: tras `demasiadas_seguidas`, la app espera `reintentar_en` segundos sin decir nada más que el avance de siempre y vuelve a mandar la misma tanda. Esa tanda no se ha reservado ni cobrado. Si la persona cancela mientras espera, se queda lo ya mirado y el resto son filas sin mirar.
 
