@@ -40,6 +40,8 @@ final class SessionModel {
 
     /// La pareja de colores de quien tiene la sesión (ORC-529).
     let colors: ColorsModel
+    /// La IA al importar: con qué clave se pide y lo que queda este mes (ORC-550).
+    let ai: AIModel
 
     init(services: AppServices, clearLocalData: @escaping @Sendable () async -> Void = {},
          defaults: UserDefaults = .standard, colorStore: (any ColorPairStore)? = nil) {
@@ -49,6 +51,7 @@ final class SessionModel {
         // En modo demo las cuentas se pierden al cerrar: sus colores también.
         colors = ColorsModel(service: services.colors,
                              store: colorStore ?? (services.isDemo ? MemoryColorPairStore() : DefaultsColorPairStore(defaults: defaults)))
+        ai = AIModel(services: services, defaults: defaults)
         #if os(macOS)
         // En Mac la ventana puede seguir activa horas y `scenePhase` no cambia al pasar a otra app y volver: el aviso de la app
         // sí llega cada vez.
@@ -108,6 +111,7 @@ final class SessionModel {
         guard await services.auth.currentUserId() != nil else {
             state = .signedOut
             colors.signedOut()
+            ai.sessionEnded()
             return
         }
         do {
@@ -126,9 +130,11 @@ final class SessionModel {
             // Después de enseñar la app, que ya sale con la última pareja de esta cuenta: la de la cuenta llega por detrás,
             // sin que nadie espere. Lo pendiente sube ahora.
             colors.load(profile.id)
+            ai.open(profile.id)
         } catch AppError.notSignedIn {
             state = .signedOut
             colors.signedOut()
+            ai.sessionEnded()
         } catch let cancelled as CancellationError {
             throw cancelled
         } catch {
@@ -175,6 +181,7 @@ final class SessionModel {
         } else {
             colors.signedOut()
         }
+        ai.signOut()
         await clearLocalData()
         households = []
         removedHouseholds = []
@@ -186,12 +193,16 @@ final class SessionModel {
 
     func signOut() async {
         signOutError = nil
+        ai.cut()
+        // Sin conexión, el perfil puede no haberse cargado: `ai` no sabe de quién es lo que hay que borrar.
+        let user = await services.auth.currentUserId()
         do {
             try await services.auth.signOut()
         } catch {
             signOutError = String(localized: "No se ha podido cerrar la sesión en el servidor. ") + ((error as? AppError)?.text ?? "")
         }
         // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
+        ai.signOut(user)
         await clearLocalData()
         households = []
         removedHouseholds = []

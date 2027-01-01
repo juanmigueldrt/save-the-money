@@ -1,6 +1,6 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes. De la clave compartida está hecho el servidor; las pantallas, pendientes en las tres.
+Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Con la clave propia está hecho en Android, iPhone y Mac. Con la compartida están hechos el servidor, iPhone y Mac; Android, pendiente.
 
 Cada persona pone su propia clave de la API de Anthropic, o usa la del dueño si él la ha autorizado. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
@@ -80,6 +80,18 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
+Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación, y «Reintentar» en los demás casos. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
+
+Además, con las dos claves:
+
+- Cancelar o parar corta en el acto: no sale ninguna tanda más. Lo ya mirado se conserva como propuesta a medias, con «Reintentar» para lo que falta. Si no trae ningún pago, o no se ha mirado nada, se vuelve a lo escrito; al volver a pedir el mismo texto sobre las mismas filas y con la misma clave, lo ya mirado no se manda otra vez. «Pedir otra cosa» desde una propuesta sí lo manda todo.
+- Nunca hay dos peticiones en marcha para la misma importación: la nueva espera a que la cortada se suelte. Si mientras espera cambia la cuenta, se quita su permiso o se cambia o quita la clave propia, no llega a salir.
+- «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa. Un pago quitado de la propuesta no vuelve al reintentar; si se recupera con «Deshacer», sigue.
+- Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso), se dice lo segundo, con su botón.
+- Poner la clave desde el aviso no lo borra: su botón pasa a «Usar mi clave» y manda solo lo que falta.
+- «Deshacer todo», importar y cambiar de archivo, de columnas o de cuenta cortan lo que se esté pidiendo, y lo que llegue tarde no cuenta. «Deshacer todo» descarta también lo ya mirado.
+- Salir de la pantalla corta como cancelar. Cambiar o quitar la clave propia, o quitar su permiso, corta lo que se pide con ella.
+
 ### Errores
 
 | Respuesta | Fallo |
@@ -112,7 +124,5 @@ Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispo
 
 ## Pendiente
 
-- La clave compartida en las tres apps: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md).
-
-- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
+- La clave compartida en Android: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md). iPhone y Mac ya lo tienen: [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
