@@ -148,6 +148,26 @@ data class CategoriaPuesta(val id: String?, val antes: Map<Int, String?>, val si
 
 /** La propuesta entera: los pagos, por orden de su primera fila. */
 data class Propuesta(val pagos: List<PagoPropuesto>) {
+    companion object {
+        /**
+         * Los pagos de la persona ([tuyos]) y los nuevos de la IA, sin ids repetidos: su hoja, «Quitar», «Deshacer» y cada
+         * cambio buscan el pago por su id. Un pago nuevo puede traer el id de uno de la persona (el mismo recibo, con otras
+         * filas, tras «Pedir otra cosa»); entonces lleva también su primera fila, que no es de ningún otro pago.
+         */
+        fun con(tuyos: List<PagoPropuesto>, grupos: List<ProposalGroup>): Propuesta {
+            val usados = tuyos.mapTo(mutableSetOf()) { it.id }
+            return Propuesta(
+                tuyos + grupos.map { g ->
+                    var id = g.id
+                    var n = 0
+                    while (id in usados) id = "${g.id} #${g.lines.first()}" + if (++n > 1) "·$n" else ""
+                    usados += id
+                    PagoPropuesto(if (id == g.id) g else g.copy(id = id))
+                },
+            )
+        }
+    }
+
     val creados get() = pagos.filter { it.creaPago }
     val filasDePagos get() = creados.sumOf { it.lineas.size }
     val impuestosSueltos get() = pagos.count { it.impuestoSuelto }
@@ -374,7 +394,7 @@ class PeticionIa {
                         grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
                         grupos.isEmpty() -> estado = EstadoIa.NoEncaja
                         else -> {
-                            propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
+                            propuesta = Propuesta.con(tuyos, grupos)
                             estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
                             pidiendoOtra = false
                             deshecha = null
@@ -452,7 +472,7 @@ class PeticionIa {
             return
         }
         mirado = Mirado(m.peticion, m.validas.map { it.line }.toSet(), respuesta, sinMirar.toSet()).takeIf { sinMirar.isNotEmpty() }
-        propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
+        propuesta = Propuesta.con(tuyos, grupos)
         // Se paró justo con todo mirado: es la propuesta entera.
         estado = if (sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(sinMirar, null)
         pidiendoOtra = false
