@@ -63,7 +63,7 @@ class QuitarYReintentarEmuladorTest {
     private val conAcceso = "{\"autorizada\":true,\"activa\":true,\"es_dueno\":false,\"tope_centimos\":2000,\"gastado_centimos\":880,\"queda_centimos\":1120,\"limita\":\"persona\",\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}"
 
     /**
-     * Netflix (filas 1 y 2) y Disney (3 y 4) van en la primera tanda con 146 compras de relleno; Spotify (151 y 152), en la
+     * Netflix y Disney van en la primera tanda con 146 compras de relleno; Spotify (las dos últimas filas), en la
      * segunda. Con Disney, quitar Netflix no deja la propuesta vacía.
      */
     private val dosTandas = buildString {
@@ -91,8 +91,16 @@ class QuitarYReintentarEmuladorTest {
 
     private fun lineas(cuerpo: String) = Json.parseToJsonElement(cuerpo).jsonObject["filas"]!!.jsonArray.map { it.jsonObject["fila"]!!.jsonPrimitive.content.toInt() }
 
-    /** Los botones «›» de los pagos propuestos, por su nombre. */
+    /**
+     * Los botones con «Opciones de [nombre]…»: primero los «›» de los pagos, que van encima, y después los «⋯» de las filas
+     * de «Las demás» (las de un pago quitado vuelven ahí).
+     */
     private fun opcionesDe(nombre: String) = rule.onAllNodes(hasContentDescription(texto(R.string.importar_csv_opciones_de, nombre), substring = true))
+
+    private lateinit var peticion: com.savethemoney.android.ui.PeticionIa
+
+    /** Cuántos pagos de la propuesta se llaman [nombre]. */
+    private fun pagos(nombre: String) = peticion.propuesta?.pagos.orEmpty().count { nombre in it.grupo.name }
 
     @Test
     fun unPagoQuitadoNoVuelveAlReintentar() {
@@ -113,6 +121,7 @@ class QuitarYReintentarEmuladorTest {
                 this.ia.texto = "Marca mis suscripciones"
             }
         }
+        peticion = session.finance!!.importacion!!.ia
         session.ia.cambiaPermisoServidor(true)
         val nav = Nav(listOf(Route.Ajustes, Route.ImportarCsv()))
         rule.setContent {
@@ -125,22 +134,23 @@ class QuitarYReintentarEmuladorTest {
         rule.onNodeWithContentDescription(texto(R.string.ia_enviar)).performScrollTo().performClick()
         rule.waitUntil(10_000) { servidor.cuerpos.size == 2 }
         rule.waitForIdle()
-        assertEquals("Netflix propuesto", 1, opcionesDe("NETFLIX").fetchSemanticsNodes().size)
+        assertEquals("Netflix propuesto", 1, pagos("NETFLIX"))
 
         // Quitar Netflix desde su hoja.
         opcionesDe("NETFLIX").onFirst().performScrollTo().performClick()
         rule.onNodeWithText(texto(R.string.ia_quitar)).performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals("ya no está propuesto", 0, opcionesDe("NETFLIX").fetchSemanticsNodes().size)
+        assertEquals("ya no está propuesto", 0, pagos("NETFLIX"))
 
         rule.onNodeWithText(texto(R.string.comun_reintentar)).performScrollTo().performClick()
         rule.waitUntil(10_000) { servidor.cuerpos.size == 3 }
         rule.waitForIdle()
-        rule.waitUntil(10_000) { opcionesDe("SPOTIFY").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { pagos("SPOTIFY") == 1 }
 
-        assertEquals("solo las dos de Spotify", listOf(151, 152), lineas(servidor.cuerpos[2]).sorted())
-        assertEquals("Netflix no vuelve", 0, opcionesDe("NETFLIX").fetchSemanticsNodes().size)
-        assertEquals("Disney sigue", 1, opcionesDe("DISNEY").fetchSemanticsNodes().size)
+        // Van por su línea del CSV, con la cabecera en la 1: Spotify está en la 152 y la 153.
+        assertEquals("solo las dos de Spotify", listOf(152, 153), lineas(servidor.cuerpos[2]).sorted())
+        assertEquals("Netflix no vuelve", 0, pagos("NETFLIX"))
+        assertEquals("Disney sigue", 1, pagos("DISNEY"))
         assertTrue("ni queda a medias", rule.onAllNodesWithText(contexto.resources.getQuantityString(R.plurals.ia_sin_mirar, 2, 2)).fetchSemanticsNodes().isEmpty())
     }
 }

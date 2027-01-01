@@ -39,7 +39,7 @@ Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando 
 
 ## Lo que no hay
 
-- Pruebas de interfaz de extremo a extremo. De Android solo está `android/app/src/androidTest/`: la IA compartida con un servidor simulado (ORC-550), quitar un pago y «Reintentar» (`QuitarYReintentarEmuladorTest`) y los avisos en el móvil (ORC-555, `AvisosEnElMovilTest`). CI la compila, pero se ejecuta a mano con `./gradlew connectedDebugAndroidTest` y un solo emulador en marcha. `AvisosEnElMovilTest` borra los avisos, sus preferencias y los exportados de la app de depuración instalada: no la lances en un móvil con una cuenta de verdad.
+- Pruebas de interfaz de extremo a extremo. De Android solo está `android/app/src/androidTest/`: la IA compartida con un servidor simulado (ORC-550), quitar un pago y «Reintentar» (`QuitarYReintentarEmuladorTest`), dos pagos del mismo recibo que se tocan por separado (`DosPagosDelMismoReciboEmuladorTest`) y los avisos en el móvil (ORC-555, `AvisosEnElMovilTest`). CI la compila, pero se ejecuta a mano con `./gradlew connectedDebugAndroidTest` y un solo emulador en marcha. `AvisosEnElMovilTest` borra los avisos, sus preferencias y los exportados de la app de depuración instalada: no la lances en un móvil con una cuenta de verdad.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
 - Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 
