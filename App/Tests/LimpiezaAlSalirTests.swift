@@ -74,7 +74,10 @@ final class LimpiezaAlSalirTests: XCTestCase {
     func testAlCerrarSesionSeLlamaALaLimpiezaAunqueFalleElServidor() async throws {
         let services = AppServices.demo()
         let llamadas = LlamadasDeLimpieza()
-        let session = SessionModel(services: services, clearLocalData: { await llamadas.sumar() })
+        let suite = "cerrar-sesion-tests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = SessionModel(services: services, clearLocalData: { await llamadas.sumar() }, defaults: defaults)
         try await session.signUp(SignUpForm(username: "ana", password: "contrasena-de-prueba", passwordConfirmation: "contrasena-de-prueba"))
         let backend = try XCTUnwrap(services.auth as? InMemoryBackend)
         await backend.failCalls("signOut()")
@@ -93,6 +96,8 @@ final class LimpiezaAlSalirTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         for existe in [false, true, nil] {
+            // Cada vuelta, un dispositivo nuevo: entrar con otra cuenta también limpia (ORC-555).
+            defaults.removePersistentDomain(forName: suite)
             let auth = CuentaQueFalla(existe: existe), real = auth.real, llamadas = LlamadasDeLimpieza()
             let services = AppServices(auth: auth, households: real, finance: real, budgets: real, recurring: real, goals: real, creditScores: real,
                                        investments: real, creditCards: real, dashboards: real, loans: real, circles: real, colors: real, isDemo: true)

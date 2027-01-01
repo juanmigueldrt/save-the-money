@@ -88,7 +88,7 @@ struct RootView: View {
     @State private var loans: LoanModel
     @State private var circles: CircleModel
     /// «Deshacer» de lo último y la ficha del dinero: son de este hogar y solo están en memoria.
-    @State private var undo = UndoCenter()
+    @State private var undo: UndoCenter
     @State private var flight = MoneyFlight()
     @State private var addingMovement = false
     /// Cambia en cada «Nuevo gasto» de Atajos para que el formulario salga siempre vacío.
@@ -105,7 +105,7 @@ struct RootView: View {
 
     init(profile: Profile, household: Household, finance: FinanceModel, budgets: BudgetModel, planning: PlanningModel,
          tracking: TrackingModel, investments: InvestmentModel, cards: CreditCardModel, dashboards: DashboardModel, loans: LoanModel,
-         circles: CircleModel) {
+         circles: CircleModel, gate: NoticeGate) {
         self.profile = profile
         self.household = household
         _finance = State(initialValue: finance)
@@ -117,6 +117,7 @@ struct RootView: View {
         _dashboards = State(initialValue: dashboards)
         _loans = State(initialValue: loans)
         _circles = State(initialValue: circles)
+        _undo = State(initialValue: UndoCenter(gate: gate))
     }
 
     var body: some View {
@@ -445,6 +446,6 @@ struct HouseholdReload {
                     cards: CreditCardModel(household: household, service: services.creditCards, finance: services.finance),
                     dashboards: DashboardModel(household: household, service: services.dashboards),
                     loans: LoanModel(household: household, service: services.loans),
-                    circles: CircleModel(household: household, service: services.circles))
+                    circles: CircleModel(household: household, service: services.circles), gate: NoticeGate())
         .environment(SessionModel(services: services))
 }

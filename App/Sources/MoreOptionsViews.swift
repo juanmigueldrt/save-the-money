@@ -300,6 +300,8 @@ struct SettingsView: View {
             exportError = finance.error
             return
         }
+        // Ha llegado con la sesión ya acabada: no deja un fichero de esa cuenta.
+        guard session.models?.finance === finance else { return }
         do {
             csvFile = try ExportFiles.write(data, named: MovementsCSV.fileName())
         } catch {
