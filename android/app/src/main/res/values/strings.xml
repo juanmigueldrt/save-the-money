@@ -2288,9 +2288,9 @@
     <string name="ia_usar_otra_clave">Usar otra clave en este dispositivo</string>
     <string name="ia_no_cuenta_en_el_limite">No cuenta en el límite de todos.</string>
     <string name="ia_clave_servidor_no_se_ensena">La clave del servidor no se enseña ni se escribe en la app. El servidor no guarda tus filas ni tu petición. Solo apunta quién pide, cuándo y cuánto cuesta.</string>
-    <!-- Provisional: no está en el diseño. No dice «tu gasto», para no dar pistas a quien no tiene acceso. -->
-    <!-- ORC-550, provisionales hasta que los apruebe el dueño: «tu gasto» solo si la última vez tenía acceso. -->
+    <!-- Aprobado por el dueño el 01-01-2027. No está en el diseño. No dice «tu gasto», para no dar pistas a quien no tiene acceso. -->
     <string name="ia_no_podemos_cargar">No podemos cargar la IA.</string>
+    <!-- ORC-550, provisional hasta que lo apruebe el dueño: «tu gasto» solo si la última vez tenía acceso. -->
     <string name="ia_no_podemos_cargar_gasto">No podemos cargar tu gasto.</string>
     <string name="ia_clave_encendida">Clave encendida</string>
     <string name="ia_al_apagarla">Al apagarla, nadie puede usarla. Tú tampoco.</string>
@@ -2346,7 +2346,7 @@
     <string name="ia_limite_total_detalle">Es el límite entre todos los que la usan. Vuelve el %1$s. Mientras, sigue a mano.</string>
     <string name="ia_ya_no_tienes_acceso">Ya no tienes acceso a la IA</string>
     <string name="ia_ya_no_tienes_acceso_detalle">Para seguir usándola, pon tu propia clave. También puedes seguir a mano.</string>
-    <!-- Propuesta para ORC-550 (5.4), pendiente de aprobar: el diseño solo tiene el caso sin clave guardada. -->
+    <!-- ORC-550 (5.4), aprobado por el dueño el 01-01-2027: el diseño solo tiene el caso sin clave guardada. -->
     <string name="ia_ya_no_tienes_acceso_con_clave">Puedes usar tu clave o seguir a mano.</string>
     <string name="ia_apagada_por_ahora">La IA está apagada por ahora</string>
     <string name="ia_apagada_por_ahora_detalle">Tu petición sigue aquí. Mientras, sigue a mano.</string>

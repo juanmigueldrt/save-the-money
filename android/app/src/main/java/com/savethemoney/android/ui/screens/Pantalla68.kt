@@ -582,5 +582,5 @@ private fun FilaFuera(texto: String, url: String) {
     }
 }
 
-/** El aviso sin conexión de Ajustes › IA (ORC-550, provisional hasta que lo apruebe el dueño). */
+/** El aviso sin conexión de Ajustes › IA (ORC-550). El de «tu gasto» sigue provisional hasta que lo apruebe el dueño. */
 internal fun noPodemosCargar(teniaAcceso: Boolean) = if (teniaAcceso) R.string.ia_no_podemos_cargar_gasto else R.string.ia_no_podemos_cargar
