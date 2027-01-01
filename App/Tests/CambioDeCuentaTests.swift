@@ -615,26 +615,66 @@ final class CambioDeCuentaTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: SessionModel.openHouseholdKey(beto.id)))
     }
 
+    /// `register` como lo llama la app: con AppKit cada evento es un grupo, y sin grupo abierto `UndoManager` lanza una excepción
+    /// que cerraría las pruebas.
+    private func apunta(_ undo: UndoCenter, en ventana: UndoManager, perform: @escaping @MainActor () -> Void) {
+        ventana.groupsByEvent = false
+        ventana.beginUndoGrouping()
+        undo.register(on: ventana, perform: perform)
+        ventana.endUndoGrouping()
+    }
+
     /// En Mac, el gestor de deshacer es de la ventana y dura más que la sesión.
     func testCommandZNoDeshaceLoDeLaCuentaAnterior() async throws {
         let session = abre(), ventana = UndoManager()
         try await crea("ana", en: session)
-        ventana.groupsByEvent = false
         let undo = UndoCenter(gate: try XCTUnwrap(session.models?.gate))
         undo.offer("Gasto inventado") {}
         var pulsado = 0
-        ventana.beginUndoGrouping()
-        undo.register(on: ventana) { pulsado += 1 }
-        ventana.endUndoGrouping()
+        apunta(undo, en: ventana) { pulsado += 1 }
         XCTAssertTrue(ventana.canUndo)
 
         try await rechaza(session)
         XCTAssertFalse(ventana.canUndo)
         // El aviso aún se está yendo de la pantalla y vuelve a apuntarse.
-        undo.register(on: ventana) { pulsado += 1 }
-        XCTAssertFalse(ventana.canUndo)
-        if ventana.canUndo { ventana.undo() }
+        apunta(undo, en: ventana) { pulsado += 1 }
+        ventana.undo()
         XCTAssertEqual(pulsado, 0)
+    }
+
+    /// Al abrir otro hogar, ⌘Z no deshace lo del anterior. Lo escrito en un campo sigue, refrescar o cambiar el nombre no quitan
+    /// nada y el hogar nuevo tiene su ⌘Z.
+    func testCommandZNoDeshaceLoDelHogarAnterior() async throws {
+        let session = abre(), ventana = UndoManager(), campo = NSObject()
+        try await crea("ana", en: session)
+        try await session.createHousehold(name: "Otra casa")
+        guard case .ready(_, let abierto) = session.state else { return XCTFail("sin hogar") }
+        let otro = try XCTUnwrap(session.households.first { $0.id != abierto.id })
+        var escrito = 0, anterior = 0, nuevo = 0
+        ventana.groupsByEvent = false
+        ventana.beginUndoGrouping()
+        ventana.registerUndo(withTarget: campo) { _ in escrito += 1 }
+        ventana.endUndoGrouping()
+        let undo = UndoCenter(gate: try XCTUnwrap(session.models?.gate))
+        undo.offer("Gasto inventado") {}
+        apunta(undo, en: ventana) { anterior += 1 }
+        try await session.renameHousehold(abierto, to: "Casa nueva")
+        try await session.refresh()
+        ventana.undo()
+        XCTAssertEqual(anterior, 1, "refrescar y cambiar el nombre no lo quitan")
+        apunta(undo, en: ventana) { anterior += 1 }
+
+        session.open(otro)
+        ventana.undo()
+        XCTAssertEqual(anterior, 1, "es del hogar anterior")
+        XCTAssertEqual(escrito, 1, "lo escrito en un campo sigue")
+
+        let suyo = UndoCenter(gate: try XCTUnwrap(session.models?.gate))
+        suyo.offer("Gasto inventado") {}
+        apunta(suyo, en: ventana) { nuevo += 1 }
+        ventana.undo()
+        XCTAssertEqual(nuevo, 1)
+        XCTAssertEqual(anterior, 1)
     }
 
     func testUnCambioDeTemaONombreTardioNoDevuelveALaAnterior() async throws {
