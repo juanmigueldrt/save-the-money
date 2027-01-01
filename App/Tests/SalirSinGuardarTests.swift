@@ -774,8 +774,12 @@ final class SalirSinGuardarTests: XCTestCase {
             window.alphaValue = 0.5
             window.makeKeyAndOrderFront(nil)
             defer { window.close() }
-            let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 200), styleMask: [.titled], backing: .buffered,
-                                 defer: false)
+            // Tapada, la hoja no puede tener el teclado: si lo tuviera, `didBecomeKey` escondería la ventana y la prueba no
+            // dependería del arreglo de la que sale tapada (PR 237).
+            let frame = NSRect(x: 0, y: 0, width: 320, height: 200)
+            let sheet = window === covered
+                ? KeylessWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+                : NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
             sheet.isReleasedWhenClosed = false
             sheet.alphaValue = 0.5
             window.beginSheet(sheet) { _ in }
@@ -823,6 +827,10 @@ final class SalirSinGuardarTests: XCTestCase {
                     print("\(when): pantalla apagada o sesión bloqueada; sin muestras de la ventana, solo se comprueba su opacidad")
                 }
             }
+            if !samples.contains(where: { $0.number == sheet.windowNumber }) {
+                print("\(when): sin muestras de la hoja al sacar la ventana del Dock; solo se comprueba su opacidad")
+            }
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue], [0, 0], "\(when): bloqueada, fuera del Dock, no siguen transparentes")
             if window === covered {
                 XCTAssertFalse(window.isMiniaturized || window.occlusionState.contains(.visible),
                                "tapada: la prueba no ha podido sacarla del Dock tapada")
@@ -897,13 +905,15 @@ final class SalirSinGuardarTests: XCTestCase {
         }.map { "\(type(of: $0))" }
     }
 
-    /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
-    /// La pantalla principal encendida y la sesión sin bloquear: solo así el servidor de ventanas da muestras de lo que se ve.
+    /// La pantalla principal encendida y la sesión en la pantalla y sin bloquear: solo así el servidor de ventanas da muestras
+    /// de lo que se ve.
     private static func screenIsOn() -> Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        return CGDisplayIsAsleep(CGMainDisplayID()) == 0 && session?["CGSSessionScreenIsLocked"] as? Bool != true
+        return CGDisplayIsAsleep(CGMainDisplayID()) == 0 && session?[kCGSessionOnConsoleKey] as? Bool == true
+            && session?["CGSSessionScreenIsLocked"] as? Bool != true
     }
 
+    /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
     private static func onScreen(_ window: NSWindow) -> Bool {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         return list.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
@@ -1143,6 +1153,11 @@ private struct Clean: View {
 }
 
 #if os(macOS)
+/// Una ventana que no puede tener el teclado (una hoja que no esconde nada al recibirlo).
+private final class KeylessWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+}
+
 /// Una ventana tapada: fuera de la pantalla (AppKit no la recoloca dentro) y sin poder tener el teclado, así que solo la
 /// esconde el aviso de que sale del Dock, como a una que sale detrás de otra app o con la pantalla apagada.
 private final class CoveredWindow: NSWindow {
