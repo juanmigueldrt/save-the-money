@@ -187,17 +187,18 @@ final class SalirSinGuardarUITests: XCTestCase {
         campo.tap()
         campo.typeText("Ana")
         let ventana = app.windows.firstMatch
-        let desliza = {
-            ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.4))
+        // Desde el mismo borde y desde algo más adentro, donde suele empezar un dedo (ORC-556).
+        let desliza = { (desde: Double) in
+            ventana.coordinate(withNormalizedOffset: CGVector(dx: desde, dy: 0.4))
                 .press(forDuration: 0.05, thenDragTo: ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
         }
-        desliza()
+        desliza(0.01)
         XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "Deslizar para volver no ha preguntado")
         captura("Deslizar para volver con algo escrito")
         pregunta.buttons["Seguir aquí"].tap()
         XCTAssertTrue(campo.waitForExistence(timeout: 5))
         XCTAssertTrue((campo.value as? String ?? "").hasSuffix("Ana"), "Seguir aquí deja lo escrito")
-        desliza()
+        desliza(0.05)
         XCTAssertTrue(pregunta.waitForExistence(timeout: 5), "La segunda vez tampoco pregunta")
         pregunta.buttons["Salir"].tap()
         XCTAssertTrue(hogar.waitForExistence(timeout: 5), "Salir no ha vuelto atrás")

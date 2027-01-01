@@ -263,6 +263,53 @@ final class SalirSinGuardarTests: XCTestCase {
         }
     }
 
+    /// Deslizar para volver en una pantalla abierta dentro de otra, como Hogar (ORC-556). Con algo escrito, el dedo puede empezar
+    /// en cualquier punto del borde, no solo en los 4 primeros, y pregunta; sin nada escrito, el gesto es el del sistema.
+    func testDeslizarDesdeElBordeParaVolverConAlgoEscritoPregunta() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let root = UIHostingController(rootView: PushedForm())
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        await Self.wait { Self.popReader(in: root)?.pan.view != nil && LeaveGuard.app.forms.last?.opened == ["En una pantalla"] }
+        let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["En una pantalla"] })
+        let reader = try XCTUnwrap(Self.popReader(in: root), "El formulario no atiende el gesto de volver")
+        XCTAssertNotNil(reader.pan.view, "El gesto no está puesto")
+        XCTAssertFalse(reader.pan.isEnabled, "Sin nada escrito, el gesto es el del sistema")
+
+        NotificationCenter.default.post(name: PushedForm.type, object: nil)
+        await Self.wait { reader.pan.isEnabled }
+        XCTAssertTrue(form.hasChanges)
+        XCTAssertTrue(reader.pan.isEnabled, "Con algo escrito, el gesto pregunta")
+        for x in [0, 3.9, 6, 20, 30] as [CGFloat] {
+            XCTAssertTrue(reader.gestureRecognizer(reader.pan, shouldReceive: TouchAt(x)), "No atiende el dedo a \(x) puntos del borde")
+        }
+        XCTAssertFalse(reader.gestureRecognizer(reader.pan, shouldReceive: TouchAt(60)), "Dentro, el gesto es de la pantalla")
+        XCTAssertTrue(reader.gestureRecognizerShouldBegin(MovingPan(300, 20)), "Hacia la derecha")
+        XCTAssertFalse(reader.gestureRecognizerShouldBegin(MovingPan(20, 300)), "Hacia abajo se desplaza la pantalla")
+        XCTAssertFalse(reader.gestureRecognizerShouldBegin(MovingPan(-300, 0)), "Hacia la izquierda no se vuelve")
+
+        reader.swiped(MovingPan(300, 20))
+        XCTAssertTrue(LeaveGuard.app.question?.form === form, "No pregunta")
+        LeaveGuard.app.stay()
+        XCTAssertTrue(form.hasChanges, "«Seguir aquí» deja lo escrito")
+        XCTAssertTrue(LeaveGuard.app.forms.contains { $0 === form }, "«Seguir aquí» no sale")
+        reader.swiped(MovingPan(300, 20))
+        LeaveGuard.app.accept()
+        await Self.wait { !LeaveGuard.app.forms.contains { $0 === form } }
+        XCTAssertFalse(LeaveGuard.app.forms.contains { $0 === form }, "«Salir» vuelve atrás")
+    }
+
+    /// Espera a que se cumpla, como mucho 10 segundos: con el Mac cargado, una espera fija se queda corta.
+    private static func wait(until done: () -> Bool) async {
+        for _ in 0..<200 where !done() { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    private static func popReader(in controller: UIViewController) -> PopGestureReader? {
+        controller as? PopGestureReader ?? controller.children.lazy.compactMap(popReader).first
+    }
+
     func testElDelegadoDeLaHojaPasaTodoAlDeSwiftUI() {
         final class Original: NSObject, UIAdaptivePresentationControllerDelegate {
             var dismissed = false, attempted = false
@@ -1037,6 +1084,42 @@ private struct Typed: View {
             }
     }
 }
+
+#if os(iOS)
+/// Un formulario abierto dentro de otra pantalla. Escribe algo al recibir `type`.
+private struct PushedForm: View {
+    static let type = Notification.Name("PushedForm.type")
+    @State private var path = [1]
+    @State private var text = "En una pantalla"
+    var body: some View {
+        NavigationStack(path: $path) {
+            Color.clear.navigationDestination(for: Int.self) { _ in
+                TextField("Campo", text: $text)
+                    .asksBeforeLeaving(text, pushed: true)
+                    .onReceive(NotificationCenter.default.publisher(for: Self.type)) { _ in text += " y cambiado" }
+            }
+        }
+    }
+}
+
+/// Un dedo a `x` puntos del borde izquierdo.
+private final class TouchAt: UITouch {
+    private let x: CGFloat
+    init(_ x: CGFloat) { self.x = x }
+    override func location(in view: UIView?) -> CGPoint { CGPoint(x: x, y: 300) }
+}
+
+/// Un arrastre que acaba de empezar, a esa velocidad.
+private final class MovingPan: UIPanGestureRecognizer {
+    private let speed: CGPoint
+    init(_ x: CGFloat, _ y: CGFloat) {
+        speed = CGPoint(x: x, y: y)
+        super.init(target: nil, action: nil)
+    }
+    override var state: UIGestureRecognizer.State { get { .began } set {} }
+    override func velocity(in view: UIView?) -> CGPoint { speed }
+}
+#endif
 
 /// Un formulario con algo escrito y, encima, otra hoja: `top`.
 private struct TypedUnder: View {
