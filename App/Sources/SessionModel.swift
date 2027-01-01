@@ -19,7 +19,10 @@ final class SessionModel {
     }
 
     private(set) var state: State = .loading {
-        didSet { updateModels() }
+        didSet {
+            if state == .signedOut { sessionUser = nil }
+            updateModels()
+        }
     }
     /// Los modelos del hogar abierto. Se crean una vez al entrar en él y siguen mientras esté abierto
     /// (refrescar, cambiar el tema o el nombre no los rehace); fuera de `.ready` no hay ninguno.
@@ -35,6 +38,8 @@ final class SessionModel {
     var pendingInvite: InviteCode?
     /// Quién estaba dentro al abrir ese enlace; nil si nadie.
     private var inviteOwner: UUID?
+    /// De quién es la sesión, también mientras se carga su perfil; nil si nadie ha entrado.
+    private var sessionUser: UUID?
     /// Sube al acabar cada sesión: lo que llega tarde de una anterior se reconoce y se descarta.
     private var epoch = 0
 
@@ -183,6 +188,7 @@ final class SessionModel {
     /// Apunta que lo guardado en este dispositivo es de `user` y, si era de otra cuenta, lo borra antes. Sin apuntar y con la
     /// sesión abierta (la primera vez con esta versión), es de quien está dentro, salvo que quede rastro de otra.
     private func claimDevice(for user: UUID) async {
+        sessionUser = user
         if let inviteOwner, inviteOwner != user { pendingInvite = nil }
         inviteOwner = user
         let owner = defaults.string(forKey: Self.ownerKey)
@@ -227,15 +233,21 @@ final class SessionModel {
             guard (try? await services.auth.accountExists()) == false else { throw error }
             try? await services.auth.signOut()
         }
-        guard mine == epoch else { return }
-        closeSession()
-        defaults.set("", forKey: Self.ownerKey)
         if let userId {
             defaults.removeObject(forKey: Self.openHouseholdKey(userId))
             colors.forget(userId)
-        } else {
-            colors.signedOut()
         }
+        guard mine == epoch else {
+            // Otra carga vio antes que ya no hay sesión y dejó las preferencias por si volvía. Si ya ha entrado otra cuenta, lo
+            // de ahora es suyo.
+            guard sessionUser == nil || sessionUser == userId else { return }
+            defaults.set("", forKey: Self.ownerKey)
+            await clearLocalData()
+            return
+        }
+        closeSession()
+        defaults.set("", forKey: Self.ownerKey)
+        if userId == nil { colors.signedOut() }
         await clearLocalData()
         households = []
         removedHouseholds = []
@@ -337,10 +349,7 @@ final class SessionModel {
             QuickActionRouter.shared.open(action)
         } else if let code = InviteCode(url.absoluteString) {
             pendingInvite = code
-            inviteOwner = switch state {
-            case .ready, .needsHousehold, .offline: defaults.string(forKey: Self.ownerKey).flatMap(UUID.init(uuidString:))
-            case .loading, .signedOut: nil
-            }
+            inviteOwner = sessionUser
         }
     }
 }

@@ -117,7 +117,8 @@ struct AppRootView: View {
                     RootView(profile: profile, household: household,
                              finance: models.finance, budgets: models.budgets, planning: models.planning,
                              tracking: models.tracking, investments: models.investments, cards: models.cards,
-                             dashboards: models.dashboards, loans: models.loans, circles: models.circles)
+                             dashboards: models.dashboards, loans: models.loans, circles: models.circles,
+                             gate: models.gate)
                         .environment(models.household)
                         // Otro hogar u otro día de inicio del mes: modelos nuevos, así que todo se vuelve a cargar.
                         .id("\(household.id)-\(household.monthStartDay)")

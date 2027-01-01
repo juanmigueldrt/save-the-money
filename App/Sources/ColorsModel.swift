@@ -223,7 +223,8 @@ final class ColorsModel {
     /// Al borrar la cuenta: no queda nada suyo en el dispositivo.
     func forget(_ user: UUID) {
         store.forget(user)
-        signedOut()
+        // Si ya hay otra cuenta dentro, los colores de ahora son los suyos.
+        if self.user == nil || self.user == user { signedOut() }
     }
 
     /// Para las pruebas: espera a que acaben la lectura y las escrituras en marcha.

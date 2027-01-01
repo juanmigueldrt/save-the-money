@@ -8,15 +8,22 @@ protocol ReminderScheduling: Sendable {
     func replace(with reminders: [PlannedReminder], prefix: String) async
 }
 
-/// Si los avisos siguen siendo de la sesión que los programa. Se cierra al acabar la sesión o al abrir otro hogar: lo que
+/// Si los avisos y el ⌘Z siguen siendo de la sesión que los puso. Se cierra al acabar la sesión o al abrir otro hogar: lo que
 /// llegue tarde ya no programa nada.
 @MainActor
 final class NoticeGate {
     private(set) var isOpen = true
+    private var onClose: [@MainActor () -> Void] = []
 
     nonisolated init() {}
 
-    func close() { isOpen = false }
+    func close() {
+        isOpen = false
+        onClose.forEach { $0() }
+        onClose = []
+    }
+
+    func whenClosed(_ action: @escaping @MainActor () -> Void) { onClose.append(action) }
 }
 
 /// Lo que la app usa de `UNUserNotificationCenter`; las pruebas ponen el suyo.

@@ -52,7 +52,7 @@ private final class CentroDePrueba: NoticeCenter, @unchecked Sendable {
 /// Los hogares del servidor en memoria, con la respuesta del perfil parada cuando se le diga.
 private actor HogaresLentos: HouseholdService {
     let real: InMemoryBackend
-    private var alLeer: Parada?, alCambiar: Parada?
+    private var alLeer: Parada?, alCambiar: Parada?, alUnirse: Parada?
     private var falloAlLeer: AppError?
 
     init(_ real: InMemoryBackend) { self.real = real }
@@ -63,6 +63,7 @@ private actor HogaresLentos: HouseholdService {
         falloAlLeer = fallo
     }
     func paraAlCambiar(en parada: Parada) { alCambiar = parada }
+    func paraAlUnirse(en parada: Parada) { alUnirse = parada }
 
     func myProfile() async throws -> Profile {
         let leido = try await real.myProfile()
@@ -88,7 +89,13 @@ private actor HogaresLentos: HouseholdService {
     func pendingInvites(for id: UUID) async throws -> [HouseholdInvite] { try await real.pendingInvites(for: id) }
     func createInvite(for id: UUID) async throws -> HouseholdInvite { try await real.createInvite(for: id) }
     func revokeInvite(_ id: UUID) async throws { try await real.revokeInvite(id) }
-    func acceptInvite(_ code: InviteCode) async throws -> Household { try await real.acceptInvite(code) }
+    func acceptInvite(_ code: InviteCode) async throws -> Household {
+        let hogar = try await real.acceptInvite(code)
+        let parada = alUnirse
+        alUnirse = nil
+        await parada?.pasa()
+        return hogar
+    }
     func leave(householdId: UUID) async throws { try await real.leave(householdId: householdId) }
     func removeMember(_ userId: UUID, from id: UUID) async throws { try await real.removeMember(userId, from: id) }
     func transferHousehold(_ id: UUID, to userId: UUID) async throws { try await real.transferHousehold(id, to: userId) }
@@ -98,7 +105,8 @@ private actor HogaresLentos: HouseholdService {
     func setMonthStartDay(_ id: UUID, to day: Int) async throws -> Household { try await real.setMonthStartDay(id, to: day) }
 }
 
-/// Cerrar sesión, con la respuesta del servidor parada la primera vez. Como supabase-swift, la sesión del dispositivo ya no está.
+/// Cerrar sesión y borrar la cuenta, con la respuesta del servidor parada la primera vez. Como supabase-swift, la sesión del
+/// dispositivo ya no está.
 private actor SalidaLenta: AuthService {
     let real: InMemoryBackend
     private var parada: Parada?
@@ -110,6 +118,9 @@ private actor SalidaLenta: AuthService {
 
     func signOut() async throws {
         try await real.signOut()
+        await espera()
+    }
+    private func espera() async {
         let parada = parada
         self.parada = nil
         await parada?.pasa()
@@ -122,7 +133,10 @@ private actor SalidaLenta: AuthService {
     func changePassword(currentPassword: String, newPassword: String) async throws {
         try await real.changePassword(currentPassword: currentPassword, newPassword: newPassword)
     }
-    func deleteAccount(currentPassword: String) async throws { try await real.deleteAccount(currentPassword: currentPassword) }
+    func deleteAccount(currentPassword: String) async throws {
+        try await real.deleteAccount(currentPassword: currentPassword)
+        await espera()
+    }
     func accountExists() async throws -> Bool { try await real.accountExists() }
 }
 
@@ -304,6 +318,28 @@ final class CambioDeCuentaTests: XCTestCase {
         try await crea("beto", en: session)
 
         XCTAssertNil(session.pendingInvite)
+    }
+
+    /// El enlace abre la app y llega con el perfil de Ana aún cargando: es de Ana, acabe como acabe la carga.
+    func testElEnlaceQueLlegaMientrasCargaElPerfilEsDeEsaCuenta() async throws {
+        for (usuario, fallo) in [("ana", nil), ("eva", AppError.network), ("olga", AppError.notSignedIn)] {
+            try await crea(usuario, en: abre())
+            let hogares = HogaresLentos(servidor), parada = Parada(), session = abre(hogares: hogares)
+            await hogares.paraAlLeer(en: parada, fallo: fallo)
+            let carga = Task { await session.start() }
+            await parada.llega()
+            XCTAssertEqual(session.state, .loading)
+            session.handle(url: try XCTUnwrap(URL(string: "savethemoney://unirse/4K9Q2X")))
+            await parada.sigue()
+            await carga.value
+            XCTAssertNotNil(session.pendingInvite, usuario)
+
+            await session.signOut()
+            try await crea("beto-\(usuario)", en: session)
+
+            XCTAssertNil(session.pendingInvite, usuario)
+            await session.signOut()
+        }
     }
 
     // MARK: La misma cuenta
@@ -503,6 +539,104 @@ final class CambioDeCuentaTests: XCTestCase {
         XCTAssertEqual(session.state, dentro)
     }
 
+    /// Cerrar sesión es a propósito: aunque quede a medias y vuelva la misma cuenta, sus preferencias no siguen.
+    func testUnaSalidaAMediasBorraAunqueVuelvaLaMismaCuenta() async throws {
+        let parada = Parada(), session = abre(auth: SalidaLenta(servidor, en: parada))
+        try await crea("ana", en: session)
+        let fichero = try usa()
+        let lenta = Task { await session.signOut() }
+        await parada.llega()
+        await session.start()
+        try await session.signIn(username: "ana", password: clave)
+        await parada.sigue()
+        await lenta.value
+
+        compruebaQueNoQuedaNada(fichero)
+    }
+
+    /// En Mac, otra ventana ve que ya no hay sesión antes de que llegue la respuesta del borrado.
+    func testBorrarLaCuentaConRespuestaLentaNoDejaNada() async throws {
+        for entraOtra in [false, true] {
+            let parada = Parada(), session = abre(auth: SalidaLenta(servidor, en: parada)), usuario = entraOtra ? "eva" : "ana"
+            try await crea(usuario, en: session)
+            guard case .ready(let perfil, _) = session.state else { return XCTFail("sin hogar") }
+            let abierto = SessionModel.openHouseholdKey(perfil.id)
+            defaults.set("hogar", forKey: abierto)
+            let fichero = try usa()
+            let lenta = Task { try? await session.deleteAccount(currentPassword: clave) }
+            await parada.llega()
+            await session.start()
+            XCTAssertEqual(session.state, .signedOut)
+            if entraOtra {
+                try await crea("beto", en: session)
+                defaults.set("weekly", forKey: HabitSettings.logReminderKey)
+                session.colors.choose(.chicle)
+            }
+            let dentro = session.state
+            await parada.sigue()
+            await lenta.value
+
+            XCTAssertNil(defaults.object(forKey: abierto))
+            XCTAssertEqual(session.state, dentro)
+            if entraOtra {
+                XCTAssertEqual(defaults.string(forKey: HabitSettings.logReminderKey), "weekly", "es de Beto")
+                XCTAssertEqual(session.colors.pair, .chicle, "es de Beto")
+                // La pareja de colores es de toda la app de pruebas.
+                session.colors.signedOut()
+            } else {
+                compruebaQueNoQuedaNada(fichero)
+            }
+        }
+    }
+
+    /// Ana acepta una invitación y la respuesta llega con Beto dentro: ni le quita su enlace ni le cambia el hogar.
+    func testUnirseAUnHogarConRespuestaTardiaNoTocaALaOtraCuenta() async throws {
+        let hogares = HogaresLentos(servidor), session = abre(hogares: hogares), parada = Parada()
+        try await crea("duena", en: session)
+        guard case .ready(_, let casa) = session.state else { return XCTFail("sin hogar") }
+        let invitacion = try await servidor.createInvite(for: casa.id)
+        let code = try XCTUnwrap(invitacion.inviteCode)
+        await session.signOut()
+        try await crea("ana", en: session)
+        await hogares.paraAlUnirse(en: parada)
+        let tarde = Task { try? await session.join(code) }
+        await parada.llega()
+
+        try await rechaza(session)
+        try await crea("beto", en: session)
+        guard case .ready(let beto, _) = session.state else { return XCTFail("sin hogar") }
+        session.handle(url: try XCTUnwrap(URL(string: "savethemoney://unirse/4K9Q2X")))
+        let suyo = session.pendingInvite
+        XCTAssertNotNil(suyo)
+        await parada.sigue()
+        await tarde.value
+
+        XCTAssertEqual(session.pendingInvite, suyo)
+        XCTAssertNil(defaults.object(forKey: SessionModel.openHouseholdKey(beto.id)))
+    }
+
+    /// En Mac, el gestor de deshacer es de la ventana y dura más que la sesión.
+    func testCommandZNoDeshaceLoDeLaCuentaAnterior() async throws {
+        let session = abre(), ventana = UndoManager()
+        try await crea("ana", en: session)
+        ventana.groupsByEvent = false
+        let undo = UndoCenter(gate: try XCTUnwrap(session.models?.gate))
+        undo.offer("Gasto inventado") {}
+        var pulsado = 0
+        ventana.beginUndoGrouping()
+        undo.register(on: ventana) { pulsado += 1 }
+        ventana.endUndoGrouping()
+        XCTAssertTrue(ventana.canUndo)
+
+        try await rechaza(session)
+        XCTAssertFalse(ventana.canUndo)
+        // El aviso aún se está yendo de la pantalla y vuelve a apuntarse.
+        undo.register(on: ventana) { pulsado += 1 }
+        XCTAssertFalse(ventana.canUndo)
+        if ventana.canUndo { ventana.undo() }
+        XCTAssertEqual(pulsado, 0)
+    }
+
     func testUnCambioDeTemaONombreTardioNoDevuelveALaAnterior() async throws {
         let tema = UserDefaults.standard.string(forKey: SessionModel.themeKey)
         defer { UserDefaults.standard.set(tema, forKey: SessionModel.themeKey) }
@@ -533,6 +667,16 @@ final class CambioDeCuentaTests: XCTestCase {
         await LocalAccountData.clear(center: centro, defaults: defaults)
 
         XCTAssertNil(URLCache.shared.cachedResponse(for: request))
+
+        // Al actualizar desde una versión que no apuntaba la cuenta: pueden ser de otra.
+        try await crea("ana", en: abre())
+        defaults.removeObject(forKey: SessionModel.ownerKey)
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: respuesta, data: Data("inventado".utf8)), for: request)
+        XCTAssertNotNil(URLCache.shared.cachedResponse(for: request))
+
+        await abre().start()
+
+        XCTAssertNil(URLCache.shared.cachedResponse(for: request))
     }
 
     /// Los logos guardados llevan el dominio en el nombre: dicen dónde compra la cuenta.
@@ -544,6 +688,19 @@ final class CambioDeCuentaTests: XCTestCase {
         await LogoCache(folder: carpeta).clear()
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: carpeta.path))
+    }
+
+    /// Cada servicio de logos guarda en su carpeta: se borran las dos, y nada más.
+    func testSeBorraTambienLaCarpetaAntiguaDeLogos() async throws {
+        let caches = FileManager.default.temporaryDirectory.appendingPathComponent("caches-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: caches) }
+        for nombre in ["logos", "logos-logodev", "ajena"] {
+            try FileManager.default.createDirectory(at: caches.appendingPathComponent(nombre), withIntermediateDirectories: true)
+        }
+
+        await LogoCache(folder: caches.appendingPathComponent("logos-logodev", isDirectory: true)).clear()
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: caches.path), ["ajena"])
     }
 
     func testSeBorraLoElegidoEnPresupuestoEInformes() {
