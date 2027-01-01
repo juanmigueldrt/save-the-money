@@ -703,17 +703,18 @@ final class CambioDeCuentaTests: XCTestCase {
 
     /// El perfil de la otra no llega a cargarse, así que `AIModel.open` no corre: se borra al entrar.
     func testSiEntraOtraCuentaSinConexionNoQuedaLaIADeLaAnterior() async throws {
-        // Sin apuntar: se instaló la app otra vez y solo sigue lo del Llavero.
-        for caso in ["apuntada", "sin apuntar"] {
+        // Sin dueño: lo dejó una versión que no lo apuntaba. Sin apuntar: se instaló la app otra vez y solo sigue lo del Llavero.
+        for caso in ["apuntada", "sin-dueno", "sin-apuntar"] {
             let session = abre()
-            try await crea("ana \(caso)".replacingOccurrences(of: " ", with: "-"), en: session)
+            try await crea("ana-\(caso)", en: session)
             let ana = try usaLaIA(session)
+            if caso == "sin-dueno" { defaults.removeObject(forKey: SessionModel.ownerKey) }
             try await rechaza(session)
             XCTAssertEqual(llaves.load()?.account, ana, "espera por si vuelve")
-            if caso == "sin apuntar" { defaults.removePersistentDomain(forName: suite) }
+            if caso == "sin-apuntar" { defaults.removePersistentDomain(forName: suite) }
 
             await servidor.failCalls("myProfile()", with: AppError.network)
-            try? await session.signUp(SignUpForm(username: "beto-\(caso.count)", password: clave, passwordConfirmation: clave))
+            try? await session.signUp(SignUpForm(username: "beto-\(caso)", password: clave, passwordConfirmation: clave))
             guard case .offline = session.state else { return XCTFail("debía quedarse sin conexión") }
 
             compruebaQueNoQuedaLaIA(ana, caso)
