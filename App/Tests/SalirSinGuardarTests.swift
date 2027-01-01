@@ -743,28 +743,40 @@ final class SalirSinGuardarTests: XCTestCase {
         XCTAssertEqual(alphas(), [0.5, 1], "Al desbloquear, alguna se queda transparente")
     }
 
-    /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder.
+    /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder. También si sale tapada
+    /// (detrás de otra app o con la pantalla apagada, aquí fuera de la pantalla): que ahora no se vea no quiere decir que no se
+    /// vaya a ver, porque se vería en cuanto se destapara.
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)))
-        window.styleMask.insert(.miniaturizable)
-        window.makeKeyAndOrderFront(nil)
-        defer { window.close() }
-        window.miniaturize(nil)
-        try await Task.sleep(for: .milliseconds(1_200))
-        XCTAssertTrue(window.isMiniaturized, "La prueba no ha podido minimizar la ventana")
-        let lock = AppLockModel.shared
-        AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
-        var unlocked = false
-        defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
-        try await Task.sleep(for: .milliseconds(300))
-        window.deminiaturize(nil)
-        try await Task.sleep(for: .milliseconds(1_500))
-        XCTAssertFalse(window.isVisible || Self.onScreen(window), "Bloqueada, la ventana sacada del Dock se ve. \(Self.windows(window))")
-        XCTAssertNotNil(Self.lockWindow(), "sigue bloqueada")
-        AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
-        unlocked = true
-        try await Task.sleep(for: .milliseconds(800))
-        XCTAssertTrue(window.isVisible, "al desbloquear vuelve")
+        func content() -> NSViewController { NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)) }
+        let covered = CoveredWindow(contentViewController: content())
+        covered.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        let cases: [(String, NSWindow)] = [("a la vista", NSWindow(contentViewController: content())), ("tapada", covered)]
+        for (when, window) in cases {
+            window.styleMask.insert(.miniaturizable)
+            window.makeKeyAndOrderFront(nil)
+            defer { window.close() }
+            window.miniaturize(nil)
+            try await Task.sleep(for: .milliseconds(1_200))
+            XCTAssertTrue(window.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
+            let lock = AppLockModel.shared
+            AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+            var unlocked = false
+            defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
+            try await Task.sleep(for: .milliseconds(300))
+            window.deminiaturize(nil)
+            try await Task.sleep(for: .milliseconds(1_500))
+            if window === covered {
+                XCTAssertFalse(window.isMiniaturized || window.occlusionState.contains(.visible),
+                               "tapada: la prueba no ha podido sacarla del Dock tapada")
+            }
+            XCTAssertFalse(window.isVisible || Self.onScreen(window),
+                           "\(when): bloqueada, la ventana sacada del Dock se ve. \(Self.windows(window))")
+            XCTAssertNotNil(Self.lockWindow(), "\(when): sigue bloqueada")
+            AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock)
+            unlocked = true
+            try await Task.sleep(for: .milliseconds(800))
+            XCTAssertTrue(window.isVisible, "\(when): al desbloquear vuelve")
+        }
     }
 
     /// La tanda del Mac, pasos 3 y 11b: el cuadro contestado se va de la pantalla, también para el servidor de ventanas, y ⌘Q otra
@@ -1067,6 +1079,13 @@ private struct Clean: View {
 }
 
 #if os(macOS)
+/// Una ventana tapada: fuera de la pantalla (AppKit no la recoloca dentro) y sin poder tener el teclado, así que solo la
+/// esconde el aviso de que sale del Dock, como a una que sale detrás de otra app o con la pantalla apagada.
+private final class CoveredWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    override var canBecomeKey: Bool { false }
+}
+
 /// Lo que el servidor de ventanas tiene en pantalla de esta app, con su opacidad, cada 2 ms en otro hilo hasta `stop()`.
 /// Una ventana con opacidad mayor que 0 se ve, aunque AppKit ya la dé por escondida (al desvanecerse).
 private final class ScreenWatch: @unchecked Sendable {
