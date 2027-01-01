@@ -25,6 +25,7 @@ Requisitos y qué máquina sirve para cada uno: [docs/setup.md](docs/setup.md). 
 | Datos de Swift (Mac) | `swift test --package-path Packages/STMData` |
 | Colores de Swift (Mac) | `swift test --package-path Packages/STMUI` |
 | Base de datos (Docker) | `supabase start` y `supabase test db` |
+| Función de la IA (Deno) | `cd supabase/functions/ia-importar && deno test --allow-read=../../../testdata --allow-env pruebas/` |
 | App de iPhone y Mac (Mac) | `xcodegen generate` y los `xcodebuild` del [README](README.md) |
 
 No hay un comando único que lo ejecute todo. En cada PR, `ci.yml` hace en GitHub lo que no necesita un Mac; las pruebas de iPhone y Mac las hace el MacBook del dueño ([docs/pruebas-en-mac.md](docs/pruebas-en-mac.md)).

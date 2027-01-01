@@ -28,11 +28,11 @@ STMData (supabase-swift)              data/Supabase*.kt (supabase-kt)
 - `STMUI` guarda colores, tipografías y medidas; depende de `STMCore`.
 - `App/Sources/Services.swift` y `MainActivity.kt` eligen el servidor o el modo demo.
 - Android no comparte código con Swift: repite las reglas en Kotlin. Lo que las mantiene iguales es `testdata/vectors/`.
-- No hay servidor propio ni Edge Functions en el repositorio.
+- No hay servidor propio. Hay una Edge Function, `supabase/functions/ia-importar`: la IA al importar con la clave del dueño ([ia-en-el-servidor.md](ia-en-el-servidor.md)).
 
 ## Vectores compartidos
 
-La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros van aparte: `dashboard_grid.json` y `rpc_paneles.json` los leen las pruebas de los paneles; `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real; `rpc_un_solo_paso.json`, de momento solo esos scripts. Los de la IA al importar (`ai_*.json`) e `import_marks.json` los leen `AIImportVectorsTests.swift` y `AiImportVectorsTest.kt`.
+La mayoría los leen `SharedVectorsTests.swift` y `SharedVectorsTest.kt`. Otros van aparte: `dashboard_grid.json` y `rpc_paneles.json` los leen las pruebas de los paneles; `postgrest_filters.json` y `rpc_escrituras.json` los leen `STMDataTests`, las pruebas de Android y los scripts de `supabase/tests/api/`, que los prueban contra un PostgREST real; `rpc_un_solo_paso.json`, de momento solo esos scripts. Los de la IA al importar (`ai_*.json`) e `import_marks.json` los leen `AIImportVectorsTests.swift` y `AiImportVectorsTest.kt`; `ai_mask.json`, `ai_request.json` y `ai_response.json`, también las pruebas de la función `ia-importar`.
 
 ## Datos y permisos
 
