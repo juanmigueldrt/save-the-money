@@ -280,9 +280,11 @@ enum AppLockCoverWindow {
                              NSApplication.didUnhideNotification, NSApplication.didBecomeActiveNotification] {
                     observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
                         let window = note.object as? NSWindow
+                        let occlusion = note.name == NSWindow.didChangeOcclusionStateNotification
                         MainActor.assumeIsolated {
-                            // Esconderla también cambia lo que se ve: solo cuenta la que pasa a verse.
-                            if let window, !window.occlusionState.contains(.visible) { return }
+                            // Esconderla también cambia lo que se ve: de esos avisos, solo cuenta la que pasa a verse. La que sale
+                            // del Dock se esconde siempre: tapada (detrás de otra app, con la pantalla apagada) se vería al destaparse.
+                            if occlusion, let window, !window.occlusionState.contains(.visible) { return }
                             hideOthers(focus: false)
                         }
                     })
