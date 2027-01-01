@@ -573,6 +573,52 @@ final class IAReglasTests: IACaso {
         }
     }
 
+    /// Quitar un pago, un reintento sin ninguno y otro con uno nuevo. Lo recuperado con «Deshacer» sigue; lo que no, no vuelve.
+    func testLoRecuperadoConDeshacerSigueTrasReintentarYLoQuitadoNo() async throws {
+        let corte = ServidorIAFalso.error("ia_no_disponible")
+        for recupera in [true, false] {
+            let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), corte])
+            let ia = modelo(servidor), peticion = AIRequestModel()
+            func reintenta(_ respuestas: [String]) async {
+                await servidor.pon(respuestas: respuestas)
+                peticion.ask(ia, with: .shared, rows: largo, existing: [], continuing: true, byHand: { [] })
+                await espera { !peticion.isThinking }
+            }
+            await abre(ia, ana)
+            pide(peticion, ia, filas: largo)
+            await espera { !peticion.isThinking }
+
+            let pago = try XCTUnwrap(peticion.review.proposal?.payments.first)
+            var revision = CSVRowReview()
+            peticion.review.remove(pago.id, &revision)
+            await reintenta([ServidorIAFalso.bien([]), corte])
+            XCTAssertNil(peticion.review.proposal, "recupera: \(recupera)")
+            if recupera { peticion.review.undoRemove(&revision, byHand: [], rows: largo) }
+            await reintenta([ServidorIAFalso.bien([302])])
+            XCTAssertEqual(peticion.review.proposal?.lines, recupera ? [1, 302] : [302])
+            XCTAssertEqual(peticion.phase, .idle, "recupera: \(recupera)")
+        }
+    }
+
+    /// Lo quitado tampoco vuelve si entre medias ha entrado otro pago.
+    func testLoQuitadoNoVuelveTrasDosReintentosConPagos() async throws {
+        let corte = ServidorIAFalso.error("ia_no_disponible")
+        let servidor = ServidorIAFalso(estado: IAMuestras.conAcceso, respuestas: [ServidorIAFalso.bien([1]), corte])
+        let ia = modelo(servidor), peticion = AIRequestModel()
+        await abre(ia, ana)
+        pide(peticion, ia, filas: largo)
+        await espera { !peticion.isThinking }
+        let pago = try XCTUnwrap(peticion.review.proposal?.payments.first)
+        var revision = CSVRowReview()
+        peticion.review.remove(pago.id, &revision)
+        for (respuestas, quedan) in [([ServidorIAFalso.bien([155]), corte], [155]), ([ServidorIAFalso.bien([302])], [155, 302])] as [([String], Set<Int>)] {
+            await servidor.pon(respuestas: respuestas)
+            peticion.ask(ia, with: .shared, rows: largo, existing: [], continuing: true, byHand: { [] })
+            await espera { !peticion.isThinking }
+            XCTAssertEqual(peticion.review.proposal?.lines, quedan)
+        }
+    }
+
     // MARK: Lo que se sabía del acceso, si ahora no se puede leer
 
     func testLoUltimoQueSeLeyoDelAccesoVaConLaCuenta() async {

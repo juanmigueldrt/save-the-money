@@ -86,7 +86,7 @@ Además, con las dos claves:
 
 - Cancelar o parar corta en el acto: no sale ninguna tanda más. Lo ya mirado se conserva como propuesta a medias, con «Reintentar» para lo que falta. Si no trae ningún pago, o no se ha mirado nada, se vuelve a lo escrito; al volver a pedir el mismo texto sobre las mismas filas y con la misma clave, lo ya mirado no se manda otra vez. «Pedir otra cosa» desde una propuesta sí lo manda todo.
 - Nunca hay dos peticiones en marcha para la misma importación: la nueva espera a que la cortada se suelte. Si mientras espera cambia la cuenta, se quita su permiso o se cambia o quita la clave propia, no llega a salir.
-- «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa.
+- «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa. Un pago quitado de la propuesta no vuelve al reintentar; si se recupera con «Deshacer», sigue.
 - Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso), se dice lo segundo, con su botón.
 - Poner la clave desde el aviso no lo borra: su botón pasa a «Usar mi clave» y manda solo lo que falta.
 - «Deshacer todo», importar y cambiar de archivo, de columnas o de cuenta cortan lo que se esté pidiendo, y lo que llegue tarde no cuenta. «Deshacer todo» descarta también lo ya mirado.

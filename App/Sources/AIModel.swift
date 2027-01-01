@@ -411,7 +411,7 @@ final class AIRequestModel {
         var seen: Set<Int> = []
         var unseen = 0
         var answer: AIAnswer?
-        /// Las filas que la respuesta dejó en la propuesta: las que ya no estén, las ha quitado la persona.
+        /// Las filas que sus respuestas han dejado en la propuesta: las que ya no estén, las ha quitado la persona.
         var proposed: Set<Int> = []
     }
 
@@ -475,16 +475,15 @@ final class AIRequestModel {
             let kept = self.asked
             finish(mine, outcome, from: earlier ?? Asked(text: request)) { new, unseen in
                 var asked = earlier ?? Asked(text: request)
-                // Lo quitado de la propuesta entre medias no vuelve.
+                // Lo quitado de la propuesta entre medias no vuelve. Se mira cada vez y sigue en la respuesta: «Deshacer» puede recuperarlo.
                 let gone = asked.proposed.subtracting(self.review.proposal?.lines ?? [])
-                asked.answer?.picks.removeAll { gone.contains($0.line) }
                 let answer = AIResponse.merge([asked.answer, new].compactMap { $0 })
                 let hasNew = self.review.apply(answer, rows: all, existing: existing, byHand: byHand().union(gone))
                 asked.seen.formUnion(Set(valid.map(\.line)).subtracting(unseen))
                 asked.unseen = unseen.count
                 asked.answer = answer
                 // Si no ha encajado nada, la propuesta a la vista es de otra petición.
-                if hasNew { asked.proposed = self.review.proposal?.lines ?? [] }
+                if hasNew { asked.proposed.formUnion(self.review.proposal?.lines ?? []) }
                 self.asked = asked
                 return hasNew || (continuing && earlier != nil && self.review.proposal != nil)
             } pause: {
