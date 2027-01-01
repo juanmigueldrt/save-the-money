@@ -2353,9 +2353,10 @@
     <string name="ia_no_responde">La IA no responde</string>
     <string name="ia_no_responde_detalle">No es tu conexión. Tu petición sigue aquí y no se ha cambiado ninguna fila.</string>
     <string name="ia_usar_mi_clave">Usar mi clave</string>
-    <!-- Aprobado por el dueño el 01-01-2027: la sesión no se ha podido renovar. -->
+    <!-- Aprobado por el dueño el 01-01-2027: la sesión no se ha podido renovar. Sin «Tu petición sigue aquí»: para volver a
+         entrar se sale de la importación y lo escrito, el archivo y la propuesta se pierden. -->
     <string name="ia_sesion_caducada">Tu sesión ha caducado</string>
-    <string name="ia_sesion_caducada_detalle">Vuelve a entrar para usar la IA. Tu petición sigue aquí.</string>
+    <string name="ia_sesion_caducada_detalle">Vuelve a entrar para usar la IA.</string>
     <string name="importar_csv_el_archivo_pasa_por_el_servidor">El archivo no se sube. Solo si usas la IA, sus filas pasan por nuestro servidor y van a Anthropic.</string>
     <plurals name="ia_personas_y_tu">
         <item quantity="one">%1$d persona y tú · %2$s en %3$s</item>

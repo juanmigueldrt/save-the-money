@@ -104,6 +104,7 @@ Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispo
 - **Qué se envía:** lo mismo que con la propia clave, con el mismo modelo, instrucciones y esquema. El servidor vuelve a tapar los números. Se guarda quién, cuándo, tokens y coste, nunca el contenido.
 - **El mes** se cuenta en UTC, como la facturación de Anthropic.
 - **La propia clave** sigue funcionando igual, llamando directamente a Anthropic. La app no cambia sola de una a otra.
+- **Sesión caducada** (el servidor la rechaza y no se puede renovar): el aviso dice «Tu sesión ha caducado. Vuelve a entrar para usar la IA.», sin «Tu petición sigue aquí», en las tres apps. Para volver a entrar se sale de la importación y lo escrito, el archivo y la propuesta se pierden. Lo decidió el dueño el 2027-01-01. En los demás avisos (sin conexión, IA apagada, no responde) la petición sí sigue y la frase se queda.
 
 ## Diferencias con el diseño en Android
 
@@ -115,4 +116,3 @@ Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispo
 
 - iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
-- El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.
