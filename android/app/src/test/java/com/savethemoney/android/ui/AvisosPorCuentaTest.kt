@@ -23,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.time.LocalDate
 import javax.crypto.KeyGenerator
@@ -140,6 +141,18 @@ class AvisosPorCuentaTest {
 
         override suspend fun currentUserId() = if (sinRed) throw AppError.Network else memory.currentUserId()
         override suspend fun myProfile() = if (rechazaConsultas) throw AppError.NotSignedIn else memory.myProfile()
+
+        /** La app muere en cuanto el servidor borra la cuenta, antes de borrar nada en el dispositivo. */
+        var muereTrasBorrar = false
+
+        /** Sin red al borrar la cuenta: no llega al servidor. */
+        var borrarSinRed = false
+
+        override suspend fun deleteAccount(currentPassword: String) {
+            if (borrarSinRed) throw AppError.Network
+            memory.deleteAccount(currentPassword)
+            if (muereTrasBorrar) throw Muerte()
+        }
     }
 
     private val clave = "secreto123"
@@ -646,6 +659,81 @@ class AvisosPorCuentaTest {
         assertFalse(mundo.movil.hayDatos)
         assertNull(mundo.movil.dueno)
         mundo.movil.apagado()
+    }
+
+    /** Ana tiene su clave de Anthropic guardada en [almacen]. Como en el móvil, la clave sigue en disco al reabrir. */
+    private class ConClave {
+        val almacen = AlmacenEnMemoria()
+        private val aes = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        fun ia() = IaModel(ClaveIa(almacen) { aes }, TransporteIa { _, _ -> RespuestaHttp(200, "{}") }) { LocalDate.of(2026, 12, 17) }
+    }
+
+    /**
+     * Murió tras borrar la cuenta en el servidor y antes de borrar en el dispositivo: al volver no hay sesión y no es un
+     * rechazo, así que no quedan ni los avisos ni la clave de una cuenta que ya no existe.
+     */
+    @Test
+    fun siMuereTrasBorrarLaCuentaAlVolverNoQuedaNada() = runBlocking {
+        val mundo = anaConAvisos()
+        val disco = ConClave()
+        val ia = disco.ia()
+        val session = mundo.abre(ia)
+        session.start()
+        mundo.movil.conTarjetaPrestamoEInversion()
+        ia.comprueba("sk-ant-api03-clave-inventada-de-prueba-k7Qm")
+        assertTrue(ia.guardada)
+
+        mundo.servidor.muereTrasBorrar = true
+        try {
+            session.deleteAccount(clave)
+        } catch (_: Muerte) {
+            // La app muere aquí.
+        }
+
+        val otraVez = mundo.abre(disco.ia())
+        otraVez.start()
+        assertEquals(Session.State.SignedOut, otraVez.state)
+        assertFalse("ni avisos ni preferencias", mundo.movil.hayDatos)
+        assertNull(mundo.movil.dueno)
+        mundo.movil.apagado()
+        assertTrue("ni la clave de Anthropic", disco.almacen.valores.isEmpty())
+    }
+
+    /** Sin red al borrar la cuenta: la sesión sigue, y no se pierde nada suyo ni queda como si hubiera salido. */
+    @Test
+    fun siNoSeBorraLaCuentaNoSePierdeNada() = runBlocking {
+        val mundo = anaConAvisos()
+        val ana = mundo.servidor.memory.currentUserId()
+        val disco = ConClave()
+        val ia = disco.ia()
+        val session = mundo.abre(ia)
+        session.start()
+        mundo.movil.conTarjetaPrestamoEInversion()
+        ia.comprueba("sk-ant-api03-clave-inventada-de-prueba-k7Qm")
+
+        mundo.servidor.borrarSinRed = true
+        try {
+            session.deleteAccount(clave)
+            fail("sin red no se borra")
+        } catch (_: AppError.Network) {
+            // Se avisa en Ajustes.
+        }
+
+        assertTrue(session.state is Session.State.Ready)
+        assertFalse("no queda marcada como salida", mundo.movil.borrando)
+        assertEquals(ana, mundo.movil.dueno)
+        assertTrue(sinCargar.all { it.id in mundo.movil.alarmas })
+        assertTrue(ia.guardada)
+
+        // Y si la app se cierra ahora, al abrirla sigue todo.
+        val iaOtraVez = disco.ia()
+        val otraVez = mundo.abre(iaOtraVez)
+        otraVez.start()
+        assertTrue(otraVez.state is Session.State.Ready)
+        assertEquals(ana, mundo.movil.dueno)
+        assertEquals(HabitSettings(HabitSettings.LogReminder.Daily, 20, weeklySummary = false), mundo.movil.habits)
+        assertTrue(mundo.movil.alarmas.any { it.startsWith("stm.habit.log.") })
+        assertTrue("la clave sigue", iaOtraVez.guardada)
     }
 
     @Test
