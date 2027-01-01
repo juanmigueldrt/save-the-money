@@ -233,6 +233,14 @@ class PeticionIa {
     var deshecha by mutableStateOf<Propuesta?>(null)
         private set
 
+    /**
+     * Las filas de los pagos que la persona ha quitado de la propuesta: «Reintentar» (o parar el reintento) no los vuelve a
+     * proponer con lo ya mirado, y sus filas se importan como movimientos normales. «Deshacer» las saca de aquí; «Deshacer
+     * todo», otro texto u otras filas empiezan de cero.
+     */
+    @Volatile
+    private var quitadas: Set<Int> = emptySet()
+
     /** El pago que se acaba de quitar, para «Deshacer». */
     var quitado by mutableStateOf<Quitado?>(null)
         private set
@@ -320,6 +328,8 @@ class PeticionIa {
             if (peticion.isBlank()) return
             val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
             val previa = aMedias?.respuesta?.takeIf { salen !== validas }
+            // Sin nada que continuar, lo quitado antes ya no cuenta: la propuesta se hace de nuevo.
+            if (previa == null) quitadas = emptySet()
             val antes = estado
             val mia = ++vuelta
             // Atada a la cuenta de ahora: si mientras espera entra otra o se cierra sesión, no sale con la suya.
@@ -356,7 +366,7 @@ class PeticionIa {
                         return@launch
                     }
                     val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
-                    val fuera = aMano() + tuyos.flatMap { it.lineas }
+                    val fuera = aMano() + tuyos.flatMap { it.lineas } + quitadas
                     val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
                     when {
                         // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
@@ -433,7 +443,7 @@ class PeticionIa {
         val sinMirar = m.validas.map { it.line }.filter { it !in miradas }
         val respuesta = AiResponse.merge(respuestas)
         val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
-        val grupos = AiProposal.build(m.validas, respuesta.picks, m.existentes, m.aMano() + tuyos.flatMap { it.lineas })
+        val grupos = AiProposal.build(m.validas, respuesta.picks, m.existentes, m.aMano() + tuyos.flatMap { it.lineas } + quitadas)
         // Lo mirado no trae ningún pago: no hay propuesta a medias que enseñar y se vuelve a como estaba. Lo mirado se guarda:
         // pedir lo mismo otra vez no lo manda ni lo paga de nuevo.
         if (grupos.isEmpty()) {
@@ -467,6 +477,7 @@ class PeticionIa {
         // Si la IA aún piensa, se corta y lo ya mirado se descarta: nada de lo que llegue después vuelve a ponerlo.
         if (corta()) enMarcha = null
         mirado = null
+        quitadas = emptySet()
         val p = propuesta
         deshecha = p
         propuesta = null
@@ -499,6 +510,7 @@ class PeticionIa {
         if (i < 0) return revision
         val pago = p.pagos[i]
         quitado = Quitado(pago, i)
+        quitadas = quitadas + pago.lineas
         propuesta = p.copy(pagos = p.pagos.filter { it.id != id }).takeIf { it.pagos.isNotEmpty() }
         return pago.devuelveCategoria(revision)
     }
@@ -507,6 +519,7 @@ class PeticionIa {
     fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
         val q = quitado ?: return revision
         quitado = null
+        quitadas = quitadas - q.pago.lineas.toSet()
         val pago = q.pago.sin(aMano, filas.associateBy { it.line }) ?: return revision
         val pagos = propuesta?.pagos.orEmpty().filter { it.id != pago.id }.toMutableList()
         pagos.add(q.sitio.coerceAtMost(pagos.size), pago)
@@ -523,6 +536,7 @@ class PeticionIa {
     fun otrasFilas() {
         cancela()
         mirado = null
+        quitadas = emptySet()
         conMiClave = false
         estado = EstadoIa.Nada
         propuesta = null
