@@ -17,7 +17,7 @@ struct SaveTheMoneyApp: App {
         let config = AppConfig.fromBundle()
         var services = AppServices.make(config: config)
         #if DEBUG
-        if ScreenshotMode.isActive { services = .demo() }
+        if ScreenshotMode.isActive { services = AIRehearsal.isActive ? AIRehearsal.services() : .demo() }
         #endif
         // En las capturas y en las pruebas, los gráficos salen ya dibujados.
         var drawsCharts = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil

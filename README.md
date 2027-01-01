@@ -124,13 +124,14 @@ prueba el último commit de `main` y de cada PR suyo y publica el estado «MacBo
 macOS)». Un cambio no está terminado hasta que ese estado está en verde. Qué prueba y
 cómo se instala: [docs/pruebas-en-mac.md](docs/pruebas-en-mac.md).
 
-El resto lo hace GitHub: `ci.yml` ejecuta cinco trabajos en cada PR:
+El resto lo hace GitHub: `ci.yml` ejecuta seis trabajos en cada PR:
 
 | Trabajo | Qué comprueba | Cómo reproducirlo |
 | --- | --- | --- |
 | Secretos | gitleaks en todo el historial | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo --config /repo/.gitleaks.toml --redact --verbose` |
 | STMCore (Linux) | pruebas y cobertura de `STMCore` | `swift test --package-path Packages/STMCore` |
-| Supabase | migraciones, RLS y llamadas de las apps por PostgREST | `supabase start`, `supabase test db`, `python3 supabase/tests/api/filtros_postgrest.py` y `python3 supabase/tests/api/escrituras_idempotentes.py` |
+| Supabase | migraciones, RLS y llamadas de las apps por PostgREST; reservas de la IA a la vez y la función de la IA contra el Supabase local | `supabase start`, `supabase test db`, `python3 supabase/tests/api/filtros_postgrest.py`, `python3 supabase/tests/api/escrituras_idempotentes.py`, `python3 supabase/tests/api/ia_compartida.py` y, en `supabase/functions/ia-importar`, `IA_PRUEBA_INTEGRACION=1 deno test --allow-read --allow-env --allow-net=127.0.0.1,localhost --allow-run=supabase,psql pruebas/integracion_test.ts` |
+| Función de la IA (Deno) | la función `ia-importar` con un Anthropic falso | en `supabase/functions/ia-importar`: `deno fmt --check`, `deno lint` y `deno test --allow-read=../../../testdata --allow-env pruebas/` |
 | Android | pruebas unitarias, Lint y ktlint | `./gradlew testDebugUnitTest lintDebug` y `./gradlew ktlintCheck` |
 | SwiftLint | estilo de Swift con `--strict` | `docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/realm/swiftlint:0.65.0 lint --strict` |
 

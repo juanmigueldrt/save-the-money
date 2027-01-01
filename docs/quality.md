@@ -2,9 +2,10 @@
 
 ## Qué comprueba CI
 
-`ci.yml` ejecuta cinco trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
+`ci.yml` ejecuta seis trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
 
-- **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py` y `escrituras_idempotentes.py`.
+- **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py`, `escrituras_idempotentes.py` e `ia_compartida.py`, y la prueba de integración de la función `ia-importar`.
+- **Función de la IA (Deno)** prueba `supabase/functions/ia-importar` con un Anthropic falso: sin clave real y sin gasto.
 
 ## Qué comprueba el MacBook del dueño
 
@@ -23,6 +24,7 @@ El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (
 | `App/`, `Packages/STMUI` o `project.yml` | Pruebas en un iPhone simulado y en Mac; si cambia lo que se ve, míralo en los dos ([design.md](design.md#revisar-una-pantalla)). Si es `STMUI`, también sus pruebas |
 | `android/` | Pruebas unitarias, Lint y ktlint |
 | `supabase/` | `supabase test db` y los scripts de la API |
+| `supabase/functions/` | `deno fmt --check`, `deno lint` y `deno test` en la carpeta de la función |
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |
 | Cualquiera | gitleaks sobre el historial y sobre los archivos |
 

@@ -11,6 +11,8 @@ public struct SupabaseBackend: AuthService, HouseholdService {
         client = SupabaseClient(supabaseURL: url, supabaseKey: anonKey)
     }
 
+    init(client: SupabaseClient) { self.client = client }
+
     // MARK: AuthService
 
     /// La sesión guardada en el Llavero, aunque haya caducado: sin red no se puede renovar,

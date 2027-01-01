@@ -36,3 +36,8 @@ minimum_password_length = 10
 enabled = true
 enable_confirmations = false
 double_confirm_changes = true
+
+# ORC-550: la función de la IA comprueba la sesión ella misma con el servidor de auth (getUser), para contestar con los
+# códigos de su contrato y para que una cuenta borrada deje de valer aunque su token no haya caducado.
+[functions.ia-importar]
+verify_jwt = false

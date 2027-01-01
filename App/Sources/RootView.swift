@@ -266,7 +266,9 @@ struct RootView: View {
         #if os(iOS)
         #if DEBUG
         // Capturas de una pantalla que no es pestaña (p. ej. inversiones): se abre sola.
-        if let section = ScreenshotMode.section, !AppSection.phoneTabs.contains(section) {
+        if AIRehearsal.isActive {
+            NavigationStack { AIRehearsalView() }
+        } else if let section = ScreenshotMode.section, !AppSection.phoneTabs.contains(section) {
             NavigationStack { screen(for: section) }
         } else {
             tabs
