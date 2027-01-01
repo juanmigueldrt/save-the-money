@@ -12,7 +12,14 @@ import com.savethemoney.android.data.RecurrenceUnit
 import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.TransporteServidor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -38,7 +45,8 @@ class IdsDePagoTest {
     private val conAcceso = "{\"autorizada\":true,\"activa\":true,\"es_dueno\":false,\"tope_centimos\":2000,\"gastado_centimos\":880,\"queda_centimos\":1120,\"limita\":\"persona\",\"mes\":\"2026-12\",\"renueva\":\"2027-01-01T00:00:00Z\"}"
     private val anual = Recurrence(1, RecurrenceUnit.Year)
 
-    /** Netflix (1 y 2) y Disney (3 y 4) van en la primera tanda; Spotify (151 y 152), en la segunda. */
+    /** Netflix (5, 1 y 2) y Disney (3 y 4) van en la primera tanda; Spotify (151 y 152), en la segunda. */
+    private val octubre = setOf(5)
     private val noviembre = setOf(1)
     private val diciembre = setOf(2)
     private val disney = setOf(3, 4)
@@ -51,24 +59,49 @@ class IdsDePagoTest {
             2 -> dia to "NETFLIX.COM 17/12"
             3 -> dia.minusMonths(1) to "DISNEY PLUS 09/11"
             4 -> dia to "DISNEY PLUS 09/12"
+            5 -> dia.minusMonths(2) to "NETFLIX.COM 17/10"
             151 -> dia.minusMonths(1) to "SPOTIFY 05/11"
             152 -> dia to "SPOTIFY 05/12"
             else -> dia.minusDays(l.toLong() % 28) to "Compra $l"
         }
-        CsvImportRow(l, MovementDraft("cuenta", null, fecha, if (l in suscripcion) -1_299 else -(1_000L + l), concepto, importHash = "h$l"))
+        CsvImportRow(l, MovementDraft("cuenta", null, fecha, if (l in suscripcion + octubre) -1_299 else -(1_000L + l), concepto, importHash = "h$l"))
     }
 
     private enum class Clave { Compartida, Propia }
 
-    private fun conLasDos(prueba: suspend (Clave) -> Unit) = runBlocking { for (c in Clave.entries) prueba(c) }
+    /** Las puertas de la prueba en marcha: se sueltan siempre al acabar, también si falla. */
+    private val puertas: MutableList<CompletableDeferred<Unit>> = java.util.Collections.synchronizedList(mutableListOf())
+
+    private fun conLasDos(prueba: suspend CoroutineScope.(Clave) -> Unit) = runBlocking {
+        for (c in Clave.entries) {
+            try {
+                prueba(c)
+            } finally {
+                puertas.toList().forEach { it.complete(Unit) }
+                puertas.clear()
+                coroutineContext.cancelChildren()
+            }
+        }
+    }
 
     /**
-     * La IA de mentira. Con [NOVIEMBRE] en el texto marca solo la fila 1; con otro, todas las suscripciones de la tanda.
-     * Con [aMedias], la primera tanda de Spotify con otro texto no responde: queda a medias para «Reintentar».
+     * La IA de mentira. Con [NOVIEMBRE] en el texto marca solo la fila 1; con [OCTUBRE], también la 5; con otro, las
+     * suscripciones de la tanda menos la 5. Con [aMedias], la primera tanda de Spotify con otro texto no responde: queda a
+     * medias para «Reintentar». Con [espera], la tanda de Spotify no contesta hasta que se abre ([enSpotify] avisa).
      */
-    private inner class Ia(val c: Clave, var aMedias: Boolean = false) {
+    private inner class Ia(val c: Clave, var aMedias: Boolean = false, val espera: CompletableDeferred<Unit>? = null) {
+        val enSpotify = CompletableDeferred<Unit>()
+
         private suspend fun llama(cuerpo: String, lineas: List<Int>): RespuestaHttp {
-            val marca = if (NOVIEMBRE in cuerpo) lineas.filter { it in noviembre } else lineas.filter { it in suscripcion }
+            val marca = when {
+                NOVIEMBRE in cuerpo -> lineas.filter { it in noviembre }
+                OCTUBRE in cuerpo -> lineas.filter { it in suscripcion + octubre }
+                else -> lineas.filter { it in suscripcion }
+            }
+            if (espera != null && NOVIEMBRE !in cuerpo && lineas.any { it in spotify }) {
+                enSpotify.complete(Unit)
+                espera.await()
+            }
             if (aMedias && NOVIEMBRE !in cuerpo && lineas.any { it in spotify }) {
                 aMedias = false
                 return RespuestaHttp(if (c == Clave.Compartida) 503 else 529, "")
@@ -213,7 +246,70 @@ class IdsDePagoTest {
         pet.sinIdsRepetidos("$c, tras deshacer todo y pedir")
     }
 
+    /**
+     * «Parar» tras «Pedir otra cosa», con la tanda de Spotify aún sin contestar: la propuesta a medias sale de lo mirado
+     * (Netflix de diciembre junto al de noviembre cambiado), sin ids repetidos, y «Reintentar» tampoco los repite.
+     */
+    @Test
+    fun pararTrasPedirOtraCosaNoRepiteIds() = conLasDos { c ->
+        val espera = CompletableDeferred<Unit>().also { puertas += it }
+        val ia = Ia(c, espera = espera)
+        val modelo = ia.modelo()
+        val pet = PeticionIa().apply { texto = NOVIEMBRE }
+        pet.pideTodo(modelo)
+        pet.cambia(pet.pagoDe(noviembre).id) { it.conFrecuencia(anual) }
+        pet.pidiendoOtra = true
+        pet.texto = "Marca mis suscripciones"
+
+        val pedida = launch(Dispatchers.Default) { pet.pideTodo(modelo) }
+        withTimeout(5_000) { ia.enSpotify.await() }
+        pet.cancela()
+        espera.complete(Unit)
+        withTimeout(5_000) {
+            pedida.join()
+            while (pet.pensando) yield()
+        }
+
+        assertTrue("$c: a medias", pet.estado is EstadoIa.Parcial)
+        assertEquals("$c: lo mirado", noviembre + diciembre + disney, pet.propuesta!!.lineas)
+        pet.sinIdsRepetidos("$c, tras parar")
+        assertEquals("$c: noviembre sigue anual", anual, pet.pagoDe(noviembre).frecuencia)
+
+        pet.pideTodo(modelo, loQueFalta = true)
+        assertEquals("$c: todo", suscripcion, pet.propuesta!!.lineas)
+        pet.sinIdsRepetidos("$c, tras reintentar")
+        assertEquals("$c: noviembre sigue anual al final", anual, pet.pagoDe(noviembre).frecuencia)
+    }
+
+    /**
+     * Dos «Pedir otra cosa» seguidas con los dos pagos de Netflix cambiados a mano: los dos conservan su id y lo cambiado,
+     * y el tercero del mismo recibo (octubre) sale aparte sin pisarlos.
+     */
+    @Test
+    fun dosPedirOtraCosaConLosDosCambiadosNoRepiteIds() = conLasDos { c ->
+        val (modelo, pet) = cambiadoYOtraCosa(Ia(c))
+        pet.cambia(pet.pagoDe(diciembre).id) { it.copy(marcado = false, tuyo = true) }
+        val idNoviembre = pet.pagoDe(noviembre).id
+        val idDiciembre = pet.pagoDe(diciembre).id
+
+        pet.pidiendoOtra = true
+        pet.texto = OCTUBRE
+        pet.pideTodo(modelo)
+
+        assertEquals("$c: todo, con octubre", suscripcion + octubre, pet.propuesta!!.lineas)
+        pet.sinIdsRepetidos("$c, tras la segunda")
+        assertEquals("$c: noviembre conserva su id", idNoviembre, pet.pagoDe(noviembre).id)
+        assertEquals("$c: diciembre conserva su id", idDiciembre, pet.pagoDe(diciembre).id)
+        assertEquals("$c: noviembre sigue anual", anual, pet.pagoDe(noviembre).frecuencia)
+        assertEquals("$c: diciembre sigue desmarcado", false, pet.pagoDe(diciembre).marcado)
+        assertEquals("$c: octubre, marcado", true, pet.pagoDe(octubre).marcado)
+
+        pet.quita(pet.pagoDe(octubre).id, CsvRowReview())
+        assertEquals("$c: solo sale octubre", suscripcion, pet.propuesta!!.lineas)
+    }
+
     private companion object {
         const val NOVIEMBRE = "Marca solo Netflix de noviembre"
+        const val OCTUBRE = "Marca también Netflix de octubre"
     }
 }

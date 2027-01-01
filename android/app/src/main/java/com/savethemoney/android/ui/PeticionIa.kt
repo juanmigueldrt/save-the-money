@@ -159,8 +159,8 @@ data class Propuesta(val pagos: List<PagoPropuesto>) {
             return Propuesta(
                 tuyos + grupos.map { g ->
                     var id = g.id
-                    var n = 1
-                    while (id in usados) id = "${g.id} #${g.lines.first()}" + if (n++ > 1) "·$n" else ""
+                    var n = 0
+                    while (id in usados) id = "${g.id} #${g.lines.first()}" + if (++n > 1) "·$n" else ""
                     usados += id
                     PagoPropuesto(if (id == g.id) g else g.copy(id = id))
                 },
