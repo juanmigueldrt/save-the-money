@@ -415,7 +415,7 @@ class IaCompartidaEmuladorTest {
         pinta(session, Route.ClaveIa, fuente = 2f)
 
         // En Nueva York, las 00:00 UTC del 1 de enero aún son el 31 de diciembre.
-        val leido = texto(R.string.ia_tu_gasto_leido, "diciembre", "8,80 dólares", "20", "11,20", "31 de diciembre")
+        val leido = texto(R.string.ia_tu_gasto_leido, "diciembre", "8,80 dólares", "20", "11,20 dólares", "31 de diciembre")
         rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(leido)), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
