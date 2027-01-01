@@ -263,12 +263,6 @@ enum AppLockCoverWindow {
                 window.contentView = NSHostingView(rootView: AppLockCover(lock: lock))
                 window.center()
                 panel = window
-                // Las minimizadas se quedan transparentes: al sacarla del Dock, macOS enseña la ventana en la animación antes de
-                // avisar de que ha salido. Recuperan su opacidad al desbloquear, salgan o no del Dock mientras tanto.
-                for window in NSApp.windows where window.isMiniaturized && alphas.object(forKey: window) == nil {
-                    alphas.setObject(NSNumber(value: Double(window.alphaValue)), forKey: window)
-                    window.alphaValue = 0
-                }
                 // Una ventana que aparece después (la principal al arrancar, otra hoja) también se esconde.
                 observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil,
                                                                         queue: .main) { _ in
@@ -281,9 +275,11 @@ enum AppLockCoverWindow {
                 })
                 if NSApp.isActive { Task { await lock.appActivated() } }
                 // Y la que pase a verse por otro camino: la que se saca del Dock, la que vuelve de ⌘H o la que macOS enseña al
-                // activar la app. Sin cola, en el acto, antes de que se dibuje.
+                // activar la app. Sin cola, en el acto, antes de que se dibuje. También la que se minimiza ya bloqueada (al
+                // arrancar, una restaurada minimizada), para que se quede transparente.
                 for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification,
-                             NSApplication.didUnhideNotification, NSApplication.didBecomeActiveNotification] {
+                             NSWindow.didMiniaturizeNotification, NSApplication.didUnhideNotification,
+                             NSApplication.didBecomeActiveNotification] {
                     observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
                         let window = note.object as? NSWindow
                         let occlusion = note.name == NSWindow.didChangeOcclusionStateNotification
@@ -365,11 +361,25 @@ enum AppLockCoverWindow {
     /// Esconde lo que se ve de la app, menos la ventana de bloqueo. `focus`: además le da el teclado.
     private static func hideOthers(focus: Bool = true) {
         guard let panel else { return }
+        clearMinimized()
         for window in NSApp.windows where hides(window, panel) {
             window.orderOut(nil)
             if !hidden.contains(window) { hidden.append(window) }
         }
         if focus, !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+    }
+
+    /// Bloqueada, cada minimizada, con sus hojas y sus hijas, se queda transparente: al sacarla del Dock, macOS la enseña en la
+    /// animación antes de avisar de que ha salido. Recuperan su opacidad al desbloquear, salgan o no del Dock mientras tanto. La
+    /// que ya está en `alphas` (transparente por ⌘H o por una vez anterior) no se toca: así nunca se guarda un 0 como la suya.
+    private static func clearMinimized() {
+        func family(_ window: NSWindow) -> [NSWindow] {
+            [window] + ([window.attachedSheet].compactMap { $0 } + (window.childWindows ?? [])).flatMap(family)
+        }
+        for window in NSApp.windows.filter(\.isMiniaturized).flatMap(family) where alphas.object(forKey: window) == nil {
+            alphas.setObject(NSNumber(value: Double(window.alphaValue)), forKey: window)
+            window.alphaValue = 0
+        }
     }
 
     /// Una ventana de la app que se ve o, con la app oculta, que volverá a verse al enseñarla (esconderla ahora hace que no vuelva).

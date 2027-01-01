@@ -747,7 +747,8 @@ final class SalirSinGuardarTests: XCTestCase {
     /// (detrás de otra app o con la pantalla apagada, aquí fuera de la pantalla): que ahora no se vea no quiere decir que no se
     /// vaya a ver, porque se vería en cuanto se destapara. Ni durante la animación de salir del Dock (bloqueada, la minimizada
     /// está transparente) ni después; al desbloquear recupera su opacidad, también la que sigue minimizada, aunque se bloquee dos
-    /// veces seguidas y aunque otra minimizada se cierre bloqueada (si se vuelve a abrir, no sale transparente).
+    /// veces seguidas y aunque otra minimizada se cierre bloqueada (si se vuelve a abrir, no sale transparente). Lo mismo con su
+    /// hoja, y con una que se minimiza ya bloqueada (como una restaurada minimizada al arrancar).
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
         func content() -> NSViewController { NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)) }
         let covered = CoveredWindow(contentViewController: content())
@@ -773,6 +774,14 @@ final class SalirSinGuardarTests: XCTestCase {
             window.alphaValue = 0.5
             window.makeKeyAndOrderFront(nil)
             defer { window.close() }
+            let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 200), styleMask: [.titled], backing: .buffered,
+                                 defer: false)
+            sheet.isReleasedWhenClosed = false
+            sheet.alphaValue = 0.5
+            window.beginSheet(sheet) { _ in }
+            defer { window.endSheet(sheet) }
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertTrue(window.attachedSheet === sheet, "\(when): la prueba no ha podido abrir la hoja")
             window.miniaturize(nil)
             try await Task.sleep(for: .milliseconds(1_200))
             XCTAssertTrue(window.isMiniaturized && stays.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
@@ -783,16 +792,37 @@ final class SalirSinGuardarTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(300))
             // Bloquearse otra vez ya bloqueada no cambia la opacidad que recuperará.
             AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
-            XCTAssertEqual([window.alphaValue, stays.alphaValue], [0, 0], "\(when): bloqueada, la minimizada no está transparente")
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue, stays.alphaValue], [0, 0, 0],
+                           "\(when): bloqueada, la minimizada o su hoja no está transparente")
+            // Una que se minimiza ya bloqueada, sin haberse visto.
+            let late = NSWindow(contentViewController: content())
+            late.styleMask.insert(.miniaturizable)
+            late.isReleasedWhenClosed = false
+            late.alphaValue = 0.5
+            defer { late.close() }
             if window !== covered {
                 XCTAssertTrue(closed.isMiniaturized && closed.alphaValue == 0, "bloqueada, la que se va a cerrar no está transparente")
                 closed.close()
+                late.miniaturize(nil)
+                try await Task.sleep(for: .milliseconds(1_200))
+                XCTAssertTrue(late.isMiniaturized, "la prueba no ha podido minimizar una ventana bloqueada")
+                XCTAssertEqual(late.alphaValue, 0, "bloqueada, la que se minimiza después no está transparente")
             }
             let screen = ScreenWatch()
             window.deminiaturize(nil)
             try await Task.sleep(for: .milliseconds(1_500))
-            let seen = screen.stop().filter { $0.number == window.windowNumber && $0.alpha > 0 }
+            let samples = screen.stop()
+            let seen = samples.filter { [window.windowNumber, sheet.windowNumber].contains($0.number) && $0.alpha > 0 }
             XCTAssertEqual(seen.map(\.text), [], "\(when): bloqueada, al sacarla del Dock se ve esto un instante")
+            // Sin ninguna muestra de la ventana, no se sabe si se ha visto (no es lo mismo que verla con opacidad 0). Con la
+            // pantalla encendida y la sesión abierta tiene que haberlas; apagada o bloqueada puede que no, y solo vale lo de arriba.
+            if !samples.contains(where: { $0.number == window.windowNumber }) {
+                if Self.screenIsOn() {
+                    XCTFail("\(when): el servidor de ventanas no ha dado ninguna muestra de la ventana al sacarla del Dock")
+                } else {
+                    print("\(when): pantalla apagada o sesión bloqueada; sin muestras de la ventana, solo se comprueba su opacidad")
+                }
+            }
             if window === covered {
                 XCTAssertFalse(window.isMiniaturized || window.occlusionState.contains(.visible),
                                "tapada: la prueba no ha podido sacarla del Dock tapada")
@@ -804,8 +834,9 @@ final class SalirSinGuardarTests: XCTestCase {
             unlocked = true
             try await Task.sleep(for: .milliseconds(800))
             XCTAssertTrue(window.isVisible, "\(when): al desbloquear vuelve")
-            XCTAssertEqual([window.alphaValue, stays.alphaValue, closed.alphaValue], [0.5, 0.5, 0.5],
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue, stays.alphaValue, closed.alphaValue], [0.5, 0.5, 0.5, 0.5],
                            "\(when): al desbloquear, alguna se queda transparente")
+            if window !== covered { XCTAssertEqual(late.alphaValue, 0.5, "al desbloquear, la minimizada bloqueada sigue transparente") }
             XCTAssertTrue(stays.isMiniaturized, "\(when): al desbloquear, la que seguía minimizada sale del Dock")
         }
     }
@@ -867,6 +898,12 @@ final class SalirSinGuardarTests: XCTestCase {
     }
 
     /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
+    /// La pantalla principal encendida y la sesión sin bloquear: solo así el servidor de ventanas da muestras de lo que se ve.
+    private static func screenIsOn() -> Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return CGDisplayIsAsleep(CGMainDisplayID()) == 0 && session?["CGSSessionScreenIsLocked"] as? Bool != true
+    }
+
     private static func onScreen(_ window: NSWindow) -> Bool {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         return list.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
