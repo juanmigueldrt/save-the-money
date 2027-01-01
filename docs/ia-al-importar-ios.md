@@ -36,7 +36,7 @@ La frecuencia (`AIProposal.recurrence`) solo sale si más de la mitad de los hue
 
 El diseño aprobado está en las capturas de iPhone y Mac del diseño de ORC-518 (las tiene el dueño). Android sirve de referencia para el comportamiento: `Pantalla68.kt` es la de la clave e `ImportarConIa.kt` la de la importación (la tarjeta «Pídeselo a la IA», la hoja del permiso, la propuesta y la hoja de cada pago).
 
-Los textos son los de `android/app/src/main/res/values/strings.xml` que empiezan por `ia_`, aprobados por el dueño el 2026-12-26 salvo uno marcado como provisional. Hay que copiarlos a `App/Localizable.xcstrings`. Al abrir una dudosa sale arriba el motivo de la duda en lugar de la razón. La espera de «Demasiadas peticiones» va en segundos hasta 90 y, si es más, en minutos hacia arriba.
+Los textos son los de `android/app/src/main/res/values/strings.xml` que empiezan por `ia_`, aprobados por el dueño el 2026-12-26; «No se ha podido crear «X». Puedes añadirlo en Pagos.» (`ia_no_creado_sin_fila`), el 2027-01-01. Hay que copiarlos a `App/Localizable.xcstrings`. Al abrir una dudosa sale arriba el motivo de la duda en lugar de la razón. La espera de «Demasiadas peticiones» va en segundos hasta 90 y, si es más, en minutos hacia arriba.
 
 ## Cómo probarlo
 
