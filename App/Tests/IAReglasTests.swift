@@ -833,7 +833,7 @@ final class IAAccesibilidadTests: IACaso {
     func testVoiceOverLeeDolaresEnLosAvisosDelLimiteAlImportar() async throws {
         let dia = try XCTUnwrap(IAMuestras.periodo.renewalText())
         for (tope, queda, titulo, detalle, visto) in [
-            (2000, 3, "Te quedan 0,03 dólares y esta petición puede costar más", "Se renueva el \(dia). Mientras, sigue a mano.", "0,03\u{A0}$"),
+            (2000, 3, "Te quedan 0,03 dólares y esta petición puede costar más", "Se renueva el \(dia).", "0,03\u{A0}$"),
             (2000, 0, "Has llegado a tu límite de este mes", "Son 20 dólares y se renueva el \(dia). Mientras, sigue a mano.", "20\u{A0}$"),
             (100, 0, "Has llegado a tu límite de este mes", "Son 1 dólar y se renueva el \(dia). Mientras, sigue a mano.", "1\u{A0}$")
         ] {

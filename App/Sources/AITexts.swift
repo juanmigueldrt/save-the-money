@@ -172,10 +172,8 @@ struct AINoticeText: Equatable {
 
     /// El límite de la persona, con los importes ya escritos: con «$» para verlo y con «dólares» para leerlo. `left`: solo si queda algo.
     private static func personLimit(_ limit: String?, _ left: String?, _ day: String?) -> (title: String, detail: String) {
-        let byHand = String(localized: "Mientras, sigue a mano.")
         if let left {
-            return (String(localized: "Te quedan \(left) y esta petición puede costar más"),
-                    (day.map { String(localized: "Se renueva el \($0).") + " " } ?? "") + byHand)
+            return (String(localized: "Te quedan \(left) y esta petición puede costar más"), day.map { String(localized: "Se renueva el \($0).") } ?? "")
         }
         let sentence = switch (limit, day) {
         case (let limit?, let day?): String(localized: "Son \(limit) y se renueva el \(day).") + " "
@@ -183,7 +181,7 @@ struct AINoticeText: Equatable {
         case (let limit?, nil): String(localized: "Son \(limit).") + " "
         case (nil, nil): ""
         }
-        return (String(localized: "Has llegado a tu límite de este mes"), sentence + byHand)
+        return (String(localized: "Has llegado a tu límite de este mes"), sentence + String(localized: "Mientras, sigue a mano."))
     }
 
     /// Hasta 90 segundos, en segundos; más, en minutos hacia arriba. Si Anthropic no lo dice, «un minuto».

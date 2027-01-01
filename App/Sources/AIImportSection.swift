@@ -147,7 +147,7 @@ struct AIImportSection: View {
     }
 
     private func failure(_ text: AINoticeText) -> some View {
-        AINotice(systemImage: text.systemImage, title: text.title, detail: text.detail, spokenTitle: text.spokenTitle, spokenDetail: text.spokenDetail,
+        AINotice(systemImage: text.systemImage, title: text.title, detail: text.detail.isEmpty ? nil : text.detail, spokenTitle: text.spokenTitle, spokenDetail: text.spokenDetail,
                  tone: text.tone == .error ? .error : .plain) {
             if !text.actions.isEmpty {
                 AIButtons {
