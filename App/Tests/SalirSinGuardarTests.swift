@@ -745,26 +745,92 @@ final class SalirSinGuardarTests: XCTestCase {
 
     /// ORC-543: con la app bloqueada, una ventana minimizada que se saca del Dock se vuelve a esconder. También si sale tapada
     /// (detrás de otra app o con la pantalla apagada, aquí fuera de la pantalla): que ahora no se vea no quiere decir que no se
-    /// vaya a ver, porque se vería en cuanto se destapara.
+    /// vaya a ver, porque se vería en cuanto se destapara. Ni durante la animación de salir del Dock (bloqueada, la minimizada
+    /// está transparente) ni después; al desbloquear recupera su opacidad, también la que sigue minimizada, aunque se bloquee dos
+    /// veces seguidas y aunque otra minimizada se cierre bloqueada (si se vuelve a abrir, no sale transparente). Lo mismo con su
+    /// hoja, y con una que se minimiza ya bloqueada (como una restaurada minimizada al arrancar).
     func testEnMacBloqueadaUnaVentanaSacadaDelDockSeEsconde() async throws {
         func content() -> NSViewController { NSHostingController(rootView: Color.clear.frame(width: 640, height: 480)) }
         let covered = CoveredWindow(contentViewController: content())
         covered.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        // La que sigue minimizada todo el tiempo.
+        let stays = NSWindow(contentViewController: content())
+        stays.styleMask.insert(.miniaturizable)
+        stays.alphaValue = 0.5
+        stays.makeKeyAndOrderFront(nil)
+        defer { stays.close() }
+        stays.miniaturize(nil)
+        // La que se cierra bloqueada, sin soltarla, como una que se vuelve a abrir después.
+        let closed = NSWindow(contentViewController: content())
+        closed.styleMask.insert(.miniaturizable)
+        closed.isReleasedWhenClosed = false
+        closed.alphaValue = 0.5
+        closed.makeKeyAndOrderFront(nil)
+        defer { closed.close() }
+        closed.miniaturize(nil)
         let cases: [(String, NSWindow)] = [("a la vista", NSWindow(contentViewController: content())), ("tapada", covered)]
         for (when, window) in cases {
             window.styleMask.insert(.miniaturizable)
+            window.alphaValue = 0.5
             window.makeKeyAndOrderFront(nil)
             defer { window.close() }
+            // Tapada, la hoja no puede tener el teclado: si lo tuviera, `didBecomeKey` escondería la ventana y la prueba no
+            // dependería del arreglo de la que sale tapada (PR 237).
+            let frame = NSRect(x: 0, y: 0, width: 320, height: 200)
+            let sheet = window === covered
+                ? KeylessWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+                : NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+            sheet.isReleasedWhenClosed = false
+            sheet.alphaValue = 0.5
+            window.beginSheet(sheet) { _ in }
+            defer { window.endSheet(sheet) }
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertTrue(window.attachedSheet === sheet, "\(when): la prueba no ha podido abrir la hoja")
             window.miniaturize(nil)
             try await Task.sleep(for: .milliseconds(1_200))
-            XCTAssertTrue(window.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
+            XCTAssertTrue(window.isMiniaturized && stays.isMiniaturized, "\(when): la prueba no ha podido minimizar la ventana")
             let lock = AppLockModel.shared
             AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
             var unlocked = false
             defer { if !unlocked { AppLockCoverWindow.update(covered: false, isLocked: false, lock: lock) } }
             try await Task.sleep(for: .milliseconds(300))
+            // Bloquearse otra vez ya bloqueada no cambia la opacidad que recuperará.
+            AppLockCoverWindow.update(covered: true, isLocked: true, lock: lock)
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue, stays.alphaValue], [0, 0, 0],
+                           "\(when): bloqueada, la minimizada o su hoja no está transparente")
+            // Una que se minimiza ya bloqueada, sin haberse visto.
+            let late = NSWindow(contentViewController: content())
+            late.styleMask.insert(.miniaturizable)
+            late.isReleasedWhenClosed = false
+            late.alphaValue = 0.5
+            defer { late.close() }
+            if window !== covered {
+                XCTAssertTrue(closed.isMiniaturized && closed.alphaValue == 0, "bloqueada, la que se va a cerrar no está transparente")
+                closed.close()
+                late.miniaturize(nil)
+                try await Task.sleep(for: .milliseconds(1_200))
+                XCTAssertTrue(late.isMiniaturized, "la prueba no ha podido minimizar una ventana bloqueada")
+                XCTAssertEqual(late.alphaValue, 0, "bloqueada, la que se minimiza después no está transparente")
+            }
+            let screen = ScreenWatch()
             window.deminiaturize(nil)
             try await Task.sleep(for: .milliseconds(1_500))
+            let samples = screen.stop()
+            let seen = samples.filter { [window.windowNumber, sheet.windowNumber].contains($0.number) && $0.alpha > 0 }
+            XCTAssertEqual(seen.map(\.text), [], "\(when): bloqueada, al sacarla del Dock se ve esto un instante")
+            // Sin ninguna muestra de la ventana, no se sabe si se ha visto (no es lo mismo que verla con opacidad 0). Con la
+            // pantalla encendida y la sesión abierta tiene que haberlas; apagada o bloqueada puede que no, y solo vale lo de arriba.
+            if !samples.contains(where: { $0.number == window.windowNumber }) {
+                if Self.screenIsOn() {
+                    XCTFail("\(when): el servidor de ventanas no ha dado ninguna muestra de la ventana al sacarla del Dock")
+                } else {
+                    print("\(when): pantalla apagada o sesión bloqueada; sin muestras de la ventana, solo se comprueba su opacidad")
+                }
+            }
+            if !samples.contains(where: { $0.number == sheet.windowNumber }) {
+                print("\(when): sin muestras de la hoja al sacar la ventana del Dock; solo se comprueba su opacidad")
+            }
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue], [0, 0], "\(when): bloqueada, fuera del Dock, no siguen transparentes")
             if window === covered {
                 XCTAssertFalse(window.isMiniaturized || window.occlusionState.contains(.visible),
                                "tapada: la prueba no ha podido sacarla del Dock tapada")
@@ -776,6 +842,10 @@ final class SalirSinGuardarTests: XCTestCase {
             unlocked = true
             try await Task.sleep(for: .milliseconds(800))
             XCTAssertTrue(window.isVisible, "\(when): al desbloquear vuelve")
+            XCTAssertEqual([window.alphaValue, sheet.alphaValue, stays.alphaValue, closed.alphaValue], [0.5, 0.5, 0.5, 0.5],
+                           "\(when): al desbloquear, alguna se queda transparente")
+            if window !== covered { XCTAssertEqual(late.alphaValue, 0.5, "al desbloquear, la minimizada bloqueada sigue transparente") }
+            XCTAssertTrue(stays.isMiniaturized, "\(when): al desbloquear, la que seguía minimizada sale del Dock")
         }
     }
 
@@ -833,6 +903,14 @@ final class SalirSinGuardarTests: XCTestCase {
             numbers.contains(window.windowNumber)
                 && (!window.isVisible || !alertShown && "\(type(of: window))".contains("Glass"))
         }.map { "\(type(of: $0))" }
+    }
+
+    /// La pantalla principal encendida y la sesión en la pantalla y sin bloquear: solo así el servidor de ventanas da muestras
+    /// de lo que se ve.
+    private static func screenIsOn() -> Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return CGDisplayIsAsleep(CGMainDisplayID()) == 0 && session?[kCGSessionOnConsoleKey] as? Bool == true
+            && session?["CGSSessionScreenIsLocked"] as? Bool != true
     }
 
     /// En pantalla para el servidor de ventanas, diga lo que diga AppKit.
@@ -1079,6 +1157,11 @@ private struct Clean: View {
 }
 
 #if os(macOS)
+/// Una ventana que no puede tener el teclado (una hoja que no esconde nada al recibirlo).
+private final class KeylessWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+}
+
 /// Una ventana tapada: fuera de la pantalla (AppKit no la recoloca dentro) y sin poder tener el teclado, así que solo la
 /// esconde el aviso de que sale del Dock, como a una que sale detrás de otra app o con la pantalla apagada.
 private final class CoveredWindow: NSWindow {
