@@ -3,7 +3,9 @@ package com.savethemoney.android.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.savethemoney.android.data.AiAnswer
 import com.savethemoney.android.data.AiProposal
+import com.savethemoney.android.data.AiResponse
 import com.savethemoney.android.data.CsvImportRow
 import com.savethemoney.android.data.CsvRowReview
 import com.savethemoney.android.data.FalloIa
@@ -15,12 +17,14 @@ import com.savethemoney.android.data.ProposalGroup
 import com.savethemoney.android.data.Recurrence
 import com.savethemoney.android.data.RecurringSeries
 import com.savethemoney.android.data.SeriesPlan
+import com.savethemoney.android.data.Via
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Cómo va lo último que se ha pedido. Ninguno bloquea: la lista y «Importar» siguen ahí. */
@@ -144,6 +148,26 @@ data class CategoriaPuesta(val id: String?, val antes: Map<Int, String?>, val si
 
 /** La propuesta entera: los pagos, por orden de su primera fila. */
 data class Propuesta(val pagos: List<PagoPropuesto>) {
+    companion object {
+        /**
+         * Los pagos de la persona ([tuyos]) y los nuevos de la IA, sin ids repetidos: su hoja, «Quitar», «Deshacer» y cada
+         * cambio buscan el pago por su id. Un pago nuevo puede traer el id de uno de la persona (el mismo recibo, con otras
+         * filas, tras «Pedir otra cosa»); entonces lleva también su primera fila, que no es de ningún otro pago.
+         */
+        fun con(tuyos: List<PagoPropuesto>, grupos: List<ProposalGroup>): Propuesta {
+            val usados = tuyos.mapTo(mutableSetOf()) { it.id }
+            return Propuesta(
+                tuyos + grupos.map { g ->
+                    var id = g.id
+                    var n = 0
+                    while (id in usados) id = "${g.id} #${g.lines.first()}" + if (++n > 1) "·$n" else ""
+                    usados += id
+                    PagoPropuesto(if (id == g.id) g else g.copy(id = id))
+                },
+            )
+        }
+    }
+
     val creados get() = pagos.filter { it.creaPago }
     val filasDePagos get() = creados.sumOf { it.lineas.size }
     val impuestosSueltos get() = pagos.count { it.impuestoSuelto }
@@ -229,74 +253,240 @@ class PeticionIa {
     var deshecha by mutableStateOf<Propuesta?>(null)
         private set
 
+    /**
+     * Las filas de los pagos que la persona ha quitado de la propuesta: «Reintentar» (o parar el reintento) no los vuelve a
+     * proponer con lo ya mirado, y sus filas se importan como movimientos normales. «Deshacer» las saca de aquí; «Deshacer
+     * todo», otro texto u otras filas empiezan de cero.
+     */
+    @Volatile
+    private var quitadas: Set<Int> = emptySet()
+
     /** El pago que se acaba de quitar, para «Deshacer». */
     var quitado by mutableStateOf<Quitado?>(null)
         private set
 
-    // Se asigna en un hilo y se lee en otro: «Cancelar» llega desde la pantalla.
+    // Se asigna en un hilo y se lee en otro: «Cancelar» llega desde la pantalla. Tras cortarla se queda aquí hasta que
+    // se suelta: la siguiente la espera, para que nunca haya dos en marcha.
     @Volatile
     private var trabajo: Job? = null
 
+    /** Se completa cuando se han soltado todas las peticiones hasta la última: la siguiente lo espera antes de salir. */
+    @Volatile
+    private var soltadas: Job? = null
+
+    /** La petición en marcha y lo que ya ha mirado, para enseñarlo si se para a mitad. */
+    private var enMarcha: EnMarcha? = null
+
+    private class EnMarcha(
+        val peticion: String,
+        val validas: List<CsvImportRow>,
+        val existentes: List<RecurringSeries>,
+        val aMano: () -> Set<Int>,
+        val previa: AiAnswer?,
+        val yaMiradas: Set<Int>,
+    ) {
+        val respuestas = mutableListOf<AiAnswer>()
+        val miradas = mutableSetOf<Int>()
+    }
+
+    /** El texto de la última petición: «Reintentar» lo usa, aunque el campo esté vacío o cambiado. */
+    var pedida by mutableStateOf<String?>(null)
+        private set
+
     val pensando get() = estado is EstadoIa.Pensando
+
+    /**
+     * «Usar mi clave» tras un límite, sin acceso o con la IA apagada: vale solo para esta importación. Para dejarla fija
+     * está «Qué clave se usa» en Ajustes › IA.
+     */
+    var conMiClave by mutableStateOf(false)
+
+    /** Por dónde va lo que se pide en esta importación. */
+    fun via(ia: IaModel): Via = if (conMiClave && ia.guardada) Via.Propia else ia.via
+
+    /**
+     * Lo ya mirado de la última petición que se quedó a medias: con qué texto, sobre qué filas, la respuesta y las que
+     * faltan. «Reintentar» y «Usar mi clave» tras el corte, con el mismo texto y las mismas filas, mandan solo esas y lo
+     * juntan; así lo ya mirado no se paga otra vez. «Enviar» y «Pedir otra cosa» lo mandan todo.
+     */
+    private var mirado: Mirado? = null
+
+    /** [sinPropuesta]: se paró sin ningún pago en lo mirado; «Enviar» con el mismo texto y las mismas filas también lo aprovecha. */
+    private class Mirado(val peticion: String, val filas: Set<Int>, val respuesta: AiAnswer, val sinMirar: Set<Int>, val sinPropuesta: Boolean = false)
 
     /**
      * Pide [texto] sobre las [filas] válidas. Corre fuera de la pantalla, como una escritura: si se gira el móvil, la
      * respuesta llega igual. [cancela] la corta de verdad. Las filas de [aMano] (marcadas antes de pedirlo) y las de los
      * pagos [PagoPropuesto.tuyo] no entran en la propuesta nueva. [aMano] se mira al llegar la respuesta: lo marcado o
      * quitado mientras pensaba tampoco entra.
+     *
+     * Con [loQueFalta] («Reintentar» o «Usar mi clave» tras una respuesta a medias), con las mismas filas
+     * solo salen las que quedaron sin mirar, y su respuesta se junta con la de antes. Sin él («Enviar», «Pedir otra
+     * cosa») u otras filas, sale todo, salvo si se paró sin ningún pago en lo mirado: con el mismo texto y las mismas filas
+     * también salen solo las que faltaban. Con [loQueFalta] se pide con el texto de [pedida], no con el del campo. Nunca hay
+     * dos en marcha: si la de antes, cortada, aún no se ha soltado, esta espera, y espera aunque también la corten.
      */
-    suspend fun pide(ia: IaModel, filas: List<CsvImportRow>, moneda: String, existentes: List<RecurringSeries>, aMano: () -> Set<Int>) {
-        if (pensando || texto.isBlank()) return
-        val peticion = texto
-        val validas = filas.filter { it.draft != null }
-        if (validas.isEmpty()) return
-        val antes = estado
-        estado = EstadoIa.Pensando(validas.size)
+    suspend fun pide(
+        ia: IaModel,
+        filas: List<CsvImportRow>,
+        moneda: String,
+        existentes: List<RecurringSeries>,
+        via: Via = this.via(ia),
+        loQueFalta: Boolean = false,
+        aMano: () -> Set<Int>,
+    ) {
         val pantalla = currentCoroutineContext().minusKey(Job)
-        // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
-        val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
-            try {
-                val pedido = ia.pide(peticion, validas, moneda) { tanda, tandas ->
-                    estado = EstadoIa.Pensando(validas.size, tanda, tandas)
-                }
-                val respuesta = pedido.respuesta
-                if (respuesta == null) {
-                    estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
-                    return@launch
-                }
-                val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
-                val fuera = aMano() + tuyos.flatMap { it.lineas }
-                val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
-                when {
-                    // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
-                    grupos.isEmpty() && pedido.sinMirar.isNotEmpty() -> estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
-                    grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
-                    grupos.isEmpty() -> estado = EstadoIa.NoEncaja
-                    else -> {
-                        propuesta = Propuesta(tuyos + grupos.map { PagoPropuesto(it) })
-                        estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
-                        pidiendoOtra = false
-                        deshecha = null
-                        quitado = null
+        // Con el mismo cerrojo que [corta]: un «Parar» desde otro hilo no cae entre «Pensando» y guardar el trabajo.
+        val (job, mia) = synchronized(this) {
+            if (pensando) return
+            val validas = filas.filter { it.draft != null }
+            if (validas.isEmpty()) return
+            val lineas = validas.map { it.line }.toSet()
+            val aMedias = mirado?.takeIf { it.filas == lineas && (loQueFalta || (it.sinPropuesta && it.peticion == texto)) }
+            // «Reintentar» repite lo que se pidió, no lo que haya ahora en el campo.
+            val peticion = (if (loQueFalta) aMedias?.peticion ?: pedida else null) ?: texto
+            if (peticion.isBlank()) return
+            val salen = aMedias?.let { m -> validas.filter { it.line in m.sinMirar } }?.takeIf { it.isNotEmpty() } ?: validas
+            val previa = aMedias?.respuesta?.takeIf { salen !== validas }
+            // Sin nada que continuar, lo quitado antes ya no cuenta: la propuesta se hace de nuevo.
+            if (previa == null) quitadas = emptySet()
+            val antes = estado
+            val mia = ++vuelta
+            // Atada a la cuenta de ahora: si mientras espera entra otra o se cierra sesión, no sale con la suya.
+            val turno = ia.turno()
+            val marcha = EnMarcha(peticion, validas, existentes, aMano, previa, aMedias?.takeIf { previa != null }?.let { lineas - it.sinMirar }.orEmpty())
+            val anteriores = soltadas
+            // Arranca después de guardarse en [trabajo]: si no, la petición puede salir antes y «Cancelar» no la corta.
+            val job = CoroutineScope(pantalla + SupervisorJob()).launch(start = CoroutineStart.LAZY) {
+                try {
+                    // Espera a que se suelten todas las de antes. Se puede cortar mientras espera: la siguiente no la espera a
+                    // ella sola, sino a [soltadas], que no se completa hasta que se suelten esta y todas las anteriores.
+                    anteriores?.join()
+                    ensureActive()
+                    val pedido = ia.pide(
+                        peticion, salen, moneda, via, turno,
+                        mirada = { respuesta, miradas ->
+                            synchronized(marcha) {
+                                if (mia == vuelta) {
+                                    marcha.respuestas += respuesta
+                                    marcha.miradas += miradas
+                                }
+                            }
+                        },
+                    ) { tanda, tandas ->
+                        if (mia == vuelta) estado = EstadoIa.Pensando(salen.size, tanda, tandas)
                     }
+                    // Cancelada, deshecha o ya hay otra más nueva: lo que llega tarde no pisa nada.
+                    if (mia != vuelta) return@launch
+                    enMarcha = null
+                    val respuesta = listOfNotNull(previa, pedido.respuesta).takeIf { it.isNotEmpty() }?.let(AiResponse::merge)
+                    mirado = if (respuesta != null && pedido.sinMirar.isNotEmpty()) Mirado(peticion, lineas, respuesta, pedido.sinMirar.toSet()) else null
+                    if (respuesta == null) {
+                        estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                        return@launch
+                    }
+                    val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
+                    val fuera = aMano() + tuyos.flatMap { it.lineas } + quitadas
+                    val grupos = AiProposal.build(validas, respuesta.picks, existentes, fuera)
+                    when {
+                        // Lo que no se ha podido mirar podría encajar: no se dice que no encaja nada.
+                        grupos.isEmpty() && pedido.sinMirar.isNotEmpty() -> estado = EstadoIa.Fallo(pedido.fallo ?: FalloIa.SinConexion)
+                        grupos.isEmpty() && !respuesta.understood -> estado = EstadoIa.NoEntendida
+                        grupos.isEmpty() -> estado = EstadoIa.NoEncaja
+                        else -> {
+                            propuesta = Propuesta.con(tuyos, grupos)
+                            estado = if (pedido.sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(pedido.sinMirar, pedido.fallo)
+                            pidiendoOtra = false
+                            deshecha = null
+                            quitado = null
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    // Cancelada: todo sigue como antes de pedirlo, también lo escrito. Si ya hay otra, no se toca.
+                    if (mia == vuelta && pensando) {
+                        estado = estadoAntes
+                        // Cortada desde [IaModel] (otra cuenta, sin clave): lo mirado no vale para nadie.
+                        enMarcha = null
+                    }
+                    throw e
                 }
-            } catch (e: CancellationException) {
-                // Cancelada: todo sigue como antes de pedirlo, también lo escrito.
-                estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
-                throw e
             }
+            // Se completa cuando se han soltado esta y todas las de antes, aunque esta se corte antes de empezar.
+            val fin = Job()
+            job.invokeOnCompletion { anteriores?.invokeOnCompletion { fin.complete() } ?: fin.complete() }
+            soltadas = fin
+            trabajo = job
+            // Quitar la clave o cambiar de cuenta la corta también mientras espera.
+            ia.ata(job, via)
+            enMarcha = marcha
+            pedida = peticion
+            estadoAntes = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+            // Lo último: hasta aquí no se ve «Pensando» y [cancela] no la ve.
+            estado = EstadoIa.Pensando(salen.size)
+            job to mia
         }
-        trabajo = job
         job.start()
         job.join()
         // Cancelada antes de empezar: el bloque no ha corrido y nadie ha devuelto el estado de antes.
-        if (job.isCancelled && pensando) estado = antes.takeIf { it !is EstadoIa.Pensando } ?: EstadoIa.Nada
+        if (job.isCancelled && pensando && mia == vuelta) estado = estadoAntes
     }
 
-    /** Corta la petición en marcha. Lo escrito y la propuesta de antes se quedan. */
+    /** Dice por qué no se ha podido pedir, sin llamar a nadie (no se sabe si puede usar la IA, o ya no tiene acceso). */
+    fun falla(fallo: FalloIa) {
+        if (!pensando) estado = EstadoIa.Fallo(fallo)
+    }
+
+    /**
+     * Cambia con cada petición y con cada «Cancelar»: lo que llega de una petición vieja (cancelada, o tapada por otra más
+     * nueva) no cambia nada.
+     */
+    @Volatile
+    private var vuelta = 0
+
+    /** Lo que había antes de la petición en marcha, para volver a ello al cancelar. */
+    private var estadoAntes: EstadoIa = EstadoIa.Nada
+
+    /**
+     * «Parar» o «Cancelar»: corta la petición en el acto y no sale ninguna tanda más. Si ya había tandas miradas, se
+     * enseñan como propuesta a medias, con lo que falta y «Reintentar» (que manda solo eso); si no, todo sigue como antes
+     * de pedirlo, también lo escrito. Lo que traiga la vieja ya no cambia nada, y la siguiente espera a que se suelte.
+     */
     fun cancela() {
+        if (!corta()) return
+        val m = enMarcha.also { enMarcha = null }
+        val respuestas = m?.let { synchronized(it) { listOfNotNull(it.previa) + it.respuestas } }.orEmpty()
+        if (m == null || respuestas.isEmpty()) {
+            estado = estadoAntes
+            return
+        }
+        val miradas = synchronized(m) { m.yaMiradas + m.miradas }
+        val sinMirar = m.validas.map { it.line }.filter { it !in miradas }
+        val respuesta = AiResponse.merge(respuestas)
+        val tuyos = propuesta?.pagos.orEmpty().filter { it.tuyo }
+        val grupos = AiProposal.build(m.validas, respuesta.picks, m.existentes, m.aMano() + tuyos.flatMap { it.lineas } + quitadas)
+        // Lo mirado no trae ningún pago: no hay propuesta a medias que enseñar y se vuelve a como estaba. Lo mirado se guarda:
+        // pedir lo mismo otra vez no lo manda ni lo paga de nuevo.
+        if (grupos.isEmpty()) {
+            if (sinMirar.isNotEmpty()) mirado = Mirado(m.peticion, m.validas.map { it.line }.toSet(), respuesta, sinMirar.toSet(), sinPropuesta = true)
+            estado = estadoAntes
+            return
+        }
+        mirado = Mirado(m.peticion, m.validas.map { it.line }.toSet(), respuesta, sinMirar.toSet()).takeIf { sinMirar.isNotEmpty() }
+        propuesta = Propuesta.con(tuyos, grupos)
+        // Se paró justo con todo mirado: es la propuesta entera.
+        estado = if (sinMirar.isEmpty()) EstadoIa.Nada else EstadoIa.Parcial(sinMirar, null)
+        pidiendoOtra = false
+        deshecha = null
+        quitado = null
+    }
+
+    /** Corta la petición en marcha; dice si la había. Lo que llegue de ella ya no cambia nada. */
+    private fun corta(): Boolean = synchronized(this) {
+        val pensaba = pensando
+        // Antes de cancelar: la cortada se suelta en otro hilo y, si aún fuera la vigente, volvería al estado de antes.
+        if (pensaba) vuelta++
         trabajo?.cancel()
-        trabajo = null
+        pensaba
     }
 
     /**
@@ -304,6 +494,10 @@ class PeticionIa {
      * queda). «Recuperar» la trae otra vez. Devuelve la revisión nueva.
      */
     fun deshazTodo(revision: CsvRowReview): CsvRowReview {
+        // Si la IA aún piensa, se corta y lo ya mirado se descarta: nada de lo que llegue después vuelve a ponerlo.
+        if (corta()) enMarcha = null
+        mirado = null
+        quitadas = emptySet()
         val p = propuesta
         deshecha = p
         propuesta = null
@@ -336,6 +530,7 @@ class PeticionIa {
         if (i < 0) return revision
         val pago = p.pagos[i]
         quitado = Quitado(pago, i)
+        quitadas = quitadas + pago.lineas
         propuesta = p.copy(pagos = p.pagos.filter { it.id != id }).takeIf { it.pagos.isNotEmpty() }
         return pago.devuelveCategoria(revision)
     }
@@ -344,6 +539,7 @@ class PeticionIa {
     fun deshazQuitar(revision: CsvRowReview, aMano: Set<Int>, filas: List<CsvImportRow>): CsvRowReview {
         val q = quitado ?: return revision
         quitado = null
+        quitadas = quitadas - q.pago.lineas.toSet()
         val pago = q.pago.sin(aMano, filas.associateBy { it.line }) ?: return revision
         val pagos = propuesta?.pagos.orEmpty().filter { it.id != pago.id }.toMutableList()
         pagos.add(q.sitio.coerceAtMost(pagos.size), pago)
@@ -359,6 +555,9 @@ class PeticionIa {
     /** Con otras filas (otro archivo, separador o cuenta), lo pedido ya no vale. Lo escrito se queda. */
     fun otrasFilas() {
         cancela()
+        mirado = null
+        quitadas = emptySet()
+        conMiClave = false
         estado = EstadoIa.Nada
         propuesta = null
         pidiendoOtra = false

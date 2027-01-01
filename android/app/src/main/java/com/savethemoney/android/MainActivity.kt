@@ -65,6 +65,8 @@ import com.savethemoney.android.data.InviteCode
 import com.savethemoney.android.data.SupabaseBackend
 import com.savethemoney.android.data.SupabaseFinance
 import com.savethemoney.android.data.TransporteKtor
+import com.savethemoney.android.data.TransporteServidor
+import com.savethemoney.android.data.TransporteSupabase
 import com.savethemoney.android.ui.Bloqueo
 import com.savethemoney.android.ui.IaModel
 import com.savethemoney.android.ui.LocalDeshacer
@@ -98,6 +100,7 @@ import com.savethemoney.android.ui.screens.UnirseDesdeEnlace
 import com.savethemoney.android.ui.theme.Stm
 import com.savethemoney.android.ui.theme.StmTheme
 import com.savethemoney.android.ui.theme.StmType
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -256,12 +259,16 @@ class StmApp : android.app.Application() {
         super.onCreate()
         // Lo exportado en una sesión anterior no debe seguir en la caché.
         borrarExportados(this)
+        // Si la app murió mientras apagaba o borraba los avisos de una cuenta, se termina ahora (ORC-555).
+        com.savethemoney.android.ui.AvisosPorCuenta(LocalNotifier(this)).terminaLoPendiente()
     }
 
     fun session(): Session = session ?: run {
         val demo = BuildConfig.SUPABASE_ANON_KEY.isBlank() || BuildConfig.SUPABASE_URL.isBlank()
         val backend: Backend
         val finance: FinanceService
+        // La IA compartida (ORC-550). En modo demo no hay servidor: nunca se le llama.
+        var servidorIa: TransporteServidor? = null
         if (demo) {
             backend = InMemoryBackend()
             finance = InMemoryFinance(backend)
@@ -269,15 +276,17 @@ class StmApp : android.app.Application() {
             val remote = SupabaseBackend(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
             backend = remote
             finance = SupabaseFinance(remote)
+            servidorIa = TransporteSupabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, remote.client.auth)
         }
         val avisos = LocalNotifier(this)
         // El hogar elegido se recuerda por persona en este dispositivo, con el resto de ajustes.
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         Session(
             backend, finance, isDemo = demo, notifier = avisos,
+            avisosDeCuenta = com.savethemoney.android.ui.AvisosPorCuenta(avisos),
+            borrarExportados = { borrarExportados(this) },
             borrarLocal = {
                 borrarExportados(this)
-                avisos.borrarTodo()
                 UltimoVisto.olvida()
                 PrimeraVez.app?.olvida()
                 // La clave lleva los ids de la persona y de sus hogares.
@@ -299,7 +308,7 @@ class StmApp : android.app.Application() {
                 val clave = "$PANEL_ABIERTO${usuario}_$hogar"
                 OpenPanel({ ajustes.getString(clave, null) }) { ajustes.edit { putString(clave, it) } }
             },
-            ia = IaModel(ClaveIa.de(this), TransporteKtor()),
+            ia = IaModel(ClaveIa.de(this), TransporteKtor(), servidorIa, ClaveIa.almacen(this, IaModel.ARCHIVO_CUENTA)),
             // En modo demo las cuentas se pierden al cerrar: sus colores también.
             almacenColores = if (demo) com.savethemoney.android.ui.AlmacenColoresEnMemoria() else com.savethemoney.android.ui.AlmacenColoresEnAjustes(ajustes),
             // El hilo principal, que no se cancela con ninguna pantalla: un guardado termina aunque se salga de «Colores».

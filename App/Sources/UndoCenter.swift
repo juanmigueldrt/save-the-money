@@ -45,6 +45,13 @@ final class UndoCenter {
         }
     }
 
+    /// La sesión y el hogar de los que es: al cerrarse, ⌘Z deja de ser suyo.
+    @ObservationIgnored private let gate: NoticeGate?
+    /// El de la ventana, que puede durar más que la sesión.
+    @ObservationIgnored private weak var manager: UndoManager?
+
+    init(gate: NoticeGate? = nil) { self.gate = gate }
+
     private var done: Done?
     private(set) var failure: Failure?
     /// Un guardado que no ha salido: su error se ve encima del aviso de antes, sin quitarlo. Al cerrarse, vuelve el de antes.
@@ -126,6 +133,13 @@ final class UndoCenter {
     /// vuelve a ser de lo demás. Se llama cada vez que cambia el aviso.
     func register(on manager: UndoManager?, perform: @escaping @MainActor () -> Void) {
         manager?.removeAllActions(withTarget: self)
+        guard gate?.isOpen != false else { return }
+        if let manager, manager !== self.manager {
+            self.manager = manager
+            gate?.whenClosed { [weak manager, weak self] in
+                if let self { manager?.removeAllActions(withTarget: self) }
+            }
+        }
         guard canUndo, !isPending, !isEditingText, let text else { return }
         manager?.registerUndo(withTarget: self) { _ in MainActor.assumeIsolated { perform() } }
         manager?.setActionName(text)

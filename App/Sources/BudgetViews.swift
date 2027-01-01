@@ -20,7 +20,8 @@ struct BudgetView: View {
     @Environment(PlanningModel.self) private var planning
     @State private var editing = false
     @State private var editingSchedule = false
-    @AppStorage("budgetMode") private var mode: Mode = .template
+    static let modeKey = "budgetMode"
+    @AppStorage(BudgetView.modeKey) private var mode: Mode = .template
 
     var body: some View {
         let report = budgets.report(categories: finance.categories)

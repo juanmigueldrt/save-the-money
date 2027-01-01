@@ -28,9 +28,45 @@ import java.time.ZoneId
  * Avisos locales con AlarmManager. Lo pendiente se guarda porque Android no deja listar
  * las alarmas ni las conserva al reiniciar. Sin permiso de notificaciones, no se ve nada.
  */
-class LocalNotifier(private val context: Context) : Notifier {
+class LocalNotifier(private val context: Context) : Notifier, AvisosDelMovil {
     private val prefs get() = context.getSharedPreferences("avisos", Context.MODE_PRIVATE)
     private val alarms get() = context.getSystemService(AlarmManager::class.java)
+
+    // Las marcas de AvisosPorCuenta van con commit: tienen que estar en disco si la app muere justo después.
+    override var dueno: String?
+        get() = prefs.getString(KEY_OWNER, null)
+        set(value) {
+            prefs.edit(commit = true) { putString(KEY_OWNER, value) }
+        }
+
+    override var dormidos: Boolean
+        get() = prefs.getBoolean(KEY_ASLEEP, false)
+        set(value) {
+            prefs.edit(commit = true) { putBoolean(KEY_ASLEEP, value) }
+        }
+
+    override var borrando: Boolean
+        get() = prefs.getBoolean(KEY_WIPING, false)
+        set(value) {
+            prefs.edit(commit = true) { putBoolean(KEY_WIPING, value) }
+        }
+
+    override val hayDatos: Boolean
+        get() = prefs.all.keys.any { it !in MARCAS }
+
+    override fun programa() = arm()
+
+    /** Cancela lo pendiente y quita lo mostrado; las preferencias y la lista de pendientes siguen. */
+    override fun apaga() {
+        pending().forEach { alarms.cancel(alarm(it)) }
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
+    override fun olvida() {
+        prefs.edit(commit = true) { clear() }
+    }
+
+    override fun muestra(id: String, titulo: String, texto: String) = showReminder(id, titulo, texto)
 
     override var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, true)
@@ -89,6 +125,8 @@ class LocalNotifier(private val context: Context) : Notifier {
      * el teléfono, al actualizar la app y al cambiar la hora o la zona horaria.
      */
     fun arm() {
+        // Sesión rechazada: lo de esa cuenta no sale hasta que vuelva (ORC-555).
+        if (dormidos || borrando) return
         val (due, later) = split(pending(), shown(), LocalDateTime.now())
         for (reminder in later) {
             val at = reminder.at().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -98,16 +136,19 @@ class LocalNotifier(private val context: Context) : Notifier {
         due.forEach { showReminder(it.id, it.title, it.body) }
     }
 
-    /** Muestra un aviso programado una sola vez; si Android no deja mostrarlo, sigue pendiente para el próximo [arm]. */
+    /**
+     * Muestra un aviso programado una sola vez; si Android no deja mostrarlo, sigue pendiente para el próximo [arm]. Si ya no
+     * está pendiente (se canceló o se borró con su cuenta, ORC-555), una alarma que haya quedado no enseña nada.
+     */
     fun showReminder(id: String, title: String, body: String) {
-        if (id in shown() || !show(id, title, body)) return
-        // Sólo los que siguen pendientes, para que la lista no crezca sin fin.
         val ids = pending().mapTo(mutableSetOf()) { it.id }
+        if (id !in ids || id in shown() || !show(id, title, body)) return
+        // Sólo los que siguen pendientes, para que la lista no crezca sin fin.
         prefs.edit { putStringSet(KEY_SHOWN, (shown() + id).filterTo(mutableSetOf()) { it in ids }) }
     }
 
     override fun budgetAlerts(alerts: List<BudgetAlert>) {
-        if (!budgetAlertsEnabled) return
+        if (!budgetAlertsEnabled || dormidos || borrando) return
         val sent = prefs.getStringSet(KEY_SENT, emptySet()).orEmpty()
         val updated = sendAlerts(alerts, sent) { show(it.id, it.title, it.body) }
         if (updated == sent) return
@@ -137,13 +178,6 @@ class LocalNotifier(private val context: Context) : Notifier {
         return true
     }
 
-    /** Al cerrar sesión: cancela lo pendiente, quita lo mostrado y borra todas las preferencias de avisos (este archivo es solo de avisos). */
-    fun borrarTodo() {
-        pending().forEach { alarms.cancel(alarm(it)) }
-        context.getSystemService(NotificationManager::class.java).cancelAll()
-        prefs.edit { clear() }
-    }
-
     private fun shown(): Set<String> = prefs.getStringSet(KEY_SHOWN, emptySet()).orEmpty()
 
     private fun pending(): List<PlannedReminder> =
@@ -165,6 +199,10 @@ class LocalNotifier(private val context: Context) : Notifier {
         private const val KEY_LOG = "habito_apuntar"
         private const val KEY_LOG_HOUR = "habito_hora"
         private const val KEY_WEEKLY = "habito_semanal"
+        private const val KEY_OWNER = "cuenta"
+        private const val KEY_ASLEEP = "dormidos"
+        private const val KEY_WIPING = "borrando"
+        private val MARCAS = setOf(KEY_OWNER, KEY_ASLEEP, KEY_WIPING)
         const val EXTRA_TITLE = "titulo"
         const val EXTRA_BODY = "cuerpo"
 
@@ -190,12 +228,13 @@ class LocalNotifier(private val context: Context) : Notifier {
 
 class AvisosReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val notifier = LocalNotifier(context)
+        // Con la sesión rechazada no se programa ni se enseña nada de esa cuenta (ORC-555).
+        val avisos = AvisosPorCuenta(LocalNotifier(context))
         when (intent.action) {
             // Android borra las alarmas al reiniciar; al actualizar la app o cambiar la zona, la hora local se recalcula.
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED ->
-                notifier.arm()
-            else -> notifier.showReminder(intent.data?.schemeSpecificPart.orEmpty(), intent.getStringExtra(LocalNotifier.EXTRA_TITLE).orEmpty(), intent.getStringExtra(LocalNotifier.EXTRA_BODY).orEmpty())
+                avisos.alReiniciar()
+            else -> avisos.suena(intent.data?.schemeSpecificPart.orEmpty(), intent.getStringExtra(LocalNotifier.EXTRA_TITLE).orEmpty(), intent.getStringExtra(LocalNotifier.EXTRA_BODY).orEmpty())
         }
     }
 }

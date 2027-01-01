@@ -15,7 +15,8 @@ struct DailySpendingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static let unset = "-"
-    static func key(_ household: UUID) -> String { "stm.reports.notCounted." + household.uuidString }
+    static let keyPrefix = "stm.reports.notCounted."
+    static func key(_ household: UUID) -> String { keyPrefix + household.uuidString }
 
     init(movements: [Movement], categories: [BudgetCategory], monthStartDay: Int, household: UUID) {
         self.movements = movements

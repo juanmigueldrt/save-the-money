@@ -2,9 +2,10 @@
 
 ## Qué comprueba CI
 
-`ci.yml` ejecuta cinco trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
+`ci.yml` ejecuta seis trabajos en cada PR y en cada push a `main`. La tabla con los comandos está en el [README](../README.md#pruebas-compartidas-y-ci). Además de lo que dice esa tabla:
 
-- **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py` y `escrituras_idempotentes.py`.
+- **Supabase** ejecuta también `supabase/tests/api/filtros_postgrest.py`, `escrituras_idempotentes.py` e `ia_compartida.py`, y la prueba de integración de la función `ia-importar`.
+- **Función de la IA (Deno)** prueba `supabase/functions/ia-importar` con un Anthropic falso: sin clave real y sin gasto.
 
 ## Qué comprueba el MacBook del dueño
 
@@ -21,8 +22,9 @@ El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (
 | `Packages/STMCore` | Pruebas de STMCore; si la regla es compartida, vector y pruebas de Android |
 | `Packages/STMData` | Pruebas de STMData; con Supabase local, los scripts de `supabase/tests/api/` |
 | `App/`, `Packages/STMUI` o `project.yml` | Pruebas en un iPhone simulado y en Mac; si cambia lo que se ve, míralo en los dos ([design.md](design.md#revisar-una-pantalla)). Si es `STMUI`, también sus pruebas |
-| `android/` | Pruebas unitarias, Lint y ktlint |
+| `android/` | Pruebas unitarias, Lint y ktlint. Si cambian los avisos o el arranque, las instrumentadas en un emulador (`./gradlew connectedDebugAndroidTest`); CI solo las compila |
 | `supabase/` | `supabase test db` y los scripts de la API |
+| `supabase/functions/` | `deno fmt --check`, `deno lint` y `deno test` en la carpeta de la función |
 | `testdata/vectors/` | Las dos plataformas, y la API si cambian los dos vectores de PostgREST |
 | Cualquiera | gitleaks sobre el historial y sobre los archivos |
 
@@ -47,7 +49,7 @@ Apunta en la descripción del PR el commit, el modelo, la versión de iOS y el r
 
 ## Lo que no hay
 
-- Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo en los controles. Las de pantalla del iPhone se pasan a mano.
+- Pruebas de interfaz de extremo a extremo en los controles. Las de pantalla del iPhone (`SaveTheMoneyUITests`) se pasan a mano. De Android solo está `android/app/src/androidTest/`: la IA compartida con un servidor simulado (ORC-550), quitar un pago y «Reintentar» (`QuitarYReintentarEmuladorTest`), dos pagos del mismo recibo que se tocan por separado (`DosPagosDelMismoReciboEmuladorTest`) y los avisos en el móvil (ORC-555, `AvisosEnElMovilTest`). CI la compila, pero se ejecuta a mano con `./gradlew connectedDebugAndroidTest` y un solo emulador en marcha. `AvisosEnElMovilTest` borra los avisos, sus preferencias y los exportados de la app de depuración instalada: no la lances en un móvil con una cuenta de verdad.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
 - Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 

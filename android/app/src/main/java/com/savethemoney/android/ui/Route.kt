@@ -180,11 +180,14 @@ sealed class Route(val screen: Int) {
         override val args get() = listOf(holdingId)
     }
 
-    /** Tu clave de Anthropic, para la IA al importar (ORC-518). */
+    /** Ajustes › IA: la propia clave de Anthropic (ORC-518) y la compartida del dueño (ORC-550). */
     data object ClaveIa : Route(68)
 
     /** La pareja de colores, desde «Apariencia y vista» (ORC-529). */
     data object Colores : Route(69)
+
+    /** «Quién puede usar mi clave», desde Ajustes › IA: solo la cuenta del dueño (ORC-550). */
+    data object QuienPuedeUsarIa : Route(70)
 
     /** La ruta como texto: el número y sus argumentos. Los ids no llevan [SEP]. */
     fun encode(): String = (listOf("$screen") + args.map { it ?: "" }).joinToString(SEP)
@@ -193,7 +196,7 @@ sealed class Route(val screen: Int) {
         private const val SEP = "|"
 
         /** La última pantalla del diseño. */
-        const val LAST = 69
+        const val LAST = 70
 
         /** Lee lo que dio [encode]. Nulo si no es una ruta conocida o le faltan o sobran argumentos: nunca lanza. */
         fun decode(text: String): Route? = runCatching {
@@ -269,6 +272,7 @@ sealed class Route(val screen: Int) {
                 67 -> Comprar(a[0]!!)
                 68 -> ClaveIa
                 69 -> Colores
+                70 -> QuienPuedeUsarIa
                 else -> null
             }
             route?.takeIf { it.args.size == a.size }

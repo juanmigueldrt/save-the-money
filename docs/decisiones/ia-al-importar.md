@@ -1,12 +1,12 @@
 # IA al importar un CSV (ORC-518)
 
-Estado: decidido por el dueño el 2026-12-26. Las reglas comunes están hechas en Android y en STMCore, y las pantallas de Android también. Las de iPhone y Mac están pendientes.
+Estado: decidido por el dueño el 2026-12-26 y ampliado el 2026-12-31 con la clave compartida en el servidor (ORC-550, [abajo](#clave-compartida-en-el-servidor-orc-550)). Con la clave propia está hecho en Android, iPhone y Mac. Con la compartida están hechos el servidor, iPhone y Mac; Android, pendiente.
 
-Cada persona pone su propia clave de la API de Anthropic. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
+Cada persona pone su propia clave de la API de Anthropic, o usa la del dueño si él la ha autorizado. Al revisar las filas de un CSV, le pide a la IA con sus palabras qué buscar («marca mis suscripciones»). La IA propone, la persona revisa y nada se guarda hasta tocar «Importar». Sin clave o sin conexión, importar funciona como antes.
 
 ## Decisiones
 
-- **La clave** se guarda cifrada en cada dispositivo y se borra al quitarla, al cerrar sesión y al borrar la cuenta. Nunca sale en registros, informes de error, exportaciones, copias ni capturas.
+- **La clave propia** se guarda cifrada en cada dispositivo y se borra al quitarla, al cerrar sesión y al borrar la cuenta. Nunca sale en registros, informes de error, exportaciones, copias ni capturas.
 - **Qué se envía:** la fecha, el concepto y el importe de las filas del archivo, y la petición de la persona, todo con los números de cuenta y de tarjeta tapados. Nada más: ni categorías, ni saldos, ni cuentas, ni los pagos que ya hay.
 - **Qué devuelve la IA:** solo filas, tipo (suscripción, recurrente o impuesto) y seguridad (alta o baja). Todo lo demás lo calcula el dispositivo, y lo que vuelve se comprueba: una fila que no se envió, repetida, un ingreso, o un tipo o una seguridad desconocidos se tiran.
 - **Impuesto:** es un pago recurrente (`essential`) con la categoría «Impuestos». Si es de una sola vez, solo lleva la categoría. No hace falta ninguna migración.
@@ -80,6 +80,18 @@ Los conceptos son texto de terceros. Van como cadenas JSON dentro de `<filas>`, 
 
 Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una sola tanda. Las filas que la persona ha quitado no se envían. Tras un 429 que no es el tope de gasto, las tandas siguientes no se lanzan: sus filas quedan como «no se han podido mirar». Con un 529 o un 5xx suelto se sigue con las demás. Las del mismo recibo van juntas si caben, para que la IA vea que se repiten. Se envían todas las filas, sin juntarlas, así que se puede pedir cualquier cosa de ellas («los gastos de más de 50 € de octubre»).
 
+Si quedan filas sin mirar, la propuesta ofrece cómo seguir: «Usar mi clave» tras un límite, con la IA apagada o sin acceso, solo para esa importación, y «Reintentar» en los demás casos. Los dos mandan solo lo que falta y lo suman a lo ya mirado, sin volver a pagarlo ni tocar lo marcado a mano. Cortarlo o que vuelva a fallar no pierde nada. En iPhone lo prueba `App/UITests/IAUITests.swift`, que toca los botones contra un servidor simulado (`AIRehearsal`, solo en depuración).
+
+Además, con las dos claves:
+
+- Cancelar o parar corta en el acto: no sale ninguna tanda más. Lo ya mirado se conserva como propuesta a medias, con «Reintentar» para lo que falta. Si no trae ningún pago, o no se ha mirado nada, se vuelve a lo escrito; al volver a pedir el mismo texto sobre las mismas filas y con la misma clave, lo ya mirado no se manda otra vez. «Pedir otra cosa» desde una propuesta sí lo manda todo.
+- Nunca hay dos peticiones en marcha para la misma importación: la nueva espera a que la cortada se suelte. Si mientras espera cambia la cuenta, se quita su permiso o se cambia o quita la clave propia, no llega a salir.
+- «Reintentar» repite lo que se pidió, aunque el campo se haya vaciado o diga otra cosa. Un pago quitado de la propuesta no vuelve al reintentar; si se recupera con «Deshacer», sigue.
+- Si una tanda suelta falla y otra se encuentra con algo que impide seguir (límite, IA apagada, sin acceso), se dice lo segundo, con su botón.
+- Poner la clave desde el aviso no lo borra: su botón pasa a «Usar mi clave» y manda solo lo que falta.
+- «Deshacer todo», importar y cambiar de archivo, de columnas o de cuenta cortan lo que se esté pidiendo, y lo que llegue tarde no cuenta. «Deshacer todo» descarta también lo ya mirado.
+- Salir de la pantalla corta como cancelar. Cambiar o quitar la clave propia, o quitar su permiso, corta lo que se pide con ella.
+
 ### Errores
 
 | Respuesta | Fallo |
@@ -94,12 +106,23 @@ Un archivo largo se parte en tandas de como mucho 150 filas. Cada fila va en una
 
 Fuentes: [errores](https://platform.claude.com/docs/en/api/errors) y [salida estructurada](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), leídas el 2026-12-26. Sin una clave real no se ha comprobado qué devuelve una cuenta sin saldo.
 
+## Clave compartida en el servidor (ORC-550)
+
+Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispositivo. Decidido por el dueño el 2026-12-31, con las pantallas y los textos aprobados ese día:
+
+- **Dónde:** en Supabase, en la Edge Function `ia-importar`. La clave es un secreto de la función; las apps nunca la ven. Contrato, errores y puesta en marcha: [ia-en-el-servidor.md](../ia-en-el-servidor.md).
+- **Quién:** sólo las cuentas que autoriza el dueño, desde su panel en la app. El dueño se fija una vez desde el editor SQL de Supabase, con su usuario, para que no se escriba en el repositorio. Su cuenta no tiene límite propio.
+- **Cuánto:** 100 $ al mes como máximo entre todos, y 20 $ por persona salvo que el dueño ponga otro (de 1 a 100 $). Además, un tope de 100 $ en el espacio de trabajo de Anthropic de esa clave, por si falla el nuestro.
+- **Qué se envía:** lo mismo que con la propia clave, con el mismo modelo, instrucciones y esquema. El servidor vuelve a tapar los números. Se guarda quién, cuándo, tokens y coste, nunca el contenido.
+- **El mes** se cuenta en UTC, como la facturación de Anthropic.
+- **La propia clave** sigue funcionando igual, llamando directamente a Anthropic. La app no cambia sola de una a otra.
+- **Sesión caducada** (el servidor la rechaza y no se puede renovar): el aviso dice «Tu sesión ha caducado. Vuelve a entrar para usar la IA.», sin «Tu petición sigue aquí», en las tres apps. Para volver a entrar se sale de la importación y lo escrito, el archivo y la propuesta se pierden. Lo decidió el dueño el 2027-01-01. En los demás avisos (sin conexión, IA apagada, no responde) la petición sí sigue y la frase se queda.
+
 ## Diferencias con el diseño en Android
 
 - **TalkBack al llegar la propuesta.** El diseño dice que el foco va a «N pagos en M filas». En Android se anuncia ese título (región viva), pero el foco no se mueve. Llevar el foco con `FocusRequester` no lo movía para TalkBack, y además dejaba de anunciarse. Lo aceptó el coordinador el 2026-12-26.
 
 ## Pendiente
 
-- iPhone y Mac: la clave en el Llavero, la petición con `URLSession` y las pantallas, con las mismas reglas de STMCore. Lo que necesita quien lo haga está en [ia-al-importar-ios.md](../ia-al-importar-ios.md).
+- La clave compartida en Android: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md). iPhone y Mac ya lo tienen: [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
-- El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.

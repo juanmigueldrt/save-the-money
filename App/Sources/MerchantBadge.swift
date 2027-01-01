@@ -48,10 +48,29 @@ actor LogoCache {
     private let token = AppConfig.fromBundle().logoDevToken
     private var memory: [String: Data] = [:]
     private var failed: Set<String> = []
-    private let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+    /// Sube al borrar: lo que se estaba bajando antes ya no se guarda.
+    private var epoch = 0
+    private let folder: URL?
+
+    init(folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
         .appendingPathComponent(
         MerchantDirectory.publishableToken(AppConfig.fromBundle().logoDevToken) == nil ? "logos" : "logos-logodev",
-        isDirectory: true)
+        isDirectory: true)) {
+        self.folder = folder
+    }
+
+    /// Los nombres de los ficheros son los dominios donde compra la cuenta.
+    func clear() {
+        epoch += 1
+        memory = [:]
+        failed = []
+        guard let folder else { return }
+        try? FileManager.default.removeItem(at: folder)
+        // También la del otro servicio de logos, si se usó antes.
+        for name in ["logos", "logos-logodev"] {
+            try? FileManager.default.removeItem(at: folder.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true))
+        }
+    }
 
     func data(for merchant: Merchant?) async -> Data? {
         guard let merchant, let domain = merchant.domain, let url = merchant.logoURL(logoDevToken: token) else { return nil }
@@ -66,13 +85,15 @@ actor LogoCache {
             return stored
         }
         guard !failed.contains(domain) else { return nil }
+        let mine = epoch
         // Sin cookies ni caché compartida: al servicio sólo le llega el dominio.
         let session = URLSession(configuration: .ephemeral)
         guard let (downloaded, response) = try? await session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200, Self.makeImage(downloaded) != nil else {
-            failed.insert(domain)
+            if mine == epoch { failed.insert(domain) }
             return nil
         }
+        guard mine == epoch else { return nil }
         memory[domain] = downloaded
         if let folder, let file {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

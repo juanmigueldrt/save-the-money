@@ -19,36 +19,53 @@ final class SessionModel {
     }
 
     private(set) var state: State = .loading {
-        didSet { updateModels() }
+        didSet {
+            if state == .signedOut { sessionUser = nil }
+            updateModels()
+        }
     }
     /// Los modelos del hogar abierto. Se crean una vez al entrar en él y siguen mientras esté abierto
     /// (refrescar, cambiar el tema o el nombre no los rehace); fuera de `.ready` no hay ninguno.
     /// Cambiar el día de inicio del mes sí los rehace: los periodos de presupuestos e informes son otros.
-    private(set) var models: HouseholdModels?
+    private(set) var models: HouseholdModels? {
+        didSet { if oldValue?.gate !== models?.gate { oldValue?.gate.close() } }
+    }
     /// Los hogares de quien ha entrado, para elegir cuál abrir cuando hay más de uno.
     private(set) var households: [Household] = []
     /// Hogares de los que le han quitado y de los que aún puede exportar sus datos (ORC-56).
     private(set) var removedHouseholds: [RemovedHousehold] = []
     /// Código recibido por enlace o QR, pendiente de usar.
     var pendingInvite: InviteCode?
+    /// Quién estaba dentro al abrir ese enlace; nil si nadie.
+    private var inviteOwner: UUID?
+    /// De quién es la sesión, también mientras se carga su perfil; nil si nadie ha entrado.
+    private var sessionUser: UUID?
+    /// Sube al acabar cada sesión: lo que llega tarde de una anterior se reconoce y se descarta.
+    private var epoch = 0
 
     let services: AppServices
     /// Borra lo que queda en el dispositivo de la cuenta (avisos, preferencias, exportados).
     private let clearLocalData: @Sendable () async -> Void
+    /// Quita sólo lo que se ve sin haber entrado (avisos y exportados): las preferencias esperan por si vuelve la misma cuenta.
+    private let clearVisible: @Sendable () async -> Void
     /// Dónde se recuerda el hogar elegido en este dispositivo.
     private let defaults: UserDefaults
 
     /// La pareja de colores de quien tiene la sesión (ORC-529).
     let colors: ColorsModel
+    /// La IA al importar: con qué clave se pide y lo que queda este mes (ORC-550).
+    let ai: AIModel
 
     init(services: AppServices, clearLocalData: @escaping @Sendable () async -> Void = {},
-         defaults: UserDefaults = .standard, colorStore: (any ColorPairStore)? = nil) {
+         clearVisible: @escaping @Sendable () async -> Void = {}, defaults: UserDefaults = .standard, colorStore: (any ColorPairStore)? = nil) {
         self.services = services
         self.clearLocalData = clearLocalData
+        self.clearVisible = clearVisible
         self.defaults = defaults
         // En modo demo las cuentas se pierden al cerrar: sus colores también.
         colors = ColorsModel(service: services.colors,
                              store: colorStore ?? (services.isDemo ? MemoryColorPairStore() : DefaultsColorPairStore(defaults: defaults)))
+        ai = AIModel(services: services, defaults: defaults)
         #if os(macOS)
         // En Mac la ventana puede seguir activa horas y `scenePhase` no cambia al pasar a otra app y volver: el aviso de la app
         // sí llega cada vez.
@@ -87,10 +104,15 @@ final class SessionModel {
 
     static let themeKey = "lastTheme"
 
+    /// De qué cuenta es lo guardado en este dispositivo: su id, o «» si no se sabe.
+    static let ownerKey = "stm.account.owner"
+
     /// Guarda el tema en el perfil (se aplica en todos los dispositivos de esa persona).
     func setTheme(_ theme: AppTheme) async throws {
         guard case .ready(let profile, let household) = state else { return }
+        let mine = epoch
         let updated = try await services.households.updateProfile(displayName: profile.displayName, theme: theme)
+        guard mine == epoch else { return }
         UserDefaults.standard.set(updated.theme.rawValue, forKey: Self.themeKey)
         state = .ready(updated, household)
     }
@@ -105,17 +127,25 @@ final class SessionModel {
     /// había un hogar abierto, se pasa a «sin conexión» con reintento.
     func refresh() async throws {
         signOutError = nil
-        guard await services.auth.currentUserId() != nil else {
+        let mine = epoch
+        guard let userId = await services.auth.currentUserId() else {
+            guard mine == epoch else { return }
+            await sessionLost()
             state = .signedOut
             colors.signedOut()
+            ai.sessionEnded()
             return
         }
+        // Antes de pedir nada: sin conexión, lo de otra cuenta tampoco se queda.
+        await claimDevice(for: userId)
         do {
             let profile = try await services.households.myProfile()
             let households = try await services.households.households()
-            self.households = households
             // Si falla (sin red, o un servidor que aún no tiene la función) no se bloquea la entrada: no se enseña la lista.
-            removedHouseholds = (try? await services.households.removedHouseholds()) ?? []
+            let removed = (try? await services.households.removedHouseholds()) ?? []
+            guard mine == epoch else { return }
+            self.households = households
+            removedHouseholds = removed
             let chosen = defaults.string(forKey: Self.openHouseholdKey(profile.id)).flatMap(UUID.init(uuidString:))
             if let home = households.first(where: { $0.id == chosen })
                 ?? households.first(where: { $0.id == profile.defaultHouseholdId }) ?? households.first {
@@ -126,17 +156,58 @@ final class SessionModel {
             // Después de enseñar la app, que ya sale con la última pareja de esta cuenta: la de la cuenta llega por detrás,
             // sin que nadie espere. Lo pendiente sube ahora.
             colors.load(profile.id)
+            ai.open(profile.id)
         } catch AppError.notSignedIn {
+            guard mine == epoch else { return }
+            await sessionLost()
             state = .signedOut
             colors.signedOut()
+            ai.sessionEnded()
         } catch let cancelled as CancellationError {
             throw cancelled
         } catch {
+            guard mine == epoch else { return }
             // Con un hogar ya abierto se queda donde estaba; quien llamó enseña el aviso.
             if case .ready = state { throw error }
             state = .offline(((error as? AppError) ?? .unknown("")).text ?? "")
             throw error
         }
+    }
+
+    /// Nada de lo que llegue tarde de esta sesión vale ya: ni cargas, ni cambios, ni avisos.
+    private func closeSession() {
+        epoch += 1
+        models?.gate.close()
+    }
+
+    /// No hay sesión, o el servidor la ha rechazado. Las preferencias se quedan por si vuelve la misma cuenta; `claimDevice` las
+    /// borra si entra otra.
+    private func sessionLost() async {
+        closeSession()
+        // Guardado por una versión que no apuntaba de quién era: ya no hay forma de saberlo.
+        if defaults.string(forKey: Self.ownerKey) == nil { defaults.set("", forKey: Self.ownerKey) }
+        await clearVisible()
+        households = []
+        removedHouseholds = []
+    }
+
+    /// Apunta que lo guardado en este dispositivo es de `user` y, si era de otra cuenta, lo borra antes. Sin apuntar y con la
+    /// sesión abierta (la primera vez con esta versión), es de quien está dentro, salvo que quede rastro de otra.
+    private func claimDevice(for user: UUID) async {
+        sessionUser = user
+        if let inviteOwner, inviteOwner != user { pendingInvite = nil }
+        inviteOwner = user
+        let owner = defaults.string(forKey: Self.ownerKey)
+        guard owner != user.uuidString else { return }
+        if owner != nil || LocalAccountData.hasTraces(ofOthersThan: user, in: defaults) || ai.hasKey(ofOthersThan: user) {
+            // Ya, y no al cargar el perfil: sin conexión, la clave de la otra seguiría en el Llavero.
+            ai.signOut(owner.flatMap(UUID.init(uuidString:)))
+            await clearLocalData()
+        } else {
+            // Las cachés pueden ser de otra y se vuelven a llenar solas.
+            await LocalAccountData.clearCaches()
+        }
+        defaults.set(user.uuidString, forKey: Self.ownerKey)
     }
 
     func signIn(username: String, password: String) async throws {
@@ -160,6 +231,7 @@ final class SessionModel {
     /// Borra la cuenta en el servidor y, si ha ido bien, lo que queda de ella en este dispositivo.
     /// Si falla no se borra nada y la sesión sigue como estaba.
     func deleteAccount(currentPassword: String) async throws {
+        let mine = epoch
         var userId: UUID?
         if case .ready(let profile, _) = state { userId = profile.id } else if case .needsHousehold(let profile) = state { userId = profile.id }
         do {
@@ -172,9 +244,20 @@ final class SessionModel {
         if let userId {
             defaults.removeObject(forKey: Self.openHouseholdKey(userId))
             colors.forget(userId)
-        } else {
-            colors.signedOut()
         }
+        guard mine == epoch else {
+            // Otra carga vio antes que ya no hay sesión y dejó las preferencias por si volvía. Si ya ha entrado otra cuenta, lo
+            // de ahora es suyo.
+            guard sessionUser == nil || sessionUser == userId else { return }
+            defaults.set("", forKey: Self.ownerKey)
+            ai.signOut(userId)
+            await clearLocalData()
+            return
+        }
+        closeSession()
+        defaults.set("", forKey: Self.ownerKey)
+        if userId == nil { colors.signedOut() }
+        ai.signOut(userId)
         await clearLocalData()
         households = []
         removedHouseholds = []
@@ -185,12 +268,23 @@ final class SessionModel {
     private(set) var signOutError: String?
 
     func signOut() async {
+        closeSession()
+        let mine = epoch
+        // Desde ya: si esto se queda a medias, quien entre después lo borra.
+        defaults.set("", forKey: Self.ownerKey)
         signOutError = nil
+        ai.cut()
+        // Sin conexión, el perfil puede no haberse cargado: `ai` no sabe de quién es lo que hay que borrar.
+        let user = await services.auth.currentUserId()
+        // Antes de esperar al servidor: si la app se cierra a medias, la clave no se queda en el Llavero.
+        ai.signOut(user)
         do {
             try await services.auth.signOut()
         } catch {
             signOutError = String(localized: "No se ha podido cerrar la sesión en el servidor. ") + ((error as? AppError)?.text ?? "")
         }
+        // Otra salida acabó antes y ya puede haber entrado otra cuenta: lo de ahora es suyo.
+        guard mine == epoch else { return }
         // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
         await clearLocalData()
         households = []
@@ -214,7 +308,9 @@ final class SessionModel {
 
     /// Tras unirse se abre el hogar nuevo; si ya tenía otro, sigue en los dos y puede volver a él con `open`.
     func join(_ code: InviteCode) async throws {
+        let mine = epoch
         let joined = try await services.households.acceptInvite(code)
+        guard mine == epoch else { return }
         pendingInvite = nil
         switch state {
         case .ready(let profile, _), .needsHousehold(let profile):
@@ -235,9 +331,10 @@ final class SessionModel {
     /// Nombre visible: vacío vuelve al nombre de usuario; como al crear la cuenta, como mucho 60 caracteres.
     func setDisplayName(_ name: String) async throws {
         guard case .ready(let profile, let household) = state else { return }
+        let mine = epoch
         let updated = try await services.households.updateProfile(
             displayName: SignUpForm(displayName: name).trimmedDisplayName, theme: profile.theme)
-        if case .ready(_, let current) = state, current.id == household.id { state = .ready(updated, current) }
+        if mine == epoch, case .ready(_, let current) = state, current.id == household.id { state = .ready(updated, current) }
     }
 
     /// Sólo el dueño. No cambia ningún dato guardado: los modelos se rehacen y todo se recalcula con los meses nuevos.
@@ -267,6 +364,7 @@ final class SessionModel {
             QuickActionRouter.shared.open(action)
         } else if let code = InviteCode(url.absoluteString) {
             pendingInvite = code
+            inviteOwner = sessionUser
         }
     }
 }

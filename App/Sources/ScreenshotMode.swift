@@ -99,6 +99,7 @@ enum ScreenshotMode {
             // Si algo falla, la app queda en la pantalla de entrar, como sin este modo.
         }
         await session.start()
+        await AIRehearsal.prepare(session.ai)
         await showPanelState(session)
     }
 

@@ -196,6 +196,19 @@ struct SettingsView: View {
                 }
             }
 
+            Section("IA") {
+                NavigationLink { AISettingsView() } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("IA")
+                            if let detail = aiDetail { Text(detail).font(Typography.footnote).foregroundStyle(Palette.labelSecondary) }
+                        }
+                    } icon: {
+                        Image(systemName: "sparkles")
+                    }
+                }
+            }
+
             Section {
                 NavigationLink {
                     CSVImportView(pushed: true)
@@ -239,6 +252,13 @@ struct SettingsView: View {
         .sheet(isPresented: $resetting) { ResetHouseholdView(household: household) }
     }
 
+    /// Sin saber aún si puede usarla, no se dice nada.
+    private var aiDetail: String? {
+        if session.ai.source == .shared, session.ai.status?.isActive == false { return String(localized: "La IA está apagada por ahora") }
+        if session.ai.source != nil { return String(localized: "Lista para usar al importar") }
+        return session.ai.isUnknown ? nil : String(localized: "Para usarla al importar, pon tu clave")
+    }
+
     private var themeBinding: Binding<AppTheme> {
         Binding(get: { session.theme }, set: { newTheme in
             Task {
@@ -280,6 +300,8 @@ struct SettingsView: View {
             exportError = finance.error
             return
         }
+        // Ha llegado con la sesión ya acabada: no deja un fichero de esa cuenta.
+        guard session.models?.finance === finance else { return }
         do {
             csvFile = try ExportFiles.write(data, named: MovementsCSV.fileName())
         } catch {

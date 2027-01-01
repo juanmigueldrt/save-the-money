@@ -62,6 +62,8 @@ struct PreviewSection: View {
     @Binding var review: CSVRowReview
     let cards: [Account]
     let categories: [BudgetCategory]
+    /// Las que ya van en un pago de la propuesta de la IA, que salen en el suyo.
+    var inPayments: Set<Int> = []
 
     /// Al principio se ven 10; el resto, al pedirlo, para poder marcarlas todas.
     @State private var showsAll = false
@@ -69,7 +71,7 @@ struct PreviewSection: View {
     private var problems: [CSVImportRow] { rows.filter { $0.issue != nil } }
 
     var body: some View {
-        let valid = rows.filter { $0.draft != nil }
+        let valid = rows.filter { $0.draft != nil && !inPayments.contains($0.line) }
         Section {
             ForEach(showsAll ? valid : Array(valid.prefix(10))) { row in
                 if let draft = row.draft {
@@ -83,7 +85,7 @@ struct PreviewSection: View {
             }
         } header: {
             HStack {
-                Text("Revisa fila a fila")
+                Text(inPayments.isEmpty ? "Revisa fila a fila" : "Las demás")
                 Spacer()
                 if review.skipped.count > 0 {
                     Text("\(review.skipped.count) sin importar")

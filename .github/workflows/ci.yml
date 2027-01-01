@@ -67,6 +67,35 @@ jobs:
       # ORC-142: las 20 funciones de alta y de cambio, con las claves que mandan las apps, contra el PostgREST local.
       - name: Escrituras idempotentes por PostgREST
         run: python3 supabase/tests/api/escrituras_idempotentes.py
+      # ORC-550: muchas reservas de gasto de la IA a la vez, cada una con su conexión: ninguna se pasa del límite.
+      - name: Reservas de la IA a la vez
+        run: python3 supabase/tests/api/ia_compartida.py
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.10
+      # ORC-550: la función ia-importar contra auth, PostgREST y la base de datos locales, con un Anthropic falso.
+      - name: Función de la IA contra el Supabase local
+        working-directory: supabase/functions/ia-importar
+        env:
+          IA_PRUEBA_INTEGRACION: '1'
+        run: deno test --frozen --allow-read --allow-env --allow-net=127.0.0.1,localhost --allow-run=supabase,psql pruebas/integracion_test.ts
+
+  # ORC-550: la función ia-importar con un Anthropic falso: ni clave real ni gasto.
+  ia:
+    name: Función de la IA (Deno)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions/ia-importar
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.10
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno check --frozen index.ts
+      - run: deno test --frozen --allow-read=../../../testdata --allow-env pruebas/
 
   # Sin local.properties la depuración compila en modo demo: no hace falta ningún secreto.
   android:
@@ -82,7 +111,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: ./gradlew testDebugUnitTest lintDebug
+      - run: ./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
       - run: ./gradlew ktlintCheck
 
   # La línea base guarda rutas absolutas bajo /repo: por eso se monta ahí.

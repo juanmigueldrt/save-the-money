@@ -1048,7 +1048,8 @@ final class SalirSinGuardarTests: XCTestCase {
     /// Ningún «Cancelar» cierra sin preguntar.
     func testNingunCancelarCierraSinPreguntar() throws {
         for file in try FileManager.default.contentsOfDirectory(atPath: Self.sources.path) where file.hasSuffix(".swift") {
-            let text = try Self.source(file)
+            // `CancelButton` ya pregunta.
+            let text = try Self.source(file).replacingOccurrences(of: "CancelButton {", with: "")
             XCTAssertFalse(text.contains(#"Button("Cancelar") { dismiss() }"#), file)
             XCTAssertFalse(text.contains(#"Button { dismiss() } label: { WholeWordsText("Cancelar") }"#) && file != "PanelForms.swift", file)
         }
@@ -1056,6 +1057,9 @@ final class SalirSinGuardarTests: XCTestCase {
 
     /// Cada formulario y lo que recuerda sin ser un campo: si se guarda, si trabaja, su id o qué hay abierto encima.
     private static let forms: [String: Set<String>] = [
+        "AIKeyView": ["isShown", "checking"],
+        "AIGrantView": ["issue"],
+        "AIPersonView": ["issue", "confirmingRevoke"],
         "BalanceAdjustmentView": ["debtFit", "minusApplied"],
         "AccountFormView": ["newAccountId", "confirmingDelete", "debtFit", "minusApplied"],
         "BudgetFormView": [],
@@ -1070,7 +1074,7 @@ final class SalirSinGuardarTests: XCTestCase {
         "CircleNoteView": [],
         "CreditScoreFormView": [],
         "CSVImportView": ["choosingFile", "table", "fileText", "createdSeries", "seriesIds", "isImporting", "addingAccount",
-                          "usedSavedFormat", "loadTask", "rows"],
+                          "usedSavedFormat", "loadTask", "rows", "notCreated", "createdWithAI"],
         "DeferPurchaseView": [],
         "GoalFormView": ["newGoalId", "confirmingDelete"],
         "ContributionFormView": ["contributionId"],
