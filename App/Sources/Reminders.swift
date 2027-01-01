@@ -8,6 +8,42 @@ protocol ReminderScheduling: Sendable {
     func replace(with reminders: [PlannedReminder], prefix: String) async
 }
 
+/// Si los avisos siguen siendo de la sesión que los programa. Se cierra al acabar la sesión o al abrir otro hogar: lo que
+/// llegue tarde ya no programa nada.
+@MainActor
+final class NoticeGate {
+    private(set) var isOpen = true
+
+    nonisolated init() {}
+
+    func close() { isOpen = false }
+}
+
+/// Lo que la app usa de `UNUserNotificationCenter`; las pruebas ponen el suyo.
+protocol NoticeCenter: Sendable {
+    func pendingNotificationRequests() async -> [UNNotificationRequest]
+    func shownRequests() async -> [UNNotificationRequest]
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    func add(_ request: UNNotificationRequest) async throws
+}
+
+extension UNUserNotificationCenter: NoticeCenter {
+    func shownRequests() async -> [UNNotificationRequest] { await deliveredNotifications().map(\.request) }
+}
+
+private extension NoticeCenter {
+    /// Añade el aviso si su sesión sigue abierta. Si se cierra mientras se añade, lo quita: la limpieza pudo no verlo.
+    func add(_ request: UNNotificationRequest, while gate: NoticeGate) async {
+        guard await gate.isOpen else { return }
+        try? await add(request)
+        guard await !gate.isOpen else { return }
+        removePendingNotificationRequests(withIdentifiers: [request.identifier])
+        removeDeliveredNotifications(withIdentifiers: [request.identifier])
+    }
+}
+
 /// Para previews y pruebas: no avisa de nada.
 struct NoReminders: ReminderScheduling {
     func replace(with reminders: [PlannedReminder], prefix: String) async {}
@@ -19,10 +55,13 @@ struct NoReminders: ReminderScheduling {
 struct LocalReminders: ReminderScheduling {
     static let enabledKey = "remindersEnabled"
 
+    let gate: NoticeGate
+    var center: any NoticeCenter = UNUserNotificationCenter.current()
+
     func replace(with reminders: [PlannedReminder], prefix: String) async {
-        let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests()
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
+        guard await gate.isOpen else { return }
         center.removePendingNotificationRequests(withIdentifiers: ours)
 
         // Los de hábito tienen sus propios interruptores (HabitSettings); el resto, el de «Avisos de pagos fijos».
@@ -43,19 +82,19 @@ struct LocalReminders: ReminderScheduling {
             when.day = reminder.fireOn.day
             when.hour = reminder.hour
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+            await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger), while: gate)
         }
     }
 
     /// Tapa los importes de todos los avisos de la app que esperan, también los de lo que esta vez no se ha cargado. Los que ya
     /// se ven no se pueden cambiar sin que vuelvan a avisar: se retiran los que llevan importe.
-    static func hideAmounts() async {
-        let center = UNUserNotificationCenter.current()
+    func hideAmounts() async {
         for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(LocalAccountData.reminderPrefix) {
             guard let content = request.content.hidingAmounts() else { continue }
-            try? await center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger))
+            await center.add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger), while: gate)
         }
-        let shown = await center.deliveredNotifications().map(\.request).filter { $0.content.hidingAmounts() != nil }.map(\.identifier)
+        let shown = await center.shownRequests().filter { $0.content.hidingAmounts() != nil }.map(\.identifier)
+        guard await gate.isOpen else { return }
         center.removeDeliveredNotifications(withIdentifiers: LocalAccountData.ownIdentifiers(shown))
     }
 }
@@ -115,7 +154,7 @@ struct NoBudgetAlerts: BudgetAlerting {
 }
 
 /// Lo que una cuenta deja en el dispositivo: avisos de la app (pendientes y ya mostrados), sus
-/// preferencias y los ficheros exportados. Se borra al cerrar sesión.
+/// preferencias, los ficheros exportados y las cachés. Se borra al cerrar sesión y al entrar otra cuenta.
 enum LocalAccountData {
     /// Prefijo de todos los identificadores de aviso que crea la app.
     static let reminderPrefix = "stm."
@@ -126,11 +165,17 @@ enum LocalAccountData {
         LocalReminders.enabledKey, LocalBudgetAlerts.enabledKey, LocalBudgetAlerts.sentKey,
         HabitSettings.logReminderKey, HabitSettings.logHourKey, HabitSettings.weeklySummaryKey,
         // Qué gráficos han entrado hoy: la siguiente cuenta los ve dibujarse.
-        FirstTimeToday.defaultsKey
+        FirstTimeToday.defaultsKey,
+        BudgetView.modeKey
     ]
 
     /// Qué panel quedó abierto: una clave por persona y hogar, con sus identificadores.
     static let openPanelPrefix = "stm.panel.open."
+
+    /// Si queda un panel abierto de otra persona. Al cerrar sesión se borran, así que la suya se rechazó y lo demás puede ser suyo.
+    static func hasTraces(ofOthersThan user: UUID, in defaults: UserDefaults) -> Bool {
+        defaults.dictionaryRepresentation().keys.contains { $0.hasPrefix(openPanelPrefix) && !$0.hasPrefix(openPanelPrefix + user.uuidString) }
+    }
 
     /// Sólo los identificadores que son de la app: el centro de notificaciones puede tener otros.
     static func ownIdentifiers(_ identifiers: [String]) -> [String] {
@@ -138,19 +183,32 @@ enum LocalAccountData {
     }
 
     static func clearPreferences(in defaults: UserDefaults = .standard) {
-        let openPanels = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(openPanelPrefix) }
-        (accountKeys + openPanels).forEach { defaults.removeObject(forKey: $0) }
+        let perHousehold = defaults.dictionaryRepresentation().keys.filter {
+            $0.hasPrefix(openPanelPrefix) || $0.hasPrefix(DailySpendingView.keyPrefix)
+        }
+        (accountKeys + perHousehold).forEach { defaults.removeObject(forKey: $0) }
     }
 
-    static func clear() async {
-        let center = UNUserNotificationCenter.current()
+    /// Lo que enseña importes sin haber entrado: los avisos y los ficheros exportados.
+    static func clearVisible(center: any NoticeCenter = UNUserNotificationCenter.current()) async {
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         center.removePendingNotificationRequests(withIdentifiers: ownIdentifiers(pending))
-        let delivered = await center.deliveredNotifications().map(\.request.identifier)
+        let delivered = await center.shownRequests().map(\.identifier)
         center.removeDeliveredNotifications(withIdentifiers: ownIdentifiers(delivered))
-        clearPreferences()
-        await MainActor.run { FirstTimeToday.app?.forget() }
         ExportFiles.clear()
+    }
+
+    static func clear(center: any NoticeCenter = UNUserNotificationCenter.current(), defaults: UserDefaults = .standard) async {
+        await clearVisible(center: center)
+        clearPreferences(in: defaults)
+        await MainActor.run { FirstTimeToday.app?.forget() }
+        await clearCaches()
+    }
+
+    static func clearCaches() async {
+        // El sistema guarda en disco las respuestas del servidor, con sus importes.
+        URLCache.shared.removeAllCachedResponses()
+        await LogoCache.shared.clear()
     }
 }
 
@@ -159,13 +217,15 @@ struct LocalBudgetAlerts: BudgetAlerting {
     static let enabledKey = "budgetAlertsEnabled"
     static let sentKey = "budgetAlertsSent"
 
+    let gate: NoticeGate
+    var center: any NoticeCenter = UNUserNotificationCenter.current()
+
     func notify(_ alerts: [BudgetAlert]) async {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: Self.enabledKey) as? Bool ?? true else { return }
         var sent = Set(defaults.stringArray(forKey: Self.sentKey) ?? [])
         let fresh = alerts.filter { !sent.contains($0.id) }
         guard !fresh.isEmpty else { return }
-        let center = UNUserNotificationCenter.current()
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         guard granted else { return }
         for alert in fresh {
@@ -173,9 +233,10 @@ struct LocalBudgetAlerts: BudgetAlerting {
             content.title = alert.title
             content.body = alert.body
             content.sound = .default
-            try? await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
+            await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil), while: gate)
             sent.insert(alert.id)
         }
+        guard await gate.isOpen else { return }
         // Sólo se guardan los de los últimos meses para que la lista no crezca sin fin.
         let recent = sent.sorted().suffix(300)
         defaults.set(Array(recent), forKey: Self.sentKey)

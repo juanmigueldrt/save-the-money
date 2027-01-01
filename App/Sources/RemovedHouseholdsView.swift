@@ -60,6 +60,8 @@ private struct RemovedHouseholdRow: View {
         error = nil
         do {
             let export = try await session.services.households.removedHouseholdExport(removed.householdId)
+            // Ha llegado con la sesión ya acabada: no deja un fichero de esa cuenta.
+            guard session.removedHouseholds.contains(where: { $0.householdId == removed.householdId }) else { return }
             let data = MovementsCSV.data(export.movements, accounts: export.accounts, categories: export.categories)
             var files = [try ExportFiles.write(data, named: MovementsCSV.fileName())]
             if let loans = export.loans, !loans.isEmpty {

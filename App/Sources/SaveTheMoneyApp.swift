@@ -25,7 +25,8 @@ struct SaveTheMoneyApp: App {
         drawsCharts = drawsCharts && !ScreenshotMode.isActive
         #endif
         if drawsCharts { FirstTimeToday.app = FirstTimeToday() }
-        _session = State(initialValue: SessionModel(services: services, clearLocalData: { await LocalAccountData.clear() }))
+        _session = State(initialValue: SessionModel(services: services, clearLocalData: { await LocalAccountData.clear() },
+                                                     clearVisible: { await LocalAccountData.clearVisible() }))
     }
 
     /// Fase de toda la app (no la de cada ventana), para el bloqueo.
@@ -141,6 +142,8 @@ struct HouseholdModels {
     let householdId: UUID
     /// Con el que se crearon: si cambia, `SessionModel` los rehace.
     let monthStartDay: Int
+    /// Mientras estos modelos sean los abiertos, sus avisos valen; al dejarlos, `SessionModel` la cierra.
+    let gate = NoticeGate()
     let finance: FinanceModel
     let budgets: BudgetModel
     let planning: PlanningModel
@@ -157,20 +160,20 @@ struct HouseholdModels {
         monthStartDay = household.monthStartDay
         finance = FinanceModel(household: household, service: services.finance)
         budgets = BudgetModel(household: household, service: services.budgets,
-                              alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts())
+                              alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts(gate: gate))
         planning = PlanningModel(household: household, recurring: services.recurring, goals: services.goals,
-                                 reminders: services.isDemo ? NoReminders() : LocalReminders())
+                                 reminders: services.isDemo ? NoReminders() : LocalReminders(gate: gate))
         tracking = TrackingModel(household: household, finance: services.finance,
                                  budgets: services.budgets, scores: services.creditScores)
         investments = InvestmentModel(household: household, service: services.investments,
-                                      reminders: services.isDemo ? NoReminders() : LocalReminders())
+                                      reminders: services.isDemo ? NoReminders() : LocalReminders(gate: gate))
         cards = CreditCardModel(household: household, service: services.creditCards, finance: services.finance,
-                                reminders: services.isDemo ? NoReminders() : LocalReminders(),
-                                alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts())
+                                reminders: services.isDemo ? NoReminders() : LocalReminders(gate: gate),
+                                alerts: services.isDemo ? NoBudgetAlerts() : LocalBudgetAlerts(gate: gate))
         dashboards = DashboardModel(household: household, service: services.dashboards,
                                     openKey: LocalAccountData.openPanelPrefix + "\(userId.uuidString).\(household.id.uuidString)")
         loans = LoanModel(household: household, service: services.loans,
-                          reminders: services.isDemo ? NoReminders() : LocalReminders())
+                          reminders: services.isDemo ? NoReminders() : LocalReminders(gate: gate))
         circles = CircleModel(household: household, service: services.circles)
         self.household = HouseholdModel(householdId: household.id, service: services.households)
     }

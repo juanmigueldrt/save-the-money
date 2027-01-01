@@ -28,8 +28,9 @@ struct MoneyDisplayModifier: ViewModifier {
             .id("\(incognito)-\(round)")
             .onChange(of: incognito) {
                 Task {
+                    guard let models = session.models else { return }
                     // Los avisos llevan el importe escrito.
-                    if incognito { await LocalReminders.hideAmounts() } else { await session.models?.rescheduleLoaded() }
+                    if incognito { await LocalReminders(gate: models.gate).hideAmounts() } else { await models.rescheduleLoaded() }
                 }
             }
     }
