@@ -457,45 +457,61 @@ private struct SheetDismissAttempt: UIViewControllerRepresentable {
 }
 
 /// Deslizar desde el borde para volver con algo escrito. Sin la flecha del sistema, el gesto del sistema no empieza: mientras hay
-/// algo escrito, otro igual, desde el borde izquierdo, pregunta en su lugar.
+/// algo escrito, otro parecido, desde el borde izquierdo, pregunta en su lugar. No es un `UIScreenEdgePanGestureRecognizer`: ese
+/// solo empieza en los primeros 4 puntos, y un dedo que empezaba algo más adentro ni volvía ni preguntaba (ORC-556).
 private struct PopGestureAttempt: UIViewControllerRepresentable {
     let asks: Bool
     let attempt: () -> Void
 
-    func makeUIViewController(context: Context) -> Reader { Reader() }
+    func makeUIViewController(context: Context) -> PopGestureReader { PopGestureReader() }
 
-    func updateUIViewController(_ reader: Reader, context: Context) {
+    func updateUIViewController(_ reader: PopGestureReader, context: Context) {
         reader.attempt = attempt
-        reader.edge.isEnabled = asks
+        reader.pan.isEnabled = asks
         reader.hook()
     }
+}
 
-    final class Reader: UIViewController {
-        var attempt: () -> Void = {}
-        lazy var edge: UIScreenEdgePanGestureRecognizer = {
-            let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped))
-            edge.edges = .left
-            return edge
-        }()
+final class PopGestureReader: UIViewController, UIGestureRecognizerDelegate {
+    /// Hasta dónde llega el borde, en puntos.
+    static let edgeWidth: CGFloat = 30
 
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            hook()
-        }
+    var attempt: () -> Void = {}
+    lazy var pan: UIPanGestureRecognizer = {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(swiped))
+        pan.delegate = self
+        return pan
+    }()
 
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            edge.view?.removeGestureRecognizer(edge)
-        }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hook()
+    }
 
-        func hook() {
-            guard let view = navigationController?.view, edge.view !== view else { return }
-            view.addGestureRecognizer(edge)
-        }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        pan.view?.removeGestureRecognizer(pan)
+    }
 
-        @objc private func swiped() {
-            if edge.state == .began { attempt() }
-        }
+    func hook() {
+        guard let view = navigationController?.view, pan.view !== view else { return }
+        view.addGestureRecognizer(pan)
+    }
+
+    /// Solo desde el borde…
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        touch.location(in: gesture.view).x <= Self.edgeWidth
+    }
+
+    /// … y hacia la derecha: lo demás es de la pantalla, como desplazarla.
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+        let speed = pan.velocity(in: pan.view)
+        return speed.x > abs(speed.y)
+    }
+
+    @objc func swiped(_ pan: UIPanGestureRecognizer) {
+        if pan.state == .began { attempt() }
     }
 }
 
