@@ -199,7 +199,9 @@ final class SessionModel {
         inviteOwner = user
         let owner = defaults.string(forKey: Self.ownerKey)
         guard owner != user.uuidString else { return }
-        if owner != nil || LocalAccountData.hasTraces(ofOthersThan: user, in: defaults) {
+        if owner != nil || LocalAccountData.hasTraces(ofOthersThan: user, in: defaults) || ai.hasKey(ofOthersThan: user) {
+            // Ya, y no al cargar el perfil: sin conexión, la clave de la otra seguiría en el Llavero.
+            ai.signOut(owner.flatMap(UUID.init(uuidString:)))
             await clearLocalData()
         } else {
             // Las cachés pueden ser de otra y se vuelven a llenar solas.
@@ -248,13 +250,14 @@ final class SessionModel {
             // de ahora es suyo.
             guard sessionUser == nil || sessionUser == userId else { return }
             defaults.set("", forKey: Self.ownerKey)
+            ai.signOut(userId)
             await clearLocalData()
             return
         }
         closeSession()
         defaults.set("", forKey: Self.ownerKey)
         if userId == nil { colors.signedOut() }
-        ai.signOut()
+        ai.signOut(userId)
         await clearLocalData()
         households = []
         removedHouseholds = []
@@ -273,6 +276,8 @@ final class SessionModel {
         ai.cut()
         // Sin conexión, el perfil puede no haberse cargado: `ai` no sabe de quién es lo que hay que borrar.
         let user = await services.auth.currentUserId()
+        // Antes de esperar al servidor: si la app se cierra a medias, la clave no se queda en el Llavero.
+        ai.signOut(user)
         do {
             try await services.auth.signOut()
         } catch {
@@ -281,7 +286,6 @@ final class SessionModel {
         // Otra salida acabó antes y ya puede haber entrado otra cuenta: lo de ahora es suyo.
         guard mine == epoch else { return }
         // Se borra aunque el servidor no haya contestado: el dispositivo ya no es de esa cuenta.
-        ai.signOut(user)
         await clearLocalData()
         households = []
         removedHouseholds = []

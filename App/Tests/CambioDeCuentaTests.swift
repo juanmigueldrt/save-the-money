@@ -150,12 +150,14 @@ final class CambioDeCuentaTests: XCTestCase {
     private var defaults = UserDefaults.standard
     private var servidor = InMemoryBackend()
     private var centro = CentroDePrueba()
+    private var llaves = MemoryAIKeyStore()
 
     override func setUp() async throws {
         suite = "cambio-de-cuenta-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         servidor = InMemoryBackend()
         centro = CentroDePrueba()
+        llaves = MemoryAIKeyStore()
     }
 
     override func tearDown() async throws {
@@ -166,9 +168,10 @@ final class CambioDeCuentaTests: XCTestCase {
     /// Una app recién abierta sobre el mismo dispositivo.
     private func abre(hogares: (any HouseholdService)? = nil, auth: (any AuthService)? = nil) -> SessionModel {
         let real = servidor
-        let services = AppServices(auth: auth ?? real, households: hogares ?? real, finance: real, budgets: real, recurring: real, goals: real,
+        var services = AppServices(auth: auth ?? real, households: hogares ?? real, finance: real, budgets: real, recurring: real, goals: real,
                                    creditScores: real, investments: real, creditCards: real, dashboards: real, loans: real, circles: real,
                                    colors: real, isDemo: true)
+        services.aiKeys = llaves
         let borra = Limpieza(centro: centro, defaults: defaults)
         return SessionModel(services: services, clearLocalData: { await borra.todo() }, clearVisible: { await borra.loQueSeVe() }, defaults: defaults)
     }
@@ -675,6 +678,111 @@ final class CambioDeCuentaTests: XCTestCase {
         ventana.undo()
         XCTAssertEqual(nuevo, 1)
         XCTAssertEqual(anterior, 1)
+    }
+
+    // MARK: La IA
+
+    /// Su clave, los dos permisos y con cuál pide.
+    private func usaLaIA(_ session: SessionModel) throws -> UUID {
+        let cuenta = try XCTUnwrap(session.ai.account)
+        _ = llaves.save(IAMuestras.clave(cuenta, permiso: true))
+        session.ai.setPermission(true, for: .shared)
+        session.ai.choose(.shared)
+        XCTAssertFalse(deLaIA(cuenta).isEmpty)
+        return cuenta
+    }
+
+    private func deLaIA(_ cuenta: UUID) -> [String] {
+        defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(AIModel.defaultsPrefix) && $0.hasSuffix(cuenta.uuidString) }
+    }
+
+    private func compruebaQueNoQuedaLaIA(_ cuenta: UUID, _ caso: String = "", line: UInt = #line) {
+        XCTAssertNotEqual(llaves.load()?.account, cuenta, caso, line: line)
+        XCTAssertEqual(deLaIA(cuenta), [], caso, line: line)
+    }
+
+    /// El perfil de la otra no llega a cargarse, así que `AIModel.open` no corre: se borra al entrar.
+    func testSiEntraOtraCuentaSinConexionNoQuedaLaIADeLaAnterior() async throws {
+        // Sin apuntar: se instaló la app otra vez y solo sigue lo del Llavero.
+        for caso in ["apuntada", "sin apuntar"] {
+            let session = abre()
+            try await crea("ana \(caso)".replacingOccurrences(of: " ", with: "-"), en: session)
+            let ana = try usaLaIA(session)
+            try await rechaza(session)
+            XCTAssertEqual(llaves.load()?.account, ana, "espera por si vuelve")
+            if caso == "sin apuntar" { defaults.removePersistentDomain(forName: suite) }
+
+            await servidor.failCalls("myProfile()", with: AppError.network)
+            try? await session.signUp(SignUpForm(username: "beto-\(caso.count)", password: clave, passwordConfirmation: clave))
+            guard case .offline = session.state else { return XCTFail("debía quedarse sin conexión") }
+
+            compruebaQueNoQuedaLaIA(ana, caso)
+            await servidor.clearFailures()
+            await session.signOut()
+        }
+    }
+
+    /// Si la app se cierra con la respuesta sin llegar, no puede quedar nada. Y la respuesta no toca lo de quien haya entrado.
+    func testUnaSalidaLentaNoDejaLaIANiTocaLaDeLaOtraCuenta() async throws {
+        let parada = Parada(), session = abre(auth: SalidaLenta(servidor, en: parada))
+        try await crea("ana", en: session)
+        let ana = try usaLaIA(session)
+        let lenta = Task { await session.signOut() }
+        await parada.llega()
+        compruebaQueNoQuedaLaIA(ana, "sin la respuesta")
+
+        await session.start()
+        try await crea("beto", en: session)
+        let beto = try usaLaIA(session), suyo = deLaIA(beto).sorted()
+        await parada.sigue()
+        await lenta.value
+
+        XCTAssertEqual(llaves.load()?.account, beto)
+        XCTAssertEqual(deLaIA(beto).sorted(), suyo)
+    }
+
+    /// Un rechazo no es cerrar sesión: su clave y lo elegido la esperan, también si vuelve sin conexión.
+    func testSiVuelveLaMismaCuentaConservaLaIA() async throws {
+        let session = abre()
+        try await crea("ana", en: session)
+        let ana = try usaLaIA(session)
+        try await rechaza(session)
+        XCTAssertNil(session.ai.ownKey, "nadie ha entrado")
+
+        await servidor.failCalls("myProfile()", with: AppError.network)
+        try? await session.signIn(username: "ana", password: clave)
+        XCTAssertEqual(llaves.load()?.account, ana)
+        await servidor.clearFailures()
+        await session.start()
+
+        XCTAssertEqual(session.ai.ownKey?.ending, "k7Qm")
+        XCTAssertTrue(session.ai.hasPermission(.own))
+        XCTAssertTrue(session.ai.hasPermission(.shared))
+        XCTAssertEqual(session.ai.chosen, .shared)
+    }
+
+    func testBorrarLaCuentaNoDejaLaIANiTocaLaDeLaOtraCuenta() async throws {
+        for caso in ["enseguida", "lenta", "lenta-y-entra-otra"] {
+            let parada = Parada(), session = caso == "enseguida" ? abre() : abre(auth: SalidaLenta(servidor, en: parada))
+            try await crea("ana-\(caso)", en: session)
+            let ana = try usaLaIA(session)
+            let borrado = Task { try? await session.deleteAccount(currentPassword: clave) }
+            var beto: UUID?
+            if caso != "enseguida" {
+                await parada.llega()
+                await session.start()
+                if caso == "lenta-y-entra-otra" {
+                    try await crea("beto", en: session)
+                    beto = try usaLaIA(session)
+                }
+                await parada.sigue()
+            }
+            await borrado.value
+
+            compruebaQueNoQuedaLaIA(ana, caso)
+            XCTAssertEqual(llaves.load()?.account, beto, caso)
+            if let beto { XCTAssertFalse(deLaIA(beto).isEmpty, "es de Beto") }
+        }
     }
 
     func testUnCambioDeTemaONombreTardioNoDevuelveALaAnterior() async throws {

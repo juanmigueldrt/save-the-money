@@ -64,9 +64,11 @@ final class AIModel {
         self.sleep = sleep
     }
 
-    private static func permissionKey(_ user: UUID) -> String { "stm.ia.permiso.\(user.uuidString)" }
-    private static func chosenKey(_ user: UUID) -> String { "stm.ia.clave.\(user.uuidString)" }
-    private static func accessKey(_ user: UUID) -> String { "stm.ia.acceso.\(user.uuidString)" }
+    /// Lo que se guarda por cuenta. `LocalAccountData` lo borra todo, también si no se sabe de quién es.
+    nonisolated static let defaultsPrefix = "stm.ia."
+    private static func permissionKey(_ user: UUID) -> String { "\(defaultsPrefix)permiso.\(user.uuidString)" }
+    private static func chosenKey(_ user: UUID) -> String { "\(defaultsPrefix)clave.\(user.uuidString)" }
+    private static func accessKey(_ user: UUID) -> String { "\(defaultsPrefix)acceso.\(user.uuidString)" }
 
     // MARK: La cuenta
 
@@ -98,8 +100,12 @@ final class AIModel {
         forgetAccount()
     }
 
-    /// La sesión ha caducado: se vuelve a entrar con la misma cuenta y lo suyo sigue ahí. Con otra, `open` borra la clave.
+    /// La sesión ha caducado: se vuelve a entrar con la misma cuenta y lo suyo sigue ahí. Con otra, `SessionModel.claimDevice` lo
+    /// borra antes de cargar nada.
     func sessionEnded() { forgetAccount() }
+
+    /// Si la clave guardada es de otra cuenta. El Llavero sobrevive a borrar la app; las preferencias, no.
+    func hasKey(ofOthersThan user: UUID) -> Bool { keys.load().map { $0.account != user } ?? false }
 
     /// Corta lo que se está pidiendo con `source` (con las dos si no se dice), también la espera entre tandas: la siguiente ya no
     /// sale. Al cerrar sesión se llama antes de cerrarla, para que ninguna salga con la sesión de otra cuenta.

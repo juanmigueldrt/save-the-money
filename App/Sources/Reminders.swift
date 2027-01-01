@@ -191,7 +191,7 @@ enum LocalAccountData {
 
     static func clearPreferences(in defaults: UserDefaults = .standard) {
         let perHousehold = defaults.dictionaryRepresentation().keys.filter {
-            $0.hasPrefix(openPanelPrefix) || $0.hasPrefix(DailySpendingView.keyPrefix)
+            $0.hasPrefix(openPanelPrefix) || $0.hasPrefix(DailySpendingView.keyPrefix) || $0.hasPrefix(AIModel.defaultsPrefix)
         }
         (accountKeys + perHousehold).forEach { defaults.removeObject(forKey: $0) }
     }
