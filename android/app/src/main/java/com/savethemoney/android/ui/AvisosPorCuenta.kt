@@ -92,6 +92,11 @@ class AvisosPorCuenta(private val movil: AvisosDelMovil) {
         movil.borrando = true
     }
 
+    /** Al final no se sale (no se pudo borrar la cuenta): la sesión sigue y lo suyo se queda. Deshace [vaASalir]. */
+    fun sigue() {
+        movil.borrando = false
+    }
+
     /** Al cerrar sesión o borrar la cuenta: no queda nada. */
     fun borra() {
         movil.borrando = true

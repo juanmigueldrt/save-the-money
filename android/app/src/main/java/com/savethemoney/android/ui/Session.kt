@@ -395,13 +395,21 @@ class Session(
     suspend fun deleteAccount(currentPassword: String) {
         val usuario = profile?.id
         cambioDeCuenta {
+            // Antes de borrarla, como al cerrar sesión: si la app muere con la cuenta ya borrada, al volver no se toma por un
+            // rechazo y se borra lo suyo (ORC-555).
+            avisosDeCuenta.vaASalir()
             try {
                 backend.deleteAccount(currentPassword)
             } catch (e: CancellationException) {
+                avisosDeCuenta.sigue()
                 throw e
             } catch (e: Exception) {
                 // La respuesta pudo perderse con la cuenta ya borrada; al reintentar, la contraseña tampoco valdría.
-                if (!olvidaSiNoExiste()) throw e
+                if (!olvidaSiNoExiste()) {
+                    // No se ha borrado (sin red, contraseña equivocada): la sesión sigue y no se pierde nada suyo.
+                    avisosDeCuenta.sigue()
+                    throw e
+                }
             }
             cuentaBorrada(usuario)
         }
