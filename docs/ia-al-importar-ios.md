@@ -43,7 +43,7 @@ La frecuencia (`AIProposal.recurrence`) solo sale si más de la mitad de los hue
 - Con la clave a la vista, al dejar la app se vuelve a ocultar, para que no salga en el selector de apps. iOS no deja impedir una captura de pantalla; por eso la guardada nunca se enseña, solo sus cuatro últimos caracteres.
 - En el modo demo, `InMemoryBackend` y `NoAITransport` no llaman a nadie.
 
-Los textos nuevos de ORC-550 son los aprobados por el dueño el 2026-12-31 y, los dos que faltaban, el 2027-01-01: «No podemos cargar la IA.» y «Puedes usar tu clave o seguir a mano.». Los de la clave propia y la propuesta son los de Android (`strings.xml`, los que empiezan por `ia_`).
+Los textos nuevos de ORC-550 salen de las láminas que el dueño aprobó el 2026-12-31. El 2027-01-01 aprobó además «No podemos cargar la IA.», «Puedes usar tu clave o seguir a mano.», «No podemos cargar tu gasto.», «No se ha podido guardar. Prueba otra vez.» y «No se ha podido encender. Prueba otra vez.». Los de la clave propia y la propuesta son los de Android (`strings.xml`, los que empiezan por `ia_`).
 
 ## Cómo probarlo
 
