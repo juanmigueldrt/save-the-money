@@ -139,7 +139,7 @@ struct AINoticeText: Equatable {
         switch failure {
         case .noSession:
             self.init("person.crop.circle.badge.exclamationmark", String(localized: "Tu sesión ha caducado"),
-                      String(localized: "Vuelve a iniciar sesión para usar la IA, o sigue a mano."))
+                      String(localized: "Vuelve a entrar para usar la IA."))
         case .notAuthorized:
             self.init("lock", String(localized: "Ya no tienes acceso a la IA"),
                       hasOwnKey ? String(localized: "Puedes usar tu clave o seguir a mano.")

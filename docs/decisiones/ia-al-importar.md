@@ -125,4 +125,3 @@ Cambia la decisión del 2026-12-26, que era guardar la clave sólo en cada dispo
 
 - La clave compartida en Android: «Ajustes › IA», «Quién puede usar mi clave», el permiso antes del primer envío por el servidor y los avisos al importar, con el contrato de [ia-en-el-servidor.md](../ia-en-el-servidor.md). iPhone y Mac ya lo tienen: [ia-al-importar-ios.md](../ia-al-importar-ios.md).
 - Probar con una clave real los extractos inventados de `testdata/ia/`. Sin clave, `AiCsvTest` los pasa con un servidor falso.
-- El texto marcado como provisional en `strings.xml` (`ia_no_creado_sin_fila`, un pago marcado sin ninguna fila que lo lleve), que el diseño no tiene. Los demás los aprobó el dueño el 2026-12-26.

@@ -234,6 +234,8 @@ final class IAAppTests: IACaso {
         XCTAssertEqual(aviso(.notAuthorized).title, "Ya no tienes acceso a la IA")
         XCTAssertEqual(aviso(.turnedOff).title, "La IA está apagada por ahora")
         XCTAssertEqual(aviso(.noSession).title, "Tu sesión ha caducado")
+        XCTAssertEqual(aviso(.noSession).detail, "Vuelve a entrar para usar la IA.")
+        XCTAssertEqual(aviso(.noSession).announcement, "Tu sesión ha caducado. Vuelve a entrar para usar la IA.")
         XCTAssertEqual(aviso(.unavailable).title, "La IA no responde")
         for fallo in [SharedAIFailure.refused, .unreadable, .tooBig, .invalidRequest, .unknown] { XCTAssertEqual(aviso(fallo).title, "No ha salido bien") }
         // «Reintentar» solo si la IA no responde.
