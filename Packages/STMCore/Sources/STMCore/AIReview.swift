@@ -112,6 +112,22 @@ public struct AIReviewedProposal: Hashable, Sendable {
 
     public init(_ payments: [ProposedPayment]) { self.payments = payments }
 
+    /// Los pagos de la persona y los nuevos de la IA, sin ids repetidos: la hoja, «Quitar» y cada cambio buscan el pago por su id. Uno
+    /// nuevo con el id de otro (el mismo recibo, con otras filas) lleva también su primera fila, igual que `Propuesta.con` en Android.
+    init(yours: [ProposedPayment], new: [ProposalGroup]) {
+        var used = Set(yours.map(\.id))
+        payments = yours + new.map { group in
+            var copy = group, tries = 1
+            while used.contains(copy.id) {
+                copy.id = "\(group.id) #\(group.lines.first ?? 0)"
+                tries += 1
+                if tries > 2 { copy.id += "·\(tries)" }
+            }
+            used.insert(copy.id)
+            return ProposedPayment(copy)
+        }
+    }
+
     public var created: [ProposedPayment] { payments.filter(\.createsPayment) }
     public var createdRows: Int { created.reduce(0) { $0 + $1.lines.count } }
     public var looseTaxes: Int { payments.filter(\.isLooseTax).count }
@@ -189,7 +205,7 @@ public struct AIReviewState: Hashable, Sendable {
         let yours = proposal?.payments.filter(\.isYours) ?? []
         let groups = AIProposal.build(rows: rows, picks: answer.picks, existing: existing, skipLines: byHand.union(yours.flatMap(\.lines)))
         guard !groups.isEmpty else { return false }
-        proposal = AIReviewedProposal(yours + groups.map(ProposedPayment.init))
+        proposal = AIReviewedProposal(yours: yours, new: groups)
         forgetNotices()
         return true
     }

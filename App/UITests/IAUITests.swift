@@ -264,6 +264,183 @@ final class IAUITests: XCTestCase {
         esperaLlamadas(["compartida \(primera)", "compartida \(segunda)", "propia \(segunda)", "compartida \(primera)", "compartida \(segunda)"])
     }
 
+    // MARK: La hoja de un pago
+
+    /// Del 5 al 9, un pago por fila.
+    private let pagos = ["Tiendaf", "Tiendag", "Tiendah", "Tiendai", "Tiendaj"]
+
+    /// La fila de un pago de la propuesta, con su marca.
+    private func pago(_ nombre: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND (label CONTAINS 'Lo has cambiado' OR label CONTAINS 'Lo ha propuesto')", nombre)).firstMatch
+    }
+
+    private func arriba() { for _ in 0..<4 { app.swipeDown(velocity: .fast) } }
+
+    /// Si no se puede tocar ya, desde arriba hasta que se pueda.
+    private func baja(_ uno: XCUIElement, linea: UInt = #line) {
+        if uno.exists, uno.isHittable { return }
+        arriba()
+        for _ in 0..<12 where !(uno.exists && uno.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(uno.exists && uno.isHittable, "No se puede tocar \(uno)", line: linea)
+    }
+
+    /// La lista solo tiene lo que se ve: hay que llegar hasta el texto.
+    private func busca(_ texto: String, linea: UInt = #line) {
+        baja(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch, linea: linea)
+    }
+
+    private func abreHoja(_ nombre: String, linea: UInt = #line) {
+        let flecha = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Opciones de \(nombre)")).firstMatch
+        baja(flecha, linea: linea)
+        flecha.tap()
+        XCTAssertTrue(app.buttons["Listo"].waitForExistence(timeout: 5), "No se abre la hoja de \(nombre)", line: linea)
+    }
+
+    /// Cierra la hoja con `boton` y se puede volver a tocar lo de debajo.
+    private func cierraHoja(_ boton: String, linea: UInt = #line) {
+        toca(boton, linea: linea)
+        XCTAssertTrue(app.buttons["Listo"].waitForNonExistence(timeout: 5), "«\(boton)» no cierra la hoja", line: linea)
+        nadaTapa(tras: boton, linea: linea)
+    }
+
+    private func nadaTapa(tras boton: String, linea: UInt = #line) {
+        let titulo = app.navigationBars["Importar CSV"].buttons.element(boundBy: 0), hasta = Date.now.addingTimeInterval(5)
+        while !titulo.isHittable, Date.now < hasta { usleep(100_000) }
+        XCTAssertTrue(titulo.isHittable, "Algo tapa la pantalla tras «\(boton)»", line: linea)
+    }
+
+    private func quitaYDeshaz(_ nombre: String, quedan: String, estaban: String) {
+        abreHoja(nombre)
+        cierraHoja("Quitar")
+        busca(quedan)
+        baja(app.buttons["Deshacer"].firstMatch)
+        toca("Deshacer")
+        busca(estaban)
+        baja(pago(nombre))
+    }
+
+    func testQuitarElPrimerPagoYDeshacer() { quitaDeVarios(pagos[0]) }
+    func testQuitarElPagoDeEnMedioYDeshacer() { quitaDeVarios(pagos[2]) }
+    func testQuitarElUltimoPagoYDeshacer() { quitaDeVarios(pagos[4]) }
+
+    private func quitaDeVarios(_ nombre: String) {
+        abre("bien:5,6,7,8,9")
+        pide()
+        sale("5 pagos en 5 filas")
+        quitaYDeshaz(nombre, quedan: "4 pagos en 4 filas", estaban: "5 pagos en 5 filas")
+    }
+
+    func testQuitarElUnicoPagoYDeshacer() {
+        abre("bien:5")
+        pide()
+        sale("1 pago en 1 fila")
+        quitaYDeshaz(pagos[0], quedan: "ya no es un pago", estaban: "1 pago en 1 fila")
+    }
+
+    func testCambiarQueEsDejaLaHojaAbiertaYListoLaCierra() { cambiaQueEs(cierra: "Listo") }
+    func testCambiarQueEsDejaLaHojaAbiertaYLaXLaCierra() { cambiaQueEs(cierra: "Cerrar") }
+
+    /// Cada cambio pasa el pago a otra sección de la lista.
+    private func cambiaQueEs(cierra boton: String) {
+        abre("bien:5,6,7,8,9")
+        pide()
+        sale("5 pagos en 5 filas")
+        abreHoja(pagos[1])
+        for tipo in ["Pago recurrente", "Impuesto", "Suscripción", "Pago recurrente"] {
+            toca(tipo)
+            sleep(2)
+            XCTAssertTrue(app.buttons["Listo"].exists && app.buttons["Listo"].isHittable, "La hoja se cierra sola con «\(tipo)»")
+            XCTAssertTrue(app.buttons[tipo].firstMatch.isSelected, tipo)
+        }
+        cierraHoja(boton)
+        baja(pago(pagos[1]))
+        XCTAssertTrue(pago(pagos[1]).label.contains("Lo has cambiado tú"))
+        // Y se puede volver a abrir.
+        abreHoja(pagos[1])
+        XCTAssertTrue(app.buttons["Pago recurrente"].firstMatch.isSelected)
+        cierraHoja(boton)
+    }
+
+    /// La X de la hoja del permiso tampoco pregunta «¿Salir sin guardar?»: no se sale de la importación.
+    func testLaXDelPermisoSoloCierraEsaHoja() {
+        abre("bien:5")
+        pide(conPermiso: false)
+        let hoja = app.staticTexts["Antes de enviar nada"]
+        XCTAssertTrue(hoja.waitForExistence(timeout: 5))
+        toca("Cerrar")
+        XCTAssertTrue(hoja.waitForNonExistence(timeout: 5))
+        nadaTapa(tras: "Cerrar")
+        esperaLlamadas([])
+    }
+
+    /// Un cambio de cada tipo, quitar uno y «Reintentar»: todo sigue como lo dejó la persona.
+    func testLosCambiosAManoYLoQuitadoSobrevivenAReintentar() {
+        abre("bien:5,6,7,8,9|http:502|bien:151,152")
+        pide()
+        sale(faltan)
+        baja(pago(pagos[0]))
+        pago(pagos[0]).tap()
+        abreHoja(pagos[1])
+        toca("Pago recurrente")
+        cierraHoja("Listo")
+        abreHoja(pagos[2])
+        elige("Se repite", "Cada año")
+        cierraHoja("Listo")
+        abreHoja(pagos[3])
+        let categoria = elige("Categoría", nil)
+        cierraHoja("Listo")
+        abreHoja(pagos[4])
+        cierraHoja("Quitar")
+        let antes = comoEstan()
+        XCTAssertEqual(antes.count, 4)
+        XCTAssertEqual(antes[pagos[0]]?.hasSuffix("sin marcar"), true)
+
+        baja(app.buttons["Reintentar"].firstMatch)
+        toca("Reintentar")
+        busca("4 pagos en 5 filas")
+        XCTAssertEqual(comoEstan(), antes)
+        let quitado = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Opciones de \(pagos[4])")).firstMatch
+        XCTAssertFalse(quitado.exists, "lo quitado no vuelve")
+        abreHoja(pagos[1])
+        XCTAssertTrue(app.buttons["Pago recurrente"].firstMatch.isSelected)
+        cierraHoja("Cerrar")
+        abreHoja(pagos[2])
+        XCTAssertTrue(menu("Se repite").label.contains("Cada año") || (menu("Se repite").value as? String)?.contains("Cada año") == true)
+        cierraHoja("Cerrar")
+        abreHoja(pagos[3])
+        XCTAssertTrue(menu("Categoría").label.contains(categoria) || (menu("Categoría").value as? String)?.contains(categoria) == true, categoria)
+        cierraHoja("Cerrar")
+    }
+
+    private func menu(_ nombre: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", nombre)).firstMatch }
+
+    /// Elige `opcion` en un menú de la hoja, o la última si no se dice.
+    @discardableResult
+    private func elige(_ nombre: String, _ opcion: String?) -> String {
+        XCTAssertTrue(menu(nombre).waitForExistence(timeout: 5), nombre)
+        menu(nombre).tap()
+        sleep(1)
+        let una = opcion.map { app.buttons[$0].firstMatch } ?? app.collectionViews.buttons.allElementsBoundByIndex.last { $0.isHittable }
+        guard let una, una.waitForExistence(timeout: 5) else { XCTFail("No sale \(opcion ?? "ninguna opción")"); return "" }
+        let elegida = una.label
+        una.tap()
+        sleep(1)
+        return elegida
+    }
+
+    /// Lo que se lee de cada pago que hay, y si está marcado.
+    private func comoEstan() -> [String: String] {
+        var estan: [String: String] = [:]
+        arriba()
+        for _ in 0..<6 {
+            for nombre in pagos where estan[nombre] == nil && pago(nombre).exists {
+                estan[nombre] = pago(nombre).label + (pago(nombre).isSelected ? ", marcado" : ", sin marcar")
+            }
+            app.swipeUp(velocity: .slow)
+        }
+        return estan
+    }
+
     // MARK: F: la sesión caducada
 
     func testConLaSesionCaducadaRenuevaYRepiteSoloEsaTanda() {

@@ -102,6 +102,8 @@ actor AnthropicFalso: AITransport {
     /// Solo espera la llamada con este número.
     var soloLa: Int?
     private(set) var llamadas = 0
+    /// Lo que contesta a cada tanda, por orden, como lo daría el servidor; vacío, un 529. Cuando se acaban, `estado` y `cuerpo`.
+    private var respuestas: [String] = []
     /// Las filas de cada llamada que lleva alguna: la que comprueba la clave no lleva.
     private(set) var filas: [[Int]] = []
 
@@ -114,11 +116,18 @@ actor AnthropicFalso: AITransport {
         self.cuerpo = cuerpo
     }
 
+    func pon(respuestas: [String]) { self.respuestas = respuestas }
+
     func send(key: String, body: Data) async throws -> AIHTTPReply {
         llamadas += 1
         let numero = llamadas, lleva = (String(bytes: body, encoding: .utf8) ?? "").matches(of: /\\?"fila\\?":\s*(\d+)/).compactMap { Int($0.1) }
         if !lleva.isEmpty { filas.append(lleva) }
         while retenida, soloLa == nil || soloLa == numero { try await Task.sleep(for: .milliseconds(5)) }
+        if !lleva.isEmpty, !respuestas.isEmpty {
+            let texto = respuestas.removeFirst()
+            guard !texto.isEmpty else { return AIHTTPReply(status: 529, body: Data("{}".utf8)) }
+            return AIHTTPReply(status: 200, body: try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": texto]]] as [String: Any]))
+        }
         return AIHTTPReply(status: estado, body: Data(cuerpo.utf8))
     }
 }

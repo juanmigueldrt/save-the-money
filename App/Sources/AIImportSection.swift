@@ -10,12 +10,9 @@ struct AIImportSection: View {
     @Binding var marks: [Int: CSVRowMark]
     @Binding var review: CSVRowReview
 
-    private struct Opened: Identifiable { let id: String }
-
     @Environment(SessionModel.self) private var session
     @Environment(FinanceModel.self) private var finance
     @Environment(PlanningModel.self) private var planning
-    @State private var opened: Opened?
 
     private var ai: AIModel { session.ai }
     private var source: AIModel.Source? { request.source(ai) }
@@ -256,12 +253,9 @@ struct AIImportSection: View {
                 ForEach(payments) { payment in
                     AIPaymentRow(payment: payment) {
                         // Un dudoso se marca diciendo antes qué es.
-                        if payment.isDoubtful { opened = Opened(id: payment.id) } else { request.review.change(payment.id) { $0.mark(!payment.isMarked) } }
+                        if payment.isDoubtful { request.opened = payment } else { request.review.change(payment.id) { $0.mark(!payment.isMarked) } }
                     } open: {
-                        opened = Opened(id: payment.id)
-                    }
-                    .sheet(item: Binding { opened?.id == payment.id ? opened : nil } set: { opened = $0 }) { item in
-                        AIPaymentSheet(request: request, id: item.id, rows: rows, review: $review, categories: finance.categories(for: .expense)) { opened = nil }
+                        request.opened = payment
                     }
                 }
             } header: {
@@ -273,10 +267,14 @@ struct AIImportSection: View {
     }
 }
 
-/// Las hojas de la petición. Van en el formulario entero: colgadas de la fila de la caja, que se va al llegar la propuesta, no salen.
+/// Las hojas de la petición y la de cada pago. Van en el formulario entero: colgadas de la fila de la caja, que se va al llegar la
+/// propuesta, no salen; y colgada de la fila de un pago, que se va al quitarlo o cambia de sección, la suya se queda vacía o no cierra.
 struct AIRequestSheets: ViewModifier {
     @Bindable var request: AIRequestModel
+    let rows: [CSVImportRow]
+    @Binding var review: CSVRowReview
     @Environment(SessionModel.self) private var session
+    @Environment(FinanceModel.self) private var finance
 
     func body(content: Content) -> some View {
         content
@@ -285,8 +283,16 @@ struct AIRequestSheets: ViewModifier {
                     request.asking = nil
                     asking.allow()
                 }
+                // Cerrar esta hoja no es salir de la importación: sin esto, su X preguntaba «¿Salir sin guardar?».
+                .environment(\.leave, LeaveAction())
             }
             .sheet(isPresented: $request.isPuttingKey) { AIKeySheet() }
+            .sheet(item: $request.opened) { payment in
+                AIPaymentSheet(request: request, opened: payment, rows: rows, review: $review, categories: finance.categories(for: .expense)) {
+                    request.opened = nil
+                }
+                .environment(\.leave, LeaveAction())
+            }
             .onChange(of: session.ai.ownKey?.ending) { request.keyChanged() }
     }
 }
@@ -415,14 +421,23 @@ private struct AIPaymentRow: View {
 /// «Quitar» lo saca de la propuesta.
 private struct AIPaymentSheet: View {
     let request: AIRequestModel
-    let id: String
+    /// El pago como estaba al abrirla.
+    let opened: ProposedPayment
     let rows: [CSVImportRow]
     @Binding var review: CSVRowReview
     let categories: [BudgetCategory]
     let close: () -> Void
 
+    /// Lo último que se vio: si el pago deja de estar, la hoja lo enseña mientras se cierra, en vez de quedarse vacía.
+    @State private var last: ProposedPayment?
+    private var id: String { opened.id }
+
     var body: some View {
-        if let payment = request.review.proposal?.payments.first(where: { $0.id == id }) { sheet(payment) }
+        let payment = request.review.proposal?.payments.first { $0.id == id }
+        sheet(payment ?? last ?? opened)
+            .onChange(of: payment) { _, new in
+                if let new { last = new } else { close() }
+            }
     }
 
     private func sheet(_ payment: ProposedPayment) -> some View {

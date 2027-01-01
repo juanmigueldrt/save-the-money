@@ -41,6 +41,68 @@ final class IARevisionTests: XCTestCase {
         XCTAssertEqual(estado.proposal?.payments.first { $0.id == musica }?.kind, .recurring)
     }
 
+    /// Cambiado uno, una petición nueva trae otra fila del mismo recibo: son dos pagos, cada uno con su id.
+    func testOtraFilaDelMismoReciboYaCambiadoEsOtroPagoConSuId() throws {
+        for (uno, otro) in [("SEGURO POLIZA 123", "SEGURO POLIZA 456"), ("MUSICA INVENTADA", "MUSICA INVENTADA")] {
+            let filas = [fila(1, "2026-08-05", uno, -1000), fila(2, "2026-09-05", otro, -2000), fila(3, "2026-10-05", otro, -2000)]
+            func contesta(_ lineas: [Int]) -> AIAnswer {
+                AIAnswer(understood: true, picks: lineas.map { AIPick(line: $0, kind: .subscription, sure: true) }, discarded: 0)
+            }
+            var estado = AIReviewState(), revision = CSVRowReview()
+            XCTAssertTrue(estado.apply(contesta([1]), rows: filas, existing: [], byHand: []))
+            let tuyo = try XCTUnwrap(estado.proposal?.payments.first?.id)
+            estado.change(tuyo) { $0.setRecurrence(Recurrence(every: 1, unit: .year)) }
+            let editado = estado.proposal?.payments.first
+
+            // Dos veces: volver a pedirlo no lo repite ni le cambia el id.
+            var ids: [[String]] = []
+            for _ in 0..<2 {
+                XCTAssertTrue(estado.apply(contesta([1, 2]), rows: filas, existing: [], byHand: []))
+                XCTAssertEqual(estado.proposal?.payments.map(\.lines), [[1], [2]], otro)
+                ids.append(estado.proposal?.payments.map(\.id) ?? [])
+            }
+            XCTAssertEqual(ids[0], ids[1])
+            XCTAssertEqual(Set(ids[0]).count, 2, otro)
+            XCTAssertEqual(ids[0], [tuyo, "\(tuyo) #2"], "el formato de Android")
+
+            // Cambiar, quitar y deshacer el nuevo no toca el tuyo.
+            let nuevo = try XCTUnwrap(estado.proposal?.payments.last?.id)
+            estado.change(nuevo) { $0.mark(false) }
+            XCTAssertEqual(estado.proposal?.payments.map(\.isMarked), [true, false], otro)
+            XCTAssertEqual(estado.proposal?.payments.first, editado)
+            estado.remove(nuevo, &revision)
+            XCTAssertEqual(estado.proposal?.payments, [editado].compactMap { $0 }, otro)
+            estado.undoRemove(&revision, byHand: [], rows: filas)
+            XCTAssertEqual(estado.proposal?.payments.map(\.lines), [[1], [2]], otro)
+
+            // Con los dos ya de la persona, un tercero tampoco repite id.
+            XCTAssertTrue(estado.apply(contesta([1, 2, 3]), rows: filas, existing: [], byHand: []))
+            XCTAssertEqual(estado.proposal?.payments.map(\.lines), [[1], [2], [3]], otro)
+            XCTAssertEqual(Set(estado.proposal?.payments.map(\.id) ?? []).count, 3, otro)
+        }
+    }
+
+    /// El tuyo lleva ya la fila añadida y la pierde por marcarla a mano entre medias; esa fila vuelve y abre otro pago.
+    func testUnPagoNuevoConLaFilaQueYaLlevaElIdDeOtroTampocoLoRepite() throws {
+        let filas = (1...3).map { fila($0, "2026-0\($0)-05", "MUSICA INVENTADA", $0 == 1 ? -1000 : -2000) }
+        func contesta(_ lineas: [Int]) -> AIAnswer {
+            AIAnswer(understood: true, picks: lineas.map { AIPick(line: $0, kind: .subscription, sure: true) }, discarded: 0)
+        }
+        var estado = AIReviewState(), revision = CSVRowReview()
+        XCTAssertTrue(estado.apply(contesta([1]), rows: filas, existing: [], byHand: []))
+        let tuyo = try XCTUnwrap(estado.proposal?.payments.first?.id)
+        estado.change(tuyo) { $0.setRecurrence(Recurrence(every: 1, unit: .year)) }
+        XCTAssertTrue(estado.apply(contesta([2, 3]), rows: filas, existing: [], byHand: []))
+        for pago in estado.proposal?.payments ?? [] { estado.change(pago.id) { $0.setRecurrence(Recurrence(every: 1, unit: .year)) } }
+        estado.undoAll(&revision)
+        estado.recover(&revision, byHand: [2], rows: filas)
+        XCTAssertTrue(estado.apply(contesta([2]), rows: filas, existing: [], byHand: []))
+        XCTAssertEqual(Set(estado.proposal?.payments.flatMap(\.lines) ?? []), [1, 2, 3])
+        let ids = estado.proposal?.payments.map(\.id) ?? []
+        XCTAssertEqual(Set(ids).count, ids.count, "\(ids)")
+        XCTAssertTrue(ids.contains("\(tuyo) #2·3"), "el formato de Android: \(ids)")
+    }
+
     func testDeshacerTodoDevuelveLaCategoriaSalvoLaCambiadaDespuesYRecuperarLaRepone() throws {
         var estado = estado(), revision = CSVRowReview()
         revision.categories[1] = casa

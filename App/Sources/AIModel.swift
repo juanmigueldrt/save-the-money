@@ -402,6 +402,8 @@ final class AIRequestModel {
 
     var asking: Asking?
     var isPuttingKey = false
+    /// El pago que tiene la hoja abierta.
+    var opened: ProposedPayment?
     /// «Usar mi clave» tras un aviso de la compartida: vale para este archivo y no cambia lo elegido en Ajustes.
     private(set) var usesOwnKey = false
 

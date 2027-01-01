@@ -165,7 +165,7 @@ struct CSVImportView: View {
             load(picked)
         }
         .sheet(isPresented: $addingAccount) { AccountFormView(account: nil) }
-        .modifier(AIRequestSheets(request: request))
+        .modifier(AIRequestSheets(request: request, rows: rows, review: $review))
         .onAppear {
             if accountId == nil { accountId = finance.defaultAccount?.id }
             if let opening, fileName == nil { apply(opening) }
