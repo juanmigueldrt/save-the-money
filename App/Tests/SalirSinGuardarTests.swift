@@ -1,5 +1,8 @@
 import XCTest
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 @testable import SaveTheMoney
 
 /// «¿Salir sin guardar?» (ORC-466): la regla, cada forma de salir y cada formulario. Como `SinGuardarTest` y `FormulariosTest` de
@@ -276,6 +279,7 @@ final class SalirSinGuardarTests: XCTestCase {
         let form = try XCTUnwrap(LeaveGuard.app.forms.last { $0.now == ["En una pantalla"] })
         let reader = try XCTUnwrap(Self.popReader(in: root), "El formulario no atiende el gesto de volver")
         XCTAssertNotNil(reader.pan.view, "El gesto no está puesto")
+        XCTAssertTrue(reader.pan.delegate === reader, "El gesto no pregunta a nadie si empieza")
         XCTAssertFalse(reader.pan.isEnabled, "Sin nada escrito, el gesto es el del sistema")
 
         NotificationCenter.default.post(name: PushedForm.type, object: nil)
@@ -295,10 +299,16 @@ final class SalirSinGuardarTests: XCTestCase {
         LeaveGuard.app.stay()
         XCTAssertTrue(form.hasChanges, "«Seguir aquí» deja lo escrito")
         XCTAssertTrue(LeaveGuard.app.forms.contains { $0 === form }, "«Seguir aquí» no sale")
-        reader.swiped(MovingPan(300, 20))
+        // Ahora empieza el gesto de verdad: así se ve que está conectado. Sin delegado, que no lo deja empezar sin un dedo.
+        reader.pan.delegate = nil
+        reader.pan.state = .began
+        await Self.wait { LeaveGuard.app.question != nil }
+        XCTAssertTrue(LeaveGuard.app.question?.form === form, "El gesto empieza y no avisa a nadie")
         LeaveGuard.app.accept()
         await Self.wait { !LeaveGuard.app.forms.contains { $0 === form } }
         XCTAssertFalse(LeaveGuard.app.forms.contains { $0 === form }, "«Salir» vuelve atrás")
+        await Self.wait { reader.pan.view == nil }
+        XCTAssertNil(reader.pan.view, "Al salir, el gesto se queda puesto en la pantalla de antes")
     }
 
     /// Espera a que se cumpla, como mucho 10 segundos: con el Mac cargado, una espera fija se queda corta.

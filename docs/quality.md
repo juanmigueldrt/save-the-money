@@ -28,6 +28,16 @@ El estado «MacBook (iOS y macOS)»: pruebas de STMCore, de STMData y de STMUI (
 
 Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando haya PR, pero hasta entonces está pendiente.
 
+### A mano: deslizar para volver con algo escrito
+
+Ningún control ejecuta las pruebas de pantalla (`SaveTheMoneyUITests`). Si tocas el gesto de volver de `App/Sources/LeaveGuard.swift`, pasa esta en un iPhone 16 simulado, con el proyecto preparado como dice el [README](../README.md):
+
+```sh
+xcodebuild test -project SaveTheMoney.xcodeproj -scheme SaveTheMoneyUITests -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build/dd-sim CODE_SIGNING_ALLOWED=NO -only-testing:SaveTheMoneyUITests/SalirSinGuardarUITests/testDeslizarParaVolverConAlgoEscritoPregunta
+```
+
+Apunta en la descripción del PR el commit, el modelo, la versión de iOS y el resultado. Si falla, busca la causa; no la repitas hasta que pase.
+
 ## Reglas
 
 - Una corrección lleva una prueba que falle sin ella. Un cambio trivial no necesita prueba.
@@ -37,7 +47,7 @@ Si no puedes ejecutar una, dilo en la entrega. CI o el MacBook la cubren cuando 
 
 ## Lo que no hay
 
-- Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo.
+- Pruebas instrumentadas de Android en el repositorio ni pruebas de interfaz de extremo a extremo en los controles. Las de pantalla del iPhone se pasan a mano.
 - Un mínimo de cobertura: CI publica la de STMCore, pero no exige una cifra.
 - Una restauración de la copia de seguridad probada en un proyecto real de Supabase; en local sí se ha probado ([detalle](operaciones/copias-y-vuelta-atras.md#prueba-pendiente)).
 
