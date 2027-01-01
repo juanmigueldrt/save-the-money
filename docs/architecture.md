@@ -69,7 +69,7 @@ Antes de aprobar y cómo volver atrás: [copias-y-vuelta-atras.md](operaciones/c
 | [Dinero prestado](decisiones/prestamos.md) | Hecho en Android y en iPhone y Mac |
 | [Comparar](decisiones/comparar.md) | Mes, trimestre y año frente al anterior, y lo que entra frente a lo que sale; hecho en Android y en iPhone y Mac |
 | [Suscripciones](decisiones/suscripciones.md) | Salen de los pagos fijos. Hecho en Android y en iPhone y Mac |
-| [IA al importar un CSV](decisiones/ia-al-importar.md) | Hecha en iPhone y Mac; en Android, falta la clave compartida |
+| [IA al importar un CSV](decisiones/ia-al-importar.md) | Hecha en iPhone, Mac y Android |
 | [Pagos](decisiones/pagos.md) | Hecho en Android y en iPhone y Mac |
 | [«Deshacer»](decisiones/deshacer.md) | Hecho en Android. En iPhone y Mac, al apuntar movimientos, «Actualizar saldo», transferencias, pagos de tarjeta, compras a plazos o que se repiten, aportes, préstamos, el cobro de tu turno, compras y ventas de inversiones, y al archivar o recuperar (ORC-487). Falta devolver un pago a «por pagar» (ORC-490), que aún no existe en iPhone y Mac. «Ya lo devolví» y archivar desde Suscripciones siguen con su propio aviso |
 | [Juntas](decisiones/juntas.md) | Privadas, de quien las crea. Hecho en Android y en iPhone y Mac |

@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -40,6 +41,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        // Solo para `connectedDebugAndroidTest` en un emulador (docs/quality.md); CI no la ejecuta.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.savethemoney.android"
         minSdk = 28
         targetSdk = 36
@@ -128,7 +131,23 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.6.2")
     implementation("androidx.camera:camera-view:1.6.2")
     testImplementation("junit:junit:4.13.2")
+    // Las pruebas en el emulador (ORC-550): Compose y el lanzador de AndroidX, solo en androidTest y debug.
+    androidTestImplementation(bom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // Los vectores compartidos con iOS viven fuera del módulo: sin esto, cambiar uno no vuelve a lanzar las pruebas.
-tasks.withType<Test>().configureEach { inputs.dir(rootProject.file("../testdata/vectors")) }
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("../testdata/vectors"))
+    // En el CI no hay informe que abrir: que se vea qué esperaba la prueba que falla.
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // Que el registro del CI diga qué prueba empieza: si una se cuelga, es la última que empezó y no acabó.
+        events("started", "passed", "skipped", "failed")
+    }
+    // Una prueba colgada no debe agotar la media hora del CI sin decir nada.
+    timeout.set(Duration.ofMinutes(15))
+}

@@ -147,10 +147,15 @@ fun FilaElegir(
     lado: Dp = 16.dp,
     cifra: (@Composable () -> Unit)? = null,
     error: String? = null,
+    leido: String? = null,
     onClick: () -> Unit,
 ) = Column(Modifier.traeSiFalta(error != null)) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics { campoMal(error) }.tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics {
+            campoMal(error)
+            // [leido]: lo que lee el lector en vez del nombre y el detalle (importes con «dólares» en vez de «$»).
+            if (leido != null) contentDescription = leido
+        }.tap(onClick = onClick).padding(horizontal = lado, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icono != null) StmIcon(icono, Stm.tokens.texto, size = 20.dp)

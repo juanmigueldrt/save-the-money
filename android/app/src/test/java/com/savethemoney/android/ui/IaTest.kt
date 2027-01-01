@@ -2,6 +2,8 @@ package com.savethemoney.android.ui
 
 import com.savethemoney.android.data.AiRequest
 import com.savethemoney.android.data.AlmacenEnMemoria
+import com.savethemoney.android.data.AppError
+import com.savethemoney.android.data.Backend
 import com.savethemoney.android.data.ClaveIa
 import com.savethemoney.android.data.Comprobacion
 import com.savethemoney.android.data.CsvImportRow
@@ -11,6 +13,7 @@ import com.savethemoney.android.data.MovementDraft
 import com.savethemoney.android.data.RespuestaHttp
 import com.savethemoney.android.data.TransporteIa
 import com.savethemoney.android.data.Username
+import com.savethemoney.android.data.Via
 import com.savethemoney.android.data.lineaDeError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -58,7 +62,7 @@ class IaTest {
     }
 
     private fun modelo(almacen: AlmacenEnMemoria = AlmacenEnMemoria(), transporte: TransporteIa = TransporteIa { _, _ -> propone() }) =
-        IaModel(ClaveIa(almacen) { aes }, transporte) { dia }
+        IaModel(ClaveIa(almacen) { aes }, transporte) { dia }.apply { cuenta = "cuenta-a" }
 
     @Test
     fun laClaveSeGuardaCifradaYSoloSeEnsenanSusCuatroUltimos() = runBlocking {
@@ -71,7 +75,7 @@ class IaTest {
         assertEquals(dia, ia.comprobada)
         assertTrue(almacen.valores.isNotEmpty())
         assertTrue("nunca en claro", almacen.valores.values.none { it.contains(clave) || it.contains("sk-ant") })
-        assertEquals("se lee igual después", clave, ClaveIa(almacen) { aes }.lee())
+        assertEquals("se lee igual después", clave, ClaveIa(almacen) { aes }.apply { cuenta = "cuenta-a" }.lee())
     }
 
     @Test
@@ -89,10 +93,10 @@ class IaTest {
     fun conOtraClaveDeCifradoSeOlvidaEnVezDeLeerla() {
         // Una copia de otro móvil, o el Keystore borrado: no se puede descifrar, así que se borra y se vuelve a pedir.
         val almacen = AlmacenEnMemoria()
-        assertTrue(ClaveIa(almacen) { aes }.guarda(clave, dia))
+        assertTrue(ClaveIa(almacen) { aes }.apply { cuenta = "cuenta-a" }.guarda(clave, dia))
         val otra = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
-        assertNull(ClaveIa(almacen) { otra }.lee())
+        assertNull(ClaveIa(almacen) { otra }.apply { cuenta = "cuenta-a" }.lee())
         assertTrue(almacen.valores.isEmpty())
     }
 
@@ -131,6 +135,56 @@ class IaTest {
         }
     }
 
+    /**
+     * Si el servidor rechaza la sesión, con la app abierta ([Session.watchSession]) o al arrancar, la clave se queda atada
+     * a su cuenta: la misma persona la tiene al volver a entrar y otra no la ve. Solo se borra al cerrar sesión o borrar la
+     * cuenta.
+     */
+    @Test
+    fun unRechazoDeSesionNoBorraLaClaveDeNadie() = runBlocking {
+        for (conLaAppAbierta in listOf(true, false)) {
+            for (vuelve in listOf("ana", "bea")) {
+                val memory = InMemoryBackend()
+                memory.signUp(Username.parse("bea").getOrThrow(), "secreto123", null)
+                memory.signOut()
+                memory.signUp(Username.parse("ana").getOrThrow(), "secreto123", null)
+                val perdida = MutableSharedFlow<Unit>()
+                var rechaza = false
+                val backend = object : Backend by memory {
+                    override val sessionEnded = perdida
+
+                    override suspend fun myProfile() = if (rechaza) throw AppError.NotSignedIn else memory.myProfile()
+                }
+                val almacen = AlmacenEnMemoria()
+                val ia = modelo(almacen)
+                val session = Session(backend, InMemoryFinance(), isDemo = true, ia = ia)
+                session.refresh()
+                ia.comprueba(clave)
+                ia.cambiaPermiso(true)
+                val caso = "abierta=$conLaAppAbierta, vuelve $vuelve"
+
+                if (conLaAppAbierta) {
+                    val vigilancia = launch { session.watchSession() }
+                    yield()
+                    perdida.emit(Unit)
+                    yield()
+                    vigilancia.cancel()
+                } else {
+                    rechaza = true
+                    session.refresh()
+                    rechaza = false
+                }
+                assertEquals(caso, Session.State.SignedOut, session.state)
+                assertFalse("$caso: sin sesión nadie la ve", ia.guardada)
+
+                session.signIn(vuelve, "secreto123")
+                assertEquals("$caso: solo la ve su cuenta", vuelve == "ana", ia.guardada)
+                assertEquals(caso, vuelve == "ana", ia.permiso)
+                assertTrue("$caso: sigue guardada", almacen.valores.isNotEmpty())
+            }
+        }
+    }
+
     @Test
     fun anthropicDejaDeAceptarLaClave() = runBlocking {
         var estado = 200
@@ -138,7 +192,7 @@ class IaTest {
         ia.comprueba(clave)
         estado = 401
 
-        ia.pide("Marca mis suscripciones", filas(), "EUR") { _, _ -> }
+        ia.pide("Marca mis suscripciones", filas(), "EUR", Via.Propia) { _, _ -> }
 
         assertTrue(ia.yaNoVale)
         assertTrue("se queda guardada hasta que la persona la cambie o la quite", ia.guardada)

@@ -111,7 +111,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: ./gradlew testDebugUnitTest lintDebug
+      - run: ./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
       - run: ./gradlew ktlintCheck
 
   # La línea base guarda rutas absolutas bajo /repo: por eso se monta ahí.
