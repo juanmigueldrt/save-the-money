@@ -237,10 +237,13 @@ class IaModel(
         // Un segundo toque mientras va el primero no hace nada: si fallaran en otro orden, se quedaría al revés.
         if (cambiandoInterruptor) return true
         val actual = (panel as? Carga.Lista)?.valor ?: return false
+        val deCuenta = vueltaServidor
         cambiandoInterruptor = true
         try {
             panel = Carga.Lista(actual.copy(activa = activa))
             val dicho = clienteServidor?.interruptor(activa)
+            // Ha entrado otra cuenta: su panel ya es el suyo y no se toca.
+            if (deCuenta != vueltaServidor) return dicho == activa
             if (dicho != activa) {
                 (panel as? Carga.Lista)?.valor?.let { panel = Carga.Lista(it.copy(activa = !activa)) }
                 return false
@@ -297,6 +300,20 @@ class IaModel(
     class Turno internal constructor(internal val propia: Int, internal val servidor: Int)
 
     fun turno() = Turno(vuelta, vueltaServidor)
+
+    /**
+     * Una petición de la pantalla por [via], desde que se pide: quitar la clave o cambiar de cuenta la corta también mientras
+     * espera a que se suelte otra, sin dejarla en «Pensando».
+     */
+    fun ata(trabajo: Job, via: Via) {
+        val donde = when (via) {
+            Via.Propia -> enMarcha
+            Via.Compartida -> enServidor
+            else -> return
+        }
+        synchronized(donde) { donde += trabajo }
+        trabajo.invokeOnCompletion { synchronized(donde) { donde -= trabajo } }
+    }
 
     /** Las llamadas en marcha con la clave propia, para cortarlas en [quitaClave]. */
     private val enMarcha = mutableSetOf<Job>()
